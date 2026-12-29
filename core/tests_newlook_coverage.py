@@ -60,7 +60,6 @@ GAPS = {
 RESTYLED = {
     'farm:water_calculator': 'its UI_NEXT branches and the [data-ui="next"] .calc-* rules (NEXT-P)',
     'monitoring:monitor': 'monitor-next.css and the next cards (NEXT-P; the Big card and wall on wip/ui-big-card)',
-    'reports:report_print': 'a print page: its [data-ui="next"] .report* rules (NEXT-P; the print check is branch 4)',
 }
 
 
@@ -71,9 +70,9 @@ FILE = 'a file or CSV download'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
 UNREACHED = {
-    'alarms:alarm_acknowledge': POST,
     'alarms:alarm_snooze_end': POST,
     'alarms:alarm_snooze': POST,
+    'alarms:alarm_note': POST,
     'alarms:alarm_watch_notice': FRAGMENT,
     'core:database_export': FILE,
     'core:recorded': 'the link of the flash a create form sent twice is answered with (core.already): the walk sends no form twice',
@@ -81,8 +80,8 @@ UNREACHED = {
     'core:set_theme': POST,
     'inventory:take': ('Take from the store, linked from a treatment whose medicine comes from the store: the test '
                        'world has none (its bath’s source is not recorded)'),
+    'core:server_now': FRAGMENT,
     'core:ui_strip': FRAGMENT,
-    'experiments:experiment_end': RUNNING,
     'experiments:experiment_release': RUNNING,
     'experiments:experiment_replace': RUNNING,
     'experiments:experiment_revoke': POST_BACK,
@@ -111,6 +110,7 @@ UNREACHED = {
     'reports:report_correct': POST,
     'reports:report_submit': POST,
     'sensors:chart_csv': FILE,
+    'sensors:deffeyes_frames': FRAGMENT,
     'sensors:chart_data': FRAGMENT,
     'sensors:dead_letter_payload': FILE,
     'sensors:kept_loss_ack': POST,

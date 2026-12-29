@@ -18,7 +18,7 @@ from django.test.utils import CaptureQueriesContext
 
 from core import audit
 from core.audit import record
-from core.models import AuditLog
+from core.models import AuditLog, PlatformSettings
 from core.testing import FrozenClock
 from farm.models import System, Tank, WaterLimit
 from farm.models.water_point import local_time
@@ -145,6 +145,26 @@ class TypedProofTests(LooksSaltedCase):
         self.assertFalse(self.alarms().exists())
         self.typed(26 + 1 / 60, SALT)
         self.passes(93, 124)
+        self.assertEqual(self.alarms().count(), 1)
+
+    def test_the_window_and_the_hours_apart_are_the_platform_owners(self):
+        """XCK-10: 7 days and 24 h were constants of the code. Two proofs 20 h apart warn when 18 h is enough; two eight
+        days apart when the window holds them."""
+        self.typed(22, SALT)
+        self.typed(2, SALT)
+        self.passes(0, 31)
+        self.assertFalse(self.alarms().exists())
+        PlatformSettings.objects.update(salted_spread_hours=18)
+        self.passes(62, 93)
+        self.assertEqual(self.alarms().count(), 1)
+
+    def test_a_longer_window_holds_older_proofs(self):
+        self.typed(8 * 24, SALT)
+        self.typed(2, SALT)
+        self.passes(0, 31)
+        self.assertFalse(self.alarms().exists())
+        PlatformSettings.objects.update(salted_window_days=10)
+        self.passes(62, 93)
         self.assertEqual(self.alarms().count(), 1)
 
     def test_a_unit_without_fish_and_not_active_raises_nothing(self):

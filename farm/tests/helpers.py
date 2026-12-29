@@ -8,7 +8,7 @@ def site_data(**overrides):
     data = {
         'name': 'Main Production Site', 'code': 'mps-001', 'type': 'land_based', 'status': 'active',
         'lokalitetsnummer': '', 'organisation_number': '', 'production_form': '', 'reports_from': '',
-        'description': '', 'area_m2': '',
+        'description': '', 'area_m2': '', 'water_capacity_m3': '', 'established_date': '', 'notes': '',
         'timezone': 'Europe/Oslo', 'country': 'Norway', 'region': 'Vestland', 'street': '', 'city': '', 'state': '',
         'postal_code': '', 'latitude': '', 'longitude': '', 'altitude': '', 'site_manager': '',
         'contact_email': '', 'contact_phone': '',
@@ -46,9 +46,24 @@ def role(name, *codenames):
     return group
 
 
-class correction_window(ContextDecorator):
-    """The platform owner's correction window (core.platform) set to `days` for a block or a test method, and put
-    back after it."""
+class SettingFor(ContextDecorator):
+    """A platform setting for a block, a test method or every test of a class, its setUp too. ContextDecorator alone made a
+    function of a decorated class: the runner found no test in it, and none of them ever ran."""
+
+    def __call__(self, tested):
+        if not isinstance(tested, type):
+            return super().__call__(tested)
+        set_up = tested.setUp
+
+        def setUp(case):
+            case.enterContext(self)
+            set_up(case)
+        tested.setUp = setUp
+        return tested
+
+
+class correction_window(SettingFor):
+    """The platform owner's correction window (core.platform) set to `days`, and put back after it."""
 
     def __init__(self, days):
         self.days = days
@@ -65,9 +80,9 @@ class correction_window(ContextDecorator):
         return False
 
 
-class minimum_withdrawal(ContextDecorator):
+class minimum_withdrawal(SettingFor):
     """The platform's minimum withdrawal in degree-days (LAW-4: a row the vet has set, an unknown end) set to
-    `degree_days` for a block or a test, and put back after it. 0: none, so that an unknown end is the days of rule 8
+    `degree_days`, and put back after it. 0: none, so that an unknown end is the days of rule 8
     alone, as the tests of those days read it."""
 
     def __init__(self, degree_days):
@@ -107,6 +122,16 @@ def make_species(code='SAL', common_name='Atlantic salmon', scientific_name='Sal
     return Species.objects.create(code=code, common_name=common_name, scientific_name=scientific_name, **values)
 
 
+def figures_right(client, url, data, **request):
+    """A stock dialog posted, and posted again with "The figures are right" ticked when that alone was asked
+    (farm/stock/unusual.py), for a test whose figures are far from its fish on purpose."""
+    answer = client.post(url, data, **request)
+    form = answer.context and answer.context.get('form')
+    if answer.status_code != 422 or list(form.errors) != ['unusual_ack']:
+        return answer
+    return client.post(url, {**data, 'unusual_ack': form.fields['unusual_ack'].widget.fingerprint}, **request)
+
+
 def make_facility(name='Fjord Slakteri', approval_number='M123', **fields):
     """An active slaughter facility that takes every species (Harvest and logistics › Slaughter facilities)."""
     from ..models import SlaughterFacility
@@ -144,6 +169,21 @@ def point_of(owner, kind='middle'):
 
 
 LIVE_ON_A_SITE = 'chk_production_departments_live_on_a_site'
+
+
+def always_in(system, *units):
+    """Puts the units in the system as though they had been in it since always (farm/loops.py): a link written straight, or
+    a unit's edit page, is a move now, and the days before it keep the water they had."""
+    from core import sealing
+    from farm import withdrawal_gate
+    from farm.models import Tank, UnitSystemPeriod
+    ids = [unit.pk for unit in units]
+    with withdrawal_gate.opened('test fixture: units in their system since always'), sealing.system('test fixture'):
+        UnitSystemPeriod.objects.filter(unit__in=ids, valid_to__isnull=False).delete()
+        UnitSystemPeriod.objects.filter(unit__in=ids).update(system=system, valid_from=None)
+        Tank.all_objects.filter(pk__in=ids).update(system=system)
+    for unit in units:
+        unit.system = system
 
 
 def leave_without_site(department):

@@ -183,6 +183,24 @@ def session_times(app_configs, **kwargs):
              'session lasts).', id='core.E010')]
 
 
+@register(Tags.files)
+def uploads_sent_by_the_proxy(app_configs, **kwargs):
+    """core.E013: DJANGO_MEDIA_PROXY_PATH (core/sendfile.py) where it cannot work: every uploaded file would open empty or
+    not at all, and nothing would say why. An error, so nothing starts on it."""
+    path = settings.MEDIA_PROXY_PATH
+    if not path:
+        return []
+    if settings.DEBUG:
+        problem = 'this is a development server (DEBUG on), with no proxy in front that sends the files'
+    elif not (path.startswith('/') and path.endswith('/') and len(path) > 2):
+        problem = f'{path!r} is not a path that begins and ends with "/"'
+    else:
+        return []
+    return [Error(f'DJANGO_MEDIA_PROXY_PATH cannot be used: {problem}.',
+                  hint='Leave it unset, and Django sends the uploaded files itself. deploy/compose.yml sets it for the stack\'s '
+                       'own proxy.', id='core.E013')]
+
+
 @register(Tags.security, deploy=True)
 def production_settings(app_configs, **kwargs):
     """What Django's own deploy checks do not hold a production server (DEBUG off) to (config/settings.py, the

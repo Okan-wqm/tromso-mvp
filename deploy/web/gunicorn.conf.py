@@ -13,6 +13,8 @@
 """
 import os
 
+from gunicorn.glogging import Logger
+
 
 def _number(name, default):
     value = os.environ.get(name, '')
@@ -33,7 +35,10 @@ worker_class = 'gthread'
 # (DB_CONN_MAX_AGE), so workers x threads x the web containers must stay well below the database's max_connections.
 workers = _number('GUNICORN_WORKERS', 3)
 threads = _number('GUNICORN_THREADS', 4)
-# A request that takes longer is cut off and its worker restarted. The proxy waits a little longer (deploy/proxy).
+# A worker whose main loop is silent this long is restarted. It does not end a long request: with threads the loop goes on
+# while one of them works or waits, so nothing here bounds a request. What does: the proxy hands over whole bodies and takes
+# whole answers, and gives up on an answer after 130 s (deploy/proxy); each piece of long work has a limit of its own (a
+# PDF's text: KNOWLEDGE_READ_SECONDS).
 timeout = _number('GUNICORN_TIMEOUT', 120)
 graceful_timeout = _number('GUNICORN_GRACEFUL_TIMEOUT', 30)
 keepalive = 5
@@ -43,10 +48,21 @@ max_requests = _number('GUNICORN_MAX_REQUESTS', 2000)
 max_requests_jitter = max(1, max_requests // 10)
 # The root file system is read-only (deploy/compose.yml): the workers' heartbeat files live in memory.
 worker_tmp_dir = '/dev/shm'
-# The proxy writes the access log (with the one-time link of a password mail cut out, deploy/proxy); gunicorn writes
-# its own events and errors to stderr, which the container runtime keeps and rotates.
+# The proxy writes the access log (without queries and the one-time key of a password mail, deploy/proxy); gunicorn writes
+# its own events and errors to stderr, which the container runtime keeps and rotates; an error quotes the address asked for,
+# so its lines are written by the program's own rules (core/logs.py).
 accesslog = None
 errorlog = '-'
+
+
+class logger_class(Logger):
+    def setup(self, cfg):
+        super().setup(cfg)
+        from core.logs import Dated         # here: the checkout is on the path once the server has read this file
+        for handler in self.error_log.handlers:
+            handler.setFormatter(Dated(self.error_fmt, self.datefmt))
+
+
 loglevel = os.environ.get('GUNICORN_LOG_LEVEL', 'info')
 # The request's own size limits stay gunicorn's; the body limit is the proxy's (client_max_body_size).
 proc_name = 'balik-web'

@@ -46,6 +46,9 @@ class Employee(AuditedModel):
     last_name = models.CharField(_('Last name'), max_length=100, blank=True)
     employment_type = models.CharField(_('Employment type'), max_length=20, choices=Type.choices,
                                        default=Type.STAFF)
+    # Whose ordinary hours the person has; empty: the company's standard week and longest day (Scheduling settings).
+    working_time_group = models.ForeignKey('hr.WorkingTimeGroup', null=True, blank=True, on_delete=models.PROTECT,
+                                           related_name='employees', verbose_name=_('Working time group'))
     joined_on = models.DateField(_('Joined on'))
     left_on = models.DateField(_('Left on'), null=True, blank=True)
 

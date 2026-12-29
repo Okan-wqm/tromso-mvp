@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %} Above the Holidays list, in both looks (HolidayResource.list_above_next, hr/holiday_list.html): the way to add a year's
+   public holidays in one go (hr.resources.scheduling.NorwayHolidaysView). {% endcomment %}
+{% if can_add %}<p class="{% if UI_NEXT %}ui-cell-sub{% else %}muted{% endif %}"><a href="{% url 'hr:holiday_norway' %}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "Add Norway’s public holidays" %}</a></p>{% endif %}

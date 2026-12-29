@@ -25,7 +25,7 @@
     <tbody>
       {% for row in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'reports:lossplacement_edit' row.pk %}" data-modal>{{ row.cause_label }}</a>{% else %}<span class="row-title">{{ row.cause_label }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'reports:lossplacement_edit' row.pk %}" data-modal>{{ row.cause_label }}</a>{% else %}<a class="row-title" href="{% url 'reports:lossplacement_detail' row.pk %}" data-modal>{{ row.cause_label }}</a>{% endif %}</td>
         <td>{{ row.get_kind_display }}</td>
         <td>{% if row.category %}{{ row.category }}{% else %}<span class="warn-text">{% trans "Not placed" %}</span>{% endif %}</td>
         <td>{{ row.basis|default:"—" }}</td>

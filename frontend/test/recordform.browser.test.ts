@@ -413,7 +413,8 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
     await t.test('a whole page that answers a draft gives the field that changed the focus; a switched-off submit cannot be pressed', async () => {
       const page = await opened(browser, weighing({ focus: 'avg_weight_g', submitDisabled: true }));
       try {
-        await page.tab.waitForFunction(() => document.activeElement?.getAttribute('name') === 'avg_weight_g', undefined, { timeout: 5000 });
+        await page.tab.waitForFunction(() => document.activeElement?.getAttribute('name') === 'avg_weight_g', undefined, { timeout: 5000 })
+          .catch(() => assert.fail('the field that asked for the draft does not have the focus'));
         assert.equal(await page.tab.evaluate(() => (document.querySelector('button[type="submit"]') as HTMLButtonElement).disabled), true);
       } finally {
         await page.close();
@@ -422,15 +423,19 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
 
     await t.test('while a draft is out the fields stay open, it is said, and what is typed stays in its box with the focus and the caret (UI-2)', async () => {
       const page = await opened(browser, weighing());
+      let answer = () => {};                          // the draft is out until the test lets the server answer it, however slow or fast the machine
+      const held = new Promise<void>((done) => { answer = done; });
       try {
+        await page.tab.route('**/*', async (route) => { if (route.request().method() === 'POST') await held; await route.continue(); });
         await typed(page.tab, 'input[name="sample_count"]', '20');
         await page.tab.keyboard.press('Tab');
-        await drafted(page.posted);
+        await page.tab.waitForSelector('[role="status"]:has-text("Updating…")', { timeout: 5000 });     // said, politely, while it loads
         assert.equal(await inert(page.tab, 'input[name="avg_weight_g"]'), false, 'the next box is open');
-        assert.equal(await page.tab.locator('[role="status"]:has-text("Updating…")').count(), 1, 'said, politely, while it loads');
         await page.tab.locator('input[name="avg_weight_g"]').selectText();
         await page.tab.keyboard.type('195');
         await page.tab.keyboard.press('ArrowLeft');
+        assert.equal(await page.tab.locator('form[data-drafting]').count(), 1, 'the draft was out all the while');
+        answer();
         await page.tab.waitForSelector('form:not([data-drafting])', { timeout: 5000 });
         await page.tab.keyboard.type('.');
         assert.deepEqual([await page.tab.inputValue('[name="sample_count"]'), await page.tab.inputValue('[name="avg_weight_g"]')], ['20', '19.5']);
@@ -483,6 +488,7 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
         await page.tab.keyboard.press('Tab');
         await page.tab.locator('input[name="avg_weight_g"]').selectText();
         await page.tab.keyboard.type('195');
+        await drafted(page.posted);        // begun first: before it starts no draft is running either
         await page.tab.waitForSelector('form[data-drafting]', { state: 'detached' });
         assert.equal(await page.tab.locator('label:has-text("Average weight") .ui-field-mark').count(), 0, 'drawn as required');
         assert.equal(await page.tab.inputValue('[name="avg_weight_g"]'), '195');

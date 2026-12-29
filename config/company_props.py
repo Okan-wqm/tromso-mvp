@@ -5,7 +5,7 @@ area pages already say keeps their own msgids (the upcoming reports, the board's
 a page says the same thing in both looks (core.pagesays holds the new page to the old one)."""
 from django.urls import reverse
 from django.utils import formats, timezone
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _, ngettext, pgettext
 
 from core import ui
 from core.dates import company_zone
@@ -219,7 +219,7 @@ def _alarms(alarms):
 def _people(people):
     board = people['board']
     words = {'upcoming': _('Upcoming'), 'here': _('Here now'), 'not_in': _('Not in yet'), 'absent': _('Absent'),
-             'on_leave': _('On leave'), 'forgotten': _('Clock-out forgotten'), 'done': _('Done')}
+             'on_leave': _('On leave'), 'forgotten': _('Clock-out forgotten'), 'done': pgettext('attendance', 'Done')}
     tiles = [{'key': 'planned', 'label': _('Planned today'), 'figure': whole(board.planned)}]
     for tile in board.tiles:
         if tile.key == 'forgotten' and not tile.count:

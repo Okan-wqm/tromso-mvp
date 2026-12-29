@@ -54,6 +54,9 @@ from .models import (
     WriteOffReason,
 )
 
+# More medicine taken than the treatment's dose gives, gone past: kept with the log entry alone.
+DOSE_ACK = 'dose_ack'
+
 __all__ = ['AlreadyRecorded', 'count', 'draw_for_treatment', 'issue', 'item_for', 'receive', 'return_to_supplier',
            'transfer', 'void', 'write_off']
 
@@ -198,7 +201,7 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
     time it happened (`_placed`: `at`, `side`, `replaces`). `link(operation)` writes what the operation is linked to
     (a taking's draw) after its lines and before its log entry, so the entry is stamped with what it is about (M1).
     `taking`: the treatment a taking is for (Enter again never crosses the seal, M2). `acks`: the names of the questions
-    (`_asked`) the person ticked."""
+    (`_asked`, `_beyond_dose`) the person ticked."""
     with transaction.atomic():
         items = locked(InventoryItem, {entry.lot.item.pk for entry in entries}
                        | set(_items_at(location) if location is not None else ()))
@@ -225,8 +228,10 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
             seen.add(key)
         with sealing.as_viewer(user):
             warned = _asked(kind, supplier, day, entries, taking)
-        if any(name not in acks for name in warned):
-            raise ValidationError({name: said for name, said in warned.items() if name not in acks})
+            beyond = _beyond_dose(taking, entries) if taking is not None else None
+        asked = {**warned, DOSE_ACK: beyond.message()} if beyond is not None else warned
+        if any(name not in acks for name in asked):
+            raise ValidationError({name: said for name, said in asked.items() if name not in acks})
         clock = locations[(location or entries[0].location).pk]     # the site whose clock `at` is read on
         ordered_at, replaces, entered, given = _placed(kind, day, places, clock, at, side, replaces, taking)
         # entered again in its place: its order of entry (R3-H1), the moment it was recorded (R4-H1) and the mark of a
@@ -251,7 +256,7 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
         _check_timeline(set(items), new_op_id=operation.pk)
         if kind == OperationKind.COUNT:
             _check_counted(operation, entries)
-        _log(user, AuditLog.Action.CREATE, operation, zone_of(clock.site))
+        _log(user, AuditLog.Action.CREATE, operation, zone_of(clock.site), **({'beyond': beyond} if beyond is not None else {}))
         return operation
 
 
@@ -467,6 +472,15 @@ def _asked(kind, supplier, day, lines, taking=None):
     return {MEDICINE_ACK: said} if said else {}
 
 
+def _beyond_dose(treatment, lines):
+    """What a taking (`lines`, not in the book yet), with the live ones before it, is asked about when it is more than the
+    treatment's dose gives (farm.health.dose.OffDose), else None. Too little is never asked: the next taking may bring the rest."""
+    from farm.health import dose, read as health_read, store
+    before = store.provider().taken([treatment.pk]).get(treatment.pk, (0,))[0]
+    return dose.of(treatment, before - sum(line.quantity for line in lines),
+                   health_read.STORE_UNITS[lines[0].lot.item.unit], taken=True)[0]
+
+
 def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
     """Step 4: the physical book of every item (its lines alone) taken below 0 by no departure the write makes short
     (`fold.made_short`: a shortfall already in the book, a past one no void can reach any more, is not this write's,
@@ -568,7 +582,7 @@ def label(operation, lines=None):
                                         lots, operation.date.isoformat()) if part)
 
 
-def _log(user, action, operation, zone):
+def _log(user, action, operation, zone, beyond=None):
     lines = list(operation.lines.select_related('location__site', 'lot__item__feed', 'lot__item__medicine', 'ordered_for'))
     with audit.source_language():
         names = ['kind', 'date', 'location', 'supplier', 'reference', 'notes']
@@ -590,8 +604,10 @@ def _log(user, action, operation, zone):
                 draw = TreatmentDraw.objects.select_related('treatment').filter(operation=operation.pk).first()
             changes[str(InventoryOperation._meta.get_field(MEDICINE_ACK).verbose_name)] = [None, audit.sealed(
                 lambda: ' '.join(_asked(operation.kind, None, operation.date, lines, draw and draw.treatment)[MEDICINE_ACK]))]
+        if beyond is not None:
+            changes[str(gettext_lazy('Warnings acknowledged'))] = [None, beyond.message()]
         audit.record(user, action, operation, changes, label=label(operation, lines),
-                     severity=AuditLog.Severity.CRITICAL if accepted or operation.medicine_ack
+                     severity=AuditLog.Severity.CRITICAL if accepted or operation.medicine_ack or beyond is not None
                      else AuditLog.Severity.NORMAL)
 
 
@@ -700,7 +716,8 @@ def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None
     medicine, a day outside the course or one that has not come where the fish are, a lot expired on the day (usable
     through its expiry date: 5.1), and by the store's own rules (the time question, the shortfall). Asked for a tick
     (`acks`, MEDICINE_ACK), never refused: a lot ordered for another site or on another prescription, or what is left of
-    one after an earlier treatment (inventory/ordered.py; LAW-2)."""
+    one after an earlier treatment (inventory/ordered.py; LAW-2), or more in all than the treatment's dose gives
+    (`_beyond_dose`)."""
     from farm.health import read as health_read
     from farm.health.services import _units_of, treatment_label
     from farm.stock.services import refuse_withheld

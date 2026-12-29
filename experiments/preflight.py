@@ -7,19 +7,26 @@ from the stored rows and changing nothing. `manage.py experiments_sealing_prefli
 - the replicates whose tanks are exactly the live tanks of a system on the same days but hold no whole-system booking:
   a tank could join or leave that system meanwhile; the lead books the system on the Places tab;
 - the approvals that have ended while their experiment runs;
-- the live shares held by a person whose account is inactive, and the system bookings with no live tank tagged.
+- the live shares held by a person whose account is inactive, and the system bookings with no live tank tagged;
+- how many entries of the activity log name a tank or a system of confidential work and are read by everyone who opens the
+  log: written before an entry was kept with every record it names (core.audit.stamp; SEC-1). The log is append-only, so they
+  are counted and stay.
 
 Its lines are for the owner, in English."""
-from collections import defaultdict
+import re
+from collections import Counter, defaultdict
+from datetime import datetime, time
 
-from django.db.models import Q
+from django.db.models import F, Min, Q, TextField
+from django.db.models.functions import Cast
 
 from core import sealing
-from core.dates import company_today
+from core.dates import company_today, company_zone
+from core.models import AuditLog
 from farm.models import System, Tank
 
 from .models import Experiment, ExperimentShare, Member, ReplicateSystem, ReplicateUnit, Status
-from .sealing import live
+from .sealing import cells, live
 
 ANNOUNCEMENT = (
     'Experiments are now confidential. Every experiment is sealed: its team and the people its lead shares a part with '
@@ -54,7 +61,30 @@ def report(today=None):
                         .select_related('replicate__group__experiment', 'system').order_by('from_on')):
             lines.append(f'{booking.replicate.group.experiment.code}: the booking of {booking.system.code} has no live '
                          f'tank tagged.')
+        lines.extend(_named_in_the_log())
     return lines
+
+
+def _named_in_the_log():
+    """The entries a person outside every team may read that hold the code of a tank or a system in a cell, written since its
+    first day in one, by kind of record. By the code as a word: a tank called "3" counts every entry with a 3 in it."""
+    since = {}
+    for place in ('unit', 'system'):
+        since.update(cells().filter(**{f'{place}__isnull': False}).values_list(f'{place}__code').annotate(Min('from_on')))
+    found = {}
+    with sealing.as_nobody():
+        for code, first in since.items():
+            word = rf'(^|\W){re.escape(code)}(\W|$)'
+            began = datetime.combine(first, time.min, tzinfo=company_zone())
+            found.update(AuditLog.objects.filter(created_at__gte=began).annotate(
+                said=Cast(F('changes'), TextField())).filter(Q(said__regex=word) | Q(entity_label__regex=word))
+                .values_list('pk', 'entity_type'))
+    if not found:
+        return []
+    kinds = ', '.join(f'{kind} {count}' for kind, count in sorted(Counter(found.values()).items()))
+    return [f'The activity log: entries that name a tank or a system of confidential work and are read by everyone who opens '
+            f'the log: {len(found)} ({kinds}). They were written before an entry was kept with every record it names, and '
+            f'the log cannot be changed.']
 
 
 def _whole_systems(experiments):

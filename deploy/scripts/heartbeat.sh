@@ -16,10 +16,16 @@
 #     F4-2). None for the kept loss is said, a failure once HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1 (set at go-live).
 # Which monitors take which addresses: docs/ops/monitoring.md. The ping goes from the server straight to the monitor,
 # past neither the proxy nor Cloudflare. Exit 1 on a failure of the main check.
+# The console's Server page (core.server) shows what the last run found: each line's check and state are written to the
+# table core_server_lines, as the backup role, which may write that table alone. Never a line's words: they may name the
+# server's folders and addresses, and stay here.
+#   heartbeat.sh --say    the same lines, no monitor asked and nothing written (scripts/go-live.sh)
 #
 # Checks (each threshold from farm.env), each line named by the words before its first ":", a name of its own per check
 # (REVIEW-followups-3 F3-2: `service <name>`, `jobs <job>` and `jobs loop`, `alarms worker`, `alarms dead man`, ...):
 #   services    every service of the stack running and healthy (release: exited 0)
+#   client address  while the Cloudflare Tunnel runs, the proxy takes each person's address from it (docs/ops/access.md, A):
+#               without that its limits, the sign-in's too, count everybody as one
 #   jobs        the jobs' own verdict (deploy/web/jobs.sh health): every job's last run passed (each one that did not
 #               named), the loop going; said at once, before the container's health check turns
 #   alarms      the alarm worker's own verdict (manage.py alarm_worker_health, as the pages say it): the alarms checked
@@ -28,6 +34,10 @@
 #   disk        the disk Docker keeps its volumes on below HEARTBEAT_DISK_PERCENT (80) %
 #   certificates  the console's and the broker's certificate valid for HEARTBEAT_CERT_DAYS (21) days more
 #   backup      the backup service healthy: its last dump, base backup and ship done and none overdue, its archiver ok
+#   backup proof  the last backup really restored and counted, within BACKUP_PROOF_DAYS (7) and two days (agent.sh proof,
+#               the compose service `proof`): what it showed, and how long ago
+#   upgrade     no upgrade of the farm half done with nobody running it (deploy/scripts/upgrade.sh state: the server was
+#               restarted in the middle of it, or it stopped and was left): the console may be down until somebody goes on
 #   timescaledb the database's own jobs (compression, the rollups' refresh): none whose last run failed, none
 #               switched off, none more than HEARTBEAT_JOB_LATE_MINUTES (60) past its start (the scheduler not
 #               running, or out of background workers: docs/ops/upgrade.md), none running for longer than that (a run
@@ -46,10 +56,14 @@
 #               deletes sensor data by age (no retention policy, no job calling drop_chunks), the rollups' refresh,
 #               compression and daily jobs there and none failing, the late limit inside their window, the readings and
 #               every rollup compressed per channel
+#   server page  these lines written for the console's Server page: said only when that failed (the page then says itself that
+#               it hears nothing)
 #   too old     no message refused as too old in the last HEARTBEAT_TOO_OLD_MINUTES (60; 0 turns it off): each such
 #               message is kept whole as a dead letter, but its readings are not stored (manage.py sensors_storage
 #               --too-old names the devices); on its own monitor check when one is set
 set -u
+say_only=0
+[ "${1:-}" != --say ] || say_only=1
 cd "$(dirname "$0")/.." || exit 1
 ENV_FILE=${ENV_FILE:-farm.env}
 COMPOSE=${COMPOSE:-docker compose --env-file $ENV_FILE}
@@ -175,14 +189,14 @@ call() {  # call COMMAND...: its output (and errors); "no answer within CALL_SEC
   case "$status" in 124|137) echo "no answer within $CALL_SECONDS s" ;; esac
   return "$status"
 }
-ask_db() {  # ask_db SQL: one value, asked as the backup role (reads every row, writes nothing)
+ask_db() {  # ask_db SQL: one value, asked as the backup role (reads every row, writes the Server page's lines alone)
   call $COMPOSE exec -T -e SQL="$1" db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/db_backup_password) psql -X -At \
     -v ON_ERROR_STOP=1 -h 127.0.0.1 -U balik_backup -d "$POSTGRES_DB" -c "$SQL"'
 }
 
 states=$(call $COMPOSE ps -a --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}') || bad "compose: $states"
 ingest_healthy=0                                   # read by the kept messages' line (REVIEW-followups-5 F5-6)
-for service in db web jobs alarms proxy mosquitto ingest backup; do
+for service in db web jobs alarms proxy mosquitto ingest backup proof; do
   line=$(echo "$states" | grep "^$service " | head -n 1)
   case "$line" in
     "$service running healthy"*) ok "service $service healthy"; [ "$service" != ingest ] || ingest_healthy=1 ;;
@@ -194,6 +208,22 @@ case "$(echo "$states" | grep '^release ' | head -n 1)" in
   'release exited '*' 0') ok "release exited 0" ;;
   *) bad "release: did not end well: $(echo "$states" | grep '^release ')" ;;
 esac
+
+# What the proxy runs with, not what farm.env says now (it may not have been applied yet).
+if echo "$states" | grep -q '^cloudflared running'; then
+  front=$(setting EDGE_SUBNET 172.31.250.0/24)
+  believes=$(call $COMPOSE exec -T proxy printenv PROXY_REAL_IP_FROM PROXY_REAL_IP_HEADER | tail -n 2)
+  if [ "$believes" = "$front
+CF-Connecting-IP" ]; then
+    ok "client address: each person's own, as the Cloudflare Tunnel passes it on"
+  else
+    bad "client address: the Cloudflare Tunnel runs, and the proxy counts everybody as one address in its limits, the \
+sign-in's too ($(echo "$believes" | tr '\n' ' ')): set PROXY_REAL_IP_FROM=$front and \
+PROXY_REAL_IP_HEADER=CF-Connecting-IP in farm.env and start the proxy again"
+  fi
+else
+  ok "client address: the connection's own (no Cloudflare Tunnel runs)"
+fi
 
 # The jobs' verdict, a line for each failing job (`jobs <job>`) and one for the loop itself (`jobs loop`): every check
 # has a name of its own (REVIEW-followups-3 F3-2), so the last line tells one job's failure from another's.
@@ -251,6 +281,19 @@ done
 
 backup=$(call $COMPOSE exec -T backup sh /usr/local/lib/balik-backup/agent.sh health)
 if [ "$backup" = ok ]; then ok "backup: last dump, base backup and ship done, archiver ok"; else bad "backup: $backup"; fi
+
+proof=$(call $COMPOSE exec -T proof sh /usr/local/lib/balik-backup/agent.sh proof-health)
+case "$proof" in
+  ok*) ok "backup proof: ${proof#ok }" ;;
+  *) bad "backup proof: $(echo "$proof" | tail -n 1)" ;;
+esac
+
+# The upgrade's own record, read by the script that wrote it (its copy beside the record: the checkout may be half-way).
+UPGRADE_DIR=${UPGRADE_DIR:-/var/lib/balik/upgrade}
+if [ -d "$UPGRADE_DIR" ] && [ ! -x "$UPGRADE_DIR" ]; then bad "upgrade: $UPGRADE_DIR cannot be read"
+elif [ ! -e "$UPGRADE_DIR/record" ]; then ok "upgrade: none recorded"
+elif upgrade=$(call sh "$UPGRADE_DIR/upgrade.sh" state); then ok "upgrade: $(echo "$upgrade" | head -n 1)"
+else bad "upgrade: $(echo "$upgrade" | head -n 1) (what to do: sh $UPGRADE_DIR/upgrade.sh state)"; fi
 
 # Every job of the database's scheduler but the usage report (off: timescaledb.telemetry_level, deploy/compose.yml).
 # A failed one is tried again by the scheduler and clears with its next success. A job running now has its next start
@@ -401,8 +444,39 @@ fi
 # The checks of their own (when set): each one's failure, or its success, every run, before the main check's ping, so
 # a ping its monitor refuses is the main check's failure. Nothing here pings up and then down to alert again: a monitor
 # can deliver the two out of order, or resolve an incident someone works on (REVIEW-followups-3 F3-1).
+if [ "$say_only" = 1 ]; then kept_check=0 too_old_check=0 URL='' FAIL_URL=''; fi
 [ "$kept_check" = 0 ] || own_ping "kept loss check" "$KEPT_URL" "$KEPT_FAIL_URL" "$kept_line"
 [ "$too_old_check" = 0 ] || own_ping "too old check" "$TOO_OLD_URL" "$TOO_OLD_FAIL_URL" "$too_old_line"
+# The Server page's rows, tab-separated: name, state, moment, amount. A row per check, its state the worst of its lines:
+# failing (FAIL), warning (its words begin with WARNING), none (nothing is set up, made or heard yet) or ok;
+# then the facts no check judges, without a state: when a dump, a ship and a proof last succeeded, how full the disk is.
+page_rows() {
+  printf '%s' "$report" | awk 'BEGIN { split("ok none warning failing", states, " ") }
+    /^(ok    |FAIL  )/ {
+      line = substr($0, 7); name = line; sub(/:.*/, "", name)
+      if (match(line, /^(disk|release|(service|certificate) [^ :]+)/)) name = substr(line, 1, RLENGTH)
+      said = substr(line, length(name) + 1)
+      state = /^FAIL/ ? 4 : said ~ /^: WARNING/ ? 3 : said ~ /^: (none( yet)?( \(|:)|no status of the ingest yet)/ ? 2 : 1
+      gsub(/[^A-Za-z0-9 ._\/-]/, "?", name); name = substr(name, 1, 80)
+      if (!(name in worst)) order[++rows] = name
+      if (state > worst[name]) worst[name] = state
+    }
+    END { for (i = 1; i <= rows; i++) printf "%s\t%s\t\\N\t\\N\n", order[i], states[worst[order[i]]] }'
+  { call $COMPOSE exec -T backup sh /usr/local/lib/balik-backup/agent.sh times
+    call $COMPOSE exec -T proof sh /usr/local/lib/balik-backup/agent.sh proof-times
+  } | sed -nE 's/^(dump|ship|proof) ([0-9]{9,11})$/\1 \2/p' | while read -r job at; do
+    printf 'last %s\t\t%s\t\\N\n' "$job" "$(date -u -d "@$at" '+%Y-%m-%d %H:%M:%S+00')"
+  done
+  case "$used" in ''|*[!0-9]*) ;; *) printf 'disk used\t\t\\N\t%s\n' "$used" ;; esac
+}
+# Written after the checks' own pings (their failures are lines too) and before the main one, which says a write that failed.
+# Not by --say: a run by hand would make a timer that has stopped look alive on the page.
+if [ "$say_only" = 0 ]; then
+  written=$(page_rows | call $COMPOSE exec -T db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/db_backup_password) psql -X -q -1 \
+    -v ON_ERROR_STOP=1 -h 127.0.0.1 -U balik_backup -d "$POSTGRES_DB" -c "DELETE FROM core_server_lines" \
+    -c "COPY core_server_lines (name, state, moment, amount) FROM STDIN"') \
+    || bad "server page: these lines could not be written for it ($(echo "$written" | tail -n 1))"
+fi
 # The main check. Its last line names every failing check (the words before the first ":" of each FAIL line, a name of
 # its own for each check: REVIEW-followups-3 F3-2), so the body a monitor shows says what fails without reading it all.
 names=$(printf '%s' "$report" | sed -n 's/^FAIL  \([^:]*\):.*/\1/p' | LC_ALL=C sort -u | paste -sd ',' - \

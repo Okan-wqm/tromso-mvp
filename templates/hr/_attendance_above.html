@@ -1,0 +1,3 @@
+{% load i18n crud %}{% comment %} Above the Attendance list, in both looks (AttendanceRecordResource.list_above_next, hr/attendance_list.html): the way to
+   the same stretches added up by week (hr.views.hours_worked). {% endcomment %}
+<p class="{% if UI_NEXT %}ui-cell-sub{% else %}muted{% endif %}"><a href="{% url 'hr:hours'|mounted:request %}">{% trans "Hours worked by week" %}</a></p>

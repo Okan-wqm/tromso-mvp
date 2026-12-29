@@ -47,6 +47,14 @@ def said_another_way(name, response):
             (_('Standard week (minutes)'), _('Standard week')), (limits.standard_week_minutes, minutes_said(limits.standard_week_minutes)),
             (_('Minimum rest between shifts (minutes)'), _('Minimum rest between shifts')),
             (limits.min_rest_minutes, minutes_said(limits.min_rest_minutes)),
+            (_('Longest working day (minutes)'), _('Longest working day')), (limits.max_day_minutes, minutes_said(limits.max_day_minutes)),
+            (_('Shortest weekly rest (minutes)'), _('Shortest weekly rest')),
+            (limits.min_weekly_rest_minutes, minutes_said(limits.min_weekly_rest_minutes)),
+            (_('A break is needed in a shift longer than (minutes)'), _('A break is needed in a shift longer than')),
+            (limits.break_after_minutes, minutes_said(limits.break_after_minutes)),
+            (_('A longer break is needed from (minutes of work)'), _('A longer break is needed from')),
+            (limits.long_day_minutes, minutes_said(limits.long_day_minutes)),
+            (_('The longer break (minutes)'), _('The longer break')), (limits.long_break_minutes, minutes_said(limits.long_break_minutes)),
             (_('Punch window (minutes)'), _('Punch window')), (limits.punch_window_minutes, minutes_said(limits.punch_window_minutes)),
             (_('Absent after (minutes)'), _('Absent after')), (limits.absent_after_minutes, minutes_said(limits.absent_after_minutes)),
             (_('A clock-in counts as forgotten after (hours)'), _('A clock-in counts as forgotten after')),
@@ -206,6 +214,15 @@ class TodayRosterTests(TestCase):
                                  if tile.count or tile.key in ('here', 'not_in', 'absent', 'on_leave')})
         self.assertEqual((parts['upcoming'], parts['here'], parts['not_in'], parts['on_leave'], parts['done']), (1, 2, 1, 1, 1))
         self.assertGreaterEqual(parts['absent'], 1)
+
+    def test_who_went_home_is_finished_not_carried_out_as_a_task(self):
+        for language, done, carried_out in (('nb', 'Ferdig', 'Utført'), ('tr', 'Bitirdi', 'Tamamlandı')):
+            self.client.cookies['django_language'] = language
+            for look in ('classic', 'next'):
+                with self.subTest(language=language, look=look):
+                    page = self.client.get(reverse('hr:production_today'), {'ui': look})
+                    self.assertContains(page, done)
+                    self.assertNotContains(page, carried_out)
 
     def test_the_planned_board_says_everything_the_classic_board_says_in_three_languages(self):
         for language in ('en', 'nb', 'tr'):

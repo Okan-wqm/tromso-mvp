@@ -26,7 +26,7 @@ One row per (channel, calibration epoch) of the live, active configuration, colu
 |---|---|---|
 | `connection_id` | uuid | the broker connection (`sensors_connection.id`) |
 | `host`, `port`, `use_tls` | varchar, int, bool | where the broker is |
-| `username`, `secret_file` | varchar | the service's own sign-in at the broker; `secret_file` is a file name under `/run/secrets`, never the secret |
+| `username`, `secret_file` | varchar | the service's own sign-in at the broker; `secret_file` is a file name under `/run/secrets`, never the secret; it begins with `mqtt_` (the ingest reads no other file for a broker) |
 | `client_id`, `keepalive_s` | varchar, int | MQTT client id (unique among live connections), keep-alive 5..600 s |
 | `device_id`, `device_code` | uuid, varchar | the device (`sensors_device.id`) |
 | `topic` | varchar | the topic the device publishes on: no `#`, no leading `$`, at most one `+` and only as a whole level; the device is this row whatever the `+` level holds |

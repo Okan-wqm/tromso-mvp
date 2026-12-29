@@ -91,7 +91,8 @@ logistics (config/navigation.py:215-218).
   about and logged as critical."), stored and logged as critical, never refused: a harvest for food refused today and
   entered again dated the day before the course looks like a late entry (core-fixes-6a-2 B6).
 - **The earliest suitable day**: the later of the withdrawal's end and the first day the purge can be complete, and
-  which of the two decides (farm/handling/check.py:40-44, 421-437).
+  which of the two decides (farm/handling/check.py:40-44, 421-437). Of fish with no feeding on record it says "No feeding of
+  these fish is recorded …: the fast is not checked", on the harvest plan, the production plans and the plan's dialog.
 - **The withdrawal guard** leaves the harvest it records to its own handling check (farm/health/withdrawal.py:1492).
   A transfer that puts held fish and fish that are not together is asked about by the guard (the owner's decision 8)
   (farm/health/withdrawal.py:1492-1494).

@@ -32,7 +32,18 @@ def person(user):
 @register.filter
 def people(users):
     """The people a task is for, by name, in one line."""
-    return ', '.join(read.person(user) for user in users)
+    return read.names(users)
+
+
+@register.filter
+def out_of_reach(reached):
+    """What there is to say of the people a task is for who never see it (tasks.read.reaching), a line per reason."""
+    lines = []
+    if reached is not None and reached.lost:
+        lines.append(_('Can no longer read tasks: %(names)s') % {'names': people(reached.lost)})
+    if reached is not None and reached.blind:
+        lines.append(_('Do not see this place, confidential work is done there: %(names)s') % {'names': people(reached.blind)})
+    return lines
 
 
 @register.filter

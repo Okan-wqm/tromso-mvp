@@ -41,7 +41,7 @@
         </td>
         <td class="nowrap">{{ document.year|default:"–" }}</td>
         <td>{{ document.topic_labels|join:", "|default:"–" }}</td>
-        <td>{% for species in document.species.all %}{{ species.common_name }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</td>
+        <td>{{ document.species_names|default:"–" }}</td>
         <td class="nowrap">
           {% if document.file %}
           <a href="{% url 'knowledge:document_file' document.pk %}" target="_blank" rel="noopener">{% include "icons/_icon.html" with name="file-text" %}PDF</a>

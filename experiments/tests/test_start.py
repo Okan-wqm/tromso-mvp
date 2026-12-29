@@ -9,6 +9,7 @@ from django.test import TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from core.dates import day_name
 from core.models import AuditLog
 from core.testing import NoMidnightInside
 from farm.feeding import read as feeding_read
@@ -221,7 +222,7 @@ class RefusalTests(StartTestCase):
         self.assertEqual(self.codes(), [('error', 'standing_assignment'), ('warning', 'protocol_unassigned')])
         text = self.assess().errors[0].text
         self.assertEqual(text, 'T-01 already has the feeding protocol Low protein assigned (from '
-                               f'{self.day(3).isoformat()}, with no last day): end it first, for starting an '
+                               f'{day_name(self.day(3))}, with no last day): end it first, for starting an '
                                'experiment never ends another record.')
         self.assertEqual(self.refused(self.start)[NON_FIELD_ERRORS], [text])
         self.assertIsNone(ProtocolAssignment.objects.get(pk=standing.pk).valid_until)        # not ended for the person

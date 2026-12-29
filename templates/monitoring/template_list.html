@@ -13,7 +13,7 @@
     <tbody>
       {% for template in objects %}
       <tr>
-        <td>{% if can_change and not template.is_builtin %}<a class="row-title" href="{% url 'monitoring:cardtemplate_edit' template.pk %}">{{ template.shown_name }}</a>{% else %}<span class="row-title">{{ template.shown_name }}</span>{% endif %}{% if template.is_builtin %} <span class="badge badge-inactive">{% trans "Built in" %}</span>{% endif %}{% if template.description %}<span class="row-sub">{{ template.description }}</span>{% endif %}</td>
+        <td>{% if can_change and not template.is_builtin %}<a class="row-title" href="{% url 'monitoring:cardtemplate_edit' template.pk %}">{{ template.shown_name }}</a>{% else %}<a class="row-title" href="{% url 'monitoring:cardtemplate_detail' template.pk %}">{{ template.shown_name }}</a>{% endif %}{% if template.is_builtin %} <span class="badge badge-inactive">{% trans "Built in" %}</span>{% endif %}{% if template.description %}<span class="row-sub">{{ template.description }}</span>{% endif %}</td>
         <td class="num">{{ template.rules }}</td>
         <td class="num">{{ template.boards }}</td>
         <td class="num">{{ template.cards }}</td>

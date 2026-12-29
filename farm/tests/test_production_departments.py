@@ -8,7 +8,7 @@ from django.urls import reverse
 from core.audit import message
 from core.models import AuditLog
 
-from ..models import ProductionDepartment, Site
+from ..models import ProductionDepartment, Site, System, Tank
 from .helpers import leave_without_site, role
 from core.testing import delete_confirmed
 
@@ -86,7 +86,7 @@ class DepartmentValidationTests(ProductionDepartmentTestCase):
 
     def test_name_is_unique_within_a_site_only(self):
         self.make(name='Hatchery hall', code='X1')
-        errors = self.errors(site=self.bergen, code='X2')
+        errors = self.errors(site=self.bergen, name='HATCHERY Hall', code='X2')
         self.assertEqual(errors['name'], ['This site already has a production department with this name.'])
         self.client.post(reverse('farm:productiondepartment_create'), production_department_data(self.tromso, code='X3'))
         self.assertTrue(ProductionDepartment.objects.filter(site=self.tromso, name='Hatchery hall').exists())
@@ -156,7 +156,7 @@ class DepartmentManagerTests(ProductionDepartmentTestCase):
 
     def setUp(self):
         super().setUp()
-        self.user.groups.add(role('HR administration', 'change_officedepartment'))     # who may choose the manager
+        self.user.groups.add(role('HR administration', 'all_employee'))     # who may choose the manager (hr.scope)
         self.kari = get_user_model().objects.create_user('kari', 'kari@example.com', 'x')
         self.ola = get_user_model().objects.create_user('ola', 'ola@example.com', 'x', is_active=False)
 
@@ -197,3 +197,56 @@ class DepartmentManagerTests(ProductionDepartmentTestCase):
         offered = self.client.get(reverse('farm:productiondepartment_edit', args=[department.pk])
                                   ).context['form'].fields['manager'].queryset
         self.assertIn(self.ola, offered)
+
+
+class DepartmentStatusTests(ProductionDepartmentTestCase):
+    """XCK-12: the status only HR read is set on the form: an inactive department keeps what it has and is offered for
+    nothing new; its capacity says what it counts."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.groups.add(role('Units', 'view_tank', 'add_tank', 'change_tank', 'view_system', 'add_system', 'change_system'))
+        self.hall, self.closed = self.make(name='Hall A', code='HA'), self.make(name='Hall B', code='HB')
+        self.edit = reverse('farm:productiondepartment_edit', args=[self.closed.pk])
+
+    def close(self):
+        return self.client.post(self.edit, production_department_data(self.bergen, name='Hall B', code='HB', status='inactive',
+                                                                      version='1'))
+
+    def offered(self, page, field, *args):
+        return set(self.client.get(reverse(page, args=args)).context['form'].fields[field].queryset)
+
+    def test_set_shown_logged_and_set_back(self):
+        self.assertEqual(self.close().status_code, 302)
+        self.closed.refresh_from_db()
+        self.assertEqual(self.closed.status, 'inactive')
+        self.assertEqual(AuditLog.objects.filter(entity_id=str(self.closed.pk)).latest('created_at').changes['Status'],
+                         [message('Active'), message('Inactive')])
+        for ui in ('classic', 'next'):
+            page = self.client.get(reverse('farm:productiondepartment_list'), {'ui': ui}).content.decode()
+            self.assertIn('HB · Inactive', page.replace('\\u00b7', '·'), ui)          # the island's props are JSON
+        self.assertEqual(self.client.get(self.edit).context['form']['status'].value(), 'inactive')
+        self.client.post(self.edit, production_department_data(self.bergen, name='Hall B', code='HB', status='active', version='2'))
+        self.closed.refresh_from_db()
+        self.assertEqual(self.closed.status, 'active')
+
+    def test_a_page_opened_before_the_field_came_leaves_it_as_it_is(self):
+        self.close()
+        self.client.post(self.edit, production_department_data(self.bergen, name='Hall C', code='HB', version='2'))
+        self.closed.refresh_from_db()
+        self.assertEqual((self.closed.name, self.closed.status), ('Hall C', 'inactive'))
+
+    def test_not_offered_for_a_new_unit_or_system_and_kept_by_those_in_it(self):
+        inside = System.objects.create(name='Loop', code='LP', site=self.bergen, production_department=self.closed)
+        unit = Tank.objects.create(production_department=self.closed, name='Tank 1', code='T-1', kind='tank', shape='circular',
+                                   water_type='freshwater', material='fiberglass', diameter=4, depth=2, max_density_kg_m3=25)
+        self.close()
+        self.assertEqual(self.offered('farm:tank_create', 'production_department'), {self.hall})
+        self.assertEqual(self.offered('farm:system_create', 'production_department'), {self.hall})
+        self.assertEqual(self.offered('farm:tank_edit', 'production_department', unit.pk), {self.hall, self.closed})
+        self.assertEqual(self.offered('farm:system_edit', 'production_department', inside.pk), {self.hall, self.closed})
+
+    def test_the_capacity_says_kg_of_fish(self):
+        self.assertEqual(self.client.get(self.edit).context['form'].fields['capacity'].label, 'Capacity (kg of fish)')
+        for ui in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('farm:productiondepartment_list'), {'ui': ui}), 'Capacity (kg of fish)')

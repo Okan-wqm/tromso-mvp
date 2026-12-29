@@ -3,7 +3,7 @@
 that tab (saved as a whole list, logged on the board as one change), so their paths are the list's. Card templates and
 their rules are tabs of Reference data. Said here: how a deleted unit's row behaves, the columns no form writes (the
 old modes, the built-in mark, the layout version) and how the templates' and rules' rules work."""
-from core.datamap import Screen, computed, no
+from core.datamap import Screen, computed, machine, no
 
 # The modes of the boards before card templates: kept for one release so a rollback loses nothing (migration 0004
 # copied them into the templates); no form writes them, the release after drops them.
@@ -11,6 +11,7 @@ OLD_MODE = computed('the mode before card templates, kept for one release for a 
 
 SCREENS = {
     'MonitorBoard': Screen(
+        unread={'default_mode': machine('kept for a way back to the boards before card templates')},
         columns={'default_mode': OLD_MODE},
         note='Deleting a board is a soft delete; its card rows stay and come back with it when it is restored.'),
     'CardTemplate': Screen(

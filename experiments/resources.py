@@ -17,7 +17,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils import formats, timezone
-from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy, pgettext_lazy
 
 from core import already, dialogs, formpanels, listprops as L, sealing as core_sealing
 from core.crud import DRAFT, Resource, ResourceView, RowList, UpdateView, done, filter_by, is_modal, render_page
@@ -28,6 +28,8 @@ from core.ui import is_next
 from core.widgets import DayInput
 from farm.models import Site, Species, System, Tank
 from farm.models.site import zone_of
+from tasks import read as tasks_read, services as tasks_services
+from tasks.models import Task
 
 from . import design as design_module, rawdata, read, sealing, services, words
 from .dialogs import findings_blocks
@@ -35,11 +37,13 @@ from .forms import (
     CopyForm, EndForm, ExperimentForm, MemberFormSet, ReleaseForm, ReplaceForm, StartForm, design_forms, design_rows,
     place_rows, places_forms,
 )
-from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentShare, Member, Replicate, ReplicateUnit,
-                     SharePart, Status)
+from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentShare, Member, Replicate, ReplicateSystem,
+                     ReplicateUnit, SharePart, Status)
 
 EXPERIMENTS, MINE, TEMPLATES = '', 'mine', 'templates'
 VIEWS = (EXPERIMENTS, MINE, TEMPLATES)
+READS_TASKS = ['tasks.view_task', 'tasks.view_taskseries']
+SHOWN_TASKS = 5                    # the tasks named in one notice; the others are counted
 ADD_FACTOR = 'add_factor'          # the marker of the button that adds a factor row to the design grid
 READ_TABS = {'overview': _('Overview'), 'data': _('Data'), 'team': _('Team'), 'looked': _('Who looked')}
 # The part a read tab shows (experiments.sealing): a grantee sees the tabs of the parts they hold; Team is the shell.
@@ -266,6 +270,7 @@ class ExperimentResource(Resource):
             and not experiment.is_template and sealing.in_team(experiment),
             'can_end': can_amend, 'end_url': reverse('experiments:experiment_end', args=[experiment.pk]),
             'phase': read.progress(experiment, today), 'today': today,
+            'sign': read.withdrawal_sign(experiment) if experiment.status != Status.DRAFT and sealing.in_team(experiment) else None,
             # through the seal, never `experiment.copied_from`: a copy may be open while its source is not
             'source': Experiment.all_objects.filter(pk=experiment.copied_from_id).first()
             if experiment.copied_from_id else None}
@@ -427,7 +432,7 @@ def places_panel(experiment, extra):
                            'group': L.cell(cell.group.name), 'replicate': L.cell(f'R{cell.replicate.number}'),
                            'tank': L.cell(f'{cell.unit.code} · {cell.unit.name}'),
                            'from': L.cell(formats.date_format(cell.first, 'DATE_FORMAT')),
-                           'until': L.cell(formats.date_format(cell.last, 'DATE_FORMAT'))})
+                           'until': L.cell(formats.date_format(cell.last, 'DATE_FORMAT'), sub=[words.left(cell)])})
                        for cell in extra.get('cells', ())]),
                    None if extra.get('cells') else formpanels.help_text(words.NO_TANK_IS_PLACED)]
     elif span is None:
@@ -459,8 +464,11 @@ def allocation_banner(experiment):
         said = gettext('Randomised, seed %(seed)d.') % {'seed': experiment.allocation_seed}
         if experiment.allocation_deal is None:                       # dealt before the list was kept (migration 0014)
             return f"{said} {gettext('The codes the tanks had that day are in the activity log.')}"
+        # the group by the name it has now: a copy's groups may have been renamed for their source's names not to be read
+        names = {str(pk): f'{group} R{number}' for pk, group, number in Replicate.objects.filter(
+            group__experiment=experiment).values_list('pk', 'group__name', 'number')}
         return '%s %s' % (said, gettext('Dealt, with the codes of that day: %(deal)s.') % {'deal': '; '.join(
-            f"{row['group']} R{row['number']}: {row['code']}" for row in experiment.allocation_deal)})
+            f"{names.get(row['replicate'], '–')}: {row['code']}" for row in experiment.allocation_deal)})
     if experiment.allocation_method == AllocationMethod.MANUAL:
         return gettext('Placed by hand: %(reason)s') % {'reason': experiment.allocation_note}
     return ''
@@ -499,6 +507,56 @@ class ExperimentDesignView(ResourceView):
                              **r.edit_extras(request, experiment, design))
         response.status_code = 422
         return response
+
+
+def say_tasks_out_of_sight(request, experiment):
+    """After an experiment starts, a tank of it is replaced or released, or who may read it changes: the tasks at the places
+    it seals that are for people who do not see them (tasks.read.out_of_sight_at). Such a routine vanishes from their list
+    while it goes on being planned for them, and an oxygen round nobody does is a danger to the fish (12b-G7). Said and
+    logged on each task, never blocked. Who may not read tasks is told that there are some, not which. An experiment that
+    seals nothing (a draft, or one open to everyone) takes no task out of anybody's sight: it has no cells."""
+    cells = sealing.cells().filter(work=experiment.pk)
+    found = tasks_read.out_of_sight_at(cells.values('unit'), cells.values('system'))
+    if not found:
+        return
+    for record, people in found:
+        tasks_services.note_out_of_sight(request.user, record, people)
+    if not request.user.has_perms(READS_TASKS):
+        messages.warning(request, gettext('There are tasks at the places of this experiment for people who do not see them: '
+                                          'ask whoever plans the tasks to give them to someone who does.'))
+        return
+    messages.warning(request, gettext('These tasks at the places of this experiment are for people who do not see them: '
+                                      '%(tasks)s. Give them to someone who does.') % {'tasks': named(found)})
+
+
+def named(found):
+    """'Oxygen round (Kari); Net check (Ola); 2 more': tasks with the people who do not see them, for one notice."""
+    shown = '; '.join(f'{record} ({tasks_read.names(people)})' for record, people in found[:SHOWN_TASKS])
+    more = len(found) - SHOWN_TASKS
+    if more > 0:
+        shown += '; ' + ngettext('%(count)d more', '%(count)d more', more) % {'count': more}
+    return shown
+
+
+def tasks_to_go_out_of_sight(request, experiment):
+    """What the Start dialog says ahead of the tasks that `say_tasks_out_of_sight` names once a draft has started, '' when
+    there are none: starting cannot be taken back, and the oxygen round can be given to someone else first. Only said; the
+    log is written with the start."""
+    placed = ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
+    booked = ReplicateSystem.objects.filter(replicate__group__experiment=experiment)
+    records = tasks_read.lying_on(placed, booked, sealing.today(experiment.site))
+    given = {person for record in records for person in record.assignees.all()}
+    able = set(tasks_read.readers().filter(pk__in=[person.pk for person in given]))
+    out = set(sealing.kept_out(experiment, Task, able))
+    found = [(record, [person for person in record.assignees.all() if person in out]) for record in records]
+    found = [(record, people) for record, people in found if people]
+    if not found:
+        return ''
+    if not request.user.has_perms(READS_TASKS):
+        return gettext('Once it starts, tasks at its places go out of sight of the people they are for. First ask whoever plans '
+                       'the tasks to give them to someone who will see them.')
+    return gettext('Once it starts, these tasks at its places go out of sight of the people they are for: %(tasks)s. First give '
+                   'them to someone who will see them.') % {'tasks': named(found)}
 
 
 class ExperimentPlacesView(ResourceView):
@@ -556,14 +614,17 @@ class ExperimentPlacesView(ResourceView):
 
 class ExperimentStartView(ResourceView):
     """The Start dialog (the change permission): what is wrong with the design (the errors block, the warnings are
-    acknowledged by one box that carries their fingerprint), what starting does, and Start (experiments.services.start)."""
+    acknowledged by one box that carries their fingerprint), what starting does, whose tasks go out of sight with it, and
+    Start (experiments.services.start)."""
 
     action = 'change'
     template = 'experiments/experiment_start.html'
 
     def page(self, form, experiment, status=200):
         r = self.resource
+        starts = experiment.status == Status.DRAFT and not experiment.is_template
         context = self.context(form=form, object=experiment, findings=form.assessment,
+                               out_of_sight=tasks_to_go_out_of_sight(self.request, experiment) if starts else '',
                                back_url=reverse(r.url_name('edit'), args=[experiment.pk]))
         response = dialogs.page(self.request, self.template, {
             **context, 'heading': gettext('Start %(experiment)s') % {'experiment': experiment},
@@ -590,6 +651,7 @@ class ExperimentStartView(ResourceView):
                         form.add_error(None if field == NON_FIELD_ERRORS else field, message)
             else:
                 messages.success(request, gettext('“%(experiment)s” started.') % {'experiment': experiment})
+                say_tasks_out_of_sight(request, experiment)
                 return done(request, reverse(r.url_name('edit'), args=[pk]), stay=True)
         return self.page(form, experiment, status=422)
 
@@ -619,8 +681,10 @@ class ExperimentCopyView(ResourceView):
     def get(self, request, pk):
         source = self.get_object(pk)
         kind = CopyForm.TEMPLATE if request.GET.get('as') == CopyForm.TEMPLATE else CopyForm.EXPERIMENT
-        return self.page(CopyForm(initial={'name': gettext('%(name)s (copy)') % {'name': source.name}, 'kind': kind}),
-                         source)
+        # Of an experiment that is not open to everyone no name is proposed: the log keeps a copy's first name as it was
+        # written, and is opened with the copy (EXP-5).
+        name = '' if source.audience in sealing.barred_audiences(False) else gettext('%(name)s (copy)') % {'name': source.name}
+        return self.page(CopyForm(initial={'name': name, 'kind': kind}), source)
 
     def post(self, request, pk):
         r = self.resource
@@ -696,6 +760,7 @@ class ExperimentAmendView(ResourceView):
                     form.add_error(None, message)
             else:
                 messages.success(request, str(self.done_text) % {'tank': row.unit.code, 'experiment': experiment})
+                say_tasks_out_of_sight(request, experiment)
                 return done(request, reverse(r.url_name('detail'), args=[pk]) + '?tab=data')
         return self.page(form, experiment, row, status=422)
 
@@ -870,6 +935,7 @@ class ExperimentSharingView(ResourceView):
                     form.add_error(None, message)
             else:
                 messages.success(request, gettext('Saved.'))
+                say_tasks_out_of_sight(request, experiment)
                 return done(request, reverse('experiments:experiment_sharing', args=[experiment.pk]))
         return self.page(ShareForm(), experiment, status=422, audience_form=form)
 

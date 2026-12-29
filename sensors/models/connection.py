@@ -11,8 +11,11 @@ from .credential import USERNAME, Credential
 
 PORT_MIN, PORT_MAX = 1, 65535
 KEEPALIVE_MIN, KEEPALIVE_MAX = 5, 600
-# A file name under /run/secrets: no directory part, never a secret itself.
-SECRET_FILE = r'^[A-Za-z0-9_.-]+$'
+# A file name under /run/secrets: no directory part, never a secret itself. Only a broker's password file, whose name says so
+# (mqtt_...): a broker is given a broker's password and no other secret of the service. The ingest holds the same rule
+# (sensors-ingest/src/config.rs, `broker_secret`).
+SECRET_FILE = r'^mqtt_[A-Za-z0-9_.-]+$'
+SECRET_FILE_SAID = _('A file name that begins with mqtt_, of letters, digits, dot, hyphen and underscore.')
 
 
 class Connection(AuditedModel):
@@ -31,7 +34,7 @@ class Connection(AuditedModel):
                                 validators=[RegexValidator(USERNAME, _('Letters, digits and . _ @ - only.'))])
     secret_file = models.CharField(
         _('Secret file'), max_length=100, blank=True,
-        validators=[RegexValidator(SECRET_FILE, _('A file name only: letters, digits, dot, hyphen and underscore.'))])
+        validators=[RegexValidator(SECRET_FILE, SECRET_FILE_SAID)])
     client_id = models.CharField(_('Client id'), max_length=100)
     keepalive_s = models.PositiveIntegerField(
         _('Keep-alive (seconds)'), default=60,
@@ -59,13 +62,11 @@ class Connection(AuditedModel):
             models.CheckConstraint(condition=Q(keepalive_s__gte=KEEPALIVE_MIN, keepalive_s__lte=KEEPALIVE_MAX),
                                    name='chk_sensors_connection_keepalive',
                                    violation_error_message=_('A keep-alive from 5 to 600 seconds.')),
-            models.CheckConstraint(condition=Q(secret_file='') | Q(secret_file__regex=SECRET_FILE),
-                                   name='chk_sensors_connection_secret_file',
-                                   violation_error_message=_('A file name only: letters, digits, dot, hyphen and '
-                                                             'underscore.')),
+            # A deleted one is let be, so that a row from before the rule can be deleted; it is asked when it comes back.
+            models.CheckConstraint(condition=Q(is_deleted=True) | Q(secret_file='') | Q(secret_file__regex=SECRET_FILE),
+                                   name='chk_sensors_connection_secret_file', violation_error_message=SECRET_FILE_SAID),
             models.CheckConstraint(condition=~Q(secret_file__in=['.', '..']), name='chk_sensors_connection_secret_dots',
-                                   violation_error_message=_('A file name only: letters, digits, dot, hyphen and '
-                                                             'underscore.')),
+                                   violation_error_message=SECRET_FILE_SAID),
             models.CheckConstraint(condition=Q(username='') | Q(username__regex=USERNAME),
                                    name='chk_sensors_connection_username',
                                    violation_error_message=_('Letters, digits and . _ @ - only.')),
@@ -80,3 +81,19 @@ class Connection(AuditedModel):
             raise ValidationError({'username': _(
                 'A gateway signs in to the broker with this name (a sensor credential has it): the broker would refuse '
                 'one of the two. Choose another.')})
+        self._gateways_apart()
+
+    def _gateways_apart(self):
+        """At a new address its devices meet that broker's others: two gateways' topics stay apart there too
+        (sensors.models.device, `others_at`; the database: trg_sensors_gateways_apart)."""
+        from .device import others_at
+        stored = None if self._state.adding else type(self).objects.filter(pk=self.pk).values_list('host', 'port').first()
+        if stored is None or not self.host or (stored[0].lower(), stored[1]) == (self.host.lower(), self.port):
+            return
+        for code, topic, credential in self.devices.order_by('code').values_list('code', 'topic', 'credential_id'):
+            for other, second in others_at(self, credential, topic, Q(connection=self))[:1]:
+                raise ValidationError({'host': _(
+                    'At this broker the topics of %(code)s (%(topic)s) and %(other)s (%(second)s) can name the same message, '
+                    'and the two devices publish with different credentials: one gateway could send the other’s values. '
+                    'Change one of the topics first, or give both the same credential.') % {
+                        'code': code, 'topic': topic, 'other': other, 'second': second}})

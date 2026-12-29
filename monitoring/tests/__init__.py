@@ -1,11 +1,13 @@
 """Shared setup for the monitoring tests: the feeding tests' farm (T-01 with 10,000 salmon, T-02 with a protocol and a
 ration, a site on each of two clocks) and helpers to make more stocked units and their water."""
+from contextlib import contextmanager
 from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
+from core import platform
 from farm.models import WaterLimit
 from farm.tests.helpers import point_of, role, stock_fish
 from farm.tests.test_protocols import WorkedExampleTestCase
@@ -29,6 +31,17 @@ def chosen(modes):
     """The page's choice that draws each unit's card ({unit id: 'simple' | 'detailed'}) with the built-in of its mode,
     as a board's row for the unit would."""
     return Choice(rows={unit_id: TEMPLATE[mode] for unit_id, mode in modes.items()})
+
+
+@contextmanager
+def settings_read_once():
+    """The platform settings' row as a request holds it (core.middleware.PlatformSettingsMiddleware): read once, whatever
+    the number of cards that ask it when an estimated weight is old (farm.feeding.read.drift)."""
+    token = platform.open_memo()
+    try:
+        yield
+    finally:
+        platform.close_memo(token)
 
 
 class MonitoringCase(WorkedExampleTestCase):

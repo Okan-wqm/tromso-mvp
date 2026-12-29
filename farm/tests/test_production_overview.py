@@ -13,9 +13,9 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from alarms.models import AlarmWorkerStatus
+from core.testing import database_now
 
 from .helpers import role
 from .test_water import WaterTestCase
@@ -87,7 +87,7 @@ class NeedsAttentionTests(OverviewTestCase):
 
     @override_settings(ALARM_TRANSPORTS={'push': 'alarms.tests.doubles.RecordingTransport'})
     def test_with_alarms_that_are_sent_nothing_says_they_are_not_in_either_look(self):
-        now = timezone.now()
+        now = database_now()                       # the worker's row is stamped and read on the database's clock
         AlarmWorkerStatus.objects.create(name='alarms', state='running', started_at=now, heartbeat_at=now,
                                          last_pass_at=now, last_ok_pass_at=now, last_send_at=now, stale_after_seconds=600)
         for look in ('', '?ui=next'):

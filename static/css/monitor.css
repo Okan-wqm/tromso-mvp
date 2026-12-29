@@ -132,6 +132,8 @@ html[data-wall] .content > .alarm-watch .icon { width: 1em; height: 1em; }
 .monitor-units { align-self: center; }
 .monitor-units summary { cursor: pointer; }
 .monitor-unit-list { display: flex; flex-wrap: wrap; gap: .25rem 1rem; max-width: 40rem; padding: .5rem 0; }
+.monitor-unit-list label { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; }   /* the box beside its unit, not above it */
+@media (pointer: coarse) { .monitor-unit-list label { min-width: 44px; min-height: 44px; } }
 .monitor-actions { display: flex; gap: .5rem; margin-left: auto; }
 
 /* ---- the grid and its cards (container queries: a card adapts to its own width, not the screen's) ----------- */

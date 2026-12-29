@@ -331,10 +331,12 @@ class RefusedAtTheSaveTests(PeopleTestCase):
         """L-6: the form again with the reason, and the status every refusal at the save has."""
         lead = user('boss', *EVERY_VERB, group='Lead role')
         ProductionDepartment.objects.filter(pk=self.dept_a.pk).update(manager=lead)
+        Employee.objects.filter(pk=self.in_a.pk).update(joined_on=date(2026, 3, 3))        # the service's rule, not the form's
         self.client.force_login(lead)
         response = self.client.post(reverse('hr:production_attendancerecord_create'), {
-            'employee': str(self.in_a.pk), 'clock_in': '2026-03-02T07:00', 'clock_out': '', 'note': ''})
-        self.assertEqual((response.status_code, list(response.context['form'].errors)), (422, ['note']))
+            'employee': str(self.in_a.pk), 'clock_in': '2026-03-02T07:00', 'clock_out': '', 'note': 'Phone was flat'})
+        self.assertEqual((response.status_code, response.context['form'].errors),
+                         (422, {'__all__': ['Ann Alfa joined on 03.03.2026.']}))
         self.assertEqual(AttendanceRecord.objects.count(), 0)
 
 

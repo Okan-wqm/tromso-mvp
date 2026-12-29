@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n assets %}
+{% load i18n assets crud %}
 {% comment %} Production › Communication › Messages (messaging.views.inbox and conversation): the person's conversations
    beside the open one, its messages and the compose form. While the page is in view the list, the open
    conversation's new messages and the menu's badge are polled (frontend/poll.ts); the server renders every
@@ -29,13 +29,14 @@
       {% if conversation.is_channel %}<a class="button button-ghost" href="{% url 'messaging:members' conversation.pk %}" data-modal>{% include "icons/_icon.html" with name="users" %}{% trans "Members" %}</a>{% endif %}
     </header>
     <ol class="chat-messages" {% if poll_url %}data-poll="{{ poll_url }}" data-poll-every="{{ poll_messages }}" data-poll-append {% endif %}data-scroll-end aria-live="polite">
-      {% if earlier_url %}<li class="chat-more"><a href="{{ earlier_url }}">{% trans "Show earlier messages" %}</a></li>{% endif %}
+      {% if earlier_url %}<li class="chat-more"><a href="{{ earlier_url }}">{% if above %}{% blocktrans trimmed count count=above %}Show earlier messages, {{ count }} unread{% plural %}Show earlier messages, {{ count }} unread{% endblocktrans %}{% else %}{% trans "Show earlier messages" %}{% endif %}</a></li>{% endif %}
       {% include "messaging/_messages.html" %}
       {% if not shown %}<li class="chat-empty">{% trans "No messages yet: write the first one." %}</li>{% endif %}
     </ol>
     {% if latest_url %}<p class="chat-latest"><a href="{{ latest_url }}">{% trans "Back to the latest messages" %}</a></p>{% endif %}
+    {% if unread_by %}<p class="notice notice-warning" role="status">{% include "icons/_icon.html" with name="alert" %}{% blocktrans trimmed with name=unread_by %}{{ name }} can no longer use Messages: what you write is kept here, but they do not see it.{% endblocktrans %}</p>{% endif %}
     <form method="post" action="{% url 'messaging:post' conversation.pk %}" class="chat-compose" id="latest" novalidate>
-      {% csrf_token %}
+      {% csrf_token %}{% entry_key %}
       {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       <div class="field{% if form.body.errors %} has-error{% endif %}">
         <label class="sr-only" for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>

@@ -2,7 +2,7 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
 from django.db import models
 from django.db.models import F, Func, Q
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.models import AuditedModel
 from core.sealing import SealedMixin, sealed
@@ -15,7 +15,7 @@ TARGETS = ('point', 'system', 'equipment')
 
 
 class Role(models.TextChoices):
-    PRIMARY = 'primary', _('Primary')
+    PRIMARY = 'primary', pgettext_lazy('sensor', 'Primary')      # not a contact person, as _('Primary') is
     BACKUP = 'backup', _('Backup')
 
 

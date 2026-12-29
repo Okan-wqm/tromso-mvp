@@ -5,6 +5,8 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
+from core.dates import on_clock_or_earlier
+from core.formsets import inlineformset_factory
 from farm.forms.water import SiteClockField
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, StockMovement, Tank
 from farm.models.harvest import FacilityStatus
@@ -147,9 +149,13 @@ class ReportForm(TabbedForm):
             self.add_error('occurred_on', _('The day cannot be in the future.'))
         found = cleaned.get('found_at')
         if found:
-            found = cleaned['found_at'] = timezone.make_aware(found, self.zone(cleaned.get('site')))
-            if found > timezone.now():
-                self.add_error('found_at', _('The time cannot be in the future.'))
+            try:
+                found = cleaned['found_at'] = on_clock_or_earlier(found, self.zone(cleaned.get('site')))
+            except ValidationError as error:                  # an hour the clocks skipped that night
+                self.add_error('found_at', error)
+            else:
+                if found > timezone.now():
+                    self.add_error('found_at', _('The time cannot be in the future.'))
         return cleaned
 
 
@@ -324,12 +330,12 @@ class UnitAnswerFormSet(RowFormSet):
             raise ValidationError(_('Each unit can be listed once.'))
 
 
-ROW_OPTIONS = {'extra': 0, 'can_delete': True, 'max_num': 50, 'validate_max': True}
-ResistanceSuspicionFormSet = forms.inlineformset_factory(
+ROW_OPTIONS = {'can_delete': True, 'max_num': 50}
+ResistanceSuspicionFormSet = inlineformset_factory(
     Report, ResistanceSuspicion, form=ResistanceSuspicionForm, formset=RowFormSet, **ROW_OPTIONS)
-SensitivityTestFormSet = forms.inlineformset_factory(
+SensitivityTestFormSet = inlineformset_factory(
     Report, SensitivityTest, form=SensitivityTestForm, formset=RowFormSet, **ROW_OPTIONS)
-TreatmentAnswerFormSet = forms.inlineformset_factory(
+TreatmentAnswerFormSet = inlineformset_factory(
     Report, TreatmentAnswer, form=TreatmentAnswerForm, formset=TreatmentAnswerFormSet, **ROW_OPTIONS)
-UnitAnswerFormSet = forms.inlineformset_factory(
+UnitAnswerFormSet = inlineformset_factory(
     Report, UnitAnswer, form=UnitAnswerForm, formset=UnitAnswerFormSet, **ROW_OPTIONS)

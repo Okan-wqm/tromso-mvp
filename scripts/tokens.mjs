@@ -30,7 +30,11 @@ export function build(json) {
   const lines = [`/* ${json.name} — generated from tokens.json by scripts/tokens.mjs. Themes via <html data-theme>: `
     + `${themes.map((id, i) => (i ? id : `${id} (default)`)).join(', ')}. */`];
   const themed = [...json.color.tokens, ...json.shadow.tokens, ...json.gradient.tokens.filter(perTheme)];
+  // A night theme is for the screen alone: on paper its pale text has no dark ground under it, so there the root's day
+  // colours hold.
+  const night = new Set(json.color.themes.filter((theme) => theme.dark && theme.id !== root).map((theme) => theme.id));
   for (const [index, theme] of themes.entries()) {
+    if (night.has(theme)) lines.push('@media screen {');
     lines.push(index === 0 ? `:root, [data-theme="${theme}"] {` : `[data-theme="${theme}"] {`);
     for (const token of themed) {
       const value = valueIn(token, theme);
@@ -38,6 +42,7 @@ export function build(json) {
       lines.push(`  --${token.name}: ${value};`);
     }
     lines.push('}');
+    if (night.has(theme)) lines.push('}');
   }
   lines.push(':root {');
   for (const group of json.type.groups) {

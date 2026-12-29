@@ -28,7 +28,8 @@ from farm.models import (FeedingProtocol, FeedingRecord, HealthEvent, LiceCount,
                          Treatment)
 from farm.stock import read as stock_read, services as stock_services
 from farm.stock.unusual import Answer
-from farm.tests.helpers import may_record
+from farm.tests.helpers import may_record, stock_fish
+from farm.tests.test_stock import make_unit
 
 from ..models import Member
 from . import world
@@ -95,6 +96,100 @@ class GuardInputsTests(TestCase):
             with self.assertRaises(ValidationError) as asked, sealing.as_viewer(self.member):
                 stock_services.record_mortality(self.member, **fields)
             self.assertEqual(list(asked.exception.message_dict), ['unusual_ack'])
+
+    def test_the_list_of_stock_records_names_no_trial_record_to_an_outsider(self):
+        """Stock records reads as the drawer does: a record made in the cell is on no row, in no filter's choice and in no
+        line of the file of an outsider; one of a tank whose data is withheld offers them no void (XCK-1)."""
+        with sealing.system('test: a death inside the cell'):
+            share = stock_read.stock_of([self.cell_tank])[self.cell_tank.pk].shares[0]
+            death = stock_services.record_mortality(self.member, unit=self.cell_tank, batch=share.batch, day=self.today,
+                                                    count=2, cause='disease')
+        pages = {}
+        for user in (self.outsider, self.member):
+            client = Client()
+            client.force_login(user)
+            page = client.get(reverse('farm:stock_records'), {'ui': 'classic', 'voided': '1'})
+            self.assertEqual(page.status_code, 200)
+            file = client.get(reverse('farm:stock_records'), {'format': 'csv'}).content.decode()
+            pages[user] = {row['operation'].pk: row for row in page.context['rows']}, file
+            for row in pages[user][0].values():
+                if row['unit'] == self.cell_tank and user == self.outsider:
+                    self.assertEqual((row['void_url'], row['again_url']), ('', ''))
+        self.assertIn(death.pk, pages[self.member][0])
+        self.assertIn(str(death.pk), pages[self.member][1])
+        self.assertNotIn(death.pk, pages[self.outsider][0])
+        self.assertNotIn(str(death.pk), pages[self.outsider][1])
+
+    def test_a_system_over_its_max_with_a_trials_fish_in_it_says_no_figure_to_an_outsider(self):
+        """XCK-2: the fish of X's third tank count toward the loop's max, and the question to a person outside X names neither the
+        system, nor the day, nor the kilos, which would give the trial's biomass away; X's member reads them."""
+        from farm.models import System, Tank
+        from farm.stock import loops
+        own = self.open_tank
+        loop = System.objects.create(site=self.site, name='Loop X', code='LX', type='ras', max_biomass_kg=1)
+        Tank.objects.filter(pk__in=[own.pk, self.mixed_tank.pk]).update(system=loop)
+        batch = stock_read.stock_of([own])[own.pk].shares[0].batch
+        said = {}
+        for user in (self.outsider, self.member):
+            with sealing.as_viewer(user):
+                with self.assertRaises(ValidationError) as asked:
+                    stock_services.record_count_correction(user, unit=own, batch=batch, day=self.today, count_delta=1,
+                                                           reason='counted again')
+                said[user] = ' '.join(asked.exception.message_dict['over_capacity_ack']), loops.loads()[loop.pk]
+        self.assertEqual(said[self.outsider][0], 'A system would be over its max biomass, with fish in confidential work that '
+                                                 'is not shared with you. Tick the box below to go on anyway.')
+        self.assertIsNone(said[self.outsider][1].kg)
+        self.assertIn('System Loop X would hold', said[self.member][0])
+        self.assertGreater(said[self.member][1].kg, 1)
+
+    def test_a_site_over_its_permitted_biomass_says_no_figure_to_an_outsider(self):
+        """LAW-8: the site's kilos have the trial's in them, so a person outside X is asked without the site's figures."""
+        own = self.open_tank
+        type(self.site).objects.filter(pk=self.site.pk).update(max_biomass_kg=1)
+        batch = stock_read.stock_of([own])[own.pk].shares[0].batch
+        said = {}
+        for user in (self.outsider, self.member):
+            with sealing.as_viewer(user), self.assertRaises(ValidationError) as asked:
+                stock_services.record_count_correction(user, unit=own, batch=batch, day=self.today, count_delta=1,
+                                                       reason='counted again')
+            [said[user]] = asked.exception.message_dict['over_capacity_ack']
+        self.assertEqual(said[self.outsider], 'A site would hold more than its permits allow at any time (MTB), with fish in '
+                                              'confidential work that is not shared with you. Tick the box below to go on '
+                                              'anyway.')
+        self.assertIn('above the 1 kg its permits allow at any time (MTB', said[self.member])
+
+    def test_a_sites_fallow_after_a_trials_fish_says_no_day_to_an_outsider(self):
+        """LAW-10: the last production fish of a site at sea left X's tank inside the cell. The next fish put on the site by a
+        person outside X are asked about without the day, which would tell of the trial's fish; X's member reads it, and so do
+        the site's card and the activity log."""
+        from core.models import AuditLog
+        from farm.models import ProductionDepartment, Site, Tank
+        from farm.stock import at_sea
+        zone = self.mixed_tank.production_department.site.timezone            # the clock `self.today` is read on
+        sea = Site.objects.create(name='Outer sound', code='OUT', timezone=zone, type='sea_cage', latitude=69, longitude=18)
+        moorings = ProductionDepartment.objects.create(site=sea, name='Cages', code='CG')
+        own = make_unit('M-01', moorings)
+        Tank.objects.filter(pk=self.mixed_tank.pk).update(production_department=moorings)
+        with sealing.system('test: the last fish of the cell'):
+            for share in stock_read.stock_of([self.mixed_tank])[self.mixed_tank.pk].shares:
+                stock_services.record_cull(self.member, unit=self.mixed_tank, batch=share.batch, day=self.today,
+                                           count=share.count, reason='other', notes='the end of the trial')
+        said, shown = {}, {}
+        for user in (self.outsider, self.member):
+            with sealing.as_viewer(user):
+                with self.assertRaises(ValidationError) as asked:
+                    stock_fish(user, own, 100, '100', 0)
+                [said[user]] = asked.exception.message_dict['fallow_ack']
+                shown[user] = at_sea.standing([sea])[sea.pk]
+        self.assertEqual(said[self.outsider], 'The site has not stood fallow long enough since its last production fish left. '
+                                              'The days are not shown: you may not see the fish of all its units. Tick the box '
+                                              'below to put fish there anyway.')
+        self.assertIsNone(shown[self.outsider])
+        self.assertIn('Outer sound stands fallow until', said[self.member])
+        self.assertEqual(shown[self.member].left, self.today)
+        stock_fish(self.member, own, 100, '100', 0, fallow_ack=True)
+        entry = AuditLog.objects.filter(entity_type='stock operation', action='create').latest('created_at')
+        self.assertEqual(entry.changes['Limits gone past'][1], said[self.outsider])
 
     def test_a_course_from_before_the_cell_is_not_voided_by_an_outsider(self):
         self.refused_with(self.post(self.outsider, 'farm:treatment_void', self.course.pk,

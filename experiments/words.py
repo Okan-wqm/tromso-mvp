@@ -67,6 +67,14 @@ def kept_place(cell):
         'first': formats.date_format(cell.first, 'DATE_FORMAT'), 'last': formats.date_format(cell.last, 'DATE_FORMAT')}
 
 
+def left(cell):
+    """Why the tank left the experiment before its last booked day, with its last day in it; '' for one that did not."""
+    from django.utils import formats
+    from django.utils.translation import gettext
+    return gettext('Left %(date)s: %(reason)s') % {
+        'date': formats.date_format(cell.last, 'DATE_FORMAT'), 'reason': cell.left} if cell.left else ''
+
+
 def booked_for(span, error_df):
     """The Places tab's sentence of the days the tanks are booked for and the error degrees of freedom left."""
     from django.utils import formats

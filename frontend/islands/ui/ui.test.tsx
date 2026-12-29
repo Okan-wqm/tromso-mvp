@@ -79,9 +79,13 @@ test('a table is a named, scrolling region with its figures right, its row statu
     columns={[{ key: 'name', label: 'Location', rowHeader: true }, { key: 'kg', label: 'On hand (kg)', numeric: true }]}
     rowStatus={(row) => (row.code === 'SI-02' ? 'warning' : undefined)} actions={() => <IconButton icon="pencil" label="Edit" />}
     actionsLabel="Actions" />);
-  assert.match(table, /^<div class="ui-table-wrap" tabindex="0" role="region" aria-label="Storage"><table class="ui-table">/);
+  assert.match(table, /^<div class="ui-table-wrap" tabindex="0" role="region" aria-label="Storage"><table class="ui-table" data-cards="">/);
   assert.match(table, /<th scope="col" class="num">On hand \(kg\)<\/th>/);
-  assert.match(table, /<tr data-status="warning"><th scope="row"><span class="ui-row-status"><svg[^>]*>.*?<\/svg><\/span>Silo 2<\/th><td class="num">251\.8<\/td><td class="ui-actions">/);
+  assert.match(table, /<tr data-status="warning"><th scope="row" data-label=""><span class="ui-row-status"><svg[^>]*>.*?<\/svg><\/span>Silo 2<\/th><td class="num" data-label="On hand \(kg\)">251\.8<\/td><td class="ui-actions" data-label="">/,
+    'a phone draws the row as a card: each value has its column\'s name');
+  const across = html(<Table label="Storage" across rows={rows} rowKey={(row) => row.code}
+    columns={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Location' }, { key: 'kg', label: 'On hand (kg)' }]} />);
+  assert.doesNotMatch(across, /data-cards|data-label/, 'a table that is read across stays one');
   assert.match(table, /<th scope="col" class="ui-actions"><span class="sr-only">Actions<\/span><\/th>/);
   // a row's status is a glyph and a word in its first cell too, never the edge colour alone (WCAG 1.4.1)
   const marked = html(<Table label="Storage" rows={rows} rowKey={(row) => row.code} columns={[{ key: 'name', label: 'Location', rowHeader: true }]}
@@ -249,7 +253,7 @@ test('a list page: one GET form for the search and the filters, the table with i
   assert.doesNotMatch(page, /data-modal/, 'a list link opens the record\'s page, never the classic dialog');
   assert.match(page, /<span class="ui-cell-strong"><a href="\/hr\/team\/1\/">Ann Alfa<\/a><\/span><span class="ui-cell-sub">E-1<\/span>/);
   assert.match(page, /<tr data-status="warning">/);
-  assert.match(page, /<td class="num"><span>0\.5<\/span><\/td>/);
+  assert.match(page, /<td class="num" data-label="Days"><span>0\.5<\/span><\/td>/);
   assert.match(page, /<form action="\/hr\/leave\/1\/cancel\/" method="post"><input type="hidden" name="csrfmiddlewaretoken" value="test-token"\/><input type="hidden" name="next" value="\/hr\/leave\/"\/><button type="submit" class="icon-button icon-button-danger" aria-label="Cancel the request"/);
   assert.match(page, /<a class="icon-button" href="\/hr\/team\/1\/view\/" aria-label="Show Ann Alfa"/);
   assert.match(page, /<nav class="pager list-pager" aria-label="Pages"><span>51–100 of 120<\/span>/);
@@ -437,6 +441,16 @@ test('a roster: a week of people, a cell its plan as a link, an empty day "+", f
   assert.match(page, /<td class="num">45<span class="ui-roster-finding">.*More than the standard week/);
   assert.doesNotMatch(page, /ui-roster-pick/, 'cells are links until a paint is chosen');
   assert.doesNotMatch(page, /style=/);
+});
+
+test('a plan\'s note stands in its cell, and nothing where the server sent none', async () => {
+  const { RosterGrid } = await import('./index.js');
+  const cell = { key: '1:2026-11-24', chip: { kind: 'shift' as const, text: 'TD' } };
+  const draw = (sent: { note?: string | null }) => html(<RosterGrid label="Week" employeeHead="Employee" hoursHead="Planned (h)"
+    days={[{ key: '2026-11-24', head: 'Tue 24.11.2026', sub: '' }]}
+    rows={[{ key: '1', name: 'Test person', sub: 'Test hall', hours: '8', cells: [{ ...cell, ...sent }] }]} />);
+  assert.match(draw({ note: 'Meet the well boat at 07:30' }), /TD<\/span><\/span><span class="ui-cell-sub">Meet the well boat at 07:30<\/span><\/td>/);
+  for (const none of [{ note: null }, {}]) assert.match(draw(none), /TD<\/span><\/span><\/td>/);
 });
 
 test('a server form posts the CSRF token, says the form\'s errors in an alert, and its submit is ready until it posts', () => {

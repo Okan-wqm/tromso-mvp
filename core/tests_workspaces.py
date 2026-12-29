@@ -56,7 +56,7 @@ class PanelSwitcherTests(WorkspaceTestCase):
         self.assertEqual(self.labels(company), ['Overview', 'Sites', 'Storage locations', 'Library', 'Knowledge entries',
                                                  'Alarms', 'Alarm snoozes', 'Alarm recipients', 'Alarm severity rules',
                                                  'Alarm deadbands',
-                                                 'Activity log', 'Roles', 'Users', 'Database',
+                                                 'Activity log', 'Roles', 'Users', 'Database', 'Server',
                                                  'Platform settings', 'Opening balances', 'Today & attendance', 'Team list', 'Departments',
                                                  'Organization chart', 'Shift schedule', 'Team overview', 'Attendance', 'Leave requests', 'Scheduling settings'])
         production = self.page(reverse('farm:system_list'))
@@ -65,12 +65,14 @@ class PanelSwitcherTests(WorkspaceTestCase):
                                         'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Feed plan',
                                         'Temperature profiles', 'Profile assignments', 'Harvested',
                                         'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',
+                                        'Warnings gone past',
                                         'Experiments', 'Regulatory reports', 'Questions for the authority',
                                         'Causes of loss', 'Loss categories', 'Messages',
                                         'Today & attendance', 'Shift schedule', 'Leave requests', 'Attendance', 'Team overview',
                                         'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
                                         'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
-                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Weight sources',
+                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits',
+                                        'Health controls', 'Weight sources',
                                         'Card templates',
                                         'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
 
@@ -130,12 +132,14 @@ class PanelMemoryTests(WorkspaceTestCase):
                                         'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Feed plan',
                                         'Temperature profiles', 'Profile assignments', 'Harvested',
                                         'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',
+                                        'Warnings gone past',
                                         'Experiments', 'Regulatory reports', 'Questions for the authority',
                                         'Causes of loss', 'Loss categories', 'Messages',
                                         'Today & attendance', 'Shift schedule', 'Leave requests', 'Attendance', 'Team overview',
                                         'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
                                         'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
-                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Weight sources',
+                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits',
+                                        'Health controls', 'Weight sources',
                                         'Card templates',
                                         'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
         self.page(reverse('farm:site_list'))
@@ -222,6 +226,8 @@ class MenuPlacementTests(TestCase):
             'farm.Medicine': 'Production · Setup · Reference data',
             'farm.SlaughterFacility': 'Production · Setup · Harvest and logistics',
             'farm.HandlingRule': 'Production · Setup · Reference data',
+            'farm.LiceRule': 'Production · Setup · Reference data',
+            'farm.HealthControlRule': 'Production · Setup · Reference data',
             'farm.WeightSource': 'Production · Setup · Reference data',
             'monitoring.CardTemplate': 'Production · Setup · Reference data',
             'monitoring.CardTemplateAssignment': 'Production · Setup · Reference data',
@@ -258,8 +264,10 @@ class MenuPlacementTests(TestCase):
             'hr.AttendanceRecord': 'Company · HR · HR dashboard',
             'hr.LeaveRequest': 'Company · HR · Time & shifts',
             'hr.LeaveType': 'Company · HR · Time & shifts',
+            'hr.LeaveAllowance': 'Company · HR · Time & shifts',
             'hr.Holiday': 'Company · HR · Time & shifts',
             'hr.SchedulingSettings': 'Company · HR · Time & shifts',
+            'hr.WorkingTimeGroup': 'Company · HR · Time & shifts',
             'sensors.Connection': 'Sensors · Setup',
             'sensors.PayloadFormat': 'Sensors · Setup',
             'sensors.Device': 'Sensors · Setup',
@@ -276,6 +284,7 @@ class MenuPlacementTests(TestCase):
             'alarms.SeverityPolicy': 'Company · Alarms',
             'alarms.ParameterDeadband': 'Company · Alarms',
             'core.PlatformSettings': 'Company · Administration',
+            'core.ServerLine': 'Company · Administration',
             'farm.OpeningBalance': 'Company · Administration',
             'core.AuditLog': 'Company · Administration',
         })

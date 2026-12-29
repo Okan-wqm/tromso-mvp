@@ -10,11 +10,13 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_lazy, ngettext_lazy
+from django.utils.translation import gettext as _, gettext_lazy
 
-from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
+from core import platform
+from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, HistoryFormSet, TabbedForm, tab_fields
 from core.dates import on_clock
 from core.fields import StoredJSONField
+from core.formsets import inlineformset_factory
 from farm.forms.freshness import AsksLongerFresh
 from farm.forms.stock import AcknowledgeInput
 from farm.models import Equipment, SamplingPoint, Site, System, Tank
@@ -139,8 +141,6 @@ class DeviceForm(CodedFormMixin, TabbedForm):
         help_texts = {
             'topic': gettext_lazy('The topic the device publishes on, as its maker or integrator set it. No “#”; one '
                                   '“+” may stand for a level the device fills in (its serial number).'),
-            'expected_interval_s': gettext_lazy('How often the device sends a message. Offline after three times this '
-                                                'without one.'),
             'equipment': gettext_lazy('The piece of equipment this device is, if it is one on the Equipment tab.'),
             'credential': gettext_lazy('The broker credential the device publishes with; one gateway may serve many '
                                        'devices.'),
@@ -151,6 +151,9 @@ class DeviceForm(CodedFormMixin, TabbedForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['expected_interval_s'].help_text = _(
+            'How often the device sends a message. Offline after %(times)s times this without one.') % {
+            'times': platform.device_offline_intervals()}
         self.fields['site'].queryset = Site.objects.order_by('name')
         self.fields['equipment'].queryset = Equipment.objects.order_by('code')
         self.fields['credential'].queryset = Credential.objects.order_by('username')
@@ -189,6 +192,8 @@ CHANNEL_TABS = [
     ('reduction', gettext_lazy('Storing'), ['reduction', 'deadband', 'heartbeat_s', 'fresh_heartbeats', 'range_min',
                                             'range_max', 'state']),
 ]
+# Said of the address: the ingest reads MQTT alone, and nothing reads a PLC by it.
+GATEWAY = gettext_lazy('Information only, for whoever sets up the gateway: messages are read over MQTT alone.')
 # The fields a new channel takes from its quantity when they are left empty.
 DEFAULTED = ('unit', 'reduction', 'deadband', 'heartbeat_s', 'range_min', 'range_max')
 
@@ -224,6 +229,7 @@ class ChannelForm(AsksLongerFresh, CodedFormMixin, TabbedForm):
     longer_fresh_tab = 'reduction'
     fixed_after_creation = ('device', 'quantity')
     refresh_on = ('quantity',)
+    words_only = dict.fromkeys(('address_protocol', 'address'), GATEWAY)
 
     class Meta:
         model = Channel
@@ -404,16 +410,11 @@ class CalibrationForm(BoundedModelForm):
         self.fields['valid_from'] = SiteClockDateTimeField(label=self.fields['valid_from'].label, zone=zone)
 
     def validate_constraints(self):
-        # One row per moment spans the whole list, saved as a full replace: the formset checks it, the database backs it.
+        # One row per moment spans the channel's whole history: the formset checks it, the database backs it.
         pass
 
 
-class BaseCalibrationFormSet(RowFormSet):
-    default_error_messages = {
-        'too_many_forms': ngettext_lazy('A channel has at most %(num)d calibration.',
-                                        'A channel has at most %(num)d calibrations.', 'num'),
-    }
-
+class BaseCalibrationFormSet(HistoryFormSet):
     def get_form_kwargs(self, index):
         kwargs = super().get_form_kwargs(index)
         kwargs['zone'] = zone_of(self.instance.device.site) if self.instance.pk else None
@@ -423,9 +424,9 @@ class BaseCalibrationFormSet(RowFormSet):
         return _('Two calibrations start at the same moment.')
 
 
-CalibrationFormSet = forms.inlineformset_factory(
+CalibrationFormSet = inlineformset_factory(
     Channel, Calibration, form=CalibrationForm, formset=BaseCalibrationFormSet,
-    extra=0, can_delete=True, max_num=200, validate_max=True,
+    can_delete=True, max_num=200,       # of one save: the channel may have any number (core.crud.RowHistory)
 )
 
 CREDENTIAL_TABS = [('general', gettext_lazy('General'), ['username', 'is_enabled'])]

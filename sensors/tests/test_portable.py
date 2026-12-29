@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog
+from core.testing import rewriting
 from farm.models import Equipment, EquipmentType, ProductionDepartment, Site, System, Tank
 from farm.models.site import zone_of
 from farm.tests.helpers import leave_without_site, may_record, point_of, role
@@ -684,4 +685,5 @@ class StructureTests(PortableCase):
         binding.note = 'just a note'
         binding.save()
         mid9 = point_of(make_unit('T-09', self.oslo_hall))                    # moving it there is still checked
-        self.refused('trg_sensors_binding_site', lambda: Binding.objects.filter(pk=binding.pk).update(point=mid9))
+        with rewriting(Binding):
+            self.refused('trg_sensors_binding_site', lambda: Binding.objects.filter(pk=binding.pk).update(point=mid9))

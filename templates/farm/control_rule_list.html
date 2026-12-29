@@ -1,0 +1,30 @@
+{% extends "crud/list.html" %}
+{% load i18n stock %}
+{% comment %} Setup › Reference data › Health controls (farm.resources.control_rule): how many a year, by production form and fish. {% endcomment %}
+{% block search_placeholder %}{% trans "Search by source" %}{% endblock %}
+{% block notice %}<p class="panel-help">{{ intro }}</p>{% endblock %}
+{% block empty_text %}{% trans "No rule is on file: the year’s health controls are counted against nothing until one is." %}{% endblock %}
+{% block items %}
+<div class="ui-table-wrap">
+  <table class="ui-table">
+    <thead>
+      <tr><th scope="col">{% trans "Production form" %}</th><th scope="col" class="num">{% trans "From (fish)" %}</th><th scope="col" class="num">{% trans "Health controls a year" %}</th><th scope="col">{% trans "Before a live delivery" %}</th><th scope="col">{% trans "Source" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+    </thead>
+    <tbody>
+      {% for rule in objects %}
+      <tr>
+        <td><a class="row-title" href="{% if can_change %}{% url 'farm:healthcontrolrule_edit' rule.pk %}{% else %}{% url 'farm:healthcontrolrule_detail' rule.pk %}{% endif %}" data-modal>{{ rule.get_production_form_display }}</a></td>
+        <td class="num">{{ rule.from_fish|fish }}</td>
+        <td class="num">{{ rule.per_year }}</td>
+        <td>{% if rule.before_delivery_days %}{% blocktrans trimmed with days=rule.before_delivery_days %}at most {{ days }} days old{% endblocktrans %}{% else %}—{% endif %}</td>
+        <td>{{ rule.reference|default:"—" }}</td>
+        <td class="row-actions">
+          {% if can_change %}<a class="icon-button" href="{% url 'farm:healthcontrolrule_edit' rule.pk %}" data-modal title="{% blocktrans with name=rule %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=rule %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}
+          {% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'farm:healthcontrolrule_delete' rule.pk %}" data-modal title="{% blocktrans with name=rule %}Delete {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% blocktrans with name=rule %}Delete {{ name }}{% endblocktrans %}</span></a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

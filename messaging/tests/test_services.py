@@ -1,6 +1,7 @@
 """The one write path (messaging/services.py) and what is read from it (messaging/read.py)."""
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 
@@ -242,6 +243,40 @@ class ChannelTests(MessagingTestCase):
         self.assertEqual([(str(p), p.role) for p in read.members(channel)], [('Egon Berg', 'owner')])
         services.leave(self.egon, channel.pk)                           # the last one may go
         self.assertFalse(channel.participants.exists())
+
+    def test_a_deactivated_owner_is_no_owner_to_leave_the_channel_to(self):
+        """12b-G8: the last active owner could leave, since a deactivated one counted: nobody could manage it any more."""
+        channel = self.channel(self.egon, self.kari)
+        egon, kari = self.membership(channel, self.egon), self.membership(channel, self.kari)
+        services.set_role(self.ali, channel.pk, egon.pk, 'owner')
+        get_user_model().objects.filter(pk=self.egon.pk).update(is_active=False)
+        for change in (lambda: services.leave(self.ali, channel.pk),
+                       lambda: services.set_role(self.ali, channel.pk, self.membership(channel, self.ali).pk, 'member')):
+            with self.assertRaisesMessage(ValidationError, 'its other owners no longer can'):
+                change()
+        services.set_role(self.ali, channel.pk, egon.pk, 'member')          # one who cannot use Messages is no last owner
+        services.remove_member(self.ali, channel.pk, kari.pk)
+        with self.assertRaisesMessage(ValidationError, 'The other members can no longer use Messages: remove them first'):
+            services.leave(self.ali, channel.pk)
+        services.remove_member(self.ali, channel.pk, egon.pk)
+        services.leave(self.ali, channel.pk)
+        self.assertTrue(Conversation.all_objects.get(pk=channel.pk).is_deleted)
+
+    def test_the_longest_standing_member_takes_over_a_channel_without_an_owner_who_can_use_messages(self):
+        channel = self.channel(self.egon)
+        services.add_members(self.ali, channel.pk, [self.kari])
+        kari, egon = self.membership(channel, self.kari), self.membership(channel, self.egon)
+        self.assertIsNone(services.acting_owner(channel))
+        get_user_model().objects.filter(pk=self.ali.pk).update(is_active=False)
+        with self.assertRaises(PermissionDenied):
+            services.add_members(self.kari, channel.pk, [self.kari])
+        self.assertEqual(services.acting_owner(channel), egon)
+        services.set_role(self.egon, channel.pk, kari.pk, 'owner')
+        self.assertEqual({(str(p), p.role) for p in read.members(channel)},
+                         {('Ali Kaya', 'owner'), ('Egon Berg', 'owner'), ('Kari Nord', 'owner')})
+        owners = [log.changes['Owners'] for log in AuditLog.objects.filter(action='update').order_by('created_at')
+                  if 'Owners' in log.changes]
+        self.assertEqual(owners, [['Ali Kaya', 'Ali Kaya, Egon Berg'], ['Ali Kaya, Egon Berg', 'Ali Kaya, Egon Berg, Kari Nord']])
 
     def test_a_channel_its_last_member_leaves_is_deleted_and_frees_its_name(self):
         # F-110: left without members it stayed live, its name taken for good and its history out of everyone's reach.

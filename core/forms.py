@@ -183,8 +183,14 @@ PLATFORM_TABS = [
                                    'feed_plan_order_margin_days']),
     ('feeding', _('Feeding'), ['feeding_ack_percent', 'weigh_soon_days', 'weigh_now_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
+    ('reports', _('Reports'), ['report_weighing_days', 'duty_soon_days']),
+    ('tasks', _('Tasks'), ['task_ahead_days']),
+    ('water', _('Water'), ['oxygen_tolerance_pct', 'salted_window_days', 'salted_spread_hours']),
+    ('sensors', _('Sensors'), ['device_offline_intervals']),
+    ('server', _('Server'), ['server_silent_minutes']),
+    ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
-    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent']),
+    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent', 'unusual_dose_percent']),
 ]
 
 
@@ -262,6 +268,46 @@ class PlatformSettingsForm(TabbedForm):
             'probe_sample_tolerance_c': _('When a probe’s daily mean and the same day’s water samples differ by more '
                                           'than this, the withdrawal says so; the lower always counts. 0 to 10 °C; 1.0 '
                                           'until you set another.'),
+            'report_weighing_days': _('The monthly biomass report takes a unit’s measured weight when it was weighed at '
+                                      'most this many days before the month’s end; weighed longer ago, it takes the '
+                                      'weight worked out from the feeding, and says so. Filed reports stay as they were '
+                                      'filed. 1 to 366; 30 until you set another.'),
+            'duty_soon_days': _('How many days before its deadline a yearly duty outside this system is marked as due '
+                                'soon on Reports. 1 to 366; 60 until you set another.'),
+            'task_ahead_days': _('How many days ahead the tasks of a recurring task are made. Fewer days: the tasks '
+                                 'already made stay. 1 to 366; 14 until you set another.'),
+            'oxygen_tolerance_pct': _('When an oxygen is typed in mg/L and in % and the two disagree by more than this at '
+                                      'the sample’s temperature and salinity, the water page says to check the meter, '
+                                      'and neither is judged. 1 to 100; 10 until you set another.'),
+            'salted_window_days': _('A unit marked fresh water gives the warning “looks salted” when its conductivity '
+                                    'proves salt more than once within this many days, today included. 2 to 31; 7 '
+                                    'until you set another.'),
+            'salted_spread_hours': _('And only when the first and the last of those proofs are more than this many hours '
+                                     'apart, so one salt bath never warns. 1 to 720, and fewer than the days above hold; '
+                                     '24 until you set another.'),
+            'device_offline_intervals': _('A sensor device is offline when nothing came from it for this many of its '
+                                          'expected intervals. 1 to 100; 3 until you set another.'),
+            'server_silent_minutes': _('The Server page says that the server is silent, and no longer how it is, when its own '
+                                       'check has said nothing for this many minutes. The check comes every five minutes: 20 is '
+                                       'four missed in a row. 10 to 1440; 20 until you set another.'),
+            'sea_unit_max_fish': _('Fish that take a unit at sea above this number are asked about before they are saved: a '
+                                   'stocking, a transfer, a grading, a recount. Never refused: the tick is kept with the '
+                                   'operation. Cleaner fish are not counted. 200,000 is the law’s number '
+                                   '(akvakulturdriftsforskriften § 47a); a dispensation can give another. 1 to '
+                                   '10,000,000.'),
+            'cage_max_density': _('Food fish and broodstock of salmon and rainbow trout that take a cage above this density are '
+                                  'asked about before they are saved, at the estimated biomass, whatever max density the unit '
+                                  'has. Never refused: the tick is kept with the operation. 25 is the law’s number for an open '
+                                  'cage (akvakulturdriftsforskriften § 25); a slaughter cage and a closed unit are not bound by '
+                                  'it. 1 to 300.'),
+            'fallow_months': _('A site at sea stands without production fish for at least this many months after its last '
+                               'production fish left. Fish put there earlier are asked about before they are saved, never '
+                               'refused. Two months is the law’s least (akvakulturdriftsforskriften § 40); Mattilsynet can '
+                               'decide a longer or a shorter time for a site. 1 to 24.'),
+            'chitin_months': _('A second course of a chitin synthesis inhibitor (diflubenzuron, teflubenzuron) in the feed '
+                               'on the same site within this many months of the last is asked about before it is saved, '
+                               'whichever of the two was given. Six months is the law’s least (akvakulturdriftsforskriften '
+                               '§ 15a). 6 to 36.'),
             'feed_plan_margin_days': _('The feed plan counts a batch’s feed until the day its target weight is reached '
                                        'and this many days more, a safety margin for a harvest later than planned. 0 '
                                        'to 365; 10 until you set another.'),
@@ -303,4 +349,10 @@ class PlatformSettingsForm(TabbedForm):
                                         'delivery, this far above or below the estimate for the batch that day is asked '
                                         'about before it is saved, in the same way. 5 to 1000 %; 50 until you set '
                                         'another.'),
+            'unusual_dose_percent': _('The amount of medicine used for a treatment, or taken from the store for it, this far '
+                                      'above or below what its dose gives for the fish or the water is asked about in the same '
+                                      'way. Half as much again is let through, since the fish’s weight is an estimate and a pack '
+                                      'is seldom used to the gram; a zero too many or a wrong unit is not. From 100 % only too '
+                                      'much is asked about. Confirm the limit with your vet. 10 to 1000 %; 50 until you set '
+                                      'another.'),
         }

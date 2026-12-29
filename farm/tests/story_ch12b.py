@@ -267,7 +267,7 @@ class TasksMessagesStory(HarvestReportStory):
         t.assertEqual((entry_data['source_kind'], entry_data['document']), ('document', str(paper.pk)))
         _saved(t, admin.post(entry_new, entry_data))
         entry = KnowledgeEntry.objects.get(statement=statement)
-        t.assertEqual((entry.status, entry.source_label()), ('draft', 'Test & Test (2027), p. 4, Test 2.1'))
+        t.assertEqual((entry.status, entry.source_label()), ('draft', 'Test and Test (2027), p. 4, Test 2.1'))
         # Reviewed by the owner; then an edit of its statement takes it back to draft, and says so.
         _saved(t, admin.post(reverse('knowledge:entry_review', args=[entry.pk]),
                              {'status': 'reviewed', 'version': str(entry.version)}))

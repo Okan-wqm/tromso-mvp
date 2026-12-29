@@ -296,6 +296,12 @@ class RecordTests(FeedingTestCase):
                          {'feeder': ['Choose a feeder on the site of T-01.']})
         self.assertIn('feeder', self.refused(self.record, feeder=pump))
         self.assertEqual(self.record(feeder=here).feeder, here)
+        # one out of use may have given a feeding entered late: offered after those in operation, with its status
+        old = self.feeder(code='A-OLD')
+        Equipment.objects.filter(pk=old.pk).update(status='decommissioned', name='A feeder')
+        offered = self.client.get(self.url()).context['form'].fields['feeder']
+        self.assertEqual([str(label) for _value, label in offered.choices][1:],
+                         [str(here), 'A feeder (A-OLD) · Decommissioned'])
 
     def test_above_the_usual_rate_only_with_the_acknowledgement(self):
         response = self.client.post(self.url(), self.data(amount_kg='60'), headers={'X-Modal': '1'})

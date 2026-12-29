@@ -1,7 +1,7 @@
 """What the data map (core.datamap) cannot read from the code, for the HR tables: the placements a person's form writes through
 a service, the decisions on a leave request, a person's own clock-in, the roster's batch plan, and the rows nobody deletes.
 The tabs of people, attendance, leave requests and plans hand every save to hr.services, their one writer."""
-from core.datamap import Screen, no, system
+from core.datamap import Screen, machine, no, system
 
 from . import views
 
@@ -29,19 +29,29 @@ SCREENS = {
     ),
     'ShiftAssignment': Screen(
         restore=RESTORE,
-        create=(views.plan,), edit=(views.plan,), delete=(views.plan,),
-        note='A cell is planned on its own dialog (hr.services.plan_day) or in a batch (hr.services.plan_shifts): all '
-             'cells or none, by the same rules.',
+        create=(views.plan, views.copy_week), edit=(views.plan,), delete=(views.plan,),
+        note='A cell is planned on its own dialog (hr.services.plan_day), in a batch (hr.services.plan_shifts) or by copying a '
+             'week to empty days (hr.services.copy_week): all cells or none, by the same rules.',
     ),
     'AttendanceRecord': Screen(
         restore=RESTORE,
-        create=(views.punch,), edit=(views.punch,), read=(views.today,),
+        create=(views.punch,), edit=(views.punch,), read=(views.today, views.on_site),
         columns={'via': system('self for a person\'s own clock-in and out, entered for a lead\'s form and for a stretch '
                                'whose time a lead\'s correction changed (a forgotten clock-out closed by hand)')},
         note="A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open "
              "longer than Scheduling settings' limit is a forgotten clock-out, closed on the Attendance page. The "
              "Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and "
              "void_presence.",
+    ),
+    'ClockOutProposal': Screen(
+        restore=RESTORE,
+        part_of='hr.AttendanceRecord',
+        create=(views.give_clock_out,), edit=(views.give_clock_out,), read=(views.today, views.on_site, views.confirm_clock_out),
+        delete=no('the person changes it while the stretch is open; it goes with a voided stretch'),
+        columns={'record': system('the open stretch of the person who gives the time'),
+                 'left_at': system('typed by the person in the dialog "Give the time you left"')},
+        note='A proposal, never a clock-out: the stretch is closed by hr.services.correct_presence alone, with this time '
+             '(hr.services.confirm_clock_out) or another.',
     ),
     'LeaveRequest': Screen(
         restore=RESTORE,
@@ -55,6 +65,7 @@ SCREENS = {
              'changed through hr.services.file_leave and change_leave.',
     ),
     'SchedulingSettings': Screen(
+        unread={'singleton': machine('keeps the table to one row')},
         create=no('the migration makes the one row'),
         delete=no('there is always exactly one row (the database refuses a delete)'),
     ),

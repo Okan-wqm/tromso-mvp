@@ -6,11 +6,14 @@ from django.utils.translation import gettext_lazy as _
 from core import navigation
 from core.crud import CodedFormMixin, TabbedForm, tab_fields
 from core.widgets import DayInput
+from farm.stock.dates import site_today
 
-from .. import scope, services
-from ..models import Employee, LeaveRequest, LeaveType
+from .. import leave, scope, services
+from ..models import Employee, LeaveAllowance, LeaveRequest, LeaveType
+from ..names import by_name
 
 TYPE_TABS = [('details', _('Details'), ['name', 'code', 'annual_days', 'needs_approval', 'status'])]
+ALLOWANCE_TABS = [('details', _('Details'), ['employee', 'leave_type', 'year', 'days', 'note'])]
 REQUEST_TABS = [('request', _('Request'), ['employee', 'leave_type', 'first_day', 'last_day', 'reason'])]
 
 
@@ -21,7 +24,9 @@ class LeaveTypeForm(CodedFormMixin, TabbedForm):
         model = LeaveType
         fields = tab_fields(TYPE_TABS)
         help_texts = {
-            'annual_days': _('The days a person may take of this type in a year; empty for no limit.'),
+            'annual_days': _('The days a person may take of this type in a year, counted on the working weekdays of Scheduling '
+                             'settings; empty for no limit. Five weeks are 25 days counted Monday to Friday; the 25 days of the '
+                             'Holidays Act count Saturdays too, which is four weeks and a day.'),
             'needs_approval': _('Off: a request of this type is granted the moment it is filed, with no decider.'),
             'status': _('Inactive: kept on the old requests, not offered for new ones.'),
         }
@@ -31,6 +36,41 @@ class LeaveTypeForm(CodedFormMixin, TabbedForm):
             'annual_days': forms.TextInput(attrs={'inputmode': 'decimal'}),
         }
         localized_fields = ['annual_days']
+
+
+class LeaveAllowanceForm(TabbedForm):
+    """Extra leave days of one person, one type and one year; the three are chosen once. Only a type with a yearly
+    allowance has something to add to."""
+
+    tabs = ALLOWANCE_TABS
+    fixed_after_creation = ('employee', 'leave_type', 'year')
+
+    class Meta:
+        model = LeaveAllowance
+        fields = tab_fields(ALLOWANCE_TABS)
+        help_texts = {
+            'leave_type': _('The types with a yearly allowance.'),
+            'days': _('Added to the days a year of the type, for this person and year only; a negative number takes days away.'),
+            'note': _('Such as: carried over from last year by the agreement of a day; the extra week from the year of 60.'),
+        }
+        widgets = {'days': forms.TextInput(attrs={'inputmode': 'decimal'})}
+        localized_fields = ['days']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        today = site_today(None)
+        self.fields['employee'].queryset = Employee.objects.filter(
+            Q(left_on__isnull=True) | Q(left_on__gte=today) | Q(pk=self.instance.employee_id)).select_related('user').order_by(*by_name())
+        self.fields['leave_type'].queryset = LeaveType.objects.filter(
+            Q(status=LeaveType.Status.ACTIVE, annual_days__isnull=False) | Q(pk=self.instance.leave_type_id))
+        if self.instance._state.adding:
+            self.fields['year'].initial = today.year
+
+    def clean_days(self):
+        days = self.cleaned_data['days']
+        if days == 0:
+            raise ValidationError(_('Give the number of days, not 0.'))
+        return days
 
 
 class LeaveRequestForm(TabbedForm):
@@ -75,6 +115,12 @@ class LeaveRequestForm(TabbedForm):
         active = LeaveType.objects.filter(status=LeaveType.Status.ACTIVE)
         self.fields['leave_type'].queryset = LeaveType.objects.filter(
             Q(status=LeaveType.Status.ACTIVE) | Q(pk=self.instance.leave_type_id))
+        # What the person named in the form has left of each kind this year, for who may read it (a lead who files for
+        # someone of the team reads it on that person's page, or here once the person is chosen and the form comes back).
+        whose = self.instance.employee if not self.instance._state.adding else self._named(employees) if self.is_bound else own
+        left = leave.left_this_year(whose, site_today(None)) if whose is not None and scope.sees_type(user, whose) else []
+        if left:
+            self.fields['leave_type'].help_text = f"{whose.full_name}: {'; '.join(str(item) for item in left)}."
         if not active.exists():
             # An empty list with no word of why was a dead end (flow fault B-03): say what is missing and where it is.
             # Where: by the menu's own names (core.navigation.trail, as the correction window's refusal says its page,
@@ -86,6 +132,13 @@ class LeaveRequestForm(TabbedForm):
                 'types': _('Leave types')}
         if not self.instance._state.adding and not scope.sees_reason(user, self.instance.employee):
             del self.fields['reason']          # the person's own words: not for a lead
+
+    def _named(self, employees):
+        """The person a sent form names, among those the user may file for, or None."""
+        try:
+            return employees.filter(pk=self.data.get(self.add_prefix('employee')) or None).first()
+        except (ValidationError, ValueError):
+            return None
 
     def clean(self):
         cleaned = super().clean()
@@ -99,7 +152,13 @@ class LeaveRequestForm(TabbedForm):
         return cleaned
 
 
-class LeaveDecisionForm(forms.Form):
+class LeaveCancelForm(forms.Form):
+    """What the dialog that cancels a request carries: the version of the request it shows."""
+
+    version = forms.IntegerField(required=False, widget=forms.HiddenInput())
+
+
+class LeaveDecisionForm(LeaveCancelForm):
     """The note of a leave request's approval or rejection (hr.views.approve, reject), as the classic dialog asks it
     (hr/leave_approve.html, leave_reject.html): seen by the person, not written to the log. Its length is the request's
     column's; a longer note is refused by services.decide_leave, which reads the posted note."""

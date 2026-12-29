@@ -178,7 +178,7 @@ behind `?ui=next` (`core/ui.py`, `<html data-ui="next">`) until the owner switch
 
 - **Shape.** Square: `radius-chip`, `radius-control` and `radius-object` are 0 (only avatars and status dots stay round).
   Plates (`ui-plate`) and the one primary button carry the `+` registration marks at their corners, drawn by one
-  pseudo-element; nothing else does. The page lies on grid paper (24 px, the hairline at 45 %).
+  pseudo-element; nothing else does, and they are not printed (a positioned box makes Chrome print whole sheets empty). The page lies on grid paper (24 px, the hairline at 45 %).
 - **Type.** Barlow 600 (`--font-display`) for headings, plate titles, buttons, tabs, the rail's section names and
   readouts; Atkinson Hyperlegible Next stays the data face. Sizes scale with `--k`: 1.04 on a phone, 1.08 at the desk,
   1.15 from 1800 px, 1.55 on the wall (`--fs-h1` 30, `--fs-h2` 19, `--fs-body` 15, `--fs-cell` 14, `--fs-label` 13,

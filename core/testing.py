@@ -647,6 +647,35 @@ def restore_schema(connection=None):
         raise AssertionError(f'the schema is not at the leaves after the test: {behind} left unapplied')
 
 
+@contextmanager
+def rewriting(*models):
+    """Rows the database holds as written (core.operations.WrittenOnce), changed all the same inside the block, for a test
+    that arranges a past no page can write: a sample recorded last week, a row as an old version left it. Every other
+    trigger and rule stays in force, and the hold is back when the block ends."""
+    connection = connections[DEFAULT_DB_ALIAS]
+    tables = [model._meta.db_table for model in models]
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT c.relname, t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE c.relname = "
+                       "ANY(%s) AND t.tgname IN ('trg_' || c.relname || '_append_only', 'trg_' || c.relname || '_written_once')",
+                       [tables])
+        held = cursor.fetchall()
+        if {table for table, _trigger in held} != set(tables):
+            raise AssertionError(f'not all held by the database: {tables}, only {held}')
+
+        def switch(word):
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')         # an ALTER TABLE is refused while a check waits
+            for table, trigger in held:
+                cursor.execute(f'ALTER TABLE {connection.ops.quote_name(table)} {word} TRIGGER '
+                               f'{connection.ops.quote_name(trigger)}')
+            cursor.execute('SET CONSTRAINTS ALL DEFERRED')
+        switch('DISABLE')
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            switch('ENABLE')
+
+
 class MigrationTestCase(TransactionTestCase):
     """THE base of a test that migrates the schema back and forth (core/tests_migration_tests.py names every one). A
     TransactionTestCase commits its DDL, so a test that leaves the schema below the leaves breaks the tests after it in

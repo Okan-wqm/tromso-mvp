@@ -2,12 +2,18 @@ from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.access import Area
 
+# Under both kinds of department: whoever sets up a farm's departments must know what else the job takes
+# (hr.scope.names_managers).
+NAMES_MANAGERS = _('A department’s manager sees its people in HR, so naming one, or putting an office department under another, '
+                   'also takes Everyone on Employees. Without it a new department has no manager yet, and an edit leaves the '
+                   'manager as it is.')
+
 # What the role form's permission matrix offers, one line per area (core.access). The matrix groups
 # the areas the way the menu (config/navigation.py) places their pages.
 AREAS = [
     Area(_('Sites'), 'farm.Site'),
     Area(_('Storage locations'), 'inventory.StorageLocation'),
-    Area(_('Production departments'), 'farm.ProductionDepartment'),
+    Area(_('Production departments'), 'farm.ProductionDepartment', note=NAMES_MANAGERS),
     Area(_('Systems'), 'farm.System'),
     Area(_('Equipment'), 'farm.Equipment'),
     Area(_('Tanks, ponds & cages'), 'farm.Tank'),
@@ -24,6 +30,10 @@ AREAS = [
     Area(_('Medicines'), 'farm.Medicine'),
     Area(_('Slaughter facilities'), 'farm.SlaughterFacility'),
     Area(_('Handling rules'), 'farm.HandlingRule'),
+    # What a site's sea-lice counts are judged by: the regulation's limits per area, and a site's own.
+    Area(_('Sea-lice limits'), 'farm.LiceRule'),
+    # How many visits of a vet or fish-health biologist a year a site has, by its production form and its fish.
+    Area(_('Health controls'), 'farm.HealthControlRule'),
     # How an average weight was measured (a sample by hand, a camera later): what every weighing names.
     Area(_('Weight sources'), 'farm.WeightSource'),
     # What a monitoring card holds and which unit's card gets which. Reading Monitoring needs neither: a card never asks
@@ -100,7 +110,7 @@ AREAS = [
     # person placed in a production department (Production › Team), a department without a manager too, and never an office
     # person or a leave reason: the head of production's reach.
     Area(_('Employees'), 'hr.Employee', actions=('view', 'add', 'change', 'all_production', 'all')),
-    Area(_('Departments'), 'hr.OfficeDepartment'),
+    Area(_('Departments'), 'hr.OfficeDepartment', note=NAMES_MANAGERS),
     # The shift patterns and the holidays the roster and the leave charge read, and the scheduling limits (one row: Edit
     # only). The three have no menu line of their own but Scheduling settings: it leads to the other two.
     Area(_('Shifts'), 'hr.Shift'),
@@ -109,15 +119,22 @@ AREAS = [
     # of the people in one's own production department that day: nothing else of theirs (hr.read.crew_week).
     Area(_('Shift schedule'), 'hr.ShiftAssignment', actions=('view', 'add', 'change', 'delete', 'crew')),
     # Attendance: Read is Today & attendance (the team's board, and clocking oneself in and out) and the Attendance page, Create
-    # enters presence by hand (with a reason), Edit corrects a stretch (logged), Delete voids one.
-    Area(_('Attendance'), 'hr.AttendanceRecord'),
+    # enters presence by hand (with a reason), Edit corrects a stretch (logged), Delete voids one. Names on site is for who
+    # leads an evacuation and is not everybody's lead: no preset holds it.
+    Area(_('Attendance'), 'hr.AttendanceRecord', actions=('view', 'add', 'change', 'delete', 'on_site'),
+         note=_('Names on site shows the name of everyone clocked in on the farm, for an evacuation. Without it a person reads '
+                'the names of the people they lead there, and the others as a number.')),
     # Leave requests: Read is the team's requests, Create files one (for oneself or a person of the team), Edit also approves,
     # rejects and cancels (as a review is for knowledge entries), nobody deletes one: a wrong request is cancelled. Leave
     # types are the owner's list.
     Area(_('Leave requests'), 'hr.LeaveRequest', actions=('view', 'add', 'change')),
     Area(_('Leave types'), 'hr.LeaveType'),
+    # Extra leave: days one person has on top of a type's yearly allowance; of use only with Employees: Everyone.
+    Area(_('Extra leave'), 'hr.LeaveAllowance'),
     Area(_('Holidays'), 'hr.Holiday'),
     Area(_('Scheduling settings'), 'hr.SchedulingSettings', actions=('view', 'change')),
+    # Whose ordinary week, longest day and averaging are not the company's standard (reached from Scheduling settings).
+    Area(_('Working time groups'), 'hr.WorkingTimeGroup'),
     # Experiments: Read the list and the read pages, Create makes an experiment (and copies one), Edit changes it, designs
     # and places it, starts it and releases or replaces a tank, Delete removes a draft. A started experiment is never
     # deleted. Who may do what to which experiment (its team) comes with the permissions plan. An experiment's read page
@@ -185,4 +202,6 @@ AREAS = [
     # a right of its own: it is the one record dated beyond the correction window.
     Area(_('Opening balances'), 'farm.OpeningBalance', actions=('view',)),
     Area(_('Activity log'), 'core.AuditLog', actions=('view',)),
+    # The Server page: whether the farm's server is well, for whoever runs it. Its own heartbeat writes it, nobody else.
+    Area(_('Server'), 'core.ServerLine', actions=('view',)),
 ]

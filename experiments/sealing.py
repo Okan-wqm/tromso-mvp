@@ -181,6 +181,23 @@ def load(user):
                           team=team, granted=granted, barred=barred)
 
 
+def kept_out(experiment, model, users):
+    """The `users` who do not see a record of `model` that lies in a cell of `experiment`: whether it has started or not, so
+    it can be said before it starts. The rule is the one the activity log's stamps are read by (core.audit): the work is
+    hidden from them for a part the record is sealed with, and they are no overseer reading a farm fact."""
+    if experiment.audience not in barred_audiences(False):
+        return []
+    parts, shown_to_overseers = sealing.stamp_parts(model), sealing.stamp_shows_overseer(model)
+    found = []
+    for user in users:
+        with sealing.as_viewer(user):
+            reached = sealing.reach()
+        if (not (reached.oversee and shown_to_overseers)
+                and any(str(experiment.pk) in reached.hidden.get(part, ()) for part in parts)):
+            found.append(user)
+    return found
+
+
 def _uuid(value):
     try:
         uuid.UUID(str(value))
@@ -269,6 +286,32 @@ def cells():
     return SealedCell.objects.all()
 
 
+def lineage(ids):
+    """{experiment id: the ids of the experiments it was copied from: its source, its source's source and on} (as text),
+    for `ids`. A copy starts with its source's words, which may be those of the source's own source (EXP-5). One statement
+    a generation; a source is never gone (`copied_from` is DO_NOTHING under a database constraint)."""
+    found = {str(pk): set() for pk in ids}
+    asked_for = {pk: {pk} for pk in found}
+    while asked_for:
+        rows = Experiment._base_manager.filter(pk__in=list(asked_for), copied_from__isnull=False)
+        before, asked_for = asked_for, {}
+        for pk, source in rows.values_list('pk', 'copied_from_id'):
+            for copy in before[str(pk)]:
+                if str(source) not in found[copy]:
+                    found[copy].add(str(source))
+                    asked_for.setdefault(str(source), set()).add(copy)
+    return found
+
+
+def named_from(model, works):
+    """core.sealing's question: the parts of a copy's design, and the places named after them, have the names their source
+    gave them."""
+    from . import models as m
+    if model not in (m.Factor, m.Level, m.ExperimentGroup, m.GroupLevel, m.Replicate, m.ReplicateUnit, m.ReplicateSystem):
+        return {}
+    return lineage(work for work in works if _uuid(work))
+
+
 def _grant_tables():
     """The tables a write to which can change what someone reads (core.sealing.forget): the experiments (their
     audience), the team places, the shares, a person's roles and rights, a role's rights."""
@@ -288,15 +331,20 @@ class Provider:
     note_reads = staticmethod(note_reads)
     keepers_of = staticmethod(keepers_of)
     holders = staticmethod(holders)
+    named_from = staticmethod(named_from)
 
 
 def register():
-    """The provider, and the seals of the experiments' own records: the experiment itself is shown to anyone granted any
-    part of it; its design (factors, levels, groups, replicates) with the design; its placements and bookings with the
-    systems; its team and shares with the shell (the lead's page says who may read it)."""
-    from . import models as m
+    """What a sealed cell is and who is granted what, from this app's ready."""
     Provider.grant_tables = _grant_tables()
     sealing.register_provider(Provider)
+
+
+def declare_all():
+    """The seals of the experiments' own records: the experiment itself is shown to anyone granted any part of it; its
+    design (factors, levels, groups, replicates) with the design; its placements and bookings with the systems; its team
+    and shares with the shell (the lead's page says who may read it)."""
+    from . import models as m
     # Its own log entries hold its design (the factors, the hypothesis, the allocation) and its places (the tanks): shown
     # to whoever reads both (review L6), never on the shell alone.
     sealing.declare(m.Experiment, part=SHELL, cls=sealing.SCIENCE, work='', log_parts=('design', 'systems'))

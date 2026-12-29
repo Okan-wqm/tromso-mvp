@@ -130,6 +130,16 @@ class SensorsPagesNextTests(FrozenClock, TestCase):
         self.assertTrue(all(action.get('labelled') for row in dead['table']['rows'] for action in row['actions']))
         self.assertEqual({each['name'] for each in dead['toolbar']['filters']}, {'reason', 'show'})
 
+    def test_an_alarm_that_ended_is_closed_not_shut_as_a_site(self):
+        from core.language import save_account_language
+        for language, closed, shut in (('nb', 'Lukket', 'Stengt'), ('tr', 'Kapandı', 'Kapalı')):
+            save_account_language(self.admin, language)
+            with self.subTest(language=language):
+                old, new = self.pages('sensors:alarm_events', {}, language)
+                self.assertIn(f'<th scope="col">{closed}</th>', old)
+                self.assertIn(closed, [column['label'] for column in props_of(new, 'list-page')['table']['columns']])
+                self.assertNotIn(shut, re.search(r'<main.*</main>', old, re.S).group(0))
+
     def test_a_channel_s_bindings_are_its_timeline_a_lane_per_place(self):
         """`?channel=`: the list's own rows of that channel drawn as lanes over time (a moved channel: two places, the
         first binding closed, the next open to now), above its table; the classic page says the same rows."""

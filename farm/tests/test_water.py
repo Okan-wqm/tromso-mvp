@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from core import access, database, navigation
 from core.audit import message
-from core.models import AuditLog, Profile
+from core.models import AuditLog, PlatformSettings, Profile
 from core.softdelete import plan_delete, restore
 
 from ..models import ProductionDepartment, SamplingPoint, Site, System, Tank, WaterLimit, WaterMeasurement
@@ -591,6 +591,15 @@ class DerivedTests(WaterTestCase):
         self.assertEqual((reading.value, reading.derived), (D('11.30'), False))
         self.assertIn('disagree by more than 10 %', reading.note)
         self.sample(oxygen_mg_l='11.3', oxygen_saturation_pct='100', temperature_c='10')
+        self.assertEqual(self.reading('oxygen_mg_l').note, '')
+
+    def test_how_much_two_oxygen_values_may_disagree_is_the_platform_owners(self):
+        """XCK-10: 10 % was a constant of the code. 9.61 mg/L beside 100 % at 10 °C is 15 % under it."""
+        self.sample(oxygen_mg_l='9.61', oxygen_saturation_pct='100', temperature_c='10')
+        self.assertIn('disagree by more than 10 %', self.reading('oxygen_mg_l').note)
+        PlatformSettings.objects.update(oxygen_tolerance_pct=14)
+        self.assertIn('disagree by more than 14 %', self.reading('oxygen_mg_l').note)
+        PlatformSettings.objects.update(oxygen_tolerance_pct=16)
         self.assertEqual(self.reading('oxygen_mg_l').note, '')
 
     def test_the_history_judges_each_sample_for_the_fish_of_its_day(self):

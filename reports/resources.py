@@ -340,17 +340,19 @@ class ReportResource(Resource):
                          'kind_start_url': f'{start_url}?kind={chosen_kind}' if start_url and chosen_kind else '',
                          'start_url': start_url}
 
-    @classmethod
-    def detail_extras(cls, request, report):
-        """What the report says (as filed, once it is; else as the records give it now), what keeps it from being
-        ready, how it differs from the records now, its deadline, and the filing form."""
+    @staticmethod
+    def standing(report, user):
+        """What the report says (as filed, once it is; else as the records give it now), what keeps it from being ready,
+        how it differs from the records now and its deadline: the same on its page and on paper (views.print_page)."""
         filed = getattr(report, 'snapshot', None) if report.submitted_at else None
         result = None if filed else compute.compute(report)
-        extras = {
-            # a draft as the person may read it (compute.said_to, B7); what is filed is the system's (preview_hash)
-            'content': filed.content if filed else compute.said_to(result, request.user),
+        # a draft as the person may read it (compute.said_to, B7); what is filed is the system's (preview_hash)
+        content = filed.content if filed else compute.said_to(result, user)
+        zone = zone_of(report.site) if report.site_id else company_zone()       # the site's clock
+        return result, {
+            'content': content,
             'problems': [] if filed else result.problems,
-            'warnings': [] if filed else [warning.said_to(request.user) if isinstance(warning, OutsideWarning)
+            'warnings': [] if filed else [warning.said_to(user) if isinstance(warning, OutsideWarning)
                                           else warning for warning in result.warnings],
             'filed': filed,
             'deadline': report.deadline,
@@ -358,14 +360,21 @@ class ReportResource(Resource):
             'filed_early': bool(filed) and compute.before_its_end(report.kind, report.period, report.submitted_at),
             'differences': services.differences(report) if filed else None,
             'corrections': report.corrections.filter(is_deleted=False).order_by('created_at'),
+            'figure_zone': zone,
+            'figure_outline': labels.outline(content, zone),                     # the one label registry
+        }
+
+    @classmethod
+    def detail_extras(cls, request, report):
+        """What the report says and how it stands (`standing`), its exports and the filing form."""
+        result, extras = cls.standing(report, request.user)
+        extras.update({
             'can_submit': report.submitted_at is None and request.user.has_perm(cls.perm('change')),
             'can_correct': report.submitted_at is not None and request.user.has_perm(cls.perm('add')),
             'export_urls': {fmt: reverse('reports:report_export', args=[report.pk, fmt]) for fmt in ('csv', 'excel', 'json')},
             'print_url': reverse('reports:report_print', args=[report.pk]),
             'has_api': report.kind in exports.API_KINDS,
-        }
-        extras['figure_zone'] = zone_of(report.site) if report.site_id else company_zone()   # the site's clock
-        extras['figure_outline'] = labels.outline(extras['content'], extras['figure_zone'])   # the one label registry
+        })
         extras['event_kinds'] = [str(kind) for kind in EVENTS]
         if extras['can_submit']:
             extras['preview_hash'] = compute.content_hash(result.content)

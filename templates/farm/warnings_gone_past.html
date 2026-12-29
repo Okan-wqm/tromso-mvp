@@ -1,0 +1,71 @@
+{% extends base_template %}
+{% load i18n dates farm_words %}
+{% comment %} Operations › Health › Warnings gone past (farm.handling.gone_past): one row per warning of a fast or a medicine
+   withdrawal a person went on past, newest first, with the values they were shown; filters in the address. Evidence: nothing
+   here is edited or deleted. New look: farm/handling/gone_past_next.py.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}{% farm_words as fw %}
+<div class="ui-toolbar">
+  <form method="get" class="toolbar-filter feeding-filters" data-omit-empty>
+    <label class="sr-only" for="batch-filter">{{ fw.batch }}</label>
+    <select id="batch-filter" name="batch" data-autosubmit>
+      <option value="">{{ fw.all_batches }}</option>
+      {% for value, label in choices.batch %}<option value="{{ value }}"{% if params.batch == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="kind-filter">{% trans "Warning" %}</label>
+    <select id="kind-filter" name="kind" data-autosubmit>
+      <option value="">{% trans "All warnings" %}</option>
+      {% for value, label in choices.kind %}<option value="{{ value }}"{% if params.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="date-filter">{{ fw.from }} {% day_input "from" params.from %}</label>
+    <label class="date-filter">{{ fw.to }} {% day_input "to" params.to %}</label>
+    <button type="submit" class="ui-btn">{% trans "Filter" %}</button>
+  </form>
+</div>
+
+<p class="muted">{% trans "Fasts too short and medicine withdrawals. What else was accepted with a stock operation (more fish than allowed, sizes, water, fallow, a listed disease) is on Stock records." %}{% if records_url %} <a href="{{ records_url }}">{% trans "Stock records" %}</a>{% endif %}</p>
+<p class="units-count"><span>{{ count_line }}</span>{% if rows %} · <span>{% trans "Every warning chosen is in the file." %}</span> <a href="{{ files.csv }}">{% trans "Download the warnings (CSV)" %}</a> · <a href="{{ files.excel }}">{{ fw.for_excel }}</a>{% endif %}</p>
+
+{% if not rows %}
+<div class="empty">
+  {% include "icons/_icon.html" with name="shield" %}
+  {% if filtered %}
+  <h2>{% trans "No warning matches these filters." %}</h2>
+  <p><a href="{{ clear_url }}">{{ fw.clear_filters }}</a></p>
+  {% else %}
+  <h2>{% trans "No warning gone past yet." %}</h2>
+  <p>{% trans "A person who goes on despite a fast too short or a medicine withdrawal leaves a line here." %}</p>
+  {% endif %}
+</div>
+{% else %}
+<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th scope="col">{% trans "When" %}</th>
+        <th scope="col">{% trans "Who" %}</th>
+        <th scope="col">{% trans "Warning" %}</th>
+        <th scope="col">{% trans "What they went on past" %}</th>
+        <th scope="col">{{ fw.batch }}</th>
+        <th scope="col">{% trans "Given for" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="nowrap"><time datetime="{{ row.at|date:'c' }}">{{ row.at|company_clock|date:"DATETIME_FORMAT" }}</time></td>
+        <td>{{ row.by }}</td>
+        <td><span class="ui-chip" data-status="critical">{{ row.kind }}</span></td>
+        <td>{{ row.said }}</td>
+        <td>{{ row.batches|join:", "|default:"—" }}</td>
+        <td>{% if row.record_url %}<a href="{{ row.record_url }}">{{ row.record }}</a>{% else %}{{ row.record }}{% endif %}{% if row.voided %}<span class="row-sub"><span class="ui-chip">{{ fw.voided }}</span></span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.paginator.num_pages > 1 %}{% include "crud/_pager.html" %}{% endif %}
+{% endif %}
+{% endblock %}

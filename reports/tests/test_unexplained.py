@@ -1,6 +1,6 @@
 """An increased-mortality event still unexplained 14 days on raises a welfare notice (dyrehelseforskriften § 7 second
 paragraph; coverage review R27): the trigger, what ends it, what it is not."""
-from datetime import date
+from datetime import date, timedelta
 
 from django.urls import reverse
 
@@ -44,11 +44,11 @@ class UnexplainedMortalityTests(DueTestCase):
         said = line()
         self.assertEqual((said.status, self.rows()), (due.NOT_DUE, []))
         self.assertIn('The increased mortality of 01.11.2026 has no cause yet', said.reason)
-        self.assertIn('and again by 15.11.2026', said.reason)
+        self.assertIn('is asked for as soon as possible, and a second one by 15.11.2026', said.reason)
         self.assertIn('notify Mattilsynet at once, also before that day', said.reason)
         for look in ('classic', 'next'):
             page = self.client.get(reverse('reports:report_list'), {'kind': 'welfare', 'ui': look})
-            self.assertContains(page, 'has no cause yet: a vet or fish-health biologist assesses it', count=1, msg_prefix=look)
+            self.assertContains(page, 'has no cause yet. No assessment by a vet or fish-health biologist is recorded', count=1, msg_prefix=look)
         second = self.event(date(2026, 11, 2))
         self.assertIn('of 02.11.2026 has no cause yet', line().reason)
         for record, change in ((event, {'diagnosis': 'other', 'confirmation': 'confirmed'}), (second, {'closed_on': day(11, 3)})):
@@ -61,6 +61,31 @@ class UnexplainedMortalityTests(DueTestCase):
         self.assertEqual(line().reason, quiet)
         self.event(date(2026, 9, 20))                        # before the site's reports-from date
         self.assertEqual(line().reason, quiet)
+
+    def test_a_second_assessment_with_no_cause_owes_the_notice_at_once(self):
+        """The law owes it when the second assessment is done and the cause is still unclear, not on day 14 (LAW-13)."""
+        event = self.event(date(2026, 10, 31), assessed_on=date(2026, 10, 31))
+        self.assertEqual(self.rows(), [])
+        line, = [line for line in due.due(TODAY).lines_of(ReportKind.WELFARE) if line.place == self.sea]
+        self.assertIn('Assessed on 31.10.2026. Still unclear? A second assessment is due by 14.11.2026.', line.reason)
+        event.reassessed_on = TODAY
+        event.save()
+        row, = self.rows()
+        self.assertEqual((row.event, row.overdue), (event, False))
+        late = {day: next(row.overdue for row in due.due(day).rows if row.event == event)
+                for day in (TODAY + timedelta(days=1), TODAY + timedelta(days=2))}
+        self.assertEqual(list(late.values()), [False, True])                    # the end of the next day, as every "at once"
+        event.diagnosis, event.confirmation = 'other', 'confirmed'
+        event.save()
+        self.assertEqual(self.rows(), [])
+
+    def test_other_signs_of_disease_are_owed_from_a_second_assessment_only(self):
+        event = HealthEvent.objects.create(site=self.sea, date=date(2026, 10, 15), kind='observation', signs=['wounds'],
+                                           assessed_on=date(2026, 10, 16))
+        self.assertEqual(self.rows(), [])
+        event.reassessed_on = date(2026, 10, 20)
+        event.save()
+        self.assertEqual([row.event for row in self.rows()], [event])
 
     def test_a_diagnosis_or_a_closing_says_the_cause_is_clear(self):
         self.event(diagnosis='sea_lice', confirmation='confirmed')

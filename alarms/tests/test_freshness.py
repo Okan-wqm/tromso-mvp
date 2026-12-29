@@ -89,6 +89,7 @@ class HeartbeatRuleTests(AlarmsCase):
 SCANNED = ['alarms/*.py', 'farm/water/evaluate.py', 'farm/water/freshness.py', 'sensors/clock.py']
 NAMED = {
     ('alarms/engine.py', 'LOCK'): "the advisory lock's key: an identity, not a threshold",
+    ('alarms/watch.py', 'SECRET_LETTERS'): 'the least length of a setting kept out of an error\'s text: not an alarm decision',
     ('alarms/worker.py', 'LOCK'): "the worker's session lock's key: an identity, not a threshold",
     ('alarms/worker.py', 'MS'): 'milliseconds in a second: a unit, not a threshold',
     ('alarms/worker.py', 'KEEPALIVE'): "shares of the worker's own stale_after (settings.ALARM_WORKER, the "
@@ -115,6 +116,10 @@ NAMED = {
                                            'every four hours), never the time in force',
     ('alarms/models.py', 'REPEAT_DEFAULT'): "what a row written without the column gets from the database; the rows' own "
                                             'value is the time in force (the rules page)',
+    ('alarms/models.py', 'SHIFT_AHEAD_BOUNDS'): 'the refusal of nonsense of the days an empty shift is looked for ahead '
+                                                '(never to four weeks), never the days in force',
+    ('alarms/models.py', 'SHIFT_AHEAD_DEFAULT'): "what a row written without the column gets from the database; the "
+                                                 "rows' own value is the days in force (the rules page)",
     ('alarms/models.py', 'ATTEMPTS_BOUNDS'): 'the refusal of nonsense of delivery attempts (§7c)',
     ('alarms/models.py', 'RETRY_BOUNDS'): 'the refusal of nonsense of a retry time (a second to an hour), never the '
                                           'time in force',
@@ -139,14 +144,9 @@ NAMED = {
     ('farm/water/evaluate.py', 'MAX_AHEAD'): "the ingest contract's hour (sensors_contract.future_skew_s is at most "
                                              '3600 s): a protocol limit both sides of the contract hold, not a policy',
     ('farm/water/freshness.py', 'FRESH_HOURS_BOUNDS'): 'the refusal of nonsense of a freshness (1 h to a year)',
-    ('alarms/sources.py', 'SALTED_WINDOW'): "the owner's decision of 2026-12-02 (2 days within 7): what \"looks "
-                                            'continuously salted" means, a definition, not a farm rule',
     ('alarms/sources.py', 'SALTED_PROBE_FOR'): "the day within which the probe's salt-free hours are counted as the "
                                                'evidence that a run ended (review 12, R12-2): a definition, not a farm '
                                                'rule',
-    ('alarms/sources.py', 'SALTED_SPREAD'): "the coordinator's reading of the owner's \"2 days within 7\" (review 11, "
-                                            'R11-4; review 12, R12-2): the first and last proof of a run more than a '
-                                            'day apart, a definition, not a farm rule',
     ('alarms/sources.py', 'SALTED_PROBE_HOURS'): 'the salt-free probe hours within that day that end a salted run (22: a '
                                                  'dip hour or two never does; review 12, R12-2): a definition, not a farm '
                                                  'rule',

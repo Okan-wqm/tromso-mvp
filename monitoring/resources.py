@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 from core import formpanels, sealing, ui
 from core.crud import Resource, RowList
 
+from .cards import catalogue
 from .forms import (BoardUnitFormSet, CardTemplateAssignmentForm, CardTemplateForm, MonitorBoardForm,
                     PhWindowScaleForm)
 from .models import CardTemplate, CardTemplateAssignment, MonitorBoard, MonitorBoardUnit, PhWindowScale
@@ -147,6 +148,17 @@ def layout_lines(layout):
     return '; '.join(lines) or 'no widgets'
 
 
+def layout_said(layout):
+    """A layout for a person to read, in their language: a line a widget, its kind and the value it shows
+    ("Value: Oxygen"), in the order they sit on the card."""
+    lines = []
+    for widget in sorted((layout or {}).get('widgets', []), key=lambda each: (each.get('y') or 0, each.get('x') or 0)):
+        spec, code = catalogue.WIDGETS.get(widget.get('type')), (widget.get('bind') or {}).get('parameter')
+        shown = catalogue.described(code) if code else None
+        lines.append(f"{spec.label if spec else widget.get('type')}{f': {shown.label}' if shown else ''}")
+    return lines
+
+
 class CardTemplateResource(Resource):
     model = CardTemplate
     form_class = CardTemplateForm
@@ -172,6 +184,15 @@ class CardTemplateResource(Resource):
         found = super().snapshot(obj)
         found[str(CardTemplate._meta.get_field('layout').verbose_name)] = layout_lines(obj.layout)
         return found
+
+    @classmethod
+    def read_words(cls, obj):
+        return {'layout': layout_said(obj.layout)}
+
+    @classmethod
+    def detail_extras(cls, request, obj):
+        """A built-in template is copied, never edited or deleted, as the list says."""
+        return {'can_change': False, 'can_delete': False} if obj.is_builtin else {}
 
     @classmethod
     def urls(cls):
@@ -212,8 +233,8 @@ class CardTemplateResource(Resource):
                         L.column('boards', _('Boards'), numeric=True), L.column('cards', _('Cards'), numeric=True)],
             'rows': [L.row(template.pk, {
                 'template': L.cell(template.shown_name, strong=True,
-                                   href=view.url('edit', template.pk) if context.get('can_change') and not template.is_builtin
-                                   else None, sub=[template.description],
+                                   href=L.opens(view, context, template, not template.is_builtin),
+                                   sub=[template.description],
                                    chips=[L.chip('neutral', _('Built in'))] if template.is_builtin else ()),
                 'rules': L.cell(localize(template.rules)),
                 'boards': L.cell(localize(template.boards)),
@@ -267,8 +288,7 @@ class CardTemplateAssignmentResource(Resource):
         return {
             'columns': [L.column('scope', _('For')), L.column('template', _('Template'))],
             'rows': [L.row(rule.pk, {
-                'scope': L.cell(rule.scope_label, strong=True,
-                                href=view.url('edit', rule.pk) if context.get('can_change') else None),
+                'scope': L.cell(rule.scope_label, strong=True, href=L.opens(view, context, rule)),
                 'template': L.cell(str(rule.template.shown_name)),
             }, actions(rule)) for rule in objects],
         }
@@ -305,7 +325,7 @@ class PhWindowScaleResource(Resource):
             'notices': [L.notice('scale', 'info', _('A card’s pH window is drawn on the scale of its unit’s water type. A pH '
                                                     'beyond the scale is shown as an arrow and the number.'))],
             'rows': [L.row(row.pk, {
-                'water': L.cell(row.get_water_type_display(), strong=True),
+                'water': L.title(view, context, row, row.get_water_type_display()),
                 'low': L.cell(localize(row.ph_low)),
                 'high': L.cell(localize(row.ph_high)),
             }, [L.link(view.url('edit', row.pk), gettext('Edit'), 'pencil')] if context.get('can_change') else [])

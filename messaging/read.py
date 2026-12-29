@@ -75,13 +75,16 @@ def inbox(user):
     return rows
 
 
+def other_party(participant):
+    """The other participant of a direct conversation."""
+    return (Participant.all_objects.select_related('user', 'assistant').exclude(pk=participant.pk)
+            .get(conversation=participant.conversation_id))
+
+
 def title(participant):
     """What the person sees as the conversation's name: a channel's name, or the other party's."""
     conversation = participant.conversation
-    if conversation.is_channel:
-        return conversation.name
-    return str(Participant.all_objects.select_related('user', 'assistant')
-               .exclude(pk=participant.pk).get(conversation=conversation))
+    return conversation.name if conversation.is_channel else str(other_party(participant))
 
 
 def members(conversation):
@@ -109,8 +112,11 @@ def after(participant, message_id):
     return list(_messages(participant.conversation).filter(id__gt=message_id).order_by('id')[:POLL_LIMIT])
 
 
-def first_unread(participant, messages):
-    """The first of these messages the participant had not read (where the page marks "New")."""
-    pointer = participant.last_read_id or 0
-    return next((m.pk for m in messages if m.pk > pointer and m.author_id != participant.pk and not m.is_deleted),
-                None)
+def unread_from(participant, start=None, before=None):
+    """The unread messages of the conversation: the first one's number (where the page marks "New"), and how many stand
+    above message `before` (the first one a page shows). `start`: the first unread one as an earlier page found it, since
+    opening the latest page marks the whole conversation read; None reads the participant's pointer."""
+    unread = participant.conversation.messages.filter(is_deleted=False).exclude(author=participant.pk)
+    unread = unread.filter(pk__gt=participant.last_read_id or 0) if start is None else unread.filter(pk__gte=start)
+    first = unread.order_by('pk').values_list('pk', flat=True).first()
+    return first, 0 if first is None or before is None else unread.filter(pk__lt=before).count()

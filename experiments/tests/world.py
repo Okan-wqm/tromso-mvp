@@ -74,6 +74,20 @@ def area_perms(actions=('view',), exclude_apps=()):
     return found
 
 
+def sent(form, **changes):
+    """What a browser sends of `form` as it was shown, with `changes`: a select whose stored choice is not among its
+    options (a record not shown to the person) sends the empty one."""
+    data = {}
+    for name, field in form.fields.items():
+        value = form[name].value()
+        value = getattr(value, 'pk', value)
+        offered = getattr(field, 'queryset', None)
+        if value and offered is not None and not isinstance(value, (list, tuple)) and not offered.filter(pk=value).exists():
+            value = None
+        data[name] = '' if value is None else value
+    return {**data, **changes}
+
+
 @contextmanager
 def as_person(user):
     """Reads as `user` reads in a request of theirs (core.sealing.as_viewer): THE way a sealing test calls a service, so
@@ -237,6 +251,13 @@ def build_sealed(cls, mixed=True):
 
 
 @withdrawal_gate.opened('test fixture: a weighing, a pump and a diet of X written straight in the database')
+def build_sealed_visit(cls):
+    """A vet's visit to X's first tank today: a health control of the site (farm/health/controls.py), X's alone."""
+    cls.sealed_visit = HealthEvent.objects.create(site=cls.site, date=cls.today, kind='vet_visit', findings='XQZ visit',
+                                                  created_by=cls.boss)
+    cls.sealed_visit.units.set([cls.sealed_tanks[0]])
+
+
 def build_sealed_extras(cls):
     """Adds to X (build_sealed) what a join into its sealed records would count (feed-plan REVIEW-4, §4): a weighing in
     X's first tank named by the hand-weighing source, a pump that serves only X's loop, and a diet protocol assigned

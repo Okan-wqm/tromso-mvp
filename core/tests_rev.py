@@ -21,13 +21,13 @@ from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from core.checks import revision_triggers
-from core.testing import NoMidnightInside
+from core.testing import NoMidnightInside, rewriting
 from core.models import PlatformSettings
 from farm import withdrawal_gate
 from farm.handling import check
 from farm.models import (Equipment, EquipmentSystem, EquipmentType, ProductionDepartment, SamplingPoint, Site, Species,
-                         StockMovement, StockOperation, System, Tank, WaterFreshness, WaterLimit, WaterMeasurement,
-                         WeightSource)
+                         StockMovement, StockOperation, System, SystemParentPeriod, Tank, UnitSystemPeriod, WaterFreshness,
+                         WaterLimit, WaterMeasurement, WeightSource)
 from farm.models.stock import TransferReason
 from farm.stock import services
 from farm.tests.helpers import make_species, may_record, point_of, stock_fish
@@ -80,7 +80,8 @@ class Farm:
     def weighing_sql(self, operation, batch, unit):
         # a weighing names how it was measured (farm.WeightSource): the seeded source a weighing without one takes
         return ("INSERT INTO stock_movements (operation_id, batch_id, unit_id, kind, count_delta, avg_weight_g, reason, "
-                "size_class, weight_source_id) VALUES (%s, %s, %s, 'weighing', 0, 60, '', '', %s)",
+                "size_class, status_before, status_reason_before, weight_source_id) "
+                "VALUES (%s, %s, %s, 'weighing', 0, 60, '', '', '', '', %s)",
                 [operation.pk, batch.pk, unit.pk, WeightSource.manual().pk])
 
 
@@ -242,7 +243,8 @@ class StockTrackingTests(NoMidnightInside, Gate, Farm, TestCase):
         self.assertEqual(row('batch', self.batch.pk), (3, 2, self.day(6)))
         self.assertEqual(row('unit_stock', self.t1.pk), (3, 2, self.day(6)))
         rev.mark_built('batch', self.batch.pk, 3)
-        StockOperation.all_objects.filter(pk=operation.pk).update(is_deleted=False, void_reason='')
+        with rewriting(WaterMeasurement):
+            StockOperation.all_objects.filter(pk=operation.pk).update(is_deleted=False, void_reason='')
         rev.settle()
         self.assertEqual(row('batch', self.batch.pk), (4, 3, self.day(6)))
         self.assertEqual(row('unit_stock', self.t1.pk), (4, 2, self.day(6)))
@@ -291,14 +293,16 @@ class StockTrackingTests(NoMidnightInside, Gate, Farm, TestCase):
                                             weight_source=WeightSource.manual())
         rev.settle()
         rev.mark_built('batch', self.batch.pk, 2)
-        sql('UPDATE stock_movements SET batch_id = %s, unit_id = %s WHERE id = %s', [other.pk, self.t2.pk, line.pk])
+        with rewriting(StockMovement):
+            sql('UPDATE stock_movements SET batch_id = %s, unit_id = %s WHERE id = %s', [other.pk, self.t2.pk, line.pk])
         rev.settle()
         self.assertEqual(row('batch', self.batch.pk), (3, 2, self.day(8)))
         self.assertEqual(row('batch', other.pk), (2, 1, self.day(8)))
         self.assertEqual(row('unit_stock', self.t1.pk)[0], 3)
         self.assertEqual(row('unit_stock', self.t2.pk), (2, 1, self.day(8)))
         rev.mark_built('batch', other.pk, 2)
-        StockMovement.objects.filter(pk=line.pk).delete()
+        with rewriting(StockMovement):
+            StockMovement.objects.filter(pk=line.pk).delete()
         rev.settle()
         self.assertEqual(row('batch', other.pk), (3, 2, self.day(8)))
         self.assertEqual(row('unit_stock', self.t2.pk)[0], 3)
@@ -360,6 +364,12 @@ class WaterInputTests(Gate, TestCase):
         cls.hall = ProductionDepartment.objects.create(site=cls.site, name='Hall A', code='HA')
         cls.ras = System.objects.create(name='RAS 1', code='R1', site=cls.site, production_department=cls.hall)
         cls.t1 = make_unit('T-01', cls.hall, system=cls.ras)
+        # what the unit and the system are in, from a moment on: the time before is free for the rows of `specs`
+        cls.stay, cls.nested = (model.objects.get(**{model.OWNER: owner}) for model, owner in (
+            (UnitSystemPeriod, cls.t1), (SystemParentPeriod, cls.ras)))
+        for period in (cls.stay, cls.nested):
+            period.valid_from = timezone.now() - timedelta(hours=1)
+            period.save()
         cls.mid1, cls.loop = point_of(cls.t1), point_of(cls.ras)
         cls.salmon = make_species()
         cls.pump_type = EquipmentType.objects.get(code='pump-centrifugal')
@@ -410,6 +420,10 @@ class WaterInputTests(Gate, TestCase):
             'systems': (System, lambda: named('RAS', 'R', site=self.site, production_department=self.hall), self.ras,
                         {'name': 'RAS one'}),
             'tanks': (Tank, lambda: unit_fields(f'T-{number()}', self.hall), self.t1, {'name': 'Unit one'}),
+            'unit_system_periods': (UnitSystemPeriod, lambda: {'unit': self.t1, 'system': self.ras, **window(number())},
+                                    self.stay, {'system': None}),
+            'system_parent_periods': (SystemParentPeriod, lambda: {'system': self.ras, **window(number())}, self.nested,
+                                      {'valid_from': timezone.now() - timedelta(minutes=30)}),
             'equipment': (Equipment, lambda: named('Pump', 'P', equipment_type=self.pump_type,
                                                    production_department=self.hall, specifications={'flowRate': 100}),
                           self.pump, {'name': 'Main pump'}),
@@ -487,15 +501,19 @@ class WaterInputTests(Gate, TestCase):
                 point=self.mid1, measured_at=moment - timedelta(hours=1), source='manual', temperature_c=D('11.0'))])
         with self.changes('water_point', self.mid1.pk):
             sample.notes = 'checked'
-            sample.save()
+            with rewriting(WaterMeasurement):
+                sample.save()
         with self.changes('water_point', self.mid1.pk):
             water.void(self.user, sample, 'Entered twice')
         with self.changes('water_point', self.mid1.pk):
-            WaterMeasurement.all_objects.filter(pk=sample.pk).update(is_deleted=False, void_reason='')
+            with rewriting(WaterMeasurement):
+                WaterMeasurement.all_objects.filter(pk=sample.pk).update(is_deleted=False, void_reason='')
         with self.changes('water_point', self.mid1.pk), self.changes('water_point', self.loop.pk):
-            sql('UPDATE water_measurements SET point_id = %s WHERE id = %s', [self.loop.pk, sample.pk])
+            with rewriting(WaterMeasurement):
+                sql('UPDATE water_measurements SET point_id = %s WHERE id = %s', [self.loop.pk, sample.pk])
         with self.changes('water_point', self.loop.pk), self.changes('water_point', self.mid1.pk, by=0):
-            sql('DELETE FROM water_measurements WHERE id = %s', [sample.pk])
+            with rewriting(WaterMeasurement):
+                sql('DELETE FROM water_measurements WHERE id = %s', [sample.pk])
         with self.changes('water_point', self.mid1.pk, by=0), self.assertRaises(RuntimeError), transaction.atomic():
             water.record(self.user, point=self.mid1, measured_at=moment, source='manual',
                          values={'temperature_c': D('13.0')})
@@ -975,8 +993,9 @@ class ConcurrencyTests(Gate, Farm, TransactionTestCase):
                     blocker.rollback()
                     thread.join()
                 self.assertEqual(failures, [])
-                writer.execute('DELETE FROM stock_movements WHERE operation_id = %s', [self.ops[0].pk])
-                writer.commit()
+                with rewriting(StockMovement):                  # to the commit: the hold waits for the writer's lock
+                    writer.execute('DELETE FROM stock_movements WHERE operation_id = %s', [self.ops[0].pk])
+                    writer.commit()
 
     def test_a_rebuild_waits_for_a_committing_writer_and_never_sets_it_back(self):
         # A writer holds one revision row (its commit has applied that key and not ended) and will take another; a

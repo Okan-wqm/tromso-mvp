@@ -309,8 +309,8 @@ def page(request, key):
     if record is None:
         raise Http404
     # its own entries only: another table's row of the same number is another record (review D7-4)
-    created = (AuditLog.objects.filter(entity_type__in=audit.entity_types(model), entity_id=str(record.pk),
-                                       action=AuditLog.Action.CREATE).order_by('created_at').first())
+    created = audit.about(audit.entity_types(model), record.pk).filter(
+        action=AuditLog.Action.CREATE).order_by('created_at').first()
     # its recorder, while they may still read such records (review R8-5) and no longer than a sending's values are kept
     # (ENTRY_KEY_SENT_DAYS: the days a second sending comes in; R9-3)
     from django.conf import settings

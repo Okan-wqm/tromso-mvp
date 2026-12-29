@@ -6,9 +6,10 @@ alarm rules (sensors/alarms.py); this app keeps what follows, append-only:
 - `Notification`: the outbox, one row per alarm, recipient, channel and level (0 first, then each escalation);
   `DeliveryAttempt`: each time a transport took it or failed; a notification is queued until one is sent;
 - `Escalation`: the alarm went on to the next level because nobody acknowledged it in time;
-- `Acknowledgement`: who said they saw it, when, from which device and app (the delay is computed, never stored).
+- `Acknowledgement`: who said they saw it, when, from which device and app (the delay is computed, never stored);
+  `AcknowledgementNote`: what they wrote with it, and each correction of it.
 
-A database trigger refuses UPDATE and DELETE on these six tables (migration 0001), as on the activity log: the history of
+A database trigger refuses UPDATE and DELETE on these tables (`APPEND_ONLY`), as on the activity log: the history of
 an alarm cannot be edited, not even by the platform admin. Who is notified is configuration (`RecipientRule`, an ordinary
 tab: edited, soft-deleted, logged)."""
 from django.conf import settings
@@ -17,7 +18,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _, pgettext_lazy
 
 from core.dates import moment_name
 from core.models import AuditedModel, SealedManager
@@ -49,7 +50,7 @@ class ClearCause(models.TextChoices):
     EVENT_CLOSED = 'event_closed', _('The sensor rule no longer holds')
     STRUCTURAL = 'structural', _('No fish in the unit any more')
     LIMIT_REMOVED = 'limit_removed', _('The water limit was removed')
-    RESTORED = 'restored', _('Restored')
+    RESTORED = 'restored', pgettext_lazy('alarm', 'Restored')      # it works again; no deleted record brought back
     UNIT_REMOVED = 'unit_removed', _('The unit was removed')
     MERGED = 'merged', _('Merged into the unit’s one alarm of that level')
     DEVICE_REMOVED = 'device_removed', _('The device was removed or deactivated')
@@ -519,6 +520,39 @@ class Acknowledgement(models.Model):
         return self.acknowledged_at - self.alarm.opened_at
 
 
+class AcknowledgementNote(models.Model):
+    """What a person wrote about the alarm they acknowledged (what they found or did), with the press or later; never
+    asked for. Theirs alone: the acknowledgement says whose. Never edited: a correction is a new row that `replaces` the
+    last one and says `why`, and the alarm's history shows both (alarms/services.py write_note)."""
+
+    id = models.BigAutoField(primary_key=True)
+    acknowledgement = models.ForeignKey(Acknowledgement, on_delete=models.PROTECT, related_name='notes',
+                                        verbose_name=_('Acknowledgement'))
+    note = models.CharField(_('Note'), max_length=300)
+    written_at = models.DateTimeField(_('Written at'))
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
+                                    verbose_name=_('Corrects'))
+    why = models.CharField(_('Why it is corrected'), max_length=300, blank=True)
+
+    objects = SealedManager()      # sealed with its alarm (alarms/sealing.py)
+
+    class Meta:
+        db_table = 'alarm_acknowledgement_notes'
+        ordering = ['id']
+        verbose_name = _('alarm acknowledgement note')
+        verbose_name_plural = _('alarm acknowledgement notes')
+        constraints = [
+            models.UniqueConstraint(fields=['acknowledgement'], condition=Q(replaces__isnull=True),
+                                    name='uq_alarm_acknowledgement_notes_first'),
+            models.CheckConstraint(condition=~Q(note=''), name='chk_alarm_acknowledgement_notes_note'),
+            models.CheckConstraint(condition=Q(replaces__isnull=True, why='') | Q(replaces__isnull=False) & ~Q(why=''),
+                                   name='chk_alarm_acknowledgement_notes_why'),
+        ]
+
+    def __str__(self):
+        return f'{self.acknowledgement} · {self.note}'
+
+
 class AlarmShelve(models.Model):
     """A person snoozed an open alarm (ISA-18.2 shelving; owner decision Q5): from `shelved_at` until `until`, for
     `reason`. While it lasts the alarm is still raised, kept and shown, and clears as any other; nobody is notified of it,
@@ -593,6 +627,11 @@ ESCALATION_BOUNDS = {Severity.CRITICAL: (1, 30), Severity.WARNING: (1, 1440)}
 REPEAT_BOUNDS = {Severity.CRITICAL: (1, 240), Severity.WARNING: (0, 1440)}
 # What a policy's row written without the column gets (an older server beside the new schema): told again, the safe side.
 REPEAT_DEFAULT = 15
+# Warn of an empty shift ahead (days): how far ahead the pages look for a time when a rule that tells only the people on
+# shift names nobody (alarms/read.py empty_shifts). 0: never. A critical is seeded with a week: a farm that plans its shifts
+# two weeks ahead never reads it, one that has not planned the coming week does. A warning is seeded with 0.
+SHIFT_AHEAD_BOUNDS = (0, 28)
+SHIFT_AHEAD_DEFAULT = 7
 ATTEMPTS_BOUNDS = (1, 20)
 # Retry after (seconds), per severity: a second to five minutes between two attempts of a critical notification (it is
 # tried again, the wait doubling up to the severity's escalation time, until its alarm is acknowledged or cleared:
@@ -655,6 +694,9 @@ class SeverityPolicy(AuditedModel):
     escalation_minutes = models.PositiveIntegerField(_('Escalate after (minutes)'))
     # A row written outside the form (a restore, a hand edit) without it is told again: the critical's seeded time.
     repeat_minutes = models.PositiveIntegerField(_('Tell again after (minutes)'), db_default=REPEAT_DEFAULT)
+    shift_ahead_days = models.PositiveSmallIntegerField(
+        _('Warn of an empty shift ahead (days)'), db_default=SHIFT_AHEAD_DEFAULT,
+        validators=[MinValueValidator(SHIFT_AHEAD_BOUNDS[0]), MaxValueValidator(SHIFT_AHEAD_BOUNDS[1])])
     delivery_attempts = models.PositiveIntegerField(
         _('Delivery attempts'), validators=[MinValueValidator(ATTEMPTS_BOUNDS[0]), MaxValueValidator(ATTEMPTS_BOUNDS[1])])
     retry_seconds = models.PositiveIntegerField(_('Retry after (seconds)'))
@@ -690,6 +732,9 @@ class SeverityPolicy(AuditedModel):
                                    name='chk_alarm_severity_policies_escalation'),
             models.CheckConstraint(condition=_per_severity('repeat_minutes', REPEAT_BOUNDS),
                                    name='chk_alarm_severity_policies_repeat'),
+            models.CheckConstraint(condition=Q(shift_ahead_days__gte=SHIFT_AHEAD_BOUNDS[0],
+                                               shift_ahead_days__lte=SHIFT_AHEAD_BOUNDS[1]),
+                                   name='chk_alarm_severity_policies_shift_ahead'),
             models.CheckConstraint(condition=Q(delivery_attempts__gte=ATTEMPTS_BOUNDS[0],
                                                delivery_attempts__lte=ATTEMPTS_BOUNDS[1]),
                                    name='chk_alarm_severity_policies_attempts'),
@@ -825,6 +870,6 @@ class ParameterDeadband(AuditedModel):
             'band': narrowest.normalize()}]
 
 
-# The tables a database trigger keeps append-only (migrations 0001 and 0017).
+# The tables a database trigger keeps append-only (migrations 0001, 0017 and 0032).
 APPEND_ONLY = ('alarms', 'alarm_clearances', 'alarm_notifications', 'alarm_delivery_attempts', 'alarm_escalations',
-               'alarm_acknowledgements', 'alarm_shelves', 'alarm_shelve_ends')
+               'alarm_acknowledgements', 'alarm_acknowledgement_notes', 'alarm_shelves', 'alarm_shelve_ends')

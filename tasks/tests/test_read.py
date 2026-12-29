@@ -61,6 +61,18 @@ class PerUnitTests(TasksTestCase):
         self.assertEqual(read.per_unit([self.t2.pk], moment)[self.t2.pk], self.old(self.t2.pk, moment))
         self.assertEqual(read.per_unit([self.t2.pk], moment)[self.t2.pk].overdue, 1)
 
+    def test_a_place_without_a_site_keeps_its_task_in_today_whatever_other_clocks_say(self):
+        """COM-9: due 12:00 on the company's clock, 11:30 there: gone from Today, the tile and the unit's card, and not yet
+        overdue either, once a site is in Istanbul."""
+        task = self.make_task(self.t9, due_date=self.today, due_time=time(12), title='At the old hall')
+        Site.objects.filter(pk=self.tromso.pk).update(timezone='Europe/Istanbul')
+        moment = datetime.combine(self.today, time(11, 30), tzinfo=ZoneInfo('Europe/Oslo'))
+        mine = Task.objects.filter(pk=task.pk)
+        for at, counted in ((moment, read.UnitTasks(1, 0, 1)), (moment + timedelta(hours=1), read.UnitTasks(1, 1, 0))):
+            self.assertEqual(read.per_unit([self.t9.pk], at)[self.t9.pk], counted)
+            self.assertEqual(read.counts(mine, at), {'today': 1, 'open': 1, 'overdue': counted.overdue})
+            self.assertEqual(list(read.view(mine, read.TODAY, at)), [task])
+
     def test_one_query_however_many_units(self):
         counts = []
         for ids in ([self.t1.pk], [self.t1.pk, self.t2.pk], [self.t1.pk, self.t2.pk, self.t9.pk]):

@@ -58,6 +58,8 @@ WORKSPACES = [
                 Entry(_('Roles'), 'core:group_list', 'shield', 'auth.view_group'),
                 Entry(_('Users'), 'core:user_list', 'users', 'auth.view_user'),
                 Entry(_('Database'), 'core:database', 'database', 'core.browse_database'),
+                # What the farm's server says of itself: the last backups, the disk, the jobs, the alarm worker (core/server.py).
+                Entry(_('Server'), 'core:server', 'cpu', 'core.view_serverline'),
                 # The platform owner's rules for the whole company: the correction window, second approvals, alarm escalation.
                 Entry(_('Platform settings'), 'core:platformsettings_list', 'settings', 'core.view_platformsettings'),
                 # The fish already on the farm when it started using the platform, registered by the platform owner.
@@ -85,6 +87,8 @@ WORKSPACES = [
                 Entry(_('Shifts'), 'hr:shift_list', 'timer', 'hr.view_shift', hidden=True),
                 Entry(_('Holidays'), 'hr:holiday_list', 'calendar', 'hr.view_holiday', hidden=True),
                 Entry(_('Leave types'), 'hr:leavetype_list', 'calendar-off', 'hr.view_leavetype', hidden=True),
+                Entry(_('Extra leave'), 'hr:leaveallowance_list', 'calendar-off', 'hr.view_leaveallowance', hidden=True),
+                Entry(_('Working time groups'), 'hr:workingtimegroup_list', 'clock', 'hr.view_workingtimegroup', hidden=True),
             ]),
         ]),
     ]),
@@ -130,6 +134,8 @@ WORKSPACES = [
                 Entry(_('Treatments'), 'farm:treatments', 'syringe', 'farm.view_treatment'),
                 Entry(_('Health events'), 'farm:healthevent_list', 'stethoscope', 'farm.view_healthevent'),
                 Entry(_('Sea-lice counts'), 'farm:lice_counts', 'bug', 'farm.view_licecount'),
+                # The fasts and medicine withdrawals somebody went on past, with what they were shown: evidence, read only.
+                Entry(_('Warnings gone past'), 'farm:warnings_gone_past', 'shield', 'farm.view_treatment'),
             ]),
         ]),
         # Research: trials of one species on one site, with their design, their tanks and the days. It reads the farm
@@ -201,6 +207,9 @@ WORKSPACES = [
                 Entry(_('Water freshness'), 'farm:waterfreshness_list', 'timer', 'farm.view_waterfreshness', area='water'),
                 Entry(_('Medicines'), 'farm:medicine_list', 'pill', 'farm.view_medicine', area='stock'),
                 Entry(_('Handling rules'), 'farm:handlingrule_list', 'timer', 'farm.view_handlingrule', area='stock'),
+                Entry(_('Sea-lice limits'), 'farm:licerule_list', 'bug', 'farm.view_licerule', area='stock'),
+                Entry(_('Health controls'), 'farm:healthcontrolrule_list', 'stethoscope', 'farm.view_healthcontrolrule',
+                      area='stock'),
                 # How an average weight was measured: a sample weighed by hand, a biomass camera (farm.WeightSource).
                 Entry(_('Weight sources'), 'farm:weightsource_list', 'gauge', 'farm.view_weightsource', area='stock'),
                 # What a monitoring card holds and which unit's card gets which (monitoring/cards/).

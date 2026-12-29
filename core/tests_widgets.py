@@ -66,4 +66,7 @@ class BrowserCodeTests(SimpleTestCase):
     def test_a_form_is_drawn_again_once_for_the_field_the_person_changed(self):
         refresh = self.SOURCE[self.SOURCE.index('function initRefresh'):self.SOURCE.index('// ---- link lists')]
         self.assertIn('event.isTrusted', refresh)
-        self.assertIn('window.setTimeout', refresh)
+        redraw = (Path(settings.BASE_DIR) / 'frontend' / 'redraw.ts').read_text(encoding='utf-8')      # one for the dialog and the page
+        changed = redraw[redraw.index('  changed('):redraw.index('/** The press of this form is over')]
+        self.assertIn('window.setTimeout', changed)
+        self.assertIn('if (first || trusted)', changed)

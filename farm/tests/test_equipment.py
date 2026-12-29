@@ -13,6 +13,8 @@ from core import softdelete
 from core.audit import message
 from core.models import AuditLog, Profile
 
+from inventory.models import StorageLocation
+
 from ..equipment_types import TYPES
 from ..models import (Equipment, EquipmentSystem, EquipmentType, FeederCalibration, ProductionDepartment, Site,
                       System)
@@ -328,6 +330,28 @@ class EquipmentParentTests(EquipmentTestCase):
                                             name='Filter unit', code='FU', version='1'), unit)
         self.assertEqual(errors['production_department'],
                          ['Its parts are on another site: Motor (MO). Move them first.'])
+
+
+class FeederOfASiloTests(EquipmentTestCase):
+    """FAC-6: a feeder left its silo behind. Moved to another site or made a pump it was saved, and every edit of the silo
+    was then refused for a feeder that is none."""
+
+    def test_a_feeder_a_silo_names_stays_a_feeder_on_the_silos_site(self):
+        feeder = self.make('Feeder', 'FD', self.feeder)
+        silo = StorageLocation.objects.create(site=self.bergen, name='Silo 1', code='S1', kind='silo', feeder=feeder)
+
+        def data(kind, department, systems, specifications=None):
+            return equipment_data(kind, department, [link(system) for system in systems], specifications or {}, name='Feeder',
+                                  code='FD', version='1')
+        self.assertEqual(self.errors(data(self.feeder, self.cages, [self.cage_line]), feeder)['production_department'],
+                         [f'It is the feeder of {silo}, on another site: choose another feeder there first.'])
+        self.assertEqual(self.errors(data(self.pump, self.hall, [self.ras], {'flowRate': '1'}), feeder)['equipment_type'],
+                         [f'It is the feeder of {silo}: choose another feeder there before making it another kind of '
+                          'equipment.'])
+        silo.soft_delete(self.user)                                             # a deleted silo holds nothing
+        self.post(data(self.pump, self.hall_b, [self.ras], {'flowRate': '1'}), feeder)
+        feeder.refresh_from_db()
+        self.assertEqual((feeder.equipment_type, feeder.production_department), (self.pump, self.hall_b))
 
 
 class SpecificationTests(EquipmentTestCase):
@@ -690,13 +714,25 @@ class EquipmentPermissionTests(EquipmentTestCase):
         feeder = self.make(kind=self.feeder, specifications={'capacity': 1, 'siloVolume': 1})
         response = self.client.get(reverse('farm:equipment_list'))
         self.assertContains(response, 'Pump')
-        self.assertNotContains(response, reverse('farm:equipment_edit', args=[feeder.pk]))
+        self.assertNotContains(response, reverse('farm:equipment_edit', args=[feeder.pk]) + '"')   # its read page's begins the same
         self.assertNotContains(response, reverse('farm:equipment_create'))
         for url in (reverse('farm:equipment_create'), reverse('farm:equipment_edit', args=[feeder.pk]),
                     reverse('farm:equipment_delete', args=[feeder.pk]),
                     reverse('farm:equipment_calibrations', args=[feeder.pk])):
             self.assertEqual(self.client.post(url, equipment_data(self.pump, self.hall)).status_code, 403, url)
         self.assertFalse(Equipment.objects.get().is_deleted)
+
+    def test_the_read_page_says_a_primary_system_not_a_main_contact(self):
+        viewer = get_user_model().objects.create_user('ola', 'ola@example.com', 'x')
+        viewer.groups.add(role('Viewer', 'view_equipment', 'view_system'))
+        self.client.force_login(viewer)
+        pump = self.make(systems=[self.ras, self.ras2])
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('farm:equipment_detail', args=[pump.pk]), {'ui': look},
+                                       headers={'accept-language': 'nb'})
+                self.assertContains(page, 'RAS 1 (R1) (Primær')
+                self.assertNotContains(page, 'Hovedkontakt')
 
     def test_no_view_permission_no_tab_and_no_menu_entry(self):
         stranger = get_user_model().objects.create_user('per', 'per@example.com', 'x')

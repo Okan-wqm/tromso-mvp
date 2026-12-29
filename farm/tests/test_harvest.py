@@ -31,7 +31,7 @@ from .helpers import WINDOW_WAY_OUT, correction_window, logged, make_facility, p
 from .test_feeding import FeedingTestCase
 from .test_protocols import ProtocolTestCase
 from farm import withdrawal_gate
-from core.testing import FrozenClock, delete_confirmed
+from core.testing import FrozenClock, delete_confirmed, rewriting
 
 HARVEST_KEEPER = ('view_harvestrecord', 'view_handlingplanitem', 'add_handlingplanitem', 'change_handlingplanitem',
                   'delete_handlingplanitem', 'view_productionplan', 'add_productionplan', 'change_productionplan',
@@ -363,7 +363,8 @@ class HarvestRecordTests(HarvestTestCase):
 
     def test_check_stock_finds_a_harvest_without_its_record_and_a_record_on_another_operation(self):
         operation = self.harvest(count=10)
-        HarvestRecord.objects.filter(operation=operation).delete()
+        with rewriting(HarvestRecord):
+            HarvestRecord.objects.filter(operation=operation).delete()
         weighing = services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.today,
                                             avg_weight_g=Decimal(51))
         HarvestRecord.objects.create(operation=weighing, facility=self.facility)
@@ -742,7 +743,8 @@ class PurgingTests(PurgingBase):
             'handling_ack': ['Tick the box to go on despite these warnings.']})
         self.temperature(0, '9')                                 # today's, not counted: the warning is the same
         self.assertEqual(self.assess().fingerprint, seen)
-        WaterMeasurement.objects.filter(temperature_c=Decimal('10')).update(temperature_c=Decimal('11'))
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.objects.filter(temperature_c=Decimal('10')).update(temperature_c=Decimal('11'))
         self.assertNotEqual(self.assess().fingerprint, seen)
         self.assertEqual(self.refused(self.harvest, handling_ack=seen), {'handling_ack': [
             'The warnings changed since the form was shown: read them again, and tick the box to go on.']})
@@ -765,8 +767,9 @@ class PurgingTests(PurgingBase):
         for fields in ({'fasted_degree_days': Decimal(30), 'required_degree_days': Decimal(60)},
                        {'required_hours': 72, 'fasted_degree_days': Decimal(30), 'required_degree_days': Decimal(60)},
                        {'required_hours': 100, 'fasted_degree_days': Decimal(60), 'required_degree_days': Decimal(60)}):
-            with self.subTest(fields=fields), transaction.atomic():
-                HandlingAcknowledgement.objects.create(operation=operation, **ok, **fields).delete()
+            with rewriting(HandlingAcknowledgement):
+                with self.subTest(fields=fields), transaction.atomic():
+                    HandlingAcknowledgement.objects.create(operation=operation, **ok, **fields).delete()
         for fields in ({},                                                                  # nothing asked
                        {'required_hours': 72},                                              # met: not a warning
                        {'fasted_degree_days': Decimal(30)},                                 # degrees without the asked
@@ -1151,7 +1154,8 @@ class ForecastTests(HarvestTestCase):
         page = self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'}).content.decode()
         self.assertIn('10.0 °C, measured', props_of(page, 'list-page')['table']['rows'][0]['cells']['feed']['sub'])
         with withdrawal_gate.opened('test fixture: the sample grows old'):
-            WaterMeasurement.objects.update(measured_at=timezone.now() - timedelta(days=9))
+            with rewriting(WaterMeasurement):
+                WaterMeasurement.objects.update(measured_at=timezone.now() - timedelta(days=9))
         said = self.row()['forecast_said']['lines']
         self.assertTrue(any('(9 days old)' in line for line in said), said)
 
@@ -1246,6 +1250,33 @@ class SlaughterFacilityTests(HarvestTestCase):
                       .context['form'].errors)
         self.assertIn('capacity_tonnes_per_day', self.client.post(create, self.data(capacity_tonnes_per_day='0'))
                       .context['form'].errors)
+
+    def test_a_facility_of_a_deleted_species_alone_is_never_one_of_every_species(self):
+        """FAC-5: its only species deleted, the list said "Every species" and a plan offered it for each batch, while the
+        harvest refused it for all. The list, the read page, the plan's form and the rule read the same species;
+        the link stays for a restore, and the form names it."""
+        trout_only = make_facility('Trout Slakteri', 'T1')
+        trout_only.species.set([self.trout])
+        name, edit = self.trout.common_name, reverse('farm:slaughterfacility_edit', args=[trout_only.pk])
+        self.trout.soft_delete(self.user)
+        for look in ({}, {'ui': 'next'}):
+            with self.subTest(look=look):
+                self.assertContains(self.client.get(self.list_url, look), f'{name} (deleted)')
+                self.assertContains(self.client.get(reverse('farm:slaughterfacility_detail', args=[trout_only.pk]), look),
+                                    f'{self.trout} (deleted)')
+                self.assertContains(self.client.get(reverse('farm:slaughterfacility_detail', args=[self.facility.pk]), look),
+                                    'Every species')
+                self.assertContains(self.client.get(edit, look), f'Also set for a deleted species: {name}.')
+        self.assertIn('facility', self.refused(self.harvest, facility=trout_only))
+        plan = self.client.get(reverse('farm:handlingplanitem_create')).context['form']
+        offered = plan.fields['facility'].widget.belongs_to
+        self.assertEqual((offered[str(trout_only.pk)], offered[str(self.facility.pk)]), ([], [str(self.batch.pk)]))
+
+        form = self.client.get(edit).context['form']                            # an edit keeps the link
+        self.client.post(edit, {'name': 'Trout Slakteri', 'approval_number': 'T1', 'status': 'active', 'notes': 'Small',
+                                'version': form['version'].value()})
+        kept = SlaughterFacility.objects.get(pk=trout_only.pk)
+        self.assertEqual((kept.notes, kept.species_names()), ('Small', f'{name} (deleted)'))
 
     def test_a_facility_harvests_went_to_is_set_inactive_not_deleted_and_its_suppliers_stay(self):
         operator = Supplier.objects.create(name='Fjord AS', code='FJ', supplies=['slaughter'])

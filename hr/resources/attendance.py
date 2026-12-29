@@ -1,20 +1,22 @@
 from datetime import timedelta
 
-from django.db.models import BooleanField, ExpressionWrapper, Q
+from django.contrib import messages
+from django.db.models import BooleanField, ExpressionWrapper, OuterRef, Q, Subquery
+from django.urls import reverse
 from django.utils import formats, timezone
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from core import listprops as L, navigation
-from core.crud import Mount, Resource
+from core.crud import Mount, Resource, mount_of, mounted_name
 from core.dates import read_day
-from core.find import matching
 from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
 from .. import clock, read, rules, scope, services
 from ..templatetags.hr import on_clock
 from ..forms.attendance import AttendanceRecordForm
-from ..models import AttendanceRecord, SchedulingSettings
+from ..models import AttendanceRecord, ClockOutProposal, SchedulingSettings
+from ..names import person_match
 
 
 class AttendanceRecordResource(services.PersonFirst, Resource):
@@ -30,6 +32,7 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
     url_prefix = 'hr/time/attendance'
     mounts = (Mount(scope.PRODUCTION, 'production/team/attendance'),)
     list_template = 'hr/attendance_list.html'
+    list_above_next = 'hr/_attendance_above.html'
     page_size = 50
     icon = 'user-check'
     private_fields = tuple(services.PRIVATE_PUNCH)
@@ -54,13 +57,22 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
     @classmethod
     def create_record(cls, request, form):
         values = form.cleaned_data
-        return services.enter_presence(request.user, values['employee'], values['clock_in'], values['clock_out'],
-                                       values['note'])
+        saved = services.enter_presence(request.user, values['employee'], values['clock_in'], values['clock_out'],
+                                        values['note'])
+        cls.tell(request, form)
+        return saved
+
+    @staticmethod
+    def tell(request, form):
+        for text in form.told:
+            messages.info(request, text)
 
     @classmethod
     def change_record(cls, request, form, current):
         values = form.cleaned_data
-        return services.correct_presence(request.user, current, values['clock_in'], values['clock_out'], values['note'])
+        saved = services.correct_presence(request.user, current, values['clock_in'], values['clock_out'], values['note'])
+        cls.tell(request, form)
+        return saved
 
     @classmethod
     def delete_record(cls, request, record, seen):
@@ -78,8 +90,7 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
 
     @classmethod
     def search(cls, objects, query):
-        return objects.filter(matching(query, 'employee__employee_number', 'employee__first_name', 'employee__last_name',
-                                       'employee__user__username'))
+        return objects.filter(person_match(query, 'employee__'))
 
     @classmethod
     def filter_list(cls, request, objects):
@@ -94,7 +105,10 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
                                  clock_in__lt=clock.start_of_day(last + timedelta(days=1), zone))
         too_old = rules.forgotten_before(timezone.now(), SchedulingSettings.get().forgotten_after_hours)
         objects = objects.annotate(forgotten=ExpressionWrapper(Q(clock_out__isnull=True, clock_in__lt=too_old),
-                                                               output_field=BooleanField()))
+                                                               output_field=BooleanField()),
+                                   # when the person says they left (hr.services.propose_clock_out): beside an open stretch,
+                                   # and beside a closed one that was closed with another time
+                                   said_left=Subquery(ClockOutProposal.objects.filter(record=OuterRef('pk')).values('left_at')[:1]))
         # each record carries `zone_name`, the clock that governs it (hr.read.governed, by `scoped`), so the page shows
         # the times on the site's clock
         return objects, {'first': first, 'last': last}
@@ -113,22 +127,30 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
             return formats.date_format(on_clock(value, record.zone_name), 'DATETIME_FORMAT')
 
         def clock_out(record):
+            said = [] if record.said_left in (None, record.clock_out) else [
+                gettext('Time given by the person: %(left)s') % {'left': moment(record.said_left, record)}]
             if record.clock_out:
-                return L.cell(moment(record.clock_out, record))
+                return L.cell(moment(record.clock_out, record), sub=said)
             if record.forgotten:
-                return L.cell(chip=L.chip('warning', _('Clock-out forgotten')))
-            return L.cell(chip=L.chip('ok', _('In')))
+                return L.cell(chip=L.chip('warning', _('Clock-out forgotten')), sub=said)
+            return L.cell(chip=L.chip('ok', _('In')), sub=said)
+
+        confirm = mounted_name('hr:clock_out_confirm', mount_of(view.request))
 
         rows = []
         for record in objects:
             may = lambda action: context.get(f'can_{action}') and cls.allowed(view.request, record, action)  # noqa: E731
             rows.append(L.row(record.pk, {
                 'employee': L.cell(record.employee.full_name, strong=True,
-                                   href=view.url('edit', record.pk) if may('change') else None),
+                                   href=L.opens(view, context, record)),
                 'in': L.cell(moment(record.clock_in, record)),
                 'out': clock_out(record),
-                'how': L.cell(record.get_via_display()),
-            }, [*([L.link(view.url('edit', record.pk), _('Correct'), 'pencil')] if may('change') else []),
+                # the reason a time was typed by hand, or corrected: the evidence for hours that are paid and inspected
+                'how': L.cell(record.get_via_display(), sub=[record.note] if record.note and services.may_read_note(
+                    view.request.user, record, context.get('can_change')) else ()),
+            }, [*([L.link(f'{reverse(confirm, args=[record.pk])}?list', _('Close with this time'), 'user-check')]
+                  if record.said_left and not record.clock_out and may('change') else []),
+                *([L.link(view.url('edit', record.pk), _('Correct'), 'pencil')] if may('change') else []),
                 *([L.link(view.url('delete', record.pk), _('Void'), 'trash', danger=True)] if may('delete') else [])],
                 status='warning' if record.forgotten and not record.clock_out else None))
         return {'columns': [L.column('employee', _('Employee')), L.column('in', _('Clock in')),

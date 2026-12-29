@@ -142,7 +142,8 @@ export interface ListPageProps {
   notices: ListNotice[];
   /** lines above the table ("Showing 200 of 250 requests.") */
   lines: string[];
-  table: { label: string; columns: ListColumn[]; rows: ListRow[]; actionsLabel: string };
+  /** `across`: read across (a day's figures against the day before's), so it stays a table on a phone */
+  table: { label: string; columns: ListColumn[]; rows: ListRow[]; actionsLabel: string; across?: boolean };
   /** the rows in groups, one plate and table each (optional: without it, one table) */
   groups?: ListGroup[] | null;
   /** the rows as a grid of cards instead of a table (Sites; optional): a card's head the first column's cell with the
@@ -248,12 +249,13 @@ export function ListToolbar({ toolbar }: { toolbar: ListPageProps['toolbar'] }) 
   );
 }
 
-function RowsTable({ label, columns, rows, actionsLabel, csrfToken }: {
-  label: string; columns: ListColumn[]; rows: ListRow[]; actionsLabel: string; csrfToken: string;
+function RowsTable({ label, columns, rows, actionsLabel, across, csrfToken }: {
+  label: string; columns: ListColumn[]; rows: ListRow[]; actionsLabel: string; across?: boolean | undefined; csrfToken: string;
 }) {
   return (
     <Table<ListRow>
       label={label}
+      across={Boolean(across)}
       rows={rows}
       rowKey={(row) => row.key}
       rowStatus={(row) => row.status ?? undefined}
@@ -381,7 +383,7 @@ export function ListPage({ csrfToken, tabs, toolbar, notices, lines, table, grou
           {cards ? <RowCards label={table.label} columns={table.columns} rows={table.rows} cards={cards} csrfToken={csrfToken} />
             : groups && groups.length ? <Groups groups={groups} table={table} csrfToken={csrfToken} />
             : <RowsTable label={table.label} columns={table.columns} rows={table.rows} actionsLabel={table.actionsLabel}
-              csrfToken={csrfToken} />}
+              across={table.across} csrfToken={csrfToken} />}
           {pager ? (
             <nav className="pager list-pager" aria-label={pager.label}>
               <span>{pager.range}</span>

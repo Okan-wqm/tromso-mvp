@@ -1,6 +1,6 @@
 """The team scope: who reaches whom, by function and by URL. Out of scope is a 404 on every verb, by address and by query,
 and nothing is written or logged."""
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -9,7 +9,8 @@ from core.models import AuditLog
 from farm.models import ProductionDepartment
 
 from .. import read, scope
-from ..models import Employee, OfficeDepartment, Posting
+from ..models import (AttendanceRecord, Employee, LeaveAllowance, LeaveType, OfficeDepartment, Posting, ShiftAssignment,
+                      WorkingTimeGroup)
 from ..units import token
 from .helpers import user
 from .helpers_people import PeopleTestCase, TOP, employee, place
@@ -141,24 +142,137 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                 self.assertEqual(delete_confirmed(self.client, f'/hr/team/{person.pk}/delete/').status_code, 404)
                 self.assertEqual(self.client.get(f'/hr/team/{person.pk}/delete/').status_code, 404)
 
+    def test_the_read_pages_show_nobody_outside_the_readers_people(self):
+        """An attendance record's and a shift's read page (core.crud.DetailView) follow the rows their lists show: a
+        lead's own department's people, by its address too."""
+        start = datetime(2026, 3, 2, 6, tzinfo=timezone.utc)
+        rows = {}
+        for person in (self.in_a, self.in_b):
+            rows[person.pk] = (
+                AttendanceRecord.objects.create(employee=person, clock_in=start, clock_out=start + timedelta(hours=8),
+                                                note='Entered by the lead'),
+                ShiftAssignment.objects.create(employee=person, day=DAY, shift=None))
+        lead = user('reader', 'view_attendancerecord', 'view_shiftassignment', group='Lead who reads')
+        ProductionDepartment.objects.filter(pk=self.dept_a.pk).update(manager=lead)
+        stranger = user('stranger')
+        for n, name in enumerate(('attendancerecord', 'shiftassignment')):
+            with self.subTest(name=name):
+                route = f'hr:production_{name}_detail'
+                self.assertEqual(self.status(lead, 'get', route, rows[self.in_a.pk][n].pk), 200)
+                self.assertEqual(self.status(lead, 'get', route, rows[self.in_b.pk][n].pk), 404)
+                self.assertEqual(self.status(stranger, 'get', route, rows[self.in_a.pk][n].pk), 403)
+                self.assertEqual(self.status(None, 'get', route, rows[self.in_a.pk][n].pk), 302)
+
+    def test_the_routes_of_the_working_time_groups(self):
+        group = WorkingTimeGroup.objects.create(name='Night crew', code='NC', week_minutes=2280, averaging_weeks=1,
+                                                max_day_minutes=540, max_week_minutes=2880)
+        reader = user('groupreader', 'view_workingtimegroup')
+        keeper = user('groupkeeper', 'view_workingtimegroup', 'add_workingtimegroup', 'change_workingtimegroup',
+                      'delete_workingtimegroup')
+        expect = {          # actor -> (list, create, edit, delete)
+            'anonymous': (None, 302, 302, 302, 302),
+            'lead_a (no right to them)': (self.lead_a, 403, 403, 403, 403),
+            'reader': (reader, 200, 403, 403, 403),
+            'keeper': (keeper, 200, 200, 200, 200),
+        }
+        for label, (actor, listed, create, edit, delete) in expect.items():
+            self.assertEqual(self.status(actor, 'get', 'hr:workingtimegroup_list'), listed, label)
+            self.assertEqual(self.status(actor, 'get', 'hr:workingtimegroup_create'), create, label)
+            self.assertEqual(self.status(actor, 'get', 'hr:workingtimegroup_detail', group.pk), listed, label)
+            self.assertEqual(self.status(actor, 'get', 'hr:workingtimegroup_edit', group.pk), edit, label)
+            self.assertEqual(self.status(actor, 'get', 'hr:workingtimegroup_delete', group.pk), delete, label)
+
+    def test_the_routes_of_extra_leave_are_for_the_holders_of_everyone(self):
+        kind = LeaveType.objects.create(name='Holiday', code='HOL', annual_days=25)
+        extra = LeaveAllowance.objects.create(employee=self.in_a, leave_type=kind, year=2026, days=3, note='Carried over')
+        verbs = ('view_leaveallowance', 'add_leaveallowance', 'change_leaveallowance', 'delete_leaveallowance')
+        lead = user('extralead', *verbs, group='Extra lead role')              # the verbs and a team, not Everyone
+        ProductionDepartment.objects.filter(pk=self.dept_a.pk).update(manager=lead)
+        reader = user('extrareader', 'view_leaveallowance', 'all_employee', group='Extra reader role')
+        keeper = user('extrakeeper', *verbs, 'all_employee', group='Extra keeper role')
+        expect = {          # actor -> (list, create, edit, delete)
+            'anonymous': (None, 302, 302, 302, 302),
+            'lead_a (no right to them)': (self.lead_a, 403, 403, 403, 403),
+            'a lead without Everyone': (lead, 200, 403, 404, 404),
+            'reader': (reader, 200, 403, 403, 403),
+            'keeper': (keeper, 200, 200, 200, 200),
+        }
+        for label, (actor, listed, create, edit, delete) in expect.items():
+            self.assertEqual(self.status(actor, 'get', 'hr:leaveallowance_list'), listed, label)
+            self.assertEqual(self.status(actor, 'get', 'hr:leaveallowance_create'), create, label)
+            self.assertEqual(self.status(actor, 'get', 'hr:leaveallowance_detail', extra.pk),
+                             404 if actor == lead else listed, label)     # its row is another's: as the edit
+            self.assertEqual(self.status(actor, 'get', 'hr:leaveallowance_edit', extra.pk), edit, label)
+            self.assertEqual(self.status(actor, 'get', 'hr:leaveallowance_delete', extra.pk), delete, label)
+        self.client.force_login(lead)
+        self.assertNotContains(self.client.get(reverse('hr:leaveallowance_list')), 'Carried over')
+
+    def test_the_routes_of_hours_worked(self):
+        stranger, reader = user('hoursstranger'), user('hoursreader', 'view_attendancerecord')
+        for name in ('hr:hours', 'hr:production_hours'):
+            for data in ({}, {'format': 'csv'}, {'format': 'excel'}):
+                self.assertEqual(self.status(None, 'get', name, data=data), 302, (name, data))
+                self.assertEqual(self.status(stranger, 'get', name, data=data), 403, (name, data))
+                self.assertEqual(self.status(reader, 'get', name, data=data), 200, (name, data))
+
+    def test_the_route_of_norways_public_holidays(self):
+        reader, keeper = user('holidayreader', 'view_holiday'), user('holidaykeeper', 'view_holiday', 'add_holiday')
+        for label, (actor, expected) in {'anonymous': (None, 302), 'lead_a (no right to them)': (self.lead_a, 403),
+                                         'reader': (reader, 403), 'keeper': (keeper, 200)}.items():
+            self.assertEqual(self.status(actor, 'get', 'hr:holiday_norway'), expected, label)
+
+    def test_the_routes_of_copying_a_week(self):
+        stranger, reader = user('copystranger'), user('copyreader', 'view_shiftassignment', 'change_shiftassignment')
+        planner = user('copyplanner', 'view_shiftassignment', 'add_shiftassignment')
+        for name in ('hr:roster_copy', 'hr:production_roster_copy'):
+            for label, (actor, expected) in {'anonymous': (None, 302), 'stranger': (stranger, 403), 'reader': (reader, 403),
+                                             'planner': (planner, 200)}.items():
+                self.assertEqual(self.status(actor, 'get', name), expected, (name, label))
+
+    def test_the_routes_of_the_people_on_site(self):
+        stranger, attendance, plans = (user('sitestranger'), user('siteattendance', 'view_attendancerecord'),
+                                       user('siteplans', 'view_shiftassignment'))
+        for name in ('hr:on_site', 'hr:production_on_site'):
+            for label, (actor, expected) in {'anonymous': (None, 302), 'stranger': (stranger, 403),
+                                             'reads attendance': (attendance, 200), 'reads the schedule': (plans, 200)}.items():
+                self.assertEqual(self.status(actor, 'get', name), expected, (name, label))
+
+    def test_the_routes_of_a_forgotten_clock_outs_time(self):
+        """Who may use them on which stretch: hr/tests/test_clock_out_given.py."""
+        stranger, reader = user('leftstranger'), user('leftreader', 'view_attendancerecord')
+        stretch = AttendanceRecord.objects.create(employee=self.in_a, clock_in=datetime.now(timezone.utc) - timedelta(days=2), via='self')
+        for prefix in ('hr:', 'hr:production_'):
+            for label, (actor, give, confirm) in {'anonymous': (None, 302, 302), 'stranger': (stranger, 403, 403),
+                                                  'no person of their own': (reader, 403, 403)}.items():
+                self.assertEqual(self.status(actor, 'get', f'{prefix}clock_out_give'), give, (prefix, label))
+                self.assertEqual(self.status(actor, 'get', f'{prefix}clock_out_confirm', stretch.pk), confirm, (prefix, label))
+
     def test_every_route_of_the_hr_resources_has_an_expectation(self):
         from django.urls import get_resolver
         names = sorted(name for name in get_resolver().namespace_dict['hr'][1].reverse_dict if isinstance(name, str))
         known = {'employee_list', 'employee_create', 'employee_edit', 'employee_detail',
                  'officedepartment_list', 'officedepartment_create', 'officedepartment_edit',
                  'officedepartment_delete', 'shift_list', 'shift_create', 'shift_edit', 'shift_delete', 'holiday_list',
-                 'holiday_create', 'holiday_edit', 'holiday_delete', 'schedulingsettings_list',
+                 'holiday_create', 'holiday_edit', 'holiday_delete', 'holiday_norway', 'schedulingsettings_list',
                  'schedulingsettings_edit', 'shiftassignment_list', 'shiftassignment_create', 'shiftassignment_edit',
-                 'shiftassignment_delete', 'roster_plan', 'leaverequest_list', 'leaverequest_create', 'leaverequest_edit',
+                 'shiftassignment_delete', 'roster_plan', 'roster_copy', 'leaverequest_list', 'leaverequest_create', 'leaverequest_edit',
                  'leaverequest_detail', 'leaverequest_approve', 'leaverequest_reject', 'leaverequest_cancel', 'leaverequest_shorten',
                  'leavetype_list', 'leavetype_create', 'leavetype_edit', 'leavetype_delete', 'attendancerecord_list',
-                 'attendancerecord_create', 'attendancerecord_edit', 'attendancerecord_delete', 'today', 'today_board', 'punch', 'orgchart', 'overview'}
+                 'attendancerecord_create', 'attendancerecord_edit', 'attendancerecord_delete', 'today', 'today_board', 'on_site', 'clock_out_give', 'clock_out_confirm', 'punch', 'orgchart', 'overview', 'hours',
+                 'workingtimegroup_list', 'workingtimegroup_create', 'workingtimegroup_edit', 'workingtimegroup_delete',
+                 'leaveallowance_list', 'leaveallowance_create', 'leaveallowance_edit', 'leaveallowance_delete',
+                 # the read pages (test_the_read_pages_show_nobody_outside_the_readers_people; the company's own lists have no
+                 # person on them)
+                 'attendancerecord_detail', 'shiftassignment_detail', 'officedepartment_detail', 'shift_detail',
+                 'holiday_detail', 'schedulingsettings_detail', 'leavetype_detail',
+                 'workingtimegroup_detail', 'leaveallowance_detail'}
         # Production › Team serves the people pages again (core.crud.Mount): the same routes named with its key
         mounted = {'employee_list', 'employee_create', 'employee_edit', 'employee_detail', 'shiftassignment_list',
-                   'shiftassignment_create', 'shiftassignment_edit', 'shiftassignment_delete', 'roster_plan', 'leaverequest_list',
+                   'shiftassignment_create', 'shiftassignment_edit', 'shiftassignment_delete', 'roster_plan', 'roster_copy', 'leaverequest_list',
                    'leaverequest_create', 'leaverequest_edit', 'leaverequest_detail', 'leaverequest_approve',
                    'leaverequest_reject', 'leaverequest_cancel', 'leaverequest_shorten', 'attendancerecord_list', 'attendancerecord_create',
-                   'attendancerecord_edit', 'attendancerecord_delete', 'today', 'today_board', 'punch', 'orgchart', 'overview'}
+                   'attendancerecord_edit', 'attendancerecord_delete', 'attendancerecord_detail', 'shiftassignment_detail',
+                   'today', 'today_board', 'on_site', 'clock_out_give', 'clock_out_confirm', 'punch', 'orgchart', 'overview', 'hours'}
         known |= {f'production_{name}' for name in mounted}
         self.assertEqual(set(names) - known, set(), 'give every new HR route a row in the URL matrix')
 

@@ -35,7 +35,7 @@
       {% for medicine in objects %}
       <tr>
         <td>
-          {% if can_change %}<a class="row-title" href="{% url 'farm:medicine_edit' medicine.pk %}" data-modal>{{ medicine.name }}</a>{% else %}<span class="row-title">{{ medicine.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title" href="{% url 'farm:medicine_edit' medicine.pk %}" data-modal>{{ medicine.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:medicine_detail' medicine.pk %}" data-modal>{{ medicine.name }}</a>{% endif %}
           <span class="row-sub">{{ medicine.marketing_authorisation|default:"" }}{% if medicine.prescription_only %}{% if medicine.marketing_authorisation %} · {% endif %}{% trans "Prescription only" %}{% endif %}</span>
         </td>
         <td>{{ medicine.get_kind_display }}<span class="row-sub">{{ medicine.get_administration_display }}</span></td>

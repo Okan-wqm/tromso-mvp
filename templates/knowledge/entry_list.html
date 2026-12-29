@@ -44,7 +44,7 @@
           <span class="row-sub">{% blocktrans trimmed with who=entry.created_by|default:"–" when=entry.created_at|company_clock|date:"DATE_FORMAT" %}Added by {{ who }}, {{ when }}{% endblocktrans %}</span>
         </td>
         <td>{{ entry.topic_labels|join:", " }}</td>
-        <td>{% for species in entry.species.all %}{{ species.common_name }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</td>
+        <td>{{ entry.species_names|default:"–" }}</td>
         <td>{{ entry.source_label }}<span class="row-sub">{{ entry.get_source_kind_display }}</span></td>
         <td class="nowrap"><span class="badge badge-{{ entry.status }}">{{ entry.get_status_display }}</span>{% if entry.reviewed_by %}<span class="row-sub">{{ entry.reviewed_by }}</span>{% endif %}</td>
         <td class="row-actions">

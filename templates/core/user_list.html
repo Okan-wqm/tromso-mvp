@@ -15,7 +15,7 @@
       {% for person in objects %}
       <tr>
         <th scope="row">
-          {% if can_change %}<a href="{% url 'core:user_edit' person.pk %}" data-modal>{{ person.username }}</a>{% else %}{{ person.username }}{% endif %}
+          {% if can_change %}<a href="{% url 'core:user_edit' person.pk %}" data-modal>{{ person.username }}</a>{% else %}<a href="{% url 'core:user_detail' person.pk %}" data-modal>{{ person.username }}</a>{% endif %}
           {% if person.is_superuser %}<span class="badge badge-admin">{% trans "Platform admin" %}</span>{% endif %}
         </th>
         <td>{{ person.get_full_name }}</td>

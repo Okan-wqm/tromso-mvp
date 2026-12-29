@@ -40,7 +40,7 @@
       {% for species in objects %}
       <tr>
         <td>
-          {% if can_change %}<a class="row-title" href="{% url 'farm:species_edit' species.pk %}" data-modal>{{ species.common_name }}</a>{% else %}<span class="row-title">{{ species.common_name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title" href="{% url 'farm:species_edit' species.pk %}" data-modal>{{ species.common_name }}</a>{% else %}<a class="row-title" href="{% url 'farm:species_detail' species.pk %}" data-modal>{{ species.common_name }}</a>{% endif %}
           {% if species.local_name %}<span class="row-sub">{{ species.local_name }}</span>{% endif %}
         </td>
         <td><i>{{ species.scientific_name }}</i><span class="row-sub">{% if species.family %}{{ species.family }} · {% endif %}<i>{{ species.genus }}</i></span></td>

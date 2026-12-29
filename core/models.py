@@ -7,6 +7,7 @@ from django.contrib.postgres.fields import ArrayField, RangeOperators
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
+from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
@@ -111,6 +112,8 @@ class AuditedModel(models.Model):
         self._write(user, **{link: target})
 
     def _write(self, user, **values):
+        from .audit import before_an_update
+        before_an_update(type(self), [self.pk], values)
         values.update(updated_by=user, updated_at=timezone.now())
         type(self).all_objects.filter(pk=self.pk).update(version=models.F('version') + 1, **values)
         for name, value in values.items():
@@ -125,6 +128,12 @@ class AuditedModel(models.Model):
         """Why `link`, which a delete cleared, cannot point at `target` again when a restore brings `target` back, beyond
         the model's own rules (clean): none by default (a unit's loop asks the medicine withdrawals)."""
         return []
+
+    def withheld_on_restore(self, user):
+        """The links of this record that do not come back with it when `user` restores it, as {field name: why, a
+        sentence}: none by default. For a link that gives a person a right its editor's form would not let `user` give (the
+        manager of a department, hr.scope.withheld_from). The restore clears each, logs it and says it."""
+        return {}
 
     @classmethod
     def deleted_with(cls, link, target):
@@ -266,9 +275,9 @@ class AuditLog(models.Model):
     entity_id = models.CharField(max_length=64)
     entity_label = models.CharField(max_length=255)
     # {field label: [old, new]}; on create old is None, on delete new is None. Labels are msgids; a value
-    # is None, a person's text as written, {'msgid': ...} for an enumeration, or a list of those for several
-    # choices, a private value ({'msgid': 'Private text', 'rev': digest, 'of': what it is}) or a list of lists (a
-    # contact list: the parts of each contact) (see core.audit).
+    # is None, a person's text as written, {'msgid': ..., 'context': the label's, when it has one} for an
+    # enumeration, or a list of those for several choices, a private value ({'msgid': 'Private text', 'rev': digest,
+    # 'of': what it is}) or a list of lists (a contact list: the parts of each contact) (see core.audit).
     changes = models.JSONField(default=dict, blank=True)
     severity = models.CharField(max_length=10, choices=Severity.choices, default=Severity.NORMAL)
     # The confidential works the record lay in when the entry was written (core.sealing.works_of; '*' when that could
@@ -322,7 +331,7 @@ class AuditLog(models.Model):
         prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; ". A value that names
         records some readers may not see (core.audit.sealed: a withdrawal's warnings gone past) is said for whoever is
         reading (core.audit.said)."""
-        from .audit import SEALED, said
+        from .audit import SEALED, in_words, label_in_words, said
 
         def shown(value):
             if isinstance(value, list):
@@ -331,10 +340,10 @@ class AuditLog(models.Model):
             if isinstance(value, dict) and SEALED in value:
                 return shown(said(value))
             if isinstance(value, dict):
-                msgid, what = value['msgid'], value.get('of')      # by name: the catalog extraction reads a literal here
-                return f'{gettext(what)}: {gettext(msgid)}' if what else gettext(msgid)
+                return in_words(value)
             return logged_dates(value)
-        return [(gettext(label), shown(old), shown(new)) for label, (old, new) in self.changes.items()]
+        return [(label_in_words(self.entity_type, label), shown(old), shown(new))
+                for label, (old, new) in self.changes.items()]
 
 
 class Profile(models.Model):
@@ -469,6 +478,23 @@ SIGNIN_WAIT_MAX_MINUTES = (1, 60)
 SIGNIN_LOG_DAYS = (30, 1095)
 UNUSUAL_LOSS_PERCENT = (1, 100)
 UNUSUAL_WEIGHT_PERCENT = (5, 1000)
+UNUSUAL_DOSE_PERCENT = (10, 1000)    # the biomass a dose is worked out on is an estimate: never asked under a tenth
+# Limits the code held until 2026-12 (the cross check, XCK-10): a weighing counts for the monthly report (reports/compute/
+# biomass.py), a yearly duty is due soon (reports/duties.py), a repeating task's tasks are made ahead (tasks/services.py),
+# the oxygen's two units may differ (farm/water/read.py), a unit marked fresh water looks salted (alarms/sources.py), a
+# device is offline (sensors/read.py).
+REPORT_WEIGHING_DAYS = (1, 366)
+DUTY_SOON_DAYS = (1, 366)
+TASK_AHEAD_DAYS = (1, 366)
+OXYGEN_TOLERANCE_PCT = (1, 100)
+SALTED_WINDOW_DAYS = (2, 31)         # today and the days before it
+SALTED_SPREAD_HOURS = (1, 720)       # and less than the window holds
+DEVICE_OFFLINE_INTERVALS = (1, 100)
+SERVER_SILENT_MINUTES = (10, 1440)   # two runs of the server's heartbeat at least (it comes every five minutes), a day at most
+SEA_UNIT_MAX_FISH = (1, 10_000_000)
+CAGE_MAX_DENSITY = (1, 300)
+FALLOW_MONTHS = (1, 24)
+CHITIN_MONTHS = (6, 36)
 
 
 class PlatformSettings(AuditedModel):
@@ -512,6 +538,15 @@ class PlatformSettings(AuditedModel):
     - Signing in (core/signin.py): how many wrong passwords before the next try waits (5), how long it waits first (30 s,
       doubled by each wrong one after it) and at most (15 min), and for how many days the record of sign-ins is kept
       (365). NIST SP 800-63B's shape: a wait that grows and a success that clears it, never a lock.
+    - The reports: how many days before a month's end a weighing still counts as the month's biomass (30, D-7), and how many
+      days before its deadline a yearly duty is said to be due soon (60).
+    - Tasks: how many days ahead a repeating task's tasks are made (14, owner decision 3).
+    - Water: by how much an oxygen typed in mg/L and in % may disagree before both are said to be unsure (10 %); and when a
+      unit marked fresh water looks salted (the owner's decision of 2026-12-02): conductivities that prove salt within the
+      last days (7), the first and the last more than some hours apart (24).
+    - Sensors: how many of its expected intervals a device may miss before it is offline (3).
+    - The server (core/server.py): how many minutes after its heartbeat's last word the Server page says that it is silent and
+      no longer how it is (20: four runs missed in a row).
     The alarms' rules (delays, escalation, deadbands) are the alarms app's own reference data, per severity and per
     parameter (alarms.SeverityPolicy, alarms.ParameterDeadband)."""
 
@@ -603,6 +638,48 @@ class PlatformSettings(AuditedModel):
     unusual_weight_percent = models.PositiveSmallIntegerField(
         _('Ask about a weight this far from the estimate (%)'), default=50,
         validators=[MinValueValidator(UNUSUAL_WEIGHT_PERCENT[0]), MaxValueValidator(UNUSUAL_WEIGHT_PERCENT[1])])
+    unusual_dose_percent = models.PositiveSmallIntegerField(
+        _('Ask about an amount of medicine this far from its dose (%)'), default=50,
+        validators=[MinValueValidator(UNUSUAL_DOSE_PERCENT[0]), MaxValueValidator(UNUSUAL_DOSE_PERCENT[1])])
+    report_weighing_days = models.PositiveSmallIntegerField(
+        _('Monthly report: a weighing counts for (days)'), default=30,
+        validators=[MinValueValidator(REPORT_WEIGHING_DAYS[0]), MaxValueValidator(REPORT_WEIGHING_DAYS[1])])
+    duty_soon_days = models.PositiveSmallIntegerField(
+        _('Yearly duties: due soon this many days before'), default=60,
+        validators=[MinValueValidator(DUTY_SOON_DAYS[0]), MaxValueValidator(DUTY_SOON_DAYS[1])])
+    task_ahead_days = models.PositiveSmallIntegerField(
+        _('Recurring tasks are planned ahead (days)'), default=14,
+        validators=[MinValueValidator(TASK_AHEAD_DAYS[0]), MaxValueValidator(TASK_AHEAD_DAYS[1])])
+    oxygen_tolerance_pct = models.PositiveSmallIntegerField(
+        _('Oxygen in mg/L and in % may differ by (%)'), default=10,
+        validators=[MinValueValidator(OXYGEN_TOLERANCE_PCT[0]), MaxValueValidator(OXYGEN_TOLERANCE_PCT[1])])
+    salted_window_days = models.PositiveSmallIntegerField(
+        _('Looks salted: proofs of salt within the last (days)'), default=7,
+        validators=[MinValueValidator(SALTED_WINDOW_DAYS[0]), MaxValueValidator(SALTED_WINDOW_DAYS[1])])
+    salted_spread_hours = models.PositiveSmallIntegerField(
+        _('Looks salted: the first and last proof more than (hours) apart'), default=24,
+        validators=[MinValueValidator(SALTED_SPREAD_HOURS[0]), MaxValueValidator(SALTED_SPREAD_HOURS[1])])
+    device_offline_intervals = models.PositiveSmallIntegerField(
+        _('A device is offline after (missed intervals)'), default=3,
+        validators=[MinValueValidator(DEVICE_OFFLINE_INTERVALS[0]), MaxValueValidator(DEVICE_OFFLINE_INTERVALS[1])])
+    server_silent_minutes = models.PositiveSmallIntegerField(
+        _('The server is silent after (minutes)'), default=20,
+        validators=[MinValueValidator(SERVER_SILENT_MINUTES[0]), MaxValueValidator(SERVER_SILENT_MINUTES[1])])
+    # akvakulturdriftsforskriften § 47a and § 40 fifth paragraph (LAW-9, LAW-10; farm/stock/at_sea.py)
+    sea_unit_max_fish = models.PositiveIntegerField(
+        _('Fish in one production unit at sea, at most'), default=200_000,
+        validators=[MinValueValidator(SEA_UNIT_MAX_FISH[0]), MaxValueValidator(SEA_UNIT_MAX_FISH[1])])
+    # § 25 second paragraph (LAW-7)
+    cage_max_density = models.DecimalField(
+        _('Salmon and rainbow trout in an open cage, at most (kg/m³)'), max_digits=5, decimal_places=2, default=25,
+        validators=[MinValueValidator(CAGE_MAX_DENSITY[0]), MaxValueValidator(CAGE_MAX_DENSITY[1])])
+    fallow_months = models.PositiveSmallIntegerField(
+        _('A site at sea stands fallow after a production cycle for (months)'), default=2,
+        validators=[MinValueValidator(FALLOW_MONTHS[0]), MaxValueValidator(FALLOW_MONTHS[1])])
+    # akvakulturdriftsforskriften § 15a (LAW-11; farm/health/chitin.py)
+    chitin_months = models.PositiveSmallIntegerField(
+        _('Between two courses of a chitin synthesis inhibitor in the feed on a site (months)'), default=6,
+        validators=[MinValueValidator(CHITIN_MONTHS[0]), MaxValueValidator(CHITIN_MONTHS[1])])
 
     class Meta:
         db_table = 'platform_settings'
@@ -669,11 +746,27 @@ class PlatformSettings(AuditedModel):
                                         ('signin_wait_max_minutes', SIGNIN_WAIT_MAX_MINUTES),
                                         ('signin_log_days', SIGNIN_LOG_DAYS),
                                         ('unusual_loss_percent', UNUSUAL_LOSS_PERCENT),
-                                        ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT))],
+                                        ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT),
+                                        ('unusual_dose_percent', UNUSUAL_DOSE_PERCENT),
+                                        ('report_weighing_days', REPORT_WEIGHING_DAYS),
+                                        ('duty_soon_days', DUTY_SOON_DAYS), ('task_ahead_days', TASK_AHEAD_DAYS),
+                                        ('oxygen_tolerance_pct', OXYGEN_TOLERANCE_PCT),
+                                        ('salted_window_days', SALTED_WINDOW_DAYS),
+                                        ('salted_spread_hours', SALTED_SPREAD_HOURS),
+                                        ('device_offline_intervals', DEVICE_OFFLINE_INTERVALS),
+                                        ('server_silent_minutes', SERVER_SILENT_MINUTES),
+                                        ('sea_unit_max_fish', SEA_UNIT_MAX_FISH), ('fallow_months', FALLOW_MONTHS),
+                                        ('cage_max_density', CAGE_MAX_DENSITY), ('chitin_months', CHITIN_MONTHS))],
             models.CheckConstraint(
                 condition=models.Q(weigh_soon_days__lt=models.F('weigh_now_days')),
                 name='chk_platform_settings_weigh_order',
                 violation_error_message=_('“Weigh soon” comes before “Weigh now”.')),
+            # proofs further apart than the window are never found: the warning would be off without a word
+            models.CheckConstraint(
+                condition=models.Q(salted_spread_hours__lt=models.F('salted_window_days') * 24),
+                name='chk_platform_settings_salted',
+                violation_error_message=_('The first and last proof of salt must fit in the window: fewer hours apart '
+                                          'than its days hold.')),
             # Changed, never deleted: a DELETE is refused by the database too (core 0015, KeepRows).
             models.CheckConstraint(condition=models.Q(is_deleted=False), name='chk_platform_settings_kept'),
         ]
@@ -734,6 +827,15 @@ class EntryKey(models.Model):
         entity_id = (cls.objects.filter(key=key, entity_type=model._meta.label_lower)
                      .values_list('entity_id', flat=True).first())
         return None if entity_id is None else model._base_manager.filter(pk=entity_id).first()
+
+    @staticmethod
+    def posted(data):
+        """The key a posted form carries ({% entry_key %}), or None: a form without one, or a text that is none."""
+        from .crud import ENTRY_KEY
+        try:
+            return uuid.UUID(data.get(ENTRY_KEY, ''))
+        except ValueError:
+            return None
 
 
 class DetachedLink(models.Model):
@@ -875,3 +977,43 @@ class AccessEvent(models.Model):
 
     def __str__(self):
         return f'{self.user_name} {self.get_kind_display().lower()} {self.entity_type} {self.entity_id}'
+
+
+class ServerLineState(models.TextChoices):
+    """A check of the farm server's heartbeat at its last run."""
+    OK = 'ok', _('In order')
+    NONE = 'none', _('Not yet')
+    WARNING = 'warning', _('Warning')
+    FAILING = 'failing', _('Not in order')
+
+
+class ServerLine(models.Model):
+    """What the farm server's heartbeat found at its last run (deploy/scripts/heartbeat.sh, every five minutes): each check by
+    its name with its state, never the words of its line, which may name the server's folders and addresses; and the facts
+    no check judges, without a state: a moment (the last backup) or an amount (how full the disk is, in %). Written whole at
+    every run by the database's backup role, which may write this table and no other; the app reads it and may not write it
+    (deploy/db/sql/grants.sql). `said_at` is the database's own: the writer may not give it. Read by core.server."""
+
+    State = ServerLineState
+
+    name = models.CharField(_('Name'), max_length=80, primary_key=True)
+    state = models.CharField(_('State'), max_length=8, blank=True, choices=ServerLineState.choices)
+    moment = models.DateTimeField(_('Moment'), null=True, blank=True)
+    amount = models.PositiveSmallIntegerField(_('Amount'), null=True, blank=True)
+    said_at = models.DateTimeField(_('Said'), db_default=Now(), editable=False)
+
+    class Meta:
+        db_table = 'core_server_lines'
+        verbose_name = _('line of the server')
+        verbose_name_plural = _('lines of the server')
+        default_permissions = ('view',)
+        constraints = [
+            models.CheckConstraint(condition=models.Q(state__in=ServerLineState.values, moment=None, amount=None)
+                                   | models.Q(state='', moment__isnull=False, amount=None)
+                                   | models.Q(state='', moment=None, amount__isnull=False),
+                                   name='chk_core_server_lines_one_thing'),
+            models.CheckConstraint(condition=models.Q(name__regex=r'^[A-Za-z0-9 ._?/-]+$'), name='chk_core_server_lines_name'),
+        ]
+
+    def __str__(self):
+        return self.name

@@ -10,6 +10,7 @@
 5. A11: with every temperature stale, the ration takes the most recently entered one across all tiers (B7b);
 7. a probe on the loop point is a "system sensor";
 8. a point's own old critical stays in its point_status when another point's value is shown."""
+from core.testing import rewriting
 from decimal import Decimal
 
 from django.urls import reverse
@@ -70,7 +71,8 @@ class DerivedWorstFreshTests(SourcesCase):
                 continue
             with self.subTest(code=parameter.code):
                 with withdrawal_gate.opened('test fixture: each parameter on a clean slate'):
-                    WaterMeasurement.objects.all().delete()
+                    with rewriting(WaterMeasurement):
+                        WaterMeasurement.objects.all().delete()
                 middle = (parameter.low + parameter.high) / 2
                 self.limit(parameter.code, critical_high=middle)
                 self.sample(hours=2, **{parameter.code: parameter.high})
@@ -93,7 +95,8 @@ class NoMiddlePointTests(SourcesCase):
         self.assertIn('data-state="critical"', card)                       # the outlet stands for the unit
         self.assertIn('Dissolved oxygen (mg/L O₂): Critical', card)
         from ..models import WaterMeasurement
-        WaterMeasurement.objects.all().delete()
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.objects.all().delete()
         self.on(self.ras, self.value('oxygen_mg_l', 8.0, seconds=30))      # nothing of its own: the system's
         self.assertEqual(read.unit_water([self.t1])[self.t1.pk].status, Status.OK)
 

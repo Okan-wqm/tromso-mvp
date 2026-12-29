@@ -254,6 +254,7 @@ class RailOrderTests(TestCase):
     def test_one_site_is_the_sites_and_without_a_company_name_the_site_alone(self):
         from farm.models import Site
         Site.objects.create(name='Bergen Hatchery', code='BH-01', timezone='Europe/Oslo')
+        Site.objects.create(name='Old Hall', code='OH-02', timezone='Europe/Oslo', status='closed')     # no longer the farm's
         with self.settings(COMPANY_NAME=''):
             self.assertIn('<div class="rail-foot">Bergen Hatchery</div>', self.rail(reverse('home')))
 

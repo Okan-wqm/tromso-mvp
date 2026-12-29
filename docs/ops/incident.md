@@ -33,6 +33,10 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
 
 - [ ] `dc ps`: which service is not healthy? `dc logs --since 1h <service>`.
 - [ ] The proxy's access log (`dc logs proxy`): errors (5xx), refused sign-ins (429), unusual addresses.
+      An address stands there without its query (`?...`), so no log holds what a person searched for. After `web=` comes the
+      web server's own status and seconds: `502` it was not there, `504` it did not answer in time, `-` the proxy answered.
+      A library file with `403` or `404` before a `web=200` is one the proxy cannot read, or that is gone from the uploads
+      ([upgrade.md](upgrade.md) has the check).
 - [ ] The web server's log (`dc logs web`): `ERROR`, `django.security` lines (a refused host, a bad signature).
 - [ ] The database: `dc exec db pg_isready`; disk space `df -h`; `docker system df` (never prune).
 - [ ] Sensors: the ingest's health (`dc exec ingest` has no shell: `docker inspect --format '{{json .State.Health}}'
@@ -63,13 +67,16 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
 - [ ] Sign everyone out: rotate `django_secret_key` ([rotate-secrets.md](rotate-secrets.md)).
 - [ ] Rotate every secret the attacker may have read (server access: all of `SECRETS_DIR`; a device: its credential
       and certificate). The digest key and the backup password only if they may have left the server.
+- [ ] The web server was broken into: put the database role it signs in as right again
+      ([database-roles.md](database-roles.md), After a break-in).
 - [ ] Keep the evidence before changing more: `dc logs --since 72h > /root/incident-<date>.log` (copy it off the
       server), the activity log export, the list of accounts and their last sign-in.
 - [ ] Do not restore over the evidence: restore into a new server if the data must be checked.
 
 ## 3. Recover
 
-- [ ] A service down: `dc up -d <service>`; a release gone wrong: [upgrade.md](upgrade.md), "When it fails".
+- [ ] A service down: `dc up -d <service>`; a release gone wrong: `sh scripts/upgrade.sh state` says
+      where it stopped, `sh scripts/upgrade.sh back` goes to the release before ([upgrade.md](upgrade.md), "When it fails").
 - [ ] Data damaged or deleted: restore into a **new** installation first, compare, then decide
       ([backup-and-restore.md](backup-and-restore.md); to a moment before the damage: "Restore to a moment").
 - [ ] The server lost: a new server ([install.md](install.md)), the secrets from the owner's safe, restore.

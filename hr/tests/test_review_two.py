@@ -145,7 +145,7 @@ class HooksCallAWriterTests(PeopleTestCase):
         import_module(settings.ROOT_URLCONF)
         named = [dotted.rsplit('.', 1)[1] for dotted, _function, _parameters in writers()
                  if dotted.startswith('hr.services.') and dotted not in NOT_A_WRITER]
-        form = SimpleNamespace(cleaned_data=defaultdict(mock.MagicMock), fields={}, placement=None,
+        form = SimpleNamespace(cleaned_data=defaultdict(mock.MagicMock), fields={}, placement=None, told=[],
                                values=lambda: {})
         record = mock.MagicMock()
         for tab in (tab for tab in Resource.registry if tab.service_writes):

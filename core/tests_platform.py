@@ -1,6 +1,9 @@
 """The platform owner's settings (Company › Administration › Platform settings): one row, bounded by database checks,
 read through core.platform only, changed on its page by who holds Platform settings: Edit, every change logged."""
 import ast
+import json
+from datetime import timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -14,6 +17,7 @@ from farm.tests.helpers import role
 from . import access, navigation, platform
 from .testing import platform_settings_data
 from .middleware import PlatformSettingsMiddleware
+from .forms import PlatformSettingsForm
 from .models import AuditLog, PlatformSettings
 from core.testing import delete_confirmed
 
@@ -71,6 +75,32 @@ class ReaderTests(TestCase):
         # The escalation time, the delays and the deadbands are the alarms' reference data (alarms.SeverityPolicy,
         # alarms.ParameterDeadband), per severity and per parameter: owner, alarm plan §7c.
         self.assertFalse(hasattr(platform, 'escalation_after'))
+
+
+class AsTheyWereTests(TestCase):
+    def test_what_was_decided_is_read_again_by_the_settings_of_then(self):
+        kept = json.loads(json.dumps(platform.in_force()))          # as a column of JSON holds them
+        self.assertLessEqual(set(PlatformSettingsForm.base_fields) - {'version'}, set(kept))
+        self.assertFalse({'id', 'singleton', 'version', 'updated_by'} & set(kept))
+        PlatformSettings.objects.update(correction_window_days=9, ration_default_temperature_c=Decimal('4.0'))
+
+        def now():
+            return platform.correction_window_days(), platform.ration_default_temperature_c()
+
+        for in_a_request in (False, True):
+            with self.subTest(in_a_request=in_a_request):
+                token = platform.open_memo() if in_a_request else None
+                try:
+                    self.assertEqual(now(), (9, Decimal('4.0')))
+                    with platform.as_they_were(kept):
+                        self.assertEqual(now(), (31, Decimal('10.0')))
+                    with platform.as_they_were({'ration_default_temperature_c': '10.0', 'a_setting_that_went': 1}):
+                        self.assertEqual(now(), (9, Decimal('10.0')))            # one it does not name: as it is now
+                    self.assertEqual(now(), (9, Decimal('4.0')))
+                finally:
+                    if token:
+                        platform.close_memo(token)
+        self.assertEqual(PlatformSettings.get().correction_window_days, 9)       # nothing is stored
 
 
 class RequestMemoTests(TestCase):
@@ -133,6 +163,18 @@ class PageTests(TestCase):
         page = self.client.get(reverse('core:platformsettings_list'))
         self.assertContains(page, '31')
         self.assertNotContains(page, reverse('core:platformsettings_edit', args=[self.row.pk]))
+
+    def test_the_limits_the_code_held_keep_their_values_and_the_salted_hours_fit_their_window(self):
+        """XCK-10: each limit starts at the value it had; hours that no window holds would turn the warning off."""
+        self.assertEqual((platform.report_weighing_days(), platform.duty_soon_days(), platform.task_ahead_days(),
+                          platform.oxygen_tolerance(), platform.salted_rules(), platform.device_offline_intervals()),
+                         (30, 60, 14, Decimal('0.10'), (timedelta(days=7), timedelta(hours=24)), 3))
+        self.client.force_login(self.owner)
+        page = self.edit(salted_window_days=2, salted_spread_hours=48)
+        self.assertContains(page, 'must fit in the window')
+        self.edit(salted_window_days=2, salted_spread_hours=47, task_ahead_days=21)
+        self.row.refresh_from_db()
+        self.assertEqual((self.row.salted_window_days, self.row.salted_spread_hours, self.row.task_ahead_days), (2, 47, 21))
 
     def test_only_the_owner_changes_it_and_the_change_is_logged(self):
         self.client.force_login(self.reader)

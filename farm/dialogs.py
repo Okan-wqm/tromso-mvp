@@ -39,11 +39,11 @@ def _handling(form):
     return blocks, []
 
 
-def _dialog(request, context, intro, *, fieldsets=None, grid=None):
+def _dialog(request, context, intro, *, fieldsets=None, grid=None, submit=None):
     """A farm dialog's props: core.dialogs.props with the handling check's blocks after the dialog's own."""
     handling, hidden = _handling(context['form'])
     return dialogs.props(request, context, [*intro, *handling], fieldsets=fieldsets, grid=grid, leave_out=hidden,
-                         last=['handling_ack'])
+                         last=['handling_ack'], submit=submit)
 
 
 @register('farm/stock_operation.html')
@@ -73,7 +73,10 @@ def stock_input(request, context):
 
 @register('farm/stock_batch.html')
 def batch_details(request, context):
-    """A batch's year class and whether its fish are farmed or wild-caught (farm/_batch_intro.html: the batch and why)."""
+    """What a batch says of itself (farm/_batch_intro.html: what the stocking fixed); no form to draw for who may only read
+    it: the classic dialog."""
+    if context['form'] is None:
+        return None
     return dialogs.props(request, context, said(request, 'farm/_batch_intro.html', context), submit=_('Save'))
 
 
@@ -95,12 +98,13 @@ def treatment(request, context):
         (words.WHERE_THE_MEDICINE_CAME_FROM, ['medicine_source', 'outside_supplier', 'outside_lots',
                                               'outside_reference']),
         (words.PRESCRIPTION, ['prescribed_by', 'prescription_ref', 'vet', 'health_event']),
-        ('', ['notes'])])
+        ('', ['partial_reason', 'notes'])])
 
 
 @register('farm/treatment_last_day.html')
 def last_day(request, context):
-    return _dialog(request, context, said(request, 'farm/_last_day_intro.html', context))
+    """Change the last day; its button says so when the dialog asks whether the course was given as planned."""
+    return _dialog(request, context, said(request, 'farm/_last_day_intro.html', context), submit=context.get('submit'))
 
 
 @register('farm/treatment_paperwork.html')
@@ -117,6 +121,13 @@ def lice(request, context):
 # The voids: what is voided (the classic dialog's own entry), the reason, Void as the danger button.
 register('farm/stock_void.html')(voiding('farm/_stock_void_entry.html'))
 register('farm/feeding_void.html')(voiding('farm/_feeding_void_entry.html'))
-register('farm/treatment_void.html')(voiding('farm/_treatment_void_entry.html'))
 register('farm/lice_void.html')(voiding('farm/_lice_void_entry.html'))
 register('farm/health_event_void.html')(voiding('farm/_event_void_entry.html'))
+
+
+@register('farm/treatment_void.html')
+def treatment_void(request, context):
+    """The void of a treatment, with the way to correct one instead (`again_url`, for whoever may record one)."""
+    correct = formpanels.link(context['again_url'], words.CORRECT, 'pencil') if context.get('again_url') else None
+    return dialogs.props(request, context, [*said(request, 'farm/_treatment_void_entry.html', context), correct],
+                         submit=words.VOID, danger=True)

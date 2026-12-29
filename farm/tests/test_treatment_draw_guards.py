@@ -65,7 +65,8 @@ class GuardTests(DrawFixtures):
 
     def test_with_no_store_a_store_treatment_is_neither_voided_nor_shortened(self):
         from farm.health import store
-        brought = self.course(medicine_source='outside', outside_supplier=self.vet)
+        brought = self.course(medicine_source='outside', outside_supplier=self.vet, amount_value=D('1.5'),
+                              amount_unit='KILO')
         with mock.patch.object(store, '_provider', store.NoStore()):
             for call, args in ((services.void_treatment, ('Wrong unit',)), (services.change_last_day, (self.day(2),))):
                 with self.subTest(call=call.__name__):

@@ -18,7 +18,7 @@
 {% plate %}
   <dl class="facts">
     <div><dt>{% trans "Topics" %}</dt><dd>{{ object.topic_labels|join:", "|default:"–" }}</dd></div>
-    <div><dt>{% trans "Species" context "plural" %}</dt><dd>{% for species in object.species.all %}{{ species }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</dd></div>
+    <div><dt>{% trans "Species" context "plural" %}</dt><dd>{{ object.species_titles|default:"–" }}</dd></div>
     <div><dt>{% trans "Language" %}</dt><dd>{{ object.get_language_display|default:"–" }}</dd></div>
     <div><dt>{% trans "DOI" %}</dt><dd>{% if object.doi %}<a href="https://doi.org/{{ object.doi|urlencode:'/' }}" rel="noopener noreferrer">{{ object.doi }}</a>{% else %}–{% endif %}</dd></div>
     <div><dt>{% trans "Web address" %}</dt><dd>{% if object.url %}<a href="{{ object.url }}" rel="noopener noreferrer">{{ object.url }}</a>{% else %}–{% endif %}</dd></div>
@@ -61,7 +61,7 @@
     {% for entry in entries %}
     <li>
       <a href="{% url 'knowledge:knowledgeentry_detail' entry.pk %}">{{ entry.statement }}</a>
-      <span class="row-sub">{% if entry.pages %}{% blocktrans with page=entry.pages %}p. {{ page }}{% endblocktrans %} · {% endif %}<span class="badge badge-{{ entry.status }}">{{ entry.get_status_display }}</span></span>
+      <span class="row-sub">{% if entry.pages %}{{ entry.page_label }} · {% endif %}<span class="badge badge-{{ entry.status }}">{{ entry.get_status_display }}</span></span>
     </li>
     {% endfor %}
   </ul>

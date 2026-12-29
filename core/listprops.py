@@ -210,13 +210,14 @@ def pager(page, pager_query):
 
 
 def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, page=None, pager_query='', groups=None,
-               tabs=None, lines=(), add=None, keep=(), table_label=None, sections=(), charts=None, cards=None):
+               tabs=None, lines=(), add=None, keep=(), table_label=None, sections=(), charts=None, cards=None, across=False):
     """The list-page island's props of a page that is not a tab (`list_props` is a tab's): its link tabs (`tabs`), filters
     (a GET form, `filters` as `choice`, `day`, `check`; what else the address holds is sent again, and `keep` (name,
     value) whatever it says), its Add link (`add`: (href, label)), notices, lines above the table, the table (in `groups`
     when given; `table_label` its accessible name, else `label`), what is said when there is no row (`empty`: a title, or
     the whole {title, text, link, add}), the pager, `sections` (`section`) drawn above the table, `charts`
-    (core.chartprops.charts) drawn above the sections, and `cards` (`cards`: the rows as cards)."""
+    (core.chartprops.charts) drawn above the sections, `cards` (`cards`: the rows as cards), and `across`: the table is read
+    across (a day's figures against the day before's), so a phone keeps it a table instead of a card a row (ds.css)."""
     shown = {each['name'] for each in filters} | {key for key, _value in keep} | {'page', ui.PARAM}
     return {
         'csrfToken': get_token(request),
@@ -228,7 +229,8 @@ def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, 
                     'add': {'href': add[0], 'label': str(add[1])} if add else None},
         'notices': list(notices),
         'lines': [str(line) for line in lines if line],
-        'table': {'label': str(table_label or label), 'columns': columns, 'rows': rows, 'actionsLabel': _('Actions')},
+        'table': {'label': str(table_label or label), 'columns': columns, 'rows': rows, 'actionsLabel': _('Actions'),
+                  **({'across': True} if across else {})},
         'groups': groups,
         'empty': empty if isinstance(empty, dict) else {'title': str(empty), 'text': None, 'link': None, 'add': None},
         'pager': pager(page, pager_query),
@@ -265,12 +267,16 @@ def toolbar(view, context, filters, keep=()):
 
 
 def empty(view, context):
-    """What an empty list says (crud/list.html): none matching the search with the way back, or none yet with what to do."""
+    """What an empty list says (crud/list.html): none matching the search or the filters with the way back, or none yet with
+    what to do."""
     r, query = view.resource, context.get('query', '')
     if query:
         return {'title': _('No %(plural)s match “%(query)s”') % {'plural': r.plural, 'query': query},
                 'text': _('Try another search.'),
                 'link': {'href': context['list_url'], 'label': _('Show all %(plural)s') % {'plural': r.plural}}, 'add': None}
+    if context.get('filtered_out'):
+        return {'title': _('No %(plural)s match these filters') % {'plural': r.plural}, 'text': None,
+                'link': {'href': context['list_url'], 'label': _('Clear filters')}, 'add': None}
     return {'title': _('No %(plural)s yet') % {'plural': r.plural},
             'text': str(r.empty_text) if r.empty_text else _('Add the first %(name)s.') % {'name': r.name},
             'link': None,
@@ -298,11 +304,16 @@ def list_props(view, objects, context):
     }
 
 
+def opens(view, context, obj, may=True):
+    """Where a record's name in its list leads: its edit page for who may edit it (`may`: the list's own rule about the
+    record, a built-in template), else its read page (core.crud.DetailView)."""
+    editable = may and context.get('can_change') and view.resource.allowed(view.request, obj, 'change')
+    return view.url('edit' if editable else 'detail', obj.pk)
+
+
 def title(view, context, obj, text, sub=()):
-    """The first cell of a tab's row: the record's name, a link to its edit page when the person may edit it (its own
-    page in the new look), and its sub-lines."""
-    editable = context.get('can_change') and view.resource.allowed(view.request, obj, 'change')
-    return cell(text, href=view.url('edit', obj.pk) if editable else None, strong=True, sub=sub)
+    """The first cell of a tab's row: the record's name, a link to its page (`opens`), and its sub-lines."""
+    return cell(text, href=opens(view, context, obj), strong=True, sub=sub)
 
 
 def edit_delete(view, context, obj, name):

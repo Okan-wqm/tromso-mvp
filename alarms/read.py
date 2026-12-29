@@ -10,13 +10,14 @@ from django.utils import timezone
 
 from core import elapsed
 
-from .models import (OPEN, Acknowledgement, Alarm, AlarmClearance, AlarmShelve, Channel, DeliveryAttempt, Escalation,
-                     Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
+from .models import (OPEN, RANK, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
+                     DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
 from .rules import current as current_rules
 from .transports import connected_channels
 
 ACKNOWLEDGE = 'alarms.change_alarm'
 SHELVE = 'alarms.add_alarmshelve'
+WORST_FIRST = sorted(RANK, key=RANK.get, reverse=True)
 QUEUED, SENT, FAILED = 'queued', 'sent', 'failed'
 logger = logging.getLogger(__name__)
 
@@ -90,6 +91,129 @@ def rules_naming_outsiders():
             if ({rule.user_id} if rule.user_id else members.get(rule.role_id, set())) - holders]
 
 
+@dataclass(frozen=True)
+class Step:
+    """One step of who would be told (`told_now`): how long after the alarm opens, its level, the names, and how many more
+    are on shift whom the reader may not know of."""
+    after: object
+    level: int
+    names: list
+    unnamed: int
+
+
+def _asked(router, severity):
+    """[(name, site, the ordinary alarm of `severity` there: routing.Asked)]: the places whose alarms the rules are asked
+    about: every site, and every department a rule names (its alarms reach others besides)."""
+    from farm.models import ProductionDepartment, Site
+
+    from .routing import Asked
+    departments = {}
+    for department in ProductionDepartment.objects.filter(
+            pk__in={rule.production_department_id for rule in router.rules}).order_by('name'):
+        departments.setdefault(department.site_id, []).append(department)
+    return [(f'{site} › {department.name}' if department else str(site), site,
+             Asked(severity, site.pk, department and department.pk))
+            for site in Site.objects.order_by('name') for department in (None, *departments.get(site.pk, []))]
+
+
+def told_now(user, now=None):
+    """[([places], [(severity, [Step])])]: whom the recipient rules name for an alarm opened at `now`, and after them while
+    nobody acknowledges it (no step at all: nobody, at any level), for every site and every department a rule names, the
+    places with the same answer together. The question of the outbox put before the alarm: `routing.Router` answers both.
+    It is about ordinary alarms: nothing sealed is read, and whom one on a confidential experiment reaches is another
+    question (`rules_naming_outsiders`).
+
+    Who is on shift is said by name only of the people whose being on duty `user` may know (hr.scope.duty_known); of the
+    others it is counted. Whoever a rule names always, on shift or not, is named: the rules are what the page shows."""
+    from core.people import person_name
+    from hr.scope import duty_known
+
+    from .routing import Router
+    now = now or timezone.now()
+    rules, router = current_rules(), Router(now, [])
+    asked = [(place, severity, router.path(alarm, rules.escalation_after(severity)))
+             for severity in WORST_FIRST for place, _site, alarm in _asked(router, severity)]
+    known = duty_known(user, {person.pk for _place, _severity, path in asked for _after, _level, people in path
+                              for person, rule in people if rule.on_shift_only})
+    answers = {}
+    for place, severity, path in asked:
+        steps = []
+        for after, level, people in path if any(people for _after, _level, people in path) else ():     # else: nobody
+            names = [person_name(person) for person, rule in people if not rule.on_shift_only or person.pk in known]
+            steps.append(Step(after, level, sorted(names), len(people) - len(names)))
+        answers.setdefault(place, []).append((severity, steps))
+    together = []
+    for place, answer in answers.items():
+        same = next((places for places, told in together if told == answer), None)
+        if same is None:
+            together.append(([place], answer))
+        else:
+            same.append(place)
+    return together
+
+
+@dataclass(frozen=True)
+class EmptyShift:
+    """Alarms of `severity` at `places` count on people on shift and none of them is, some time in the next `days`.
+
+    `level`: the one level that names nobody then while another names somebody always, or None: no rule names anybody then,
+    at any level. `cannot`: the rules name nobody who can ever be on shift (no active person with an employee record); else
+    `empty`, the stretches the plan leaves without any of them, and `unplanned`, those it says nothing about yet. `site`: the
+    clock the times are read on."""
+    severity: object
+    places: list
+    site: object
+    level: int | None
+    days: int
+    cannot: bool
+    empty: list
+    unplanned: list
+
+
+def empty_shifts(now=None, planner=None):
+    """[EmptyShift]: when nobody is on shift whom the recipient rules count on, so far ahead as each severity's rule says
+    (Alarm severity rules; 0: never). Asked only where a rule tells people on shift only and none beside it tells somebody
+    always; the plan is read by hr.read.DutyRoster alone. `planner`: only what this person can mend on the Shift schedule,
+    the times without anybody of whom they reach one (hr.scope.team)."""
+    from hr.models import Employee
+    from hr.read import DutyRoster
+    from hr.scope import team
+
+    from .routing import Router
+    now = now or timezone.now()
+    router = Router(now, [])
+    if not any(rule.on_shift_only for rule in router.rules):
+        return []
+    rules, asked = current_rules(), {}
+    for severity in WORST_FIRST:
+        for place, site, alarm in _asked(router, severity) if rules.shift_ahead(severity) else ():
+            reaching = router.reaching(alarm)
+            always = {rule.level for rule in reaching if not rule.on_shift_only and router.people(rule)}
+            levels = sorted({rule.level for rule in reaching if rule.on_shift_only} - always)
+            for level in levels if always else [None] if levels else ():
+                accounts = {pk for each in (levels if level is None else [level])
+                            for pk in router.named(alarm, each, whoever=True)}
+                key = (level, frozenset(accounts), site.timezone)
+                if not any(other[1:] == key and place in found[0] for other, found in asked.items()):   # a worse one says it
+                    asked.setdefault((severity, *key), ([], site))[0].append(place)
+    everybody = {pk for _severity, _level, accounts, _zone in asked for pk in accounts}
+    if planner is not None:
+        reached = set(team(planner).filter(user__in=everybody).values_list('user', flat=True))
+        asked = {key: found for key, found in asked.items() if key[2] & reached}
+    rosters, found = {}, []
+    for (severity, level, accounts, _zone), (names, site) in asked.items():
+        ahead = rules.shift_ahead(severity)
+        if ahead not in rosters:
+            rosters[ahead] = DutyRoster(now, now + ahead, Employee.objects.filter(user__in=everybody))
+        roster = rosters[ahead]
+        cannot = not accounts & {person.user_id for person in roster.people}
+        gaps = [] if cannot else roster.gaps(accounts)
+        if cannot or gaps:
+            empty, unplanned = ([gap for gap in gaps if gap.no_plan is said] for said in (False, True))
+            found.append(EmptyShift(severity, names, site, level, ahead.days, cannot, empty, unplanned))
+    return [each for each in found if planner is None or not each.cannot]
+
+
 def may_acknowledge(user, alarm):
     """Who may say they saw an alarm: who holds Alarms: Edit, or a person one of its notifications went to."""
     return alarm is not None and alarm.pk in acknowledgeable(user, [alarm])
@@ -104,6 +228,11 @@ def acknowledgeable(user, alarms):
     if user.has_perm(ACKNOWLEDGE):
         return {alarm.pk for alarm in alarms}
     return set(Notification.objects.filter(alarm__in=alarms, recipient=user).values_list('alarm_id', flat=True))
+
+
+def note_of(ack):
+    """The note in force on an acknowledgement: the last one written (each replaces the one before it), or None."""
+    return AcknowledgementNote.objects.filter(acknowledgement=ack).order_by('-id').first()
 
 
 def _in_force(now):
@@ -164,9 +293,9 @@ def listing(state='open', now=None):
 @dataclass(frozen=True)
 class Event:
     at: object
-    kind: str            # opened, notified, delivered, escalated, acknowledged, snoozed, snooze_ended, cleared
+    kind: str            # opened, notified, delivered, escalated, acknowledged, noted, snoozed, snooze_ended, cleared
     row: object
-    state: str = ''      # a notification's: queued, sent or failed
+    state: str = ''      # a notification's: queued, sent or failed; a note's: corrected (another replaced it)
 
 
 def history(alarm):
@@ -176,8 +305,11 @@ def history(alarm):
         events.append(Event(notification.queued_at, 'notified', notification, status(notification)))
         events += [Event(attempt.attempted_at, 'delivered', attempt) for attempt in notification.attempts.all()]
     events += [Event(escalation.escalated_at, 'escalated', escalation) for escalation in alarm.escalations.all()]
-    events += [Event(ack.acknowledged_at, 'acknowledged', ack)
-               for ack in alarm.acknowledgements.select_related('user', 'notification')]
+    for ack in alarm.acknowledgements.select_related('user', 'notification').prefetch_related('notes'):
+        events.append(Event(ack.acknowledged_at, 'acknowledged', ack))
+        notes = [*ack.notes.all()]
+        corrected = {note.replaces_id for note in notes}
+        events += [Event(note.written_at, 'noted', note, 'corrected' if note.pk in corrected else '') for note in notes]
     for shelve in alarm.shelves.select_related('user', 'end', 'end__user'):
         events.append(Event(shelve.shelved_at, 'snoozed', shelve))
         if getattr(shelve, 'end', None) is not None:
@@ -185,7 +317,7 @@ def history(alarm):
     clearance = AlarmClearance.objects.filter(alarm=alarm).first()
     if clearance is not None:
         events.append(Event(clearance.cleared_at, 'cleared', clearance))
-    order = ['opened', 'notified', 'delivered', 'escalated', 'acknowledged', 'snoozed', 'snooze_ended', 'cleared']
+    order = ['opened', 'notified', 'delivered', 'escalated', 'acknowledged', 'noted', 'snoozed', 'snooze_ended', 'cleared']
     return sorted(events, key=lambda event: (event.at, order.index(event.kind)))
 
 

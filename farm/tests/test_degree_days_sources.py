@@ -32,7 +32,7 @@ from django.test.utils import CaptureQueriesContext
 
 from core import platform
 from core.models import PlatformSettings
-from core.testing import FrozenClock
+from core.testing import FrozenClock, rewriting
 from farm import withdrawal_gate as gate
 from sensors import bindings
 from sensors.models import Binding
@@ -42,14 +42,13 @@ from sensors.tests import make_channel, make_connection, make_device, make_forma
 
 from ..handling import fasting
 from ..health import services as health_services, withdrawal
-from ..models import (HandlingRule, ProbeDay, ProbeDayClosing, ProductionDepartment, Site, Species, System, Tank,
-                      WaterMeasurement, WithdrawalFloor)
+from ..models import (HandlingRule, ProbeDay, ProbeDayClosing, ProductionDepartment, Site, Species, System, WaterMeasurement, WithdrawalFloor)
 from ..models.handling import MAX_FASTING_HOURS
 from ..models.site import zone_of
 from ..stock.dates import start_of
 from ..water import degree_days, services
 from ..water.degree_days import BatchWater, Temperatures
-from .helpers import going_on, may_record, point_of
+from .helpers import always_in, going_on, may_record, point_of
 from .test_health import HealthTestCase
 from .test_stock import make_unit
 
@@ -150,8 +149,7 @@ class LowestOfTheTierTests(SourcesCase):
         # T-01 and T-02 in one system whose own probe (a warm sump) reads 9 °C; T-01 has a hand sample of 4 °C, T-02
         # nothing of its own: T-01 counts its own 4 °C, T-02 the system's 9 °C.
         system = System.objects.create(name='RAS 1', code='R1', site=self.bergen, production_department=self.hall)
-        with gate.opened('test fixture: the units in their system'):
-            Tank.all_objects.filter(pk__in=[self.t1.pk, self.t2.pk]).update(system=system)
+        always_in(system, self.t1, self.t2)
         other = self.stock(self.t2, count=500)
         sump = self.channel('SUMP')
         self.bind(sump, system)
@@ -565,7 +563,8 @@ class LandingTests(SourcesCase):
             self.assertIn('1 withdrawals compared: 0 would end earlier', self.run_command('compare', path))
             # The rule changes (here: the same days read twice as warm, behind the guard, as a change of code is).
             with gate.opened('test fixture: what a change of the rule does to the days'):
-                WaterMeasurement.objects.update(temperature_c=D(8))
+                with rewriting(WaterMeasurement):
+                    WaterMeasurement.objects.update(temperature_c=D(8))
             self.assertEqual(self.held(), [])                            # 40 by yesterday: free, and nobody was asked
             with self.assertRaises(CommandError):
                 self.run_command('compare', path)

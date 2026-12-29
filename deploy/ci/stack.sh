@@ -15,7 +15,8 @@
 #            close_probe_days, a day per transaction, timed (the number deploy/web/jobs.sh's time limit rests on); its
 #            days and baseline written and all removed
 #   smoke    deploy/ci/smoke.py: HTTPS, redirects, headers, hashed static files and their cache, the sign-in, every page
-#            reachable from the home page answered without a server error, the sign-in rate limit
+#            reachable from the home page answered without a server error, the sign-in rate limit, uploads never finished,
+#            no searched word in the proxy's log, a library file whole and in part, the uploads' own address refused
 #   heartbeat  scripts/heartbeat.sh green; then red and green again, each for its own real failure: a WAL segment that
 #            cannot be archived; a job of the jobs' loop failing (named, then the container unhealthy); a TimescaleDB job
 #            that failed, one late with the scheduler stopped, and one running past the late limit (green while it runs
@@ -30,7 +31,9 @@
 #   backup   a dump whose tables stay locked gives up within its wait and leaves no holder behind; a dump, a base
 #            backup and a ship now while a writer adds readings and every service runs (the dump's row counts are its
 #            own snapshot's, which the restore compares); then a marker row, its WAL archived and shipped (for the PITR
-#            step)
+#            step); that snapshot restored and counted by the service proof, which refuses without room and is red for a
+#            row that is missing, each said by the heartbeat; then scripts/go-live.sh: every point of the checklist
+#            answered or left for a person, and what this stack lacks (no farm: no monitor, no channel) named, no more
 #   restore  a second, empty installation (project farm-restore): the latest snapshot fetched from the repository,
 #            the dump restored, every table's row count equal to the backup's, the application's migrations all applied,
 #            the stack's mark not carried (its seeder refused there); its alarm worker, named to `run` or to `up -d`,
@@ -38,7 +41,11 @@
 #   pitr     the base backup and the archived WAL of that snapshot replayed into a third server: the marker row is there
 #   network  who reaches whom, outside names, the way out of every service, and no packet out of the proxy's and the
 #            broker's networks (a capture on the runner's uplink)
-#   rotate   the app role's password rotated, the services signing in as it (web, jobs, alarms) healthy with the new one
+#   rotate   the app role's password rotated, the services signing in as it (web, jobs, alarms) healthy with the new one;
+#            then scripts/upgrade.sh on this running stack (`upgrade` below): to a release whose second migration fails
+#            (stopped, told as half done, by the heartbeat too), forward to a corrected one, and back to the release before,
+#            which is a restore to the moment of the stop: nothing done until that moment is typed, then a row from
+#            before it is there, one from after it and the release's table are gone, and what it replaced is kept
 #   tsmove, tsback, tshalf, tsearly   the TimescaleDB move of docs/ops/upgrade.md on the project's real schema (below)
 #   logs     every service's last lines (on a failure)
 #   down     everything removed: containers, volumes, networks (both projects and the PITR server)
@@ -52,7 +59,7 @@ ROOT=$PWD
 DC=(docker compose --env-file "$ENV_FILE" -f "$ROOT/deploy/compose.yml" -f "$ROOT/deploy/ci/compose.ci.yml")
 RC=(env EDGE_SUBNET=172.31.251.0/24 WEB_FRONT_ADDRESS=172.31.251.10 MQTT_EDGE_SUBNET=172.31.253.0/24 docker compose -p farm-restore --env-file "$ENV_FILE" -f "$ROOT/deploy/compose.yml"
     -f "$ROOT/deploy/ci/compose.ci.yml" -f "$ROOT/deploy/restore-test.yml" --profile ops)
-SERVICES=(db web jobs alarms proxy mosquitto ingest backup)
+SERVICES=(db web jobs alarms proxy mosquitto ingest backup proof)
 ADMIN_PASSWORD_FILE=$T/admin_password
 
 say() { echo "== $*"; }
@@ -92,6 +99,7 @@ MQTT_BIND_ADDRESS=127.0.0.1
 RESTIC_REPOSITORY=/offsite/repo
 RESTORE_FROM_HOST_TAG=farm-ci
 BACKUP_SHIP_MINUTES=600
+BACKUP_PROOF_HOUR=$(( (10#$(date -u +%H) + 12) % 24 ))
 DB_MEMORY=2g
 DB_SHARED_BUFFERS=256MB
 WEB_MEMORY=1g
@@ -135,6 +143,18 @@ up() {
 
 roles() {
   COMPOSE="${DC[*]}" sh deploy/scripts/check-roles.sh
+  # What people typed is in the program's statements: none of it may be in the server's log (deploy/compose.yml, `db`).
+  say "a refused and a slow statement: the error is in the database's log, no value of either is; the slow one is counted"
+  psql_as balik_app db_app_password "INSERT INTO django_session (session_key, session_data) VALUES ('stack-canary', 'stack-canary')" \
+    > /dev/null 2>&1 && { echo "FAIL: a session without its date was taken"; exit 1; }
+  psql_as balik_app db_app_password "SELECT pg_sleep(2.5) FROM (SELECT 'stack-canary') AS said" > /dev/null
+  "${DC[@]}" logs db 2>&1 | grep -F 'null value in column "expire_date"' > /dev/null || { echo "FAIL: the refusal is not in the database's log"; exit 1; }
+  if "${DC[@]}" logs db 2>&1 | grep -F stack-canary; then echo "FAIL: a value is in the database's log"; exit 1; fi
+  local slow
+  slow=$(COMPOSE="${DC[*]}" sh deploy/scripts/slow-queries.sh)
+  echo "$slow"
+  case "$slow" in *stack-canary*) echo "FAIL: a value is in the list of slow queries"; exit 1 ;; *"pg_sleep(\$1)"*) ;;
+    *) echo "FAIL: the slow query is not counted"; exit 1 ;; esac
 }
 
 network() {
@@ -197,7 +217,7 @@ except OSError as error:                                  # no name, no route, n
     else way=shut; fi
     way_line="$1 -> udp $2:53 $way ($got; question id $id, $sent packet(s) of it left by $uplink)"
   }
-  # The two DOCKER-USER rules, put in by deploy/scripts/docker-user-rules.sh as docs/ops/install.md has the host do it
+  # The DOCKER-USER rules, put in by deploy/scripts/docker-user-rules.sh as docs/ops/install.md has the host do it
   # (from the farm's settings; twice, as every Docker start does: never a duplicate; --check fails before, passes after),
   # then a capture on the runner's own uplink of everything sent from the proxy's and the broker's networks while every
   # probe runs. Those networks are not masqueraded, so a packet of theirs would leave with its own source address:
@@ -206,27 +226,30 @@ except OSError as error:                                  # no name, no route, n
   uplink=$(ip -4 route show default | awk '{print $5; exit}')
   front=$(docker network inspect -f '{{(index .IPAM.Config 0).Subnet}}' farm-ci_front)
   edge=$(docker network inspect -f '{{(index .IPAM.Config 0).Subnet}}' farm-ci_mqtt-edge)
-  # A fresh runner has neither rule, so --check must fail here and name both subnets: its "FAIL" lines are the
-  # expected outcome, printed as such; a --check that passes, or names other than these two, fails the step.
-  say "--check before the rules are in: refused, naming both networks (expected)"
+  # A fresh runner has none of them, so --check must fail here and name both subnets and the limit of connections: its
+  # "FAIL" lines are the expected outcome, printed as such; a --check that passes, or names other than these three, fails
+  # the step.
+  say "--check before the rules are in: refused, naming both networks and the limit (expected)"
   local before
   if before=$(sudo sh deploy/scripts/docker-user-rules.sh --check "$ENV_FILE" 2>&1); then
     echo "$before"; echo "FAIL: --check passed with no rule"; exit 1
   fi
   echo "$before" | sed 's/^/expected: /'
   local missing="FAIL  DOCKER-USER has no rule for %s: the way out of its network is open"
-  # compared as text, word for word (no pattern): exactly these two lines, in the script's order (front, then edge)
-  [ "$before" = "$(printf "$missing\n$missing" "$front" "$edge")" ] \
-    || { echo "FAIL: --check did not name exactly $front and $edge"; exit 1; }
-  echo "ok    --check refused with no rule in, naming $front and $edge"
+  local unlimited="FAIL  DOCKER-USER has no limit of 500 connections for one address to the proxy (%s)"
+  # compared as text, word for word (no pattern): exactly these three lines, in the script's order (front, edge, the limit)
+  [ "$before" = "$(printf "$missing\n$missing\n$unlimited" "$front" "$edge" "$front")" ] \
+    || { echo "FAIL: --check did not name exactly $front, $edge and the limit"; exit 1; }
+  echo "ok    --check refused with no rule in, naming $front, $edge and the limit"
   say "the rules put in twice (as every Docker start does), then --check passes"
   sudo sh deploy/scripts/docker-user-rules.sh "$ENV_FILE"
   sudo sh deploy/scripts/docker-user-rules.sh "$ENV_FILE"
   sudo sh deploy/scripts/docker-user-rules.sh --check "$ENV_FILE"
   sudo iptables -S DOCKER-USER
   for net in "$front" "$edge"; do
-    [ "$(sudo iptables -S DOCKER-USER | grep -c -- "-s $net ")" = 1 ] || { echo "FAIL: the rule for $net is not there once"; exit 1; }
+    [ "$(sudo iptables -S DOCKER-USER | grep -c -- "^-A DOCKER-USER -s $net ")" = 1 ] || { echo "FAIL: the rule for $net is not there once"; exit 1; }
   done
+  [ "$(sudo iptables -S DOCKER-USER | grep -c -- "-d $front .*--connlimit-above 500 ")" = 1 ] || { echo "FAIL: the limit of connections is not there once"; exit 1; }
   sudo tcpdump -i "$uplink" -n -U -w "$capture" "src net $front or src net $edge" > "$T/tcpdump.log" 2>&1 &
   local capturing=$!
   for _ in $(seq 1 20); do grep -q 'listening on' "$T/tcpdump.log" && break; sleep 0.5; done
@@ -254,13 +277,16 @@ except OSError as error:                                  # no name, no route, n
   probe backup tcp db 5432 open
   probe backup tcp mosquitto 1883 unreachable
   probe backup tcp web 8000 closed
-  # outside names: answered for the three with a way out; for the others, not even a name (DNS is a way out too)
+  probe proof tcp db 5432 unreachable
+  probe proof tcp ingest 8080 unreachable
+  probe proof tcp mosquitto 1883 unreachable
+  # outside names: answered for the four with a way out; for the others, not even a name (DNS is a way out too)
   probe proxy name web 8000 open
-  for service in web backup alarms; do probe "$service" name example.com 443 open; done
+  for service in web backup alarms proof; do probe "$service" name example.com 443 open; done
   for service in db jobs proxy mosquitto ingest; do probe "$service" name example.com 443 unreachable; done
-  # the way out, TCP, UDP and IPv6, for every running service: only the web server (mail), the backup agent (the
-  # repository) and the alarm worker (its dead man, the notifications) have one
-  for service in web backup alarms; do
+  # the way out, TCP, UDP and IPv6, for every running service: only the web server (mail), the backup agent and its
+  # proof (the repository) and the alarm worker (its dead man, the notifications) have one
+  for service in web backup alarms proof; do
     probe "$service" tcp 1.1.1.1 443 open
     udp_way "$service" 1.1.1.1
     if [ "$way" = shut ]; then echo "FAIL  $way_line (expected a way out)"; failures=$((failures + 1))
@@ -394,13 +420,44 @@ catchup() {
 }
 
 smoke() {
+  say "the proxy as nginx has it: in every location a body is counted, or refused where none is expected"
+  "${DC[@]}" exec -T proxy nginx -T 2> /dev/null | python3 deploy/ci/proxy_bodies.py
   python3 deploy/ci/smoke.py --host "$HOST" --ca "$SECRETS_DIR/proxy-ca/ca.crt" --user ci-admin \
     --password-file "$ADMIN_PASSWORD_FILE"
+  say "the proxy's log: what was asked for, without the words that were searched for"
+  local lines
+  lines=$("${DC[@]}" logs --no-color proxy 2>&1)
+  grep -q 'GET /knowledge/library/?\.\.\. HTTP' <<< "$lines" || { echo "FAIL: the search is not in the proxy's log"; exit 1; }
+  if grep -q 'smoke-words-no-log-keeps' <<< "$lines"; then echo "FAIL: the proxy's log holds the words of a search"; exit 1; fi
+  say "the proxy's own address of the uploads answers nobody, for a file that is there and that it can read"
+  local stored status
+  stored=$("${DC[@]}" exec -T -u nginx proxy sh -c 'cd /srv/media && find . -type f -name "*.pdf" | head -n 1 && cat $(find . -type f) > /dev/null')
+  [ -n "$stored" ] || { echo "FAIL: the proxy sees no uploaded file"; exit 1; }
+  status=$(curl -s --cacert "$SECRETS_DIR/proxy-ca/ca.crt" -o /dev/null -w '%{http_code}' "https://$HOST/media/${stored#./}")
+  [ "$status" = 404 ] || { echo "FAIL: /media/ answered $status"; exit 1; }
+  if "${DC[@]}" exec -T proxy sh -c 'touch /srv/media/x' 2> /dev/null; then echo "FAIL: the proxy may write the uploads"; exit 1; fi
+}
+
+server_lines() {  # what the heartbeat's last run wrote for the console's Server page: name|state|the kind of fact
+  psql_as balik_app db_app_password "SELECT name, state, CASE WHEN moment IS NOT NULL THEN 'a moment'
+    WHEN amount IS NOT NULL THEN 'an amount' ELSE '' END FROM core_server_lines ORDER BY name"
 }
 
 heartbeat() {
   say "the heartbeat's checks (scripts/heartbeat.sh): services, disk, certificates, backup, sensors"
   COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh
+  say "what it found is in the table of the console's Server page, a run by hand (--say) writes nothing there"
+  local lines said_at name
+  lines=$(server_lines); echo "$lines"
+  if echo "$lines" | grep -E '\|(failing)\|'; then echo "FAIL: a green heartbeat wrote a failing line"; exit 1; fi
+  for name in 'service web|ok' 'service proof|ok' 'jobs|ok' 'backup|ok' 'upgrade|ok' 'disk|ok' 'certificate mqtt/server.crt|ok' \
+      'last dump||a moment' 'last ship||a moment' 'disk used||an amount'; do
+    echo "$lines" | grep -q "^$name" || { echo "FAIL: no line '$name' for the Server page"; exit 1; }
+  done
+  said_at=$(psql_as balik_app db_app_password "SELECT max(said_at) FROM core_server_lines")
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh --say > /dev/null
+  [ "$(psql_as balik_app db_app_password "SELECT max(said_at) FROM core_server_lines")" = "$said_at" ] \
+    || { echo "FAIL: --say wrote the Server page's lines"; exit 1; }
   say "a WAL segment that cannot be archived turns the backup unhealthy and the heartbeat red"
   "${DC[@]}" exec -T -u root db chmod 0500 /wal-archive
   "${DC[@]}" exec -T db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/postgres_password) psql -X -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -At -c "CREATE TEMP TABLE heartbeat_wal AS SELECT 1" -c "SELECT pg_switch_wal()"' > /dev/null
@@ -413,6 +470,7 @@ heartbeat() {
   echo "backup health: $out"
   case "$out" in *"archiver is failing"*) ;; *) echo "FAIL: a failing archiver was not seen"; exit 1 ;; esac
   heartbeat_red "^FAIL  backup: the WAL archiver is failing" "the archiver"
+  server_lines | grep -q '^backup|failing|' || { echo "FAIL: the Server page's line of the backup is not failing"; exit 1; }
   say "the archive writable again: the archiver catches up and the heartbeat is green"
   "${DC[@]}" exec -T -u root db chmod 0700 /wal-archive
   for _ in $(seq 1 60); do
@@ -750,6 +808,63 @@ backup() {
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh ship
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh snapshots
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh health
+  backup_proof
+  go_live
+}
+
+go_live() {
+  # The one command before going live, on a stack that is no farm's: what it lacks must be named, each once and nothing
+  # else. The runner's own host (its clock, updates, ssh and Docker) is asked and shown, and may be whatever it is.
+  say "what is missing before going live (scripts/go-live.sh): this stack's own gaps, by name, and no other"
+  local out=$T/go-live.out begun
+  begun=$(date +%s)
+  if sudo env COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/go-live.sh > "$out" 2>&1; then
+    cat "$out"; echo "FAIL: nothing missing on a stack without a monitor and a channel"; exit 1
+  fi
+  sed 's/^FAIL  /expected: missing: /' "$out"
+  echo "answered in $(( $(date +%s) - begun )) s"
+  sed '/^== Missing/,$d' "$out" | grep '^FAIL  ' \
+    | grep -vE '^FAIL  (the clock is|unattended security|sshd? |ssh lets|Docker Engine )' | cut -c7- \
+    | sed 's/ is not enabled (.*/ is not enabled/' | sort > "$T/go-live.missing"
+  sort > "$T/go-live.expected" <<EOF
+$ENV_FILE is readable for others: chmod 600 $ENV_FILE
+DJANGO_HSTS_SECONDS is 3600: 31536000 once https is confirmed
+HEARTBEAT_URL is not set in $ENV_FILE
+HEARTBEAT_FAIL_URL is not set in $ENV_FILE
+HEARTBEAT_REQUIRE_DEADMAN=1 is not in $ENV_FILE
+HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1 is not in $ENV_FILE
+alarms dead man: none (ALARM_DEADMAN_URL unset): nobody is called when the server or the worker dies
+kept loss check: none (HEARTBEAT_KEPT_LOSS_URL and HEARTBEAT_KEPT_LOSS_FAIL_URL unset): a loss not acknowledged is said on the main check, and holds it down
+no notification channel is connected: the console tells nobody of an alarm
+the MQTT CA's ca.key is still on this server: move it off
+balik-docker-user is not enabled
+balik-heartbeat.timer is not enabled
+EOF
+  diff "$T/go-live.expected" "$T/go-live.missing" || { echo "FAIL: not what this stack lacks (< expected, > said)"; exit 1; }
+}
+
+backup_proof() {
+  local agent=/usr/local/lib/balik-backup/agent.sh rows said
+  say "the backup proves itself: that snapshot's dump restored by the service proof in a database of its own, and counted"
+  "${DC[@]}" exec -T proof sh $agent proof
+  said=$("${DC[@]}" exec -T proof sh $agent proof-health)
+  rows=$("${DC[@]}" exec -T backup sh -c 'cat "$(ls -1 /backups/dumps/balik-*Z.dump | tail -n 1).counts"' \
+    | awk '!/^chunks:/ {n++; s += $2} END {print "(" n " tables, " s " rows)"}')
+  echo "$said"
+  case "$said" in "ok the dump of "*"$rows"*) ;; *) echo "FAIL: expected ok, with $rows"; exit 1 ;; esac
+  "${DC[@]}" exec -T proof sh -c '[ ! -e /proof/work ] && ! pgrep -x postgres' || { echo "FAIL: the proof left something behind"; exit 1; }
+  say "no room for it: not started, and the heartbeat says so"
+  refused "not started: the disk is" "${DC[@]}" exec -T -e HEARTBEAT_DISK_PERCENT=1 proof sh $agent proof
+  heartbeat_red "^FAIL  backup proof: failed at .*: not started: the disk is" "a proof without room"
+  say "a snapshot whose dump lacks a row of its counts: the proof fails and names the table"
+  "${DC[@]}" exec -T backup sh -c 'cd /backups/dumps && f=$(ls -1 balik-*Z.dump | tail -n 1).counts && cp "$f" /tmp/counts.kept \
+    && awk '"'"'$1 == "sensors_reading" {$2 += 1} {print}'"'"' /tmp/counts.kept > "$f" && sh '"$agent"' ship'
+  refused "+sensors_reading " "${DC[@]}" exec -T proof sh $agent proof
+  heartbeat_red "^FAIL  backup proof: failed at .*: row counts differ from .*+sensors_reading " "a proof that found a row missing"
+  "${DC[@]}" exec -T backup sh -c 'cd /backups/dumps && cp /tmp/counts.kept "$(ls -1 balik-*Z.dump | tail -n 1).counts" && sh '"$agent"' ship'
+  "${DC[@]}" exec -T proof sh $agent proof
+  for _ in $(seq 1 70); do [ "$(health farm-ci-proof-1)" = healthy ] && break; sleep 5; done
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh | grep "^ok    backup proof: the dump of "
 }
 
 backup_locked() {
@@ -833,7 +948,7 @@ restore() {
   echo "the worker container: status, exit code, restarts: $state"
   [ "$state" = "exited 1 0" ] || { echo "FAIL: expected it exited with 1 and never restarted"; exit 1; }
   docker logs farm-restore-alarms-1 2>&1 | grep "runs no alarm worker" | sed 's/^/expected: /'
-  docker logs farm-restore-alarms-1 2>&1 | grep -q "runs no alarm worker" || { echo "FAIL: it did not say why"; exit 1; }
+  docker logs farm-restore-alarms-1 2>&1 | grep "runs no alarm worker" > /dev/null || { echo "FAIL: it did not say why"; exit 1; }
   docker rm -f farm-restore-alarms-1 > /dev/null
   say "a second, empty installation: its database made by the image's first start"
   "${RC[@]}" up -d --wait db
@@ -921,7 +1036,7 @@ rotate() {
   [ "$(signin "$new")" = 1 ] || { echo "FAIL: the new password does not sign in"; exit 1; }
   if [ "$(signin "$old")" = 1 ]; then echo "FAIL: the old password still signs in"; exit 1; fi
   echo "the new password signs in, the old one is refused"
-  if "${DC[@]}" logs db 2>&1 | grep -qF "$new"; then echo "FAIL: the new password is in the database's log"; exit 1; fi
+  if "${DC[@]}" logs db 2>&1 | grep -F "$new" > /dev/null; then echo "FAIL: the new password is in the database's log"; exit 1; fi
   for _ in $(seq 1 40); do
     [ "$(health farm-ci-web-1)" = healthy ] && [ "$(health farm-ci-jobs-1)" = healthy ] \
       && [ "$(health farm-ci-alarms-1)" = healthy ] && break
@@ -935,6 +1050,94 @@ rotate() {
     AND usename = 'balik_app'")" -ge 1 ] || { echo "FAIL: the alarm worker is not signed in with the new password"; exit 1; }
   say "check-roles right after the rotation, with the database container as it was (no recreation)"
   COMPOSE="${DC[*]}" sh deploy/scripts/check-roles.sh
+  upgrade
+}
+
+upgrade() {
+  # The farm's own checkout, with three releases: `now` is this one, `broken` adds a migration that works and one that
+  # fails, `next` keeps the first alone. Their images are built by `docker compose build`, as a farm builds them, from the
+  # images of this run and the release's migrations (build.yml): the real Dockerfiles are the workflow's.
+  local origin=$T/upgrade/origin farm=$T/upgrade/farm record=$T/upgrade/record env=$T/upgrade/farm.env out=$T/upgrade.out
+  local last moment kept
+  rm -rf "$T/upgrade"
+  mkdir -p "$origin"
+  tar --exclude=./.git --exclude=./node_modules -cf - . | tar -C "$origin" -xf -
+  release() { git -C "$origin" add -A && git -C "$origin" -c user.name=ci -c user.email=ci@farm.ci.invalid commit -q -m "$1" && git -C "$origin" tag "$1"; }
+  migration() {  # migration NAME AFTER SQL
+    printf "from django.db import migrations\n\n\nclass Migration(migrations.Migration):\n    dependencies = [('core', '%s')]\n    operations = [migrations.RunSQL('%s')]\n" \
+      "$2" "$3" > "$origin/core/migrations/$1.py"
+  }
+  git -C "$origin" init -q
+  release now
+  last=$(cd core/migrations && printf '%s\n' [0-9]*.py | sort | tail -n 1)
+  migration 9998_stack "${last%.py}" "CREATE TABLE stack_upgrade (id int)"
+  migration 9999_stack 9998_stack "SELECT 1 / 0"
+  release broken
+  rm "$origin/core/migrations/9999_stack.py"
+  release next
+  git clone -q "$origin" "$farm"
+  git -C "$farm" checkout -q --detach now
+  cp "$ENV_FILE" "$env"
+  cat > "$T/upgrade/build.yml" <<'EOF'
+x-web: &web
+  build: !override
+    context: ..
+    dockerfile_inline: |
+      FROM balik-web:ci
+      COPY core/migrations/ /app/core/migrations/
+services:
+  release: *web
+  web: *web
+  manage: *web
+  jobs: *web
+  alarms: *web
+  db: {build: !override {context: ., dockerfile_inline: "FROM balik-db:ci"}}
+  backup: {build: !override {context: ., dockerfile_inline: "FROM balik-backup:ci"}}
+  ingest: {build: !override {context: ., dockerfile_inline: "FROM balik-ingest:ci"}}
+EOF
+  # BUILDX_BUILDER: the runner's own docker, which has the images of this run (the workflow's builder has not)
+  on_the_farm() {
+    (cd "$farm/deploy" && sudo env SECRETS_DIR="$SECRETS_DIR" OFFSITE_DIR="$OFFSITE_DIR" UPGRADE_DIR="$record" ENV_FILE="$env" BUILDX_BUILDER=default \
+      COMPOSE="docker compose --env-file $env -f compose.yml -f ci/compose.ci.yml -f $T/upgrade/build.yml" "$@")
+  }
+  there() { psql_as balik_backup db_backup_password "$1"; }
+  psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_reading (channel_no, ts, value) VALUES (515150, now(), 1)"
+
+  say "an upgrade to a release whose second migration fails: it stops there, says what state the farm is in, and is half done"
+  if on_the_farm sh scripts/upgrade.sh to broken > "$out" 2>&1; then cat "$out"; echo "FAIL: it went through"; exit 1; fi
+  sed 's/^/expected: /' "$out"
+  grep -q "^STOPPED in step 6 start: the release step failed at the migrations" "$out" \
+    && grep -q "^The farm now: .* are STOPPED: .*the release before must not be started on it" "$out" || { echo "FAIL: not told so"; exit 1; }
+  if on_the_farm sh scripts/upgrade.sh state > "$out"; then cat "$out"; echo "FAIL: not told as half done"; exit 1; fi
+  grep "^the upgrade from now to broken is HALF DONE since .*step 6 start" "$out"
+  on_the_farm sh scripts/heartbeat.sh --say > "$out" || true
+  grep "^FAIL  upgrade: the upgrade from now to broken is HALF DONE" "$out" | sed 's/^/expected: /'
+  grep -q "^FAIL  upgrade: " "$out" || { cat "$out"; echo "FAIL: the heartbeat does not say it"; exit 1; }
+  moment=$(sudo sed -n 's/^moment=//p' "$record/record")
+
+  say "forward to the corrected release: the same moment to go back to, every check passed"
+  on_the_farm sh scripts/upgrade.sh to next
+  [ "$(sudo sed -n 's/^moment=//p' "$record/record")" = "$moment" ] || { echo "FAIL: the moment to go back to was taken anew"; exit 1; }
+  [ "$(there "SELECT to_regclass('stack_upgrade') IS NOT NULL")" = t ] || { echo "FAIL: the release's migration did not run"; exit 1; }
+  docker inspect -f '{{.Config.Image}}' farm-ci-web-1 | grep -x balik-web:next
+  on_the_farm sh scripts/upgrade.sh state
+
+  say "a row after the upgrade; going back wants the moment typed, and does nothing without it"
+  psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_reading (channel_no, ts, value) VALUES (515151, now(), 1)"
+  if echo yes | on_the_farm sh scripts/upgrade.sh back > "$out" 2>&1; then cat "$out"; echo "FAIL: it went back unasked"; exit 1; fi
+  sed 's/^/expected: /' "$out"
+  grep -q "Not typed: nothing was done." "$out" && [ "$(there "SELECT count(*) FROM sensors_reading WHERE channel_no = 515151")" = 1 ] \
+    || { echo "FAIL: something was done"; exit 1; }
+  say "typed: the database of that moment on the release before"
+  sed -n 's/^Type that moment, \(.*\), to go back.*/\1/p' "$out" | on_the_farm sh scripts/upgrade.sh back
+  [ "$(there "SELECT string_agg(DISTINCT channel_no::text, ' ') FROM sensors_reading WHERE channel_no IN (515150, 515151)")" = 515150 ] \
+    || { echo "FAIL: not the rows of that moment"; exit 1; }
+  [ "$(there "SELECT to_regclass('stack_upgrade') IS NULL")" = t ] || { echo "FAIL: the release's table is still there"; exit 1; }
+  docker inspect -f '{{.Config.Image}}' farm-ci-web-1 | grep -x balik-web:ci
+  grep "^WEB_IMAGE=balik-web:ci$" "$env"
+  kept=$(sudo sed -n 's/^kept=//p' "$record/record")
+  docker run --rm -v "$kept:/kept:ro" --entrypoint cat balik-db:ci /kept/PG_VERSION
+  on_the_farm sh scripts/heartbeat.sh --say | grep "^ok    upgrade: none half done (the upgrade from now to next was taken back"
 }
 
 # docs/ops/upgrade.md's move of the shared development database, on a copy of it made the way it was made: the old
@@ -961,7 +1164,7 @@ ts_manage() {  # ts_manage HOST: manage.py of the project's image against the da
 }
 ts_wait() {  # ts_wait NAME [first]: the server answers (a first start makes the database on a server of its own first)
   if [ "${2:-}" = first ]; then
-    for _ in $(seq 1 120); do docker logs "$1" 2>&1 | grep -q 'init process complete' && break; sleep 2; done
+    for _ in $(seq 1 120); do docker logs "$1" 2>&1 | grep 'init process complete' > /dev/null && break; sleep 2; done
   fi
   for _ in $(seq 1 60); do docker exec "$1" pg_isready -q -U balik && return 0; sleep 2; done
   echo "FAIL: $1 did not start"; docker logs --tail 30 "$1"; exit 1
@@ -1191,6 +1394,8 @@ down() {
   docker volume rm farm-pitr-data > /dev/null 2>&1 || true
   "${RC[@]}" down -v --remove-orphans || true
   "${DC[@]}" --profile ops --profile cloudflare down -v --remove-orphans || true
+  docker volume ls -q | grep '^farm-ci_pgdata-replaced-' | xargs -r docker volume rm > /dev/null || true
+  docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^balik-(web|db|backup|ingest):(broken|next)$' | xargs -r docker image rm > /dev/null || true
 }
 
 for step in "$@"; do

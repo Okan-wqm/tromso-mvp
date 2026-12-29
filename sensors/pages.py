@@ -7,7 +7,7 @@ alarm_events.html), so core.pagesays holds each new page to its old one. A stale
 state is the classic page's (read.latest's `fresh`), its chip the stale one."""
 from django.template.defaultfilters import truncatechars
 from django.urls import reverse
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _, ngettext, pgettext
 
 from core import listprops as L
 from core.dates import company_zone
@@ -16,6 +16,7 @@ from farm.templatetags.water import age, short_age
 
 from .lists import DASH, moment
 from .templatetags.sensors import measured
+from .words import letter_said
 
 
 def page_props(request, **said):
@@ -115,7 +116,7 @@ def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_quer
                         chips=[L.chip('neutral', _('Resolved'))] if row['letter'].resolved_at else ()),
         'reason': L.cell(row['letter'].get_reason_display()),
         'times': L.cell(row['letter'].count),
-        'last': L.cell(moment(row['letter'].last_at)),
+        'last': L.cell(moment(row['letter'].last_at), sub=letter_said(row['letter'])),
         'payload': payload(row),
     }, actions(row)) for row in rows]
     filters = [L.choice('reason', _('Reason'), reason, [('', _('Every reason')), *reasons]),
@@ -154,8 +155,9 @@ def alarm_events_props(request, events, *, page, connected, acknowledgeable):
                        labelled=True)]
 
     columns = [L.column('rule', _('Rule')), L.column('channel', _('Channel')), L.column('place', _('Place')),
-               L.column('severity', _('Severity')), L.column('opened', _('Opened')), L.column('closed', _('Closed')),
-               L.column('peak', _('Furthest value'), numeric=True), L.column('acknowledged', _('Acknowledged'))]
+               L.column('severity', _('Severity')), L.column('opened', _('Opened')),
+               L.column('closed', pgettext('alarm', 'Closed')), L.column('peak', _('Furthest value'), numeric=True),
+               L.column('acknowledged', _('Acknowledged'))]
     table = [L.row(event.pk, {
         'rule': L.cell(str(event.rule), strong=True),
         'channel': L.cell(f'#{event.channel_no}'),
@@ -182,9 +184,9 @@ STATE_ORDER = ('ingest', 'online', 'stale', 'alarms', 'dead', 'qos0', 'refused',
 
 def _state_tile(each, now):
     """One state tile in the design's words: its figure, a sub-line from the same read (the ingest's last heartbeat, how
-    many devices are offline) and its status: critical for an ingest that is down or never heard, or an open alarm;
-    warning for an offline device, a channel without a fresh value, a dead letter, a message lost. Never OK by default:
-    a tile without a status is plain grey, as the classic page's."""
+    many devices are offline) and its status: critical for an ingest that is down, never heard or not
+    connected to its broker, or an open alarm; warning for an offline device, a channel without a fresh value, a dead
+    letter, a message lost. Never OK by default: a tile without a status is plain grey, as the classic page's."""
     key, count = each['key'], each['count']
     sub = status = None
     if key == 'ingest':

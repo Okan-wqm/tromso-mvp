@@ -1,0 +1,11 @@
+{% extends "crud/detail.html" %}
+{% load i18n readpage %}
+{% comment %} The read page of a tab without a template of its own (core.crud.DetailView, core/readable.py): the record's
+   parts from the tab's own form, then the latest changes to it.{% endcomment %}
+{% block details %}
+{% include "crud/_read_parts.html" %}
+{% trans "History" as part %}{% plate part span=12 %}
+  <p class="panel-help">{% blocktrans trimmed %}The latest changes to this {{ name }}.{% endblocktrans %}{% if history_url %} <a href="{{ history_url }}">{% trans "See all in the activity log" %}</a>{% endif %}</p>
+  {% include "core/_audit_entries.html" with entries=history empty_text=_("No changes recorded yet.") %}
+{% endplate %}
+{% endblock %}

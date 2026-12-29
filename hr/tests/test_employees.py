@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from core.softdelete import plan_delete
 
-from ..models import Employee, Posting
+from ..models import Employee, Posting, WorkingTimeGroup
 from .helpers import fields_of, user
 from .helpers_people import PeopleTestCase, TOP, employee, place
 from core.testing import delete_confirmed
@@ -27,12 +27,16 @@ class EmployeeRoundTripTests(PeopleTestCase):
         # Create (the HR administrator, who holds Everyone)
         self.client.force_login(self.hr)
         from ..units import token
-        self.client.post(reverse('hr:employee_create'), data(token(self.finance)))
+        shift, office = (WorkingTimeGroup.objects.create(name=name, code=code, week_minutes=2280, averaging_weeks=1,
+                                                         max_day_minutes=540, max_week_minutes=2880)
+                         for name, code in (('Shift crew', 'SC'), ('Office crew', 'OC')))
+        self.client.post(reverse('hr:employee_create'), data(token(self.finance), working_time_group=str(office.pk)))
         person = Employee.objects.get(employee_number='E-100')
         stored = {name: getattr(person, name) for name in fields_of(Employee)}
         self.assertEqual(stored, {
             'employee_number': 'E-100', 'user': None, 'first_name': 'Nora', 'last_name': 'Berg',
-            'employment_type': 'staff', 'joined_on': date(2026, 2, 1), 'left_on': None})
+            'employment_type': 'staff', 'joined_on': date(2026, 2, 1), 'left_on': None,
+            'working_time_group': office})
         self.assertEqual(person.created_by, self.hr)
         placement = Posting.objects.get(employee=person)
         self.assertEqual((placement.office_department, placement.production_department, placement.title,
@@ -45,15 +49,15 @@ class EmployeeRoundTripTests(PeopleTestCase):
         self.assertEqual((row.department_name, row.current_title), ('Finance', 'Analyst'))
         self.assertContains(self.client.get(reverse('hr:employee_detail', args=[person.pk])), 'Analyst')
         form = self.client.get(reverse('hr:employee_edit', args=[person.pk])).context['form']
-        self.assertEqual((form['title'].value(), form['department'].value(), form['last_name'].value()),
-                         ('Analyst', token(self.finance), 'Berg'))
+        self.assertEqual((form['title'].value(), form['department'].value(), form['last_name'].value(),
+                          form['working_time_group'].value()), ('Analyst', token(self.finance), 'Berg', office.pk))
         # Edit: the person's own columns, and a new placement from a day (the old one ends the day before)
         self.client.post(reverse('hr:employee_edit', args=[person.pk]), data(
             token(self.dept_a), employee_number='E-101', last_name='Berg-Hansen', employment_type='researcher',
-            title='Researcher', from_day='2026-06-01', version='1'))
+            title='Researcher', from_day='2026-06-01', working_time_group=str(shift.pk), version='1'))
         person.refresh_from_db()
-        self.assertEqual((person.employee_number, person.last_name, person.employment_type, person.version),
-                         ('E-101', 'Berg-Hansen', 'researcher', 2))
+        self.assertEqual((person.employee_number, person.last_name, person.employment_type, person.working_time_group,
+                          person.version), ('E-101', 'Berg-Hansen', 'researcher', shift, 2))
         old, new = Posting.objects.filter(employee=person).order_by('valid_from')
         self.assertEqual((old.valid_until, old.office_department), (date(2026, 5, 31), self.finance))
         self.assertEqual((new.valid_from, new.valid_until, new.production_department, new.title),
@@ -173,7 +177,8 @@ class OwnStaleEditTests(PeopleTestCase):
         twin = ProductionDepartment.objects.create(site=self.site, name=self.finance.name, code=self.finance.code)
         self.page = drawn(self.client.get(self.url).context['form'])
         version = Employee.objects.get(pk=self.person.pk).version
-        self.saved(department=token(twin))           # from the placement's own first day: corrected in place
+        first = Posting.objects.get(employee=self.person).valid_from.isoformat()
+        self.saved(department=token(twin), from_day=first)     # from the placement's own first day: corrected in place
         self.assertEqual(Posting.objects.get(employee=self.person).production_department, twin)
         self.assertEqual(Employee.objects.get(pk=self.person.pk).version, version + 1)
 

@@ -14,8 +14,9 @@ needs the same way:
 - rows saved as a list: a tab's `row_lists` (a site's contacts) get their URL, their formset on the
   edit page and a logged save (RowList);
 - files: a form with a file field gets the uploaded files (a library document's PDF);
-- a read page: a tab with a `detail_template` gets a page that shows one record to everyone who may
-  read the tab (the edit form needs the change permission), e.g. a document with its citation;
+- a read page: every tab has a page that shows one record to everyone who may read the tab (the edit form needs the
+  change permission), made from the tab's form (core/readable.py), or the tab's own (`detail_template`), e.g. a document
+  with its citation; the list's title opens it for who may not edit the record;
 - a form sent twice creates once: every new-record form carries a key (TabbedForm), stored with the record it
   created in one table for every kind of record (core.models.EntryKey), and the same form sent again opens the
   record the first one created;
@@ -44,17 +45,17 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
 from django.utils.crypto import salted_hmac
-from django.utils.text import capfirst
-from django.utils.translation import gettext as _
+from django.utils.text import capfirst, format_lazy
+from django.utils.translation import gettext as _, gettext_lazy
 
-from . import audit, formpanels, formpayload, formprops, listprops, navigation, softdelete
+from . import audit, formpanels, formpayload, formprops, listprops, navigation, readable, softdelete
 from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, own_save_crossed,
                         unchanged)
 from .find import matching
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
 from .people import SAME_NAME
 from .softdelete import plan_delete
-from .ui import is_next
+from .ui import PARAM as LOOK, is_next
 from .widgets import NONE
 
 
@@ -174,6 +175,19 @@ class BoundedModelForm(forms.ModelForm):
         bounded_inputs(self)
 
 
+# What the form says of a column nothing works with (the data map's `information`, `information_columns`).
+INFORMATION = gettext_lazy('Information only: nothing is worked out from it.')
+# What a form says of a column a list shows or a check reads, and that no rule follows (`TabbedForm.words_only`).
+NO_RULE = gettext_lazy('Information only: nothing stops or warns by it.')
+
+
+def information_columns(model):
+    """The columns `<app>/screens.py` declares as information: read when a form is made, since the screens import the
+    views (core.datamap), once per table."""
+    from .datamap import information_columns as declared
+    return declared(model)
+
+
 class TabbedForm(BoundedModelForm):
     """A model form whose fields are split over inner tabs: `tabs = [(key, label, [fields])]`, where a
     tab can group some of its fields under a heading (Fieldset) and say a word about itself (`tab_help`).
@@ -195,12 +209,17 @@ class TabbedForm(BoundedModelForm):
     A new record's form gets a hidden key (ENTRY_KEY); `note_sent()` stores it with the record it created
     (core.models.EntryKey) and `sent_before()` finds the record a form with the same key already created (CreateView).
 
+    A box that looks like a rule and is only words says so: a column nothing works with (the data map's `information`), and
+    one its tab lists or checks and nothing stops or warns by, named here with its sentence (`words_only`). The read page
+    notes both (`is_words_only`).
+
     An edit form carries the record's version; a record that has none (Django's own accounts and roles) carries the
     `mark()` of what the form showed instead (SHOWN)."""
 
     tabs = []
     fixed_after_creation = ()
     refresh_on = ()
+    words_only = {}
     version = forms.IntegerField(widget=forms.HiddenInput, required=False)
 
     def __init__(self, *args, draft=None, **kwargs):
@@ -213,6 +232,8 @@ class TabbedForm(BoundedModelForm):
             for name in self.fixed_after_creation:
                 self.fields[name].disabled = True
                 self.fields[name].required = False
+        for name, field in self.fields.items():
+            field.help_text = self.informed(name, field.help_text)
         if not any(f.name == 'version' for f in self._meta.model._meta.fields):
             del self.fields['version']
         elif not self.instance._state.adding and not self.is_bound:
@@ -248,6 +269,18 @@ class TabbedForm(BoundedModelForm):
             return self.fields[name].clean(self[name].value())
         except ValidationError:
             return None
+
+    def informed(self, name, text):
+        """A field's help, with "Information only" after it when it is only words; also for a form that words its help itself
+        (a unit's measures)."""
+        if not self.is_words_only(name):
+            return text
+        said = self.words_only.get(name, INFORMATION)
+        return format_lazy('{} {}', text, said) if text else said
+
+    @classmethod
+    def is_words_only(cls, name):
+        return name in cls.words_only or name in information_columns(cls._meta.model)
 
     def clean(self):
         cleaned = super().clean()
@@ -424,6 +457,24 @@ class RowFormSet(forms.BaseInlineFormSet):
         ]
 
 
+class HistoryFormSet(RowFormSet):
+    """The rows of a RowHistory a person sees and sends: the newest ones and new ones. That no two begin at the same moment
+    is asked of every stored row, the older ones it does not hold too."""
+
+    moment = 'valid_from'
+
+    def clean(self):
+        super().clean()
+        kept = [form for form in self.forms if self.moment in form.cleaned_data and not form.cleaned_data.get('DELETE')]
+        taken = set(self.model.objects.filter(**{
+            self.fk.name: self.instance, f'{self.moment}__in': [form.cleaned_data[self.moment] for form in kept],
+        }).exclude(pk__in=[form.instance.pk for form in self.initial_forms if form.instance.pk])
+            .values_list(self.moment, flat=True))
+        for form in kept:
+            if form.cleaned_data[self.moment] in taken:
+                form.add_error(self.moment, self.get_unique_error_message([self.moment]))
+
+
 class RowList:
     """Rows a record owns that are edited as one list on a tab of the record's form and saved
     together, replacing the stored rows: a site's contacts, a feeder's calibrations. Saving needs the
@@ -436,6 +487,7 @@ class RowList:
     label = ''        # how the activity log names the list, e.g. _('Contacts')
     formset = None    # an inline formset over the row model (RowFormSet); the rows have `created_by`
     saved = ''        # the flash message: ngettext_lazy('%(count)d ... saved.', '...', 'count')
+    recent = None     # a history (RowHistory) shows and sends its newest rows only: how many
     question_field = None   # the box that answers what its save may ask first (`save`'s `seen`), when it may
     # Its panel on the record's page in the new look (core/formpanels.py), in the words its classic template says
     # (crud/_row_list.html's): the heading and tab, the help, the sentence of no rows, the two buttons, the sentence said
@@ -479,8 +531,20 @@ class RowList:
         return cls.formset.model.objects.filter(**{cls.formset.fk.name: obj})
 
     @classmethod
-    def summary(cls, obj):
-        return '; '.join(cls.describe(row) for row in cls.rows(obj)) or None
+    def editor(cls, obj, data=None):
+        """The formset of the rows a person edits, bound to what was sent (`data`)."""
+        return cls.formset(data, instance=obj, prefix=cls.key)
+
+    @classmethod
+    def read(cls, obj, number=None):
+        """The rows as the record's read page shows them (core/readable.py): (their formset, its page). `number`: the page
+        asked for; None is the only page of a list that is not a history."""
+        return cls.editor(obj), None
+
+    @classmethod
+    def summary(cls, obj, rows):
+        """These `rows` of `obj` as the activity log keeps them."""
+        return '; '.join(audit.names(row, cls.describe(row)) for row in rows) or None
 
     @classmethod
     def values(cls, user, row, fields):
@@ -496,21 +560,73 @@ class RowList:
         return AuditLog.Severity.NORMAL
 
     @classmethod
+    def write(cls, user, obj, formset, entity_type, **asked):
+        """Saves a valid `formset` on `obj` (locked by the caller)."""
+        cls.save(user, obj, formset.kept_rows(), entity_type, **asked)
+
+    @classmethod
     def save(cls, user, obj, rows, entity_type, seen=None):
         """Replaces the stored rows with `rows` (cleaned data) and logs the change on `obj`."""
+        cls.replace(user, obj, cls.rows(obj), rows, entity_type)
+
+    @classmethod
+    def replace(cls, user, obj, stored, rows, entity_type):
+        """Replaces the `stored` rows with `rows` (cleaned data) and logs on `obj` what was and what came for it."""
         model, link = cls.formset.model, cls.formset.fk.name
         # The row's own fields; an inline formset adds the link to its parent to the form's fields.
         fields = [name for name in cls.formset.form._meta.fields if name != link]
         with transaction.atomic(), audit.source_language():
-            before = cls.summary(obj)
-            cls.rows(obj).delete()
-            model.objects.bulk_create([
+            before = cls.summary(obj, stored)
+            stored.delete()
+            made = model.objects.bulk_create([
                 model(**{link: obj, 'created_by': user}, **cls.values(user, row, fields)) for row in rows
             ])
-            after = cls.summary(obj)
+            after = cls.summary(obj, cls.rows(obj).filter(pk__in=[row.pk for row in made]))
             if before != after:
                 audit.record(user, AuditLog.Action.UPDATE, obj, {str(cls.label): [before, after]},
                              entity_type=entity_type, severity=cls.severity(obj))
+
+
+class RowHistory(RowList):
+    """A RowList that grows for as long as the record is used (a channel's calibrations, one a week for years) and whose old
+    rows are evidence. A person sees and sends the newest `recent` rows and the last ENTERED ones, to correct, and new ones:
+    a row entered with a wrong, old day can be put right by the next look at the list. Every other row stays as it is, is
+    never sent, and is read page by page on the record's read page. So the list has no number of rows at which the next one
+    cannot be saved: the formset's `max_num` bounds one save. The formset is a HistoryFormSet, whose `moment` is the column
+    the rows are ordered by; the rows have `created_at`."""
+
+    recent = 10
+    ENTERED = 3
+    PAGE = 50
+
+    @classmethod
+    def newest(cls, obj):
+        return cls.rows(obj).order_by(f'-{cls.formset.moment}')
+
+    @classmethod
+    def editor(cls, obj, data=None):
+        rows = cls.rows(obj)
+        total, shown = rows.count(), {*cls.newest(obj).values_list('pk', flat=True)[:cls.recent],
+                                      *rows.order_by('-created_at', '-pk').values_list('pk', flat=True)[:cls.ENTERED]}
+        formset = cls.formset(data, instance=obj, prefix=cls.key,
+                              queryset=rows.filter(pk__in=shown).order_by(cls.formset.moment))
+        # said with the rows by both looks (templates/crud/_row_list.html, core/formpanels.py)
+        formset.older = {'text': _('The newest %(shown)d are here; the older ones are kept.') % {'shown': len(shown)},
+                         'label': _('Read all %(count)d') % {'count': total}} if total > len(shown) else None
+        return formset
+
+    @classmethod
+    def read(cls, obj, number=None):
+        page = Paginator(cls.newest(obj).values_list('pk', flat=True), cls.PAGE).get_page(number)
+        return cls.formset(instance=obj, prefix=cls.key, queryset=cls.newest(obj).filter(pk__in=list(page))), page
+
+    @classmethod
+    def write(cls, user, obj, formset, entity_type, **asked):
+        """Writes the rows that were added, changed or marked for removal, and logs those alone, before and after. A changed
+        row is made anew by whoever changed it; a row sent back as it was keeps who made it and when."""
+        written = [form for form in formset.forms if form.has_changed() and not form.cleaned_data.get('DELETE')]
+        gone = [form.instance.pk for form in (*written, *formset.deleted_forms) if form.instance.pk]
+        cls.replace(user, obj, cls.rows(obj).filter(pk__in=gone), [form.cleaned_data for form in written], entity_type)
 
 
 class Resource:
@@ -557,7 +673,12 @@ class Resource:
     create_view = None    # the add page's view; None is CreateView (a dialog that writes several rows has its own)
     row_lists = ()        # RowList classes edited on the record's tabs (a site's contacts)
     page_size = None      # rows per page of the list; None lists every record on one page (nested lists)
-    detail_template = ''  # a read page for one record (extends crud/detail.html); '' for none
+    # The read page of one record, for whoever may read the tab (`…/<id>/view/`, DetailView): every tab has one, made from
+    # its form (core/readable.py); a tab with a page of its own names its template (it extends crud/detail.html).
+    detail_template = 'crud/record.html'
+    read_private = ()     # the private_fields that page shows all the same: what who may read the record may read (the
+                          # phone of a site's contact); a person's own words are never named here
+    read_first = ''       # the inner tab that page starts with (a site's contacts); '' keeps the form's order
     private_fields = ()   # form fields holding a person's own text (a leave reason): the activity log says
                           # "Private text" for a filled one and never stores the words
     mounts = ()           # Mount: the other places the tab is served, its rows there narrowed by `scoped`
@@ -653,7 +774,7 @@ class Resource:
     @classmethod
     def edit_extras(cls, request, obj):
         """Extra context for the edit page: the formsets of its row lists, and whatever a tab adds."""
-        return {rows.key: rows.formset(instance=obj, prefix=rows.key) for rows in cls.row_lists if rows.applies_to(obj)}
+        return {rows.key: rows.editor(obj) for rows in cls.row_lists if rows.applies_to(obj)}
 
     # The context of the edit page (edit_extras) that `next_panels` draws, besides the formsets of its row lists.
     next_extras = frozenset()
@@ -770,6 +891,15 @@ class Resource:
         return objects, {}
 
     @classmethod
+    def filtered_out(cls, request, everything):
+        """Whether a list without a row is empty by what its address chose (a filter, a tab) and not because there is nothing
+        of its kind yet (FAC-9: a filter nothing matched said "No units yet"). `everything`: the list before the search and
+        the filters, as the person may reach it."""
+        if not any(value for key, value in request.GET.items() if key not in ('q', 'page', LOOK)):
+            return False
+        return everything.exists() if isinstance(everything, models.QuerySet) else bool(everything)
+
+    @classmethod
     def list_filters(cls, view, context):
         """The list's filters in the new look (core.listprops.choice), from the values `filter_list` put in `context`."""
         return []
@@ -778,6 +908,18 @@ class Resource:
     def detail_extras(cls, request, obj):
         """Extra context for the read page (detail_template)."""
         return {}
+
+    @classmethod
+    def read_words(cls, obj):
+        """{field: words or a list of words} for a field whose value the read page cannot say by its box (a card template's
+        layout)."""
+        return {}
+
+    @classmethod
+    def read_parts(cls, request, obj):
+        """What the record keeps besides its form and its row lists, as parts of the read page (core.readable.part): a
+        feeding protocol's table."""
+        return []
 
     # --- URLs ---------------------------------------------------------------------------------
     @classmethod
@@ -801,8 +943,7 @@ class Resource:
         }
         rows = [path(f'{p}/<{pk}>/{row_list.key}/', view(RowListView, rows=row_list),
                      name=f'{n}_{row_list.key}') for row_list in cls.row_lists] if cls.allows('change') else []
-        detail = [path(f'{p}/<{pk}>/view/', view(DetailView), name=f'{n}_detail')
-                  ] if cls.detail_template else []
+        detail = [path(f'{p}/<{pk}>/view/', view(DetailView), name=f'{n}_detail')]
         return [route for action, route in routes.items() if action == 'list' or cls.allows(action)] + rows + detail
 
 
@@ -858,6 +999,14 @@ class ResourceView:
             raise PermissionDenied
         return obj
 
+    def history(self, obj):
+        """The record's latest entries of the activity log, by the record itself and never by its name of today, which a
+        rename changes (COR-6), and the address of all of them for who may open the log."""
+        entity = self.resource.entity_type()
+        url = f"{reverse('core:activity_log')}?{urlencode({'record': f'{entity}:{obj.pk}'})}" \
+            if self.request.user.has_perm('core.view_auditlog') else ''
+        return {'history': audit.about(entity, obj.pk)[:20], 'history_url': url}
+
     def locked_object(self, pk):
         """The record, locked for the caller's transaction (not the rows it is joined to); 404 when it was deleted or
         left the person's reach since the page was opened (F-009: not a server error)."""
@@ -893,14 +1042,16 @@ class ListView(ResourceView):
             # A tab whose list is not a queryset (a union of two kinds, a week) narrows it to the rows the person may
             # reach in its own read; it cannot be narrowed afterwards.
             objects = self.resource.scoped(request, objects)
+        everything = objects
         if query:
             objects = self.resource.search(objects, query)
         objects, filters = self.resource.filter_list(request, objects)
-        if isinstance(objects, models.QuerySet) and not objects.ordered:
-            # A filter that counts with a GROUP BY drops the model's ordering (Django leaves Meta.ordering
-            # out of such queries); the list is read and paged in it all the same, the key last. (A tab that
-            # returns a list, e.g. in tree order, has put it in its order itself.)
-            objects = objects.order_by(*self.resource.model._meta.ordering, 'pk')
+        if isinstance(objects, models.QuerySet):
+            # Always in its own order or the model's, the key last: rows that tie would else be put in any order, another
+            # one on each page (a row twice, another never), and a filter that counts with a GROUP BY drops the model's
+            # ordering (Django leaves Meta.ordering out of such queries). A tab that returns a list, e.g. in tree order,
+            # has put it in its order itself.
+            objects = objects.order_by(*(objects.query.order_by or self.resource.model._meta.ordering), 'pk')
         page = None
         if self.resource.page_size:
             # Paged on the server, after the search and the filters; the page links keep both.
@@ -910,6 +1061,7 @@ class ListView(ResourceView):
         kept.pop('page', None)
         # What a new search keeps, as pairs: a template's `request.GET.items` is the parameter named items, if one is given.
         context = self.context(objects=objects, query=query, page=page, pager_query=kept.urlencode(),
+                               filtered_out=not objects and self.resource.filtered_out(request, everything),
                                kept=[(key, value) for key, values in kept.lists() if key != 'q' for value in values], **filters)
         if self.resource.list_rows is not None and is_next(request):
             # The new look's list page (core/listprops.py): the same rows, read by the same view, drawn by the island.
@@ -929,13 +1081,10 @@ class FormView(ResourceView):
         (a refused row list, a protocol's table, an experiment's team: `UpdateView.as_page`), and the record's Save
         then went to that address and failed (flow fault B-04)."""
         r = self.resource
-        history, history_url = [], ''
+        history, read_url = {'history': [], 'history_url': ''}, ''
         if obj is not None:
-            # All of the record's entries, by the record itself and never by its name of today, which a rename changes
-            # (COR-6); offered to who may open the log.
-            if self.request.user.has_perm('core.view_auditlog'):
-                history_url = f"{reverse('core:activity_log')}?{urlencode({'record': f'{r.entity_type()}:{obj.pk}'})}"
-            history = AuditLog.objects.filter(entity_type=r.entity_type(), entity_id=str(obj.pk))[:20]
+            history = self.history(obj)
+            read_url = self.url('detail', obj.pk) if obj.pk is not None else ''
             extra = {**r.edit_extras(self.request, obj), **extra}
         # A tab without the route (it cannot be edited, or created) never shows this form from another address.
         if obj is not None and obj.pk is not None and r.allows('change'):
@@ -947,18 +1096,17 @@ class FormView(ResourceView):
             # The new look's record form (core/formprops.py): the same form, view and address, drawn by the island, with
             # the panels the tab's own template adds (core/formpanels.py) and the question a refused save asks.
             return render_page(self.request, 'crud/form_next.html', self.context(
-                form=form, object=obj, props=formprops.record_form_props(
+                form=form, object=obj, read_url=read_url, props=formprops.record_form_props(
                     self.request, form, action=action, name=r.name, obj=obj, list_url=self.url('list'),
                     delete_url=self.url('delete', obj.pk) if obj is not None and obj.pk is not None and r.allows('delete')
                     and self.request.user.has_perm(r.perm('delete')) and r.allowed(self.request, obj, 'delete') else '',
-                    history=history, history_url=history_url, open_tab=extra.get('open_tab', ''), panels=panels,
+                    **history, open_tab=extra.get('open_tab', ''), panels=panels,
                     question=formpanels.question(extra.get('withdrawal_change')) if extra.get('question_template') else None)))
         # The words of the tab's row lists (RowList.words): one source for both looks, read by crud/_row_list.html and
         # farm/_contacts.html as `row_words.<key>`.
         row_words = {rows.key: formpanels.template_words(formpanels.list_words(rows, obj)) for rows in r.row_lists}
         return render_page(self.request, r.form_template, self.context(
-            form=form, object=obj, history=history, history_url=history_url, form_action=action, row_words=row_words,
-            **extra))
+            form=form, object=obj, **history, read_url=read_url, form_action=action, row_words=row_words, **extra))
 
     def draft_page(self, form, obj=None):
         """The form rendered again from a draft (TabbedForm.refresh_on), open on the tab of the field
@@ -973,15 +1121,13 @@ class CreateView(FormView):
         return self.page(self.resource.form(request))
 
     def created(self, obj):
-        """Where the person goes once the record exists: its edit page when they may edit it; else its own page when the
-        tab has one; else the list. A person whose role creates and does not edit (a worker filing a leave request) was
+        """Where the person goes once the record exists: its edit page when they may edit it; else its read
+        page. A person whose role creates and does not edit (a worker filing a leave request) was
         sent to the edit page and met a refusal (flow fault M-18)."""
         r, request = self.resource, self.request
         if r.allows('change') and request.user.has_perm(r.perm('change')) and r.allowed(request, obj, 'change'):
             return done(request, self.url('edit', obj.pk), stay=True)
-        if r.detail_template:
-            return done(request, self.url('detail', obj.pk))
-        return done(request, self.url('list'))
+        return done(request, self.url('detail', obj.pk))
 
     def refused(self, form):
         """The form again after a refusal at the save (the database, the service, a rule under a lock): 422, as an
@@ -1083,8 +1229,7 @@ def own_changes_since(request, current, seen):
         return False
     if since < 1 or getattr(current, 'updated_by_id', None) != request.user.pk:
         return False
-    entries = (AuditLog.objects.filter(entity_type__in=audit.entity_types(type(current)), entity_id=str(current.pk),
-                                       action__in=VERSION_STEPS)
+    entries = (audit.about(audit.entity_types(type(current)), current.pk).filter(action__in=VERSION_STEPS)
                .order_by('-created_at').values_list('user_id', flat=True)[:since])
     return all(user == request.user.pk for user in entries)
 
@@ -1230,15 +1375,20 @@ class UpdateView(FormView):
 
 
 class DetailView(ResourceView):
-    """One record as a person who may read the tab sees it (Resource.detail_template), with links to edit
-    and delete it for those who may."""
+    """One record as a person who may read the tab sees it: what its form holds and its history (core/readable.py), or the
+    tab's own page (Resource.detail_template); with links to edit and delete it for those who may do so to this record."""
 
     def get(self, request, pk):
         r = self.resource
         obj = self.get_object(pk)
         urls = {f'{action}_url': self.url(action, obj.pk) for action in ('edit', 'delete')
                 if r.allows({'edit': 'change'}.get(action, action))}
-        return render_page(request, r.detail_template, self.context(object=obj, **urls, **r.detail_extras(request, obj)))
+        context = {**self.context(), **urls}
+        for action in ('change', 'delete'):
+            context[f'can_{action}'] = context[f'can_{action}'] and r.allowed(request, obj, action)
+        if r.detail_template == Resource.detail_template:
+            context.update(parts=readable.parts(r, request, obj), **self.history(obj))
+        return render_page(request, r.detail_template, {**context, 'object': obj, **r.detail_extras(request, obj)})
 
 
 class DeleteView(ResourceView):
@@ -1345,7 +1495,11 @@ class RowListView(ResourceView):
             raise Http404
         if not rows.allowed(request, obj):
             raise PermissionDenied
-        formset = rows.formset(request.POST, instance=obj, prefix=rows.key)
+        if rows.recent and not unchanged(request.POST.get('version'), obj):
+            # a history's newest rows are others by now: said so, not that a row sent is none of them
+            messages.error(request, changed_meanwhile(r.name))
+            return done(request, self.url('edit', pk), stay=True)
+        formset = rows.editor(obj, request.POST)
         if not formset.is_valid():
             page = UpdateView.as_page(r, request)
             return page.page(r.form(request, instance=obj), obj, **{rows.key: formset, 'open_tab': rows.tab})
@@ -1363,7 +1517,7 @@ class RowListView(ResourceView):
             try:
                 with transaction.atomic():
                     asked = {'seen': request.POST.get(rows.question_field, '')} if rows.question_field else {}
-                    rows.save(request.user, current, kept, r.entity_type(), **asked)
+                    rows.write(request.user, current, formset, r.entity_type(), **asked)
             except ValidationError as error:
                 # A list whose save asks something first (a medicine's withdrawal rows and the withdrawal guard): the
                 # page again with the reason and what was found (`withdrawal_change`), nothing saved.

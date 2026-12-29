@@ -1,11 +1,16 @@
 """What the data map (core.datamap) cannot read from the code, for the core tables."""
-from .datamap import Screen, no, system
+from .datamap import Screen, elsewhere, machine, no, system
 from .forms import UserForm
 from .resources import UserResource
+from .server import server, server_now
 from .views import activity_log, set_language
+
+HEARTBEAT = ('written by the farm server\'s heartbeat alone (deploy/scripts/heartbeat.sh), as the database\'s backup role: the '
+             'app may not write the table')
 
 SCREENS = {
     'PlatformSettings': Screen(
+        unread={'singleton': machine('keeps the table to one row')},
         create=no('the migration makes the one row'),
         delete=no('there is always exactly one row (the database refuses a delete)'),
         note="The platform owner's rules, read by core.platform only.",
@@ -20,8 +25,9 @@ SCREENS = {
         columns={'*': system('written by core.audit when the change is saved')},
     ),
     'AccessEvent': Screen(
-        create=no('written by the code: a read of a sealed experiment by someone outside its team (core.sealing.'
-                  'log_access)'),
+        unread={'reason': elsewhere('the read log’s rows are listed in the admin and the database viewer')},
+        create=no('written by the code: a read of a sealed experiment by someone outside its team, of the names of the '
+                  'people on site (hr.views.on_site), an export (core.sealing.log_access)'),
         edit=no('append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin'),
         delete=no('append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin'),
         read=('experiments:experiment_detail',),
@@ -93,6 +99,11 @@ SCREENS = {
                 'shows the table with its values masked and without the versions of a row the viewer may not see'),
         columns={'*': system('written by the versions\' triggers (core.operations.version_triggers, each function a '
                              'DefinerTrigger)')},
+    ),
+    'ServerLine': Screen(
+        create=no(HEARTBEAT), edit=no(HEARTBEAT), delete=no(HEARTBEAT), read=(server, server_now),
+        note='Each run of the heartbeat replaces every row; an older one is the outside monitor\'s to keep.',
+        columns={'*': system('what the server\'s heartbeat found, and when')},
     ),
     'KeptTable': Screen(
         create=no('written by the migration that keeps a table, once its triggers are made: KeepVersions after '

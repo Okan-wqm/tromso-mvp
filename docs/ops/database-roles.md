@@ -10,7 +10,7 @@ farm's server after install and after every upgrade; on every run of the go-live
 | `balik_owner` | the `release` step | own the database, the schema and every table: migrate | create roles or databases; it is no superuser |
 | `balik_app` | `web`, `jobs`, `alarms` (the alarm worker) | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the tables (but `UPDATE`/`DELETE` on the append-only ones, below), use the sequences | `TRUNCATE`, `CREATE` (tables, indexes, schemas), `ALTER`, `DROP`, `REFERENCES`, `TRIGGER`, disable a trigger, grant |
 | `sensors_ingest` | `ingest` | what migrations `sensors/0001`, `0002`, `0006` grant: read its contract (`sensors_ingest_config`, `sensors_contract`, `sensors_quality_flag`), insert readings, read and write its runtime tables | read any other table, delete or update readings, any DDL |
-| `balik_backup` | `backup` | read every row (`pg_read_all_data`), stream the WAL (`REPLICATION`) | write anything, any DDL. It can read the roles' password verifiers (`pg_authid`): a physical backup copies the whole server, them included, so whoever holds this role or the backups holds them too; the repository is encrypted and append-only for the farm |
+| `balik_backup` | `backup`, the server's heartbeat | read every row (`pg_read_all_data`), stream the WAL (`REPLICATION`), replace the rows of `core_server_lines` (below) | write any other table, date those rows itself, any DDL. It can read the roles' password verifiers (`pg_authid`): a physical backup copies the whole server, them included, so whoever holds this role or the backups holds them too; the repository is encrypted and append-only for the farm |
 
 What follows from it:
 
@@ -29,10 +29,22 @@ What follows from it:
 - `manage.py sensors_ingest_role` is a development tool on a farm's server: the ingest's role signs in with the
   password `roles.sql` gave it.
 - **The append-only tables** (the activity log, who opened what, the alarms' history and shelving, the withdrawal
-  acknowledgements, the filed reports' snapshots) are refused `UPDATE` and `DELETE` by the app role's rights as well
+  acknowledgements, the filed reports' snapshots, and the facts of the stock, the store, the withdrawals and the tasks:
+  README, Written once) are refused `UPDATE` and `DELETE` by the app role's rights as well
   as by their triggers (grants.sql). One exception: `alarms` keeps `UPDATE`, because the alarm service locks an
-  alarm's row (`SELECT ... FOR UPDATE`, which needs it); its trigger still refuses every change. `check-roles.sh` tries
-  them.
+  alarm's row (`SELECT ... FOR UPDATE`, which needs it); its trigger still refuses every change. The rows
+  written once that a few columns are added to later (who voided a water sample, when and why) keep `UPDATE`, which
+  their trigger holds to those columns, and lose `DELETE`. `django_migrations` and `core_kept_tables` are the
+  migrations' to write, not the app's. `check-roles.sh` tries them.
+- **What the Server page shows** (`core_server_lines`: the state of each of the heartbeat's checks, README, Server page) is
+  written by the heartbeat alone, as `balik_backup`: `INSERT` on four columns and `DELETE` (the moment of a row is the
+  database's own), its one right to write. The app reads the table and may not write it. `check-roles.sh` tries both, and
+  that this is the only table the role writes and the role the only one that writes it.
+- **Nothing that goes on without a session**: a job of TimescaleDB's (`add_job`, `alter_job`, `delete_job`, `run_job`) and a large
+  object (`lo_create` and its like) are open to every role by default, and would stay after the program that made them was
+  put right. `deploy/db/sql/functions.sql` takes them from every role and gives the jobs to `balik_owner`, whose migrations
+  make them. roles.sql runs it at the first start, `upgrade.sh` at every upgrade (a farm made before it gets it then), and
+  `timescaledb-move.sh` after an update of TimescaleDB. `check-roles.sh` fails until then.
 - **The alarms' queues** (`alarm_open`, the open alarms; `alarm_unmirrored_events`, the sensor events still to mirror)
   are written only by their triggers, whose functions run as the owner (SECURITY DEFINER,
   `core.operations.DefinerTrigger`); the app role may read them, never write them (grants.sql). So that
@@ -71,6 +83,14 @@ What follows from it:
   runs needs more: a request is one short transaction, a scheduled job (deploy/web/jobs.sh) one at a time, the longest
   the probe days' closing after an outage; the alarm worker sets shorter bounds of its own. The migrations (the owner),
   the backups (balik_backup) and the ingest (sensors_ingest) are not bound by them. They are role settings, which only a
-  superuser may give: a farm made before them runs, once, in the database container,
-  `psql -U postgres -d "$POSTGRES_DB" -c "ALTER ROLE balik_app SET idle_in_transaction_session_timeout = '5min'" -c "ALTER ROLE balik_app SET transaction_timeout = '1h'"`
-  (grants.sql, run as the owner, cannot). `check-roles.sh` reads both.
+  superuser may give (grants.sql, run as the owner, cannot): `deploy/db/sql/limits.sql`, run at the first start and at every
+  upgrade (`scripts/upgrade.sh`, step 8), so a farm made before them has them after its next one.
+  `check-roles.sh` reads both. They are against a mistake in the program: PostgreSQL
+  lets every role change its own settings and its own password, and no right takes that away.
+
+## After a break-in
+
+Whoever ran statements as `balik_app` could have changed that role's own settings and password, and nothing else that lasts
+outside the tables. From `deploy/`: `sh scripts/rotate-db-password.sh balik_app` (a new password, set from outside), then
+`dc exec -T db psql -U postgres -d "$DB_NAME" -c "ALTER ROLE balik_app RESET ALL" -f /etc/balik/sql/limits.sql` (the limits
+above again), and `sh scripts/check-roles.sh`. The same with `sensors_ingest`, which has no limits to set again.

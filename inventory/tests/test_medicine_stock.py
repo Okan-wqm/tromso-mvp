@@ -382,7 +382,8 @@ class PageTests(MedicineFixtures):
         self.assertEqual(row.initial['product'], f'medicine:{self.medicine.pk}')
         kept = {'id': str(level.pk), 'product': f'medicine:{self.medicine.pk}', 'level': '1.5'}
         refused = self.client.post(url, rows_data('reorder', [kept], initial=1, record=self.cabinet), headers=MODAL)
-        self.assertContains(refused, 'A medicine has no reorder level', status_code=422)
+        self.assertContains(refused, 'A medicine has no reorder level')                # the list again, as any of its errors
+        self.assertEqual(ReorderLevel.objects.get().level, D('1.5'))
         gone = self.client.post(url, rows_data('reorder', [{**kept, 'DELETE': 'on'}], initial=1, record=self.cabinet),
                                 headers=MODAL)
         self.assertEqual((gone.status_code, ReorderLevel.objects.exists()), (204, False))

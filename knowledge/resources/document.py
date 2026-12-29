@@ -10,7 +10,9 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext, pgett
 from core import audit, listprops as L
 from core.crud import Resource, filter_by
 from farm.models import Species
+from farm.models.species import with_linked_species
 
+from .. import services
 from ..forms import DocumentForm
 from ..models import Document, KnowledgeEntry, TextStatus, Topic
 from ..search import matching_pages, plain, search_documents
@@ -46,7 +48,7 @@ class DocumentResource(Resource):
 
     @classmethod
     def queryset(cls):
-        return Document.objects.prefetch_related('species').annotate(entry_count=entry_counts())
+        return with_linked_species(Document.objects.all()).annotate(entry_count=entry_counts())
 
     @classmethod
     def search(cls, objects, query):
@@ -110,7 +112,7 @@ class DocumentResource(Resource):
                 'document': title(document),
                 'year': L.cell(document.year or '–'),
                 'topics': L.cell(', '.join(str(each) for each in document.topic_labels()) or '–'),
-                'species': L.cell(', '.join(species.common_name for species in document.species.all()) or '–'),
+                'species': L.cell(document.species_names() or '–'),
                 'file': file(document),
                 'entries': L.cell(document.entry_count),
             }, L.edit_delete(view, context, document, document.short_title())) for document in objects],
@@ -124,7 +126,7 @@ class DocumentResource(Resource):
             'query': query,
             'matches': matching_pages(document, query) if query and document.page_count else [],
             'can_read_entries': user.has_perm('knowledge.view_knowledgeentry'),
-            'entries': document.entries.select_related('reviewed_by').prefetch_related('species'),
+            'entries': document.entries.select_related('reviewed_by'),
             'add_entry_url': (f"{reverse('knowledge:knowledgeentry_create')}?document={document.pk}"
                               if user.has_perm('knowledge.add_knowledgeentry') else ''),
         }
@@ -143,8 +145,22 @@ class DocumentResource(Resource):
         return values
 
     @classmethod
+    def edited(cls, request, record, write, seen):
+        """The entries that cite it are locked before it is: an edit of its file or reference takes their reviews back."""
+        services.lock_cited(record)
+        return write()
+
+    @classmethod
     def after_save(cls, request, document, created):
-        """Says what reading a new file gave: a scan, or a file that could not be read, is worth knowing at once."""
+        """Takes back the reviews of the entries that cite it when it became another source, and says so; says what reading
+        a new file gave: a scan, or a file that could not be read, is worth knowing at once."""
+        changed = getattr(document, 'source_changes', [])
+        returned = services.source_changed(request.user, document, changed) if changed else 0
+        if returned:
+            messages.warning(request, ngettext(
+                '%(count)d reviewed entry that cites it is a draft again, until it is reviewed anew.',
+                '%(count)d reviewed entries that cite it are drafts again, until they are reviewed anew.',
+                returned) % {'count': returned})
         if not getattr(document, 'text_read', False):
             return
         say = messages.success if document.text_status == TextStatus.EXTRACTED else messages.warning

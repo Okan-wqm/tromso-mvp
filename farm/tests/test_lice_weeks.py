@@ -1,12 +1,13 @@
 """The sea-lice page's weekly table (Operations › Sea-lice counts): which weeks and units it shows and how it writes a
 figure beside its limit (HLT-5), and a site that is not at sea (10-G5): in no average, said, and never refused."""
 import uuid
+from datetime import date
 from decimal import Decimal
 
 from django.urls import reverse
 
 from core.island_props import props_of
-from ..health import services
+from ..health import read as health_read, services
 from ..models import LiceCount, Site
 from ..models.health import TreatmentReason
 from ..templatetags.health import lice as written
@@ -44,14 +45,22 @@ class LiceWeeksTests(LiceWeeksTestCase):
         newest = self.day(1).isocalendar()[:2]
         self.assertEqual((weeks[0].year, weeks[0].week), newest)
 
+    def test_the_latest_week_is_the_iso_week_over_a_new_year(self):
+        # Monday 29.12.2025 and Friday 02.01.2026 are both of week 1 of 2026; Sunday 28.12.2025 is of week 52 of 2025
+        for unit, on in ((self.t1, date(2025, 12, 28)), (self.t1, date(2025, 12, 29)), (self.t2, date(2026, 1, 2))):
+            LiceCount.objects.create(unit=unit, date=on, fish_counted=20, adult_females=2, mobile=0, attached=0,
+                                     created_by=self.user)
+        [week] = health_read.lice_weeks(LiceCount.objects.all(), last=1)
+        self.assertEqual((week.year, week.week, len(week.counts)), (2026, 1, 2))
+
     def test_the_units_are_those_with_fish_that_week_not_those_with_fish_today(self):
         gone = self.stock(unit=self.t2, count=100, days_ago=25)
         self.stock(unit=self.t3, count=100, days_ago=25)
         for unit in (self.t2, self.t3):
-            self.counted(unit, 15)
+            self.counted(unit, 22)
         self.mortality(gone, 100, days_ago=3, unit=self.t2)
         [week] = self.weeks()
-        self.assertEqual((len(week.counts), week.stocked), (2, 2))     # T-01 was stocked 10 days ago: not that week
+        self.assertEqual((len(week.counts), week.stocked), (2, 2))     # T-01 was stocked 10 days ago: not that week, whatever day today is
         self.assertContains(self.page(ui='classic'), '2 of 2 units with fish that week')
         cell = props_of(self.page(ui='next').content.decode(), 'list-page')['sections'][0]['rows'][0]['cells']['units']
         self.assertIn('2 of 2 units with fish that week', str(cell))
@@ -59,14 +68,15 @@ class LiceWeeksTests(LiceWeeksTestCase):
     def test_a_cage_not_counted_is_seen(self):
         self.stock(unit=self.t2, count=100, days_ago=25)
         self.stock(unit=self.t3, count=100, days_ago=25)
-        self.counted(self.t2, 15)
+        self.counted(self.t2, 22)
         [week] = self.weeks()
         self.assertEqual((len(week.counts), week.stocked), (1, 2))
 
     def test_cleaner_fish_alone_are_no_unit_to_count(self):
         self.stock(unit=self.t2, count=100, days_ago=25)
+        type(self.t3).objects.filter(pk=self.t3.pk).update(water_type='saltwater')         # lumpfish are stocked in the sea
         self.stock(unit=self.t3, count=100, days_ago=25, species=self.cleaner_species())
-        self.counted(self.t2, 15)
+        self.counted(self.t2, 22)
         [week] = self.weeks()
         self.assertEqual(week.stocked, 1)
 

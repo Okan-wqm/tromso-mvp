@@ -33,7 +33,9 @@ TOLD = ('Your clock-in of 27.02.2026 07:00 was never closed: it has been open mo
         'forgotten clock-out. Ask your lead, or whoever keeps attendance for you, to close it on the Attendance page '
         'with the time you really left; then you can clock in again.')
 GOOD = {'standard_week_minutes': '2400', 'min_rest_minutes': '660', 'max_consecutive_days': '6', 'rest_rule': 'warn',
-        'working_weekdays': ['0'], 'punch_window_minutes': '120', 'absent_after_minutes': '30', 'version': '1'}
+        'working_weekdays': ['0'], 'punch_window_minutes': '120', 'absent_after_minutes': '30', 'version': '1',
+        'max_day_minutes': '540', 'min_weekly_rest_minutes': '2100', 'holiday_eve_from': '18:00', 'break_after_minutes': '330',
+        'long_day_minutes': '480', 'long_break_minutes': '30'}
 
 
 def at(hour, minute=0, day=DAY):
@@ -373,6 +375,23 @@ class ClosingTests(ForgottenTestCase):
             self.assertEqual(self.close(actor).status_code, status, actor.username)
         self.open.refresh_from_db()
         self.assertEqual((self.open.clock_out, AuditLog.objects.count()), (None, before))
+
+    def test_the_form_says_when_the_reason_is_needed(self):
+        """A leader read "Note (optional)", saved the corrected time and was refused."""
+        self.client.force_login(self.lead)
+        before = ago(4)
+        entered = punch(self.in_a, at(4, day=before), at(5, day=before), via='entered', note='Forgot')
+        clocked = punch(self.in_a, at(6, day=before), at(7, day=before))
+        needed = 'Needed when you change a time: why it was corrected. The person reads it; it is not shown in the log.'
+        for url, required in ((reverse('hr:production_attendancerecord_create'), True),
+                              (reverse('hr:production_attendancerecord_edit', args=[entered.pk]), True),
+                              (reverse('hr:production_attendancerecord_edit', args=[clocked.pk]), False)):
+            for ui in ('classic', 'next'):
+                with self.subTest(url=url, ui=ui):
+                    page = self.client.get(url, {'ui': ui})
+                    note = page.context['form'].fields['note']
+                    self.assertEqual((note.required, note.help_text == needed), (required, not required))
+                    self.assertEqual(needed in page.content.decode(), not required)
 
     def test_a_correction_that_changes_a_time_the_person_clocked_needs_its_reason_too(self):
         """Not only a forgotten one: a time typed by hand is an entered time (the table's own rule), whoever clocked in."""

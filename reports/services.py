@@ -5,7 +5,7 @@ from django.db import IntegrityError, transaction
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
-from core import access, audit
+from core import access, audit, platform
 from farm.models import Batch, Tank
 from farm.stock import read as stock_read
 from farm.models.species import SALMONID_CODES
@@ -91,6 +91,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
         if logged:
             with audit.source_language():      # the log is English at rest, whoever records the filing
                 logged = compute.compute(current).problems
+                audit.names(current, ' '.join(logged))      # what is missing, of the event the report is about
         unconfirmed = OpenQuestion.objects.filter(code__in=result.questions, status__in=ASKED_AT_FILING)
         missing = [question for question in unconfirmed if question.code not in acknowledged]
         if missing:
@@ -103,7 +104,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
                       'filing.'))
         ReportSnapshot.objects.create(report=current, format_version=compute.FORMAT_VERSION, content=result.content,
                                       content_sha256=digest, sources_fingerprint=fingerprint,
-                                      scope_version=compute.scope_version(current.kind))
+                                      scope_version=compute.scope_version(current.kind), rules=platform.in_force())
         current.deadline_on, current.filed_late = compute.lateness(current, submitted_at)
         early = compute.before_its_end(current.kind, current.period, submitted_at)
         current.submitted_at, current.submitted_by = submitted_at, user
@@ -116,7 +117,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
                 str(_('Status')): [audit.message(_('Draft')), audit.message(_('Filed'))],
                 str(Report._meta.get_field('submitted_at').verbose_name): [None, submitted_at.isoformat()],
                 str(Report._meta.get_field('submitted_by').verbose_name): [None, user.get_username()],
-                str(Report._meta.get_field('channel').verbose_name): [None, audit.message(current.get_channel_display())],
+                str(Report._meta.get_field('channel').verbose_name): [None, audit.choice(current, 'channel')],
                 str(Report._meta.get_field('reference').verbose_name): [None, current.reference or None],
                 str(Report._meta.get_field('authority_id').verbose_name): [None, current.authority_id or None],
                 str(_('Content hash')): [None, digest],
@@ -175,7 +176,7 @@ def close_due(user, *, kind, place, period, reason):
         _save_once(closure, 'uq_due_closures_period', _('This report is closed already.'))
         with audit.source_language():
             audit.record_create(user, closure, {
-                str(_('Report')): audit.message(closure.get_kind_display()), str(_('Site')): closure.site and str(closure.site),
+                str(_('Report')): audit.choice(closure, 'kind'), str(_('Site')): closure.site and str(closure.site),
                 str(_('Slaughter facility')): closure.facility and str(closure.facility),
                 str(_('Period')): closure.period_start.isoformat(), str(_('Why it is closed')): closure.reason})
     return closure
@@ -227,7 +228,7 @@ def record_duty_done(user, *, duty, site, year, done_on, reference=''):
         _save_once(record, 'uq_duties_done_year', _('This duty is recorded as done for this site and year.'))
         with audit.source_language():
             audit.record_create(user, record, {
-                str(_('Duty')): audit.message(record.get_duty_display()), str(_('Site')): str(site),
+                str(_('Duty')): audit.choice(record, 'duty'), str(_('Site')): str(site),
                 str(_('Year')): str(year), str(_('Done on')): done_on.isoformat(),
                 str(_('Receipt or reference')): record.reference or None})
     return record
@@ -269,12 +270,15 @@ def differences(report):
     """What the records give now against what was filed: [(path, filed, now)] of the figures, of the identity (a
     unit's number, a species' code, the site's numbers renamed since) and of the sources read, whether the format
     changed, whether the figures moved with no record read changed (`rule_changed`: a rule or a setting did), and
-    `labels`, each path as the page names it (reports/labels.py). Read on the report's page; nothing is stored."""
+    `labels`, each path as the page names it (reports/labels.py). Worked out by the platform's settings as they were when
+    it was filed (`ReportSnapshot.rules`): the owner's changing one changes no record, and nothing is owed to the authority
+    for it. Read on the report's page; nothing is stored."""
     snapshot = report.snapshot
     if snapshot.format_version == LEGACY_FORMAT:
         return {'figures': [], 'identity': [], 'sources': [], 'rule_changed': False, 'format_changed': False,
                 'legacy': True}
-    now = compute.compute(report).content
+    with platform.as_they_were(snapshot.rules):
+        now = compute.compute(report).content
     before, after = compute.flatten(snapshot.content), compute.flatten(now)
     figures, identity, sources = [], [], []
     for path in sorted(set(before) | set(after)):
@@ -288,9 +292,9 @@ def differences(report):
         else:
             figures.append(item)
     # Figures that differ while every row the report read is as it was filed (its sources' fingerprint, by the scope it
-    # was filed under): a rule or a setting they are computed by changed since (a measured temperature's age, the
-    # default temperature for rations, a species' optimum), never a record (REVIEW-1 of core-fixes-5, L4). The page says
-    # so, so a correction is not filed to the authority for a setting.
+    # was filed under): a rule they are computed by changed since (a species' optimum, the authority's category of a cause;
+    # a platform setting for a report filed before `rules` were kept), never a record (REVIEW-1 of core-fixes-5, L4). The
+    # page says so, so a correction is not filed to the authority for a setting.
     rule_changed = bool(figures) and not sources and compute.fingerprint(
         compute.scope(report, version=snapshot.scope_version)) == snapshot.sources_fingerprint
     return {'figures': figures, 'identity': identity, 'sources': sources, 'rule_changed': rule_changed,

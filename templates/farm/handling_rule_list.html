@@ -29,7 +29,7 @@
     <tbody>
       {% for rule in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:handlingrule_edit' rule.pk %}" data-modal>{{ rule.get_kind_display }}</a>{% else %}<span class="row-title">{{ rule.get_kind_display }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:handlingrule_edit' rule.pk %}" data-modal>{{ rule.get_kind_display }}</a>{% else %}<a class="row-title" href="{% url 'farm:handlingrule_detail' rule.pk %}" data-modal>{{ rule.get_kind_display }}</a>{% endif %}</td>
         <td>{% if rule.species %}{{ rule.species.common_name }}{% else %}{% trans "Every species" %}{% endif %}</td>
         <td>{{ rule|rule_asks }}{% if rule.max_fasting_hours %}<span class="row-sub">{% blocktrans trimmed with hours=rule.max_fasting_hours %}at most {{ hours }} h{% endblocktrans %}</span>{% endif %}</td>
         <td>{{ rule.note|default:"—" }}</td>

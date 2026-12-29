@@ -891,7 +891,7 @@ def _reached(unit_ids=(), species=None):
     return earliest_days({None: batch_ids})[None]
 
 
-def held_reached(unit_ids=(), species=None):
+def held_reached(unit_ids=(), species=None, left=None):
     """Why a unit, a loop (the units in it) or a species is not deleted or restored now: the batches with fish a
     withdrawal holds today that deleting or restoring it would move. A lot is moved by `unit_ids` when
     - it is in one of them (the fish of a deleted unit show no withdrawal at all);
@@ -903,8 +903,11 @@ def held_reached(unit_ids=(), species=None):
     and by `species` when the lot's batch or its withdrawal's batch is of it (the species' withdrawal rows, its
     assumed temperature). A unit that was never treated, holds no held fish and whose water counts for no
     degree-days is NOT blocked by a hold elsewhere on a batch that was once in it (flow fault S-03, RULES case 9).
+    `left` ({unit id: [(first day, last day)]}): units that were in the loop on those days and are in it no more: its
+    water counts for the degree-days of those days still (farm/loops.py), and for nothing else.
     [] when nothing held is moved."""
-    batch_ids, today = _reached(unit_ids, species)
+    left = left or {}
+    batch_ids, today = _reached({*unit_ids, *left}, species)
     if not batch_ids:
         return []
     unit_ids, reader = set(unit_ids), Reader(batch_ids, today)
@@ -915,8 +918,10 @@ def held_reached(unit_ids=(), species=None):
     def water_counts(held):
         if held.accrual is None and held.least is None:
             return False
-        return any(reader.presence.during_between(unit_id, held.batch_id, held.last_treated + DAY, date.max)
-                   for unit_id in unit_ids)
+        after = held.last_treated + DAY
+        return (any(reader.presence.during_between(unit_id, held.batch_id, after, date.max) for unit_id in unit_ids)
+                or any(reader.presence.during_between(unit_id, held.batch_id, max(after, first), last)
+                       for unit_id, days in left.items() for first, last in days))
 
     moved = {hold.batch_id for hold in reader.lots() if reader.current(hold) and (
         hold.unit_id in unit_ids or unit_ids & hold.exposed_in or water_counts(hold.withdrawal)
@@ -929,16 +934,20 @@ def held_reached(unit_ids=(), species=None):
                      len(codes)) % {'batches': ', '.join(codes)}]
 
 
-def weighed(record, values, unit_ids):
-    """What writing `values` ({attname: value}) to the stored `record` would do to the withdrawals of every fish ever in
-    `unit_ids`, worked out as the guard works it (before, the write, after) in a savepoint rolled back: the messages
-    of the change, [] when it changes none (the withdrawal gate's rule for a unit's loop, written outside the guard)."""
+def weighed(record, write, unit_ids):
+    """What a write to the stored `record` would do to the withdrawals of every fish ever in `unit_ids`, worked out as the
+    guard works it (before, the write, after) in a savepoint rolled back: the messages of the change, [] when it changes
+    none (the withdrawal gate's rule for a unit's loop, written outside the guard). `write`: {attname: value}, written as
+    a queryset update, or a callable that writes it."""
     batch_ids, today = _reached(unit_ids)
     if not batch_ids:
         return []
     before = snapshot(batch_ids, today)
     with transaction.atomic(), gate.opened('weighing a write, rolled back'):
-        type(record)._base_manager.filter(pk=record.pk).update(**values)
+        if callable(write):
+            write()
+        else:
+            type(record)._base_manager.filter(pk=record.pk).update(**write)
         after = snapshot(batch_ids | before.scope, today, before.since)
         transaction.set_rollback(True)
     return change(before, after).messages()
@@ -1159,7 +1168,7 @@ class HarvestInside:
         person may not read is said without its day, unit, batch, fish or where they went, nor how another batch's
         withdrawal holds them (core-fixes-6a A1's rule for a message about another record, REVIEW-1 M3): the withdrawal's
         end and the question stand; a unit or a batch they may not see today is not named (`_shown`)."""
-        if _hidden_rows(StockMovement, [self.line.pk]):
+        if hidden_rows(StockMovement, [self.line.pk]):
             if self.delivery:
                 return _('A live delivery in confidential work that is not shared with you lies inside this withdrawal '
                          '(%(end)s): medicated fish sold alive may have been eaten.') % {
@@ -1923,7 +1932,7 @@ def _code(model, code):
     return _shown(model, [code]).get(code, code)
 
 
-def _hidden_rows(model, ids):
+def hidden_rows(model, ids):
     """The ids among `ids` of the rows of `model` hidden from whoever is looking (core.sealing.hidden_among), asked once
     a request per row: a message about another record asks it before it names the record's day, unit or fish (core-fixes-6
     A1's rule). Empty for the system and for a person from whom nothing is hidden, with no statement."""
@@ -2105,6 +2114,28 @@ def floors():
     """The live floors, oldest first, with their course, its medicine and their batch."""
     return list(WithdrawalFloor.objects.filter(lifted_at__isnull=True)
                 .select_related('treatment__medicine', 'batch').order_by('pk'))
+
+
+def floors_said(treatments):
+    """{treatment id: [sentence]} for the Treatments list: every floor its withdrawals ever had, the oldest first, the lifted
+    and the passed ones too (a floor is evidence of why an end did not move earlier; the cross check's XCK-7): the day, when
+    and why it was set, what moved the end (as stored), and who lifted it, when and why. Those the person may read
+    (sealed with the course and the batch), in one query."""
+    found = defaultdict(list)
+    for floor in WithdrawalFloor.objects.filter(treatment_id__in=[treatment.pk for treatment in treatments]).select_related(
+            'batch', 'lifted_by').order_by('pk'):
+        params = {'batch': floor.batch.code, 'why': floor.get_origin_display(), 'reason': floor.reason,
+                  'when': shown_date(floor.created_at.astimezone(company_zone()).date())}
+        text = (_('%(batch)s: no end until it is lifted, a floor set on %(when)s (%(why)s): %(reason)s') % params
+                if floor.not_before is None else
+                _('%(batch)s: not before %(date)s, a floor set on %(when)s (%(why)s): %(reason)s') % {
+                    **params, 'date': shown_date(floor.not_before)})
+        if floor.lifted_at is not None:
+            text += ' ' + _('Lifted on %(when)s by %(name)s: %(reason)s') % {
+                'when': shown_date(floor.lifted_at.astimezone(company_zone()).date()),
+                'name': floor.lifted_by.get_username(), 'reason': floor.lift_reason}
+        found[floor.treatment_id].append(text)
+    return found
 
 
 def unresolved(today=None):

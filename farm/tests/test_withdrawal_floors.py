@@ -2,6 +2,7 @@
 The landing step (`manage.py withdrawal_ends compare --floor`) stored a floor for a withdrawal in days, said "each of those
 withdrawals ends no earlier than it did", and the fish were free all the same: the floor was read for degree-days only.
 And the whole stock is folded once, not once a unit (HLT-11)."""
+from core.testing import rewriting
 import io
 import os
 import tempfile
@@ -77,7 +78,8 @@ class FloorTests(HealthTestCase):
         self.assertIsNone(held.until)
         for not_before in (held.gives_up + 9 * withdrawal.DAY, None):
             with self.subTest(not_before=not_before), gate.opened('test fixture: a floor'):
-                WithdrawalFloor.objects.all().delete()
+                with rewriting(WithdrawalFloor):
+                    WithdrawalFloor.objects.all().delete()
                 WithdrawalFloor.objects.create(treatment=course, batch=self.batch, not_before=not_before,
                                                origin='landing', reason='A new rule.')
                 [now] = self.held()

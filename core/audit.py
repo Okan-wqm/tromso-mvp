@@ -2,23 +2,29 @@
 change is never stored without its log row (or the other way round).
 
 The log is language-neutral at rest: labels, record types and enumerated values are stored as their
-English msgids whatever language the person who made the change was using, and shown translated
-(AuditLog.shown_changes). Build every snapshot inside `source_language()` (core.crud does); a person's
-own text (names, descriptions) is stored as written and never translated."""
+English msgids whatever language the person who made the change was using, an enumerated value with the
+context of its label, and shown translated (AuditLog.shown_changes). Build every snapshot inside
+`source_language()` (core.crud does); a person's own text (names, descriptions) is stored as written and
+never translated."""
+import contextvars
 import functools
 import hashlib
 import hmac
+import re
+from contextlib import contextmanager
 from datetime import timedelta
 
 from django.apps import apps
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
-from django.db import models
+from django.db import connection, models
 from django.db.models import Max
 from django.db.models.functions import Cast
+from django.db.models.signals import m2m_changed, pre_delete, pre_save
 from django.utils import translation
+from django.utils.functional import Promise
 from django.utils.text import capfirst
-from django.utils.translation import gettext_lazy as _, gettext_noop
+from django.utils.translation import gettext, gettext_lazy as _, gettext_noop, pgettext
 
 from . import sealing
 from .models import AuditLog
@@ -68,6 +74,18 @@ def sealed_out(entries):
     return entries.exclude(models.Q(HiddenEntries(entries.model)))
 
 
+def about(entity_type, pk=None):
+    """The log of one kind of record (`entity_type`: the name its entries have, or every name they may have,
+    `entity_types`), of the one record `pk` when it is given (or a reference to one, in a subquery), newest first, as
+    whoever is looking may read it: what `AuditLog.objects.filter(entity_type=…, entity_id=…)` gives, with the seals of
+    that kind of record alone. The whole condition holds a statement for every sealed model; the database took seconds to
+    plan it, on every page with a History, for each person from whom some work is hidden. A read of the log that knows
+    what kind of record it asks about reads it here."""
+    kinds = tuple(entity_type) if isinstance(entity_type, (list, tuple)) else (str(entity_type),)
+    entries = sealing.unsealed(AuditLog).filter(entity_type__in=kinds).exclude(models.Q(HiddenEntries(AuditLog, kinds)))
+    return entries if pk is None else entries.filter(entity_id=pk if hasattr(pk, 'resolve_expression') else str(pk))
+
+
 class HiddenEntries(models.Expression):
     """The rows of an ABOUT model (the activity log, the read log, the form keys) about a record hidden from whoever is
     looking, as a condition on the rows' own columns, built when the SQL is compiled: FALSE for the system and for a
@@ -77,9 +95,10 @@ class HiddenEntries(models.Expression):
 
     contains_aggregate = False
 
-    def __init__(self, model):
+    def __init__(self, model, only=None):
+        """`only`: the record types the rows it is asked about have (`about`); None for any."""
         super().__init__(output_field=models.BooleanField())
-        self.model = model
+        self.model, self.only = model, only
 
     def __repr__(self):
         return f'HiddenEntries({self.model._meta.label})'
@@ -93,7 +112,7 @@ class HiddenEntries(models.Expression):
         found = sealing.reach()
         if not any(found.hidden.values()):
             return 'FALSE', []
-        condition = _hidden_entries(self.model, found)
+        condition = _hidden_entries(self.model, found, self.only)
         if condition is None:
             return 'FALSE', []
         where = condition.resolve_expression(compiler.query, allow_joins=False)
@@ -101,11 +120,12 @@ class HiddenEntries(models.Expression):
         return (sql, params) if sql else ('FALSE', [])
 
 
-def _hidden_entries(model, found):
-    """The condition (a Q on `model`'s rows) of the rows about a record hidden from a person with the Reach `found`."""
+def _hidden_entries(model, found, only=None):
+    """The condition (a Q on `model`'s rows) of the rows about a record hidden from a person with the Reach `found`; the
+    part of it that can hold for a row of the record types `only`, when they are given."""
     condition = None
     for seal in sealing.registry():
-        if not seal.filters:
+        if not seal.filters or only is not None and not {*only} & {*entity_types(seal.model)}:
             continue
         # Every level of parents and children the seal follows (sealing.seal_depth): what an entry is about and the
         # records it hangs on, to the record sealed by its own cell (read when a person opens the log; the change token
@@ -126,9 +146,29 @@ def _hidden_entries(model, found):
         # And those stamped, when they were written, with a work hidden from the person (`stamp`): an entry's text was
         # written once for everyone and may name what its record reached then (a transfer from an open tank into a
         # sealed one names both, while the operation itself stays visible with its open line).
-        left_out = _left_out(found)
+        left_out = _left_out(found, only)
         if left_out is not None:
+            left_out = left_out | _of_the_gone(left_out, only)
             condition = left_out if condition is None else condition | left_out
+    return condition
+
+
+def _of_the_gone(left_out, only=None):
+    """The condition on the log's entries about a record that is no longer there, one of whose entries is `left_out` for
+    its stamp (12b-G12): a planned task is removed for good when its recurring task changes, and with it went the row that
+    hid the entry of its making, written before a trial was started over it and so without a stamp. Its last entry, the
+    removal, is stamped with the trial: the others are hidden with it. Asked of the models that say their rows go while
+    their log stays (`removed_for_good`): every other record with entries of its own is deleted softly, and still hides
+    them itself. One statement a model, through the log's index on type and record;
+    none for a read of other record types (`only`)."""
+    condition = models.Q(pk__in=[])
+    for model in dict.fromkeys(_sealed_types().values()):
+        if getattr(model, 'removed_for_good', False) and (only is None or {*only} & {*entity_types(model)}):
+            there = sealing.unsealed(model).annotate(log_id=Cast('pk', models.CharField())).filter(
+                log_id=models.OuterRef('entity_id'))
+            gone = sealing.unsealed(AuditLog).filter(left_out, ~models.Exists(there), entity_type__in=entity_types(model))
+            condition |= models.Q(entity_type__in=entity_types(model),
+                                  entity_id__in=sealing.apart(gone.values('entity_id').order_by()))
     return condition
 
 
@@ -139,46 +179,247 @@ def _sealed_types():
             for entity_type in entity_types(seal.model)}
 
 
+# ---- what an entry names ----------------------------------------------------------------------------------------------
+# An entry's text is written once for everyone, so it is hidden with every sealed record it names, before the change and after
+# it (SEC-1). Two things are noted while the change is written, by the layer every writer goes through, so no caller has to
+# think of it; `stamp` reads them:
+# - the works the record lay in before (`before_a_save`: a task moved out of a sealed tank says "from X to T-01" when it lies
+#   in T-01), noted by the save itself;
+# - the sealed records whose names were said while the log's words were built (`source_language`): a sensor device or a piece
+#   of equipment is sealed by nothing itself, and its entry says "Placed at: X".
+
+class _Notes:
+    """What one transaction noted. A change and its entry are written in one (above), and what another noted is not this
+    one's."""
+
+    def __init__(self, outer):
+        self.outer = outer
+        self.places = {}        # {(model label, pk): the works it lay in before a write of this transaction}
+        self.heard = {}         # {(model, pk): the words it was named by} since the last entry was stamped
+        self.named = {}         # {(model, pk): (those words, its works)} of the ones that lie in a work
+
+
+_noted_now = contextvars.ContextVar('audit_noted', default=None)
+
+
+def _notes():
+    """The notes of the outermost transaction open now (a test's own does not count); None outside one. A function decorated
+    with `transaction.atomic` has one block for all its calls, and so one set of notes: it hides more, never less."""
+    outer = next((block for block in connection.atomic_blocks if not getattr(block, '_from_testcase', False)), None)
+    if outer is None:
+        return None
+    notes = _noted_now.get()
+    if notes is None or notes.outer is not outer:
+        notes = _Notes(outer)
+        _noted_now.set(notes)
+    return notes
+
+
+def _hear(record, words, pk=None):
+    """A sealed record said its name while words of the log were built (core.sealing.hearing)."""
+    pk = pk or record.pk
+    notes = _notes() if pk is not None and words.strip() else None
+    if notes is not None:
+        notes.heard.setdefault((record._meta.concrete_model, str(pk)), set()).add(words)
+
+
+def names(row, words):
+    """`words`, which say `row` in the log, noted as naming the sealed records it links to, whichever way they say them (a
+    list's row says its unit by the code alone: core.crud.RowList.summary). Returns the words."""
+    for field in row._meta.concrete_fields:
+        seal = sealing.seal_of(field.related_model) if field.is_relation else None
+        if seal is not None and seal.filters and getattr(row, field.attname) is not None:
+            _hear(field.related_model, words, getattr(row, field.attname))
+    return words
+
+
+def _named_works(notes, entries):
+    """[(words, works)] of the sealed records named so far in this transaction that lie in a work (now, or before a write of
+    it), read once for each when it is named; the entries' own records are left out: `stamp` asks for theirs."""
+    own = {(_sealed_types().get(found.entity_type), found.entity_id) for found in entries}
+    heard = {key: words for key, words in notes.heard.items() if key not in own}
+    notes.heard = {}
+    if heard:
+        cells = sealing.any_cell()
+        by_model = {}
+        for model, pk in heard:
+            by_model.setdefault(model, []).append(pk)
+        for model, pks in by_model.items():
+            plant = sealing.stamp_shows_overseer(model)
+            works = sealing.works_of(model, sorted(pks), cells=cells) if cells or not plant else {}
+            for pk in pks:
+                found = {*works.get(pk, ()), *notes.places.get((model._meta.label, pk), ())}
+                if found:
+                    # A name of the trial's own design is nobody's who has any work hidden: an entry about plant is shown to a
+                    # holder of Oversee (`_left_out`), a trial's science is not.
+                    notes.named[(model, pk)] = (heard[(model, pk)], found, plant)
+    return [found for key, found in notes.named.items() if key not in own]
+
+
+def _plain_words(value):
+    """The words of a logged value that every reader of the entry is shown; none of a `sealed` one, which is judged by itself
+    for each reader (`said`)."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, (list, tuple)):
+        return [words for each in value for words in _plain_words(each)]
+    return []
+
+
+def _names(text, words):
+    return any(re.search(rf'(?<!\w){re.escape(each)}(?!\w)', text) for each in words if each in text)
+
+
+def note_places(model, pks, places):
+    """Notes the works the rows `pks` of `model` lie in as stored now, for the entries this transaction writes about them,
+    and about a record sealed with them (a sensor channel with its bindings)."""
+    works = {pk: found - {sealing.UNKNOWN} for pk, found in sealing.works_of(model, pks).items()}
+    for pk, found in works.items():
+        if found:
+            places.setdefault((model._meta.label, pk), set()).update(found)
+    if any(works.values()):
+        for parent, link in sealing.sealed_with(model):
+            for pk, owner in sealing.unsealed(model).filter(pk__in=list(works)).values_list('pk', link):
+                if owner is not None:
+                    places.setdefault((parent._meta.label, str(owner)), set()).update(works[str(pk)])
+
+
+def before_a_save(sender, instance, raw=False, update_fields=None, **kwargs):
+    """pre_save: a stored row about to be written with another place, day or parent (`sealing.places_of`) has the works it
+    lies in noted first. One read of the row for a save that writes one of those columns, none for any other."""
+    if raw or instance._state.adding:
+        return
+    fields = sealing.places_of(sender)
+    written = {name: instance.__dict__[name] for name, field in fields.items()
+               if name in instance.__dict__ and (update_fields is None or {name, field} & {*update_fields})}
+    notes = _notes() if written else None
+    if notes is None:
+        return
+    stored = sealing.unsealed(sender).filter(pk=instance.pk).values(*written).first()
+    if stored is not None and stored != written:
+        note_places(sender, [str(instance.pk)], notes.places)
+
+
+def before_an_update(model, pks, names):
+    """The same for a queryset's update of the fields `names`, which sends no signal: called by who writes one
+    (core/tests_sealing.py names every place that updates a column a seal reads)."""
+    fields = sealing.places_of(model)
+    notes = _notes() if {*names} & {*fields, *fields.values()} else None
+    if notes is not None:
+        note_places(model, [str(pk) for pk in pks], notes.places)
+
+
+def before_a_link(sender, instance, action, reverse, pk_set, **kwargs):
+    """m2m_changed: a record sealed by the units it is linked to (a health event's, a treatment's), before one is taken away."""
+    if action not in ('pre_remove', 'pre_clear'):
+        return
+    notes = _notes()
+    if notes is None:
+        return
+    links = [field for field in sender._meta.get_fields() if field.many_to_one]
+    ours = next(link for link in links if sender in sealing.linked_by(link.related_model))
+    if not reverse:
+        pks = [instance.pk]
+    elif pk_set is not None:
+        pks = list(pk_set)
+    else:
+        theirs = next(link for link in links if link is not ours)
+        pks = list(sealing.unsealed(sender).filter(**{theirs.name: instance.pk}).values_list(ours.attname, flat=True))
+    note_places(ours.related_model, [str(pk) for pk in pks], notes.places)
+
+
+def before_a_delete(sender, instance, **kwargs):
+    """pre_delete: a row another record is sealed with, gone for good."""
+    notes = _notes()
+    if notes is not None:
+        note_places(sender, [str(instance.pk)], notes.places)
+
+
+def watch_places():
+    """Has the writes above noted, each of the models it is about alone, once every seal is declared (core.apps): a listener
+    to every model's delete would make Django read each row of every bulk delete first."""
+    for seal in sealing.registry():
+        if not seal.filters:
+            continue
+        if sealing.places_of(seal.model):
+            pre_save.connect(before_a_save, sender=seal.model, dispatch_uid='core.audit.before_a_save')
+        if sealing.sealed_with(seal.model):
+            pre_delete.connect(before_a_delete, sender=seal.model, dispatch_uid='core.audit.before_a_delete')
+        for table in sealing.linked_by(seal.model):
+            m2m_changed.connect(before_a_link, sender=table, dispatch_uid='core.audit.before_a_link')
+
+
 def stamp(entries):
-    """Gives each new entry about a sealed record the works its record lies in now (core.sealing.works_of: its own
-    work, its cells, its parents' and children's), read as the system in one statement per kind of record and level.
-    AuditLog.save and the log's bulk_create call it, so every entry written through the ORM is stamped when it is
-    made; the stamp never changes after (the log is append-only). An entry about any other record keeps no work."""
+    """Gives each new entry the works of what it names: those its own record lies in now (core.sealing.works_of: its own
+    work, its cells, its parents' and children's), read as the system in one statement per kind of record and level; those it
+    lay in before this transaction wrote it (`before_a_save`); those of every other sealed record its words name
+    (`_named_works`: the tank a device was placed at, the system a pump serves); and those its name may come from
+    (core.sealing.named_from: an entry's label is plain text). AuditLog.save and the log's bulk_create call it, so every
+    entry written through the ORM is stamped when it is made; the stamp never changes after (the log is append-only). An
+    entry that names no sealed record keeps no work."""
+    entries = [found for found in entries if not found.works]
+    notes = _notes() if entries else None
     groups = {}
     for found in entries:
-        model = _sealed_types().get(found.entity_type)
-        if model is not None and not found.works:
-            groups.setdefault(model, []).append(found)
+        groups.setdefault(_sealed_types().get(found.entity_type), []).append(found)
+    named = _named_works(notes, entries) if notes is not None else []
     for model, group in groups.items():
-        works = sealing.works_of(model, sorted({found.entity_id for found in group}))
+        works = {} if model is None else sealing.works_of(model, sorted({found.entity_id for found in group}))
+        if notes is not None and model is not None:
+            for pk in works:
+                works[pk] = {*works[pk], *notes.places.get((model._meta.label, pk), ())}
+        sources = {} if model is None else sealing.named_from(model, set().union(*works.values()))
         for found in group:
-            found.works = sorted(works.get(found.entity_id, ()))
+            own = {*works.get(found.entity_id, ())}
+            own.update(*(sources.get(work, ()) for work in [*own]))
+            text = '\n'.join([found.entity_label, *_plain_words([*found.changes.values()])]) if named else ''
+            for words, theirs, plant in named:
+                if _names(text, words):
+                    own.update(theirs if plant or model is not None else {*theirs, sealing.UNKNOWN})
+            found.works = sorted(own)
 
 
-def _left_out(reach):
+def _farm_parts():
+    """The parts the farm's own records are sealed with (its units and systems, their water, their fish): which of them a record
+    named in an entry about plant has is not kept, so such an entry is for who reads them all."""
+    return sorted({seal.part for seal in sealing.registry() if seal.filters and seal.cls == sealing.FACT})
+
+
+def _left_out(reach, only=None):
     """The condition on the log's entries that a person with this Reach may not see: an entry about a record of a kind
     some seal filters, stamped with a work hidden from them for a part that record is sealed with (or with UNKNOWN when
-    anything is hidden), unless they hold Oversee and the record is a farm fact all the way down. None when nothing is
-    hidden from them."""
+    anything is hidden), unless they hold Oversee and the record is a farm fact all the way down; and an entry about any
+    other record (a sensor device, a piece of equipment) that names a record of a work of whose farm facts any part is hidden
+    from them (`_farm_parts`). None when nothing is hidden from them. `only`: for entries of those record types alone."""
     if not reach.hidden:
         return None
     by_works = {}
     for entity_type, model in _sealed_types().items():
+        if only is not None and entity_type not in only:
+            continue
         if reach.oversee and sealing.stamp_shows_overseer(model):
             continue
         works = set().union(*(reach.hidden.get(part, ()) for part in sealing.stamp_parts(model)))
         if works:
             by_works.setdefault(frozenset(works), []).append(entity_type)
     condition = None
+    others = None if only is None else sorted({*only} - {*_sealed_types()})
+    if others is None or others:
+        works = [] if reach.oversee else sorted(set().union(*(reach.hidden.get(part, ()) for part in _farm_parts())))
+        condition = models.Q(works__overlap=[*works, sealing.UNKNOWN]) & (
+            ~models.Q(entity_type__in=sorted(_sealed_types())) if others is None else models.Q(entity_type__in=others))
     for works, types in by_works.items():
         each = models.Q(entity_type__in=sorted(types), works__overlap=sorted(works) + [sealing.UNKNOWN])
         condition = each if condition is None else condition | each
     return condition
 
 
+@contextmanager
 def source_language():
-    """Text built inside this block comes out as the msgids themselves, ready to be stored."""
-    return translation.override(settings.LANGUAGE_CODE)
+    """Text built inside this block comes out as the msgids themselves, ready to be stored. A sealed record that says its name
+    in it is noted for the entry the words go into (`stamp`)."""
+    with translation.override(settings.LANGUAGE_CODE), sealing.hearing(_hear):
+        yield
 
 
 def english(text):
@@ -186,10 +427,47 @@ def english(text):
         return str(text)
 
 
+def context_of(text):
+    """What a label says it is a word of (`pgettext_lazy('leave status', 'Approved')`: a leave's status), None for a plain one.
+    Read from the lazy label itself: words already made of it (`str`, `get_status_display()`) no longer know."""
+    if not isinstance(text, Promise):
+        return None
+    made_by, args, named = text.__reduce__()[1][:3]
+    return (args[0] if args else named['context']) if made_by is pgettext else None
+
+
 def message(text):
-    """An enumerated value (a choice, yes/no): stored as its msgid, shown translated. Only these are
-    translated, so a site that happens to be called "Pond" keeps its name in every language."""
-    return {'msgid': english(text)}
+    """An enumerated value (a choice, yes/no): stored as its msgid, with its context when the label has one, and shown
+    translated (`in_words`). Only these are translated, so a site that happens to be called "Pond" keeps its name in every
+    language. Give it the label itself (`Status.CLOSED.label`, or `choice` for a record's field), never the words of
+    `get_…_display()`: they have lost their context, and one English word is two in Norwegian."""
+    context = context_of(text)
+    return {'msgid': english(text), **({'context': context} if context else {})}
+
+
+def in_words(value):
+    """A stored `message` in the active language: with the context it was stored with, or as the plain word where it has none
+    (an entry written before the context was kept). `of` says what it is a value of (`private`)."""
+    msgid, context, what = value['msgid'], value.get('context'), value.get('of')      # names: the extraction reads literals
+    words = pgettext(context, msgid) if context else gettext(msgid)
+    return f'{gettext(what)}: {words}' if what else words
+
+
+@functools.cache
+def _named_with_a_context():
+    """{(kind of record, label): (context, msgid)}: the columns whose name says what it is a word of (a site's "State" is a
+    county, not a status). An entry's labels are its keys, plain words that others search it by, so the context of one is
+    found here when it is shown."""
+    with source_language():
+        return {(str(model._meta.verbose_name), capfirst(str(field.verbose_name))): (context, str(field.verbose_name))
+                for model in apps.get_models() for field in model._meta.fields
+                if (context := context_of(field.verbose_name))}
+
+
+def label_in_words(entity_type, label):
+    """The name of a changed value in the active language."""
+    context, msgid = _named_with_a_context().get((entity_type, label), (None, label))
+    return capfirst(pgettext(context, msgid)) if context else gettext(label)
 
 
 def _display(instance, field):
@@ -206,13 +484,18 @@ def _display(instance, field):
     if isinstance(field, models.BooleanField):
         return message(_('Yes') if value else _('No'))
     if field.choices and value not in (None, ''):
-        return message(dict(field.flatchoices).get(value, value))
+        return message(dict(field.flatchoices).get(value, value))      # the label, lazy: it knows its context
     if value in (None, ''):
         return None
     if isinstance(field, models.DecimalField):
         # The same amount must read the same whether it came from a form (100) or the database (100.00).
         return f'{value:.{field.decimal_places}f}'
     return str(value)
+
+
+def choice(instance, name):
+    """The value of a record's enumerated field `name` as the log keeps it (`message`), None when it is empty."""
+    return _display(instance, instance._meta.get_field(name))
 
 
 def digest_key():

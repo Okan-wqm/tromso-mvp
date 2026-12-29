@@ -20,12 +20,20 @@
       "fontSizes": 0,
       "radii": 0
     },
+    "glyphs.css": {
+      "fontSizes": 0,
+      "radii": 0
+    },
     "hr.css": {
       "fontSizes": 1,
       "radii": 5
     },
     "messages.css": {
       "fontSizes": 7,
+      "radii": 0
+    },
+    "monitor-next.css": {
+      "fontSizes": 0,
       "radii": 0
     },
     "monitor.css": {
@@ -46,9 +54,9 @@
     }
   },
   "legacy": {
-    "button": 228,
-    "button-inline": 67,
-    "button-ghost": 153,
+    "button": 226,
+    "button-inline": 66,
+    "button-ghost": 152,
     "button-danger": 5,
     "data-table": 107,
     "table-wrap": 115,

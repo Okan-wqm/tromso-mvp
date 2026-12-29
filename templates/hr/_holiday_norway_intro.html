@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %} What the dialog says before its ticks, in both looks (hr/holiday_norway.html, hr/dialogs.py). {% endcomment %}
+<p class="help">{% trans "The public holidays by Norwegian law, worked out for the year. The eves, such as Christmas Eve, are not among them: add those the company gives one by one." %}</p>
+<p class="help">{% trans "A leave request is not charged for a holiday, one already approved either, and a shift planned on one is marked." %}</p>
+{% if form.there %}<p class="help">{% blocktrans trimmed with days=form.there_said %}In the list already, left as they are: {{ days }}.{% endblocktrans %}</p>{% endif %}
+{% if not form.offered %}<p class="notice">{% blocktrans trimmed with year=form.shown_year|stringformat:"d" %}Every public holiday of {{ year }} is in the list. Choose another year.{% endblocktrans %}</p>{% endif %}

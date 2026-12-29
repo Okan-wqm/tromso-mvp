@@ -285,6 +285,6 @@ class OneRuleGuardTests(SimpleTestCase):
         for path in ('sensors/read.py', 'sensors/trail.py'):
             for function in self.functions(path):
                 text = ast.unparse(function)
-                if 'tiers(' in text and 'SALINITY' in text:
+                if ('tiers(' in text or 'tiers_during(' in text) and 'SALINITY' in text:
                     with self.subTest(path=path, function=function.name):
                         self.assertIn('system_salinity_rule(', text)

@@ -91,6 +91,13 @@ def history_url(target):
     return page_url(**dict([target_query(target)]))
 
 
+def days_url(owner):
+    """The temperature days a withdrawal is counted from at a unit or a system (farm/water/days_page.py); '' for a piece of
+    equipment, which no degree-day is counted at."""
+    kind = owner_type_of(owner)
+    return f"{reverse('farm:temperature_days')}?{urlencode({kind: owner.pk})}" if kind in (UNIT, SYSTEM) else ''
+
+
 def _owner(owner_type, value):
     """The live owner of that type the id names; None when it names none."""
     try:
@@ -162,6 +169,8 @@ def water_page(request):
         can_record=request.user.has_perm(RECORD), can_void=request.user.has_perm(VOID),
         record_url=_dialog_url('farm:water_record', request, place.target),
         round_url=reverse('farm:water_round') + (f'?{urlencode({"site": site.pk})}' if site else ''),
+        # the days a withdrawal is counted from: those of the unit or the system looked at, else of every place
+        days_url=days_url(place.owner) if place.owner is not None else reverse('farm:temperature_days'),
     )
     context.update(_history(request, site, place) if showing_history else _latest(site, ui.is_next(request)))
     if ui.is_next(request):
@@ -656,7 +665,7 @@ def _step_text(step):
 def history_data(request, owner, now=None):
     """A unit's water history (Tank › Water) or a system's (System › Water: each of its points side by side, and
     the system itself while it has no active loop point), as data: the window, the charts, the values worked out, the
-    events and the address of the Deffeyes replay of the window."""
+    events and the Deffeyes chart of the window (`range_chart`)."""
     now = now or timezone.now()
     key, start, end = history_window(request, owner, now)
     user = request.user
@@ -671,15 +680,10 @@ def history_data(request, owner, now=None):
             places = [each for each in (own,) if each['charts']] + places
     else:
         places = [{'point': str(owner), 'kind': 'unit', **_history_of(user, owner, start, end, now, str(owner))}]
-    query = urlencode({'target': f'{owner_type_of(owner)}:{owner.pk}',
-                       'start': timezone.localtime(start, zone_of(site_of(owner))).strftime('%Y-%m-%dT%H:%M'),
-                       'end': timezone.localtime(end, zone_of(site_of(owner))).strftime('%Y-%m-%dT%H:%M')})
     return {
         'range': key, 'start': int(start.timestamp()), 'end': int(end.timestamp()),
         'zone': zone_of(site_of(owner)).key, 'places': places, 'events': read.history_events(user, owner, start, end),
         'range_chart': range_deffeyes(user, owner, start, end),
-        'deffeyes': f'{reverse("sensors:deffeyes_frames")}?{query}' if user.has_perm(SENSOR_READ) else '',
-        'record': _dialog_url('farm:water_record', request, owner) if user.has_perm(RECORD) else '',
         'samples': history_url(owner)}
 
 
@@ -698,8 +702,8 @@ def _history_words():
         'empty': _('No water value in this time: nothing was measured or sampled here.'),
         'noChart': _('No sensor values in this time.'),
         'events': _('Events'), 'noEvents': _('No feeding, treatment, harvest or alarm in this time.'),
-        'notWorked': _('Not worked out'), 'record': _('Record water sample'), 'samples': _('Samples'),
-        'deffeyes': _('Deffeyes chart'), 'calculated': _('worked out from each sample, not measured'),
+        'notWorked': _('Not worked out'), 'samples': _('Samples'),
+        'calculated': _('worked out from each sample, not measured'),
         'zoneNote': _('Times on the site’s clock (%(zone)s).'),
         'bandsToday': _('The limit bands are the limits of the fish today, over the whole time.'),
     }
@@ -738,7 +742,7 @@ def tank_water(request, pk):
     place = navigation.place('farm.view_stockoperation')
     return render_page(request, 'farm/tank_water.html', {
         'title': f'{unit.code} · {_("Water")}', 'eyebrow': f'{place.section.label} · {place.entry.label}', 'props': data,
-        'units_url': reverse('farm:production_units') + f'?{urlencode({"unit": unit.pk})}'})
+        'units_url': reverse('farm:production_units') + f'?{urlencode({"unit": unit.pk})}', 'days_url': days_url(unit)})
 
 
 @permission_required(VIEW, raise_exception=True)

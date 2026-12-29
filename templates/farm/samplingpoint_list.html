@@ -45,7 +45,7 @@
       {% for point in objects %}
       <tr{% if not point.is_active %} class="is-voided"{% endif %}>
         <td class="nowrap"><span class="row-title row-title-inline">{{ point.owner.code }}</span><span class="row-sub">{{ point.owner.name }} · {% if point.unit_id %}{% trans "Unit" %}{% elif point.system_id %}{% trans "System" %}{% else %}{% trans "Equipment" %}{% endif %}</span></td>
-        <td>{% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:samplingpoint_edit' point.pk %}" data-modal>{{ point.name }}</a>{% else %}<span class="row-title row-title-inline">{{ point.name }}</span>{% endif %}{% if point.description %}<span class="row-sub">{{ point.description }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:samplingpoint_edit' point.pk %}" data-modal>{{ point.name }}</a>{% else %}<a class="row-title row-title-inline" href="{% url 'farm:samplingpoint_detail' point.pk %}" data-modal>{{ point.name }}</a>{% endif %}{% if point.description %}<span class="row-sub">{{ point.description }}</span>{% endif %}</td>
         <td>{{ point.get_kind_display }}<span class="row-sub">{{ point.role.label }}</span></td>
         <td class="num">{% if point.flow_m3_h is not None %}{{ point.flow_m3_h|floatformat:"-2g" }}{% else %}–{% endif %}</td>
         <td class="num">{% if point.flow_share_pct is not None %}{{ point.flow_share_pct|floatformat:"-2g" }}{% else %}–{% endif %}</td>

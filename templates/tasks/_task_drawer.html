@@ -1,15 +1,15 @@
-{% load i18n tasks dates %}
+{% load i18n tasks dates crud %}
 {% comment %} The drawer of the task picked on Operations › Tasks (?task=): what, where, when and for whom, its
    checklist with a tick per line, its notes, and what the person may do with it. Every button is a form posted
    to the task's own address, which comes back here (next).{% endcomment %}
 {% with task=drawer place=drawer_place %}
-<aside class="drawer" aria-labelledby="drawer-title">
+<aside class="drawer" aria-labelledby="drawer-title" data-panel="{{ task.pk }}" tabindex="-1">
   <div class="drawer-head">
     <div>
       <h2 class="drawer-title" id="drawer-title">{{ task.title }}</h2>
       <p class="drawer-sub"><span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span>{% if task.overdue %} <span class="badge badge-overdue">{% trans "Overdue" %}</span>{% endif %} · {{ task.get_category_display }} · <span class="priority-{{ task.priority }}">{{ task.get_priority_display }}</span></p>
     </div>
-    <a class="icon-button" href="{{ close_url }}" title="{% trans "Close" %}">{% include "icons/_icon.html" with name="x" %}<span class="sr-only">{% trans "Close" %}</span></a>
+    <a class="icon-button" data-panel-close href="{{ close_url }}" title="{% trans "Close" %}">{% include "icons/_icon.html" with name="x" %}<span class="sr-only">{% trans "Close" %}</span></a>
   </div>
 
   <div class="drawer-body">
@@ -17,7 +17,7 @@
       <div><dt>{% trans "Location" %}</dt><dd>{{ place|place_label }}{% if place.is_deleted %} <span class="badge badge-voided">{% trans "Place deleted" %}</span>{% endif %}<span class="row-sub">{{ place|place_kind }} · {{ place|place_context }}</span></dd></div>
       {% if task.batch %}<div><dt>{% trans "Batch" %}</dt><dd>{{ task.batch.code }}{% if task.batch.is_deleted %} <span class="badge badge-voided">{% trans "Voided" %}</span>{% endif %}</dd></div>{% endif %}
       <div><dt>{% trans "Due" %}</dt><dd>{{ task.due_date|date:"DATE_FORMAT" }}{% if task.due_time %} {{ task.due_time|time:"TIME_FORMAT" }}{% endif %}</dd></div>
-      <div><dt>{% trans "Assignees" %}</dt><dd>{% with names=task.assignees.all|people %}{% if names %}{{ names }}{% else %}<span class="over-text">{% trans "Nobody" %}</span>{% endif %}{% endwith %}</dd></div>
+      <div><dt>{% trans "Assignees" %}</dt><dd>{% with names=task.assignees.all|people %}{% if names %}{{ names }}{% else %}<span class="over-text">{% trans "Nobody" %}</span>{% endif %}{% endwith %}{% for line in reached|out_of_reach %}<span class="row-sub">{{ line }}</span>{% endfor %}</dd></div>
       {% if task.series %}<div><dt>{% trans "Recurring task" %}</dt><dd>{{ task.series.title }}{% if task.series.is_deleted %} <span class="badge badge-voided">{% trans "Deleted" %}</span>{% endif %}<span class="row-sub">{% blocktrans trimmed with date=task.occurrence_date|date:"DATE_FORMAT" %}planned for {{ date }}{% endblocktrans %}</span></dd></div>{% endif %}
       {% if task.started_at %}<div><dt>{% trans "Started" %}</dt><dd>{{ task.started_by|person }} · {{ task.started_at|site_clock:task.place_site|date:"DATETIME_FORMAT" }}</dd></div>{% endif %}
       {% if task.completed_at %}<div><dt>{% trans "Completed" %}</dt><dd>{{ task.completed_by|person }} · {{ task.completed_at|site_clock:task.place_site|date:"DATETIME_FORMAT" }}{% if task.completion_note %}<span class="row-sub">{{ task.completion_note }}</span>{% endif %}</dd></div>{% endif %}
@@ -69,7 +69,7 @@
       <p class="muted">{% trans "No notes yet." %}</p>
       {% endif %}
       <form method="post" action="{{ note_url }}" class="task-note-form">
-        {% csrf_token %}
+        {% csrf_token %}{% entry_key %}
         <label for="note-body">{% trans "Add a note" %}</label>
         <textarea id="note-body" name="body" rows="2" maxlength="4000" required></textarea>
         <button type="submit" class="button button-ghost">{% trans "Add note" %}</button>

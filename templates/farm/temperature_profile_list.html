@@ -30,7 +30,7 @@
     <tbody>
       {% for profile in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:temperatureprofile_edit' profile.pk %}">{{ profile.name }}</a>{% else %}<span class="row-title">{{ profile.name }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:temperatureprofile_edit' profile.pk %}">{{ profile.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:temperatureprofile_detail' profile.pk %}">{{ profile.name }}</a>{% endif %}</td>
         <td>{{ profile.species.common_name }}</td>
         <td>{{ profile.get_status_display }}</td>
         <td>{% for point in profile.points.all|dictsort:"weight_g" %}{% if not forloop.first %} · {% endif %}{{ point.weight_g|grams }} {{ point.temperature_c|celsius }}{% empty %}—{% endfor %}</td>

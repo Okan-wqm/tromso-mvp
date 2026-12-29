@@ -85,6 +85,11 @@ allowed balik_app "BEGIN; INSERT INTO sensors_alarm_event (rule_id, channel_no, 
 allowed balik_app "BEGIN; INSERT INTO alarm_queue_repairs (repaired_at, rows_repaired, found) VALUES (now(), 1, 'check-roles'); ROLLBACK"
 refused balik_app "UPDATE alarm_queue_repairs SET found = found WHERE false"
 refused balik_app "DELETE FROM alarm_queue_repairs WHERE false"
+# The lines of the server's heartbeat (the Server page): the app reads them, no page or script writes one.
+allowed balik_app "SELECT count(*) FROM core_server_lines"
+refused balik_app "INSERT INTO core_server_lines (name, state) VALUES ('check-roles', 'ok')"
+refused balik_app "UPDATE core_server_lines SET state = state WHERE false"
+refused balik_app "DELETE FROM core_server_lines WHERE false"
 # A SECURITY DEFINER function (core.operations.DefinerTrigger) is called by its own trigger only: neither runtime role
 # may call one, nor make the temporary table a trigger of its own would need to hand it a table of its choosing.
 equals balik_app "SELECT count(*) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef AND (has_function_privilege('balik_app', p.oid, 'EXECUTE') OR has_function_privilege('sensors_ingest', p.oid, 'EXECUTE'))" 0
@@ -96,6 +101,7 @@ refused balik_app "BEGIN; CREATE TEMP TABLE alarms (LIKE public.alarms INCLUDING
 allowed balik_app "BEGIN; UPDATE platform_settings SET id = id; SET CONSTRAINTS ALL IMMEDIATE; SELECT 1 / count(*) FROM platform_settings; ROLLBACK"
 allowed balik_app "BEGIN; INSERT INTO alarms (source, parameter, severity, opened_at, summary) VALUES ('system', 'check_roles', 'warning', now(), 'check-roles'); ROLLBACK"
 refused balik_app "UPDATE alarm_acknowledgements SET id = id WHERE false"
+refused balik_app "UPDATE alarm_acknowledgement_notes SET id = id WHERE false"
 refused balik_app "DELETE FROM withdrawal_acknowledgements WHERE false"
 refused balik_app "UPDATE regulatory_report_snapshots SET content = content WHERE false"
 refused balik_app "INSERT INTO core_row_versions (table_name, row_id, valid_from, data) VALUES ('check_roles', '0', now(), '{}')"
@@ -109,6 +115,26 @@ allowed balik_app "SELECT count(*) FROM core_row_versions"
 refused balik_app "BEGIN; CREATE TEMP TABLE handling_rules (LIKE public.handling_rules INCLUDING DEFAULTS); CREATE TRIGGER forged AFTER UPDATE ON pg_temp.handling_rules FOR EACH ROW EXECUTE FUNCTION public.core_row_version('id'); ROLLBACK"
 refused balik_app "BEGIN; CREATE TEMP TABLE core_row_versions (LIKE public.core_row_versions INCLUDING DEFAULTS); ROLLBACK"
 allowed balik_app "BEGIN; DO \$\$ DECLARE before bigint; after bigint; BEGIN SELECT count(*) INTO before FROM public.core_row_versions WHERE table_name = 'handling_rules'; UPDATE public.handling_rules SET version = version + 1 WHERE id = (SELECT id FROM public.handling_rules ORDER BY id LIMIT 1); SELECT count(*) INTO after FROM public.core_row_versions WHERE table_name = 'handling_rules'; IF after <= before THEN RAISE EXCEPTION 'no version kept'; END IF; END \$\$; ROLLBACK"
+# The rows written once (core.operations.WrittenOnce, grants.sql): the facts of the stock, the store, the withdrawals and
+# the tasks are never changed or deleted by the app; of the others a few columns are written later (its trigger holds
+# which), and none is deleted. What the migrations alone write is not the app's either.
+for table in stock_movements harvest_records escape_records delivery_records opening_balances handling_acknowledgements \
+             probe_day_closings inventory_lines inventory_treatment_draws task_notes; do
+  refused balik_app "DO \$\$ BEGIN EXECUTE (SELECT format('UPDATE $table SET %1\$I = %1\$I WHERE false', attname) FROM pg_attribute WHERE attrelid = '$table'::regclass AND attnum = 1); END \$\$"
+  refused balik_app "DELETE FROM $table WHERE false"
+done
+for table in water_measurements probe_days withdrawal_floors messages experiment_shares sensors_kept_loss_acks; do
+  refused balik_app "DELETE FROM $table WHERE false"
+done
+for table in django_migrations core_kept_tables; do refused balik_app "DELETE FROM $table WHERE false"; done
+# Nothing that runs on, or lies there, after the session (functions.sql): no job of TimescaleDB's, no large object.
+for role in balik_app sensors_ingest balik_backup; do
+  equals "$role" "SELECT string_agg(p.oid::regprocedure::text, ', ') FROM pg_proc p WHERE (p.pronamespace = 'public'::regnamespace AND p.proname IN ('add_job', 'alter_job', 'delete_job', 'run_job') OR p.pronamespace = 'pg_catalog'::regnamespace AND p.proname IN ('lo_create', 'lo_creat', 'lo_from_bytea')) AND has_function_privilege('$role', p.oid, 'EXECUTE')" ""
+done
+refused balik_app "BEGIN; SELECT add_job('core_rev_flush', '1 hour'); ROLLBACK"
+refused balik_app "BEGIN; SELECT lo_from_bytea(0, 'check-roles'); ROLLBACK"
+# ... and none was left before the functions were taken (0; else as postgres: delete_job, lo_unlink)
+equals balik_app "SELECT (SELECT count(*) FROM timescaledb_information.jobs WHERE owner::text IN ('balik_app', 'sensors_ingest', 'balik_backup')) + (SELECT count(*) FROM pg_largeobject_metadata)" 0
 # The app role's transactions are kept short (roles.sql; review 3 of production-plan, M1): a session idle in one is ended
 # after 5 minutes, a transaction after an hour.
 equals balik_app "SHOW idle_in_transaction_session_timeout" 5min
@@ -125,17 +151,23 @@ refused sensors_ingest "TRUNCATE sensors_reading"
 refused sensors_ingest "CREATE TABLE check_roles (id int)"
 refused sensors_ingest "DROP TABLE sensors_reading"
 
-echo "== the backup role (balik_backup): reads everything, writes nothing"
+echo "== the backup role (balik_backup): reads everything, writes the heartbeat's lines and nothing else"
 allowed balik_backup "SELECT count(*) FROM auth_user"
 allowed balik_backup "SELECT count(*) FROM sensors_reading"
 refused balik_backup "INSERT INTO django_session (session_key, session_data, expire_date) VALUES ('check-roles', '', now())"
 refused balik_backup "TRUNCATE django_session"
 refused balik_backup "CREATE TABLE check_roles (id int)"
+allowed balik_backup "BEGIN; DELETE FROM core_server_lines; INSERT INTO core_server_lines (name, state) VALUES ('check-roles', 'ok'); ROLLBACK"
+refused balik_backup "INSERT INTO core_server_lines (name, state, said_at) VALUES ('check-roles', 'ok', now())"
+refused balik_backup "UPDATE core_server_lines SET state = state WHERE false"
+equals balik_backup "SELECT string_agg(c.relname, ',') FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND (has_any_column_privilege('balik_backup', c.oid, 'INSERT, UPDATE') OR has_table_privilege('balik_backup', c.oid, 'DELETE, TRUNCATE'))" core_server_lines
+equals balik_backup "SELECT string_agg(rolname, ',' ORDER BY rolname) FROM pg_roles WHERE NOT rolsuper AND rolcanlogin AND rolname <> 'balik_owner' AND (has_any_column_privilege(rolname, 'core_server_lines', 'INSERT, UPDATE') OR has_table_privilege(rolname, 'core_server_lines', 'DELETE'))" balik_backup
 
 echo "== the owner role (balik_owner): owns the tables, is no superuser"
 equals balik_owner "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner <> 'balik_owner'" 0
 equals balik_owner "SELECT string_agg(rolname || ':' || rolsuper || rolcreaterole || rolcreatedb, ',' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('balik_owner', 'balik_app', 'sensors_ingest', 'balik_backup')" \
   "balik_app:falsefalsefalse,balik_backup:falsefalsefalse,balik_owner:falsefalsefalse,sensors_ingest:falsefalsefalse"
+allowed balik_owner "BEGIN; CREATE PROCEDURE check_roles(job_id int, config jsonb) LANGUAGE SQL AS 'SELECT 1'; SELECT delete_job(add_job('check_roles', '1 hour')); ROLLBACK"
 refused balik_owner "CREATE ROLE check_roles"
 refused balik_owner "ALTER ROLE balik_app SUPERUSER"
 

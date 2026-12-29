@@ -16,10 +16,11 @@ from core import access, database, dbgrid, navigation, softdelete
 from core.audit import message
 from core.models import AuditLog, Profile
 
-from ..models import ProductionDepartment, Site, System, Tank
+from .. import withdrawal_gate as gate
+from ..models import ProductionDepartment, SamplingPoint, Site, System, Tank
 from ..models.tank import NEEDS_FISH, STARTING_STATUSES, TRANSITIONS
 from ..stock import services
-from .helpers import leave_without_site, role, stock_fish
+from .helpers import always_in, leave_without_site, role, stock_fish
 from core.testing import delete_confirmed
 
 Status = Tank.Status
@@ -412,6 +413,34 @@ class MeasureValidationTests(TankTestCase):
         self.assertEqual((tank.surface_area_m2, tank.cage_type, tank.length), (None, '', None))
 
 
+class ShallowerTests(TankTestCase):
+    """FAC-7 through the unit's page, for each kind: each has other depths (a pond its deepest point, a cage how deep it is
+    lowered), and the stored ones are read for every one of them."""
+
+    # kind -> what is posted: (as made, shallower, how deep the point is that is then too deep)
+    DEPTHS = {'tank': ({'depth': '3'}, {'depth': '2'}, '2.5'),
+              'pond': ({'depth': '1.5', 'max_depth': '3'}, {'depth': '1.5', 'max_depth': '2'}, '2.5'),
+              'cage': ({'cage_type': 'submersible', 'depth': '20', 'max_submersion_depth': '30'},
+                       {'cage_type': 'submersible', 'depth': '20', 'max_submersion_depth': '10'}, '25')}
+
+    def test_a_unit_of_each_kind_is_made_shallower_unless_an_active_point_is_deeper(self):
+        for number, (kind, (made, shallower, below)) in enumerate(self.DEPTHS.items(), 1):
+            with self.subTest(kind=kind):
+                department = self.sea if kind == 'cage' else self.hall
+                data = unit_data(department, kind, name=f'Unit {number}', code=f'U-{number}', **made)
+                self.post(data)
+                unit = Tank.objects.get(code=f'U-{number}')
+                point = SamplingPoint.objects.create(unit=unit, name='Deep', kind='depth', depth_m=Decimal(below))
+                errors = self.errors({**data, **shallower, 'version': '1'}, unit)
+                self.assertEqual(list(errors), ['depth'])
+                self.assertIn('Its sampling points are deeper: Deep (', errors['depth'][0])
+                point.soft_delete(self.user)
+                self.post({**data, **shallower, 'version': '1'}, unit)
+                unit.refresh_from_db()
+                deepest = max(Decimal(value) for name, value in shallower.items() if 'depth' in name)
+                self.assertEqual((unit.version, unit.deepest()), (2, deepest))
+
+
 class DraftTests(TankTestCase):
     """The kind, the shape, the pond type and the cage type render the form again (TabbedForm.refresh_on)."""
 
@@ -572,6 +601,15 @@ class StatusTests(TankTestCase):
                     else:
                         with self.assertRaisesMessage(ValidationError, 'A unit cannot go from'):
                             unit.full_clean()
+
+    def test_a_unit_harvested_in_part_goes_back_to_active_and_an_empty_one_does_not(self):
+        """D-4 of the facility audit: Harvesting led only to Cleaning, which needs an empty unit, so a unit harvested in part,
+        or one set to Harvesting by a wrong click, had no way back while its fish were in it."""
+        unit = self.make(status='harvesting')
+        for fish, offered in ((True, ['harvesting', 'active']), (False, ['harvesting', 'cleaning'])):
+            with self.subTest(fish=fish), mock.patch.object(Tank, 'has_stock', return_value=fish):
+                form = self.client.get(reverse('farm:tank_edit', args=[unit.pk])).context['form']
+                self.assertEqual([value for value, _ in form.fields['status'].choices], offered)
 
     def test_a_new_unit_starts_in_a_starting_status(self):
         self.assertEqual(list(STARTING_STATUSES), ['preparing', 'fallow', 'maintenance', 'inactive'])
@@ -750,9 +788,13 @@ class TankDeletePlanTests(TankTestCase):
         # a loop nested in it whose unit holds fish holds it the same (its delete would take the nested loop along)
         nested = System.objects.create(site=self.bergen, name='RAS 1 sump', code='R1S', parent=self.ras)
         Tank.objects.filter(pk=unit.pk).update(system=nested)
-        self.assertEqual(softdelete.plan_delete(self.ras).blockers, [holds_fish['en']])
-        # once the fish are out of the loop's units, it can go
+        lived = ('Fish on the farm lived in units of this system before those were moved out of it: the water of that time '
+                 'is read from it. Set its status to Offline instead.')
+        self.assertEqual(softdelete.plan_delete(self.ras).blockers, [lived, holds_fish['en']])
+        # moved out, their water of the days before is read from it still (FAC-1); with fish that never were in it, it can go
         Tank.objects.filter(pk=unit.pk).update(system=None)
+        self.assertEqual(softdelete.plan_delete(self.ras).blockers, [lived])       # the nested one's too, said once
+        always_in(None, unit)
         self.assertTrue(softdelete.plan_delete(self.ras).can_delete)
 
     def test_restoring_a_system_puts_back_the_units_its_delete_took_out(self):
@@ -807,8 +849,13 @@ class TankDeletePlanTests(TankTestCase):
         change = 'The withdrawal of B-2026-001 would end on 03.12.2026 instead of 01.12.2026.'
         with mock.patch('farm.health.withdrawal.weighed', return_value=[change]) as weighed:
             notes = softdelete.restore(System.all_objects.get(pk=self.ras.pk), self.user)
-        stored, values, units = weighed.call_args.args
-        self.assertEqual((stored.pk, values, units), (unit.pk, {'system_id': self.ras.pk}, [unit.pk]))
+        stored, write, units = weighed.call_args.args
+        self.assertEqual((stored.pk, units), (unit.pk, [unit.pk]))
+        # what is weighed is the unit back in the loop, as though it had not left it (`weighed` opens the gate itself)
+        with transaction.atomic(), gate.opened('test: the write weighed'):
+            write()
+            self.assertEqual(Tank.objects.get(pk=unit.pk).system, self.ras)
+            transaction.set_rollback(True)
         self.assertEqual(notes, [f'Unit “Tank (T1)” is not put back in “RAS 1 (R1)”: {change}'])
         self.assertEqual((Tank.objects.get(pk=unit.pk).system, System.objects.get(pk=self.ras.pk).is_deleted),
                          (None, False))
@@ -985,7 +1032,7 @@ class TankPermissionTests(TankTestCase):
         unit = self.make()
         response = self.client.get(reverse('farm:tank_list'))
         self.assertContains(response, 'Tank')
-        self.assertNotContains(response, reverse('farm:tank_edit', args=[unit.pk]))
+        self.assertNotContains(response, reverse('farm:tank_edit', args=[unit.pk]) + '"')    # its read page's begins the same
         self.assertNotContains(response, reverse('farm:tank_create'))
         for url in (reverse('farm:tank_create'), reverse('farm:tank_edit', args=[unit.pk]),
                     reverse('farm:tank_delete', args=[unit.pk])):

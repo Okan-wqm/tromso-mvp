@@ -3,6 +3,7 @@ worked out with. Each case is a probe of the review (P1-P8) turned round: it ass
 
 - A device clock ahead of ours: a value stamped more than evaluate.CLOCK_SKEW in the future is neither fresh nor the
   newest (P7)."""
+from core.testing import rewriting
 from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 
@@ -120,7 +121,8 @@ class OneResolverTests(SourcesCase):
         for hours, fresh in ((1, True), (30, False)):
             with self.subTest(hours=hours):
                 from ..models import WaterMeasurement
-                WaterMeasurement.objects.all().delete()
+                with rewriting(WaterMeasurement):
+                    WaterMeasurement.objects.all().delete()
                 self.provider.now_values.clear()
                 self.provider.history.clear()
                 self.sample(hours=hours, temperature_c='9.0')
@@ -158,7 +160,8 @@ class OneResolverTests(SourcesCase):
         self.assertEqual((reading.point, reading.judged, reading.uncovered), (self.loop, Status.CRITICAL, ()))
         self.provider.now_values.clear()
         from ..models import WaterMeasurement
-        WaterMeasurement.objects.all().delete()
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.objects.all().delete()
         self.on(self.ras, self.value('oxygen_mg_l', 5.0))
         reading = self.latest().get('oxygen_mg_l')
         self.assertEqual((reading.judged, reading.uncovered), (Status.CRITICAL, ()))
@@ -257,7 +260,8 @@ class StaleNeverCalculatesTests(SourcesCase):
         judged = []
         for today in ('4.0', '20.0'):
             from ..models import WaterMeasurement
-            WaterMeasurement.objects.all().delete()
+            with rewriting(WaterMeasurement):
+                WaterMeasurement.objects.all().delete()
             self.sample(hours=1, temperature_c=today, salinity_ppt='0')
             reading = self.latest().get('oxygen_saturation_pct')
             judged.append((reading.judged, reading.refusal))

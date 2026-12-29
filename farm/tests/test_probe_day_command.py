@@ -14,9 +14,10 @@ from django.test import TransactionTestCase
 from django.utils import timezone
 
 from ..health import withdrawal
-from ..models import ProbeDay, ProductionDepartment, Site, System, Tank
+from ..models import ProbeDay, ProductionDepartment, Site, System
+from ..stock.dates import local_today
 from ..water import services
-from .helpers import may_record
+from .helpers import always_in, may_record
 from .test_degree_days_sources import SourcesCase
 from .test_stock import make_unit
 
@@ -41,7 +42,7 @@ class LoopNeighbourTests(SourcesCase):
         super().setUp()
         ras = System.objects.create(name='RAS 9', code='R9', site=self.bergen,
                                     production_department=self.t1.production_department)
-        Tank.objects.filter(pk=self.t1.pk).update(system=ras)
+        always_in(ras, self.t1)
         self.t2 = make_unit('T-92', self.t1.production_department, system=ras)
         loop = self.channel('LOOP')
         self.bind(loop, ras)
@@ -86,7 +87,7 @@ class CorrectionTests(SourcesCase):
 
     def test_a_refusal_is_said_in_words(self):
         may_record(self.user)
-        today = timezone.now().date().isoformat()
+        today = local_today(self.t1).isoformat()
         ask = {'units': self.t1.code, 'first': today, 'last': today, 'by': self.user.username, 'reason': 'x'}
 
         def run(given):                                  # as typed on the command line

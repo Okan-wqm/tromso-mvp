@@ -49,7 +49,7 @@ def _harvest_row(row):
     chips = []
     if harvest.acknowledged:
         chips.append(L.chip('critical', str(words.HANDLING_WARNING_ACKNOWLEDGED)))
-        notes.append(' '.join(str(ack.get_warning_display()) for ack in harvest.acknowledged))
+        notes += harvest.past
     if operation.listed_disease_ack:                    # LAW-3
         chips.append(L.chip('critical', str(words.MOVED_LISTED_DISEASE)))
         notes.append(_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}

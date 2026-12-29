@@ -9,10 +9,10 @@ with a copied name (TSK-01, TSK-02, TSK-12).
 
 A recurring task (`TaskSeries`) is a rule anchored to its first day: every N days, every N weeks on
 chosen weekdays, or every N months on a day of the month. Its tasks are real rows, made ahead up to
-TASK_HORIZON_DAYS and, after a gap, back at most TASK_BACKFILL_DAYS (tasks/services.py, `materialise`);
-one row per recurring task and day, a unique key. A planned task nobody has touched (open, never edited,
-no tick, no note) is only the rule's projection: changing, pausing or deleting the recurring task replaces
-or removes those from today on, and keeps every other one.
+core.platform.task_ahead_days and, after a gap, back at most TASK_BACKFILL_DAYS (tasks/services.py, `materialise`);
+one row per recurring task and day, a unique key. A planned task nobody has touched (open, never edited or
+worked on: `Task.touched_at`; no tick, no note) is only the rule's projection: changing, pausing or deleting
+the recurring task replaces or removes those from today on, and keeps every other one.
 
 The writers: the pages through core.crud for creating, editing and deleting, and tasks/services.py for
 everything else (start, complete, cancel, reopen, a tick, a note, the planned tasks)."""
@@ -27,6 +27,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.fields import ChoiceArrayField
@@ -331,6 +332,10 @@ class Task(AtPlace, AuditedModel):
     they are restored (owner decision 7: an open task does not hold its place's delete back). A planned task
     of a recurring task that nobody has touched goes with the recurring task (`deleted_with`)."""
 
+    # Such a planned task is removed for good when its recurring task changes (services.withdraw), its log stays: the seal of
+    # the log looks after the entries of one that is gone (core.audit._of_the_gone).
+    removed_for_good = True
+
     title = models.CharField(_('Title'), max_length=200)
     description = models.TextField(_('Description'), blank=True)
     category = models.CharField(_('Category'), max_length=20, choices=Category.choices, default=Category.OTHER)
@@ -351,6 +356,9 @@ class Task(AtPlace, AuditedModel):
                                verbose_name=_('Recurring task'))
     # The day of the recurring task's rule this task is (it may be moved to another due date since).
     occurrence_date = models.DateField(_('Planned for'), null=True, blank=True, editable=False)
+    # When a person first edited it, saved its checklist or worked on it; None: only its recurring task's plan (`planned`).
+    # Its version cannot say so: a delete and a restore step that too (COM-1).
+    touched_at = models.DateTimeField(null=True, blank=True, editable=False)
     started_at = models.DateTimeField(_('Started at'), null=True, blank=True, editable=False)
     started_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                    related_name='+', editable=False, verbose_name=_('Started by'))
@@ -423,14 +431,19 @@ class Task(AtPlace, AuditedModel):
     def is_open(self):
         return self.status in OPEN_STATUSES
 
+    def touch(self):
+        """Marks the task as a person's from now on (`planned`), once: every write of a person to it calls this before it
+        saves (its form, its checklist, tasks.services)."""
+        self.touched_at = self.touched_at or timezone.now()
+
     @classmethod
     def planned(cls, tasks):
-        """The tasks of `tasks` that are only their recurring task's plan: untouched (open, never edited, no line
-        ticked, no note) and due on their site's today or later. One rule for every place that asks (deleting,
-        changing or pausing a recurring task)."""
+        """The tasks of `tasks` that are only their recurring task's plan: untouched (open, never edited or worked on, no
+        line ticked, no note; a delete and a restore are no touch) and due on their site's today or later. One rule for
+        every place that asks (deleting, changing or pausing a recurring task)."""
         ticked = TaskChecklistItem.objects.filter(task=OuterRef('pk'), done_at__isnull=False)
         noted = TaskNote.objects.filter(task=OuterRef('pk'))
-        candidates = list(tasks.filter(series__isnull=False, status=Status.OPEN, version=1)
+        candidates = list(tasks.filter(series__isnull=False, status=Status.OPEN, touched_at__isnull=True)
                           .exclude(Exists(ticked)).exclude(Exists(noted)).with_site())
         sites = Site.all_objects.in_bulk({task.site_key for task in candidates if task.site_key})
         return [task for task in candidates if task.due_date >= site_today(sites.get(task.site_key))]

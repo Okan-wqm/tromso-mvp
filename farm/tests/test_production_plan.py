@@ -21,7 +21,7 @@ from django.utils import formats, timezone
 
 from core.island_props import props_of
 from core.models import AuditLog, KeptTable, PlatformSettings
-from core.testing import delete_confirmed, platform_settings_data
+from core.testing import delete_confirmed, platform_settings_data, rewriting
 
 from .. import withdrawal_gate
 from ..feeding import read as feeding_read
@@ -1062,7 +1062,8 @@ class ReviewOneTests(PlanTestCase):
         self.assertContains(self.client.get(self.growth_url(), {'ui': 'classic'}), why)
         # no water either: the default temperature for rations, on the board as in the plan, the profile named
         from ..models import WaterMeasurement
-        WaterMeasurement.all_objects.all().delete()
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.all_objects.all().delete()
         board = feeding_read.project([self.t1.pk], [(self.t1.pk, self.today)]).days[(self.t1.pk, self.today)]
         self.assertEqual(board.production[0].end.stand_in_note,
                          'no temperature measured: ration at 10.0 °C, the default setting — record a temperature; the '

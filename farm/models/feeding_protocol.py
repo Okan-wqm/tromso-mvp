@@ -20,7 +20,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Func, Q, Value
 from django.db.models.functions import Lower
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.models import AuditedModel
 from core.ranges import DateRange  # noqa: F401 (older migrations name it here: experiments 0001)
@@ -101,7 +101,7 @@ class FeedingProtocol(Assignable, AuditedModel):
 
     name = models.CharField(_('Name'), max_length=100)
     species = models.ForeignKey(Species, on_delete=models.PROTECT, related_name='feeding_protocols',
-                                limit_choices_to={'is_deleted': False}, verbose_name=_('Species'))
+                                limit_choices_to={'is_deleted': False}, verbose_name=pgettext_lazy('singular', 'Species'))
     status = models.CharField(_('Status'), max_length=10, choices=ProtocolStatus.choices, default=ProtocolStatus.DRAFT)
     expected_fcr = models.DecimalField(_('Expected FCR'), max_digits=4, decimal_places=2, validators=FCR)
     uneaten_pct = models.DecimalField(_('Uneaten feed (%)'), max_digits=3, decimal_places=1, null=True, blank=True,

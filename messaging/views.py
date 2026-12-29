@@ -21,6 +21,7 @@ from django.views.decorators.http import require_POST
 
 from core import dialogs, navigation, query
 from core.crud import done, render_page
+from core.models import EntryKey
 from core.ui import is_next
 
 from . import read, services
@@ -56,9 +57,12 @@ def _inbox_template(request):
     return 'messaging/inbox_next.html' if is_next(request) else 'messaging/inbox.html'
 
 
-def _list_context(user, open_id=None):
-    return {'rows': read.inbox(user), 'open_id': open_id,
-            'list_url': reverse('messaging:inbox_list') + (f'?{urlencode({"open": open_id})}' if open_id else ''),
+def _list_context(user, open_id=None, reading_id=None):
+    """The list beside the open conversation (`open_id`). `reading_id`: the same one while its latest messages are shown,
+    whose new ones are read as they come, so its row counts none; while earlier ones are read, it counts them."""
+    where = {'open': open_id, **({} if reading_id else {'earlier': 1})} if open_id else {}
+    return {'rows': read.inbox(user), 'open_id': open_id, 'reading_id': reading_id,
+            'list_url': reverse('messaging:inbox_list') + (f'?{urlencode(where)}' if where else ''),
             'poll_list': POLL_LIST, 'may_create_channel': user.has_perm(CREATE_CHANNEL)}
 
 
@@ -69,26 +73,38 @@ def inbox(request):
     return render_page(request, _inbox_template(request), _context(**_list_context(request.user)))
 
 
+def _cannot_read(participant):
+    """The other person of a direct conversation when they can no longer use Messages, else None: said above the form, for
+    what is written now is not read."""
+    if participant.conversation.is_channel:
+        return None
+    other = read.other_party(participant)
+    return None if other.user_id is None or services.contacts().filter(pk=other.user_id).exists() else other
+
+
 @permission_required(USE, raise_exception=True)
 def conversation(request, pk, form=None):
     """A conversation the person is a member of, beside their list: its latest messages (or the ones before
-    `?before=`), the compose form and, for a channel, its members. Opening it marks what it shows as read."""
+    `?before=`), the compose form and, for a channel, its members. Opening it marks the conversation read; how many of the
+    unread ones stand above what it shows is said on the link to them, which carries where they begin (`?new=`)."""
     participant = services.member(request.user, pk)
     before = query.number(request.GET.get('before', ''))
     shown, earlier = read.timeline(participant, before)
-    first_new = read.first_unread(participant, shown)
     reading_latest = before is None
+    start = None if reading_latest else query.number(request.GET.get('new', ''))
+    first_new, above = read.unread_from(participant, start, before=shown[0].pk if shown else None)
     if reading_latest and shown:
         services.mark_read(participant, shown[-1].pk)
     last_id = shown[-1].pk if shown else 0
     context = _context(
         participant=participant, conversation=participant.conversation, heading=read.title(participant),
-        shown=shown, first_new=first_new, earlier_url=f'?{urlencode({"before": shown[0].pk})}' if earlier else '',
+        shown=shown, first_new=first_new, above=above, earlier_url='?' + urlencode(
+            {'before': shown[0].pk, **({'new': first_new} if above else {})}) if earlier else '',
         latest_url=conversation_url(pk) if not reading_latest else '',
         poll_url=f"{reverse('messaging:poll', args=[pk])}?{urlencode({'after': last_id})}" if reading_latest else '',
-        poll_messages=POLL_MESSAGES, form=form or MessageForm(),
+        poll_messages=POLL_MESSAGES, form=form or MessageForm(), unread_by=_cannot_read(participant),
         members=read.members(participant.conversation) if participant.conversation.is_channel else [],
-        **_list_context(request.user, open_id=pk))
+        **_list_context(request.user, open_id=pk, reading_id=pk if reading_latest else None))
     if form is not None:
         return _refused(request, _inbox_template(request), context)
     return render_page(request, _inbox_template(request), context)
@@ -101,7 +117,7 @@ def post(request, pk):
     form = MessageForm(request.POST)
     if form.is_valid():
         try:
-            services.post_as(request.user, pk, form.cleaned_data['body'])
+            services.post_as(request.user, pk, form.cleaned_data['body'], EntryKey.posted(request.POST))
         except ValidationError as error:
             form.refused(error)
         else:
@@ -129,11 +145,13 @@ def poll(request, pk):
 
 @permission_required(USE, raise_exception=True)
 def inbox_list(request):
-    """The list of conversations again, with the open one (`?open=`) marked."""
+    """The list of conversations again, with the open one (`?open=`) marked; `?earlier=` while its page shows earlier
+    messages, so what is new in it is counted on its row."""
     open_id = request.GET.get('open', '')
     context = _list_context(request.user)
     context['open_id'] = next((row.conversation.pk for row in context['rows'] if str(row.conversation.pk) == open_id),
                               None)
+    context['reading_id'] = None if 'earlier' in request.GET else context['open_id']
     return _no_store(render(request, 'messaging/_conversation_list.html', context))
 
 
@@ -185,9 +203,9 @@ def _members_page(request, pk, form=None, error=None):
     channel = participant.conversation
     if not channel.is_channel:
         return redirect(conversation_url(pk))
-    owner = participant.is_owner
+    owner, taking_over = services.manages(participant), services.acting_owner(channel)
     context = _context(heading=_('Members of %(channel)s') % {'channel': channel.name}, conversation=channel,
-                       participant=participant, members=read.members(channel), is_owner=owner,
+                       participant=participant, members=read.members(channel), is_owner=owner, taking_over=taking_over,
                        form=(form or AddMembersForm(conversation=channel)) if owner else None, error=error,
                        back_url=conversation_url(pk))
     if form is not None or error is not None:

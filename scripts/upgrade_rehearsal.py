@@ -1,4 +1,4 @@
-"""The populated upgrade rehearsal's two steps inside the test runner's image (scripts/upgrade_rehearsal.sh runs them; CI's
+"""The populated upgrade rehearsal's steps inside the test runner's image (scripts/upgrade_rehearsal.sh runs them; CI's
 `upgrade` job runs that), against the THROWAWAY database `upgrade_rehearsal` only (it refuses any other):
 
     fill     with the BASE's code (mounted at /app; this file is the head's, mounted beside it): THE test world
@@ -11,6 +11,9 @@
              base's database already has (each operation's model, resolved on the state of its point in the plan)
              holds rows (count(*)); one the test world leaves empty fails, unless EMPTY_ALLOWED names it with why. A
              data step (RunPython, RunSQL) names no table: it is said, and its own executor test holds its rows.
+    settle   with the HEAD's code, after its migrations: what the head's database checks ask a person to put right once
+             (SETTLED, by the warning's id), done as the warning's hint says, and only when the warning is there. A
+             warning SETTLED does not know is left for the checks that follow, which then stop the rehearsal.
     crawl    with the HEAD's code, after its migrations: every page reachable from the home page, as the world's
              platform admin, in the classic look (a link to the other look is not followed), up to MAX_PAGES; any
              server error fails.
@@ -197,6 +200,30 @@ def touched():
                  f'it: {", ".join(empty)} (build its rows in the world, or name it in EMPTY_ALLOWED with why)')
 
 
+def name_the_secret_file():
+    """sensors.W004: a broker's password file is named mqtt_... (sensors 0029); the name is written in Sensors › Connections."""
+    from sensors.models.connection import SECRET_FILE, Connection
+    for row in Connection.objects.exclude(secret_file=''):
+        if not re.fullmatch(SECRET_FILE, row.secret_file):
+            row.secret_file = 'mqtt_ingest'
+            row.full_clean()                # the rule the page saves by
+            row.save()
+
+
+# {a database check's id: what a person does about it once after the upgrade}
+SETTLED = {'sensors.W004': name_the_secret_file}
+
+
+def settle():
+    """What a person puts right once after this upgrade (the module's docstring)."""
+    from django.core.checks import Tags, run_checks
+    asked = [found for found in run_checks(tags=[Tags.database], databases=['default']) if found.id in SETTLED]
+    for found in asked:
+        print(f'{found.id}: {found.msg}\n  done as it says: {found.hint}')
+        SETTLED[found.id]()
+    print(f'{len(asked)} thing(s) put right by hand after the upgrade')
+
+
 def crawl():
     """Every page reachable from the home page as the platform admin, after the head's migrations: none answers a
     server error."""
@@ -242,7 +269,9 @@ if __name__ == '__main__':
         fill()
     elif step == 'touched':
         touched()
+    elif step == 'settle':
+        settle()
     elif step == 'crawl':
         crawl()
     else:
-        sys.exit('usage: upgrade_rehearsal.py fill|touched|crawl')
+        sys.exit('usage: upgrade_rehearsal.py fill|touched|settle|crawl')

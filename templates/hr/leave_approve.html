@@ -8,6 +8,7 @@
 {% block content %}
 <form method="post" action="{% url 'hr:leaverequest_approve'|mounted:request object.pk %}" class="form">
   {% csrf_token %}
+  <input type="hidden" name="version" value="{{ object.version }}">
   {% include "hr/_leave_decision.html" with decision="approve" %}
   <div class="field">
     <label for="note">{% trans "Note" %}</label>

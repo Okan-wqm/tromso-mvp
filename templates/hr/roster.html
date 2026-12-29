@@ -1,14 +1,18 @@
 {% extends "crud/list.html" %}
-{% load i18n crud assets %}
+{% load alarm_watch i18n crud assets hr %}
 {% comment %} The Shift schedule (hr.resources.ShiftAssignmentResource): a week of the viewer's people, a cell per person
-   and day. Every figure comes from the server (hr.read.week); a cell opens the plan of that person and day. {% endcomment %}
+   and day. Every figure comes from the server (hr.read.week); a cell opens the plan of that person and day. Above it, to
+   who plans it, when nobody is on shift whom the alarms count on ({% empty_shifts %}). {% endcomment %}
 {% block extra_head %}<link rel="stylesheet" href="{% asset 'css/hr.css' %}"><script type="module" src="{% asset 'js/roster.js' %}"></script>{% endblock %}
 {% block search_placeholder %}{% trans "Search by name or number" %}{% endblock %}
 {% block above %}
+{% empty_shifts %}
 <nav class="week-nav" aria-label="{% trans 'Week' %}">
-  <a class="button button-ghost" href="?week={{ week.previous|date:'Y-m-d' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Previous week" %}</a>
+  <a class="button button-ghost" href="{% querystring week=week.previous|date:'Y-m-d' page=None ui=None %}">{% trans "Previous week" %}</a>
   <strong class="week-title">{{ week.start|date:"DATE_FORMAT" }} – {{ week.end|date:"DATE_FORMAT" }}</strong>
-  <a class="button button-ghost" href="?week={{ week.next|date:'Y-m-d' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Next week" %}</a>
+  <a class="button button-ghost" href="{% querystring week=week.next|date:'Y-m-d' page=None ui=None %}">{% trans "Next week" %}</a>
+  {% if can_add %}<a class="ui-btn" href="{% url 'hr:roster_copy'|mounted:request %}?week={{ week.start|date:'Y-m-d' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}" data-modal>{% trans "Copy this week" %}</a>{% endif %}
+  {% if to_on_site %}<a class="ui-btn" href="{% url 'hr:on_site'|mounted:request %}">{% trans "People on site" %}</a>{% endif %}
   <button type="button" class="button button-ghost" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
 </nav>
 {% if can_add or can_change or can_delete %}
@@ -17,7 +21,7 @@
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
   <input type="hidden" name="shift" value="">
-  <span class="muted">{% trans "Paint" %}</span>
+  <span class="muted">{% trans "Choose a shift, then the days" %}</span>
   {% for shift in shifts %}<button type="button" class="shift-chip tone-{{ shift.tone }}" data-shift="{{ shift.pk }}" aria-pressed="false" title="{{ shift.name }}">{{ shift.code }}</button>{% endfor %}
   <button type="button" class="shift-chip is-off" data-shift="off" aria-pressed="false">{% trans "Off" %}</button>
   {% if can_delete %}<button type="button" class="shift-chip is-off" data-shift="clear" aria-pressed="false">{% trans "Clear" %}</button>{% endif %}
@@ -40,7 +44,7 @@
 {% endblock %}
 {% block empty_text %}{% trans "The people of your team appear here with their plan for the week." %}{% endblock %}
 {% block items %}
-<p class="muted">{% blocktrans trimmed with shown=week.shown total=week.total %}{{ shown }} of {{ total }} people{% endblocktrans %}{% if week.pages > 1 %} · {% trans "Page" %} {{ week.page }}/{{ week.pages }}{% if week.page > 1 %} <a href="?week={{ week.start|date:'Y-m-d' }}&page={{ week.page|add:'-1' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Previous" %}</a>{% endif %}{% if week.page < week.pages %} <a href="?week={{ week.start|date:'Y-m-d' }}&page={{ week.page|add:'1' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Next" %}</a>{% endif %}{% endif %}</p>
+<p class="muted">{% blocktrans trimmed with shown=week.shown total=week.total %}{{ shown }} of {{ total }} people{% endblocktrans %}{% if week.pages > 1 %} · {% trans "Page" %} {{ week.page }}/{{ week.pages }}{% if week.page > 1 %} <a href="{% querystring week=week.start|date:'Y-m-d' page=week.page|add:'-1' %}">{% trans "Previous" %}</a>{% endif %}{% if week.page < week.pages %} <a href="{% querystring week=week.start|date:'Y-m-d' page=week.page|add:'1' %}">{% trans "Next" %}</a>{% endif %}{% endif %}</p>
 <div class="table-wrap">
   <table class="data-table roster" data-roster>
     <thead>
@@ -58,25 +62,32 @@
           <span class="row-sub">{% if row.department %}{{ row.department.name }}{% else %}{% trans "Not placed" %}{% endif %}</span>
         </th>
         {% for cell in row.cells %}
-        <td class="roster-cell{% if cell.blocks %} has-block{% elif cell.findings %} has-warning{% endif %}{% if cell.holiday %} is-holiday{% endif %}" data-day="{{ cell.day|date:'Y-m-d' }}"{% if cell.visible %} data-cell="{{ row.employee.pk }}:{{ cell.day|date:'Y-m-d' }}"{% endif %}>
+        <td class="roster-cell{% if cell.blocks %} has-block{% elif cell.findings %} has-warning{% endif %}{% if cell.holiday %} is-holiday{% endif %}" data-day="{{ cell.day|date:'Y-m-d' }}" data-weekday="{{ cell.day|date:'D' }}"{% if cell.visible and row.may_change %} data-cell="{{ row.employee.pk }}:{{ cell.day|date:'Y-m-d' }}"{% endif %}>
           {% if cell.visible %}
             {% if cell.assignment or cell.state == "leave" %}
               {% if cell.assignment and can_change and row.may_change %}<a class="roster-link" href="{% url 'hr:shiftassignment_edit'|mounted:request cell.assignment.pk %}" data-modal>{% endif %}
               {% if cell.state == "leave" %}<span class="shift-chip is-leave"{% if cell.shift %} title="{% blocktrans trimmed with shift=cell.shift.code %}{{ shift }} planned: to be covered{% endblocktrans %}"{% endif %}>{% trans "On leave" %}</span>{% elif cell.state == "shift" %}<span class="shift-chip tone-{{ cell.shift.tone }}" title="{{ cell.shift.name }} {{ cell.shift.starts_at|time:"TIME_FORMAT" }}–{{ cell.shift.ends_at|time:"TIME_FORMAT" }}">{{ cell.shift.code }}</span>{% else %}<span class="shift-chip is-off">{% trans "Off" %}</span>{% endif %}
               {% if cell.assignment and can_change and row.may_change %}</a>{% endif %}
-            {% elif can_add %}
+            {% elif can_add and row.may_change %}
               <a class="roster-add" href="{% url 'hr:shiftassignment_create'|mounted:request %}?employee={{ row.employee.pk }}&day={{ cell.day|date:'Y-m-d' }}" data-modal title="{% trans 'Plan this day' %}">+<span class="sr-only">{% trans "Plan this day" %}</span></a>
             {% endif %}
+            {% if cell.assignment %}{% note_of cell.assignment as note %}{% if note %}<span class="row-sub">{{ note }}</span>{% endif %}{% endif %}
             {% if cell.holiday %}<span class="roster-holiday" title="{{ cell.holiday.name }}">{{ cell.holiday.name }}</span>{% endif %}
             {% if cell.findings %}<span class="roster-finding" title="{{ cell.finding_text }}">!</span>{% endif %}
           {% endif %}
         </td>
         {% endfor %}
-        <td class="num">{{ row.planned_hours|floatformat:"-1" }}{% if row.week_findings %} <span class="roster-finding" title="{% trans 'More than the standard week' %}">!</span>{% endif %}</td>
+        <td class="num">{{ row.planned_hours|floatformat:"-1" }}{% if row.week_findings %} <span class="roster-finding" title="{{ row.week_text }}">!</span>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+{% if week.notices %}
+<section class="roster-notices" aria-labelledby="roster-notices">
+  <h2 id="roster-notices" class="section-title">{% trans "What the marks say" %}</h2>
+  <ul class="plain-list">{% for name, when, said in week.notices %}<li><strong>{{ name }}</strong>, <span>{{ when }}: {{ said }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% endblock %}
 {% block below %}{% if crew %}{% include "hr/_crew.html" %}{% endif %}{% endblock %}

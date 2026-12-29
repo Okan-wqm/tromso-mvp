@@ -17,7 +17,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
-from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
 from core.dates import day_name
 from core.fields import ChoiceArrayField
@@ -255,7 +255,7 @@ class MedicineWithdrawal(models.Model):
     # PROTECT: a species' withdrawals are the farm's food-safety data; a hard delete of the species is refused.
     species = models.ForeignKey(Species, null=True, blank=True, on_delete=models.PROTECT,
                                 related_name='medicine_withdrawals', limit_choices_to={'is_deleted': False},
-                                verbose_name=_('Species'))
+                                verbose_name=pgettext_lazy('singular', 'Species'))
     degree_days = models.DecimalField(_('Withdrawal (degree-days)'), max_digits=7, decimal_places=1, null=True,
                                       blank=True, validators=[MinValueValidator(0),
                                                               MaxValueValidator(MAX_WITHDRAWAL_DEGREE_DAYS)])
@@ -419,6 +419,11 @@ class Treatment(AuditedModel):
     reason = models.CharField(_('Reason'), max_length=20, choices=TreatmentReason.choices)
     start_date = models.DateField(_('First day'))
     end_date = models.DateField(_('Last day'))
+    # Who said, and when, that a course planned ahead was given until its last day (the suggestions, A8: asked from that day
+    # on, farm.health.read.last_day_open); empty while nobody has, and for a course recorded on its last day or later.
+    end_confirmed_at = models.DateTimeField(_('Last day confirmed'), null=True, blank=True, editable=False)
+    end_confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                         related_name='+', editable=False, verbose_name=_('Last day confirmed by'))
     dose_value = models.DecimalField(_('Dose'), max_digits=10, decimal_places=3, null=True, blank=True,
                                      validators=[MinValueValidator(0)])
     dose_unit = models.CharField(_('Dose unit'), max_length=20, blank=True, choices=DoseUnit.choices)
@@ -459,8 +464,15 @@ class Treatment(AuditedModel):
     )
     outside_lots = models.CharField(_('Lot numbers'), max_length=200, blank=True)
     outside_reference = models.CharField(_('Document number'), max_length=100, blank=True)
+    # Against sea lice in some of a site's units: why the others are left out (lakselusforskriften § 9, LAW-15).
+    partial_reason = models.CharField(_('Why not every unit of the site'), max_length=500, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # Entered again in place of a voided treatment (`replaces`, once), as a stock operation and a feeding are
+    # (farm/health/services.py, `record_treatment`).
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name='entered_again_as', editable=False,
+                                    verbose_name=_('Entered again in place of'))
 
     class Meta:
         db_table = 'treatments'
@@ -487,6 +499,9 @@ class Treatment(AuditedModel):
                                           'treatment without a medicine names none.')),
             models.CheckConstraint(condition=Q(end_date__gte=F('start_date')), name='chk_treatments_dates',
                                    violation_error_message=_('The last day cannot be before the first.')),
+            models.CheckConstraint(condition=Q(end_confirmed_at__isnull=True, end_confirmed_by__isnull=True)
+                                   | Q(end_confirmed_at__isnull=False, end_confirmed_by__isnull=False),
+                                   name='chk_treatments_end_confirmed'),
             models.CheckConstraint(condition=_both_or_neither('dose_value', 'dose_unit'), name='chk_treatments_dose',
                                    violation_error_message=_('A dose needs its unit, and a unit its dose.')),
             models.CheckConstraint(condition=_both_or_neither('amount_value', 'amount_unit'),
@@ -574,6 +589,11 @@ class Treatment(AuditedModel):
     def is_medicinal(self):
         return self.method in MEDICINAL
 
+    @property
+    def sedates(self):
+        """Whether its medicine is an anaesthetic or a sedative."""
+        return self.medicine_id is not None and self.medicine.kind == MedicineKind.ANAESTHETIC
+
 
 # ---- health events ------------------------------------------------------------------------------------
 class EventKind(models.TextChoices):
@@ -639,6 +659,9 @@ class HealthEvent(AuditedModel):
         kept=ngettext_lazy('%(count)d health event names it: keep “%(category)s” ticked.',
                            '%(count)d health events name it: keep “%(category)s” ticked.', 'count'),
     )
+    # the two assessments § 7 second paragraph asks of an unexplained mortality (farm/health/assessment.py; LAW-13)
+    assessed_on = models.DateField(_('Assessed on'), null=True, blank=True)
+    reassessed_on = models.DateField(_('Assessed again on'), null=True, blank=True)
     lab = SupplierLink(
         Supplier, null=True, blank=True, on_delete=models.PROTECT, related_name='lab_results',
         category=SupplyCategory.LABORATORY, verbose_name=_('Laboratory'),
@@ -673,6 +696,13 @@ class HealthEvent(AuditedModel):
             models.CheckConstraint(condition=Q(closed_on__isnull=True) | Q(closed_on__gte=F('date')),
                                    name='chk_health_events_closed_on',
                                    violation_error_message=_('An event is closed on or after its date.')),
+            models.CheckConstraint(condition=Q(assessed_on__isnull=True) | Q(assessed_on__gte=F('date')),
+                                   name='chk_health_events_assessed_on',
+                                   violation_error_message=_('An event is assessed on or after its date.')),
+            models.CheckConstraint(
+                condition=Q(reassessed_on__isnull=True) | Q(assessed_on__isnull=False, reassessed_on__gte=F('assessed_on')),
+                name='chk_health_events_reassessed_on',
+                violation_error_message=_('The second assessment comes after the first: give both days.')),
             _void_rule('health_events'),
         ]
         indexes = [models.Index(fields=['date'])]
@@ -689,6 +719,16 @@ class HealthEvent(AuditedModel):
             errors['confirmation'] = ValidationError(_('Is the diagnosis suspected or confirmed?'))
         elif self.confirmation and not self.diagnosis:
             errors['confirmation'] = ValidationError(_('Without a diagnosis there is nothing to confirm.'))
+        if self.assessed_on and self.date and self.assessed_on < self.date:
+            errors['assessed_on'] = ValidationError(_('An event is assessed on or after its date.'))
+        if self.reassessed_on and (not self.assessed_on or self.reassessed_on < self.assessed_on):
+            errors['reassessed_on'] = ValidationError(_('The second assessment comes after the first: give both days.'))
+        for name in ('assessed_on', 'reassessed_on'):
+            # a second assessment still to come would owe the notice, and a first one say the vet has been, already now
+            if name not in errors and getattr(self, name) and self.site_id:
+                from ..stock.dates import site_today
+                if getattr(self, name) > site_today(self.site):
+                    errors[name] = ValidationError(_('The date cannot be in the future.'))
         if self.closed_on and self.date and self.closed_on < self.date:
             errors['closed_on'] = ValidationError(_('An event is closed on or after its date.'))
         elif self.closed_on and self.site_id:

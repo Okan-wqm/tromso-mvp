@@ -37,10 +37,17 @@ test('the delete confirmation in a browser', { skip: skipWithout(BROWSERS) }, as
       await tab.goto(`${origin}/page/industry/nb`);
       await tab.waitForSelector('[data-island="confirmdelete"][data-mounted] form');
       assert.deepEqual(await state(tab), { disabled: false, busy: null });
-      await tab.evaluate(() => { document.querySelector('form')?.addEventListener('submit', (event) => event.preventDefault()); });
+      // the page sends the form itself (frontend/save.ts); the page it is told to go to does not come (204), so this one stays
+      let posts = 0;
+      await tab.route((url) => !url.pathname.startsWith('/page/') && !/\.(js|css|woff2)$/.test(url.pathname), async (route) => {
+        if (route.request().method() === 'POST') posts += 1;
+        await route.fulfill({ status: 204, headers: { 'X-Go-To': '/gone' } });
+      });
       await tab.click('button[type="submit"]');
       await tab.waitForFunction(() => (document.querySelector('button[type="submit"]') as HTMLButtonElement).disabled, undefined, { polling: 50 });
       assert.deepEqual(await state(tab), { disabled: true, busy: 'true' });
+      await tab.waitForTimeout(500);
+      assert.deepEqual([posts, await state(tab)], [1, { disabled: true, busy: 'true' }], 'sent once, and closed until its page is gone');
       await tab.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
       await tab.waitForFunction(() => !(document.querySelector('button[type="submit"]') as HTMLButtonElement).disabled, undefined, { polling: 50 });
       assert.deepEqual(await state(tab), { disabled: false, busy: null });

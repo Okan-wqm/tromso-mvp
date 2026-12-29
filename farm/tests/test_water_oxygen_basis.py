@@ -6,6 +6,7 @@ one resolver (owner rule A9): the point's latest temperature and salinity fresh 
 0 for the salinity; with none, the person is asked for it. So an offer is never re-stamped as a fresh value (P3), a
 backdated entry never takes a value measured after it (P4), and another point's values never land on the point chosen
 (P5); a temperature typed alone is a measurement and is stored (P6)."""
+from core.testing import rewriting
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -129,12 +130,13 @@ class StoredAsProvenanceTests(OxygenBasisCase):
     @withdrawal_gate.opened('test fixture: water samples and points written straight in the database')
     def test_the_database_holds_a_basis_only_beside_an_oxygen_and_never_beside_its_own_value(self):
         sample = self.sample(hours=1, ph='7')
-        for values in ({'oxygen_basis_temperature_c': D('9'), 'oxygen_basis_temperature_source': 'manual'},
-                       {'oxygen_mg_l': D('8'), 'temperature_c': D('9'), 'oxygen_basis_temperature_c': D('9'),
-                        'oxygen_basis_temperature_source': 'manual'},
-                       {'oxygen_mg_l': D('8'), 'oxygen_basis_temperature_c': D('9')}):
-            with self.subTest(values=values), self.assertRaises(IntegrityError), transaction.atomic():
-                WaterMeasurement.objects.filter(pk=sample.pk).update(**values)
+        with rewriting(WaterMeasurement):
+            for values in ({'oxygen_basis_temperature_c': D('9'), 'oxygen_basis_temperature_source': 'manual'},
+                           {'oxygen_mg_l': D('8'), 'temperature_c': D('9'), 'oxygen_basis_temperature_c': D('9'),
+                            'oxygen_basis_temperature_source': 'manual'},
+                           {'oxygen_mg_l': D('8'), 'oxygen_basis_temperature_c': D('9')}):
+                with self.subTest(values=values), self.assertRaises(IntegrityError), transaction.atomic():
+                    WaterMeasurement.objects.filter(pk=sample.pk).update(**values)
 
 
 class RoundTests(OxygenBasisCase):

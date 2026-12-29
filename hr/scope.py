@@ -13,12 +13,16 @@ live production department (Production › Team); everyone else is the office's 
 is never lost. It is read from the placements, never stored, and only narrows the reach above: `realm=None` is the
 reach as it is."""
 from datetime import timedelta
+from functools import reduce
+from operator import and_
 
 from django.db.models import Exists, OuterRef, Q
+from django.utils.translation import gettext_lazy as _
 
 from farm.stock.dates import site_today
 
 from .models import Employee, OfficeDepartment, Posting
+from .names import by_name
 
 ALL = 'hr.all_employee'
 ALL_PRODUCTION = 'hr.all_production_employee'
@@ -109,19 +113,49 @@ def can_manage(user, department):
     return placeable(user)(department)
 
 
+# The links of a department that decide whose people a person reaches (`managed_departments`): its manager, and what an
+# office department stands under, whose manager reaches the people below.
+DECIDE_REACH = ('manager', 'parent')
+
+
+def names_managers(user):
+    """Whether `user` sets a department's `DECIDE_REACH`, production or office: a holder of Everyone, who reaches all the
+    people those links could show. Anyone else who may write departments could put themselves, or somebody else, over people
+    their role does not show them. The one rule, asked by both forms (hr.forms.department_manager) and by a restore
+    (`withheld_from`)."""
+    return user is not None and user.has_perm(ALL)
+
+
+def withheld_from(user, department):
+    """AuditedModel.withheld_on_restore of a department: brought back by someone who names no manager, it comes without one,
+    as a new one of theirs does. What an office department stands under stays, as they choose it for a new one: a department
+    people were ever placed in is not deleted, so one that comes back is as empty as a new one. The system's own restore (no
+    person) changes nothing."""
+    if user is None or names_managers(user) or department.manager_id is None:
+        return {}
+    return {'manager': _('It decides whose people a person sees: those whose role has Everyone on Employees choose it.')}
+
+
 def by_day(user, objects, employee='employee', day='day', realm=None):
     """`objects` (records of a person, dated by the field `day`) narrowed to those whose person the user reached ON THAT DAY:
     a record belongs to the manager of the department the person was placed in on its day, so a person who moved leaves
     their old records with the old manager. A holder of Everyone reaches all; a person always reaches their own. With a
     realm, only the records whose person was in it on the record's day."""
+    reached = _reached(user, employee, day, realm)
+    return objects if reached is None else objects.filter(reached)
+
+
+def _reached(user, employee, day, realm):
+    """`by_day` as a condition on the record's own row, or None when every record is reached."""
+    conditions = []
     if realm is not None:
-        inside = _placed_in_production(OuterRef(f'{employee}_id'), OuterRef(day))
-        objects = objects.filter(inside if realm == PRODUCTION else ~inside)
-    if user.has_perm(ALL):
-        return objects
-    placed = Posting.objects.filter(managed(user), employee=OuterRef(f'{employee}_id'), valid_from__lte=OuterRef(day)).filter(
-        Q(valid_until__isnull=True) | Q(valid_until__gte=OuterRef(day)))
-    return objects.filter(Q(**{f'{employee}__user': user}) | Exists(placed))
+        inside = Q(_placed_in_production(OuterRef(f'{employee}_id'), OuterRef(day)))
+        conditions.append(inside if realm == PRODUCTION else ~inside)
+    if not user.has_perm(ALL):
+        placed = Posting.objects.filter(managed(user), employee=OuterRef(f'{employee}_id'), valid_from__lte=OuterRef(day)).filter(
+            Q(valid_until__isnull=True) | Q(valid_until__gte=OuterRef(day)))
+        conditions.append(Q(**{f'{employee}__user': user}) | Q(Exists(placed)))
+    return reduce(and_, conditions) if conditions else None
 
 
 def stretches(user, objects, realm=None, day='company_day'):
@@ -130,9 +164,12 @@ def stretches(user, objects, realm=None, day='company_day'):
     the same placement gives the stretch its clock), and while it is still open also to whoever reaches the person
     today. An open stretch is today's business: a person who moved since they clocked in is told to
     ask their lead, and their lead of today is who closes a forgotten clock-out (review R9). Once closed it is history of
-    its day. The SQL form of `reaches_stretch`, held to it by a test."""
-    still_open = Q(clock_out__isnull=True, employee__in=team(user, realm=realm).values('pk'))
-    return objects.filter(Q(pk__in=by_day(user, objects, 'employee', day, realm).values('pk')) | still_open)
+    its day. The SQL form of `reaches_stretch`, held to it by a test. Asked of each row, never through the list of all the
+    stretches ever reached: that list grows with every day the farm runs."""
+    reached = _reached(user, 'employee', day, realm)
+    if reached is None:
+        return objects
+    return objects.filter(reached | Q(clock_out__isnull=True, employee__in=team(user, realm=realm).values('pk')))
 
 
 def reaches_stretch(user, employee, day, still_open=False):
@@ -155,6 +192,18 @@ def deciding(user, requests, realm=None):
     return by_day(user, requests, 'employee', 'first_day', realm).exclude(employee__user=user)
 
 
+def sees_every_type(user):
+    """Whether `user` may read the type (sick, annual) of every leave they reach, and so what is left of it: a holder of
+    Everyone, or who may decide leave (Edit), to replace a shift. Anyone else reads only the type of their own: a type is
+    health data when it says sick, and a reader without the right to decide has no need of it."""
+    return user.has_perm(ALL) or user.has_perm(LEAVE_DECIDER)
+
+
+def sees_type(user, employee):
+    """`sees_every_type`, or the person's own leave."""
+    return (employee.user_id is not None and employee.user_id == user.pk) or sees_every_type(user)
+
+
 def sees_reason(user, employee):
     """Whether `user` reads (and so may change) the reason of `employee`'s leave requests: the person's own words, for
     themselves and the holders of Everyone only; a lead reads the type and the days, never the reason."""
@@ -163,15 +212,23 @@ def sees_reason(user, employee):
 
 def team(user, day=None, realm=None):
     """The employees `user` may reach on `day` (the company's today by default), only those in `realm` that day if one is
-    given: live rows only. Path joins bypass the soft-delete manager, so a deleted department or placement is left out
-    explicitly."""
+    given, by name (hr.names): live rows only. Path joins bypass the soft-delete manager, so a deleted department or
+    placement is left out explicitly."""
     day = day or site_today(None)
     if user.has_perm(ALL):
         people = Employee.objects.all()
     else:
         members = Posting.objects.filter(managed(user) & covering(day)).values('employee')
         people = Employee.objects.filter(Q(user=user) | Q(pk__in=members))
-    return people.filter(in_realm(realm, day)) if realm is not None else people
+    return (people.filter(in_realm(realm, day)) if realm is not None else people).order_by(*by_name())
+
+
+def duty_known(user, accounts):
+    """Those of `accounts` (ids) of whom `user` may know whether they are on shift now: with the right to read the schedule
+    or the attendance, the people they reach today (`team`)."""
+    if not accounts or not (user.has_perm('hr.view_shiftassignment') or user.has_perm('hr.view_attendancerecord')):
+        return set()
+    return set(team(user).filter(user__in=accounts).values_list('user', flat=True))
 
 
 def can_reach(user, employee, day=None):

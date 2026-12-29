@@ -7,6 +7,7 @@
 {% block details %}
 {% plate span=12 %}
   <p>{% include "experiments/_status.html" with experiment=object %}{% if phase %} <span class="status-line">{% if phase.0 == "during" %}{% blocktrans trimmed with day=phase.1 total=phase.2 %}Day {{ day }} of {{ total }}{% endblocktrans %}{% elif phase.0 == "before" %}{% blocktrans trimmed count days=phase.3 %}Day 0 is in {{ days }} day{% plural %}Day 0 is in {{ days }} days{% endblocktrans %}{% else %}{% blocktrans trimmed count days=phase.3 %}The final weighing was {{ days }} day ago{% plural %}The final weighing was {{ days }} days ago{% endblocktrans %}{% endif %}</span>{% endif %}</p>
+  {% if sign %}<div class="notice{% if sign.1 %} notice-warning{% endif %}"><strong>{% trans "Withdrawal sign" %}</strong><p>{{ sign.0 }}</p></div>{% endif %}
   <dl class="facts">
     <div><dt>{% trans "Experiment number" %}</dt><dd>{{ object.code }}</dd></div>
     <div><dt>{% trans "Site" %}</dt><dd>{{ object.site.name }}</dd></div>

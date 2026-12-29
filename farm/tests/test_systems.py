@@ -258,7 +258,7 @@ class SystemAuditAndPermissionTests(SystemTestCase):
         system = self.make()
         response = self.client.get(reverse('farm:system_list'))
         self.assertContains(response, 'System A')
-        self.assertNotContains(response, reverse('farm:system_edit', args=[system.pk]))
+        self.assertNotContains(response, reverse('farm:system_edit', args=[system.pk]) + '"')    # its read page's begins the same
         for url in (reverse('farm:system_create'), reverse('farm:system_delete', args=[system.pk])):
             self.assertEqual(self.client.post(url, system_data(self.bergen)).status_code, 403)
 

@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from django.test import SimpleTestCase
 
+from core.models import PlatformSettings
 from farm.feeding import services as feeding_services
 from farm.models import (
     Batch, Feed, FeedingProtocol, FeedingRecord, HandlingPlanItem, HandlingRule, ProtocolAssignment, ProtocolBand,
@@ -183,6 +184,15 @@ class BiomassTests(ReportTestCase):
                                                                                'measured_on': '2026-10-20'}))
         self.assertEqual(row['feed'], [{'feed': 'Grower 2', 'feed_type': 'grower', 'kg': '0.3'}])
         self.assertEqual((row['harvested'], row['moved_out'], row['losses']), ([], [], []))
+        # For how long a weighing counts is the platform owner's (XCK-10): 41 days before the month's end, 11 before it.
+        for days, first, second in ((41, biomass.BOOK, biomass.BOOK), (40, biomass.STALE, biomass.BOOK),
+                                    (10, biomass.STALE, biomass.STALE)):
+            with self.subTest(days=days):
+                PlatformSettings.objects.update(report_weighing_days=days)
+                again = compute.compute(report)
+                bases = {item['fish']: item['basis']['method'] for item in next(iter(again.content['units'].values()))['stock']}
+                self.assertEqual((bases[500], bases[800]), (first, second))
+                self.assertEqual(f'no weighing in the {days} days' in ' '.join(again.warnings), days < 41)
         # Year class is entered per batch (D-14); until it is, the report is not ready.
         self.assertEqual([text for text in result.problems if 'year class' in text],
                          [f'Batch {self.first.code} has no year class (Operations › Production units).',

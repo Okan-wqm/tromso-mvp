@@ -1,6 +1,6 @@
 """What the data map (core.datamap) cannot read from the code, for the knowledge tables the two tabs do not save: the
 text read from a document's file, and what the review of an entry sets."""
-from core.datamap import Screen, computed, no, system
+from core.datamap import Screen, computed, elsewhere, no, system
 
 from . import views
 from .resources.document import DocumentResource
@@ -19,6 +19,7 @@ SCREENS = {
         columns={'*': computed('read from the document\'s PDF, page by page (knowledge/extraction.py)')},
     ),
     'KnowledgeEntry': Screen(
+        unread={'search_vector': elsewhere('the search over the entries (knowledge/search.py)')},
         edit=(views.review_entry,),
         columns={name: system('set by the review: marked reviewed by the person, or taken back to draft')
                  for name in ('status', 'reviewed_by', 'reviewed_at')},

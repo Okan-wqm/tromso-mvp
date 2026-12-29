@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
+from django.db import transaction
 from django.urls import reverse
 
 from core.models import AuditLog, PlatformSettings
@@ -153,19 +154,23 @@ class ReferenceDataTests(DeliveryTestCase):
         self.delivered(change, delivery)
         self.stored(delivery)
 
-    def test_a_middle_point_made_inactive_asks_about_the_delivery(self):
+    def test_a_middle_point_made_inactive_changes_no_day_before_it(self):
+        """FAC-V2: the days it was read keep its samples, so fish delivered in good time are not brought inside a withdrawal
+        and nothing is asked (it asked, and the past days lost their water)."""
         bath = self.medicine(degree_days=55)
         for days_ago in (5, 4, 3):
             self.temperature(self.t1, days_ago, '20')
         self.treat(bath, 6, 6)
-        delivery = self.deliver(1)
+        self.deliver(1)
         point = point_of(self.t1)
-        change = self.page('farm:samplingpoint_edit', point, drop=('is_active',))
-        self.delivered(change, delivery)
+        url = reverse('farm:samplingpoint_edit', args=[point.pk])
+        data = edit_data(self.client.get(url).context['form'])
+        data.pop('is_active')
+        self.assertEqual(self.client.post(url, data).status_code, 302)
         self.assertFalse(SamplingPoint.all_objects.get(pk=point.pk).is_active)
-        self.stored(delivery)
+        self.assertEqual((self.held(day=self.day(1)), self.held()), ([], []))
 
-    def test_a_unit_moved_into_a_cold_loop_asks_about_the_delivery(self):
+    def test_a_unit_moved_into_a_cold_loop_before_the_delivery_asks_about_it_and_one_moved_now_does_not(self):
         loop = System.objects.create(name='RAS 1', code='R1', site=self.bergen, production_department=self.hall)
         with gate.opened('test fixture: the assumed temperature'):
             Species.objects.filter(pk=self.salmon.pk).update(withdrawal_temperature_c=Decimal(10))
@@ -175,7 +180,14 @@ class ReferenceDataTests(DeliveryTestCase):
         self.treat(self.medicine(degree_days=50), 8, 8)      # T-01 has no sample: 10 °C a day, free from 2 days ago
         self.assertEqual(self.held(day=self.day(1)), [])
         delivery = self.deliver(1)
-        change = self.page('farm:tank_edit', self.t1, system=str(loop.pk))
+        url = reverse('farm:tank_edit', args=[self.t1.pk])
+        with transaction.atomic():                           # moved now: yesterday's water is not the loop's (FAC-1)
+            data = edit_data(self.client.get(url).context['form'], system=str(loop.pk))
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+            self.assertEqual(self.held(day=self.day(1)), [])
+            transaction.set_rollback(True)
+        change = self.page('farm:tank_edit', self.t1, system=str(loop.pk),
+                           loop_moved_at=f'{self.day(7):%d.%m.%Y} 12:00')
         self.delivered(change, delivery)
         self.assertEqual(Tank.objects.get(pk=self.t1.pk).system, loop)
         self.stored(delivery)

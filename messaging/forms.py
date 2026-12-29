@@ -3,6 +3,8 @@ whose refusals come back on the field they concern (`refused`)."""
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from core.fields import LinesField
+
 from . import services
 from .models import MAX_BODY, Participant, person_name
 
@@ -28,8 +30,8 @@ class ServiceForm(forms.Form):
 
 
 class MessageForm(ServiceForm):
-    body = forms.CharField(label=_('Message'), max_length=MAX_BODY,
-                           widget=forms.Textarea(attrs={'rows': 2, 'data-submit-on-enter': ''}))
+    body = LinesField(label=_('Message'), max_length=MAX_BODY,
+                      widget=forms.Textarea(attrs={'rows': 2, 'data-submit-on-enter': ''}))
 
 
 class DirectForm(ServiceForm):

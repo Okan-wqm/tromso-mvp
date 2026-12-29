@@ -73,6 +73,8 @@ WRITE_PATHS = {
     'farm/handling/check.py': 'the handling acknowledgements',
     'farm/health/arrival.py': 'what fish were given before they came: the treatment and the answer kept on the batch, written '
                               'inside the stock services’ checked and guarded calls',
+    'farm/loops.py': 'which system a unit was in and what a system was nested in, over time: a move on an earlier moment, a '
+                     'correction and what a restore puts back (a move now is the database’s, by its triggers)',
     'farm/water/points.py': 'the sampling points',
     'sensors/bindings.py': 'where a channel measures',
     'sensors/credentials.py': "the broker's credentials",
@@ -104,6 +106,8 @@ WRITES_ALLOWED = {
     'hr/demo_company.py': (8, "the demonstration company's reference rows (site, departments, shifts, holiday, leave "
                            "types: get_or_create) and its departments' managers, for seed_hr_demo (devtool) and "
                            'seed_stack_proof (core/management/stackproof.py) only; its people through hr.services'),
+    'hr/resources/scheduling.py': (1, "Norway's public holidays of a year, ticked on one page: each row saved and logged as "
+                                      "crud's own create does, all or none (crud creates one record a form)"),
     # Write paths of their own, counted rather than exempted whole (the landing review, M-2): a new write in the module
     # that answers "may these fish be harvested" fails here until it is reviewed.
     'farm/health/withdrawal.py': (4, 'the withdrawal acknowledgements and their approvals (2), and the what-if of a '
@@ -137,7 +141,7 @@ READS_ALLOWED = {
     ('experiments/read.py', 'FeedingRecord'): 3,
     ('farm/feeding/read.py', 'Batch'): 4,
     ('farm/feeding/read.py', 'StockMovement'): 4,
-    ('farm/feeding/views.py', 'Batch'): 6,
+    ('farm/feeding/views.py', 'Batch'): 5,
     ('farm/forms/assignment.py', 'Batch'): 4,
     ('farm/forms/assignment.py', 'StockMovement'): 2,
     ('farm/forms/harvest.py', 'Batch'): 5,
@@ -179,7 +183,7 @@ READS_ALLOWED = {
     ('reports/compute/biomass.py', 'FeedingRecord'): 1,
     ('reports/compute/cleaner.py', 'Batch'): 2,
     ('reports/compute/cleaner.py', 'FeedingRecord'): 1,
-    ('reports/compute/lice.py', 'LiceCount'): 7,
+    ('reports/compute/lice.py', 'LiceCount'): 4,
     ('reports/compute/lice.py', 'StockOperation'): 2,
     ('reports/compute/lice.py', 'Treatment'): 15,
     ('reports/compute/notices.py', 'Batch'): 2,
@@ -298,7 +302,7 @@ ROWS_AS_STORED = ('QuerySet', 'unsealed')         # calls that give a model's ro
 # {module: (count, reason)}: writes whose model the scan cannot name (`low_level_writes`). Lower, never raise.
 LOW_LEVEL_ALLOWED = {
     'core/crud.py': (1, "a tab's row list saved as one list: the rows of whatever model its formset edits "
-                        '(RowList.save), a list a service-written model never has (Resource.left_to_crud)'),
+                        '(RowList.replace), a list a service-written model never has (Resource.left_to_crud)'),
     'core/models.py': (2, "the delete plan's own columns of the record itself (AuditedModel._write: mark_deleted, "
                           'detach; every link into a declared model is PROTECT, so none is taken along), and the form '
                           "key's row (EntryKey.note)"),
@@ -310,6 +314,7 @@ LOW_LEVEL_ALLOWED = {
     'farm/health/withdrawal.py': (2, "the what-if of a moved or restored record: the record's own row put as it would "
                                      'be, through its plain manager, inside a savepoint that is always rolled back '
                                      '(weighing a write, weighing a restore); never a write that stays'),
+    'farm/loops.py': (1, 'a period of what a unit or a system was in, given by model (PERIODS), neither service-written'),
     'hr/management/commands/seed_hr_demo.py': (1, "the demonstration's accounts (get_user_model(): no record any "
                                                   'service writes)'),
     'reports/services.py': (2, "a closure or a duty done taken away (_take_away, given by model) and a correction's "
@@ -664,6 +669,7 @@ NON_LITERAL_SQL = {
                               'migrate'),
     'core/rev.py': (2, "the revision triggers' repair replaying the migration's DDL (manage.py core_rev_*), and the "
                        "TimescaleDB update's look for constraint triggers on hypertables (a SELECT)"),
+    'farm/loops.py': (1, 'whether what a unit’s water is read from changed since a moment (CHANGED: a SELECT)'),
     'sensors/management/commands/sensors_ingest_role.py': (2, "the ingest role's ALTER ROLE through psycopg's sql "
                                                               'composition (quoted identifiers and literals)'),
     'sensors/read.py': (3, "the readings' SELECTs, built from module constants only"),
@@ -1005,7 +1011,7 @@ class OneWriterTests(SimpleTestCase):
         self.assertTrue({'AttendanceRecord', 'Employee', 'LeaveRequest', 'Posting', 'ShiftAssignment', 'StockOperation',
                          'Task', 'Report'} <= names, names)
         self.assertEqual({model.__name__ for model in self.declared},
-                         {'AttendanceRecord', 'Employee', 'LeaveRequest', 'Posting', 'ShiftAssignment',
+                         {'AttendanceRecord', 'ClockOutProposal', 'Employee', 'LeaveRequest', 'Posting', 'ShiftAssignment',
                           'InventoryItem'})
 
     def test_a_declared_model_is_written_by_its_service(self):

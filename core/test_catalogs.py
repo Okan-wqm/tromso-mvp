@@ -1,4 +1,5 @@
 """The message catalogs: complete, translated, in step with the code, and every tab translatable."""
+import ast
 import io
 import json
 import os
@@ -45,6 +46,25 @@ def forms_of(value):
     return value if isinstance(value, tuple) else (value,)
 
 
+class ExtractorNamesTests(SimpleTestCase):
+    """makemessages finds a text by the name of the function around it: `gettext as _now` hid "%(withdrawal)s, from the product
+    text" and "%(channel)s bound to %(target)s." from every catalog: English in every language, and no test missed them."""
+
+    def test_the_code_calls_the_translation_functions_by_names_makemessages_knows(self):
+        found = []
+        for config in apps.get_app_configs():
+            root = Path(config.path)
+            if not root.is_relative_to(settings.BASE_DIR):
+                continue
+            for path in root.rglob('*.py'):
+                if re.search(r'gettext', text := path.read_text(encoding='utf-8')):
+                    found += [f'{path.relative_to(settings.BASE_DIR)}: {name.name} as {name.asname}'
+                              for node in ast.walk(ast.parse(text)) if isinstance(node, ast.ImportFrom)
+                              and node.module == 'django.utils.translation' for name in node.names
+                              if 'gettext' in name.name and name.asname not in (None, '_')]
+        self.assertEqual(found, [])
+
+
 class CatalogCompletenessTests(SimpleTestCase):
     """What a person translating would trip over: an empty, fuzzy or broken translation."""
 
@@ -86,6 +106,26 @@ class CatalogCompletenessTests(SimpleTestCase):
                         if not isinstance(message.id, tuple):
                             self.assertEqual(named_placeholders(text), allowed)
                             self.assertEqual(tags(text), tags(message.id))
+
+    # Words the glossary (docs/i18n.md) gives one translation: {the English word: {language: what each translation of a text
+    # with it says, a pattern in lower case}}.
+    GLOSSARY = {
+        'overdue': {'nb': 'forfal', 'tr': 'gecik|günü geçti'},
+        'cull': {'nb': 'utsort|avliv', 'tr': 'itlaf'},
+    }
+
+    def test_a_word_of_the_glossary_is_said_as_the_glossary_says(self):
+        """UI-16: Norwegian "overdue" was "forsinket" in three counted texts, Turkish "culled" "ayıklanan" (sorted out) in
+        the feed ratios'."""
+        for word, languages in self.GLOSSARY.items():
+            for language, said in languages.items():
+                messages = [message for message in self.messages(language)
+                            if re.search(rf'\b{word}', ' '.join(forms_of(message.id)), re.I)]
+                self.assertGreater(len(messages), 5, (word, language))
+                for message in messages:
+                    for text in forms_of(message.string):
+                        with self.subTest(word=word, language=language, msgid=message.id):
+                            self.assertRegex(text.replace('İ', 'i').lower(), said)
 
     def test_what_a_form_of_django_says_is_translated_or_named_for_our_catalogs(self):
         """UI-10: "- Select an option -" stood in English on 90 Norwegian pages, and a password that was too short was
@@ -304,7 +344,7 @@ class TypeScriptTests(SimpleTestCase):
 
     ROOT = Path(settings.BASE_DIR)
     # Key names the browser reports, not text.
-    KEY_NAMES = {'Escape', 'Enter', 'Delete', 'Backspace', 'Home'}
+    KEY_NAMES = {'Escape', 'Enter', 'Delete', 'Backspace', 'Home', 'Tab'}
 
     @classmethod
     def shipped(cls, root):

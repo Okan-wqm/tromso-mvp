@@ -15,7 +15,7 @@
       {% for binding in objects %}
       <tr>
         <td><a class="row-title" href="{% url 'sensors:binding_list' %}?channel={{ binding.channel_id }}">{{ binding.channel.code }}</a><span class="row-sub">{{ binding.channel.device.code }} · #{{ binding.channel.channel_no }}</span></td>
-        <td>{{ binding.target }}{% if binding.note %}<span class="row-sub">{{ binding.note }}</span>{% endif %}</td>
+        <td><a href="{% url 'sensors:binding_detail' binding.pk %}" data-modal>{{ binding.target }}</a>{% if binding.note %}<span class="row-sub">{{ binding.note }}</span>{% endif %}</td>
         <td>{{ binding.get_role_display }}</td>
         <td>{{ binding.valid_from|site_clock:binding.clock|date:"DATETIME_FORMAT" }}</td>
         <td>{% if binding.valid_to %}{{ binding.valid_to|site_clock:binding.clock|date:"DATETIME_FORMAT" }}{% else %}<span class="badge">{% trans "now" %}</span>{% endif %}</td>

@@ -62,10 +62,12 @@ class ProductionDepartmentResource(Resource):
         return {
             'columns': [L.column('department', _('Production department')), L.column('type', _('Type')),
                         L.column('site', _('Site')), L.column('manager', _('Manager')),
-                        L.column('capacity', _('Capacity'), numeric=True)],
+                        L.column('capacity', _('Capacity (kg of fish)'), numeric=True)],
             'notices': notices,
             'rows': [L.row(department.pk, {
-                'department': L.title(view, context, department, department.name, sub=[department.code]),
+                'department': L.title(view, context, department, department.name, sub=[
+                    department.code if department.status == department.Status.ACTIVE else
+                    f'{department.code} · {department.get_status_display()}']),
                 'type': L.cell(department.get_type_display()),
                 'site': L.cell(department.site.name) if department.site
                 else L.cell(chip=L.chip('warning', _('No site'))),

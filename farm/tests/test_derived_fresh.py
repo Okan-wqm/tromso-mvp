@@ -3,6 +3,7 @@ freshness is the earliest moment any of the values it was worked out with stops 
 `derived_until`, the inputs each parameter declares in farm/water/parameters.py), never later than its own row's hours.
 An NH₃ worked out from a 5-day-old pH was fresh for its own 168 h while the pH it came from was fresh for 72 h. Every
 reader asks `read.Reading.fresh` / `fresh_until`, so the pages, the cards and the alarms say it the same way."""
+from core.testing import rewriting
 import contextlib
 from datetime import timedelta
 from unittest import mock
@@ -260,7 +261,8 @@ class SampleTemperatureTests(WaterTestCase):
         observation = read.Observation(
             self.mid1, self.ago(hours=1), read.Origin.SENSOR,
             {TAN: D('1.000'), PH: D('7.50'), TEMPERATURE: D('12.0'), SALINITY: D('0.0')}, fresh_for=7200,
-            ph=read.SensorPh('total', D('7.40'), formula=4, temperature=D('12.0'), temperature_until=conversion_ends))
+            ph=read.SensorPh('total', D('7.40'), formula=4, temperature=D('12.0'), salinity=D('0.0'),
+                             temperature_until=conversion_ends))
         nh3 = read.Context([self.mid1], self.now - read.WINDOW).readings(observation)[NH3]
         self.assertEqual(nh3.inputs_until[PH], conversion_ends)
         self.assertEqual(nh3.fresh_until, conversion_ends)
@@ -418,7 +420,8 @@ class ShellParityTests(WaterTestCase):
         base = samples[0].created_at
         for index, sample in enumerate(samples):
             entered = base if index >= 6 else base + timedelta(minutes=(index * 7) % 5)
-            WaterMeasurement.objects.filter(pk=sample.pk).update(created_at=entered)
+            with rewriting(WaterMeasurement):
+                WaterMeasurement.objects.filter(pk=sample.pk).update(created_at=entered)
         self.assertEqual([each.expression.name for each in read.ORDER], list(judge.ORDER_FIELDS))
         self.assertEqual(read.ORDER_BY, tuple(f'-{name}' for name in judge.ORDER_FIELDS))
         context = read.Context([self.mid1], self.now - read.WINDOW)

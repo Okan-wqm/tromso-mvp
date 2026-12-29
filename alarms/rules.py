@@ -11,6 +11,7 @@ the row is back (alarms/sources.py supervise):
   bound;
 - escalate after: the shortest of the rows there are, else the lowest bound;
 - tell again after: the lowest bound (a critical every minute, a warning never);
+- an empty shift ahead: the furthest of the rows there are, else the seeded days;
 - delivery attempts: the most of the rows there are, else the highest bound;
 - retry after: the shortest of the rows there are, else the lowest bound;
 - longest snooze: the shortest of the rows there are, else the lowest bound;
@@ -25,7 +26,7 @@ from decimal import Decimal
 from sensors.models.alarm import Severity
 
 from .models import (ATTEMPTS_BOUNDS, CLOCK_SKEW_BOUNDS, CLOCK_WINDOW_BOUNDS, DELAY_BOUNDS, ESCALATION_BOUNDS, ON_DELAY_BOUNDS,
-                     REPEAT_BOUNDS,
+                     REPEAT_BOUNDS, SHIFT_AHEAD_DEFAULT,
                      FLOOD_COUNT_BOUNDS, FLOOD_WINDOW_BOUNDS, FOLLOW_UP_BOUNDS, RETRY_BOUNDS, SHELVE_BOUNDS,
                      ParameterDeadband, SeverityPolicy)
 
@@ -66,6 +67,10 @@ class Rules:
         """How long after its last level was told an alarm nobody acknowledged is told to it again; zero: never."""
         policy = self.policies.get(severity)
         return timedelta(minutes=policy.repeat_minutes if policy is not None else REPEAT_BOUNDS[severity][0])
+
+    def shift_ahead(self, severity):
+        """How far ahead the pages look for a time nobody is on shift whom the severity's alarms count on; zero: never."""
+        return timedelta(days=self._value(severity, 'shift_ahead_days', max, SHIFT_AHEAD_DEFAULT))
 
     def delivery_attempts(self, severity):
         """How many times a failing transport is tried with one notification."""

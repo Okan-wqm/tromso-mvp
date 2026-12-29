@@ -676,7 +676,7 @@ class FeedPermissionTests(FeedTestCase):
         self.assertContains(response, 'Nutra Olympic 3 mm')
         for url in (reverse('farm:feed_create'), reverse('farm:feed_edit', args=[feed.pk]),
                     reverse('farm:feed_delete', args=[feed.pk])):
-            self.assertNotContains(response, url)
+            self.assertNotContains(response, f'"{url}"')         # its read page's address begins the same
             self.assertEqual(self.client.post(url, feed_data()).status_code, 403, url)
         self.assertEqual(stored(feed, 'is_deleted', 'version'), (False, 1))
 

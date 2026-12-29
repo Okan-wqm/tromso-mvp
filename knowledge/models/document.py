@@ -18,10 +18,10 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext
 from core.dates import company_today
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel
-from farm.models import Species
+from farm.models.species import Species, SpeciesLinked
 
 from .. import citation, extraction
-from .common import Language, Topic, search_vector, topic_labels
+from .common import Language, Topic, page_vector, search_vector, topic_labels
 
 # A DOI as stored: the prefix 10.<registrant>/ and a suffix without spaces; no https://doi.org/ before it.
 DOI = r'^10\.[0-9]{4,9}/\S+$'
@@ -80,13 +80,13 @@ class TextStatus(models.TextChoices):
     FAILED = extraction.FAILED, _('Could not be read')
 
 
-class Document(AuditedModel):
+class Document(SpeciesLinked, AuditedModel):
     """An article, report, book, guideline or regulation in the library: its reference (authors, year, venue,
     DOI or address), its abstract, what it is about, and optionally its PDF with the text read from it.
 
     The file is stored by Django's storage under MEDIA_ROOT with a name of our own; it is sent only by
     knowledge.views.document_file, to people who may read the library. When a new file is saved its text is read
-    at once (knowledge.extraction), page by page into DocumentPage, and the outcome is on the document
+    at once, within limits (knowledge.extraction), page by page into DocumentPage, and the outcome is on the document
     (`text_status`, `page_count`, `text_error`); a file that is replaced or cleared is removed from the storage
     once the change is committed, its pages with it. A deleted document keeps its file and pages, for a restore.
 
@@ -221,7 +221,7 @@ class Document(AuditedModel):
         upload = self.file if self.file and not self.file._committed else None
         reading = None
         if upload is not None:
-            reading = extraction.read_pdf(upload.file)
+            reading = extraction.reading_of(upload.file)
             self.file_name = _file_name(upload.name)
             self.file_size = upload.size
             self.text_status, self.page_count, self.text_error = reading.status, reading.page_count, reading.error
@@ -247,11 +247,13 @@ class Document(AuditedModel):
             found = self.pages.exclude(text='').count()
             return ngettext('Text found on %(found)d of %(count)d page.', 'Text found on %(found)d of %(count)d pages.',
                             self.page_count) % {'found': found, 'count': self.page_count}
+        if self.text_status == TextStatus.NO_TEXT and not self.page_count:
+            return gettext('The file has no pages: check that it is the right one, and complete.')
         if self.text_status == TextStatus.NO_TEXT:
             return gettext('No text found: the pages are images, as in a scan. Its text needs OCR, which the '
                            'library does not do yet.')
         if self.text_status == TextStatus.FAILED:
-            return gettext('The text could not be read: %(reason)s') % {'reason': self.text_error}
+            return gettext('The text could not be read: %(reason)s') % {'reason': extraction.said(self.text_error)}
         return gettext('No file.')
 
 
@@ -273,7 +275,7 @@ class DocumentPage(models.Model):
     label = models.CharField(_('Page label'), max_length=extraction.LABEL_LENGTH, blank=True)
     text = models.TextField(_('Text'), blank=True)
     search_vector = models.GeneratedField(
-        expression=search_vector(('text', 'D')), output_field=SearchVectorField(), db_persist=True,
+        expression=page_vector('text'), output_field=SearchVectorField(), db_persist=True,
         verbose_name=_('Search vector'),
     )
 

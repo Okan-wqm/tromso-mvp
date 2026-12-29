@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Round
-from django.utils.translation import gettext, gettext_lazy as _, ngettext
+from django.utils.translation import gettext, gettext_lazy as _, ngettext, pgettext_lazy
 
 from core.dates import day_name, moment_name
 from core.models import ActiveManager, AuditedModel, SealedManager
@@ -331,7 +331,7 @@ class WaterLimit(AuditedModel):
     the row for any water (farm/water/evaluate.py)."""
 
     species = models.ForeignKey(Species, on_delete=models.CASCADE, related_name='water_limits',
-                                verbose_name=_('Species'))
+                                verbose_name=pgettext_lazy('singular', 'Species'))
     parameter = models.CharField(_('Parameter'), max_length=30, choices=LIMIT_CHOICES)
     water_type = models.CharField(_('Water type'), max_length=20, choices=WATER_CHOICES, default=ANY_WATER)
     critical_low = models.DecimalField(_('Critical below'), max_digits=10, decimal_places=4, null=True, blank=True)

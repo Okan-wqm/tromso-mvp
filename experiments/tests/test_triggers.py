@@ -235,6 +235,9 @@ class PlacementTriggerTests(TriggerTestCase):
 
     def test_a_running_placement_only_gets_shorter_and_says_why(self):
         pk = self.p1.pk
+        # running since yesterday: its first day has come on the database's clock too, which stands before midnight
+        # when the class's own is just past it (core.testing.NoMidnightInside)
+        sql('UPDATE experiment_replicate_units SET from_on = from_on - 1 WHERE id = %s', [pk])
         cases = [(f'UPDATE experiment_replicate_units SET {clause} WHERE id = %s', [*params, pk]) for clause, params in (
             ('until_on = until_on + 1', []), ('from_on = from_on + 1', []), ('unit_id = %s', [self.tanks[3].pk]),
             ('replicate_id = %s', [self.r2.pk]), ('is_deleted = true, deleted_at = now()', []),
@@ -320,4 +323,6 @@ class TriggersInTheCatalogueTests(TriggerTestCase):
             # Whole-system bookings (migration 0004): a placement's tag, a booking's days, its frozen rule.
             ('experiment_replicate_units', 'trg_experiment_replicate_units_booking'),
             ('experiment_replicate_systems', 'trg_experiment_replicate_systems_frozen'),
-            ('experiment_replicate_systems', 'trg_experiment_replicate_systems_holds')]))
+            ('experiment_replicate_systems', 'trg_experiment_replicate_systems_holds'),
+            # Who was shown the work, until when: taken back once, never edited (migration 0017).
+            ('experiment_shares', 'trg_experiment_shares_written_once')]))

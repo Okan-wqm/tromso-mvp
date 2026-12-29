@@ -4,8 +4,9 @@ day's ration is 10 kg, and fish that ate it weigh 51 g."""
 import random
 from datetime import date, time, timedelta
 from decimal import Decimal
+from pathlib import Path
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import translation
 
@@ -21,6 +22,7 @@ from .test_protocols import ProtocolTestCase, Row, band, protocol, temperature
 D = Decimal
 DAY = date(2026, 11, 4)
 ALL = ('T1', 'T2', 'T3')
+MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 
 
 def feeding_policy(uneaten=None, sfr='2.00', weather=None, without=()):
@@ -208,6 +210,7 @@ class WhoAteTheDaysFeedTests(SimpleTestCase):
                         self.assertAlmostEqual(getattr(one, name), getattr(among, name), places=9, msg=f'farm {seed}, {key}, {name}')
 
 
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
 class FedThenMovedPagesTests(ProtocolTestCase):
     """10,000 salmon of 50 g in T-01, the same 2 % table on T-01 and T-02, both at 13 °C."""
 

@@ -3,7 +3,8 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
-from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm
+from core.crud import NO_RULE, BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm
+from core.formsets import inlineformset_factory
 from core.links import LinkList
 from core.widgets import DayInput, DependentSelect
 
@@ -33,6 +34,7 @@ class EquipmentForm(CodedFormMixin, TabbedForm):
 
     tabs = EQUIPMENT_FORM_TABS
     refresh_on = ('category', 'equipment_type')
+    words_only = {'status': NO_RULE}
 
     category = forms.ChoiceField(label=_('Category'), choices=EquipmentType.Category.choices,
                                  help_text=_('Narrows the list of types.'))
@@ -41,7 +43,8 @@ class EquipmentForm(CodedFormMixin, TabbedForm):
         label=_('Systems'),
         help_text=_('The systems it serves, on the site of its production department: at least one, and one of '
                     'them its primary system. Criticality is how much the system depends on it, from 1 '
-                    '(little) to 5 (completely).'),
+                    '(little) to 5 (completely). Role and criticality are information only: nothing stops or warns by '
+                    'them.'),
     )
 
     class Meta:
@@ -52,6 +55,7 @@ class EquipmentForm(CodedFormMixin, TabbedForm):
             'notes',
         ]
         help_texts = {
+            'status': _('A feeder that is not operational is offered last, with its status, when a feeding is entered.'),
             'production_department': _('Its site decides which systems and which parent equipment can be chosen.'),
             'parent': _('When this is a part of other equipment, e.g. the pump of a filter unit.'),
             'supplier': _('Who it was bought from: a supplier of equipment and spare parts (Purchasing › Suppliers).'),
@@ -221,7 +225,7 @@ class BaseFeederCalibrationFormSet(RowFormSet):
         return gettext('Two rows have the same feed size.')
 
 
-FeederCalibrationFormSet = forms.inlineformset_factory(
+FeederCalibrationFormSet = inlineformset_factory(
     Equipment, FeederCalibration, form=FeederCalibrationForm, formset=BaseFeederCalibrationFormSet,
-    extra=0, can_delete=True, max_num=50, validate_max=True,
+    can_delete=True, max_num=50,
 )

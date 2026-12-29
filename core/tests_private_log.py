@@ -312,7 +312,7 @@ class ContactSentenceTests(TestCase):
         sentence = ('Kari Nordmann (Vet, kari@example.com, +47 98989898, primary); Ola Hansen (Diver, ola@example.com); '
                     'Per')                                                    # as main's describe wrote these three
         with audit.source_language():
-            self.assertEqual(_private.contacts(sentence), (SiteContacts.summary(site), 'kept'))
+            self.assertEqual(_private.contacts(sentence), (SiteContacts.summary(site, SiteContacts.rows(site)), 'kept'))
 
 
 @override_settings(AUDIT_DIGEST_KEY=KEY)

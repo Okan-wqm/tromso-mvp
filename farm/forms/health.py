@@ -10,8 +10,9 @@ from django.forms.models import apply_limit_choices_to_to_formfield
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
+from core.formsets import inlineformset_factory
 
-from ..health import read as health_read, services
+from ..health import diseases, read as health_read, services
 from ..health.withdrawal import rules_text
 from ..models import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment
 from ..models.health import (
@@ -21,7 +22,7 @@ from ..models.handling import HandlingKind
 from ..stock.dates import site_earliest, site_today, sites_of, too_old
 from ..stock.read import day_shown, offered_day
 from ..stock.services import refuse_withheld
-from .stock import DATE, DECIMAL, NOTES, EventChoice, ServiceErrors, handling_ack_field
+from .stock import DATE, DECIMAL, NOTES, Acknowledged, EventChoice, ServiceErrors, handling_ack_field
 
 
 def supplier_label(supplier):
@@ -156,9 +157,9 @@ class BaseMedicineWithdrawalFormSet(RowFormSet):
         super().clean()
 
 
-MedicineWithdrawalFormSet = forms.inlineformset_factory(
+MedicineWithdrawalFormSet = inlineformset_factory(
     Medicine, MedicineWithdrawal, form=MedicineWithdrawalForm, formset=BaseMedicineWithdrawalFormSet,
-    extra=0, can_delete=True, max_num=50, validate_max=True,
+    can_delete=True, max_num=50,
 )
 
 
@@ -166,8 +167,8 @@ MedicineWithdrawalFormSet = forms.inlineformset_factory(
 HEALTH_EVENT_FORM_TABS = [
     ('event', _('Event'), ['site', 'units', 'date', 'kind', 'signs']),
     ('diagnosis', _('Diagnosis'), ['diagnosis', 'confirmation']),
-    ('examination', _('Examination'), ['examined_by', 'vet', 'lab', 'lab_reference', 'findings',
-                                       'recommendations']),
+    ('examination', _('Examination'), ['examined_by', 'vet', 'assessed_on', 'reassessed_on', 'lab',
+                                       'lab_reference', 'findings', 'recommendations']),
     ('closing', _('Closing'), ['closed_on', 'outcome']),
 ]
 
@@ -187,13 +188,20 @@ class HealthEventForm(TabbedForm):
         model = HealthEvent
         fields = tab_fields(HEALTH_EVENT_FORM_TABS)
         field_classes = {'units': UnitsChoice}
-        widgets = {'date': DATE, 'closed_on': DATE, 'findings': NOTES, 'recommendations': NOTES, 'outcome': NOTES}
+        widgets = {'date': DATE, 'closed_on': DATE, 'assessed_on': DATE, 'reassessed_on': DATE, 'findings': NOTES,
+                   'recommendations': NOTES, 'outcome': NOTES}
         help_texts = {
             'units': _('Leave all unticked when it concerns the whole site.'),
-            'diagnosis': _('A listed disease is notified to Mattilsynet at once, already on suspicion '
-                           '(dyrehelseforskriften § 7): the event’s page offers to start the notice.'),
+            'diagnosis': _('A listed disease is notified to Mattilsynet at once, already on suspicion, by whoever suspects it, not '
+                           'the manager alone (dyrehelseforskriften § 7): the event’s page offers to start the notice. “Other '
+                           'diagnosis”: could it be a new infectious disease? Then notify at once too.'),
             'examined_by': _('The vet or fish-health biologist, or who observed it.'),
             'vet': _('A supplier of veterinary and fish health services (Purchasing › Suppliers).'),
+            'assessed_on': _('The day a vet or fish-health biologist assessed the whole site: as soon as possible when mortality '
+                             'is abnormal, the fish show other signs of disease, or they grow much less, and nobody knows why '
+                             '(dyrehelseforskriften § 7).'),
+            'reassessed_on': _('If it goes on without a clear cause: a new assessment within 14 days. If the cause is still '
+                               'unclear after it, Mattilsynet is to be told at once: the notice is then on the due list.'),
             'lab': _('A supplier of laboratory analyses.'),
         }
 
@@ -202,8 +210,10 @@ class HealthEventForm(TabbedForm):
         self.editor = editor                      # who writes it (HealthEventResource.form): the guard asks as them
         self.fields['site'].queryset = Site.objects.order_by('name')
         self.fields['kind'].choices = [('', _('Select a kind'))] + list(HealthEvent.Kind.choices)
+        # a listed disease with its list and the fish it is listed for (LAW-21)
         self.fields['diagnosis'].choices = [('', _('No diagnosis'))] + [
-            (code, label) for code, label in HealthEvent._meta.get_field('diagnosis').choices]
+            (disease.code, f'{disease.name} · {disease.listing_label}' if disease.listing else disease.name)
+            for disease in diseases.CATALOGUE]
         self.fields['confirmation'].choices = [('', '—')] + list(HealthEvent.Confirmation.choices)
         for name in ('vet', 'lab'):
             self.fields[name].empty_label = _('None')
@@ -268,6 +278,12 @@ PAPERWORK_HELP = {
 }
 
 
+# What a treatment entered again is offered of the one it stands in for (its units apart).
+OFFERED_AGAIN = ('method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit', 'amount_value', 'amount_unit',
+                 'bath_minutes', 'medicine_source', 'outside_supplier', 'outside_lots', 'outside_reference', 'prescribed_by',
+                 'prescription_ref', 'vet', 'health_event', 'partial_reason', 'notes')
+
+
 class TreatmentForm(ServiceErrors, BoundedModelForm):
     """A treatment: the units (those with fish now or on a day that may still be dated, of one site), how and with what, its first and last day,
     the dose and the amount used, the prescription and the vet, where the medicine came from (with who supplied one
@@ -284,7 +300,7 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
         model = Treatment
         fields = ['units', 'method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit',
                   'amount_value', 'amount_unit', 'bath_minutes', 'medicine_source', 'outside_supplier', 'outside_lots',
-                  'outside_reference', 'prescribed_by', 'prescription_ref', 'vet', 'health_event', 'notes']
+                  'outside_reference', 'prescribed_by', 'prescription_ref', 'vet', 'health_event', 'partial_reason', 'notes']
         widgets = {'start_date': DATE, 'end_date': DATE, 'notes': NOTES, 'dose_value': forms.TextInput(attrs=DECIMAL),
                    'amount_value': forms.TextInput(attrs=DECIMAL)}
         localized_fields = ['dose_value', 'amount_value']
@@ -294,12 +310,20 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             'start_date': _('The first day of the course.'),
             'end_date': _('The last day of the course, planned up to 28 days ahead. The withdrawal counts from it.'),
             **PAPERWORK_HELP,
+            'dose_value': _('As prescribed, in mg of the active substance or in mL of the medicine.'),
             'bath_minutes': _('A bath, a dip or a freshwater bath only.'),
+            'partial_reason': _('When a medicine against sea lice is given in some of the site’s units only: why it is obviously '
+                                'unnecessary in the others (lakselusforskriften § 9).'),
         }
 
-    def __init__(self, *args, units, unit=None, **kwargs):
+    def __init__(self, *args, units, unit=None, replaced=None, **kwargs):
+        """`replaced`: the treatment it is entered again in place of, corrected (`?replaces=`): what that one said is offered, and
+        a live one, voided in the same save, asks what was wrong with it."""
         super().__init__(*args, instance=Treatment(), **kwargs)
         self.fields['token'].initial = uuid.uuid4()
+        self.fields['replaces'] = forms.ModelChoiceField(queryset=health_read.enterable_again(), required=False,
+                                                         widget=forms.HiddenInput)
+        self.replaced = replaced
         self.fields['units'].queryset = units
         self.fields['handling_ack'] = handling_ack_field(HandlingKind.TREATMENT)
         self._handling = None
@@ -308,12 +332,18 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
         self.initial.update({'start_date': today, 'end_date': today})
         if unit is not None:
             self.initial['units'] = [unit.pk]
-        self.fields['medicine'].queryset = Medicine.objects.filter(status=Medicine.Status.ACTIVE).prefetch_related(
-            'withdrawals__species')
+        active = Medicine.objects.filter(status=Medicine.Status.ACTIVE)
+        if replaced is not None:
+            if replaced.medicine_id:
+                active |= Medicine.objects.filter(pk=replaced.medicine_id)    # what was given may be off the list since
+            self.initial.update({'replaces': replaced.pk, 'units': [each.pk for each in replaced.units.all()],
+                                 **{name: getattr(replaced, Treatment._meta.get_field(name).attname) for name in OFFERED_AGAIN}})
+        self.fields['medicine'].queryset = active.prefetch_related('withdrawals__species')
         # the events that concern the treated units (farm.health.read.concerning, the one rule), open or closed within the
         # backdating window, as a mortality or a cull offers them: a treatment recorded late names the event it answered
         since = min(map(site_earliest, set(sites_of(units))), default=site_earliest(None))
-        self.fields['health_event'].queryset = health_read.concerning(units.values('pk'), closed_since=since).select_related(
+        self.fields['health_event'].queryset = health_read.concerning(
+            units.values('pk'), closed_since=since, named=replaced.health_event_id if replaced is not None else None).select_related(
             'site')
         self.fields['method'].choices = [('', _('Select a method'))] + list(Treatment.Method.choices)
         self.fields['reason'].choices = [('', _('Select a reason'))] + list(Treatment.Reason.choices)
@@ -324,6 +354,10 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
         self.fields['medicine_source'].choices = source_choices()
         self.fields['outside_supplier'].empty_label = _('Not said')
         self.fields['outside_supplier'].label_from_instance = supplier_label
+        if replaced is not None and not replaced.is_deleted:
+            self.fields['void_reason'] = Treatment._meta.get_field('void_reason').formfield(
+                required=True, label=_('What was wrong'),
+                help_text=_('The treatment recorded before is voided with this reason when you save.'))
 
     @property
     def handling(self):
@@ -344,8 +378,10 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             source = data['medicine_source'] if 'medicine_source' in data else self['medicine_source'].value()
             supplier = data['outside_supplier'] if 'outside_supplier' in data else self.current('outside_supplier')
             said = {name: data[field] if field in data else self.current(field) for name, field in (
-                ('last_day', 'end_date'), ('amount', 'amount_value'), ('prescribed_by', 'prescribed_by'),
-                ('prescription_ref', 'prescription_ref'))}
+                ('last_day', 'end_date'), ('amount', 'amount_value'), ('amount_unit', 'amount_unit'),
+                ('dose_value', 'dose_value'), ('dose_unit', 'dose_unit'), ('prescribed_by', 'prescribed_by'),
+                ('prescription_ref', 'prescription_ref'), ('partial_reason', 'partial_reason'))}
+            said['without'] = self.replaced.pk if self.replaced is not None else None
             self._handling = services.handling(list(units), day, method, medicine,
                                                reason if reason in Treatment.Reason.values else None,
                                                source if source in MedicineSource.values else '', supplier, **said)
@@ -369,15 +405,26 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             prescription_ref=data['prescription_ref'], vet=data['vet'], health_event=data['health_event'],
             medicine_source=data['medicine_source'], outside_supplier=data['outside_supplier'],
             outside_lots=data['outside_lots'], outside_reference=data['outside_reference'],
-            notes=data['notes'], handling_ack=data['handling_ack'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            partial_reason=data['partial_reason'], notes=data['notes'], handling_ack=data['handling_ack'],
+            token=data['token'], withdrawal_ack=data['withdrawal_ack'], replaces=data['replaces'],
+            void_reason=data.get('void_reason', ''))
 
 
-class PaperworkForm(ServiceErrors, forms.Form):
+def dose_acknowledgement():
+    """The box that saves an amount of medicine far from its dose (farm/health/dose.py)."""
+    return forms.BooleanField(
+        label=_('The amount and the dose are right'), required=False,
+        help_text=_('Tick it only when both were checked, with your vet if in doubt. Going on is logged as critical.'))
+
+
+class PaperworkForm(Acknowledged, ServiceErrors, forms.Form):
     """Complete the paperwork (SPEC 4.7; LAW-6): the details of a treatment's medicine record that are still empty, and
     only those (a recorded value is never changed here): the source while it is not said, and while the medicine may be or
     is brought for the treatment, who supplied it, its lots and its document; the amount used, unless it is what was taken
-    from the store; who prescribed a prescription-only medicine and the prescription's number."""
+    from the store; who prescribed a prescription-only medicine and the prescription's number. An amount far from what the
+    dose gives is asked about (`dose_ack`)."""
+
+    ack_fields = ('dose_ack',)
 
     def __init__(self, *args, treatment, **kwargs):
         super().__init__(*args, **kwargs)
@@ -406,6 +453,7 @@ class PaperworkForm(ServiceErrors, forms.Form):
             fields['outside_supplier'].label_from_instance = supplier_label
         if 'amount_unit' in fields:
             fields['amount_unit'].choices = [('', '—')] + list(Treatment.AmountUnit.choices)
+            fields['dose_ack'] = dose_acknowledgement()
         # the paperwork's fields first, the withdrawal guard's box (ServiceErrors) after them
         self.fields = {**fields, **self.fields}
 
@@ -413,7 +461,7 @@ class PaperworkForm(ServiceErrors, forms.Form):
         data = self.cleaned_data
         return services.complete_paperwork(
             user, self.treatment, **{name: data[name] for name in PAPERWORK_FIELDS if name in data},
-            withdrawal_ack=data['withdrawal_ack'])
+            dose_ack=data.get('dose_ack', False), withdrawal_ack=data['withdrawal_ack'])
 
 
 class LastDayForm(ServiceErrors, forms.Form):
@@ -446,7 +494,8 @@ class LiceCountForm(ServiceErrors, BoundedModelForm):
         fields = ['unit', 'date', 'fish_counted', 'adult_females', 'mobile', 'attached', 'notes']
         widgets = {'date': DATE, 'notes': NOTES}
         help_texts = {
-            'fish_counted': _('At least 10 fish a cage, 20 in the spring weeks (lakselusforskriften, Vedlegg 1).'),
+            'fish_counted': _('How many fish are examined in each cage, week by week, is set in Setup › Reference data › Sea-lice '
+                              'limits (lakselusforskriften, Vedlegg 1).'),
             'adult_females': _('All adult female lice found on the fish examined, with or without egg strings.'),
             'mobile': _('Pre-adult lice and adult males, in total.'),
             'attached': _('Copepodids and chalimus, in total.'),

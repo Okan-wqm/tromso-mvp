@@ -5,6 +5,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
+from core.formsets import inlineformset_factory
 
 from ..models import Species, TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint
 from ..models.temperature_profile import MAX_POINTS, BetweenBands, ProtocolStatus
@@ -74,9 +75,9 @@ class BaseTemperaturePointFormSet(RowFormSet):
         return str(_('Each weight is a point once.'))
 
 
-TemperaturePointFormSet = forms.inlineformset_factory(
+TemperaturePointFormSet = inlineformset_factory(
     TemperatureProfile, TemperatureProfilePoint, form=TemperaturePointForm, formset=BaseTemperaturePointFormSet,
-    extra=0, can_delete=True, max_num=MAX_POINTS, validate_max=True,
+    can_delete=True, max_num=MAX_POINTS,
 )
 
 

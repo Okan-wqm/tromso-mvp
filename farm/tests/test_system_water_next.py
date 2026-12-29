@@ -83,8 +83,9 @@ class SystemWaterNextTests(FrozenClock, TestCase):
             return [(place['kind'], any(chart['quantity']['code'] == 'conductivity_us_cm' and not chart['empty']
                                         for chart in place['charts'])) for place in data['places']]
         points = SamplingPoint.objects.filter(system=self.system)
+        # inactive since before the week shown: one made inactive now would show its samples of the days before (FAC-V2)
         with withdrawal_gate.opened('test fixture: a system from before every system had a loop point'):
-            points.update(is_active=False)
+            points.update(is_active=False, inactive_since=MOMENT - timedelta(days=30))
         self.assertEqual(places(), [])                                      # nothing bound: nothing invented
         bindings.move(self.admin, channel, since, system=self.system)
         insert(channel.channel_no, [(since + timedelta(minutes=minute), 410.0) for minute in range(5, 65)])

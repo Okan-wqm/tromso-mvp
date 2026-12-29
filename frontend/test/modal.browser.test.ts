@@ -26,6 +26,7 @@ import type { Page } from 'playwright-core';
 
 import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
 import { policy } from './csp.js';
+import { mirrors } from './sheets.js';
 
 const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 // The texts templates/app_base.html writes on the dialog. Written first here, so they are the ones the browser reads.
@@ -48,6 +49,12 @@ function form(location: string, figures: Partial<Figures> = {}, weight = false):
   const weighed = `<label for="weight">Weight</label><input id="weight" name="weight" data-refresh="_draft" value="${figures.weight ?? ''}">
       <p data-worked-out>estimate for ${figures.weight || 'nothing'}</p>`;
   const row = (index: string, value = '') => `<label for="found-${index}">Found</label><input id="found-${index}" name="found-${index}-quantity" value="${value}">`;
+  // what else a row may hold: a choice that belongs to another one of its row (core.widgets.GroupedSelect), a field that draws
+  // the form again, and a field with a note (registration/_field.html)
+  const more = (index: string) => `<select name="found-${index}-hall" aria-label="Hall"><option value=""></option><option value="1">One</option><option value="2">Two</option></select>
+          <select name="found-${index}-shelf" aria-label="Shelf" data-depends-on="found-${index}-hall"><option value=""></option><option value="11" data-group="1">1-1</option><option value="21" data-group="2">2-1</option></select>
+          <input name="found-${index}-kind" aria-label="Kind" data-refresh="_draft">
+          ${NOTED[0]}<input name="found-${index}-why" id="found-${index}-why" aria-describedby="found-${index}-why_helptext">${NOTED[1]}<div class="help ui-note" id="found-${index}-why_helptext"${NOTED[2]}>What was seen on the shelf, in the words of the person who saw it.</div></div>`;
   return `<div class="modal-head"><h2 id="modal-title">Count</h2><button type="button" data-modal-close>Close</button></div>
     <div class="modal-body"><form method="post" action="/count/" class="record-form">
       <input type="hidden" name="method" value="hand"><input type="hidden" name="action" value="count">
@@ -58,10 +65,12 @@ function form(location: string, figures: Partial<Figures> = {}, weight = false):
         <label for="counted">Counted</label><input id="counted" name="lots-0-counted" value="${counted}"></td></tr></table>
       <div data-formset><input type="hidden" name="found-TOTAL_FORMS" value="0"><div data-rows></div>
         <template data-row-template><div data-row>${row('__prefix__')}
-          <input name="found-__prefix__-day" data-date-input="day"><input name="found-__prefix__-code" data-uppercase></div></template><button type="button" data-add-row>Add a lot</button></div>
+          <input name="found-__prefix__-day" data-date-input="day"><input name="found-__prefix__-code" data-uppercase>${more('__prefix__')}</div></template><button type="button" data-add-row>Add a lot</button></div>
       <div class="form-actions"><button type="submit" id="save">Save</button></div></form></div>`;
 }
 
+/** A field with a note, as registration/_field.html writes it: its opening tag, its button, the note's own attributes. */
+const NOTED = ['<div class="field has-note" data-field-note>', '<button type="button" class="ui-note-toggle" data-note-toggle aria-expanded="false">i</button>', ' role="tooltip" data-note'] as const;
 const field = (body: string, name: string) => new RegExp(`name="${name}"\r\n\r\n([^\r]*)`).exec(body)?.[1] ?? '';
 
 function page(): string {
@@ -337,13 +346,40 @@ test('the classic dialog over a slow, broken or missing connection', { skip: ski
       await tab.keyboard.press('Enter');
       await tab.waitForSelector('#saved', { timeout: 5000 });
     }, 'untouched');
+    const open = (tab: Page) => tab.locator('dialog#modal[open]').count();
     await check('a row added to a list has the date and the capital letters of the page\'s other fields (UI-C7)', async (tab) => {
       await tab.click('[data-add-row]');
       await tab.locator('[name="found-0-day"]').pressSequentially('6.11.2026');
       await tab.locator('[name="found-0-code"]').pressSequentially('lot-a');
       assert.deepEqual([await tab.inputValue('[name="found-0-day"]'), await tab.inputValue('[name="found-0-code"]')], ['06.11.2026', 'LOT-A']);
     });
-    const open = (tab: Page) => tab.locator('dialog#modal[open]').count();
+    await check('a row added to a list offers only the choices that belong to its other choice, and clears one that no longer does (UI-C7)', async (tab) => {
+      const offered = () => tab.evaluate(() => [...document.querySelector<HTMLSelectElement>('[name="found-0-shelf"]')?.options ?? []].filter((option) => !option.disabled).map((option) => option.value));
+      await tab.click('[data-add-row]');
+      assert.deepEqual(await offered(), [''], 'before a hall is chosen no shelf is offered');
+      await tab.selectOption('[name="found-0-hall"]', '1');
+      assert.deepEqual(await offered(), ['', '11']);
+      await tab.selectOption('[name="found-0-shelf"]', '11');
+      await tab.selectOption('[name="found-0-hall"]', '2');
+      assert.deepEqual([await offered(), await tab.inputValue('[name="found-0-shelf"]')], [['', '21'], '']);
+    });
+    await check('a field of a row added to a list draws the form again when it changes (UI-C7)', async (tab) => {
+      await tab.click('[data-add-row]');
+      await tab.locator('[name="found-0-kind"]').pressSequentially('spill');
+      await tab.keyboard.press('Tab');
+      await tab.waitForTimeout(300);
+      assert.deepEqual(posts.map((post) => post.draft), ['found-0-kind'], 'the form was not asked for again');
+    });
+    await check('a field of a row added to a list shows its note when it is entered, and Esc puts the note away, not the dialog (UI-C7)', async (tab) => {
+      assert.deepEqual(mirrors('registration/_field.html', 'data-note-toggle', NOTED[2], ' data-field-note'), []);
+      await tab.click('[data-add-row]');
+      const notes = () => tab.locator('#found-0-why_helptext.is-open').count();
+      assert.equal(await notes(), 0);
+      await tab.focus('[name="found-0-why"]');
+      assert.equal(await notes(), 1, 'the field was entered and its note did not open');
+      await tab.keyboard.press('Escape');
+      assert.deepEqual([await notes(), await open(tab)], [0, 1]);
+    });
     for (const [how, leave] of [['Esc', (tab: Page) => tab.keyboard.press('Escape')], ['Close', (tab: Page) => tab.click('[data-modal-close]')],
       ['the backdrop', (tab: Page) => tab.mouse.click(3, 3)]] as const) {
       await check(`${how} asks first when something was entered; Go on keeps it, Close without saving closes`, async (tab) => {

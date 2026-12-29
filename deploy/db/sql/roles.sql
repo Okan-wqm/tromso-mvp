@@ -10,7 +10,7 @@
 --                   the readings and its runtime tables), nothing more. Made here so that it can sign in; the
 --                   migration finds it and only grants.
 --   balik_backup    pg_dump and pg_basebackup (deploy/backup): reads every row (pg_read_all_data) and streams the WAL
---                   (REPLICATION); writes nothing.
+--                   (REPLICATION); writes one table, the lines of the server's heartbeat, which signs in as it (grants.sql).
 \set ON_ERROR_STOP on
 -- A failed statement is written to the server's log with its text, and these hold passwords: this session logs none.
 SET log_min_error_statement = panic;
@@ -35,6 +35,8 @@ GRANT pg_read_all_data TO balik_backup;
 -- superuser only, so both are made here; the migrations' CREATE EXTENSION IF NOT EXISTS then finds them.
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 CREATE EXTENSION IF NOT EXISTS btree_gist;
+-- What would run on, or lie there, after a runtime role's session has ended is not theirs to make.
+\ir functions.sql
 -- No usage reports to Timescale (also a server setting in deploy/compose.yml).
 ALTER DATABASE :"dbname" SET timescaledb.telemetry_level = off;
 
@@ -56,13 +58,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE balik_owner IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE balik_owner IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO balik_app;
 
--- The app role's transactions are kept short (review 3 of production-plan, M1): a session idle inside a transaction is
--- ended after 5 minutes, and a transaction after an hour, so no session of the app holds one open for days (a row's
--- version is stamped with its transaction's start, at most 5 minutes before its statement besides: core.operations.
--- VERSION_LAG). Nothing the app runs needs more: a request is one short transaction; a scheduled job (deploy/web/jobs.sh)
--- one at a time, the longest the probe days' closing after an outage (minutes for a week offline); the alarm worker sets
--- shorter bounds of its own. The migrations run as the owner, the backups as balik_backup and the ingest as its own
--- role: none is bound by these. Only a superuser may set them (the owner may not set another role's defaults), so a
--- farm made before this runs the two lines once as postgres (docs/ops/database-roles.md); check-roles.sh reads them.
-ALTER ROLE balik_app SET idle_in_transaction_session_timeout = '5min';
-ALTER ROLE balik_app SET transaction_timeout = '1h';
+-- The app role's transactions are kept short (limits.sql says why and how long).
+\ir limits.sql

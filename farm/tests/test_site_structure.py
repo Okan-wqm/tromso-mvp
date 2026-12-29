@@ -248,9 +248,9 @@ class ClosedSiteTests(SiteStructureTestCase):
         site = Site.objects.get(pk=self.bergen.pk)
         site.status, site.closed_on = Site.Status.CLOSED, services.local_today(self.unit) + timedelta(days=1)
         site.save()
-        words = {'en': ('Closed from', 'The first day the site takes no fish'),
-                 'nb': ('Stengt fra', 'Den første dagen lokaliteten ikke tar imot fisk'),
-                 'tr': ('Kapalı olduğu ilk gün', 'Sahanın balık almadığı ilk gün')}
+        words = {'en': ('Closed from', 'the first day the site takes no fish'),
+                 'nb': ('Stengt fra', 'den første dagen lokaliteten ikke tar imot fisk'),
+                 'tr': ('Kapalı olduğu ilk gün', 'sahanın balık almadığı ilk gün')}
         day = formats.date_format(site.closed_on, 'DATE_FORMAT')
         for language, (label, help_text) in words.items():
             Profile.objects.update_or_create(user=self.user, defaults={'language': language})
@@ -554,7 +554,7 @@ class ResitingTests(SiteStructureTestCase):
         stock_fish(self.user, self.unit, species=self.salmon, days_ago=3)
         self.leave()
         self.assertEqual(self.errors(self.tromso),
-                         ['Its units have stock records on Bergen (BG): restore that site and choose it.'])
+                         ['Its units have stock or water records on Bergen (BG): restore that site and choose it.'])
         Site.all_objects.filter(pk=self.bergen.pk).update(is_deleted=False)
         self.assertIsNone(self.errors(Site.objects.get(pk=self.bergen.pk)))
 
@@ -562,7 +562,7 @@ class ResitingTests(SiteStructureTestCase):
         stock_fish(self.user, self.unit, species=self.salmon, days_ago=3)
         leave_without_site(self.hall)
         self.assertEqual(self.errors(self.tromso),
-                         ['Its units have stock records, and the site they were recorded on is not known: it cannot be '
+                         ['Its units have stock or water records, and the site they were recorded on is not known: it cannot be '
                           'put on another one.'])
 
 

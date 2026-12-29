@@ -2,6 +2,7 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.db import models
 from django.db.models import F, Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.dates import moment_name
@@ -50,6 +51,9 @@ class AttendanceRecord(AuditedModel):
         ordering = ['-clock_in']
         verbose_name = _('attendance record')
         verbose_name_plural = _('attendance records')
+        # Names on site: every name on the list for an evacuation (hr.read.on_site), whoever the viewer's people are. The
+        # matrix offers it as a column; no role is given it.
+        permissions = [('on_site_attendancerecord', 'Can read the name of everyone on site')]
         constraints = [
             models.CheckConstraint(condition=Q(clock_out__isnull=True) | Q(clock_out__gt=F('clock_in')),
                                    name='chk_attendance_records_order', violation_error_message=ORDER_MESSAGE),
@@ -64,4 +68,33 @@ class AttendanceRecord(AuditedModel):
         indexes = [models.Index(fields=['clock_in'])]
 
     def __str__(self):
-        return f'{self.employee}: {moment_name(self.clock_in)}'
+        """The person and the clock-in as the Attendance page shows it: on the clock of the site they were placed at."""
+        from ..read import governing
+        return f'{self.employee}: {moment_name(timezone.make_naive(self.clock_in, governing(self.employee, self.clock_in).zone))}'
+
+
+class ClockOutProposal(AuditedModel):
+    """When a person says they left, for their own forgotten clock-out (hr.rules.forgotten): a proposal beside the stretch,
+    which stays as it is and open until whoever may correct it closes it (hr.services.confirm_clock_out with this time,
+    correct_presence with another). One a stretch, changed in place while it is open; what became of it is read from the
+    stretch, never stored here. Voiding the stretch takes it along."""
+
+    service_written = True       # hr.services is its one writer (core.models.AuditedModel)
+
+    record = models.ForeignKey(AttendanceRecord, on_delete=models.CASCADE, related_name='proposals',
+                               verbose_name=_('Attendance record'))
+    left_at = models.DateTimeField(_('Left at'))
+
+    class Meta:
+        db_table = 'clock_out_proposals'
+        ordering = ['-left_at']
+        verbose_name = _('proposed clock-out')
+        verbose_name_plural = _('proposed clock-outs')
+        constraints = [models.UniqueConstraint(fields=['record'], condition=Q(is_deleted=False),
+                                               name='uq_clock_out_proposals_record')]
+
+    def __str__(self):
+        """The person and the time as the pages show it: on the clock of the site they were placed at."""
+        from ..read import governing
+        person = self.record.employee
+        return f'{person}: {moment_name(timezone.make_naive(self.left_at, governing(person, self.left_at).zone))}'

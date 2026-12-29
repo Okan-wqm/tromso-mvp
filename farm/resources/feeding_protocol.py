@@ -7,7 +7,7 @@ from django.db.models import Prefetch, Q
 from django.urls import path, reverse
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import formpanels, listprops, sealing
+from core import formpanels, listprops, readable, sealing
 from core.crud import DRAFT, Resource, ResourceView, UpdateView, done, filter_by
 
 from .. import words
@@ -74,40 +74,51 @@ class FeedingProtocolResource(Resource):
 
     next_extras = frozenset({'table_form', 'bands', 'frozen', 'band_terms', 'used', 'table_url', 'duplicate_url', 'table_notices'})
 
+    @staticmethod
+    def table_read(protocol, terms):
+        """The feeding table as it is read: a row a weight band (`terms`, band_terms), the ration at each temperature."""
+        from ..templatetags.feeding import celsius, fcr, sfr_entered, weights
+        from ..templatetags.stock import percent
+        return formpanels.table(words.FEEDING_TABLE, [
+            listprops.column('band', words.WEIGHT_BAND), listprops.column('feed', words.FEED),
+            listprops.column('meals', words.MEALS_A_DAY, numeric=True),
+            listprops.column('fcr', words.EXPECTED_FCR, numeric=True),
+            listprops.column('uneaten', words.UNEATEN_FEED, numeric=True),
+            listprops.column('economic', words.FCR_ON_FEED_GIVEN, numeric=True),
+            listprops.column('mortality', words.MORTALITY_A_MONTH, numeric=True),
+            *(listprops.column(f't{index}', celsius(temperature), numeric=True)
+              for index, temperature in enumerate(protocol.columns()))], [
+            listprops.row(band.id, {
+                'band': listprops.cell(weights(band)), 'feed': listprops.cell(band.feed),
+                'meals': listprops.cell(band.meals),
+                'fcr': listprops.cell(fcr(each['fcr'])),
+                'uneaten': listprops.cell(percent(each['uneaten_pct'], 1)),
+                'economic': listprops.cell(fcr(each['fcr_on_feed_given'])),
+                'mortality': listprops.cell(percent(each['mortality_pct_month'], 2)),
+                **{f't{index}': listprops.cell(sfr_entered(cell.sfr_pct)) for index, cell in enumerate(band.cells)}})
+            for each in terms for band in [each['band']]])
+
+    @classmethod
+    def read_parts(cls, request, protocol):
+        """The feeding table on the read page: what the fish are fed by is not in the form's own fields."""
+        return [readable.part('table', words.FEEDING_TABLE, [
+            {'table': readable.panel_table(cls.table_read(protocol, band_terms(protocol)))},
+            {'text': words.BETWEEN_TWO_BANDS_THE_FCR}, {'text': words.A_BAND_OF_ZERO_BESIDE_ANOTHER}])]
+
     @classmethod
     def next_panels(cls, view, form, protocol, extra):
         """farm/feeding_protocol_form.html in the new look: the Feeding table tab, the grid of weight bands by temperature
         columns saved as a whole (the columns typed render the grid again: a draft), or, once the protocol is assigned,
         the table as it is; the notices of its bands, and Duplicate."""
-        from ..templatetags.feeding import celsius, fcr, sfr_entered, weights
-        from ..templatetags.stock import percent
+        from ..templatetags.feeding import celsius
         title = words.FEEDING_TABLE
         if protocol is None:
             return [formpanels.panel('table', title, [
                 formpanels.help_text(words.THE_FEEDING_TABLE_CAN_BE_FILLED)])]
         table_form, bands = extra['table_form'], extra['bands']
         if extra.get('frozen'):
-            columns = protocol.columns()
-            blocks = [formpanels.notice(words.THE_PROTOCOL_IS_ASSIGNED_SO_ITS),
-                formpanels.table(title, [
-                    listprops.column('band', words.WEIGHT_BAND), listprops.column('feed', words.FEED),
-                    listprops.column('meals', words.MEALS_A_DAY, numeric=True),
-                    listprops.column('fcr', words.EXPECTED_FCR, numeric=True),
-                    listprops.column('uneaten', words.UNEATEN_FEED, numeric=True),
-                    listprops.column('economic', words.FCR_ON_FEED_GIVEN, numeric=True),
-                    listprops.column('mortality', words.MORTALITY_A_MONTH, numeric=True),
-                    *(listprops.column(f't{index}', celsius(temperature), numeric=True)
-                      for index, temperature in enumerate(columns))], [
-                    listprops.row(band.id, {
-                        'band': listprops.cell(weights(band)), 'feed': listprops.cell(band.feed),
-                        'meals': listprops.cell(band.meals),
-                        'fcr': listprops.cell(fcr(terms['fcr'])),
-                        'uneaten': listprops.cell(percent(terms['uneaten_pct'], 1)),
-                        'economic': listprops.cell(fcr(terms['fcr_on_feed_given'])),
-                        'mortality': listprops.cell(percent(terms['mortality_pct_month'], 2)),
-                        **{f't{index}': listprops.cell(sfr_entered(cell.sfr_pct))
-                           for index, cell in enumerate(band.cells)}})
-                    for terms in extra['band_terms'] for band in [terms['band']]]), formpanels.help_text(words.BETWEEN_TWO_BANDS_THE_FCR),
+            blocks = [formpanels.notice(words.THE_PROTOCOL_IS_ASSIGNED_SO_ITS), cls.table_read(protocol, extra['band_terms']),
+                      formpanels.help_text(words.BETWEEN_TWO_BANDS_THE_FCR),
                       formpanels.help_text(words.A_BAND_OF_ZERO_BESIDE_ANOTHER)]
         else:
             columns = list(bands.columns)

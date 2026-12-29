@@ -4,8 +4,9 @@ day's ration at any temperature (projection.ShareDay.capped_factor), the one den
 read, never the pages' estimate, which at a stand-in temperature credits every kilo fed. So the report's month-end
 biomass and a unit's density never disagree.
 
-And a filed report whose figures the records now give otherwise because a rule or a setting changed, with not one of
-the records it read changed, says so (L4): a needless correction to Fiskeridirektoratet is not filed for a setting.
+And a filed report whose figures the records now give otherwise because a rule changed, with not one of the records it
+read changed, says so (L4): a needless correction to Fiskeridirektoratet is not filed for it. A platform setting is kept
+with the filing (test_filed_settings.py), so this is the report filed before they were kept, and a species' optimum.
 What was filed never changes (reports 0002: the snapshot is frozen).
 
 M-01 on the sea site: 1,000 salmon of 500 g stocked on 1 September, never weighed since; a feeding table of FCR 1.00 at
@@ -14,6 +15,7 @@ M-01 on the sea site: 1,000 salmon of 500 g stocked on 1 September, never weighe
 the report's by the ration only."""
 from datetime import datetime, timezone as utc
 from decimal import Decimal
+from unittest import mock
 
 from django.urls import reverse
 
@@ -66,10 +68,11 @@ class CappedEstimateTests(ReportTestCase):
         self.assertEqual(item['basis']['method'], biomass.PROJECTED)
         self.assertEqual(D(item['biomass_kg']), capped.quantize(D('0.1')))
 
-    def test_a_setting_that_moves_a_filed_figure_is_said_as_such(self):
-        services.submit(self.user, self.report_, submitted_at=datetime(2026, 11, 2, 9, tzinfo=utc.utc),
-                        channel='api', reference='BIO-1', version=self.report_.version,
-                        content_sha256=previewed(self.report_))
+    def test_a_setting_that_moves_a_figure_filed_before_settings_were_kept_is_said_as_such(self):
+        with mock.patch('core.platform.in_force', return_value={'report_weighing_days': 30}):      # reports 0018
+            services.submit(self.user, self.report_, submitted_at=datetime(2026, 11, 2, 9, tzinfo=utc.utc),
+                            channel='api', reference='BIO-1', version=self.report_.version,
+                            content_sha256=previewed(self.report_))
         report = Report.objects.get(pk=self.report_.pk)
         filed = report.snapshot.content
         PlatformSettings.objects.update(ration_default_temperature_c=D('18.0'))   # the stand-in's ration rises

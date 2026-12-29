@@ -45,7 +45,7 @@ class RecipientRuleForm(TabbedForm):
             self.fields[name].empty_label = empty
 
 
-POLICY_TABS = [('rule', _('Rule'), ['on_delay_seconds', 'off_delay_seconds', 'escalation_minutes', 'repeat_minutes',
+POLICY_TABS = [('rule', _('Rule'), ['on_delay_seconds', 'off_delay_seconds', 'escalation_minutes', 'repeat_minutes', 'shift_ahead_days',
                                      'delivery_attempts', 'retry_seconds', 'shelve_max_minutes', 'flood_count',
                                      'flood_window_seconds', 'follow_up_seconds']),
                ('clock', _('Device clock'), ['clock_skew_seconds', 'clock_skew_deadband_seconds',
@@ -71,6 +71,8 @@ class SeverityPolicyForm(TabbedForm):
             'repeat_minutes': _('How long after its last level was told an alarm nobody acknowledged is told to that '
                                 'level again, and again, until somebody acknowledges it or it clears. Critical 1 to '
                                 '240; warning 0 (never) to 1440.'),
+            'shift_ahead_days': _('How many days ahead Alarm recipients and the Shift schedule say that nobody is on shift '
+                                  'whom a rule that tells only the people on shift counts on. 0 (never) to 28.'),
             'delivery_attempts': _('How many times a failing transport is tried with one notification.'),
             'retry_seconds': _('How long after a failed attempt the notification is tried again. 1 to 3600.'),
             'flood_count': _('From this many warnings of one kind (one site, one quantity, rule or check) within the '

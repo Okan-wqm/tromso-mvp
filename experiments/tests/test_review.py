@@ -100,9 +100,11 @@ class WithdrawalTests(ReviewCase):
         with withdrawal_gate.opened('test fixture: an old course without a rule'):
             Treatment.objects.filter(pk=self.treatment.pk).update(start_date=self.today - timedelta(days=4),
                                                                     end_date=self.today - timedelta(days=3))
-        days = mock.patch.object(withdrawal, 'unknown_withdrawal_days', return_value=1)
-        days.start()
-        self.addCleanup(days.stop)
+        # an unknown end holds a day, and no degree-days (LAW-4: the later of the two; 500 unless the platform says 0)
+        for name, said in (('unknown_withdrawal_days', 1), ('unknown_withdrawal_rules', (1, 0))):
+            rule = mock.patch.object(withdrawal, name, return_value=said)
+            rule.start()
+            self.addCleanup(rule.stop)
         with sealing.system('the test'):
             everything = {batch.pk for batch, _held in withdrawal.unresolved()}
         self.assertIn(self.sealed_batch.pk, everything)
@@ -145,7 +147,7 @@ class OverseeTests(ReviewCase):
     def test_the_sharing_page_says_the_exception(self):
         self.client.force_login(self.lead)
         response = self.client.get(reverse('experiments:experiment_sharing', args=[self.experiment.pk]))
-        self.assertContains(response, 'the people whose role holds Oversee')
+        self.assertContains(response, 'The people whose role holds Oversee')
 
     def test_the_card_has_the_leads_on_call_number_and_is_logged_against_the_experiment(self):
         Experiment.objects.filter(pk=self.experiment.pk).update(on_call_phone='+47 400 00 000')
@@ -442,7 +444,8 @@ class AlarmTests(ReviewCase):
         from alarms.models import AlarmShelve, Notification, NotificationKind
         self.rule(user=self.researcher)
         self.rule(user=self.lead)
-        now = timezone.now()
+        # later than the alarm the lead was told of: who first heard of it after the snooze is not told "again" (ALM-14)
+        now = timezone.now() + timedelta(hours=3)
         shelve = AlarmShelve.objects.create(alarm=self.alarm, user=self.lead, shelved_at=now - timedelta(hours=2),
                                             until=now - timedelta(minutes=1), reason='Diver in the tank')
         engine._remind([self.alarm], now, engine.Summary(), {self.alarm.pk: shelve})

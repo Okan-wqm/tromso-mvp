@@ -72,6 +72,20 @@ class PreviewTests(PagesCase):
         self.assertTrue(warned.json()['html'])                     # a warning draws the card and says so
         self.assertEqual([problem['code'] for problem in warned.json()['problems']], ['no_oxygen'])
 
+    def test_a_layout_over_a_limit_of_its_own_says_that_alone(self):
+        crowded = [{'id': f'w{number}', 'type': 'tasks', 'x': 0, 'y': 0, 'w': 6, 'h': 2} for number in range(200)]
+        answer = self.preview({'schema': 1, 'widgets': crowded}).json()
+        self.assertEqual([problem['message'] for problem in answer['problems']], ['A card holds at most 40 widgets.'])
+        said = 'The lists and named values stand in one another more than 20 levels deep.'
+        for deep in (30, 20000):                  # one Python reads, one it does not
+            body = f'{{"unit": "{self.t2.pk}", "layout": {"[" * deep}{"]" * deep}}}'
+            with self.subTest(deep=deep):
+                answer = self.client.post(PREVIEW, body, content_type='application/json')
+                self.assertEqual(answer.status_code, 200)
+                self.assertEqual(answer.json()['html'], '')
+                self.assertIn(answer.json()['problems'][0]['message'],
+                              (said, 'A layout is a set of named values with a list of widgets, and nothing else.'))
+
     def test_a_state_can_be_forced_here_only(self):
         answer = self.preview(state='critical').json()
         self.assertIn('monitor-critical', answer['html'])

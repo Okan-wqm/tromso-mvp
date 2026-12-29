@@ -4,8 +4,9 @@ severity. One place for each rule, and the same function whether the plan is bei
 
 Blocking: a shift on a day of approved leave, and two shifts that overlap. By the setting `rest_rule` (warn or block): a
 rest shorter than the minimum, measured between the real instants (so across a week's border and a night shift). Warn
-only: more hours than the standard week, more days in a row than the maximum, work on a holiday. The statutory figures
-are not constants here: they are settings the owner confirms (hr.models.SchedulingSettings)."""
+only: more hours than the person's week or day, more days in a row than the maximum, no long rest in the week, work on a
+holiday or on the evening before one. The statutory figures are not constants here: they are settings the owner confirms
+(hr.models.SchedulingSettings and WorkingTimeGroup), handed over as the person's `Limits`."""
 from dataclasses import dataclass
 from datetime import date, timedelta, timezone
 
@@ -19,6 +20,10 @@ REST_SHORT = 'rest_short'
 WEEK_HOURS = 'week_hours'
 CONSECUTIVE_DAYS = 'consecutive_days'
 HOLIDAY_WORK = 'holiday_work'
+HOLIDAY_EVE = 'holiday_eve'
+DAY_HOURS = 'day_hours'
+WEEKLY_REST = 'weekly_rest'
+OF_THE_WEEK = (WEEK_HOURS, WEEKLY_REST)            # about the whole week, not a day of it: said beside the week's total
 
 
 # What a finding says, one sentence per code (msgids: the log stores them in English, a page shows them translated).
@@ -27,23 +32,68 @@ TEXT = {
     SPAN_OVERLAP: gettext_noop('This shift overlaps another shift of the person.'),
     REST_SHORT: gettext_noop('The rest since the last shift is shorter than the minimum.'),
     WEEK_HOURS: gettext_noop('The week is longer than the standard week.'),
+    DAY_HOURS: gettext_noop('The working day is longer than the longest allowed.'),
+    WEEKLY_REST: gettext_noop('The week has no continuous rest as long as the shortest weekly rest.'),
     CONSECUTIVE_DAYS: gettext_noop('The person works more days in a row than the most allowed.'),
     HOLIDAY_WORK: gettext_noop('The person works on a holiday.'),
+    HOLIDAY_EVE: gettext_noop('The person works on the evening before a holiday.'),
 }
 
 
 def text(finding):
     """The sentence for a finding, in the language of the person reading."""
-    return gettext(TEXT[finding.code])
+    return text_of(finding.code)
+
+
+def text_of(code):
+    return gettext(TEXT[code])
 
 
 @dataclass(frozen=True)
 class Planned:
-    """One shift of one person: the day it starts, its real span (aware instants) and its planned minutes."""
+    """One shift of one person: the day it starts, its real span (aware instants) and its planned minutes; whether it runs
+    past midnight into the next day, and whether it is still on in the evening when that day, a holiday, begins to count
+    (hr.read.planned_shifts, on the site's wall clock)."""
     day: date
     start: object
     end: object
     net_minutes: int
+    past_midnight: bool = False
+    into_evening: bool = False
+    from_midnight: int = 0          # the minutes from midnight to its start on the wall clock
+
+
+@dataclass(frozen=True)
+class Limits:
+    """What one person's plan is held to: the company's Scheduling settings, with the week and the longest day of the
+    person's working time group when they are in one (`limits_of`). `standard_week_minutes`: the ordinary week, which the
+    Team overview compares with; `week_limit_minutes`: the week a warning starts at, the same, or for hours averaged over
+    several weeks the longest single week (the average is the overview's)."""
+    min_rest_minutes: int
+    standard_week_minutes: int
+    week_limit_minutes: int
+    max_day_minutes: int
+    min_weekly_rest_minutes: int
+    max_consecutive_days: int
+    rest_rule: str
+    averaging_weeks: int = 1
+
+
+def limits_of(settings, group=None):
+    """The `Limits` of a person in `group` (hr.models.WorkingTimeGroup, None for the company's standard)."""
+    week = group.week_minutes if group is not None else settings.standard_week_minutes
+    averaged = group.averaging_weeks if group is not None else 1
+    return Limits(settings.min_rest_minutes, week, group.max_week_minutes if averaged > 1 else week,
+                  group.max_day_minutes if group is not None else settings.max_day_minutes,
+                  settings.min_weekly_rest_minutes, settings.max_consecutive_days, settings.rest_rule, averaged)
+
+
+def break_missing(span_minutes, break_minutes, settings):
+    """The shortest break a shift of this span needs and does not have, in minutes, or None: some break in a shift longer
+    than `break_after_minutes`, `long_break_minutes` from `long_day_minutes` of work. Warns only (the shift's form)."""
+    if span_minutes - break_minutes >= settings.long_day_minutes and break_minutes < settings.long_break_minutes:
+        return settings.long_break_minutes
+    return 1 if span_minutes > settings.break_after_minutes and not break_minutes else None
 
 
 @dataclass(frozen=True)
@@ -63,57 +113,106 @@ def monday(day):
     return day - timedelta(days=day.weekday())
 
 
-def week_minutes(planned, week):
-    """The planned minutes of the week starting on the Monday `week`: the one weekly total, of the rule and of the
-    roster's row."""
-    return sum(item.net_minutes for item in planned if monday(item.day) == week)
+def worked(planned, leave_days):
+    """The shifts of `planned` that will be worked: one on a day of approved leave is someone else's to cover, so it is no
+    hours, no day in a row and no rest of this person's."""
+    return [item for item in planned if item.day not in leave_days]
 
 
-def findings(planned, leave_days, holidays, settings, weeks, only=None):
+def week_minutes(planned, week, leave_days=()):
+    """The planned minutes of the week starting on the Monday `week`, without the shifts on days of approved leave: the one
+    weekly total, of the rule and of the roster's row."""
+    return sum(item.net_minutes for item in worked(planned, leave_days) if monday(item.day) == week)
+
+
+def findings(planned, leave_days, holidays, limits, weeks, only=None):
     """The findings for one person.
 
     `planned`: every Planned shift in the window (the weeks and a day or more either side, so the rest across a border
     and a run of days that crosses it are seen); `leave_days`: the days of approved leave; `holidays`: the days that
-    are holidays for the person's site; `settings`: min_rest_minutes, standard_week_minutes, max_consecutive_days,
-    rest_rule; `weeks`: the Mondays of the weeks a finding is wanted for (the rest of the window only gives context);
-    `only`: when given, the leave and holiday findings are for those days alone (the days a save changes: an old
-    conflict elsewhere in the week is not the new plan's)."""
+    are holidays for the person's site, the day after the window too (its evening before counts); `limits`: the person's
+    `Limits`; `weeks`: the Mondays of the weeks a finding is wanted for (the rest of the window only gives context);
+    `only`: when given, the days a save changes: a finding then is about one of them (its leave, its holiday, an overlap or
+    a short rest with a neighbour, a run of days it is in). An old conflict elsewhere in the week is not the new plan's, so
+    a plan with two conflicts is put right one at a time, and taking a shift away is never refused (it is in no pair).
+
+    A shift on a day of approved leave counts only for the leave conflict and for overlaps, which block: the leave may be
+    cancelled, and the two shifts then stand. Hours, rest, runs and holidays are of the days worked (`worked`)."""
     wanted = {monday(week) for week in weeks}
-    found = []
     ordered = sorted(planned, key=lambda item: (item.start, item.end))
-    by_day = {}
-    for item in ordered:
-        by_day.setdefault(item.day, []).append(item)
-        if item.day in leave_days and monday(item.day) in wanted and (only is None or item.day in only):
-            found.append(Finding(LEAVE_OVERLAP, BLOCK, item.day))
-        if item.day in holidays and monday(item.day) in wanted and (only is None or item.day in only):
+    at_work = worked(ordered, leave_days)
+
+    def asked(*items):
+        """Whether a finding about these shifts is wanted: one of them in the weeks, and one changed by the save."""
+        return (any(monday(item.day) in wanted for item in items)
+                and (only is None or any(item.day in only for item in items)))
+
+    found = [Finding(LEAVE_OVERLAP, BLOCK, item.day) for item in ordered if item.day in leave_days and asked(item)]
+    for item in at_work:
+        eve = item.day + timedelta(days=1) in holidays
+        if (item.day in holidays or (item.past_midnight and eve)) and asked(item):
             found.append(Finding(HOLIDAY_WORK, WARN, item.day))
-    for before, after in zip(ordered, ordered[1:]):
-        if monday(after.day) not in wanted and monday(before.day) not in wanted:
-            continue
-        if after.start < before.end:
-            found.append(Finding(SPAN_OVERLAP, BLOCK, after.day))
-            continue
+        elif item.into_evening and eve and asked(item):
+            found.append(Finding(HOLIDAY_EVE, WARN, item.day))
+        if item.net_minutes > limits.max_day_minutes and asked(item):
+            found.append(Finding(DAY_HOURS, WARN, item.day, item.net_minutes))
+    found += [Finding(SPAN_OVERLAP, BLOCK, after.day) for before, after in zip(ordered, ordered[1:])
+              if after.start < before.end and asked(before, after)]
+    for before, after in zip(at_work, at_work[1:]):
         rest = int((after.start - before.end).total_seconds() // 60)
-        if rest < settings.min_rest_minutes:
-            found.append(Finding(REST_SHORT, settings.rest_rule, after.day, rest))
+        if 0 <= rest < limits.min_rest_minutes and asked(before, after):
+            found.append(Finding(REST_SHORT, limits.rest_rule, after.day, rest))
     for week in sorted(wanted):
-        total = week_minutes(ordered, week)
-        if total > settings.standard_week_minutes:
+        total = week_minutes(ordered, week, leave_days)
+        if total > limits.week_limit_minutes:
             found.append(Finding(WEEK_HOURS, WARN, week, total))
-    found.extend(_runs(sorted(by_day), settings.max_consecutive_days, wanted))
+        if not _has_weekly_rest(at_work, week, limits.min_weekly_rest_minutes):
+            found.append(Finding(WEEKLY_REST, WARN, week))
+    found.extend(_runs(sorted({item.day for item in at_work}), limits.max_consecutive_days, wanted, only))
     return found
 
 
-def _runs(days, longest, wanted):
-    """A finding on the day a run of working days goes past `longest`, for the weeks wanted."""
-    found, run = [], 0
-    previous = None
+def _has_weekly_rest(at_work, week, least):
+    """Whether the week starting on the Monday `week` has a continuous time off of `least` minutes. A time off belongs to
+    the week of the shift it follows (the free Sunday after Saturday's shift, to its end on Monday morning), and to a later
+    week as far as it lies in it. Before the first shift and after the last one planned the person is free. A week worked
+    on all seven days has none after its Sunday: that time off is the next week's."""
+    worked_days = {item.day for item in at_work if monday(item.day) == week}
+    if not worked_days:
+        return True
+    for before, after in zip([None, *at_work], [*at_work, None]):
+        free = least if before is None or after is None else int((after.start - before.end).total_seconds() // 60)
+        if before is not None and monday(before.day) == week:
+            if len(worked_days) == 7 and (after is None or monday(after.day) != week):
+                continue
+            held = free
+        elif after is not None and monday(after.day) == week:
+            held = min(free, (after.day - week).days * 24 * 60 + after.from_midnight)
+        else:
+            continue
+        if held >= least:
+            return True
+    return False
+
+
+def _runs(days, longest, wanted, only=None):
+    """The runs of working days longer than `longest`. For a page: a finding on each day past the limit, in the weeks wanted.
+    For a save (`only`): one finding for each run a changed day is in, with the run's whole length, on the day it passes the
+    limit, wherever that is: the Sunday that joins two runs makes the next week's too long."""
+    runs = []
     for day in days:
-        run = run + 1 if previous is not None and day - previous == timedelta(days=1) else 1
-        if run > longest and monday(day) in wanted:
-            found.append(Finding(CONSECUTIVE_DAYS, WARN, day, run))
-        previous = day
+        if runs and day - runs[-1][-1] == timedelta(days=1):
+            runs[-1].append(day)
+        else:
+            runs.append([day])
+    found = []
+    for run in runs:
+        past = run[longest:]
+        if only is None:
+            found += [Finding(CONSECUTIVE_DAYS, WARN, day, longest + n) for n, day in enumerate(past, 1)
+                      if monday(day) in wanted]
+        elif past and not only.isdisjoint(run):
+            found.append(Finding(CONSECUTIVE_DAYS, WARN, past[0], len(run)))
     return found
 
 

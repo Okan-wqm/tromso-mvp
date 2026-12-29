@@ -4,7 +4,9 @@ handling names a batch of them or when they are alone in the unit, the productio
 lumpfish moved out of a salmon cage were said to have fasted as long as the salmon beside them."""
 from datetime import datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
+from pathlib import Path
 
+from django.test import override_settings
 from django.urls import reverse
 
 from core.testing import StartedClock
@@ -17,10 +19,11 @@ from ..stock import read as stock_read
 from ..stock.dates import shown_date
 from .test_cleaner_fish import CleanerFishTestCase
 from .test_harvest import HARVEST_KEEPER
-from .helpers import role
+from .helpers import make_facility, role
 
 D = Decimal
 CLEANER = FeedTarget.CLEANER_FISH
+MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 
 
 class CleanerFastTestCase(StartedClock, CleanerFishTestCase):
@@ -88,6 +91,46 @@ class TheHandlingCheckTests(CleanerFastTestCase):
         self.assertEqual([found[(unit.pk, batch.pk)].day for unit, batch in pairs],
                          [self.today, self.today + timedelta(days=2), self.today + timedelta(days=1)])
         self.assertEqual(found, {(unit.pk, batch.pk): check.earliest(unit, batch, kind='transport') for unit, batch in pairs})
+
+
+class NoFeedingOnRecordTests(CleanerFastTestCase):
+    """The salmon of C-01 fed this morning, its lumpfish and those of C-02 with no feeding on record: nobody knows how long
+    they have fasted, so no page says that nothing holds them."""
+    SAID = 'No feeding of these fish is recorded'
+
+    def setUp(self):
+        super().setUp()
+        self.feed_salmon(0)
+
+    def test_it_is_said_wherever_the_earliest_day_is_never_that_they_have_fasted(self):
+        found = check.earliest(self.cage, self.lump_batch, kind='transport')
+        self.assertEqual((found.decides, str(found.text())), (
+            '', f'{self.SAID} in the 31 days before {shown_date(self.today)}: the fast is not checked.'))
+        self.assertNotIn(self.SAID, str(check.earliest(self.cage, self.salmon_batch, kind='transport').text()))
+        self.feed_lump(0, self.cage)
+        self.assertNotIn(self.SAID, str(check.earliest(self.cage, self.lump_batch, kind='transport').text()))
+
+    def test_the_handling_dialog_says_it_once(self):
+        notes = [str(note) for note in check.assess('transport', self.cage2, self.today, self.alone, operation='delivery').notes]
+        self.assertEqual(len([note for note in notes if self.SAID in note]), 1, notes)
+
+    @override_settings(ISLANDS_MANIFEST=MANIFEST)
+    def test_a_planned_harvest_and_its_dialog_say_it(self):
+        """The salmon of T-01, never fed either: a planned harvest is of production fish (cleaner fish are culled, and the
+        dialog does not offer them)."""
+        HandlingPlanItem.objects.create(kind='harvest', date=self.today + timedelta(days=9), unit=self.t1, batch=self.batch,
+                                        facility=make_facility())
+
+        def said():
+            """How the plan's page, in both looks, and the dialog Plan harvest opens (no day in its address) say it."""
+            form = self.client.get(reverse('farm:handlingplanitem_create'), {
+                'kind': 'harvest', 'unit': self.t1.pk, 'batch': self.batch.pk}).context['form']
+            pages = [self.client.get(reverse('farm:handlingplanitem_list'), {'ui': look}).content.decode()
+                     for look in ('classic', 'next')]
+            return [self.SAID in text for text in (*pages, form.fields['date'].help_text)]
+        self.assertEqual(said(), [True, True, True])
+        self.record(kilos='2', days_ago=5)
+        self.assertEqual(said(), [False, False, False])
 
 
 class TheFirstDayOfAFastTests(CleanerFastTestCase):

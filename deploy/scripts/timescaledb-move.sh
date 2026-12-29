@@ -141,6 +141,11 @@ update() {
     say "ALTER EXTENSION timescaledb UPDATE in $d (the first command of a new session)"
     $DB_EXEC psql -X -U "$DB_USER" -d "$d" -v ON_ERROR_STOP=1 -c 'ALTER EXTENSION timescaledb UPDATE'
   done
+  # an update makes TimescaleDB's functions anew, open to every role again; a development database has no such roles
+  if [ "$(psql_ "$DB_NAME" -c "SELECT count(*) FROM pg_roles WHERE rolname = 'balik_owner'")" = 1 ]; then
+    say "the functions no runtime role may call (deploy/db/sql/functions.sql)"
+    psql_ "$DB_NAME" < "$(dirname "$0")/../db/sql/functions.sql"
+  fi
 }
 
 checks() {

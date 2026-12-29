@@ -1,7 +1,9 @@
 """The page characterisation (core/pagesays.py): what it reads from an old page, and what it counts as carried by a
 new page's payload."""
 from datetime import datetime, timezone as utc
+from pathlib import Path
 
+from django.conf import settings
 from django.test import SimpleTestCase
 
 from .pagesays import clock_held, says, unsaid
@@ -30,6 +32,14 @@ class SaysTests(FrozenClock, SimpleTestCase):
         self.assertIn(('text', '1 lot'), items)
         for absent in ('Menu', '/menu/', 'never said', 'Not content', 'csrf'):
             self.assertNotIn(absent, [value for _kind, value in items])
+
+    def test_the_frames_own_lines_about_the_page_are_not_its_content(self):
+        frame = ('<div class="flash-list" id="page-old" hidden data-stale="Not updated since %s"><p>You are signed out. '
+                 '<a href="/login/">Sign in</a></p><p>Opened on another day<br>. <a href="">Load it again</a></p></div>')
+        page = OLD.replace('<h1>', f'{frame}<h1>')
+        self.assertNotEqual(page, OLD)
+        self.assertEqual(says(page), says(OLD))              # and all that follows it is still read
+        self.assertIn('id="page-old"', (Path(settings.BASE_DIR) / 'templates' / 'app_base.html').read_text(encoding='utf-8'))
 
     def test_a_payload_carrying_every_fact_leaves_nothing_unsaid(self):
         payload = {'title': 'Storage locations', 'search': {'name': 'q', 'placeholder': 'Search storage locations'},

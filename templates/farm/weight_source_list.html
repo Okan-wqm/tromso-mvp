@@ -14,7 +14,7 @@
     <tbody>
       {% for source in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:weightsource_edit' source.pk %}" data-modal>{{ source.name }}</a>{% else %}<span class="row-title">{{ source.name }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:weightsource_edit' source.pk %}" data-modal>{{ source.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:weightsource_detail' source.pk %}" data-modal>{{ source.name }}</a>{% endif %}</td>
         <td class="nowrap">{{ source.code }}</td>
         <td class="num">{{ source.used }}</td>
         <td>{{ source.notes|default:"—" }}</td>

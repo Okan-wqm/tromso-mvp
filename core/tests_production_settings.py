@@ -21,7 +21,7 @@ PRODUCTION = {
     'DJANGO_SECRET_KEY': 'not-a-secret-' + 'abcdefghij' * 5, 'DJANGO_AUDIT_DIGEST_KEY': 'digest-' + 'klmnopqrst' * 4,
     'EMAIL_HOST': 'smtp.farm.invalid', 'DEFAULT_FROM_EMAIL': 'console@farm.invalid', 'PUBLIC_BASE_URL': 'https://farm.invalid',
 }
-OWN = ('DJANGO_', 'EMAIL_', 'GUNICORN_')
+OWN = ('DJANGO_', 'EMAIL_', 'GUNICORN_', 'KNOWLEDGE_')
 NAMED = ('PUBLIC_BASE_URL', 'DEFAULT_FROM_EMAIL', 'ACCOUNT_LINK_HOURS', 'PASSWORD_RESET_MAILS_PER_HOUR', 'DB_PASSWORD_FILE',
          'HTTPS_BIND', 'HTTP_BIND', 'PUBLIC_ACCESS_ACCEPTED')
 
@@ -142,6 +142,7 @@ class RefusalTests(SimpleTestCase):
                 ({'DJANGO_HSTS_SECONDS': '0'}, 'security.W004'),
                 ({'PUBLIC_BASE_URL': 'http://farm.invalid'}, 'core.E004'),
                 ({'HTTPS_BIND': '0.0.0.0', 'HTTP_BIND': '127.0.0.1'}, 'core.E011'),
+                ({'DJANGO_MEDIA_PROXY_PATH': '/media'}, 'core.E013'),
                 ({'EMAIL_HOST': ''}, 'core.E002')):
             with self.subTest(change=change):
                 code, output = deploy_check(**{**PRODUCTION, **change})
@@ -164,6 +165,13 @@ class RefusalTests(SimpleTestCase):
         for bind in ('127.0.0.1', '10.8.0.1', '192.168.1.20', '100.64.0.7', '::1', 'fd00::1', '[fd00::1]'):
             with self.subTest(bind=bind):
                 self.assertEqual(refused(HTTPS_BIND=bind, HTTP_BIND=bind), [])
+
+    def test_a_development_server_told_that_a_proxy_sends_the_files_does_not_start(self):
+        """No proxy stands before it, and every PDF of the library would open empty."""
+        done = run(['manage.py', 'check'], DB_NAME='postgres', DJANGO_DEBUG='1', DJANGO_MEDIA_PROXY_PATH='/media/')
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn('(core.E013)', done.stderr)
+        self.assertNotIn('core.E013', run(['manage.py', 'check'], DB_NAME='postgres', DJANGO_DEBUG='1').stderr)
 
     def test_the_release_is_told_where_the_proxy_is_published(self):
         """The same names with the same defaults: a bind the check does not see is a bind it does not refuse."""
@@ -192,3 +200,19 @@ class RefusalTests(SimpleTestCase):
             done = run(read, GUNICORN_WORKERS=value)
             self.assertNotEqual(done.returncode, 0)
             self.assertIn('GUNICORN_WORKERS', done.stderr)
+
+    def test_the_library_reads_a_quarter_of_the_servers_threads_at_once(self):
+        """The settings and gunicorn read the same names with the same defaults, and the stack hands the number over."""
+        names = '[s.SERVER_THREADS, s.KNOWLEDGE_READ_AT_ONCE]'
+        read = ['-c', "import runpy; c = runpy.run_path('deploy/web/gunicorn.conf.py'); print(c['workers'] * c['threads'])"]
+        for given, expected in (({}, [12, 3]), ({'GUNICORN_WORKERS': '2'}, [8, 2]), ({'GUNICORN_WORKERS': '1'}, [4, 1]),
+                                ({'GUNICORN_WORKERS': '1', 'GUNICORN_THREADS': '1'}, [1, 1]), ({'KNOWLEDGE_READ_AT_ONCE': ''}, [12, 3]),
+                                ({'KNOWLEDGE_READ_AT_ONCE': '5'}, [12, 5])):
+            with self.subTest(given=given):
+                self.assertEqual(computed(names, **given), expected)
+                self.assertEqual(run(read, **given).stdout.split(), [str(expected[0])])
+        refused = run(['manage.py', 'check'], DB_NAME='postgres', KNOWLEDGE_READ_AT_ONCE='6')
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn('(knowledge.E001)', refused.stderr)
+        compose = (settings.BASE_DIR / 'deploy' / 'compose.yml').read_text(encoding='utf-8')
+        self.assertIn('      KNOWLEDGE_READ_AT_ONCE: ${KNOWLEDGE_READ_AT_ONCE:-}\n', compose)

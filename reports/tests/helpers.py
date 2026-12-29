@@ -73,8 +73,9 @@ class ReportTestCase(StartedClock, TestCase):
         self.out = services.record_transfer(self.user, source=self.k2, batch=self.first, day=day(10, 15),
                                             legs=[(self.m1, 500)], reason='growth_stage')
         self.second = self.stock(self.k3, 800, '3', day(10, 20))
+        # ticked where a test has a listed disease suspected at the sea site since before (farm/tests/test_listed_disease.py)
         services.record_transfer(self.user, source=self.k3, batch=self.second, day=day(10, 25),
-                                 legs=[(self.m1, 800)], reason='growth_stage')
+                                 legs=[(self.m1, 800)], reason='growth_stage', disease={'listed_disease_ack': True})
 
     def assertReportsAddUp(self):
         """`manage.py check_reports` finds nothing (reports/integrity.py)."""

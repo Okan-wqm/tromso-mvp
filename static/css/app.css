@@ -402,7 +402,8 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
     left: 0; top: 0;
     width: min(var(--rail-w), 85vw);
     transform: translateX(-100%);
-    transition: transform .2s ease;
+    visibility: hidden;               /* closed, its links take no focus off the screen (UI-C12) */
+    transition: transform .2s ease, visibility 0s .2s;
   }
   .rail-toggle { display: none; }
 
@@ -428,7 +429,7 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
   [data-nav="collapsed"] .rail-section + .rail-group { display: block; margin-top: var(--space-2); }
   [data-nav="collapsed"] .rail-foot { display: block; }
 
-  [data-nav-open-mobile] .rail { transform: none; box-shadow: var(--stripe-rail), var(--shadow-overlay); }
+  [data-nav-open-mobile] .rail { visibility: visible; transform: none; transition: transform .2s ease; box-shadow: var(--stripe-rail), var(--shadow-overlay); }
   [data-nav-open-mobile] .scrim {
     display: block;
     position: fixed;
@@ -480,6 +481,8 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
     background: var(--action);
   }
   .ui-bottombar-link .rail-badge { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; }
+  /* the bar is a light sheet, not the dark rail the number's own colours are made for: white on white there */
+  .ui-bottombar-link .rail-badge:not([data-status]) { background: var(--primary); color: var(--on-primary); }
   .ui-bottombar-link:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-outer); }
 }
 
@@ -493,6 +496,9 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 
 @media print {
   .rail, .topbar, .ui-bottombar, .scrim { display: none !important; }
+  /* nothing stands under the last line, or the last sheet comes out empty */
+  .shell { display: block; min-height: 0; }
+  .console.console, .console .content.content { padding-bottom: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -635,6 +641,7 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 [data-ui="next"] .ui-area { width: var(--control-h); height: var(--control-h); border: 1px solid var(--line-hair); background: none; color: var(--text-2); }
 [data-ui="next"] .ui-area .icon { width: 22px; height: 22px; stroke-width: 1.5; }
 [data-ui="next"] .flash-list { max-width: none; margin: 0; }
+[data-panel] > .flash-list { margin: var(--space-3); }                 /* a panel that covers the page says them itself */
 [data-ui="next"] .flash { border: 0; border-radius: 0; background: var(--ok-tint); color: var(--ok-text); box-shadow: inset 4px 0 0 var(--ok); font-weight: 600; }
 [data-ui="next"] .flash-error { background: var(--crit-tint); color: var(--crit-text); box-shadow: inset 4px 0 0 var(--crit); }
 [data-ui="next"] .flash-warning { background: var(--warn-tint); color: var(--warn-text); box-shadow: inset 4px 0 0 var(--warn); }

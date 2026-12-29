@@ -10,7 +10,7 @@ from django.db import models
 from django.db.models import F, Q, Value
 from django.db.models.functions import Coalesce, Lower
 from django.db.models.lookups import LessThanOrEqual
-from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
+from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy, pgettext_lazy
 
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
 
@@ -306,7 +306,7 @@ class FeedSuitability(models.Model):
     # Deleting a species keeps these rows (a many-to-many link of the feed, core.softdelete): they stop
     # showing and come back with the species.
     species = models.ForeignKey(Species, on_delete=models.CASCADE, related_name='feed_suitability',
-                                limit_choices_to={'is_deleted': False}, verbose_name=_('Species'))
+                                limit_choices_to={'is_deleted': False}, verbose_name=pgettext_lazy('singular', 'Species'))
     growth_stage = models.CharField(_('Life stage'), max_length=20, choices=GrowthStage.choices)
     min_weight_g = models.DecimalField(_('From (g)'), max_digits=10, decimal_places=2, null=True, blank=True,
                                        validators=[MinValueValidator(0), MaxValueValidator(MAX_WEIGHT_G)])

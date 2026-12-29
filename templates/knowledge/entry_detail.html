@@ -8,7 +8,7 @@
   <blockquote class="statement">{{ object.statement|linebreaksbr }}</blockquote>
   <dl class="facts">
     <div><dt>{% trans "Topics" %}</dt><dd>{{ object.topic_labels|join:", " }}</dd></div>
-    <div><dt>{% trans "Species" context "plural" %}</dt><dd>{% for species in object.species.all %}{{ species }}{% if not forloop.last %}, {% endif %}{% empty %}{% trans "Any species" %}{% endfor %}</dd></div>
+    <div><dt>{% trans "Species" context "plural" %}</dt><dd>{% firstof object.species_titles _("Any species") %}</dd></div>
     <div><dt>{% trans "Added" %}</dt><dd>{% blocktrans trimmed with when=object.created_at|company_clock|date:"DATETIME_FORMAT" who=object.created_by|default:"–" %}{{ when }} by {{ who }}{% endblocktrans %}</dd></div>
   </dl>
 {% endplate %}

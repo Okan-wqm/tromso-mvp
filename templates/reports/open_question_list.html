@@ -25,7 +25,7 @@
     <tbody>
       {% for question in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'reports:openquestion_edit' question.pk %}" data-modal>{{ question.code }}</a>{% else %}<span class="row-title">{{ question.code }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'reports:openquestion_edit' question.pk %}" data-modal>{{ question.code }}</a>{% else %}<a class="row-title" href="{% url 'reports:openquestion_detail' question.pk %}" data-modal>{{ question.code }}</a>{% endif %}</td>
         <td>{{ question.question }}</td>
         <td>{{ question.authority }}</td>
         <td>{{ question.affects }}</td>

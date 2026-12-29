@@ -25,7 +25,7 @@
       <tr>
         <td class="depth-{% if row.depth > 5 %}5{% else %}{{ row.depth }}{% endif %}">
           {% if row.depth %}<span class="nested-mark" aria-hidden="true">↳</span>{% endif %}
-          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'hr:officedepartment_edit' row.pk %}" data-modal>{{ row.name }}</a>{% else %}<span class="row-title row-title-inline">{{ row.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'hr:officedepartment_edit' row.pk %}" data-modal>{{ row.name }}</a>{% else %}<a class="row-title row-title-inline" href="{% url 'hr:officedepartment_detail' row.pk %}" data-modal>{{ row.name }}</a>{% endif %}
           <span class="row-sub">{{ row.code }}{% if row.parent %} · {% blocktrans with name=row.parent.name %}in {{ name }}{% endblocktrans %}{% endif %}</span>
         </td>
         <td><span class="badge badge-{{ row.status }}">{% if row.status == "active" %}{% trans "Active" %}{% else %}{% trans "Inactive" %}{% endif %}</span></td>

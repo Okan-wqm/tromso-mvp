@@ -17,6 +17,6 @@
   <summary>{% trans "How values are judged" %}</summary>
   <p class="panel-help">{% blocktrans trimmed %}Each value is judged on read against the water limits as they are now, for the fish in the unit that day; a sample of a loop for every unit of the loop. A unit without fish shows its values with no limit. Each value says which sampling point it was taken at; the water of a unit is that of its middle point.{% endblocktrans %}</p>
 </details>
-{% if showing_history %}{% if point %}<h2 class="water-point">{% blocktrans trimmed with point=point %}History of {{ point }}{% endblocktrans %}</h2>{% elif owner %}<h2 class="water-point">{% blocktrans trimmed with owner=owner.code %}History of {{ owner }}{% endblocktrans %}</h2>{% endif %}{% endif %}
+{% if showing_history %}{% if point %}<h2 class="water-point">{% blocktrans trimmed with point=point %}History of {{ point }}{% endblocktrans %}</h2>{% elif owner %}<h2 class="water-point">{% blocktrans trimmed with owner=owner.code %}History of {{ owner }}{% endblocktrans %}</h2>{% endif %}{% if days_url %}<p><a href="{{ days_url }}">{% trans "Temperature days used for withdrawal" %}</a></p>{% endif %}{% endif %}
 {% trans "Loading the list…" as loading %}{% island "list-page" props label=loading %}
 {% endblock %}

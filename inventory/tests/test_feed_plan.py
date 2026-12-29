@@ -591,7 +591,7 @@ class PageTests(FeedPlanWorld, TestCase):
         lump = make_species('LUM', 'Lumpfish', 'Cyclopterus lumpus', local_name='Rognkjeks', freshwater=False,
                             cleaner_fish_type='lumpfish')
         block = Feed.objects.create(name='Lumpfish block', code='LB', feed_type='grower', manufacturer=self.mill)
-        tank = make_unit('T-09', self.t1.production_department)
+        tank = make_unit('T-09', self.t1.production_department, water_type='saltwater')
         ProtocolAssignment.objects.create(protocol=self.protocol('Lumpfish', lump, [(0, None, block, None)]), unit=tank,
                                           valid_from=self.day(10))
         self.water(tank)

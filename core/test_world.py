@@ -47,6 +47,7 @@ built and read.
                                       limit, a listed disease not notified, a closed observation
     harvest_ops_world(admin)          after health_ops_world(), for Harvest's pages: a harvest planned on TM-01's
                                       withdrawal, an overdue transport, a production plan"""
+from core.testing import rewriting
 import math
 from datetime import datetime, time, timedelta
 from decimal import Decimal as D
@@ -284,13 +285,13 @@ def feeding_world(admin, tank):
 def hr_world(admin, client):
     """The people's part of the test world (Company › HR, Production › Team): an office department under another with a
     manager, the employee of company_world and a second one placed in them, a third who left, a shift, a holiday, a leave
-    type, a pending and an approved leave request, a closed stretch of attendance and one left open (its clock-out
+    type, extra days of it, a pending and an approved leave request, a closed stretch of attendance and one left open (its clock-out
     forgotten). Made in the models (each list and form reads them), on MOMENT's days."""
     from datetime import date, time, timedelta
 
     from farm.models import ProductionDepartment, Site
-    from hr.models import (AttendanceRecord, Employee, Holiday, LeaveRequest, LeaveType, OfficeDepartment, Shift,
-                           ShiftAssignment)
+    from hr.models import (AttendanceRecord, Employee, Holiday, LeaveAllowance, LeaveRequest, LeaveType, OfficeDepartment,
+                           Shift, ShiftAssignment)
     from hr.models.leave import LeaveStatus
     from hr.tests.helpers_people import employee, place
     north = Site.objects.get(code='TSN')
@@ -311,6 +312,7 @@ def hr_world(admin, client):
     ShiftAssignment.objects.create(employee=second, day=MOMENT.date() + timedelta(days=1), shift=None, note='Test day off')
     annual = LeaveType.objects.create(name='Test annual leave', code='TAL', annual_days=25)
     today = MOMENT.date()
+    LeaveAllowance.objects.create(employee=second, leave_type=annual, year=today.year, days=2, note='Test days carried over')
     LeaveRequest.objects.create(employee=second, leave_type=annual, first_day=today + timedelta(days=7),
                                 last_day=today + timedelta(days=9), reason='A test reason.')
     LeaveRequest.objects.create(employee=person, leave_type=annual, first_day=today - timedelta(days=10),
@@ -689,7 +691,8 @@ def messages_world(admin, client):
     from messaging.models import Message
     messages = list(Message.objects.order_by('pk'))
     for index, message in enumerate(messages):
-        Message.objects.filter(pk=message.pk).update(created_at=MOMENT - timedelta(minutes=len(messages) - index))
+        with rewriting(Message):
+            Message.objects.filter(pk=message.pk).update(created_at=MOMENT - timedelta(minutes=len(messages) - index))
     return [f'{Conversation.objects.count()} conversations']
 
 

@@ -5,22 +5,24 @@ from the stored rows on read; nothing here writes.
 The site's week (lakselusforskriften Vedlegg 1 point 6): for each unit counted in the ISO week, its latest
 live count of that week; per stage, the unit's average is its lice / its fish examined, and the site's
 average is the sum of the units' averages divided by the number of units counted, every unit weighing the
-same. The limit is § 8's for the site's area and that week (farm/health/lice.py)."""
+same. The limit is the one on file for the site and that week: § 8's for its area, or its own (farm/health/lice.py)."""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import F, OuterRef, Q, Subquery, Sum, Window
-from django.db.models.functions import Coalesce, DenseRank, TruncWeek
+from django.db.models.functions import Coalesce, DenseRank, ExtractIsoYear, ExtractWeek
+from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 
 from core import sealing
-from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
+from core.dates import week_start
+from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment, WithdrawalAcknowledgement
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
-from farm.stock.dates import earliest_today, local_today, shown_date
+from farm.stock.dates import day_of, earliest_today, local_today, shown_date
 
 from . import diseases, lice
 
@@ -76,11 +78,12 @@ def iso_week(day):
 @dataclass
 class LiceWeek:
     """A site's sea lice in one ISO week: the latest count of each unit counted, the site's averages per
-    stage, the limit and the sample the regulation asks for."""
+    stage, the limit and the sample asked for (`rules`: farm.health.lice.Rules, read once for all the weeks)."""
     site: object
     year: int
     week: int
     counts: list = field(default_factory=list)    # the latest live count of each unit counted that week
+    rules: object = None                           # the limits on file, for every week of the list
     stocked: int = None                            # units of the site with fish that week (`count_stocked`: "3 of 4 counted")
 
     @property
@@ -105,13 +108,24 @@ class LiceWeek:
     def attached(self):
         return self.average('attached')
 
+    @cached_property
+    def judged(self):
+        return self.rules.limit(self.site, self.year, self.week)
+
     @property
     def limit(self):
-        return lice.limit(self.area, self.week)
+        """The regulation's limit of that week, or None: no row on file holds it."""
+        return self.judged.value
 
     @property
     def over_limit(self):
-        return bool(self.counts) and lice.over(self.adult_females, self.area, self.week)
+        """Over the regulation's limit."""
+        return bool(self.counts) and lice.over(self.adult_females, self.limit)
+
+    @property
+    def over_own(self):
+        """Over the farm's own stricter limit, and still below the regulation's (F8: the warning before the law's limit)."""
+        return bool(self.counts) and not self.over_limit and lice.over(self.adult_females, self.judged.own)
 
     @property
     def area_unknown(self):
@@ -119,12 +133,26 @@ class LiceWeek:
 
     @property
     def minimum_fish(self):
-        return lice.minimum_fish(self.area, self.week)
+        """The fewest fish the regulation asks to examine in a cage that week; None when no row on file says it."""
+        return self._sample.value
+
+    @cached_property
+    def _sample(self):
+        return self.rules.sample(self.site, self.year, self.week)
 
     @property
     def small_samples(self):
         """The counts that examined fewer fish than the regulation asks for that week."""
-        return [count for count in self.counts if count.fish_counted < self.minimum_fish]
+        return self._below(self.minimum_fish)
+
+    @property
+    def own_samples(self):
+        """(how many the site itself asks for, the counts that examined fewer): beside `small_samples`, when it asks for more
+        than the regulation; (None, []) when it does not."""
+        return self._sample.own, self._below(self._sample.own)
+
+    def _below(self, least):
+        return [count for count in self.counts if least is not None and count.fish_counted < least]
 
 
 def lice_weeks(counts, last=None):
@@ -134,16 +162,16 @@ def lice_weeks(counts, last=None):
     if last is not None:
         counts = counts.annotate(week_from_newest=Window(
             DenseRank(), partition_by=[F('unit__production_department__site')],
-            order_by=TruncWeek('date').desc())).filter(week_from_newest__lte=last)
+            order_by=[ExtractIsoYear('date').desc(), ExtractWeek('date').desc()])).filter(week_from_newest__lte=last)
     latest = {}
     for count in counts.select_related('unit__production_department__site').order_by('date', 'created_at'):
         site = count.unit.production_department.site
         latest[(site.pk if site else None, iso_week(count.date), count.unit_id)] = count
-    weeks = {}
+    weeks, rules = {}, lice.Rules.load()
     for (site_id, (year, week), _unit_id), count in latest.items():
         key = (site_id, year, week)
         if key not in weeks:
-            weeks[key] = LiceWeek(count.unit.production_department.site, year, week)
+            weeks[key] = LiceWeek(count.unit.production_department.site, year, week, rules=rules)
         weeks[key].counts.append(count)
     for item in weeks.values():
         item.counts.sort(key=lambda count: count.unit.code)
@@ -164,7 +192,7 @@ def count_stocked(weeks):
     for week in weeks:
         if week.site is None:
             continue
-        monday = date.fromisocalendar(week.year, week.week, 1)
+        monday = week_start(week.year, week.week)
         stocked = {unit_id for unit_id in units[week.site.pk]
                    if any(presence.during_between(unit_id, batch_id, monday, monday + timedelta(days=6))
                           for batch_id in presence.batches.get(unit_id, set()) - cleaner)}
@@ -209,14 +237,15 @@ def concerns(named_unit_ids, unit_id):
     return not named_unit_ids or unit_id in named_unit_ids
 
 
-def concerning(unit_ids, closed_since=None):
+def concerning(unit_ids, closed_since=None, named=None):
     """The live health events that concern any of the units (`unit_ids`: ids, or a query of them), open ones, and with
-    `closed_since` those closed on or after that day too: a queryset, one row per event, in one query."""
+    `closed_since` those closed on or after that day too: a queryset, one row per event, in one query. `named`: the id of an
+    event taken along whatever became of it (the one a record being corrected names)."""
     sites = Tank.all_objects.filter(pk__in=unit_ids).values('production_department__site_id')
     still = Q(closed_on__isnull=True) if closed_since is None else Q(closed_on__isnull=True) | Q(
         closed_on__gte=closed_since)
-    return (HealthEvent.objects.filter(site_id__in=sites).filter(still)
-            .filter(Q(units__in=unit_ids) | Q(units__isnull=True)).distinct())
+    found = Q(site_id__in=sites) & still & (Q(units__in=unit_ids) | Q(units__isnull=True))
+    return HealthEvent.objects.filter(found if named is None else found | Q(pk=named)).distinct()
 
 
 def open_events(units):
@@ -291,6 +320,40 @@ def running(treatment):
     return not treatment.is_deleted and treatment.end_date > earliest_today(treatment.units.all())
 
 
+def last_day_open(treatment):
+    """Whether it is still to be said that a course was given as planned (the suggestions, A8): live, given here, its last day
+    come on the clock of its units' site, planned ahead when it was recorded, and confirmed by nobody (`change_last_day`
+    keeps the answer). Its withdrawal counts from the planned day all the while."""
+    if treatment.is_deleted or treatment.before_batch_id is not None or treatment.end_confirmed_at is not None:
+        return False
+    units = list(treatment.units.all())
+    recorded = max((day_of(treatment.created_at, unit) for unit in units), default=day_of(treatment.created_at, None))
+    return recorded < treatment.end_date <= earliest_today(units)
+
+
+def last_days_open():
+    """The treatments the person looking may see whose last day is still to be confirmed (`last_day_open`), oldest first: what
+    waits for a person with Treatments: Edit. Hidden ones are neither listed nor counted (core.sealing)."""
+    asked = (Treatment.objects.filter(before_batch__isnull=True, end_confirmed_at__isnull=True,
+                                      end_date__gte=F('created_at__date'), end_date__lte=local_today() + timedelta(days=1))
+             .select_related('medicine').prefetch_related('units__production_department__site')
+             .order_by('end_date', 'created_at'))              # a day to spare either way: a site's clock is not the company's
+    return [treatment for treatment in asked if last_day_open(treatment)]
+
+
+def enterable_again():
+    """The treatments that may be entered again corrected, live or voided ones the person looking may see: given here, and not
+    entered again yet (`record_treatment`'s `replaces`, once). The service judges the day and the fish once more."""
+    return Treatment.all_objects.filter(before_batch__isnull=True).exclude(pk__in=entered_again())
+
+
+def entered_again(pks=None):
+    """The ids of the treatments that are entered again already, among `pks` when given: a query, as stored (whatever became of
+    the new one, and whoever may read it: a treatment is entered again once)."""
+    named = Q(replaces__isnull=False) if pks is None else Q(replaces__in=list(pks))
+    return Treatment._base_manager.filter(named).values_list('replaces', flat=True)
+
+
 def treatments_on(unit, first, last):
     """The live treatments of `unit` on any day from `first` to `last` (one with no last day still runs), first day
     first: the treatments a unit's water history marks (Tank › Water), never one given before the fish came."""
@@ -318,6 +381,18 @@ def treatment_of(pk, lock=False):
     if lock:
         rows = rows.select_for_update(of=('self',))
     return rows.first()
+
+
+def named(pks):
+    """{str(treatment id): Treatment, with its medicine and its units} of these courses, voided ones too, as whoever is
+    looking may read them: for a record that names a course."""
+    return {str(each.pk): each for each in Treatment.all_objects.filter(pk__in=list(pks)).select_related(
+        'medicine').prefetch_related('units')}
+
+
+def guard_warnings():
+    """What writes did to withdrawals and were gone past (WithdrawalAcknowledgement), as whoever is looking may read them."""
+    return WithdrawalAcknowledgement.objects.all()
 
 
 def treatment_works(pks):

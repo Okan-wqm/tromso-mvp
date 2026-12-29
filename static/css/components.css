@@ -126,6 +126,7 @@ td.invitation form { margin-top: .375rem; }
 /* What a form says about itself, above its buttons (frontend/redraw.ts), and that it is being drawn again: on the buttons'
    free side, so that nothing moves under a finger on its way. */
 .form-notes:not(:empty) { display: grid; flex: 1 0 100%; grid-column: 1 / -1; gap: .625rem; max-width: 52rem; margin-top: .75rem; scroll-margin-block: 5.5rem; }
+.form-notes + .ui-form-actions { margin-top: 1rem; }
 .form-notes .form-error { margin: 0; }
 .form-notes :is(.form-error, .ui-notice-body) :is(p, ul) { margin: 0 0 .25rem; }
 .form-notes .form-error ul { padding-left: 1.125rem; }
@@ -204,7 +205,10 @@ td.invitation form { margin-top: .375rem; }
 .check-remove { color: var(--text-3); }
 
 /* Check boxes in a form field: one box (.check) or a group in a fieldset (.field-set) */
-.field .check { display: inline-flex; min-height: 0; margin-bottom: 0; }
+.field .check { display: inline-flex; min-height: 0; margin-bottom: 0; white-space: normal; }
+/* what a save asks stands above the box that answers it ("Tick the box below"), never between it and the next question's box */
+.field.has-error:has(> .check) { display: flex; flex-direction: column; align-items: flex-start; }
+.field.has-error:has(> .check) > .errorlist { order: -1; margin: 0 0 .375rem; }
 
 .field-set { min-width: 0; margin-inline: 0; padding: 0; border: 0; }
 
@@ -944,8 +948,7 @@ polygon.deffeyes-arrow.deffeyes-reagent-hcl { fill: var(--chart-s3); }
 
 /* Database viewer: the table list, a spreadsheet-style grid and a table's structure (templates/core/database) */
 .mono, code { font-family: inherit; font-size: .875em; }
-code { overflow-wrap: anywhere; }
-.digest { overflow-wrap: anywhere; }   /* a content hash: 64 letters with no place to break (a report's page on a phone) */
+code { overflow-wrap: anywhere; }      /* a content hash: 64 letters with no place to break (a report's page on a phone) */
 .faint { color: var(--text-3); opacity: .8; }
 .section-title { margin: 0 0 .75rem; font-size: 1.0625rem; }
 .db-section + .db-section { margin-top: 2rem; }
@@ -953,11 +956,6 @@ code { overflow-wrap: anywhere; }
 .db-section .data-table th:nth-child(1) { width: 17rem; }
 .db-section .data-table th:nth-child(3),
 .db-section .data-table th:nth-child(4) { width: 7rem; }
-@media (max-width: 640px) {
-  .db-section .data-table { min-width: 40rem; }
-  .db-section .data-table th:nth-child(1) { width: 12rem; }
-  .db-section .data-table td:nth-child(1) { overflow-wrap: anywhere; }
-}
 .db-about { max-width: 60rem; margin: -.25rem 0 1.25rem; }
 .db-about .faint { display: block; font-size: .875rem; }
 .eyebrow a { color: inherit; }
@@ -1319,6 +1317,7 @@ mark { padding: 0 .125rem; border-radius: var(--radius-chip); background: var(--
 .report-figures td.number, .report-figures th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .regulatory-print { max-width: 60rem; }
 .regulatory-print .data-table td:first-child { color: var(--text-2); }
+[data-ui="next"] .regulatory-print > :not(.panel-help) + .panel-help { margin-top: var(--space-4); }
 @media print {
   .regulatory-print .form-actions { display: none; }
 }
@@ -1344,3 +1343,15 @@ mark { padding: 0 .125rem; border-radius: var(--radius-chip); background: var(--
 /* the menu's count has no room for words: a question mark, the words as its title */
 .rail-badge[data-poll-note] { display: inline-flex; }
 .rail-badge[data-poll-note]::after { content: "?"; margin-left: 2px; }
+
+/* Paper: a panel or dialog that is open is what is printed, alone and whole. It lay over the list, and all after its first
+   screen was lost. */
+@media print {
+  main:has(.drawer) > :not(:has(.drawer)), main :has(> .drawer) > :not(.drawer) { display: none; }
+  .drawer { position: static; width: auto; overflow: visible; border: 0; box-shadow: none; }
+  .drawer-body { padding-bottom: 0; }
+  body:has(> .modal[open]) > :not(.modal[open]) { display: none; }
+  .modal[open] { position: static; width: auto; max-width: none; height: auto; max-height: none; margin: 0; overflow: visible; border: 0; box-shadow: none; }
+  .modal[open] > div { display: block; max-height: none; }
+  .modal[open] .modal-body { overflow: visible; }
+}

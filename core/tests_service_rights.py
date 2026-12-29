@@ -33,9 +33,12 @@ NOT_A_WRITER = {
     'experiments.services.is_lead': 'a question (is this person the experiment\u2019s lead), no write',
     'tasks.services.is_for': 'a question (is the task for this person), no write',
     'tasks.services.may_work_on': 'a question (may this person work on the task), no write',
+    'tasks.services.note_out_of_sight': "the log's entry of what the person was told, inside the checked save of a task, a "
+                                        "recurring task or an experiment's places",
     'tasks.services.withdraw': "replan's step, inside replan's checked call",
     'hr.services.can_plan': 'a question (may this person plan shifts), no write',
     'hr.services.own_record': "a question (is it this person's own record), no write",
+    'hr.services.may_read_note': "a question (may this person read an attendance record's or a plan's note), no write",
     'hr.services.can_decide': 'a question (may this person decide the request), no write',
     'hr.services.check_decidable': 'a question (can the request be decided now, or was it decided already), no write',
     'hr.services.can_correct': 'a question (may this person correct the request), no write',
@@ -73,6 +76,8 @@ NOT_A_WRITER = {
                              'writes their own sign-in',
     'core.signin.signed_out': "the sign-out signal's receiver: Django calls it for the person who signs out, and it writes "
                               'their own sign-out',
+    'knowledge.services.source_changed': "the step of crud's checked edit of a document (the tab's Change right) that takes "
+                                         'the reviews of its entries back',
     'core.language.account_language': "a question (the person's own language), no write",
     'core.language.save_account_language': "a person's own language on their own profile: everyone may set theirs",
     'farm.water.rederive.apply': "the operator's one-off repair (manage.py rederive_ph), logged as the person named or "
@@ -82,6 +87,8 @@ NOT_A_WRITER = {
 ROW_RULED = {
     'hr.services.cancel_leave': 'a person cancels their own pending request with no right at all, a decider any they '
                                 'may decide (hr.services.can_cancel, held by the HR leave tests)',
+    'alarms.services.write_note': "a person writes on their own acknowledgement alone, whoever else's is refused "
+                                  '(alarms.tests.test_acknowledge_note)',
 }
 
 

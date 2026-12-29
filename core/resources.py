@@ -6,9 +6,9 @@ from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models import Prefetch
 from django.urls import path, reverse
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
-from . import access, accountmail, audit, formpanels, listprops as L
+from . import access, accountmail, audit, formpanels, listprops as L, readable
 from .crud import Resource, ResourceView, done, tab_fields
 from .forms import PlatformSettingsForm, RoleForm, User, UserForm
 from .language import account_language
@@ -158,7 +158,7 @@ class UserResource(Resource):
         for person in objects:
             said_cell, standing = invitation(person)
             rows.append(L.row(person.pk, {
-                'username': L.cell(person.username, href=view.url('edit', person.pk) if context.get('can_change') else None,
+                'username': L.cell(person.username, href=L.opens(view, context, person),
                                      strong=True, chips=[L.chip('accent', gettext('Platform admin'))] if person.is_superuser else ()),
                 'name': L.cell(person.get_full_name()),
                 'email': L.cell(person.email),
@@ -277,6 +277,21 @@ class UserResource(Resource):
                            % {'address': mail.address, 'reason': _(accountmail.BUSY)})
 
 
+def _records_said(row):
+    return ngettext('A record can be dated at most %(days)s day back, and voided while it is no older. Older records stay as '
+                    'they are.', 'A record can be dated at most %(days)s days back, and voided while it is no older. Older '
+                    'records stay as they are.', row.correction_window_days) % {'days': row.correction_window_days}
+
+
+def _unknown_end_said(row):
+    return ngettext('A medicine withdrawal whose end is unknown holds the fish for %(days)s day after the course’s last day '
+                    'and for at least %(degrees)s degree-days; after that the course is listed as unresolved on the Treatments page.',
+                    'A medicine withdrawal whose end is unknown holds the fish for %(days)s days after the course’s last day '
+                    'and for at least %(degrees)s degree-days; after that the course is listed as unresolved on the Treatments page.',
+                    row.unknown_withdrawal_days) % {'days': row.unknown_withdrawal_days,
+                                                       'degrees': row.minimum_withdrawal_degree_days}
+
+
 class PlatformSettingsResource(Resource):
     """The platform owner's settings, one row: changed, never added or deleted (Platform settings: Edit is the platform
     owner's right). Every change is logged with its old and new value."""
@@ -297,4 +312,24 @@ class PlatformSettingsResource(Resource):
     def edited(cls, request, record, write, seen):
         from farm.health import withdrawal
         return withdrawal.guarded_ceiling(request.user, write, seen)
+
+    # What the page says of a tab before and after its settings: (before, after(row)).
+    NOTES = {
+        'records': (_('The rules every daily record follows. Every change is in the activity log with its old and new value.'),
+                    lambda row: [_records_said(row), _unknown_end_said(row)]),
+        'degree_days': (_('How a day’s water temperature counts for a medicine withdrawal and a purging fast. A change goes '
+                          'through the withdrawal question when it would move a withdrawal.'), lambda row: []),
+        'sign_in': (_('What happens after wrong passwords, and how long it is kept who signed in.'), lambda row: []),
+    }
+
+    @classmethod
+    def filter_list(cls, request, objects):
+        """The page shows every setting: the parts of the one row's read page (core.readable), each with its notes."""
+        found = []
+        for row in objects:
+            for part in readable.parts(cls, request, row):
+                before, after = cls.NOTES.get(part['key'], ('', lambda row: []))
+                found.append({**part, 'blocks': [*([{'text': before}] if before else []), *part['blocks'],
+                                                 *({'text': text} for text in after(row))]})
+        return objects, {'parts': found}
 

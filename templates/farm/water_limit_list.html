@@ -40,7 +40,7 @@
       <tr class="group-row"><th scope="rowgroup" colspan="8">{{ group.grouper.common_name }}{% if group.grouper.local_name %} <span class="muted">· {{ group.grouper.local_name }}</span>{% endif %}</th></tr>
       {% for limit in group.list %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:waterlimit_edit' limit.pk %}" data-modal>{{ limit.get_parameter_display }}</a>{% else %}<span class="row-title">{{ limit.get_parameter_display }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:waterlimit_edit' limit.pk %}" data-modal>{{ limit.get_parameter_display }}</a>{% else %}<a class="row-title" href="{% url 'farm:waterlimit_detail' limit.pk %}" data-modal>{{ limit.get_parameter_display }}</a>{% endif %}</td>
         <td>{{ limit.get_water_type_display }}</td>
         <td class="num">{{ limit|bound:"critical_low" }}</td>
         <td class="num">{{ limit|bound:"warning_low" }}</td>

@@ -55,7 +55,7 @@
       <tr>
         <td class="depth-{% if equipment.depth > 5 %}5{% else %}{{ equipment.depth }}{% endif %}">
           {% if equipment.depth %}<span class="nested-mark" aria-hidden="true">↳</span>{% endif %}
-          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:equipment_edit' equipment.pk %}" data-modal>{{ equipment.name }}</a>{% else %}<span class="row-title row-title-inline">{{ equipment.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:equipment_edit' equipment.pk %}" data-modal>{{ equipment.name }}</a>{% else %}<a class="row-title row-title-inline" href="{% url 'farm:equipment_detail' equipment.pk %}" data-modal>{{ equipment.name }}</a>{% endif %}
           <span class="row-sub">{{ equipment.code }}{% if equipment.parent %} · {% blocktrans with code=equipment.parent.code %}part of {{ code }}{% endblocktrans %}{% endif %}</span>
         </td>
         <td>{{ equipment.equipment_type }}<span class="row-sub">{{ equipment.equipment_type.get_category_display }}</span></td>

@@ -19,6 +19,7 @@ from collections import namedtuple
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core.fields import MOST_NESTED, NESTED, too_nested
 from farm.models.water_point import PointKind
 
 from . import catalogue
@@ -33,6 +34,7 @@ GEOMETRY = ('bounds', 'size', 'overlap')
 MESSAGES = {
     'shape': _('A layout is a set of named values with a list of widgets, and nothing else.'),
     'schema': _('This layout is of an unknown version (%(version)s).'),
+    'nested': NESTED,
     'too_many': _('A card holds at most %(max)d widgets.'),
     'too_large': _('This layout is too large to store.'),
     'keys': _('Widget %(widget)s has a field it may not have, or lacks one it needs.'),
@@ -114,25 +116,34 @@ def _is_int(value):
     return type(value) is int
 
 
+def nested():
+    """The one problem of a layout nested too deep to be read (core.fields.MOST_NESTED)."""
+    return [_error('', 'nested', most=MOST_NESTED)]
+
+
 def validate(layout, measure=None):
-    """[Problem] of a layout, errors and warnings, in a stable order: the layout's, then each widget's in the widgets'
-    order (keys, id, type, numbers, bounds, size, binding, options), then each overlapping pair, then what a FITTED
-    card refuses (`measure`: the template's (width, height) in card units, None for a card that flows), then the
+    """[Problem] of a layout, errors and warnings, in a stable order: the layout's own fault alone (its shape, nesting,
+    version, number of widgets or size: nothing else is looked at then), else each widget's in the widgets' order (keys, id,
+    type, numbers, bounds, size, binding, options), then each overlapping pair, then what a FITTED card refuses (`measure`:
+    the template's (width, height) in card units, None for a card that flows), then the
     warnings."""
     if not isinstance(layout, dict) or set(layout) != {'schema', 'widgets'} or not isinstance(layout['widgets'], list) \
             or not all(isinstance(each, dict) for each in layout['widgets']):
         return [_error('', 'shape')]
+    if too_nested(layout):
+        return nested()
     version = _version(layout)
     if version is None or not 1 <= version <= catalogue.SCHEMA_VERSION:
         return [_error('', 'schema', version=layout.get('schema'))]
     layout = upgrade(layout)
     widgets = layout['widgets']
-    problems = []
+    # Over a limit of the whole layout nothing in it is looked at: the overlaps compare every pair, so a layout of thousands
+    # of widgets would cost by the square of them, and a list of its thousand faults helps nobody.
     if len(widgets) > catalogue.MAX_WIDGETS:
-        problems.append(_error('', 'too_many', max=catalogue.MAX_WIDGETS))
+        return [_error('', 'too_many', max=catalogue.MAX_WIDGETS)]
     if len(json.dumps(layout, ensure_ascii=False).encode()) > catalogue.MAX_BYTES:
-        problems.append(_error('', 'too_large'))
-    placed, seen = [], set()
+        return [_error('', 'too_large')]
+    problems, placed, seen = [], [], set()
     for widget in widgets:
         found, rect = _widget(widget, seen)
         problems += found

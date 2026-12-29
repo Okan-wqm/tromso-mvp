@@ -2,11 +2,15 @@
 point, a sensor channel or binding, a stock operation, a health event, a task, a report or an experiment, says how it is
 sealed (filtered by the cells, following its parent, or exempt with a written reason). A model added later with such a
 link and no declaration fails here and in the system check, so no new table can read past the seal."""
+from unittest import mock
+
 from django.apps import apps
 from django.db import models
+from django.forms import BaseForm
 from core.testing import is_test_module
 from django.test import SimpleTestCase, TestCase
 from django.test.utils import isolate_apps
+from django.urls import get_resolver
 
 from core import sealing
 from farm.models import Tank
@@ -53,6 +57,40 @@ class RegistryTests(SimpleTestCase):
                          ['core.Weighing', 'core.WeighingNote'])
         errors = sealing.check_registry(models=[Weighing])
         self.assertEqual([error.id for error in errors], ['core.E101'])
+
+
+class DeclaredInTimeTests(SimpleTestCase):
+    """SEC-5: a form's choices are made once, when its module is imported. Every app's seals are declared before anything
+    imports a form (core.sealing.declare_every_app, first in core's ready), and a read before that is refused."""
+
+    def test_a_model_read_before_its_seal_is_declared_is_refused(self):
+        late = {label: seal for label, seal in sealing._registry.items() if label != 'farm.Tank'}
+        with mock.patch.object(sealing, '_registry', late):
+            for manager in (Tank.objects, Tank.all_objects):
+                with self.assertRaisesMessage(sealing.NotDeclared, 'farm.Tank is read before its seal is declared'):
+                    manager.all()
+            apps.get_model('farm', 'Species').objects.all()              # no seal to wait for
+
+    def test_every_forms_choices_of_a_sealed_model_carry_the_seal(self):
+        get_resolver().url_patterns                                      # every page's module, and so its forms
+
+        def below(form):
+            for each in form.__subclasses__():
+                yield each
+                yield from below(each)
+
+        asked, bare = 0, []
+        for form in {*below(BaseForm)}:
+            for name, field in getattr(form, 'base_fields', {}).items():
+                rows = getattr(field, 'queryset', None)
+                seal = None if rows is None else sealing.seal_of(rows.model)
+                if seal is None or not seal.filters or rows.query.is_empty():
+                    continue
+                asked += 1
+                if 'HiddenRows' not in repr(rows.query.where):
+                    bare.append(f'{form.__module__}.{form.__name__}.{name}')
+        self.assertGreater(asked, 20)
+        self.assertEqual(sorted(bare), [])
 
 
 class ViewerTests(SimpleTestCase):
@@ -195,6 +233,7 @@ SYSTEM_CALLS = {
                                   'never named',
     'experiments/read.py:booked': 'the booking check: a booking holds its tank whoever may read it, and is said with '
                                   'its days only',
+    'experiments/services.py:copy': 'the design just copied, for the copy’s log entry, before anyone is in its team',
     'experiments/services.py:sealed_with_source': 'what a copy took from its source, compared to seal it in the copy’s log '
                                                   'with the source; nothing of it is shown',
     'experiments/read.py:system_booked_until': 'until when a system is booked, for the forms of a tank and of a system: the '
@@ -219,6 +258,17 @@ SYSTEM_CALLS = {
                                       'all the same): the medicine’s fields are fixed, no treatment is named',
     'farm/health/read.py:stopping_movements': 'a listed disease at a site binds whoever moves its fish; one hidden from the '
                                               'person is said without its name and day (`movement_warning`)',
+    'farm/health/chitin.py:asked': 'the courses of a chitin synthesis inhibitor in the feed at a site (akvakulturdriftsforskriften '
+                                   '§ 15a binds the site, whoever treated); one hidden from the person is said without its '
+                                   'medicine and day',
+    'farm/health/partial.py:asked': 'the cages of a site with salmonids no lice were counted in, or left out of a treatment: a duty '
+                                    'of the site; a unit the person may not read is said as “units of confidential work”',
+    'farm/health/services.py:_carry_floors': 'the withdrawal’s facts: the floors of a treatment entered again in its place go on '
+                                             'holding the fish, whoever may see them',
+    'farm/health/lice_due.py:_hidden_counts': 'which units have a lice count hidden from the person: left out of the units that '
+                                              'are said to wait for one',
+    'farm/health/sign.py:of_sites': 'what holds the fish of a site, wherever they were treated; what is told of it is only what '
+                                    'the person may read (`_readable`)',
     'inventory/ordered.py:order_of': 'the store’s deliveries of a lot (a delivery is never hidden): what it was ordered for',
     'inventory/ordered.py:_used_before': 'whether a lot is left over from an earlier treatment; the day of one hidden from '
                                          'the person is not said (`asked`)',
@@ -254,6 +304,8 @@ SYSTEM_CALLS = {
                                      'again is offered for one',
     'inventory/takings.py:TakingsProvider.live_draw_days': 'the days of a treatment’s live takings, for its own void '
                                                            'and last day: one the person may not see still stops them',
+    'tasks/services.py:materialise': 'the days of a recurring task that have their task already: one moved to a place the '
+                                     'person does not see still has its day (12b-G11); only the days are read',
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
     'reports/due.py:no_longer_match': 'the due list’s duties that no longer match, over every unit',
@@ -261,6 +313,17 @@ SYSTEM_CALLS = {
                                     'alarm of its own that names nothing of it)',
     'experiments/sealing.py:keepers_of': 'the alarms’ fallback: who keeps the fish of a sealed cell (its lead, the '
                                       'Oversee holders), asked by the alarm loop',
+    'farm/stock/at_sea.py:too_early': 'the sites of the units a write puts fish into, to tell those at sea',
+    'farm/stock/at_sea.py:closed': 'every unit of a site at sea, asked whether one is hidden from the person before a day of '
+                                   'the site is said; none is named',
+    'farm/stock/loops.py:limited': 'which units share a system\'s max biomass: the max is the loop\'s, whoever asks; no name or '
+                                   'figure leaves it (what is said is asked of the person\'s managers: loops.loads, '
+                                   'services._loop_questions)',
+    'farm/stock/loops.py:permitted': 'which units share what a site\'s permits allow: the figure is the site\'s, whoever asks; no unit '
+                                     'is named',
+    'farm/stock/loops.py:over': 'every batch in the units of a system or a site: its kilos without some of its fish are a wrong '
+                                'figure; the question names none of them to a person who may not read one '
+                                '(services._loop_questions)',
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
     'farm/stock/read.py:fish_now': 'where fish are now: a fact the rules of a unit and its pages start from; a unit holding '
@@ -268,11 +331,17 @@ SYSTEM_CALLS = {
                                    '(read.withheld), never empty (EXP-17)',
     'farm/stock/read.py:unit_counts': 'the count of a unit a rule asks about (its status after a write), never shown',
     'farm/stock/read.py:has_lines': 'whether a unit has stock history: it stays on its site whoever moves it',
+    'farm/water/read.py:has_records': 'whether a unit or a piece of equipment has water records: it stays on its site whoever '
+                                      'moves it',
     'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
     'farm/stock/read.py:stored_codes': 'whether a code the person may not see is a hidden batch’s or no batch’s at all (the one '
                                        'being stocked): said as "a restricted batch" or "the new batch"',
     'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '
                                    'before: asked of a batch the caller holds, no unit is named',
+    'farm/stock/read.py:partly_hidden': 'which units have a line hidden from the person: left out of a number that is said to them',
+    'farm/stock/read.py:production_changes': 'when a site held production fish: a day worked out from some of its lines is a '
+                                             'wrong day; said only to who may read the fish of all its units '
+                                             '(at_sea.closed)',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
     'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
                                                 'stored '
@@ -282,8 +351,14 @@ SYSTEM_CALLS = {
     'farm/resources/medicine.py:MedicineWithdrawalList.save': 'the courses given with a medicine, as stored: the '
                                                               'withdrawal guard\'s inputs (an outsider\'s change moved a '
                                                               'trial\'s withdrawal unasked)',
-    'farm/water/services.py:units_reached': 'the units of a system whose water a sample, a probe day or a moved probe gives, '
-                                            'as stored: the withdrawal guard\'s inputs',
+    'farm/loops.py:_read': 'the systems a unit was in and those a system was nested in over time: which water a day was read '
+                           'from (a unit left out by the person reading lost its fish the withdrawal guard); the water, '
+                           'the systems and the points are read as the person',
+    'farm/loops.py:moved_since': 'whether anything of that changed since a moment, never shown',
+    'farm/loops.py:current': 'the stay a move ends, as stored: the unit or the system is the caller\'s own',
+    'farm/loops.py:_before': 'the stay before it, as stored: whether a correction makes the two one',
+    'farm/management/commands/loop_changes.py:Command.handle': 'a command of the server\'s operator: the loop changes the '
+                                                               'log has, for every unit',
     'farm/stock/services.py:locked': 'the locks a write takes: the rows in turn, as stored (a batch hidden from the '
                                      'writer, not locked, let their write and the team\'s cross: 6a fix-round check)',
     'farm/health/services.py:void_event': 'whether a record names the event, as stored (one hidden from the person still '
@@ -296,7 +371,7 @@ SYSTEM_CALLS = {
     'farm/stock/services.py:void': 'a void reads every line of its operation as stored: read as the person, the leg of a '
                                    'move into a trial’s tank escaped the guard and the stock check (REVIEW-1 of '
                                    'core-fixes-6a, M4)',
-    'farm/stock/services.py:_entered_again': 'the units of the voided operation entered again, as stored: the write guard\'s '
+    'farm/stock/services.py:_lines_as_stored': 'the units of the voided operation entered again, as stored: the write guard\'s '
                                              'input (refuse_withheld), refused before anything of it is said',
     'farm/stock/services.py:_moved_back': 'the status a void gives a unit back is the one its last operation moved it from, '
                                           'whoever voids: a fact of the unit, which the guard let the person write',
@@ -362,10 +437,14 @@ RAW_SQL = {
     'core/versions.py:resync': 'the repair bringing a kept table’s versions in step with its rows, as the system',
     'inventory/feed_plan.py:snapshot': 'the isolation of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
+    'knowledge/extraction.py:_place': 'the advisory locks that are the places of the PDFs being read, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
     'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
+    'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
     'sensors/services.py:ack_kept_loss': 'the advisory lock of an acknowledgement of kept messages lost, no rows',
+    'sensors/models/device.py:gateways_that_meet': 'the codes and topics of devices, which no experiment seals (a database '
+                                                   'check, as the system)',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
                                                'by the closing of probe days, as the system)',
     'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
@@ -510,9 +589,15 @@ SEALED_PAST_THE_SEAL = {
     'core/versions.py:as_of': 'a kept row as it was, by its id: of a sealed model only the rows its sealed manager’s '
                               'own query returns, over the version then and over the row now',
     'experiments/sealing.py:holders': 'the people who hold Oversee (a user model, not a sealed one)',
+    'farm/health/read.py:entered_again': 'the ids of treatments the caller holds that are entered again already, once '
+                                         '(a column of the new one, nothing else of it)',
     'farm/health/withdrawal.py:blockers_while_live': 'the what-if of a record the caller holds, by its own id, rolled '
                                                      'back',
     'farm/health/withdrawal.py:weighed': 'the what-if of a record the caller holds, by its own id, rolled back',
+    'farm/loops.py:put_back': 'the unit a system’s restore puts back into it, by its own id: the restore refuses one hidden from '
+                              'the person before it comes here (core.softdelete)',
+    'farm/models/species.py:SpeciesLinked.linked_species': 'the link rows of a document or an entry the caller holds, by its own '
+                                                           'id, to species: reference data, which no seal hides',
     'farm/feeding/services.py:record_feeding': 'the once check of a feeding entered again: whether any record, one the '
                                                 'person may not see too, already replaces the voided one (else the '
                                                 'one-to-one refused it with a server error)',
@@ -526,6 +611,8 @@ SEALED_PAST_THE_SEAL = {
     'experiments/sealing.py:hidden_work': 'the provider: the experiments hidden from the person (the seal itself)',
     'experiments/sealing.py:keepers_of': 'the provider: the leads of the experiments whose cells hold an alarm’s '
                                          'place (the alarms’ fallback)',
+    'experiments/sealing.py:lineage': 'the provider: which experiments a copy came down from, ids alone, for the works its '
+                                      'log entries name and are stamped with',
     'experiments/sealing.py:load': 'the provider: a person’s viewer (their teams, shares, the private experiments)',
     'experiments/sealing.py:note_reads': 'the provider: which experiments shown were sealed (the read log)',
     'experiments/sealing.py:reach': 'the provider: the person’s Reach, one statement over the experiments',
@@ -544,6 +631,42 @@ class SealedModelReadSiteTests(SimpleTestCase):
         names = sealed_names()
         found = call_sites(lambda node, imported: reads_a_sealed_model_past_its_seal(node, imported, names))
         self.assertEqual(sorted(found), sorted(SEALED_PAST_THE_SEAL))
+
+
+# ---- a row taken out of its place without a save (SEC-1) ---------------------------------------------------------------
+def place_columns():
+    """The names of every column some seal reads (core.sealing.places_of)."""
+    return {name for seal in sealing.registry() for pair in sealing.places_of(seal.model).items() for name in pair}
+
+
+def updates_a_place(node, imported, columns):
+    """`Model.objects.filter(...).update(unit=...)`, or a bulk_update of a list of names: a queryset's update of a column some
+    seal reads."""
+    import ast
+    called = _called(node)
+    if called is None or called[1] not in ('update', 'bulk_update') or not isinstance(node.func, ast.Attribute):
+        return False
+    if called[1] == 'update' and not isinstance(node.func.value, ast.Call):          # a dictionary's, a form's initial's
+        return False
+    return bool({keyword.arg for keyword in node.keywords} & columns or {
+        each.value for arg in node.args if isinstance(arg, (ast.List, ast.Tuple)) for each in arg.elts
+        if isinstance(each, ast.Constant)} & columns)
+
+
+# A queryset's update sends no signal, so the works its rows lay in are not noted for the entry of the change
+# (core.audit.before_a_save) unless its writer does (core.audit.before_an_update; AuditedModel._write does): each named.
+PLACE_UPDATES = {
+    'farm/loops.py:put_back': 'a unit’s system: a unit is sealed by itself, wherever it stands, and the entry names the '
+                              'system (core.softdelete), which is heard',
+}
+
+
+class PlaceUpdateSiteTests(SimpleTestCase):
+    def test_only_the_named_places_update_a_place_without_a_save(self):
+        columns = place_columns()
+        self.assertLessEqual({'unit', 'system', 'due_date', 'batch'}, columns)
+        found = call_sites(lambda node, imported: updates_a_place(node, imported, columns))
+        self.assertEqual(sorted(found), sorted(PLACE_UPDATES))
 
 
 # ---- joins into a sealed relation (feed-plan REVIEW-4, §4) -------------------------------------------------------------
@@ -674,8 +797,10 @@ SEALED_JOINS = {
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
     **_joins('farm/stock/read.py:ledger', ('operation__harvest_record__emptied', 'operation__opening_balance'),
              'the stock fold, read as the system (SYSTEM_CALLS)'),
-    **_joins('farm/stock/views.py:_drawer', ('delivery_record', 'escape_record', 'harvest_record__facility',
-                                             'harvest_record__transport', 'opening_balance'),
+    **_joins('farm/stock/read.py:production_changes', ('operation__opening_balance',),
+             'the days a site held production fish, read as the system (SYSTEM_CALLS)'),
+    **_joins('farm/stock/records.py:with_related', ('delivery_record', 'escape_record', 'harvest_record__facility',
+                                                     'harvest_record__transport', 'opening_balance'),
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
     **_joins('alarms/engine.py:_untold', ('clearance__cleared_at__gte',),
              f'an alarm\'s clearance, read by the pass as the system: {SAME_SEAL}'),
@@ -690,6 +815,12 @@ SEALED_JOINS = {
     **_joins('alarms/views.py:alarm_snoozes', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('reports/compute/slaughter.py:plans', ('operation__harvest_record__facility',), REPORT),
     **_joins('reports/compute/slaughter.py:_planned', ('operation__harvest_record__facility',), REPORT),
+    **_joins('farm/health/chitin.py:asked', ('units__production_department__site',),
+             'read as the system: every course of a chitin synthesis inhibitor at the site counts; one hidden from the person is '
+             'said without its medicine and day'),
+    **_joins('farm/health/lice_due.py:stays', ('operation__opening_balance__isnull',),
+             'the opening balances of the units asked about: the report asks as the system, the page only of units with no line hidden '
+             'from the person'),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
     **_joins('farm/stock/read.py:units_naming_event', ('movements__operation__in',),
@@ -709,7 +840,6 @@ SEALED_JOINS = {
     **_joins('reports/compute/cleaner.py:scope', ('feedings__date__gte', 'feedings__date__lte', 'feedings__unit__in'),
              REPORT),
     **_joins('reports/compute/lice.py:left_out', ('units__production_department__site',), REPORT),
-    **_joins('reports/compute/lice.py:_stays', ('operation__opening_balance__isnull',), REPORT),
     **_joins('reports/due.py:_site_notices', ('operation__movements__unit__production_department__site',),
              'the regulatory due list, read as the system (SYSTEM_CALLS): the deliveries of every unit of the site'),
     **_joins('reports/compute/lice.py:scope', ('plan_items__in', 'treatments__in', 'units__production_department__site'),

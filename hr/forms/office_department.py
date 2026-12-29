@@ -1,13 +1,12 @@
 from django import forms
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import CodedFormMixin, TabbedForm, tab_fields
 from farm.models import Site
 
 from ..models import OfficeDepartment
+from .department_manager import offer_manager
 
 TABS = [('details', _('Details'), ['name', 'code', 'parent', 'site', 'manager', 'status', 'description'])]
 
@@ -36,7 +35,7 @@ class OfficeDepartmentForm(CodedFormMixin, TabbedForm):
             'description': forms.Textarea(attrs={'rows': 3}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
         adding = self.instance._state.adding
         self.fields['parent'].queryset = OfficeDepartment.objects.all()
@@ -45,9 +44,7 @@ class OfficeDepartmentForm(CodedFormMixin, TabbedForm):
         site.queryset = Site.objects.all()
         site.required = adding
         site.empty_label = _('Select a site') if adding else _('No site')
-        self.fields['manager'].queryset = get_user_model().objects.filter(
-            Q(is_active=True) | Q(pk=self.instance.manager_id)).order_by('username')
-        self.fields['manager'].empty_label = _('No manager')
+        offer_manager(self, editor)
 
     def clean(self):
         cleaned = super().clean()

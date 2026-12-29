@@ -29,7 +29,7 @@ from .helpers import (
     OPENING_WAY_OUT, WINDOW_WAY_OUT, correction_window, make_facility, make_species, role, stock_fish,
 )
 from farm import withdrawal_gate
-from core.testing import NoMidnightInside, delete_confirmed
+from core.testing import NoMidnightInside, delete_confirmed, rewriting
 
 Status = Tank.Status
 
@@ -130,8 +130,10 @@ def make_unit(code, department, kind='tank', status=Status.PREPARING, **fields):
                  'max_density_kg_m3': 50},
         'pond': {'pond_type': 'earthen', 'surface_area_m2': 1000, 'depth': Decimal('1.5'), 'max_density_kg_m3': 2},
     }[kind]
+    at_sea = department.site is not None and department.site.type == 'sea_cage'
+    water = 'saltwater' if at_sea else 'freshwater'                 # the water a sea site's units hold
     unit = Tank.objects.create(name=f'Unit {code}', code=code, kind=kind, production_department=department,
-                               water_type='freshwater', status=status, **{**measures, **fields})
+                               status=status, **{**measures, 'water_type': water, **fields})
     unit.refresh_from_db()
     return unit
 
@@ -855,7 +857,8 @@ class PageTests(StockTestCase):
     def test_two_empty_states(self):
         self.assertContains(self.page(q='nothing like it'), 'No units match these filters.')
         self.assertContains(self.page(q='nothing like it'), f'href="{self.url}">Clear filters')
-        StockMovement.objects.all().delete()
+        with rewriting(StockMovement):
+            StockMovement.objects.all().delete()
         Tank.objects.all().delete()
         response = self.page()
         self.assertContains(response, 'No production units yet')
@@ -951,7 +954,7 @@ class DialogTests(StockTestCase):
         response = self.post(url, self.input_data([(self.t2, 5000)], **{**own, 'origin': 'wild'}, provenance='farmed'))
         self.assertEqual(response.context['form'].errors['provenance'],
                          ['Fish of the own hatchery are farmed, fish caught in the wild wild-caught.'])
-        lumpfish = make_species('LUM', 'Lumpfish', 'Cyclopterus lumpus', local_name='Rognkjeks', freshwater=False,
+        lumpfish = make_species('LUM', 'Lumpfish', 'Cyclopterus lumpus', local_name='Rognkjeks',
                                 cleaner_fish_type='lumpfish')
         response = self.post(url, self.input_data([(self.t2, 5000)], species=str(lumpfish.pk)))
         message = ['Farmed or wild-caught? The cleaner-fish report asks it of every cleaner fish.']
@@ -1143,7 +1146,7 @@ class SiteHistoryTests(StockTestCase):
         with self.assertRaises(ValidationError) as caught:
             unit.full_clean()
         self.assertEqual(caught.exception.message_dict['production_department'],
-                         ['It has stock records on its site: it can only move to a production department of the same '
+                         ['It has stock or water records on its site: it can only move to a production department of the same '
                           'site.'])
         unit.production_department = ProductionDepartment.objects.create(site=self.bergen, name='Hall B', code='HB')
         unit.full_clean()                                         # another department of the same site is fine
@@ -1158,7 +1161,7 @@ class SiteHistoryTests(StockTestCase):
         with self.assertRaises(ValidationError) as caught:
             self.hall.full_clean()
         self.assertEqual(caught.exception.message_dict['site'],
-                         ['Its units have stock records on their site: the department stays on it.'])
+                         ['Its units have stock or water records on their site: the department stays on it.'])
         empty = ProductionDepartment.objects.create(site=self.bergen, name='Hall B', code='HB')
         make_unit('T-09', empty)
         empty.site = self.tromso

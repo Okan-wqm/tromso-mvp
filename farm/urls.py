@@ -4,21 +4,23 @@ from core.crud import Resource
 
 from .feeding import views as feeding
 from .health import views as health
+from .handling import gone_past
 from .harvest import views as harvest
-from .stock import opening, views as stock
-from .water import system_page, views as water
+from .stock import opening, records, views as stock
+from .water import days_page, system_page, views as water
 
 app_name = 'farm'
 
 # The tabs' routes come from the tabs (core.crud.Resource): their list, form and delete pages and their
 # row lists (Feeding › Protocols and Assignments are tabs, under /operations/feeding/; Harvest › Harvest plan and
 # Production plans are tabs too, and Health events, whose void is here). Operations › Production units, Feeding ›
-# Meal board and Records, Water chemistry, Harvest › Harvested, Treatments and Sea-lice counts are read pages
+# Meal board and Records, Stock records, Water chemistry, Harvest › Harvested, Treatments and Sea-lice counts are read pages
 # with dialogs, not tabs: their routes are here, each under its menu entry's address so the menu marks it while
 # a dialog is open as a page (a unit's feeding dialog belongs to Production units, where its drawer offers it).
 urlpatterns = [route for tab in Resource.registry if tab.model._meta.app_label == app_name for route in tab.urls()]
 urlpatterns += [
     path('operations/units/', stock.production_units, name='production_units'),
+    path('operations/units/records/', records.stock_records, name='stock_records'),
     path('operations/units/new-batch/', stock.stock_input, name='stock_input'),
     *(path(f'operations/units/<uuid:pk>/{kind}/', stock.record_operation, {'kind': kind}, name=f'stock_{kind}')
       for kind in stock.OPERATIONS),
@@ -43,6 +45,7 @@ urlpatterns += [
     path('operations/water/record/', water.record_sample, name='water_record'),
     path('operations/water/round/', water.record_round, name='water_round'),
     path('operations/water/void/<uuid:pk>/', water.void_sample, name='water_void'),
+    path('operations/water/temperature-days/', days_page.temperature_days, name='temperature_days'),
     path('operations/harvests/', harvest.harvests, name='harvests'),
     path('operations/production-plans/batch/', harvest.batch_plan, name='batch_plan'),
     path('operations/production-plans/growth/<uuid:unit_pk>/<uuid:batch_pk>/', harvest.production_plan,
@@ -54,6 +57,7 @@ urlpatterns += [
     path('operations/health/treatments/<uuid:pk>/paperwork/', health.complete_paperwork, name='treatment_paperwork'),
     path('operations/health/events/<uuid:pk>/void/', health.void_event, name='healthevent_void'),
     path('operations/health/lice/', health.lice_counts, name='lice_counts'),
+    path('operations/health/warnings/', gone_past.warnings_gone_past, name='warnings_gone_past'),
     path('operations/health/lice/new/', health.record_lice_count, name='lice_record'),
     path('operations/health/lice/<uuid:pk>/void/', health.void_lice_count, name='lice_void'),
 ]

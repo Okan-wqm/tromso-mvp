@@ -5,6 +5,7 @@ from core.crud import Resource, filter_by
 
 from ..forms.harvest import SlaughterFacilityForm
 from ..models import SlaughterFacility, Species
+from ..models.species import with_linked_species
 
 
 class SlaughterFacilityResource(Resource):
@@ -21,7 +22,11 @@ class SlaughterFacilityResource(Resource):
 
     @classmethod
     def queryset(cls):
-        return super().queryset().select_related('operator').prefetch_related('species')
+        return with_linked_species(super().queryset().select_related('operator'))
+
+    @classmethod
+    def read_words(cls, facility):
+        return {'species': facility.species_titles() or _('Every species')}
 
     @classmethod
     def filter_list(cls, request, objects):
@@ -70,7 +75,7 @@ class SlaughterFacilityResource(Resource):
                     _('Approval number %(number)s') % {'number': facility.approval_number}]),
                 'operator': operator(facility),
                 'place': place(facility),
-                'species': L.cell(', '.join(each.common_name for each in facility.species.all()) or _('Every species')),
+                'species': L.cell(facility.species_names() or _('Every species')),
                 'capacity': L.cell(floatformat(facility.capacity_tonnes_per_day, '-1g') or '–'),
                 'status': L.badge(facility.status, facility.get_status_display()),
             }, L.edit_delete(view, context, facility, facility.name)) for facility in objects],

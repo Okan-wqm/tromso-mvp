@@ -224,8 +224,8 @@ class FilingTests(LeaveTestCase):
     def test_the_form_refuses_what_cannot_be_charged_or_clashes_or_goes_over_the_allowance(self):
         errors = self.file(self.ann_user, self.in_a, TUESDAY, MONDAY).context['form'].errors
         self.assertIn('last_day', errors)
-        errors = self.file(self.ann_user, self.in_a, date(2026, 3, 14), date(2026, 3, 15)).context['form'].errors   # a weekend
-        self.assertIn('last_day', errors)
+        errors = self.file(self.ann_user, self.in_a, date(2026, 3, 14), date(2026, 3, 15), kind=self.limited).context['form'].errors
+        self.assertIn('last_day', errors)                          # a weekend: nothing of the yearly allowance to charge
         self.file(self.ann_user, self.in_a, MONDAY, TUESDAY)
         errors = self.file(self.ann_user, self.in_a, TUESDAY, date(2026, 3, 11)).context['form'].errors
         self.assertIn('last_day', errors)                                                         # the exclusion constraint
@@ -313,7 +313,8 @@ class DecisionTests(LeaveTestCase):
         self.assertIsNotNone(first.decided_at)
         self.assertEqual((second.status, second.decision_note), ('rejected', 'Short staffed'))
         log = AuditLog.objects.get(entity_id=str(second.pk))
-        self.assertEqual(log.changes['Status'], [{'msgid': 'Pending'}, {'msgid': 'Rejected'}])
+        self.assertEqual(log.changes['Status'], [
+            {'msgid': 'Pending', 'context': 'leave status'}, {'msgid': 'Rejected', 'context': 'leave status'}])
         self.assertEqual(log.changes['Decision note'], [None, PRIVATE])
         self.assertNotIn('Short staffed', str(log.changes))
 

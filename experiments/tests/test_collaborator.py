@@ -57,7 +57,7 @@ class CollaboratorTests(TestCase):
         self.assertTrue(Group.objects.filter(name='Forskningssamarbeidspartner').exists())
         # A role is a set of rights: who made it is in the log, in English, as a role made on its tab (EXP-C1)
         entry = AuditLog.objects.get(entity_type='role', entity_label='Forskningssamarbeidspartner')
-        self.assertEqual((entry.action, entry.user, entry.changes['Name']), ('create', None, [None, 'Forskningssamarbeidspartner']))
+        self.assertEqual((entry.action, entry.user, entry.changes['Role name']), ('create', None, [None, 'Forskningssamarbeidspartner']))
         self.assertIn('Experiments', str(entry.changes))
         call_command('experiments_roles', stdout=out)                 # the English one exists: kept as it is
         self.assertIn('exists, kept as it is', out.getvalue())

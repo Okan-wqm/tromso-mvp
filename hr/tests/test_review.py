@@ -113,7 +113,7 @@ class SelfAndPrivilegeTests(PeopleTestCase):
         services.plan_shifts(user('allplanner', *PERMS, 'all_employee', group='All planner'),
                              [(self.in_a, date(2026, 3, 12))], self.shift)
 
-    def test_only_those_who_administer_hr_choose_a_production_departments_manager(self):
+    def test_only_a_holder_of_everyone_chooses_a_production_departments_manager(self):
         editor = user('depteditor', 'view_productiondepartment', 'change_productiondepartment', group='Dept role')
         self.client.force_login(editor)
         form = self.client.get(reverse('farm:productiondepartment_edit', args=[self.dept_b.pk])).context['form']
@@ -122,7 +122,7 @@ class SelfAndPrivilegeTests(PeopleTestCase):
             'name': 'Nursery B', 'code': 'NUR-B', 'type': 'production', 'manager': str(editor.pk), 'version': '1'})
         self.dept_b.refresh_from_db()
         self.assertNotEqual(self.dept_b.manager, editor)
-        admin = user('hradmin2', 'view_productiondepartment', 'change_productiondepartment', 'change_officedepartment',
+        admin = user('hradmin2', 'view_productiondepartment', 'change_productiondepartment', 'all_employee',
                      group='Admin role')
         self.client.force_login(admin)
         self.client.post(reverse('farm:productiondepartment_edit', args=[self.dept_b.pk]), {

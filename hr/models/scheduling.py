@@ -1,3 +1,5 @@
+from datetime import time
+
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Q
@@ -132,10 +134,67 @@ MIN_FORGOTTEN_HOURS, MAX_FORGOTTEN_HOURS = 1, 168
 FORGOTTEN_RANGE = _('Give a whole number of hours from 1 to 168 (a week).')
 
 
+MAX_DAY, MAX_WEEK = 1440, 10080          # the minutes there are in a day and in a week
+
+
+class WorkingTimeGroup(CodedMixin, AuditedModel):
+    """The ordinary working time of a kind of work, for the people who do not have the company's standard week: its hours
+    a week, over how many weeks they are averaged, and the longest day and single week. A person is in one group or in
+    none (then Scheduling settings' standard week and longest day are theirs). Seeded with the figures of the Working
+    Environment Act § 10-4 and § 10-5 as starting values HR confirms and changes (hr 0016); the figures warn
+    (hr.rules.Limits), they never refuse a plan."""
+
+    class Status(models.TextChoices):
+        ACTIVE = 'active', _('Active')
+        INACTIVE = 'inactive', _('Inactive')
+
+    name = models.CharField(_('Name'), max_length=100)
+    code = models.CharField(_('Code'), max_length=20, validators=[RegexValidator(CODE, CODE_MESSAGE)])
+    week_minutes = models.PositiveIntegerField(_('Week (minutes)'), validators=[MinValueValidator(1), MaxValueValidator(MAX_WEEK)])
+    averaging_weeks = models.PositiveSmallIntegerField(
+        _('Averaged over (weeks)'), default=1, validators=[MinValueValidator(1), MaxValueValidator(52)])
+    max_day_minutes = models.PositiveIntegerField(_('Longest day (minutes)'), default=540,
+                                                  validators=[MinValueValidator(1), MaxValueValidator(MAX_DAY)])
+    max_week_minutes = models.PositiveIntegerField(_('Longest single week (minutes)'), default=2880,
+                                                   validators=[MinValueValidator(1), MaxValueValidator(MAX_WEEK)])
+    basis = models.CharField(_('Basis'), max_length=300, blank=True)
+    status = models.CharField(_('Status'), max_length=10, choices=Status.choices, default=Status.ACTIVE)
+
+    class Meta:
+        db_table = 'working_time_groups'
+        ordering = ['name']
+        verbose_name = _('working time group')
+        verbose_name_plural = _('working time groups')
+        constraints = [
+            models.UniqueConstraint(fields=['code'], condition=Q(is_deleted=False), name='uq_working_time_groups_code_live',
+                                    violation_error_message=_('Another working time group already uses this code.')),
+            models.CheckConstraint(condition=Q(code__regex=CODE), name='chk_working_time_groups_code',
+                                   violation_error_message=CODE_MESSAGE),
+            models.CheckConstraint(
+                condition=Q(week_minutes__gte=1, week_minutes__lte=F('max_week_minutes'), max_week_minutes__lte=MAX_WEEK),
+                name='chk_working_time_groups_week',
+                violation_error_message=_('The longest single week cannot be shorter than the week.')),
+            models.CheckConstraint(condition=Q(averaging_weeks__gte=1, averaging_weeks__lte=52),
+                                   name='chk_working_time_groups_averaging',
+                                   violation_error_message=_('The hours are averaged over 1 to 52 weeks.')),
+            models.CheckConstraint(condition=Q(max_day_minutes__gte=1, max_day_minutes__lte=MAX_DAY),
+                                   name='chk_working_time_groups_day',
+                                   violation_error_message=_('The longest day is between 1 and 1440 minutes.')),
+            models.CheckConstraint(condition=Q(status__in=['active', 'inactive']), name='chk_working_time_groups_status'),
+        ]
+
+
 class SchedulingSettings(AuditedModel):
     """The scheduling limits and defaults, one row for the company (a database check keeps it one). Each setting has
     exactly one reader (hr.rules, hr.leave, hr.read); a default is a labelled default, not the law: none of the statutory
-    figures is verified, so none is a constraint here. A person may be stricter than the law, never asked to be less."""
+    figures is verified, so none is a constraint here. A person may be stricter than the law, never asked to be less: a
+    value looser than the default it starts with is saved with a warning (`looser`)."""
+
+    # The figures that follow a legal limit: (field, whether a smaller value is the looser one). Their defaults are the
+    # law's as the audit of 2026-12 read them (Working Environment Act chapter 10), for HR to confirm.
+    FOLLOW_THE_LAW = (('standard_week_minutes', False), ('max_day_minutes', False), ('min_rest_minutes', True),
+                      ('min_weekly_rest_minutes', True), ('break_after_minutes', False), ('long_day_minutes', False),
+                      ('long_break_minutes', True))
 
     singleton = models.BooleanField(default=True, editable=False)
     standard_week_minutes = models.PositiveIntegerField(_('Standard week (minutes)'), default=2400,
@@ -144,7 +203,9 @@ class SchedulingSettings(AuditedModel):
                                                    validators=[MaxValueValidator(1440)])
     max_consecutive_days = models.PositiveSmallIntegerField(
         _('Most working days in a row'), default=6, validators=[MinValueValidator(1), MaxValueValidator(14)])
-    rest_rule = models.CharField(_('A short rest, a long week or too many days in a row'), max_length=5,
+    # What a short rest does (hr.rules): an overlap and a shift on approved leave always refuse the plan, the hours, the
+    # days in a row, the weekly rest and a holiday always warn.
+    rest_rule = models.CharField(_('A rest shorter than the minimum'), max_length=5,
                                  choices=RestRule.choices, default=RestRule.WARN)
     working_weekdays = ChoiceArrayField(models.PositiveSmallIntegerField(choices=Weekday.choices),
                                         default=default_weekdays, verbose_name=_('Working weekdays'))
@@ -158,6 +219,19 @@ class SchedulingSettings(AuditedModel):
         _('A clock-in counts as forgotten after (hours)'), default=16,
         validators=[MinValueValidator(MIN_FORGOTTEN_HOURS, FORGOTTEN_RANGE),
                     MaxValueValidator(MAX_FORGOTTEN_HOURS, FORGOTTEN_RANGE)])
+
+    max_day_minutes = models.PositiveIntegerField(_('Longest working day (minutes)'), default=540,
+                                                  validators=[MinValueValidator(1), MaxValueValidator(MAX_DAY)])
+    min_weekly_rest_minutes = models.PositiveIntegerField(_('Shortest weekly rest (minutes)'), default=2100,
+                                                          validators=[MaxValueValidator(MAX_WEEK)])
+    break_after_minutes = models.PositiveIntegerField(_('A break is needed in a shift longer than (minutes)'), default=330,
+                                                      validators=[MaxValueValidator(MAX_DAY)])
+    long_day_minutes = models.PositiveIntegerField(_('A longer break is needed from (minutes of work)'), default=480,
+                                                   validators=[MaxValueValidator(MAX_DAY)])
+    long_break_minutes = models.PositiveSmallIntegerField(_('The longer break (minutes)'), default=30,
+                                                          validators=[MaxValueValidator(MAX_BREAK)])
+    # Work after this hour on the evening before a holiday counts as holiday work; empty: only the holiday's own hours.
+    holiday_eve_from = models.TimeField(_('The evening before a holiday counts from'), default=time(18), null=True, blank=True)
 
     class Meta:
         db_table = 'scheduling_settings'
@@ -178,12 +252,26 @@ class SchedulingSettings(AuditedModel):
             models.CheckConstraint(condition=Q(forgotten_after_hours__gte=MIN_FORGOTTEN_HOURS,
                                                forgotten_after_hours__lte=MAX_FORGOTTEN_HOURS),
                                    name='chk_scheduling_forgotten_after', violation_error_message=FORGOTTEN_RANGE),
+            models.CheckConstraint(condition=Q(max_day_minutes__gte=1, max_day_minutes__lte=MAX_DAY), name='chk_scheduling_day'),
+            models.CheckConstraint(condition=Q(min_weekly_rest_minutes__lte=MAX_WEEK), name='chk_scheduling_weekly_rest'),
+            models.CheckConstraint(condition=Q(break_after_minutes__lte=MAX_DAY, long_day_minutes__lte=MAX_DAY,
+                                               long_break_minutes__lte=MAX_BREAK), name='chk_scheduling_breaks'),
             # Changed, never deleted: a DELETE is refused by the database too (hr 0014, KeepRows).
             models.CheckConstraint(condition=Q(is_deleted=False), name='chk_scheduling_settings_kept'),
         ]
 
     def __str__(self):
         return str(_('Scheduling settings'))
+
+    def looser(self):
+        """The limits set looser than the figure they start with, as (the field, the starting value): what the page and a
+        save warn of. Nothing is refused: a written agreement may allow it, and only HR knows whether there is one."""
+        found = []
+        for name, smaller_is_looser in self.FOLLOW_THE_LAW:
+            field, value = self._meta.get_field(name), getattr(self, name)
+            if value < field.default if smaller_is_looser else value > field.default:
+                found.append((field, field.default))
+        return found
 
     @property
     def weekday_labels(self):

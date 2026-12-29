@@ -46,9 +46,12 @@ BOOK_NAMES = ('_has_fish', 'share_on', 'book_on', 'lock_fish', '_lock_fish', '_l
 # Delegations that count as the guard: they ask it first (HELPERS).
 DELEGATES = ('_commit', '_input')
 EXEMPT = {
-    'farm/stock/services.py:correct_batch': 'a batch\'s year class and provenance: no day, no unit; the batch is '
+    'farm/stock/services.py:correct_batch': 'what a batch says of itself (its supplier, strain, year class): no day, no unit; it is '
                                             'asked of its sealed manager after its lock (a batch with no line the '
                                             'person reads does not exist for them)',
+    'farm/health/services.py:_void_for': 'the void half of a treatment entered again corrected: `record_treatment` has asked '
+                                         'the guard of the record it voids before (`_in_place_of`, which locks it), and '
+                                         'nobody else calls it',
     'farm/health/services.py:lift_floor': 'a withdrawal floor read through its sealed manager first (one the person '
                                           'may not read does not exist for them); it writes no record of a day',
     'farm/feeding/assignments.py:save': 'an assignment\'s days span a cell\'s with its batch\'s rows too (a `via` '

@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from core import listprops as L
 from core.crud import Resource, filter_by
 
+from .. import loops
 from ..forms.water_point import OWNER_TYPES, SamplingPointForm
 from ..models import Equipment, SamplingPoint, Site, System, Tank
 from ..models.water_point import EQUIPMENT, OWNER_FIELDS, SYSTEM, UNIT, PointKind
@@ -39,7 +40,7 @@ class SamplingPointResource(WithdrawalInput, Resource):
     def reached(cls, request, point):
         """Only an active middle point counts a unit's or a loop's water (farm/water/read.py), so its active flag, kind
         and owner move the degree-days of a withdrawal: every fish of the units of the owner it had and of the one it
-        is given."""
+        is given, a system's those ever in it (farm/loops.py)."""
         unit_ids = set()
         for owner_type in (UNIT, SYSTEM):
             owners = {getattr(point, f'{owner_type}_id'), request.POST.get(owner_type) or None} - {None}
@@ -47,7 +48,7 @@ class SamplingPointResource(WithdrawalInput, Resource):
             if owner_type == UNIT:
                 unit_ids.update(Tank.all_objects.filter(pk__in=owners).values_list('pk', flat=True))
             else:
-                unit_ids.update(Tank.all_objects.filter(system_id__in=owners).values_list('pk', flat=True))
+                unit_ids |= loops.units_ever_in(owners)
         return unit_ids, None
 
     @staticmethod

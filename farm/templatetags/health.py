@@ -3,9 +3,11 @@ medicine's withdrawal rules per species, the withdrawal line of a unit or a batc
 from decimal import ROUND_HALF_UP, Decimal
 
 from django import template
+from django.utils import formats
+from django.utils.translation import gettext as _
 
 from ..handling import withdrawal as registry
-from ..health import notices, withdrawal
+from ..health import assessment, notices, withdrawal
 from ..stock.dates import earliest, site_earliest
 from .stock import DASH, number
 
@@ -20,6 +22,59 @@ def lice(value):
         return DASH
     value = Decimal(value).quantize(Decimal('0.001'), rounding=ROUND_HALF_UP)
     return number(value, 2 if value == round(value, 2) else 3)
+
+
+@register.filter
+def lice_limit_said(week):
+    """What stands beside the limit of a site's week (farm.health.read.LiceWeek): the decision it comes from when it is not the
+    area's, the site's own stricter one, and where to go when none is on file."""
+    judged, said = week.judged, []
+    if judged.value is None:
+        said.append(_('No limit is on file for this week: Setup › Reference data › Sea-lice limits.'))
+    elif judged.decision is not None:
+        said.append(_('In place of the area’s: %(reference)s') % {'reference': judged.decision.reference})
+    if judged.own is not None:
+        said.append(_('The site’s own limit: %(limit)s') % {'limit': lice(judged.own)})
+    return said
+
+
+@register.filter
+def lice_samples_said(week):
+    """The units of a site's week with fewer fish examined than the regulation asks for, and than the site itself does."""
+    said = []
+    asked, own = week.own_samples
+    for least, counts, text in ((week.minimum_fish, week.small_samples, _('Fewer than %(fish)s fish examined in:')),
+                                (asked, own, _('Fewer than the site’s own %(fish)s fish examined in:'))):
+        if counts:
+            said.append(text % {'fish': least} + ' ' + ', '.join(count.unit.code for count in counts))
+    return said
+
+
+@register.filter
+def lice_rule_weeks(rule):
+    """Weeks 16–21, or the whole year."""
+    if (rule.first_week, rule.last_week) == (1, 53):
+        return _('the whole year')
+    return _('weeks %(first)s–%(last)s') % {'first': rule.first_week, 'last': rule.last_week}
+
+
+@register.filter
+def lice_rule_held(rule):
+    """The days it holds, when it does not always: from 01.03.2027, to 31.08.2027."""
+    said = []
+    if rule.valid_from:
+        said.append(_('from %(date)s') % {'date': formats.date_format(rule.valid_from, 'DATE_FORMAT')})
+    if rule.valid_to:
+        said.append(_('to %(date)s') % {'date': formats.date_format(rule.valid_to, 'DATE_FORMAT')})
+    return ', '.join(said)
+
+
+@register.filter
+def lice_rule_asks(rule):
+    """below 0.2 · at least 20 fish"""
+    if rule.kind == rule.Kind.LIMIT:
+        return _('below %(limit)s') % {'limit': lice(rule.value)}
+    return _('at least %(count)s fish') % {'count': int(rule.value)}
 
 
 @register.filter
@@ -38,6 +93,18 @@ def told_of(told, event):
 def told_otherwise(told, event):
     """What Mattilsynet was told of the event instead of its diagnosis (farm.health.notices), or ''."""
     return notices.told_otherwise(told, event)
+
+
+@register.filter
+def assessment_asked(event):
+    """What § 7 still asks of an event with no cause yet (farm.health.assessment), or ''."""
+    return assessment.asked(event)
+
+
+@register.filter
+def assessment_recorded(event):
+    """The days a health event was assessed on (farm.health.assessment), or ''."""
+    return assessment.recorded(event)
 
 
 @register.filter

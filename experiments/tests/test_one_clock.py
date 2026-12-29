@@ -297,8 +297,8 @@ CLOCK_OWNERS = {
     ('experiments/read.py', '_ration_off_diet'): 'the moment a ration\'s policy is read at (its table\'s version), no day',
     ('experiments/services.py', '_touch'): 'the moment a record was changed (updated_at)',
     ('experiments/services.py', 'move_span'): 'the moment the placements were changed (updated_at)',
-    ('experiments/services.py', 'release_unit'): 'the moment the placement was changed (updated_at)',
-    ('experiments/services.py', 'replace_unit'): 'the moment the placement was changed (updated_at)',
+    ('experiments/services.py', '_leave'): 'the moment the placement was changed or taken back (updated_at, deleted_at)',
+    ('experiments/services.py', '_end_bookings'): 'the moment the booking was changed or taken back (updated_at, deleted_at)',
     ('experiments/services.py', 'share'): 'the moment a share was revoked or given (revoked_at)',
     ('experiments/services.py', 'revoke'): 'the moment a share was revoked (revoked_at)',
 }

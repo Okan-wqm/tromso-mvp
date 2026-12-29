@@ -275,15 +275,41 @@ STORAGES = {
 }
 
 
+# How many fields a request may hold (Django's own default is 1000): the longest list of a form at its limit, with every row's
+# fields, fits (core/tests_formsets.py holds it to the lists); a probe's 142nd calibration did not, and was answered "bad request".
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 2000
+
 # Uploaded files (a library document's PDF), kept by Django's default storage under MEDIA_ROOT. There is
 # no MEDIA_URL route: a file is never a public static file, it is sent by the view that checks who asks
 # (knowledge.views.document_file). Set DJANGO_MEDIA_ROOT to a folder outside the checkout anywhere else.
 MEDIA_ROOT = Path(os.environ.get('DJANGO_MEDIA_ROOT', BASE_DIR / 'media'))
+# Where the proxy in front finds MEDIA_ROOT, for its own use: with it a view's answer names the file and nginx sends it
+# (core/sendfile.py; deploy/compose.yml sets it, deploy/proxy has the place). Unset, as on a development server and in the
+# tests, Django sends the file itself. A value no proxy can answer is refused (core.E013).
+MEDIA_PROXY_PATH = os.environ.get('DJANGO_MEDIA_PROXY_PATH', '')
+# The proxy reads them as a user of its own: said here, not left to the process's umask.
+FILE_UPLOAD_PERMISSIONS = 0o644
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o755
 
 # The largest PDF the library takes (knowledge.models.document). The web server in front of Django must cap a
 # request's body too (e.g. nginx client_max_body_size 25m): Django streams a large upload to a temporary
 # file before the form can refuse it.
 KNOWLEDGE_MAX_FILE_BYTES = 20 * 1024 * 1024
+# How much of a PDF the library reads the text of (knowledge.extraction): how much work a file is cannot be told from its
+# size, and the person's request waits for it. Over any of them the PDF is kept, without its text, and the document says why.
+# A book of 1,000 full pages is some 4.5 million characters and takes seconds; the memory is the reading process's own.
+KNOWLEDGE_READ_PAGES = 2000
+KNOWLEDGE_READ_CHARACTERS = 10_000_000
+KNOWLEDGE_READ_SECONDS = 60
+KNOWLEDGE_READ_BYTES = 512 * 1024 * 1024
+# The requests the web server serves at a time: gunicorn's processes and threads, by the names and the defaults it reads them
+# with (deploy/web/gunicorn.conf.py).
+SERVER_THREADS = int(os.environ.get('GUNICORN_WORKERS') or '3') * int(os.environ.get('GUNICORN_THREADS') or '4')
+# How many PDFs the whole server reads at once, whoever sends them: each holds one of its threads, and up to
+# KNOWLEDGE_READ_BYTES of its memory, for up to KNOWLEDGE_READ_SECONDS. One more is refused with the reason, and nothing typed is
+# lost. A quarter of the threads unless the environment says otherwise, so that the pages always have most of them; a number
+# that leaves them fewer than half is refused (knowledge.E001).
+KNOWLEDGE_READ_AT_ONCE = int(os.environ.get('KNOWLEDGE_READ_AT_ONCE') or max(1, SERVER_THREADS // 4))
 
 
 # Email
@@ -353,7 +379,7 @@ PASSWORD_RESET_MAILS_PER_HOUR = int(os.environ.get('PASSWORD_RESET_MAILS_PER_HOU
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'formatters': {'dated': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'}},
+    'formatters': {'dated': {'()': 'core.logs.Dated'}},      # no value of a refused row in it
     'handlers': {'stderr': {'class': 'logging.StreamHandler', 'formatter': 'dated'}},
     'loggers': {'core.accountmail': {'handlers': ['stderr'], 'level': 'INFO', 'propagate': False},
                 # the alarm worker's start, standby, lost database, stop and the passes that changed something: its
@@ -447,12 +473,6 @@ DATABASE_VIEWER = 'config.database.VIEWER'
 # Tests hash passwords quickly (config/test_runner.py).
 TEST_RUNNER = 'config.test_runner.FastPasswordRunner'
 
-# Regulatory reports (Production › Reports): a unit weighed within this many days before a month's end reports its
-# measured biomass; one weighed longer ago reports the feeding projection when it has no blind day, else its last
-# measured biomass marked stale (docs/regulatory-reports.md, D-7).
-REPORT_RECENT_WEIGHING_DAYS = 30
-
-
 # Seconds between two asks of a monitoring wall (a board may say its own, 10 to 600): the screen asks "has anything
 # changed?" and is answered without a body while nothing has (monitoring/read.py change_token).
 MONITOR_POLL_SECONDS = 15
@@ -462,9 +482,8 @@ MONITOR_POLL_SECONDS = 15
 MONITOR_BAND_CHIPS = 6
 MONITOR_BAND_CODES = 4
 
-# How far ahead a recurring task's tasks are made, and how many days back missed ones are made after a gap (they
-# are overdue): tasks/services.py, owner decision 3.
-TASK_HORIZON_DAYS = 14
+# How many days back missed tasks of a recurring task are made after a gap (they are overdue): tasks/services.py, owner
+# decision 3. How far ahead they are made is a platform setting (core.platform.task_ahead_days).
 TASK_BACKFILL_DAYS = 7
 
 # How long the key of a create form keeps what the form held (core.already, entry_keys.sent): long enough for the same form

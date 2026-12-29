@@ -380,6 +380,8 @@ def preview(request):
         unit = Tank.objects.select_related('production_department__site', 'system').get(pk=UUID(str(asked['unit'])))
     except (ValueError, KeyError, TypeError, Tank.DoesNotExist):
         return JsonResponse({'error': 'bad request'}, status=400)
+    except RecursionError:                          # nested deeper than Python reads: the layout is the only part that can be
+        return JsonResponse({'html': '', 'problems': [problem.as_data() for problem in validate.nested()]})
     layout = asked.get('layout')
     # (a fitted template's measure, as the form has it now: the card is then drawn fitted, at that measure)
     measure = asked.get('measure')

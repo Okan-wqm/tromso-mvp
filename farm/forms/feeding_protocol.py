@@ -10,6 +10,7 @@ from django.template.defaultfilters import floatformat
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, TabbedForm, tab_fields
+from core.formsets import formset_factory
 
 
 from ..models import Feed, FeedingProtocol, ProtocolAssignment, ProtocolBand, Species
@@ -211,8 +212,7 @@ class BaseBandFormSet(forms.BaseFormSet):
                                                           'end': floatformat(previous['max_weight_g'], '-2')})
 
 
-BandFormSet = forms.formset_factory(BandRowForm, formset=BaseBandFormSet, extra=0, can_delete=True,
-                                    max_num=MAX_BANDS, validate_max=True)
+BandFormSet = formset_factory(BandRowForm, formset=BaseBandFormSet, can_delete=True, max_num=MAX_BANDS)
 
 
 def table_forms(protocol, data=None, draft=None):

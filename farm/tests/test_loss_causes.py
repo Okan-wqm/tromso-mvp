@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from core.models import AuditLog
+from core.testing import rewriting
 from farm import withdrawal_gate
 
 from ..models import HarvestRecord, StockMovement
@@ -144,6 +145,7 @@ class NotForFoodTests(StockTestCase):
 
     def test_the_database_holds_the_rule(self):
         self.harvest(purpose='destruction', loss_reason='slaughter_reject')
-        for fields in ({'purpose': 'food'}, {'loss_reason': 'nonsense'}):
-            with self.assertRaises(IntegrityError), transaction.atomic():
-                HarvestRecord.objects.update(**fields)
+        with rewriting(HarvestRecord):
+            for fields in ({'purpose': 'food'}, {'loss_reason': 'nonsense'}):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    HarvestRecord.objects.update(**fields)

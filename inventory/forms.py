@@ -12,7 +12,9 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
+from core.formsets import formset_factory, inlineformset_factory
 from core.widgets import DependentSelect
+from farm.forms.health import dose_acknowledgement
 from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
 from farm.models import Equipment, EquipmentType, Feed, Medicine, Site, Supplier
 from farm.models.feed import currency_code
@@ -190,9 +192,9 @@ class BaseReorderLevelFormSet(RowFormSet):
             raise ValidationError(_('One reorder level per product.'))
 
 
-ReorderLevelFormSet = forms.inlineformset_factory(
+ReorderLevelFormSet = inlineformset_factory(
     StorageLocation, ReorderLevel, form=ReorderLevelForm, formset=BaseReorderLevelFormSet,
-    extra=0, can_delete=True, max_num=100, validate_max=True,
+    can_delete=True, max_num=100,
 )
 
 
@@ -364,8 +366,7 @@ class ReceiptRows(ProductRows):
                 *Medicine.objects.filter(status=Medicine.Status.ACTIVE).order_by('name')]
 
 
-ReceiptLineFormSet = forms.formset_factory(ReceiptLineForm, formset=ReceiptRows, extra=0, min_num=1, validate_min=True,
-                                           max_num=30, validate_max=True)
+ReceiptLineFormSet = formset_factory(ReceiptLineForm, formset=ReceiptRows, min_num=1, validate_min=True, max_num=30)
 
 
 def kept_rows(formset):
@@ -445,10 +446,12 @@ class IssueForm(DepartureForm):
 class TakeForm(DepartureForm):
     """Take from the store (plan/medicine-stock/SPEC.md v2, 4.2): a lot of the treatment's medicine out of a location, on
     a day of its course, dated by default on today within the course. No notes: a taking says nothing of its own. A lot
-    ordered for other fish, or left over from an earlier treatment, is asked about (`medicine_ack`; LAW-2)."""
+    ordered for other fish, or left over from an earlier treatment, is asked about (`medicine_ack`; LAW-2), and so is more
+    in all than the treatment's dose gives (`dose_ack`; farm/health/dose.py)."""
 
     medicine_ack = medicine_acknowledgement()
-    ack_fields = ('side', MEDICINE_ACK)
+    dose_ack = dose_acknowledgement()
+    ack_fields = ('side', MEDICINE_ACK, services.DOSE_ACK)
     field_order = ['source', 'date', 'at', 'quantity']
 
     def __init__(self, *args, treatment, **kwargs):
@@ -463,7 +466,8 @@ class TakeForm(DepartureForm):
         location, lot = data['source']
         return services.draw_for_treatment(user, treatment=self.treatment, location=location, lot=lot,
                                            day=data['date'], quantity=data['quantity'], token=data['token'],
-                                           acks=[MEDICINE_ACK] if data[MEDICINE_ACK] else [], **self.placed())
+                                           acks=[name for name in (MEDICINE_ACK, services.DOSE_ACK) if data[name]],
+                                           **self.placed())
 
 
 class WriteOffForm(DepartureForm):
@@ -548,7 +552,7 @@ class CountLineForm(forms.Form):
                                   widget=forms.TextInput(attrs=DECIMAL))
 
 
-CountLineFormSet = forms.formset_factory(CountLineForm, extra=0, max_num=500)
+CountLineFormSet = formset_factory(CountLineForm, max_num=500)
 
 
 class FoundLotForm(forms.Form):
@@ -572,4 +576,4 @@ class FoundRows(ProductRows):
         return [*Feed.objects.order_by('name'), *Medicine.objects.order_by('name')]
 
 
-FoundLotFormSet = forms.formset_factory(FoundLotForm, formset=FoundRows, extra=0, max_num=30, validate_max=True)
+FoundLotFormSet = formset_factory(FoundLotForm, formset=FoundRows, max_num=30)

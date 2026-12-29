@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, audit
@@ -139,7 +140,7 @@ def end(user, row, last_day):
             raise ValidationError({'valid_until': _('The last day comes on or after the first day.')})
         if row.valid_until is not None and last_day > row.valid_until:
             raise ValidationError({'valid_until': _('The row ends on %(day)s already: it is only ever shortened.') % {
-                'day': row.valid_until.isoformat()}})
+                'day': date_format(row.valid_until, 'DATE_FORMAT')}})
         today = row.today()          # on the row's own place's clock (6-G4)
         if row.valid_from <= today and last_day < today - timedelta(days=1):
             raise ValidationError({'valid_until': str(type(row).KEPT)})

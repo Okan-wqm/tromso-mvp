@@ -18,7 +18,9 @@
     <p><strong>{% blocktrans trimmed count total=found.count %}{{ total }} person clocked in{% plural %}{{ total }} people clocked in{% endblocktrans %}</strong>{% for site in found.sites %} · {{ site.name }} {{ site.count }}{% endfor %}</p>
     <p class="ui-screen-only">{% trans "The list does not change by itself. Read it again for the people here now." %}</p>
     <div class="ui-notice" data-tone="warning">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% trans "Someone who is here and did not clock in is not counted, nor are visitors and drivers." %}</div></div>
-    {% if found.unnamed %}<p>{% trans "You see the names of the people whose attendance or shifts you may read. The others are counted, without a name." %}</p>{% endif %}
+    {% if not found.readers %}<div class="ui-notice" data-tone="warning">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% include "hr/_no_reader.html" %}</div></div>{% endif %}
+    {% if found.unnamed %}<p>{% trans "You see the names of the people whose attendance or shifts you may read. The others are counted, without a name." %}
+      {% if found.reader_names %}<strong>{% blocktrans trimmed with names=found.reader_names|join:", " %}Who can read every name: {{ names }}{% endblocktrans %}</strong>{% elif found.readers %}<strong>{% blocktrans trimmed count total=found.readers %}{{ total }} person can read every name.{% plural %}{{ total }} people can read every name.{% endblocktrans %}</strong>{% endif %}</p>{% endif %}
   </div>
 </section>
 {% for site in found.sites %}

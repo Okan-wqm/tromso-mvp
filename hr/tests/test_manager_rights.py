@@ -54,7 +54,8 @@ class ManagerRightsMigrationTests(PeopleTestCase):
         group = role()
         run()
         self.assertEqual(codenames(group), {*OLD, *NEW})
-        self.assertEqual(codenames(group), set(roles.PRESETS[0].permissions))          # the preset as it is today
+        # the preset as it is today, but for Names on site: only a role made since holds it (hr/roles.py)
+        self.assertEqual({*codenames(group), 'hr.on_site_attendancerecord'}, set(roles.PRESETS[0].permissions))
         self.assertCountEqual(entries(group), [('system', 'update', 'role', 'Production manager', [None, SAID[right]])
                                                for right in NEW])
         for entry in AuditLog.objects.filter(entity_id=str(group.pk)):

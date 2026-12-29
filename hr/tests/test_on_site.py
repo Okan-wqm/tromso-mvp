@@ -4,6 +4,7 @@ and what it cannot know, and every opening is in the read log."""
 import re
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -17,7 +18,9 @@ from .. import read, roles, services
 from ..models import AttendanceRecord, Employee
 from .helpers import user
 from .helpers_people import employee, place
-from .helpers_plan import MON, TUE, WED, PlanCase, at
+from .helpers_plan import MON, TUE, WED, PlanCase, at, d
+
+THU = d(5)
 
 
 class OnSiteCase(PlanCase):
@@ -46,6 +49,12 @@ class OnSiteCase(PlanCase):
         self.client.force_login(viewer)
         with mock.patch('django.utils.timezone.now', return_value=self.NOON):
             return self.client.get(reverse(name), query)
+
+
+    def words(self, response):
+        page = response.content.decode()
+        page = page[page.index('<main'):page.index('</main>')]
+        return ' '.join(re.sub(r'<[^>]+>', ' ', page).split())
 
 
 class TheListTests(OnSiteCase):
@@ -119,12 +128,15 @@ class WhoseNamesTests(OnSiteCase):
         self.assertEqual(([row.employee for row in found.here], found.here_unnamed, found.not_in, found.not_in_unnamed),
                          ([self.in_a], 2, [], 1))
 
-    def test_every_name_is_a_right_of_its_own_that_no_role_holds(self):
-        roles.create()
+    def test_every_name_is_a_right_of_its_own_in_the_production_manager_role_made_from_now_on(self):
         name = 'on_site_attendancerecord'
-        self.assertTrue(Permission.objects.filter(content_type__app_label='hr', codename=name).exists())
-        self.assertFalse(Group.objects.filter(permissions__codename=name).exists())
-        self.assertFalse(any(name in permission for preset in roles.PRESETS for permission in preset.permissions))
+        self.assertFalse(Group.objects.filter(permissions__codename=name).exists())             # no role a farm has got it
+        roles.create()
+        self.assertEqual([group.name for group in Group.objects.filter(permissions__codename=name)], ['Production manager'])
+        group = Group.objects.get(name='Production manager')
+        group.permissions.remove(Permission.objects.get(codename=name))
+        roles.create()
+        self.assertFalse(group.permissions.filter(codename=name).exists())                      # one there is kept as it is
         self.assertIn(read.EVERY_NAME, {access.perm_name(permission) for permission in access.permissions()})
         self.assertEqual(access.implied({read.EVERY_NAME}), {read.EVERY_NAME, 'hr.view_attendancerecord'})
 
@@ -135,12 +147,98 @@ class WhoseNamesTests(OnSiteCase):
                 self.assertContains(self.get(self.boss, name), '4 people clocked in')
 
 
-class ThePageTests(OnSiteCase):
-    def words(self, response):
-        page = response.content.decode()
-        page = page[page.index('<main'):page.index('</main>')]
-        return ' '.join(re.sub(r'<[^>]+>', ' ', page).split())
+class WhoReadsEveryNameTests(OnSiteCase):
+    """An evacuation needs somebody who can read out the whole list: who can is worked out on read, said to who reads a part, and
+    when there is nobody the page and the Roles page say so. The fixture has one: Boss, by Everyone and Read on Attendance."""
+    NOBODY = 'Nobody but the platform admins can read out the whole list of people on site in an evacuation.'
 
+    def setUp(self):
+        super().setUp()
+        self.root = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+
+    def guard(self, name='guard', first='Gro', last='Vakt'):
+        person = user(name, 'view_attendancerecord', 'on_site_attendancerecord', group=f'Leads an evacuation, {name}')
+        get_user_model().objects.filter(pk=person.pk).update(first_name=first, last_name=last)
+        return get_user_model().objects.get(pk=person.pk)
+
+    def nobody(self):
+        """Whether each page that says it does, asked by the platform admin and by a lead."""
+        said = [self.NOBODY in self.words(self.get(viewer, name, ui=look))
+                for viewer, name in ((self.lead, 'hr:production_on_site'), (self.root, 'hr:on_site'), (self.root, 'core:group_list'))
+                for look in ('classic', 'next')]
+        self.assertEqual(len(set(said)), 1, said)
+        return said[0]
+
+    def without_boss(self):
+        get_user_model().objects.filter(pk=self.boss.pk).update(is_active=False)
+
+    def test_everyone_reads_every_name_whoever_the_person_is(self):
+        services.leave_company(self.hr, self.in_b, TUE)                                         # clocked in since Monday
+        Employee.objects.filter(pk=self.in_a.pk).update(is_deleted=True)
+        self.assertEqual(self.seen(self.boss), {'Bergen': (['Alfa', 'Haugland', 'Bravo'], 0, ['Lie'], 0)})
+        self.assertTrue(read.on_site(self.boss, self.NOON).every_name)
+
+    def test_who_can_is_the_rule_of_the_list_itself(self):
+        self.guard()
+        user('planner', 'view_shiftassignment', 'all_employee')
+        user('half', 'on_site_attendancerecord')                                                # the page is closed to them
+        for account in get_user_model().objects.filter(is_superuser=False):
+            with self.subTest(account=account.username):
+                self.assertEqual(read.reads_every_name(account), account in read.every_name_readers())
+        self.assertEqual({account.username for account in read.every_name_readers()}, {'boss', 'guard', 'planner'})
+        self.assertFalse(read.reads_every_name(self.hr))                 # Everyone, and no right that opens the list
+
+    def test_the_sentence_comes_and_goes_with_the_person(self):
+        self.assertFalse(self.nobody())
+        self.without_boss()
+        self.assertTrue(self.nobody())
+        guard = self.guard()
+        self.assertFalse(self.nobody())
+        accounts, person = get_user_model().objects.filter(pk=guard.pk), employee('E-70', '', '', user=guard)
+        password, group = guard.password, guard.groups.get()
+        for gone, back in (
+                (lambda: accounts.update(is_active=False), lambda: accounts.update(is_active=True)),
+                (lambda: accounts.update(password='!never'), lambda: accounts.update(password=password)),
+                (lambda: guard.groups.clear(), lambda: guard.groups.add(group)),
+                (lambda: services.leave_company(self.hr, person, TUE), lambda: services.leave_company(self.hr, person, WED)),
+                (lambda: Employee.objects.filter(pk=person.pk).update(left_on=None, joined_on=THU),
+                 lambda: Employee.objects.filter(pk=person.pk).update(joined_on=MON))):
+            gone()
+            self.assertTrue(self.nobody())
+            back()
+            self.assertFalse(self.nobody())
+
+    def test_who_reads_a_part_is_told_whom_to_ask(self):
+        self.without_boss()
+        for number, (name, first, last) in enumerate((('g1', 'Gro', 'Vakt'), ('g2', 'Abel', 'Brann'), ('g3', '', '')), 1):
+            self.guard(name, first, last)
+            said = self.words(self.get(self.lead))
+        self.assertIn('counted, without a name. Who can read every name: g3, Abel Brann, Gro Vakt', said)
+        self.guard('g4', 'Per', 'Fjerde')
+        said = self.words(self.get(self.lead))
+        self.assertIn('4 people can read every name.', said)
+        self.assertNotIn('Vakt', said)
+        self.assertNotIn('can read every name', self.words(self.get(self.guard('g5', 'Eva', 'Femte'))))      # they read it
+
+    def test_nobody_is_named_to_who_reads_no_colleagues_name(self):
+        self.without_boss()
+        self.guard()
+        guest = user('guest', 'view_attendancerecord', 'view_shiftassignment', 'view_experiment')
+        alone = employee('E-71', '', '', user=user('alone', 'view_attendancerecord', 'view_shiftassignment'))
+        place(alone, self.dept_b)
+        for viewer in (guest, alone.user):
+            with self.subTest(viewer=viewer.username):
+                said = self.words(self.get(viewer))
+                self.assertIn('1 person can read every name.', said)
+                self.assertNotIn('Vakt', said)
+        alone.user.groups.get().permissions.add(Permission.objects.get(codename='crew_shiftassignment'))
+        self.assertIn('Who can read every name: Gro Vakt', self.words(self.get(alone.user)))    # they read their crew's names
+        self.without_boss()
+        get_user_model().objects.filter(username='guard').update(is_active=False)
+        self.assertIn(self.NOBODY, self.words(self.get(guest)))
+
+
+class ThePageTests(OnSiteCase):
     def test_it_says_its_moment_what_it_cannot_know_and_the_names_in_both_looks(self):
         for look in ('classic', 'next'):
             with self.subTest(look=look):

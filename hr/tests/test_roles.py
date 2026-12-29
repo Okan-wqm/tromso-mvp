@@ -31,7 +31,7 @@ class PresetTests(PeopleTestCase):
         self.assertEqual(codenames('Production manager'), {
             'view_attendancerecord', 'add_attendancerecord', 'change_attendancerecord', 'view_shiftassignment',
             'add_shiftassignment', 'change_shiftassignment', 'delete_shiftassignment', 'view_leaverequest',
-            'add_leaverequest', 'change_leaverequest', 'all_production_employee'})
+            'add_leaverequest', 'change_leaverequest', 'all_production_employee', 'on_site_attendancerecord'})
         self.assertEqual(codenames('Production worker'), {
             'view_attendancerecord', 'view_shiftassignment', 'crew_shiftassignment', 'view_leaverequest',
             'add_leaverequest'})

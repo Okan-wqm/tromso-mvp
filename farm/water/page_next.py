@@ -1,4 +1,4 @@
-"""Operations › Water chemistry's Latest and History in the new look (farm.water.views.water_page behind `?ui=next`): the
+"""Operations › Water chemistry's Latest, Waiting for a sample and History in the new look (farm.water.views.water_page behind `?ui=next`): the
 table on the shared list page (island `list-page`, frontend/islands/ui/ListPage.tsx, words of core/listprops.py) from the
 context the view read for the classic page (templates/farm/water.html), in its words: the same rows, the same values
 judged on read (farm/water/read.py), the same filters as one GET form with the same names and values. The tabs, the
@@ -54,14 +54,10 @@ def latest_props(request, context):
         rows.append(L.row(f'{at}-{key}', cells,
                           [L.link(row['history_url'], _('History'), 'history')],
                           status=water.status if water.status in ALERT_ROWS else None))
-    notices = []
-    if context['sensors_failed']:
-        notices.append(L.notice('sensors-failed', 'warning', _(
-            'The live sensor values could not be read: the values below come from the water samples only.')))
     return {
         'csrfToken': '', 'tabs': None,
         'toolbar': L.bar(request, _('Water chemistry'), [_sites(context)]),
-        'notices': notices, 'lines': [],
+        'notices': _sensors_failed(context), 'lines': [],
         'table': {'label': _('Latest water values, scrolls sideways'),
                   'columns': [L.column('point', _('Sampling point')), L.column('status', _('Status')),
                               *_columns(context['columns'])],
@@ -71,6 +67,36 @@ def latest_props(request, context):
             'and of its equipment.'), 'link': None, 'add': None},
         'pager': None,
     }
+
+
+def waiting_props(request, context):
+    """Waiting for a sample: a row per place that waits today (farm/water/due.py), what it waits for with when each was last
+    measured there, and its way into the sample form."""
+    rows = []
+    for row in context['rows']:
+        owner, point = row['owner'], row['point']
+        place = owner.site.name if row['loop'] else f'{owner.production_department.name}, {owner.production_department.site.name}'
+        rows.append(L.row('-'.join(map(str, owner_key(owner))), {
+            'point': L.cell(owner.code, href=row['history_url'], strong=True,
+                            sub=[f'{point.name} · {point.get_kind_display()}' if point else _('No sampling point'), place]),
+            'waits': L.cell(sub=row['waits']),
+        }, [L.link(row['record_url'], _('Record sample'), 'plus', labelled=True)] if row['record_url'] else []))
+    return {
+        'csrfToken': '', 'tabs': None,
+        'toolbar': L.bar(request, _('Water chemistry'), [_sites(context)], keep=[('view', 'waiting')]),
+        'notices': _sensors_failed(context), 'lines': [str(context['sampled_every'])],
+        'table': {'label': _('Waiting for a sample'),
+                  'columns': [L.column('point', _('Sampling point')), L.column('waits', _('Waits for'))],
+                  'rows': rows, 'actionsLabel': _('Actions')},
+        'empty': {'title': _('No unit waits for a sample today.'), 'text': None, 'link': None, 'add': None},
+        'pager': None,
+    }
+
+
+def _sensors_failed(context):
+    return [L.notice('sensors-failed', 'warning', _(
+        'The live sensor values could not be read: the values below come from the water samples only.'))] \
+        if context['sensors_failed'] else []
 
 
 def history_props(request, context):
@@ -128,6 +154,7 @@ def history_props(request, context):
 
 
 def page_props(request, context):
-    """The list page's props of the tab the view drew (`showing_history`), from its context."""
-    return history_props(request, context) if context['showing_history'] else latest_props(request, context)
+    """The list page's props of the tab the view drew (`showing_history`, `showing_waiting`), from its context."""
+    props = history_props if context['showing_history'] else waiting_props if context['showing_waiting'] else latest_props
+    return props(request, context)
 

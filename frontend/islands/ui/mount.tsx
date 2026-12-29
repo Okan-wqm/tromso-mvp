@@ -7,6 +7,8 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { I18nProvider } from 'react-aria-components';
 
+import type { Merged } from '../../poll.js';
+
 // React Aria's press handling adds one <style> to the page the first time a pressable mounts, unless an element with this
 // id is already there. That inline style would break `style-src 'self'`: its one rule ships in static/css/ds.css
 // ([data-react-aria-pressable]), and this marker tells React Aria it is in place.
@@ -20,13 +22,25 @@ export function readProps<P>(root: HTMLElement): P {
   return JSON.parse(block.textContent || '{}') as P;
 }
 
-const drawn = new WeakMap<Element, (props: object) => void>();
+const drawn = new WeakMap<Element, (props: object, anew: boolean) => void>();
 
-/** Draws a mounted island anew with the props of a page the server answered with. False when it is not one. */
-export function drawIsland(root: Element, props: object): boolean {
+/** Draws a mounted island with the props of a page the server answered with: anew, or (`anew` false: a list that asks
+ *  for itself again) as it stands, only what changed being touched, so what is typed, open or in focus stays. False when
+ *  it is not one. */
+export function drawIsland(root: Element, props: object, anew = true): boolean {
   const draw = drawn.get(root);
-  if (draw) flushSync(() => draw(props));
+  if (draw) flushSync(() => draw(props, anew));
   return Boolean(draw);
+}
+
+/** The props in an answer of the part an island stands in (crud/_list_part_next.html, frontend/poll.ts): it is drawn with them. */
+function follow(name: string, event: Event): void {
+  const { replaced, inserted } = (event as CustomEvent<Merged>).detail;
+  for (const node of [...inserted, ...replaced.map((each) => each.node)]) {
+    const block = node.querySelector(`#island-${name}-answer[type="application/json"]`);
+    const root = (event.target as Element).querySelector(`[data-island="${name}"]`);
+    if (block && root) drawIsland(root, JSON.parse(block.textContent || '{}') as object, false);
+  }
 }
 
 export function mount<P extends object>(name: string, Component: ComponentType<P>, doc: Document = document): number {
@@ -42,7 +56,8 @@ export function mount<P extends object>(name: string, Component: ComponentType<P
     root.dataset.mounted = 'true';
     const react = createRoot(root);
     let turn = 0;
-    const draw = (given: P): void => {
+    const draw = (given: P, anew: boolean): void => {
+      if (anew) turn += 1;
       react.render(
         <StrictMode>
           <I18nProvider locale={doc.documentElement.lang || 'en'}>
@@ -50,11 +65,11 @@ export function mount<P extends object>(name: string, Component: ComponentType<P
           </I18nProvider>
         </StrictMode>,
       );
-      turn += 1;
     };
-    drawn.set(root, (given) => draw(given as P));
-    draw(props);
+    drawn.set(root, (given, anew) => draw(given as P, anew));
+    draw(props, true);
     mounted += 1;
   }
+  if (mounted) doc.addEventListener('poll:merged', (event) => { follow(name, event); });
   return mounted;
 }

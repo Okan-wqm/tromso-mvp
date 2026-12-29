@@ -246,6 +246,11 @@ SYSTEM_CALLS = {
     'reports/compute/__init__.py:_notice_owed': 'from when a notice is owed at once, over the fish of every unit, as the notice '
                                                 'itself counts them',
     'reports/compute/common.py:fingerprint': 'the fingerprint of the rows a filed report read, as compute read them',
+    'reports/compute/common.py:fingerprints': 'the same fingerprints of several reports, worked out by the database',
+    'reports/changed.py:since_filed': 'which of the rows a filed report read changed since: one the person may not read is '
+                                      'counted, never named',
+    'reports/changed.py:_said': 'the same rows again: whether the log keeps an entry from the person, and the words of a change '
+                                'it has none of, of rows they may read',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
     'farm/health/withdrawal.py:_harvest_lines': 'the withdrawal’s facts: the harvests of every unit',
@@ -267,6 +272,8 @@ SYSTEM_CALLS = {
                                              'holding the fish, whoever may see them',
     'farm/health/lice_due.py:_hidden_counts': 'which units have a lice count hidden from the person: left out of the units that '
                                               'are said to wait for one',
+    'farm/water/due.py:_hidden': 'which sampling points have a sample hidden from the person: left out of the places that are said to '
+                                 'wait for one',
     'farm/health/sign.py:of_sites': 'what holds the fish of a site, wherever they were treated; what is told of it is only what '
                                     'the person may read (`_readable`)',
     'inventory/ordered.py:order_of': 'the store’s deliveries of a lot (a delivery is never hidden): what it was ordered for',
@@ -308,6 +315,7 @@ SYSTEM_CALLS = {
                                      'person does not see still has its day (12b-G11); only the days are read',
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
+    'reports/due.py:due_of': 'the same due list for one site and a span of days (a site’s reports of a year)',
     'reports/due.py:no_longer_match': 'the due list’s duties that no longer match, over every unit',
     'alarms/sources.py:_unreached': 'the alarm system supervises itself: the critical alarms told to nobody (each an '
                                     'alarm of its own that names nothing of it)',
@@ -439,6 +447,8 @@ RAW_SQL = {
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/extraction.py:_place': 'the advisory locks that are the places of the PDFs being read, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
+    'reports/compute/common.py:fingerprints': 'a hash of the rows a filed report reads, worked out by the database: a hash '
+                                              'per report, no row, as the system (as `fingerprint` takes it)',
     'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
     'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
@@ -779,8 +789,9 @@ SEALED_JOINS = {
     **_joins('experiments/resources.py:ShareForm.__init__', ('groups__isnull',), ROLES),
     **_joins('farm/forms/water.py:RoundScopeForm.points', ('system_links__system',), CHOSEN_SYSTEM),
     **_joins('farm/harvest/views.py:_filtered', ('batches__movements__in', 'harvests__operation__movements__in',
-                                                 'movements__in', 'production_departments__tanks__movements__in',
-                                                 'tanks__movements__in'), HARVESTED),
+                                                 'movements__in', 'operation__harvest_record__purpose__in',
+                                                 'production_departments__tanks__movements__in', 'tanks__movements__in'),
+             HARVESTED),
     # The tonnes planned for one slaughter day at a facility: the plans the reader may see, each with its own harvest.
     **_joins('farm/harvest/read.py:day_loads', ('operation__harvest_record__facility', 'operation__harvest_record__facility__in'),
              'the plans are read through their sealed manager; the harvest joined is the plan’s own, of the same unit and day'),

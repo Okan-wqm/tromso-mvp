@@ -41,6 +41,11 @@
       <option value="">{{ fw.all_slaughter_facilities }}</option>
       {% for facility in choices.facility %}<option value="{{ facility.pk }}"{% if params.facility == facility.pk|stringformat:"s" %} selected{% endif %}>{{ facility.name }}</option>{% endfor %}
     </select>
+    <label class="sr-only" for="food-filter">{% trans "Where the fish go" %}</label>
+    <select id="food-filter" name="food" data-autosubmit>
+      <option value="">{% trans "For food or not" %}</option>
+      {% for value, label in choices.food %}<option value="{{ value }}"{% if params.food == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
     <label class="date-filter">{{ fw.from }} {% day_input "from" params.from %}</label>
     <label class="date-filter">{{ fw.to }} {% day_input "to" params.to %}</label>
     <label class="check"><input type="checkbox" name="voided" value="1"{% if params.voided %} checked{% endif %} data-autosubmit> {{ fw.show_voided }}</label>

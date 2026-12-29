@@ -103,6 +103,7 @@ class EveryListTests(SimpleTestCase):
         'core/activity_log_next.html': 'changed on another branch now: the button is put in when that is merged',
         'core/database/_grid.html': 'a table of the database: one choice, its filters are a row of the table',
         'monitoring/monitor.html': 'not a list: what the screen shows and how, set once for a wall',
+        'reports/year.html': 'not a list: one site and one year, which its heading names',
     }
     FORM = re.compile(r'<form method="get"(?:(?!</form>).)*?(?:<select|\{% day_input|type="checkbox")', re.DOTALL)
 

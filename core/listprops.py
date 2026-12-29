@@ -325,9 +325,11 @@ def title(view, context, obj, text, sub=()):
 
 def edit_delete(view, context, obj, name):
     """A row's Edit and Delete, each only for a person who may (the classic list's pencil and bin): the record's edit
-    page and its delete confirmation."""
+    page and its delete confirmation. Before them Copy, on a tab whose records can be copied (Resource.copies)."""
     r, request = view.resource, view.request
     actions = []
+    if context.get('can_add') and r.copies():
+        actions.append(link(view.copy_url(obj), _('Copy %(name)s') % {'name': name}, 'plus'))
     if context.get('can_change') and r.allowed(request, obj, 'change'):
         actions.append(link(view.url('edit', obj.pk), _('Edit %(name)s') % {'name': name}, 'pencil'))
     if context.get('can_delete') and r.allowed(request, obj, 'delete'):

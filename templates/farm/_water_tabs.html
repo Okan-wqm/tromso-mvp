@@ -1,6 +1,7 @@
-{% load i18n %}{# The tabs of Operations › Water chemistry; `current` is latest, history or calculator. #}
+{% load i18n %}{# The tabs of Operations › Water chemistry; `current` is latest, waiting, history or calculator. #}
 <nav class="ui-tabs" aria-label="{% trans "Water chemistry" %}">
   <a class="ui-tab" href="{{ latest_url }}"{% if current == "latest" %} aria-current="page"{% endif %}>{% trans "Latest" %}</a>
+  <a class="ui-tab" href="{{ waiting_url }}"{% if current == "waiting" %} aria-current="page"{% endif %}>{% trans "Waiting for a sample" %}</a>
   <a class="ui-tab" href="{{ history_tab_url }}"{% if current == "history" %} aria-current="page"{% endif %}>{% trans "History" %}</a>
   <a class="ui-tab" href="{{ calculator_url }}"{% if current == "calculator" %} aria-current="page"{% endif %}>{% trans "Calculator" %}</a>
 </nav>

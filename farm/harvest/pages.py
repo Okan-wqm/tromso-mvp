@@ -137,6 +137,7 @@ def harvests_props(request, context):
                  [('', str(words.ALL_SPECIES)), *((s.pk, s.common_name) for s in choices['species'])]),
         L.choice('facility', str(words.SLAUGHTER_FACILITY), params['facility'],
                  [('', str(words.ALL_SLAUGHTER_FACILITIES)), *((f.pk, f.name) for f in choices['facility'])]),
+        L.choice('food', _('Where the fish go'), params['food'], [('', _('For food or not')), *choices['food']]),
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
     ]

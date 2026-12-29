@@ -141,8 +141,8 @@ def site_change(report):
     return Result(content, problems, [], site_change_scope(report))
 
 
-def site_change_scope(report):
-    return stock.scope_rows(stock.site_units(report.site), report.occurred_on)
+def site_change_scope(report, units=None):
+    return stock.scope_rows(units if units is not None else stock.site_units(report.site), report.occurred_on)
 
 
 def land_stock(report):
@@ -162,5 +162,5 @@ def land_stock(report):
     return Result(content, problems, [], land_stock_scope(report))
 
 
-def land_stock_scope(report):
-    return stock.scope_rows(stock.site_units(report.site), report.period.end)
+def land_stock_scope(report, units=None):
+    return stock.scope_rows(units if units is not None else stock.site_units(report.site), report.period.end)

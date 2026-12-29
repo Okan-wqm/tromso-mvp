@@ -1,14 +1,15 @@
 {% extends base_template %}
 {% load folded alarm_watch i18n stock water dates %}
 {% comment %} Operations › Water chemistry (farm.water.views.water_page): the latest water of every point (a unit's
-   middle point, a loop, and the other points that were sampled) with its status, or the history of the samples
+   middle point, a loop, and the other points that were sampled) with its status, the places that wait for a sample today
+   (?view=waiting, farm/water/due.py), or the history of the samples
    (?view=history, or one owner's with ?unit= / ?system= / ?equipment=, one point's with ?point=), each value judged
    on read against the limits as they are now and each saying which point it was taken at. Filters live in the
    address. The third tab, the calculator, is its own page (water_calculator.html).{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
-{% block head_status %}{% if not showing_history %}
+{% block head_status %}{% if tab == "latest" %}
 <div class="ui-head-status">
   <span class="ui-chip" data-status="neutral">{% blocktrans trimmed count count=point_count %}{{ count }} sampling point{% plural %}{{ count }} sampling points{% endblocktrans %}</span>
   {% if critical_count %}<span class="ui-chip" data-status="critical">{% include "icons/_icon.html" with name="octagon" %}{% blocktrans trimmed count count=critical_count %}{{ count }} critical{% plural %}{{ count }} critical{% endblocktrans %}</span>{% endif %}
@@ -22,7 +23,7 @@
 </div>
 {% endif %}{% endblock %}
 {% block content %}
-{% include "farm/_water_tabs.html" with current=showing_history|yesno:"history,latest" %}
+{% include "farm/_water_tabs.html" with current=tab %}
 
 <div class="ui-toolbar">
   {% if showing_history %}
@@ -52,6 +53,7 @@
   </form>{% endfolded_filters %}
   {% else %}
   {% folded_filters %}<form method="get" class="toolbar-filter">
+    {% if showing_waiting %}<input type="hidden" name="view" value="waiting">{% endif %}
     <label class="sr-only" for="site-filter">{% trans "Site" %}</label>
     <select class="ui-select" id="site-filter" name="site" data-autosubmit>
       <option value="">{% trans "All sites" %}</option>
@@ -62,11 +64,11 @@
   {% endif %}
 </div>
 
-{% alarm_watch promise=True %}
+{% if not showing_waiting %}{% alarm_watch promise=True %}
 <details class="ui-explain">
   <summary>{% trans "How values are judged" %}</summary>
   <p class="panel-help">{% blocktrans trimmed %}Each value is judged on read against the water limits as they are now, for the fish in the unit that day; a sample of a loop for every unit of the loop. A unit without fish shows its values with no limit. Each value says which sampling point it was taken at; the water of a unit is that of its middle point.{% endblocktrans %}</p>
-</details>
+</details>{% endif %}
 
 {% if showing_history %}
 {% if clipped %}<p class="notice notice-warning">{% blocktrans trimmed count days=span %}A page shows at most {{ days }} day: the first day was moved.{% plural %}A page shows at most {{ days }} days: the first day was moved.{% endblocktrans %}</p>{% endif %}
@@ -105,6 +107,37 @@
   {% include "icons/_icon.html" with name="droplet" %}
   <h2>{% trans "No samples match these filters." %}</h2>
   <p>{% blocktrans trimmed with start=start|date:"DATE_FORMAT" end=end|date:"DATE_FORMAT" %}From {{ start }} to {{ end }}.{% endblocktrans %}</p>
+</div>
+{% endif %}
+
+{% elif showing_waiting %}
+<p class="panel-help">{{ sampled_every }}</p>
+{% if sensors_failed %}<p class="notice notice-warning" role="status">{% trans "The live sensor values could not be read: the values below come from the water samples only." %}</p>{% endif %}
+{% if rows %}
+<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Waiting for a sample" %}">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th scope="col">{% trans "Sampling point" %}</th>
+        <th scope="col">{% trans "Waits for" %}</th>
+        <th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}{% with owner=row.owner point=row.point %}
+      <tr>
+        <td><a class="ui-code" href="{{ row.history_url }}">{{ owner.code }}</a><span class="ui-sub">{% if point %}{{ point.name }} · {{ point.get_kind_display }}{% else %}{% trans "No sampling point" %}{% endif %}</span><span class="ui-sub">{% if row.loop %}{{ owner.site.name }}{% else %}{{ owner.production_department.name }}, {{ owner.production_department.site.name }}{% endif %}</span></td>
+        <td>{% for said in row.waits %}<span class="ui-sub">{{ said }}</span>{% endfor %}</td>
+        <td>{% if row.record_url %}<a class="ui-btn" href="{{ row.record_url }}" data-modal>{% trans "Record sample" %}</a>{% endif %}</td>
+      </tr>
+      {% endwith %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty">
+  {% include "icons/_icon.html" with name="droplet" %}
+  <h2>{% trans "No unit waits for a sample today." %}</h2>
 </div>
 {% endif %}
 

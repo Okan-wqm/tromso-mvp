@@ -749,8 +749,8 @@ msgstr[1] "%(count)d enheter kritiske"
 #, python-format
 msgid "%(count)d unit with a warning"
 msgid_plural "%(count)d units with a warning"
-msgstr[0] "%(count)d enhet med varsel"
-msgstr[1] "%(count)d enheter med varsel"
+msgstr[0] "%(count)d enhet med en advarsel"
+msgstr[1] "%(count)d enheter med en advarsel"
 
 #, python-format
 msgid "%(count)d unit with no limit"
@@ -985,6 +985,12 @@ msgid "%(count)s production department is not on any site."
 msgid_plural "%(count)s production departments are not on any site."
 msgstr[0] "%(count)s produksjonsavdeling tilhører ingen lokalitet."
 msgstr[1] "%(count)s produksjonsavdelinger tilhører ingen lokalitet."
+
+#, python-format
+msgid "%(count)s record you may not see"
+msgid_plural "%(count)s records you may not see"
+msgstr[0] "%(count)s registrering du ikke har tilgang til"
+msgstr[1] "%(count)s registreringer du ikke har tilgang til"
 
 #, python-format
 msgid ""
@@ -1299,6 +1305,10 @@ msgstr ""
 #, python-format
 msgid "%(field)s “%(record)s” is deleted."
 msgstr "%(field)s «%(record)s» er slettet."
+
+#, python-format
+msgid "%(filed)s; a correction is started"
+msgstr "%(filed)s; en rettelse er påbegynt"
 
 #, python-format
 msgid "%(first)s and %(second)s"
@@ -1666,6 +1676,12 @@ msgid "%(label)s deleted with it"
 msgstr "%(label)s som slettes sammen med den"
 
 #, python-format
+msgid "%(label)s every day"
+msgid_plural "%(label)s every %(days)d days"
+msgstr[0] "%(label)s hver dag"
+msgstr[1] "%(label)s hver %(days)d. dag"
+
+#, python-format
 msgid "%(label)s kept with it"
 msgstr "%(label)s som beholdes med den"
 
@@ -1676,6 +1692,10 @@ msgstr "%(label)s knyttet til den"
 #, python-format
 msgid "%(label)s that lose their %(link)s"
 msgstr "%(label)s som mister koblingen «%(link)s»"
+
+#, python-format
+msgid "%(label)s: last %(time)s"
+msgstr "%(label)s: sist %(time)s"
 
 #, python-format
 msgid "%(label)s: measured %(moment)s"
@@ -1692,6 +1712,10 @@ msgstr "%(label)s: ingen ferske data"
 #, python-format
 msgid "%(label)s: no recent data, %(age)s old"
 msgstr "%(label)s: ingen ferske data, %(age)s gammel"
+
+#, python-format
+msgid "%(label)s: none in the last year"
+msgstr "%(label)s: ingen det siste året"
 
 #, python-format
 msgid "%(label)s: the stored value %(value)s is not in the form it is saved in."
@@ -2672,6 +2696,12 @@ msgstr[0] "%(total)s person"
 msgstr[1] "%(total)s personer"
 
 #, python-format
+msgid "%(total)s person can read every name."
+msgid_plural "%(total)s people can read every name."
+msgstr[0] "%(total)s person kan lese alle navnene."
+msgstr[1] "%(total)s personer kan lese alle navnene."
+
+#, python-format
 msgid "%(total)s person clocked in"
 msgid_plural "%(total)s people clocked in"
 msgstr[0] "%(total)s person stemplet inn"
@@ -3460,11 +3490,11 @@ msgstr[1] ""
 
 #, python-format
 msgid ""
-"A chitin synthesis inhibitor was given in the feed at %(site)s in the same period, in "
-"confidential work that is not shared with you."
+"A chitin synthesis inhibitor was given in the feed at %(site)s in the same period. The days are "
+"not shown: you may not see the fish of all its units."
 msgstr ""
-"En kitinsyntesehemmer ble gitt i fôret på %(site)s i samme periode, i konfidensielt arbeid som "
-"ikke er delt med deg."
+"En kitinsyntesehemmer ble gitt i fôret på %(site)s i samme periode. Dagene vises ikke: du har "
+"ikke tilgang til fisken i alle enhetene."
 
 msgid "A clock-in counts as forgotten after"
 msgstr "En innstempling regnes som glemt etter"
@@ -4557,6 +4587,9 @@ msgstr ""
 "En lokalitet ville hatt mer enn tillatelsene gir rom for til enhver tid (MTB), med fisk i "
 "fortrolig arbeid som ikke er delt med deg. Kryss av i boksen under for å gå videre likevel."
 
+msgid "A site’s reports of a year"
+msgstr "En lokalitets rapporter for et år"
+
 msgid ""
 "A snoozed alarm is still raised, kept and cleared; nobody is notified of it and it is not "
 "escalated until the snooze ends. Snooze an open alarm on its page."
@@ -4643,6 +4676,13 @@ msgid ""
 msgstr ""
 "Et uttak til konfidensielt arbeid fra %(location)s %(date)s ville stått uten beholdning: bare "
 "%(available)s %(unit)s %(item)s, parti %(lot)s, ville vært der. Rett denne."
+
+msgid ""
+"A tank or a pond is judged by the figure you set here alone, not by the law’s density for open "
+"cages."
+msgstr ""
+"Et kar eller en dam vurderes bare etter tallet du setter her, ikke etter lovens tetthet for åpne "
+"merder."
 
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr ""
@@ -6228,6 +6268,10 @@ msgid "As given, to the gram (0.035 for 35 g)."
 msgstr "Som gitt, på grammet (0,035 for 35 g)."
 
 #, python-format
+msgid "As it was at %(at)s."
+msgstr "Slik det var %(at)s."
+
+#, python-format
 msgid "As it was at %(moment)s (%(zone)s)"
 msgstr "Slik det var %(moment)s (%(zone)s)"
 
@@ -7258,11 +7302,11 @@ msgstr ""
 "grensene i oppsettet, rapportene eller folks skift og permisjon."
 
 msgid ""
-"Cannot void attendance, open the list of people, read why somebody is on leave or see the "
-"office’s people. It opens no page of the fish."
+"Cannot void attendance, open the list of people, read why somebody is on leave or see more of the"
+" office’s people than who is on site. It opens no page of the fish."
 msgstr ""
-"Kan ikke annullere oppmøte, åpne listen over folk, lese hvorfor noen har permisjon eller se "
-"kontorets folk. Rollen åpner ingen side om fisken."
+"Kan ikke annullere oppmøte, åpne listen over folk, lese hvorfor noen har permisjon eller se mer "
+"av kontorets folk enn hvem som er på stedet. Rollen åpner ingen side om fisken."
 
 msgid "Capacity"
 msgstr "Kapasitet"
@@ -8715,6 +8759,9 @@ msgstr "Trukket, med kodene fra den dagen: %(deal)s."
 msgid "Deaths"
 msgstr "Døde"
 
+msgid "Deaths until then are not counted. Check the number and the unit’s other plans."
+msgstr "Fisk som dør innen da, er ikke regnet med. Kontroller antallet og enhetens andre planer."
+
 msgid "Decided at"
 msgstr "Avgjort"
 
@@ -9946,6 +9993,9 @@ msgstr "Alle helligdager i %(year)s er i listen. Velg et annet år."
 msgid "Every reason"
 msgstr "Alle årsaker"
 
+msgid "Every record the report read is listed, also one that moves none of its figures."
+msgstr "Alle registreringer rapporten leste, er med, også de som ikke endrer noen av tallene."
+
 msgid "Every site"
 msgstr "Alle lokaliteter"
 
@@ -10632,6 +10682,16 @@ msgstr ""
 "Fyll dem ut over når de står på sekken eller følgeseddelen. Kryss av bare når ingen av dem har "
 "dem (aktivitetsloggen merker det som kritisk)."
 
+#, python-format
+msgid ""
+"Filled in from %(unit)s. Give this unit its own name and code, and look over the rest before you "
+"save it: its place, its system and its measures. The regulatory unit ID, the installation date, "
+"the description and the notes are left empty."
+msgstr ""
+"Fylt ut fra %(unit)s. Gi denne enheten sitt eget navn og sin egen kode, og se over resten før du "
+"lagrer den: plasseringen, systemet og målene. Offisiell enhets-ID, installasjonsdato, beskrivelse"
+" og notater står tomme."
+
 msgid ""
 "Filled in from a ready role. Change the name and the rights as the farm needs them: there is no "
 "role until you save, and nobody has it until you give it to them."
@@ -11004,6 +11064,16 @@ msgstr "Oppfølging etter (sekunder)"
 msgid "Food fish (matfisk)"
 msgstr "Matfisk"
 
+#, python-format
+msgid ""
+"Food fish and broodstock of salmon and rainbow trout may stand at no more than %(most)s kg/m³ in "
+"an open cage (akvakulturdriftsforskriften § 25), whatever you set here: above it you are asked "
+"before the fish are saved. A slaughter cage and a closed unit are not bound by it."
+msgstr ""
+"Matfisk og stamfisk av laks og regnbueørret kan stå ved høyst %(most)s kg/m³ i en åpen merd "
+"(akvakulturdriftsforskriften § 25), uansett hva du setter her: over det blir du spurt før fisken "
+"lagres. Det gjelder ikke en slaktemerd eller en lukket enhet."
+
 msgid ""
 "Food fish and broodstock of salmon and rainbow trout that take a cage above this density are "
 "asked about before they are saved, at the estimated biomass, whatever max density the unit has. "
@@ -11102,6 +11172,9 @@ msgstr ""
 
 msgid "For food"
 msgstr "Til mat"
+
+msgid "For food or not"
+msgstr "Til mat eller ikke"
 
 msgid "For the calcite and aragonite saturation, in water of 5 to 44 ‰."
 msgstr "For kalsitt- og aragonittmetningen, i vann på 5 til 44 ‰."
@@ -11272,6 +11345,9 @@ msgstr "Fra (g)"
 
 msgid "From 0 to 100. The shares of the owner’s outlets add up to at most 100."
 msgstr "Fra 0 til 100. Andelene til eierens utløp summerer seg til høyst 100."
+
+msgid "From 1 day to a year (365 days)."
+msgstr "Fra 1 dag til et år (365 dager)."
 
 msgid "From 1 hour to a year (8760 hours)."
 msgstr "Fra 1 time til et år (8760 timer)."
@@ -12642,6 +12718,14 @@ msgstr "I CO₂-området: %(margin)s pH forbi grensen"
 msgid "In the NH₃ region: %(margin)s pH past the limit"
 msgstr "I NH₃-området: %(margin)s pH forbi grensen"
 
+#, python-format
+msgid ""
+"In the book now: %(book)s fish; planned to arrive: %(arriving)s; in the unit’s other open plans: "
+"%(leaving)s."
+msgstr ""
+"I boka nå: %(book)s fisk; planlagt å komme: %(arriving)s; i enhetens andre åpne planer: "
+"%(leaving)s."
+
 msgid "In the library"
 msgstr "I biblioteket"
 
@@ -13286,11 +13370,13 @@ msgstr "Oppbevaring av sensordataene"
 msgid ""
 "Keeps the register of everyone who works here, the office’s departments, the shifts, the "
 "holidays, the leave types and the working-time settings, and decides leave requests. Reads "
-"everybody’s shifts, attendance and leave with its reason, sick leave among it."
+"everybody’s shifts, attendance and leave with its reason, sick leave among it, and the name of "
+"everyone on site, for an evacuation."
 msgstr ""
 "Fører registeret over alle som arbeider her, kontorets avdelinger, skiftene, helligdagene, "
 "permisjonstypene og innstillingene for arbeidstid, og avgjør permisjonssøknader. Leser alles "
-"skift, oppmøte og permisjon med begrunnelsen, også sykefravær."
+"skift, oppmøte og permisjon med begrunnelsen, også sykefravær, og navnet på alle på stedet, til "
+"en evakuering."
 
 msgid "Kept here with the report, not sent to the authority."
 msgstr "Lagres her sammen med rapporten, sendes ikke til myndigheten."
@@ -13586,10 +13672,12 @@ msgstr "Leder: %(name)s"
 
 msgid ""
 "Leads the people of production: sees who is at work, enters and corrects attendance, plans and "
-"clears shifts and decides leave requests, for everyone placed in a production department."
+"clears shifts and decides leave requests, for everyone placed in a production department. Reads "
+"the name of everyone on site, the office’s people too, for an evacuation."
 msgstr ""
 "Leder folkene i produksjonen: ser hvem som er på jobb, fører og retter oppmøte, planlegger og "
-"fjerner skift og avgjør permisjonssøknader, for alle som er plassert i en produksjonsavdeling."
+"fjerner skift og avgjør permisjonssøknader, for alle som er plassert i en produksjonsavdeling. "
+"Leser navnet på alle på stedet, også kontorets folk, til en evakuering."
 
 msgid "Least"
 msgstr "Minst"
@@ -14437,6 +14525,12 @@ msgstr "Overvåking"
 msgid "Monitoring boards"
 msgstr "Overvåkingspaneler"
 
+msgid "Month"
+msgstr "Måned"
+
+msgid "Month by month"
+msgstr "Måned for måned"
+
 msgid "Monthly"
 msgstr "Månedlig"
 
@@ -14675,11 +14769,13 @@ msgid "Names on site"
 msgstr "Navn på stedet"
 
 msgid ""
-"Names on site shows the name of everyone clocked in on the farm, for an evacuation. Without it a "
-"person reads the names of the people they lead there, and the others as a number."
+"Names on site shows the name of everyone clocked in on the farm, for an evacuation; Everyone, "
+"under Employees, does too. Without either a person reads the names of the people they lead there,"
+" and the others as a number."
 msgstr ""
-"Navn på stedet viser navnet på alle som er stemplet inn på anlegget, til en evakuering. Uten den "
-"ser en person navnene på dem personen leder, og de andre som et tall."
+"Navn på stedet viser navnet på alle som er stemplet inn på anlegget, til en evakuering; det gjør "
+"også Alle, under Ansatte. Uten noen av dem ser en person navnene på dem personen leder, og de "
+"andre som et tall."
 
 msgid "Narrow"
 msgstr "Smal"
@@ -14815,6 +14911,10 @@ msgstr "Ny fiskegruppe"
 msgid "New channel"
 msgstr "Ny kanal"
 
+#, python-format
+msgid "New critical alarm: %(summary)s"
+msgstr "Ny kritisk alarm: %(summary)s"
+
 msgid "New for the person"
 msgstr "Ny for personen"
 
@@ -14902,6 +15002,9 @@ msgstr ""
 
 msgid "No alarm yet."
 msgstr "Ingen alarmer ennå."
+
+msgid "No annual duty outside this system this year."
+msgstr "Ingen årlig plikt utenfor dette systemet dette året."
 
 msgid ""
 "No answer came from the server, so it is not certain that this was saved. What you entered is "
@@ -15370,6 +15473,13 @@ msgstr ""
 "Ingen av eierne av denne kanalen kan bruke Meldinger lenger. Du har vært medlem lengst, så nå "
 "styrer du den."
 
+msgid ""
+"No parameter has a sampling interval (Reference data › Water freshness), so no unit is said to "
+"wait."
+msgstr ""
+"Ingen parameter har et prøveintervall (Referansedata › Vannets ferskhet), så ingen enhet står som"
+" ventende."
+
 msgid "No parent (top level)"
 msgstr "Ingen overordnet (øverste nivå)"
 
@@ -15428,6 +15538,9 @@ msgstr "Ingen regel er registrert: årets helsekontroller telles ikke mot noe f�
 
 msgid "No samples match these filters."
 msgstr "Ingen prøver samsvarer med disse filtrene."
+
+msgid "No sampling point"
+msgstr "Ingen prøvepunkt"
 
 msgid "No sampling points here."
 msgstr "Ingen prøvepunkter her."
@@ -15606,6 +15719,9 @@ msgstr "Ingen enhet på lokaliteten hadde fisk i måneden: rapporten har ingenti
 msgid "No unit of the site held salmonids in the week: the report has nothing to file."
 msgstr "Ingen enhet på lokaliteten hadde laksefisk i uken: rapporten har ingenting å sende inn."
 
+msgid "No unit waits for a sample today."
+msgstr "Ingen enhet venter på prøve i dag."
+
 msgid "No unit with fish matches these filters."
 msgstr "Ingen enhet med fisk passer disse filtrene."
 
@@ -15666,8 +15782,18 @@ msgstr "Ingen arbeidstidsgrupper."
 msgid "No year class"
 msgstr "Ingen årsklasse"
 
+msgid "No yearly report and no notice this year."
+msgstr "Ingen årsrapport og ingen melding dette året."
+
 msgid "Nobody"
 msgstr "Ingen"
+
+msgid ""
+"Nobody but the platform admins can read out the whole list of people on site in an evacuation. "
+"Give Names on site (under Attendance in a role) to whoever leads one."
+msgstr ""
+"Ingen andre enn plattformadministratorene kan lese opp hele listen over folk på stedet ved en "
+"evakuering. Gi Navn på stedet (under Oppmøte i en rolle) til den som leder en."
 
 msgid "Nobody else can use Messages yet: the platform admin gives it to a role (Roles, Messages: Read)."
 msgstr ""
@@ -15857,6 +15983,9 @@ msgstr "Ikke regnet med: ingen dato for rapportering fra"
 
 msgid "Not due"
 msgstr "Ikke aktuell"
+
+msgid "Not due yet"
+msgstr "Ikke aktuell ennå"
 
 #, python-format
 msgid "Not every unit: %(reason)s"
@@ -16157,6 +16286,9 @@ msgstr "Ingenting fylles inn for en manglende verdi."
 msgid "Nothing is in stock: receive a delivery first."
 msgstr "Ingen beholdning: registrer et varemottak først."
 
+msgid "Nothing is known to be missing: the site is not set up for its reports."
+msgstr "Det er ikke kjent at noe mangler: lokaliteten er ikke satt opp for rapportene sine."
+
 msgid "Nothing is owed there: it was filed, closed already or is not due."
 msgstr "Ingenting skal sendes der: det er sendt inn, allerede lukket eller ikke aktuelt."
 
@@ -16239,6 +16371,9 @@ msgstr "Ingenting å tegne: ikke noe behov framover."
 msgid "Nothing to plan yet"
 msgstr "Ingenting å planlegge ennå"
 
+msgid "Nothing to report"
+msgstr "Ingenting å rapportere"
+
 msgid "Nothing to show yet"
 msgstr "Ingenting å vise ennå"
 
@@ -16262,6 +16397,9 @@ msgstr ""
 
 msgid "Nothing yet"
 msgstr "Ingenting ennå"
+
+msgid "Nothing: every report owed for the year so far is filed or closed."
+msgstr "Ingenting: alle rapporter som er aktuelle hittil i året, er sendt inn eller lukket."
 
 msgid "Notifiable diagnosis"
 msgstr "Meldepliktig diagnose"
@@ -17645,6 +17783,9 @@ msgstr "Plan fra hvert målepunkt"
 msgid "Plan harvest"
 msgstr "Planlegg høsting"
 
+msgid "Plan it anyway"
+msgstr "Planlegg likevel"
+
 msgid "Plan this day"
 msgstr "Planlegg denne dagen"
 
@@ -17682,6 +17823,9 @@ msgstr ""
 #, python-format
 msgid "Planned for %(date)s."
 msgstr "Planlagt %(date)s."
+
+msgid "Planned for more than expected in the unit"
+msgstr "Planlagt for mer enn ventet i enheten"
 
 msgid "Planned harvests and transports this plan cannot count:"
 msgstr "Planlagt høsting og transport som denne planen ikke kan regne med:"
@@ -18416,6 +18560,9 @@ msgstr "Registrert: %(record)s"
 msgid "Records"
 msgstr "Registreringer"
 
+msgid "Records changed since"
+msgstr "Registreringer endret siden"
+
 msgid "Records of the farm"
 msgstr "Anleggets registre"
 
@@ -18983,6 +19130,9 @@ msgstr "Prøven oksygenets temperatur er fra"
 
 msgid "Sample: fish examined in each cage"
 msgstr "Utvalg: fisk som undersøkes i hver merd"
+
+msgid "Sampled every (days)"
+msgstr "Prøve tas hver (dager)"
 
 msgid "Samples"
 msgstr "Prøver"
@@ -19758,6 +19908,9 @@ msgstr "Sett mål under Produksjonsplaner"
 msgid "Set the status to Closed; the site stays open until that day."
 msgstr "Sett statusen til Stengt; lokaliteten er åpen fram til den dagen."
 
+msgid "Set up the site"
+msgstr "Sett opp lokaliteten"
+
 msgid "Settings"
 msgstr "Innstillinger"
 
@@ -20463,6 +20616,9 @@ msgstr "Laster fortsatt? Åpne hele siden"
 #, python-format
 msgid "Still open after its snooze (opened %(opened)s): %(summary)s"
 msgstr "Fortsatt åpen etter slumringen (åpnet %(opened)s): %(summary)s"
+
+msgid "Still to do"
+msgstr "Gjenstår"
 
 msgid "Stock"
 msgstr "Beholdning"
@@ -21212,8 +21368,8 @@ msgstr ""
 "selv til det er i orden."
 
 #, python-format
-msgid "The alarms as they were at %(at)s. This list does not follow new ones by itself."
-msgstr "Alarmene slik de var %(at)s. Listen følger ikke nye alarmer av seg selv."
+msgid "The alarms as they were at %(at)s. The list follows by itself, every %(seconds)s seconds."
+msgstr "Alarmene slik de var %(at)s. Listen følger med av seg selv, hvert %(seconds)s. sekund."
 
 #, python-format
 msgid "The alarms were last checked %(at)s."
@@ -23055,6 +23211,25 @@ msgid "The plan from a past start reads the records as they stood that day."
 msgstr "Planen fra en tidligere start leser registreringene slik de var den dagen."
 
 #, python-format
+msgid ""
+"The plan is for %(asked)s fish; %(unit)s is expected to have %(left)s fish of %(batch)s for it on"
+" %(date)s."
+msgstr ""
+"Planen er for %(asked)s fisk; %(unit)s ventes å ha %(left)s fisk av %(batch)s igjen til denne "
+"planen %(date)s."
+
+#, python-format
+msgid ""
+"The plan is for %(asked)s; %(unit)s is expected to have %(left)s of %(batch)s for it on %(date)s:"
+" %(fish)s fish at an estimated %(weight)s (%(measured)s)."
+msgstr ""
+"Planen er for %(asked)s; %(unit)s ventes å ha %(left)s av %(batch)s igjen til denne planen "
+"%(date)s: %(fish)s fisk på anslagsvis %(weight)s (%(measured)s)."
+
+msgid "The plan is for more than its unit is expected to hold on the day."
+msgstr "Planen er for mer enn enheten ventes å ha den dagen."
+
+#, python-format
 msgid "The plan of %(count)d day was cleared."
 msgid_plural "The plans of %(count)d days were cleared."
 msgstr[0] "Planen for %(count)d dag ble tømt."
@@ -23080,12 +23255,31 @@ msgstr ""
 "Den planlagte høstingen av %(unit)s %(date)s har ingen planlagte kilo (Drift › Høsting › "
 "Høsteplan)."
 
+msgid "The planned slaughter is reported for each slaughter facility, not for a site:"
+msgstr "Planlagt slakting rapporteres for hvert slakteri, ikke for en lokalitet:"
+
 msgid ""
 "The planned-slaughter notice is filed per facility; it also needs the company that files for the "
 "facility (its operator, Purchasing › Suppliers) to have a 9-digit organisation number."
 msgstr ""
 "Meldingen om planlagt slakting sendes per anlegg; den krever også at selskapet som melder for "
 "anlegget (operatøren, Innkjøp › Leverandører) har et 9-sifret organisasjonsnummer."
+
+#, python-format
+msgid ""
+"The plan’s kilos were not checked: the average of %(batch)s in %(unit)s was last measured too "
+"long ago (%(measured)s). Weigh a sample to know what the unit holds."
+msgstr ""
+"Planens kilo er ikke kontrollert: snittvekten av %(batch)s i %(unit)s ble sist målt for lenge "
+"siden (%(measured)s). Vei en prøve for å vite hva enheten har."
+
+#, python-format
+msgid ""
+"The plan’s kilos were not checked: the feeding protocols give no expected weight of %(batch)s in "
+"%(unit)s on %(date)s."
+msgstr ""
+"Planens kilo er ikke kontrollert: fôringsprotokollene gir ingen ventet vekt for %(batch)s i "
+"%(unit)s den %(date)s."
 
 msgid "The points can be given once the profile is created."
 msgstr "Punktene kan oppgis når profilen er opprettet."
@@ -23804,6 +23998,12 @@ msgstr ""
 msgid "The system is on another site than the production department."
 msgstr "Systemet er på en annen lokalitet enn produksjonsavdelingen."
 
+#, python-format
+msgid "The system of %(unit)s is not filled in: choose one, or leave this unit outside a system."
+msgstr ""
+"Systemet til %(unit)s er ikke fylt ut: velg et system, eller la denne enheten stå utenfor et "
+"system."
+
 msgid "The system that runs the parts"
 msgstr "Systemet som kjører delene"
 
@@ -23984,6 +24184,14 @@ msgid "The transport planned for %(date)s has no destination yet: its fish are s
 msgstr "Transporten planlagt %(date)s har ikke noe mål ennå: fisken regnes fortsatt med her."
 
 #, python-format
+msgid ""
+"The transport to %(unit)s planned for %(date)s gives no number of fish: those it brings are not "
+"counted."
+msgstr ""
+"Transporten til %(unit)s som er planlagt %(date)s, oppgir ikke antall fisk: fisken den bringer, "
+"er ikke regnet med."
+
+#, python-format
 msgid "The treatment of %(date)s has no amount used (Operations › Health): the report asks for it."
 msgstr "Behandlingen %(date)s har ingen brukt mengde (Drift › Helse): rapporten spør om det."
 
@@ -24112,6 +24320,10 @@ msgstr ""
 "Verdiene over, felt for felt med myndighetens navn, står på utskriftssiden: skriv dem derfra. Det"
 " som registreres er nøyaktig dette innholdet; endres postene før du registrerer, blir du bedt om "
 "å se på nytt."
+
+#, python-format
+msgid "The values as they were at %(at)s. The page follows by itself, every %(seconds)s seconds."
+msgstr "Verdiene slik de var %(at)s. Siden følger med av seg selv, hvert %(seconds)s. sekund."
 
 msgid "The values to type"
 msgstr "Verdiene som skal skrives"
@@ -24414,6 +24626,9 @@ msgstr ""
 
 msgid "The working day is longer than the longest allowed."
 msgstr "Arbeidsdagen er lengre enn den lengste tillatte."
+
+msgid "The year and its notices"
+msgstr "Året og meldingene"
 
 msgid "The year cannot be later than next year (in press)."
 msgstr "Året kan ikke være senere enn neste år (i trykken)."
@@ -25332,6 +25547,9 @@ msgstr ""
 msgid "To correct it, void it and record it again."
 msgstr "For å rette den, annuller den og registrer den på nytt."
 
+msgid "To file"
+msgstr "Skal sendes inn"
+
 msgid "To fix before it can start"
 msgstr "Må rettes før det kan starte"
 
@@ -25762,6 +25980,14 @@ msgstr ""
 msgid "Units stocked"
 msgstr "Enheter med fisk"
 
+#, python-format
+msgid ""
+"Units with fish and their loops, by the farm’s own intervals (Reference data › Water freshness): "
+"%(rules)s."
+msgstr ""
+"Enheter med fisk og sløyfene deres, etter anleggets egne intervaller (Referansedata › Vannets "
+"ferskhet): %(rules)s."
+
 msgid "Unknown"
 msgstr "Ukjent"
 
@@ -26065,11 +26291,17 @@ msgstr "Volum (m³)"
 msgid "Volunteer"
 msgstr "Frivillig"
 
+msgid "Waiting for a sample"
+msgstr "Venter på prøve"
+
 msgid "Waiting for their medicine from the store"
 msgstr "Venter på legemiddelet sitt fra lageret"
 
 msgid "Waiting for this week’s count"
 msgstr "Venter på ukens telling"
+
+msgid "Waits for"
+msgstr "Venter på"
 
 msgid "Wall"
 msgstr "Veggskjerm"
@@ -26139,6 +26371,17 @@ msgstr "Vannkjemi"
 
 msgid "Water chemistry report"
 msgstr "Vannkjemirapport"
+
+msgid ""
+"Water chemistry › Waiting for a sample lists the units with fish, and their loops, where it is "
+"measured and has no value of the last so many days (1: none today); a sensor’s fresh value "
+"counts. Empty: nobody is reminded of it. The program starts with the temperature and the oxygen "
+"every day: set your own, with your fish-health service."
+msgstr ""
+"Vannkjemi › Venter på prøve viser enhetene med fisk, og sløyfene deres, der den måles og ikke har"
+" noen verdi fra de siste så mange dagene (1: ingen i dag); en fersk sensorverdi teller. Tom: "
+"ingen blir minnet på den. Programmet starter med temperatur og oksygen hver dag: sett deres egne "
+"intervaller, sammen med fiskehelsetjenesten."
 
 msgid "Water depth (m)"
 msgstr "Vanndybde (m)"
@@ -26357,6 +26600,9 @@ msgstr "Hva som hører til"
 
 msgid "What caused it, or what is thought to have."
 msgstr "Hva som forårsaket det, eller hva som antas å ha gjort det."
+
+msgid "What changed in its records since it was filed"
+msgstr "Hva som er endret i registreringene siden den ble sendt inn"
 
 msgid ""
 "What everyone who works its tanks must do: protective equipment, disinfection, the order the "
@@ -26893,6 +27139,10 @@ msgstr "Første pinsedag"
 msgid "Who"
 msgstr "Hvem"
 
+#, python-format
+msgid "Who can read every name: %(names)s"
+msgstr "Disse kan lese alle navnene: %(names)s"
+
 msgid ""
 "Who does it: active users who can read Tasks. Each of them sees it, and any of them can start and"
 " complete it."
@@ -27177,6 +27427,9 @@ msgstr "Innenfor"
 
 msgid "Within 0.2 pH"
 msgstr "Innenfor 0,2 pH"
+
+msgid "Without JavaScript this list does not follow by itself."
+msgstr "Uten JavaScript følger ikke denne listen med av seg selv."
 
 msgid "Without a diagnosis there is nothing to confirm."
 msgstr "Uten diagnose er det ingenting å bekrefte."
@@ -27705,6 +27958,12 @@ msgid "and"
 msgstr "og"
 
 #, python-format
+msgid "and %(count)s earlier change"
+msgid_plural "and %(count)s earlier changes"
+msgstr[0] "og %(count)s tidligere endring"
+msgstr[1] "og %(count)s tidligere endringer"
+
+#, python-format
 msgid "and %(count)s more: all alarms"
 msgstr "og %(count)s til: alle alarmer"
 
@@ -27861,6 +28120,9 @@ msgstr "før tellingen"
 msgid "before the fish came"
 msgstr "før fisken kom"
 
+msgid "before the reports-from date"
+msgstr "før rapporter-fra-datoen"
+
 #, python-format
 msgid "below %(limit)s"
 msgstr "under %(limit)s"
@@ -27891,6 +28153,10 @@ msgstr "booket %(first)s til %(last)s"
 #, python-format
 msgid "border pH %(ph)s, margin %(margin)s"
 msgstr "grense pH %(ph)s, margin %(margin)s"
+
+#, python-format
+msgid "by %(day)s"
+msgstr "innen %(day)s"
 
 #, python-format
 msgid "by %(name)s"
@@ -28597,6 +28863,10 @@ msgstr "celler i fôringstabell"
 msgid "feeds"
 msgstr "fôr"
 
+#, python-format
+msgid "filed %(day)s"
+msgstr "sendt inn %(day)s"
+
 msgid "filed by the slaughterhouse or packing plant: a farm owes it only when it runs its own"
 msgstr "sendes av slakteriet eller pakkeriet: et anlegg skylder det bare når det driver eget"
 
@@ -28781,6 +29051,10 @@ msgid "in a flood message of %(alarms)s alarm"
 msgid_plural "in a flood message of %(alarms)s alarms"
 msgstr[0] "i en flommelding med %(alarms)s alarm"
 msgstr[1] "i en flommelding med %(alarms)s alarmer"
+
+#, python-format
+msgid "in place of %(before)s"
+msgstr "i stedet for %(before)s"
 
 msgid "in place of the area’s value"
 msgstr "i stedet for områdets verdi"
@@ -29088,6 +29362,9 @@ msgstr "ingen fisk er kommet til den tomme lokaliteten uten innsendt varsel side
 #, python-format
 msgid "no fish held at %(site)s since %(date)s"
 msgstr "ingen fisk på %(site)s siden %(date)s"
+
+msgid "no fish it is asked for"
+msgstr "ingen fisk den gjelder"
 
 msgid "no fish now"
 msgstr "ingen fisk nå"
@@ -30144,8 +30421,8 @@ msgctxt "quantity"
 msgid "units"
 msgstr "enheter"
 
-msgid "units of confidential work"
-msgstr "enheter i konfidensielt arbeid"
+msgid "units whose fish you may not see"
+msgstr "enheter med fisk du ikke har tilgang til"
 
 msgid "unknown"
 msgstr "ukjent"
@@ -30319,6 +30596,10 @@ msgstr "du la inn %(weight)s: %(grams)s g, %(percent)s %%"
 #, python-brace-format
 msgid "{count} more cards got worse."
 msgstr "{count} kort til ble verre."
+
+#, python-brace-format
+msgid "{count} more."
+msgstr "{count} til."
 
 #, python-brace-format
 msgid "{label} added at column {x}, row {y}."

@@ -20,7 +20,7 @@ from collections import Counter, defaultdict
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
@@ -323,14 +323,15 @@ def batches_ever_in(unit_ids):
 
 
 def there_since(unit_ids, day):
-    """{(unit id, batch id)} of the batches with fish in these units at any moment of a day from `day` on, as stored. Their
-    fish are there now, or they have a live line there dated `day` or later: fish leave by a line, so a batch that is not
-    there now was last there on the day of its last line. Nothing of the batches gone before is read, so a reader of the
-    days from `day` on costs the same however many years of emptied batches the units have behind them."""
-    unit_ids = list(unit_ids)
-    found = {(row['unit_id'], row['batch_id']) for row in fish_now('unit_id', 'batch_id', unit_id__in=unit_ids)}
+    """{(unit id, batch id)} of the batches with fish in these units (None: in any) at any moment of a day from `day` on, as
+    stored. Their fish are there now, or they have a live line there dated `day` or later: fish leave by a line, so a
+    batch that is not there now was last there on the day of its last line. Nothing of the batches gone before is read,
+    so a reader of the days from `day` on costs the same however many years of emptied batches the units have behind
+    them."""
+    where = {} if unit_ids is None else {'unit_id__in': list(unit_ids)}
+    found = {(row['unit_id'], row['batch_id']) for row in fish_now('unit_id', 'batch_id', **where)}
     with sealing.system('the batches that were in a unit, as stored'):
-        return found | set(live_lines().filter(unit_id__in=unit_ids, operation__date__gte=day).order_by()
+        return found | set(live_lines().filter(operation__date__gte=day, **where).order_by()
                            .values_list('unit_id', 'batch_id').distinct())
 
 
@@ -342,79 +343,147 @@ def batches_since(unit_ids, day):
     return found - sealing.hidden_among(Batch, found)
 
 
-def spans():
-    """{(unit id, batch id): (the day of its first live line, the day of its last; None while fish of the batch are
-    in the unit)}: when each batch was in each unit, roughly (a gap between two stays is not seen), for the whole live
-    ledger in ONE grouped query. What `in_units`, `between` and `reach` are asked of, so that a reader of the medicine
-    withdrawal finds the fish a hold can have reached without a query per unit or per batch, and without loading the
-    ledger of a batch no hold can have reached."""
-    # Who was where, for every unit, as the system: a reader of the withdrawal that missed a stay in a sealed tank
-    # would miss fish a hold reached (core.sealing). It is the reader's, never printed.
-    with sealing.system('the stock fold'):
-        rows = list(live_lines().order_by().values('unit_id', 'batch_id')
-                    .annotate(first=Min('operation__date'), last=Max('operation__date'), fish=Sum('count_delta')))
-    return {(row['unit_id'], row['batch_id']): (row['first'], None if row['fish'] > 0 else row['last'])
-            for row in rows}
+class Spans:
+    """When each batch was in each unit, roughly: (the day of its first live line there, the day of its last; None while fish
+    of it are there), a gap between two stays not seen. What a reader of the medicine withdrawal finds the fish by that a
+    hold can have reached, or can have come from, before it reads any ledger. As the system: a stay missed in a sealed
+    tank would be fish missed that a hold reached (core.sealing); it is the reader's, never printed.
 
+    **It reads what it is asked, never the farm's history**: a batch whole, by its own lines (`batches`), and a unit from a
+    day on (`units`: every batch with fish there on a day from it on, `there_since`). What was read stays read, so a reader
+    and those it asks share one. The walks (`reach`, `upstream`) go on from the units of a level to the next, a few queries
+    a level however many units and batches it has; after STEPS levels they read every unit from the day they have come to
+    at once, so a hold that went through a chain of units costs no more queries the longer the chain. A write
+    makes a new one after it has written."""
+    STEPS = 2
 
-def in_units(found, unit_ids, day=None):
-    """The batches of `found` (`spans()`) that were in one of `unit_ids`: ever, or with `day` on a day their span
-    there covers (never fewer than Presence.batches_during says)."""
-    return between(found, unit_ids, day, day) if day is not None else {
-        batch_id for unit_id, batch_id in found if unit_id in set(unit_ids)}
+    def __init__(self):
+        self.of_batch = {}                       # batch id -> {unit id: span}: whole, {} for a batch without a live line
+        self.of_unit = defaultdict(dict)         # unit id -> {batch id: span}: of the batches read
+        self.cleaner = set()                     # the batches of a cleaner-fish species among them
+        self._since = {}                         # unit id -> the day from which every batch in it is read ...
+        self._everywhere = date.max              # ... and the day from which every batch in any unit is
 
-
-def between(found, unit_ids, first, last):
-    """The batches of `found` (`spans()`) whose span in one of `unit_ids` shares a day with `first`..`last`."""
-    unit_ids = set(unit_ids)
-    return {batch_id for (unit_id, batch_id), (began, ended) in found.items()
-            if unit_id in unit_ids and began <= last and (ended is None or first <= ended)}
-
-
-def reach(found, seeds, until=None):
-    """The batches fish held from `seeds` ([(unit id, batch id, day)]) can have reached before `until` (None: with no
-    end), by the spans alone (`found`: `spans()`): a lot (a batch in a unit) is reached from the day held fish can
-    have been in it; from then on every batch whose span in that unit is still running is reached there (they share the
-    unit), and every other unit the lot's batch is still in, or comes into (its fish may have been moved there). Never
-    fewer than the medicine withdrawal's walk reaches (farm.health.withdrawal.Reader._walk, which reads the moves and
-    the days exactly); more, since a span does not say which fish moved. What a reader loads beyond the exposed
-    batches, and what a write locks: bounded by the time a hold is in force, not by the farm's history."""
-    of_batch, of_unit = defaultdict(list), defaultdict(list)
-    for unit_id, batch_id in found:
-        of_batch[batch_id].append(unit_id)
-        of_unit[unit_id].append(batch_id)
-    since, waiting = {}, []
-
-    def take(unit_id, batch_id, day):
-        span = found.get((unit_id, batch_id))
-        if span is None:
+    def batches(self, batch_ids):
+        """Reads these batches: every unit each was ever in."""
+        missing = set(batch_ids) - self.of_batch.keys()
+        if not missing:
             return
-        day = max(day, span[0])
-        if (span[1] is not None and span[1] < day) or (until is not None and day >= until):
+        self.of_batch.update({batch_id: {} for batch_id in missing})
+        with sealing.system('the stock fold'):
+            rows = list(live_lines().filter(batch_id__in=missing).order_by()
+                        .values('unit_id', 'batch_id', 'batch__species__cleaner_fish_type')
+                        .annotate(first=Min('operation__date'), last=Max('operation__date'), fish=Sum('count_delta')))
+        for row in rows:
+            unit_id, batch_id = row['unit_id'], row['batch_id']
+            span = row['first'], None if row['fish'] > 0 else row['last']
+            self.of_batch[batch_id][unit_id] = self.of_unit[unit_id][batch_id] = span
+            if row['batch__species__cleaner_fish_type']:
+                self.cleaner.add(batch_id)
+
+    def units(self, days, step=0):
+        """Reads every batch with fish in a unit of `days` ({unit id: day}) on a day from its day on; `step`: the levels a
+        walk has come through already (STEPS)."""
+        asked = {unit_id: day for unit_id, day in days.items() if day < min(self._everywhere, self._since.get(unit_id, date.max))}
+        if not asked:
             return
-        if (unit_id, batch_id) not in since or day < since[(unit_id, batch_id)]:
-            since[(unit_id, batch_id)] = day
-            waiting.append((unit_id, batch_id))
+        day = min(asked.values())
+        if step < self.STEPS:
+            self.batches({batch_id for _unit_id, batch_id in there_since(asked, day)})
+            self._since.update(dict.fromkeys(asked, day))
+        else:
+            self.batches({batch_id for _unit_id, batch_id in there_since(None, day)})
+            self._everywhere = day
 
-    for seed in seeds:
-        take(*seed)
-    while waiting:
-        unit_id, batch_id = waiting.pop()
-        day = since[(unit_id, batch_id)]
-        for other in of_unit[unit_id]:
-            take(unit_id, other, day)
-        for where in of_batch[batch_id]:
-            take(where, batch_id, day)
-    return {batch_id for _unit_id, batch_id in since}
+    def between(self, unit_ids, first, last):
+        """The batches whose span in one of `unit_ids` shares a day with `first`..`last` (never fewer than
+        Presence.batches_during says of its days)."""
+        unit_ids = set(unit_ids)
+        self.units(dict.fromkeys(unit_ids, first))
+        return self.met(unit_ids, first, last)
 
+    def met(self, unit_ids, first, last):
+        """`between`, among the batches read already."""
+        return {batch_id for unit_id in unit_ids for batch_id, (began, ended) in self.of_unit.get(unit_id, {}).items()
+                if began <= last and (ended is None or first <= ended)}
 
-def downstream(found, unit_ids, first=None):
-    """The batches a write about `unit_ids` dated `first` (None: of any day) can join to or part from the fish there:
-    those in the units from that day on and every batch they can have reached since (`reach`). A move of held fish
-    into a unit holds the fish of that unit wherever they went afterwards, so a write locks these."""
-    unit_ids = set(unit_ids)
-    day = first or min((began for began, _ended in found.values()), default=None)
-    return reach(found, [(unit_id, batch_id, day) for unit_id, batch_id in found if unit_id in unit_ids]) if day else set()
+    def came(self, batch_id):
+        """The day of a batch's first live line (None: it has none)."""
+        self.batches([batch_id])
+        return min((began for began, _ended in self.of_batch[batch_id].values()), default=None)
+
+    def reach(self, seeds, until=None):
+        """The batches fish held from `seeds` ([(unit id, batch id, day)]) can have reached before `until` (None: with no
+        end), by the spans alone: a lot (a batch in a unit) is reached from the day held fish can
+        have been in it; from then until its fish left, every batch in that unit is reached there (they share the
+        unit; never from a lot of cleaner fish, whose hold no other fish take: the owner's decision 6), and every other
+        unit the lot's batch is still in, or comes into (its fish may have been moved there). Never
+        fewer than the medicine withdrawal's walk reaches (farm.health.withdrawal.Reader._walk, which reads the moves and
+        the days exactly); more, since a span does not say which fish moved. What a reader loads beyond the exposed
+        batches, and what a write locks: bounded by the time a hold is in force, not by the farm's history."""
+        since, level, step = {}, list(seeds), 0
+        while level:
+            self.batches({batch_id for _unit_id, batch_id, _day in level})
+            taken = {}
+            for unit_id, batch_id, day in level:
+                span = self.of_batch[batch_id].get(unit_id)
+                if span is None:
+                    continue
+                day = max(day, span[0])
+                if (span[1] is not None and span[1] < day) or (until is not None and day >= until):
+                    continue
+                if (unit_id, batch_id) not in since or day < since[(unit_id, batch_id)]:
+                    since[(unit_id, batch_id)] = taken[(unit_id, batch_id)] = day
+            passing, days = [(lot, day) for lot, day in taken.items() if lot[1] not in self.cleaner], {}
+            for (unit_id, _batch_id), day in passing:
+                days[unit_id] = min(day, days.get(unit_id, day))
+            self.units(days, step)
+            step += 1
+            level = [(where, batch_id, day) for (unit_id, batch_id), day in taken.items()
+                     for where in self.of_batch[batch_id] if where != unit_id]
+            for (unit_id, batch_id), day in passing:
+                ended = self.of_batch[batch_id][unit_id][1]
+                level += [(unit_id, other, day) for other, (began, _left) in self.of_unit[unit_id].items()
+                          if other != batch_id and (ended is None or began <= ended)]
+        return {batch_id for _unit_id, batch_id in since}
+
+    def downstream(self, unit_ids, first=None):
+        """The batches a write about `unit_ids` dated `first` (None: of any day) can join to or part from the fish there:
+        those in the units from that day on and every batch they can have reached since (`reach`). A move of held fish
+        into a unit holds the fish of that unit wherever they went afterwards, so a write locks these."""
+        day = first or date.min
+        self.units(dict.fromkeys(unit_ids, day))
+        return self.reach([(unit_id, batch_id, day) for unit_id in unit_ids for batch_id in self.of_unit.get(unit_id, ())])
+
+    def upstream(self, batch_ids, last):
+        """{batch id: the last day a hold on its fish can have been passed on towards fish of `batch_ids`} (those themselves:
+        `last`): `reach` read backwards. A hold comes to a batch from a batch it shared a unit with, on a day they were both
+        there; that one's own holds matter up to that day, so it is followed back in turn, through the units it was in by
+        then. By the spans, which are never shorter than the stays: it may name a batch no hold came from, never leave out one that
+        a hold came from. A batch of cleaner fish passes nothing on (`reach`), so it is never followed back to."""
+        until, step = dict.fromkeys(batch_ids, last), 0
+        level = set(until)
+        while level:
+            self.batches(level)
+            days = {}
+            for batch_id in level:
+                for unit_id, (began, _ended) in self.of_batch[batch_id].items():
+                    if began <= until[batch_id]:
+                        days[unit_id] = min(began, days.get(unit_id, began))
+            self.units(days, step)
+            step += 1
+            found = set()
+            for batch_id in level:
+                for unit_id, (began, ended) in self.of_batch[batch_id].items():
+                    end = until[batch_id] if ended is None else min(ended, until[batch_id])
+                    for other, (first, left) in self.of_unit[unit_id].items():
+                        shared = end if left is None else min(end, left)
+                        if (other != batch_id and other not in self.cleaner and shared >= max(began, first)
+                                and (other not in until or until[other] < shared)):
+                            until[other] = shared
+                            found.add(other)
+            level = found
+        return until
 
 
 class Presence:

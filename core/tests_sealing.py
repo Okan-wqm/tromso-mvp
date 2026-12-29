@@ -342,7 +342,7 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:production_changes': 'when a site held production fish: a day worked out from some of its lines is a '
                                              'wrong day; said only to who may read the fish of all its units '
                                              '(at_sea.closed)',
-    'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
+    'farm/stock/read.py:Spans.batches': 'the stock fold’s spans, over every line of a batch',
     'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
                                                 'stored '
                                                 '(read as the person, a trial\'s fish were neither locked nor asked)',

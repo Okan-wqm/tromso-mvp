@@ -145,10 +145,11 @@ MOVED_QUERIES = 2           # whether a unit moved to another system since (FAC-
 DEGREE_DAY_SENSOR_QUERIES = 1  # measured 2026-11-27: the withdrawal's degree-days read the newest closing of each clock, the
                                # closed probe days and the rules (three), and the one resolver no longer reads the
                                # systems for a unit's tiers (two fewer), whatever the number of units
-NARROW_READS = 2            # 28.12.2026: the wall no longer reads every batch ever in its units. Where the fish were since a day
+NARROW_READS = 4            # 28.12.2026: the wall no longer reads every batch ever in its units. Where the fish were since a day
                             # is asked first (farm.stock.read.there_since, twice), the feed of the stays is summed by day and
-                            # the newest feed of a unit is found by its day: two reads more, whatever the number of units,
-                            # and none of them grows with the years (farm/tests/test_reads_of_the_days_asked.py)
+                            # the newest feed of a unit is found by its day: two reads more; and the withdrawal is read back
+                            # from the fish there (farm.stock.read.Spans): two more. Whatever the number of units, and
+                            # none of them grows with the years (farm/tests/test_reads_of_the_days_asked.py)
 DEGREE_DAY_SENSOR_SAVEPOINTS = 0  # no source is asked: the readings are read when a day is closed, never by a page
 TASK_JOB_QUERIES = 2        # the task job behind (tasks.read.unplanned: the sites' clocks and the recurring tasks), read
                             # once for the wall when a card shows tasks, as the Tasks pages say it (landing review, m-3)

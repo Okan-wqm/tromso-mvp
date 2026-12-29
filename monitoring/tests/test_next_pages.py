@@ -53,7 +53,9 @@ PAGE, CARDS, PANE = reverse('monitoring:monitor'), reverse('monitoring:cards'), 
 # (farm.loops.changed_since, which says why the answer is not kept for the page).
 # 211 and 104 since the feeding is read back from the days it is asked for (28.12.2026): what fish are there now is asked
 # before their lines are read, and what a page has read of the stock is kept for the page (farm.stock.read.read_once).
-BUDGET_DRAWER_STOCKED, BUDGET_DRAWER_EMPTY = 211, 104     # (measured 186 and 76 at cdda8fb1; TW-07 96 at 35078958)
+# 219 and 106 since the medicine withdrawal is read back from the fish asked (farm.stock.read.Spans): a few small reads where one
+# read summed every line of the farm.
+BUDGET_DRAWER_STOCKED, BUDGET_DRAWER_EMPTY = 219, 106     # (measured 186 and 76 at cdda8fb1; TW-07 96 at 35078958)
 SCREENS = {'small': {'mode': 'small', 'occupancy': 'all'}, 'simple': {'occupancy': 'all'},
            'detailed': {'mode': 'detailed', 'occupancy': 'all'}, 'big': {'mode': 'big', 'occupancy': 'all'},
            'wall': {'mode': 'small', 'occupancy': 'all', 'wall': '1'},
@@ -1402,8 +1404,9 @@ class NextPagesTests(FrozenClock, TestCase):
         # (46 statements measured at TW-16: the roll-up's sources alone, stock, feeding, water, events, the withdrawals
         # and the clocks; the read with the unit's own Big template was 53, with its chart and its tasks; 49 since the
         # withdrawal's days are read from the system the unit was in then: farm.loops.changed_since, FAC-1; 51 since
-        # the feeding is read back from the days it is asked for, which asks what fish are there first)
-        self.assertLessEqual(len(cheap), 51, '\n'.join(query['sql'][:120] for query in cheap.captured_queries))
+        # the feeding is read back from the days it is asked for, which asks what fish are there first; 53 since the
+        # withdrawal is read back from the fish asked: farm.stock.read.Spans)
+        self.assertLessEqual(len(cheap), 53, '\n'.join(query['sql'][:120] for query in cheap.captured_queries))
         for failure in (read.Unavailable('water'), RuntimeError('broken')):
             with self.subTest(failure=type(failure).__name__), mock.patch.object(read, 'cards', side_effect=failure):
                 if isinstance(failure, RuntimeError):

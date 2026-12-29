@@ -365,28 +365,49 @@ LIFE = object()        # Reader(first=LIFE): from the first day that can matter 
 class Reader:
     """The withdrawals of a set of batches, read on `today`.
 
-    **The batches read are more than the batches asked** (`asked`): a batch can be held by a course given in a unit it
-    was never in, through a unit it shared with held fish (rule 1 C). **What is read is bounded by what can hold fish
-    in the window asked** (`first`..`last`, default today), never by the farm's history (review of S-03, F-3):
-    - the causes: the live courses with a medicine begun by `last`, a course left out when its medicine's withdrawal
+    **It reads back from the fish asked** (`asked`), and may read too much, never too little. The argument, in full:
+    1. A hold comes to fish in two ways only (`_walk`): a course or a medicated feeding reached them where they were, or they
+       were in a unit on a day with fish already held (rule 1 C; never from cleaner fish). Fish that move carry it
+       with them and stay the same batch.
+    2. So a batch that holds something against the fish asked shared a unit with them, on some day; and what held THAT
+       batch came to it by then. Followed back so, unit by unit and never forward in time, every batch a hold can
+       have come from is found, each with the last day it could still pass one on (farm.stock.read.Spans.upstream).
+    3. The days a batch was in a unit are taken from its first line there to its last (Spans): never shorter than its
+       stay, so a batch may be followed that was away that day, and none is missed. A voided operation counts nowhere,
+       as in the walk.
+    4. A course matters only if it was given in a unit one of those batches was in, on a day it was there, and began before
+       the day that batch could last pass a hold on. Every such course is read, whatever its age.
+    What the pages, the harvest check and the guards are told of the fish asked is therefore every hold there is on them.
+    What the reader says of OTHER fish (a batch it followed back to, one that a hold went on to) may lack holds that
+    never concerned the fish asked: a caller asks for the fish it speaks of. Held to a reader of the whole farm in
+    farm/tests/test_withdrawal_read_back.py (fish mixed, a unit shared for a day, a course before a split, a void in
+    the middle, a floor, a hidden trial).
+
+    **What is read is bounded by what can hold those fish in the window asked** (`first`..`last`, default today), never
+    by the farm's history (review of S-03, F-3):
+    - the causes: the courses of 4 begun by `last`, a course left out when its medicine's withdrawal
       is in days for every species and has ended before `first` whatever the species (no fish needs reading for
-      that); the medicated feedings no in-feed course covers;
-    - the batches those courses can have exposed (by the spans: farm.stock.read.between), with the batches asked:
+      that); the medicated feedings no in-feed course covers, by the same rule;
+    - the batches of 2 those courses can have exposed (by the spans), with the batches asked:
       their lines are read, and their withdrawals worked out; a withdrawal that ended before `first` is dropped;
-    - the batches the withdrawals left can have reached while in force (farm.stock.read.reach): read too, in one
+    - the batches the withdrawals left can have reached while in force (Spans.reach): read too, in one
       more query.
-    So a batch that only shared a unit with fish that were never held, or long after a hold ended, is not read. One
-    grouped query (`spans`: its answer, when the caller has it) says who was where; the number of queries does not
+    So a batch that only shared a unit with fish that were never held, or long after a hold ended, is not read. The
+    `spans` (the caller's, when it has them) say who was where; the number of queries does not
     grow with the units or the batches. A course with no rule to end by (no withdrawal row, an uncovered medicated
     feeding) is in force for the days of rule 8, and its fish are read for as long; degree-days that cannot be counted
     hold, and are read, until they can (a course with a degree-day row is never left out by its age).
+    `onwards`: the fish asked are also every batch theirs can have reached from `first` on, read back from in turn: what a
+    write to the fish asked can change the holds of (a guard: `snapshot`). `asked` then names them all.
+    `alone`: only what the withdrawals of the batches asked hold, not what holds them (`held_with`); with
+    `only`, a list of treatments: those courses' withdrawals alone (the Treatments list).
     `first=LIFE`: from the first day that can matter to the batches asked (their earliest harvest, the earliest
     course that can have exposed them, the first day of the correction window): a write guard, which compares the
     harvests of their whole life and everything a record dated in the window can reach.
     `back` (with LIFE): a day the write reaches back to that the batches' own records do not tell (a write of
     reference data is not a dated record: a feed made Medicated holds fish from its first feeding, a longer ceiling
     from the oldest course without a rule), so the read starts there at the latest.
-    `also`: treatments the caller will ask `of_treatment` of whatever their end (the Treatments list).
+    `also`: treatments the caller will ask `of_treatment` of whatever their end.
     `ceiling`: the days an end without a rule holds, in the place of the setting (what the longest setting could
     hold: `guarded_ceiling`).
 
@@ -402,35 +423,43 @@ class Reader:
     begun today on the later clock (`holds`), which it did not."""
 
     def __init__(self, batch_ids, today, spans=None, first=None, last=None, also=(), back=None, ceiling=None,
-                 minimum=None):
+                 minimum=None, onwards=False, alone=False, only=None):
         self.asked, self.today = set(batch_ids), today
-        self.spans = stock_read.spans() if spans is None else spans
-        self._withdrawals = self._lots = self._floors = self._catching = self._came = None
+        self.spans = stock_read.Spans() if spans is None else spans
+        self._withdrawals = self._lots = self._floors = self._catching = None
         self._unknown = None if ceiling is None else (ceiling, minimum or 0)
         self._species, self._least = None, {}
         # A day beyond: a course begun today on a later clock has begun (`there`).
         self.last = max(today, last or today) + DAY
-        every = list(Treatment.objects.filter(HOLDS, start_date__lte=self.last)
-                     .select_related('medicine', 'before_batch').prefetch_related('units').order_by('start_date', 'pk'))
+        also = [*also, *(only or ())]
+        self.spans.batches(self.asked)
+        # {batch id: the last day a hold on it can have come to the fish asked}: the batches whose withdrawals are worked out
+        self.matters = (dict.fromkeys(self.asked, self.last) if alone or only is not None
+                        else self.spans.upstream(self.asked, self.last))
+        every = self._courses(only)
+        self.first = self._life(every, back) if first is LIFE else (today if first is None else first)
+        if onwards:
+            reached = self.spans.reach([(unit_id, batch_id, self.first) for batch_id in self.asked
+                                        for unit_id in self.spans.of_batch[batch_id]])
+            if reached - self.asked:
+                self.asked |= reached
+                self.matters = self.spans.upstream(self.asked, self.last)
+                every = self._courses(only)
         self.rows = {}                                 # medicine id -> its withdrawal rows
         self.load_rows({each.medicine_id for each in [*every, *also] if each.medicine_id})
-        self.first = self._life(every, back) if first is LIFE else (today if first is None else first)
         self.in_feed = [each for each in every if each.method == TreatmentMethod.IN_FEED and not each.before_batch_id]
         self.listed = {each.pk for each in also}
         self.treatments = [each for each in every if each.pk in self.listed or not self._over(each)]
         self._counted = [each.pk for each in (*self.treatments, *also)]      # the courses a catch-up can be under way for
-        records = list(FeedingRecord.objects.filter(feed__feed_type=FeedType.MEDICATED, date__lte=self.last)
-                       .select_related('feed', 'unit'))
-        self.feedings = [record for record in records
-                         if not any(covers(treatment, record) for treatment in self.in_feed)]
+        self.feedings = [] if only is not None else self._medicated()
         if self.feedings and not self.minimum:         # an unknown end that has given up before the window (rule 8); by
             self.feedings = [record for record in self.feedings    # the calendar only when no degree-days are asked of it
                              if record.date + (self.ceiling + 1) * DAY > self.first]
         exposed = set()
         for treatment in [*self.treatments, *also]:
-            exposed |= met(self.spans, treatment)
+            exposed |= self._met(treatment)
         for record in self.feedings:
-            exposed |= stock_read.between(self.spans, [record.unit_id], record.date, record.date)
+            exposed |= self._there(record.unit_id, record.date)
         self.batch_ids = exposed | self.asked
         self.presence = Presence.of_batches(self.batch_ids, moves=True)
         water = today - LOOKBACK_DAYS * DAY
@@ -442,6 +471,55 @@ class Reader:
             water = min(water, min(record.date for record in self.feedings) + DAY)
         self.water = BatchWater(self.batch_ids, today, water, presence=self.presence)
         self.units, self.batches = self.water.units, self.water.batches
+
+    def _where(self):
+        """({unit id}, the first day) the batches that matter were in units, by the day each could last pass a hold on."""
+        self.spans.batches(self.matters)
+        spans = [(unit_id, began) for batch_id, until in self.matters.items()
+                 for unit_id, (began, _ended) in self.spans.of_batch[batch_id].items() if began <= until]
+        return {unit_id for unit_id, _began in spans}, min((began for _unit_id, began in spans), default=None)
+
+    def _courses(self, only=None):
+        """The live courses that can hold fish, begun by `last`, that can have exposed a batch that matters, in the order of
+        their first days; with `only`, those of them."""
+        found = Treatment.objects.filter(HOLDS, start_date__lte=self.last)
+        if only is None:
+            unit_ids, first = self._where()
+            given = Q(before_batch__in=list(self.matters))
+            if unit_ids:
+                given |= Q(pk__in=Treatment.units.through.objects.filter(tank__in=unit_ids).values('treatment'),
+                           end_date__gte=first)
+            found = found.filter(given)
+        else:
+            found = found.filter(pk__in=[each.pk for each in only])
+        found = found.select_related('medicine', 'before_batch').prefetch_related('units').order_by('start_date', 'pk')
+        return [each for each in found if only is not None or self._met(each)]
+
+    def _medicated(self):
+        """The live medicated feedings given where a batch that matters was, by the day it could last pass a hold on, that no
+        in-feed course covers."""
+        unit_ids, first = self._where()
+        if not unit_ids:
+            return []
+        records = FeedingRecord.objects.filter(feed__feed_type=FeedType.MEDICATED, unit__in=unit_ids,
+                                               date__range=(first, self.last)).select_related('feed', 'unit')
+        return [record for record in records if self._there(record.unit_id, record.date)
+                and not any(covers(treatment, record) for treatment in self.in_feed)]
+
+    def _there(self, unit_id, day):
+        """The batches that matter with fish in the unit on `day`, a day a hold on them can still have been passed on."""
+        return {batch_id for batch_id in self.spans.met([unit_id], day, day) if day <= self.matters.get(batch_id, date.min)}
+
+    def _met(self, treatment):
+        """The batches that matter a course can have reached, by the spans: those with fish in one of its units on its days,
+        while a hold on them can still have been passed on; of medicine given before the fish came the batch that came with
+        it."""
+        if treatment.before_batch_id is not None:
+            came = self.spans.came(treatment.before_batch_id)
+            return {treatment.before_batch_id} & self.matters.keys() if came is not None else set()
+        return {batch_id for unit in treatment.units.all()
+                for batch_id in self.spans.met([unit.pk], treatment.start_date, treatment.end_date)
+                if max(treatment.start_date, self.spans.of_batch[batch_id][unit.pk][0]) <= self.matters.get(batch_id, date.min)}
 
     @property
     def ceiling(self):
@@ -464,15 +542,14 @@ class Reader:
 
     def _lacks_a_row(self, treatment):
         """Whether a batch a course can have reached is of a species its medicine has no withdrawal row for (the species of
-        every batch in one query, read when the first such medicine asks)."""
+        every batch that matters in one query, read when the first such medicine asks)."""
         rows = self.rows.get(treatment.medicine_id, ())
         if any(row.species_id is None for row in rows):
             return False
         if self._species is None:
-            self._species = dict(Batch.all_objects.filter(pk__in={batch_id for _unit_id, batch_id in self.spans})
-                                 .values_list('pk', 'species_id'))
+            self._species = dict(Batch.all_objects.filter(pk__in=list(self.matters)).values_list('pk', 'species_id'))
         have = {row.species_id for row in rows}
-        return any(self._species.get(batch_id) not in have for batch_id in met(self.spans, treatment))
+        return any(self._species.get(batch_id) not in have for batch_id in self._met(treatment))
 
     def _over(self, treatment):
         """Whether a course's withdrawal has ended before the window whatever fish it reached: its medicine has no row
@@ -536,7 +613,7 @@ class Reader:
         if harvested is not None:
             days.append(harvested)
         for treatment in treatments:
-            if self.asked & met(self.spans, treatment):
+            if self.asked & self._met(treatment):
                 days.append(treatment.start_date)
                 break                                  # they are in the order of their first days
         return min(days)
@@ -598,11 +675,7 @@ class Reader:
 
     def came(self, batch_id):
         """The day a batch came to the farm: its first live line (None: it has none)."""
-        if self._came is None:
-            self._came = {}
-            for (_unit_id, batch), (began, _ended) in self.spans.items():
-                self._came[batch] = min(began, self._came.get(batch, began))
-        return self._came.get(batch_id)
+        return self.spans.came(batch_id)
 
     def _counts_from(self, treatment):
         """The first day degree-days are added up from: the day after the course's last day, and of one given before the
@@ -722,13 +795,18 @@ class Reader:
         return self._withdrawals
 
     def _read_reached(self):
-        """Reads the batches the withdrawals in force can have reached (farm.stock.read.reach, by the spans) that are
+        """Reads the batches the withdrawals in force can have reached (Spans.reach) that are
         not read yet: their lines and moves in one query, the batches and their units in two. The walk then finds
         every batch a held lot met among the batches read."""
-        wanted = set()
+        wanted, starts = set(), []
         for held, seeds in zip(self._withdrawals, self._seeds):
-            wanted |= stock_read.reach(self.spans, [(unit_id, held.batch_id, min(days))
-                                                    for unit_id, days in seeds.items()], held.ends)
+            starts.append(([(unit_id, held.batch_id, min(days)) for unit_id, days in seeds.items()], held.ends))
+        # the spans of all of them first, together, up to the latest end: then none of the walks asks the database
+        ends = [end for _seeds, end in starts]
+        self.spans.reach([seed for seeds, _end in starts for seed in seeds],
+                         None if None in ends else max(ends, default=None))
+        for seeds, end in starts:
+            wanted |= self.spans.reach(seeds, end)
         missing = wanted - self.batch_ids
         if not missing:
             return
@@ -831,13 +909,18 @@ class Reader:
         return (hold.left is None or hold.left >= self.today) and self.holds(hold.withdrawal)
 
 
-def met(spans, treatment):
-    """The batches a course can have reached, by the spans (farm.stock.read.spans): those with fish in one of its units on
-    its days, and of medicine given before the fish came the batch that came with it."""
-    if treatment.before_batch_id is not None:
-        return {treatment.before_batch_id} & {batch_id for _unit_id, batch_id in spans}
-    return stock_read.between(spans, [unit.pk for unit in treatment.units.all()], treatment.start_date,
-                              treatment.end_date)
+def met_by(spans, treatments):
+    """{treatment id: the batches the course can have reached}, by the spans (farm.stock.read.Spans): those with fish in
+    one of its units on its days, and of medicine given before the fish came the batch that came with it."""
+    treatments, days = list(treatments), {}
+    for treatment in treatments:
+        for unit in treatment.units.all() if treatment.before_batch_id is None else ():
+            days[unit.pk] = min(treatment.start_date, days.get(unit.pk, treatment.start_date))
+    spans.units(days)                                   # the units of all of them at once
+    spans.batches({treatment.before_batch_id for treatment in treatments if treatment.before_batch_id is not None})
+    return {treatment.pk: spans.met([unit.pk for unit in treatment.units.all()], treatment.start_date, treatment.end_date)
+            if treatment.before_batch_id is None else
+            {treatment.before_batch_id} if spans.of_batch[treatment.before_batch_id] else set() for treatment in treatments}
 
 
 def covers(treatment, record):
@@ -983,11 +1066,10 @@ def of_units(units, day=None):
     """{unit id: [Hold]} of the lots in each unit on `day` (default each unit's today) that a withdrawal holds then:
     the unit's own withdrawal line (`Reader.of_unit`), and what the harvest check reads. One reader per site's day
     (`site_days`), asked that day itself; the same number of queries for one unit as for fifty."""
-    found, spans = {}, None
+    found, spans = {}, stock_read.Spans()
     for today, members in site_days(units).items():
-        spans = stock_read.spans() if spans is None else spans
         on = day or today
-        batch_ids = stock_read.in_units(spans, [unit.pk for unit in members], on)
+        batch_ids = spans.between([unit.pk for unit in members], on, on)
         if not batch_ids:
             continue
         reader = Reader(batch_ids, today, spans, first=min(on, today), last=on)
@@ -1023,18 +1105,15 @@ def of_treatments(treatments):
     given in. One reader per site's day."""
     found = {treatment.pk: [] for treatment in treatments}
     given = {treatment.pk: {unit.pk for unit in treatment.units.all()} for treatment in treatments}
-    every = {unit_id for unit_ids in given.values() for unit_id in unit_ids}
-    spans = stock_read.spans() if every else {}
-    batch_ids = set()
-    for treatment in treatments:
-        batch_ids |= met(spans, treatment)
+    spans = stock_read.Spans()
+    met = met_by(spans, treatments)
+    batch_ids = {batch_id for ids in met.values() for batch_id in ids}
     if not batch_ids:
         return found
-    # The days of every site with fish: the fish a course holds can be on any of them.
-    units = Tank.all_objects.select_related('production_department__site').in_bulk({unit_id for unit_id, _b in spans}
-                                                                                   | every)
+    # The days of every site: the fish a course holds can be on any of them.
+    units = Tank.all_objects.select_related('production_department__site').in_bulk()
     today_of = {pk: local_today(unit) for pk, unit in units.items()}
-    readers = {today: Reader(batch_ids, today, spans, also=treatments) for today in sorted(set(today_of.values()))}
+    readers = {today: Reader(batch_ids, today, spans, only=treatments) for today in sorted(set(today_of.values()))}
     for treatment in treatments:
         live = bool(treatment.medicine_id or treatment.before_batch_id) and not treatment.is_deleted
         gone = earliest_today(units[unit_id] for unit_id in given[treatment.pk] if unit_id in units)
@@ -1283,8 +1362,7 @@ def harvests_inside():
     one reader per farm-local today of the harvested units (sites in different time zones), over the harvested
     batches (the reader loads the batches they can have met)."""
     every = _harvest_lines()
-    spans = stock_read.spans() if every else None
-    by_today = defaultdict(list)
+    spans, by_today = stock_read.Spans(), defaultdict(list)
     for line in every:
         by_today[local_today(line.unit)].append(line)
     found = []
@@ -1472,8 +1550,9 @@ class HeldAgain:
 class Snapshot:
     """The withdrawals of some fish as the stored facts give them now: the harvests inside one (by identity), the
     withdrawals that hold each lot today (`held`: {(unit id, batch id): [Hold]}), the lots with fish now (`stocked`),
-    the moves of fish between units (`transfers`) and the batches read (`scope`: the batches asked and every batch
-    their fish can have met)."""
+    the moves of fish between units (`transfers`) and the batches all this is said of (`scope`: the batches asked and every
+    batch their fish can have reached since: Reader's `onwards`). A write changes nothing for fish outside it: their holds
+    come from a course that did not reach the fish written about, by a path that did not go through them."""
     inside: dict
     held: dict
     scope: frozenset = frozenset()
@@ -1488,18 +1567,19 @@ def snapshot(batch_ids, today, since=LIFE, back=None):
     first one's day, so the two compare the same days)."""
     if not batch_ids:
         return Snapshot({}, {})
-    reader = Reader(batch_ids, today, first=since, back=back)
+    reader = Reader(batch_ids, today, first=since, back=back, onwards=True)
     held = defaultdict(list)
     for hold in reader.lots():
-        if reader.current(hold):          # held now, by the reader's rule for several clocks: the guards read it too
+        # held now, by the reader's rule for several clocks: the guards read it too
+        if hold.batch_id in reader.asked and reader.current(hold):
             held[(hold.unit_id, hold.batch_id)].append(hold)
-    # The harvests and live deliveries of every batch read: a harvest of a batch that was never treated lies inside a
-    # withdrawal when its
-    # fish shared a unit with held fish (`_inside`).
-    lines = _harvest_lines(reader.batch_ids, since=reader.first)
-    stocked = frozenset(lot for lot, (_days, counts) in reader.presence.timelines.items() if counts[-1] > 0)
-    return Snapshot({each.identity(): each for each in _inside(reader, lines)}, dict(held),
-                    frozenset(reader.batch_ids), stocked, frozenset(reader.presence.transfers), reader.first)
+    # The harvests and live deliveries of every one of these batches: a harvest of a batch that was never treated lies
+    # inside a withdrawal when its fish shared a unit with held fish (`_inside`).
+    lines = _harvest_lines(reader.asked, since=reader.first)
+    stocked = frozenset(lot for lot, (_days, counts) in reader.presence.timelines.items()
+                        if counts[-1] > 0 and lot[1] in reader.asked)
+    return Snapshot({each.identity(): each for each in _inside(reader, lines)}, dict(held), frozenset(reader.asked), stocked,
+                    frozenset(move for move in reader.presence.transfers if move[-1] in reader.asked), reader.first)
 
 
 def held_with(batch_ids, first=None, spans=None):
@@ -1510,7 +1590,7 @@ def held_with(batch_ids, first=None, spans=None):
     if not batch_ids:
         return set()
     batch_ids = set(batch_ids)
-    reader = Reader(batch_ids, local_today(), spans, first=LIFE if first is None else first)
+    reader = Reader(batch_ids, local_today(), spans, first=LIFE if first is None else first, alone=True)
     return {hold.batch_id for hold in reader.lots() if hold.withdrawal.batch_id in batch_ids}
 
 
@@ -2157,14 +2237,14 @@ def without_a_rule(today, before=None, vet=False):
     unknown for want of a rule, which the ceiling of rule 8 bounds. `before`: only those whose last day is before it
     (None: of any age). `vet`: with the courses whose row the vet has set, which the platform's minimum holds too. Only the
     batches of a species without such a row of the medicine are read."""
-    spans = stock_read.spans()
+    spans = stock_read.Spans()
     old = {} if before is None else {'end_date__lt': before}
     treatments = list(Treatment.objects.filter(HOLDS, **old)
                       .select_related('medicine', 'before_batch').prefetch_related('units').order_by('start_date', 'pk'))
     rows = defaultdict(list)
     for row in MedicineWithdrawal.objects.filter(medicine__in={each.medicine_id for each in treatments}):
         rows[row.medicine_id].append(row)
-    reached = {each.pk: met(spans, each) for each in treatments}
+    reached = met_by(spans, treatments)
     batches = Batch.all_objects.select_related('species').in_bulk({pk for ids in reached.values() for pk in ids})
 
     def by_the_platform(treatment, batch_id):
@@ -2248,5 +2328,7 @@ def guarded_units(user, unit_ids, first, write, seen=None, record_of=None):
         units, batch_ids = lock_fish(set(unit_ids), first) if unit_ids else ({}, set())
         today = earliest_today(units.values())
         if first is None and batch_ids:
-            first = min(began for (_unit, batch_id), (began, _ended) in stock_read.spans().items() if batch_id in batch_ids)
+            spans = stock_read.Spans()
+            spans.batches(batch_ids)
+            first = min(filter(None, map(spans.came, batch_ids)), default=None)
         return guarded(user, batch_ids, today, write, seen=seen, back=first, record_of=record_of)

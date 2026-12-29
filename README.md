@@ -4682,17 +4682,22 @@ corrected temperature or a backdated transfer changes it at once:
   moved; a held lot of cleaner fish never makes another lot held (sharing a unit with held cleaner fish carries no
   hold onward), and the harvest dialog of the production fish beside them says it as one note per cleaner batch with
   its latest end: no warning, no acknowledgement, no change of the earliest date.
-  **What a reader loads is bounded by the holds in force, not by the farm's history** (`Reader`): the courses that
-  are not provably over (a medicine whose rows are all in days, one of them for every species, is over by the
-  calendar; a degree-day row or a species that may have no row needs the fish read), the batches they can have
-  exposed, and, of the withdrawals still in force in the window asked, the batches they can have reached
-  (`farm.stock.read.reach` over `spans()`: one grouped query of the live ledger says who was where). A batch that
-  only shared a unit long before, or with fish that were never held, is not read. A course of UNKNOWN end is in
-  force for the days the platform owner set (below), and its fish are read for as long. The queries do not grow with the units or the
-  batches (the units list, a drawer, the plans, the cards, the Treatments list and a guard cost the same for 6
-  units as for 24: `farm/tests/test_withdrawal_lots.py`, the ten cases of the rule and the recorded counts), and
-  the batches read and locked do not grow with the generations of fish long gone
-  (`farm/tests/test_withdrawal_combined.py`, `HistoryTests`);
+  **What a reader loads is read back from the fish asked, not from the farm's history** (`Reader`; the plain argument is its
+  docstring): a hold comes to fish by a course where they were or from fish they shared a unit with, so the batches it can
+  have come from are followed back unit by unit, never forward in time, each to the last day it could still pass one on
+  (`farm.stock.read.Spans.upstream`); only the courses and the medicated feedings given where those were, by then, are read,
+  of any age. It may read too much, never too little: the spans it follows are never shorter than the stays, and
+  `farm/tests/test_withdrawal_read_back.py` asks every unit, harvest and guard of its farms twice, read back and with the
+  whole farm followed (fish mixed, a unit shared for a day, a course before a split, a void in the middle, a floor, a hidden
+  trial). Of those courses the ones provably over are left out (a medicine whose rows are all in days, one of them for every
+  species, is over by the calendar; a degree-day row or a species that may have no row needs the fish read), and, of the
+  withdrawals still in force in the window asked, the batches they can have reached are read (`Spans.reach`). A guard asks
+  the same of every batch the fish written about can have reached since its first day, the same fish before and after the
+  write; the lock of a write is as wide as before. A course of UNKNOWN end is in force for the days the platform owner set
+  (below), and its fish are read for as long. The queries do not grow with the units or the batches (the units list, a
+  drawer, the plans, the cards, the Treatments list and a guard cost the same for 6 units as for 24:
+  `farm/tests/test_withdrawal_lots.py`, the ten cases of the rule and the recorded counts), and the batches read and locked
+  do not grow with the generations of fish long gone (`farm/tests/test_withdrawal_combined.py`, `HistoryTests`);
 - **given before the fish came** (HLT-2; "Medicine before the fish came", above): every lot of the batch from its first day
   is exposed; its degree-days count from the day after the arrival, and the words say so;
 - **per species**: the medicine's row for the batch's species, else its row for every species, else the end is

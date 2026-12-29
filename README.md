@@ -5930,6 +5930,13 @@ report of a period older than the last 31 days, the backdating window, is not re
 for all the reports in one statement (`compute.fingerprints`, the same hash as `fingerprint`), and only a report whose hash differs
 has its rows read, before anything is said of it.
 
+**Which records changed.** The page of a filed report that no longer matches, or that the list sends the reader to although no figure
+moved, says what changed in its records since it was filed (`reports/changed.py`): each record it read that was made, changed,
+voided or corrected (a record entered in place of a voided one is one line that names both), when, by whom, and, for who may read
+the activity log, the way to its entries there. It is read from the records' own times and the activity log, and kept nowhere; the
+newest 25 are named and the others counted. A record of a confidential experiment, or of a kind the reader has no right to read, is
+counted as "a record you may not see" and nothing more is said of it.
+
 **A site's reports of a year** (`/reports/year/?site=&year=`, `reports/site_year.py`): every week and month the site reports for,
 its year and its notices, each with where it stands (not due yet, to file, a draft, overdue, filed, records changed since, closed
 without filing with its reason, nothing to report and why, not counted when the site is not set up) and the way into it; what is

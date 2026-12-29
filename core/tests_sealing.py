@@ -247,6 +247,10 @@ SYSTEM_CALLS = {
                                                 'itself counts them',
     'reports/compute/common.py:fingerprint': 'the fingerprint of the rows a filed report read, as compute read them',
     'reports/compute/common.py:fingerprints': 'the same fingerprints of several reports, worked out by the database',
+    'reports/changed.py:since_filed': 'which of the rows a filed report read changed since: one the person may not read is '
+                                      'counted, never named',
+    'reports/changed.py:_said': 'the same rows again: whether the log keeps an entry from the person, and the words of a change '
+                                'it has none of, of rows they may read',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
     'farm/health/withdrawal.py:_harvest_lines': 'the withdrawal’s facts: the harvests of every unit',

@@ -9385,7 +9385,9 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   **What waits for the person's own act** is a row of Needs attention too, the same in both looks (`config/attention.py`:
   each row from its area's one reader, its words finished there once, a chip of the head with it): the harvests and
   transports whose planned day passed (`farm.harvest.read.overdue_plans`), the courses whose last day is still to be
-  confirmed (`farm.health.read.last_days_open`), and the times ahead when nobody is on shift whom the alarm recipient rules
+  confirmed (`farm.health.read.last_days_open`), the units whose fish wait out degree-days of a medicine withdrawal with no
+  water temperature of today (`farm.water.due.measured_today`, for who may record a sample; the withdrawals are the page's one
+  read of them, `farm.stock.views.overview`), and the times ahead when nobody is on shift whom the alarm recipient rules
   count on (`alarms.read.empty_shifts_for`). Only for a person who may open the page where it is dealt with; no row, never a
   0, when nothing waits. Held:
   `farm/tests/test_overview_asks.py`, `farm/tests/test_production_overview_next.py` (every word of the classic page in three

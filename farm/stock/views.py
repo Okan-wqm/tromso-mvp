@@ -718,13 +718,13 @@ def overview_tiles(user, units=None, stock=None):
 
 
 def overview(user):
-    """The redesigned overview's stock part, from ONE read of the stock: the tiles (`overview_tiles`) and the units whose
+    """The overview's stock part, from ONE read of the stock: the tiles (`overview_tiles`) and the units whose
     fish are under a medicine withdrawal today (`holds`: [(unit, [WithdrawalBlock])] in the units' order, each a link to
-    its drawer), what Production units marks on the row (farm.handling.check.in_force_now). None for a person who may
+    its drawer), what Production units marks on the row (farm.handling.check.in_force_now, asked here once for the page). None for a person who may
     not read the stock."""
     if not user.has_perm(VIEW):
         return None
-    units = list(Tank.objects.select_related('production_department__site').order_by('code'))
+    units = list(Tank.objects.select_related('production_department__site', 'system').order_by('code'))
     stock = read.stock_of(units)
     stocked = [unit for unit in units if unit.pk in stock]
     blocks = check.in_force_now(stocked)

@@ -1,6 +1,6 @@
 """What waits for a person's own act among the rows of Needs attention on Production › Overview: the plans whose day passed,
-the courses nobody has said were given as planned, and the times ahead when nobody is on shift whom the alarms count on. Each
-is read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is
+the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of
+today, and the times ahead when nobody is on shift whom the alarms count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is
 none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
 config/production_props.py): the head's chips say `head`, once each."""
 from dataclasses import dataclass
@@ -15,9 +15,12 @@ from farm import words
 from farm.harvest import read as harvest_read
 from farm.health import read as health_read
 from farm.health.views import LAST_DAY
-from farm.stock.dates import earliest, shown_date
+from farm.models import Treatment
+from farm.stock.dates import earliest, local_today, shown_date
+from farm.water import due, parameters
+from farm.water.views import RECORD as WATER_RECORD
 
-LISTED = 5          # the plans and the courses a row names; how many more there are is said
+LISTED = 5          # the plans, the courses and the units a row names; how many more there are is said
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,33 @@ def _courses(user):
                 title)]
 
 
+def _temperatures(user, holds, here):
+    """The units whose fish wait out the degree-days of a medicine withdrawal (`holds`: the page's own read of what is in force
+    today) and whose water has no temperature of today, at the unit or at its loop (farm.water.due.measured_today): for a person
+    who may record one. A unit that reader leaves out is one they may not be told of."""
+    waiting = [hold['unit'] for hold in holds if any(_adding_up(block, hold['unit']) for block in hold['blocks'])]
+    if not waiting or not user.has_perm(WATER_RECORD):
+        return []
+    today = due.measured_today(waiting, parameters.TEMPERATURE)
+    missing = [unit for unit in waiting if today.units.get(unit.pk) is False]
+    if not missing:
+        return []
+    chip = _('No temperature today')
+    text = _('No water temperature measured today. Their medicine withdrawal counts degree-days: a day without one is counted at '
+             'an assumed temperature, or as 0 °C.')
+    if today.sensors_failed:
+        text = f"{text} {_('Live sensor values could not be read: samples only.')}"
+    query = {**({'unit': missing[0].pk} if len(missing) == 1 else {}), 'next': here}
+    return [Ask('temperature', 'temperature', 'droplet', chip, _named([unit.code for unit in missing[:LISTED]], len(missing)), text,
+                f"{reverse('farm:water_record')}?{urlencode(query)}", _('Record water sample'), chip)]
+
+
+def _adding_up(block, unit):
+    """Whether today's temperature counts for the end of a withdrawal: its degree-days are not reached yet (`approximate`: the end
+    is projected, or not known until a temperature is), and the course's last day has passed."""
+    return block.approximate and isinstance(block.source, Treatment) and block.source.end_date < local_today(unit)
+
+
 def _shifts(user):
     """The times nobody is on shift whom the alarm recipient rules count on, in the words of Alarm recipients
     (alarms.read.EmptyShift), with the page the person mends them on."""
@@ -91,8 +121,9 @@ def _shifts(user):
     return rows
 
 
-def asks(user):
-    return [*_shifts(user), *_courses(user), *_plans(user)]
+def asks(user, holds, here):
+    """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
+    return [*_shifts(user), *_temperatures(user, holds, here), *_courses(user), *_plans(user)]
 
 
 def heads(rows):

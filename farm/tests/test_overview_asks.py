@@ -1,10 +1,11 @@
 """What waits for a person's own act is a row of Needs attention on Production › Overview (config/attention.py): the plans
-whose day passed (the owner's suggestions, D3), the courses whose last day is still to be confirmed (A8) and the shifts ahead
-that nobody the alarms count on has (B2). The same row in both looks, from its area's one reader, only for a person who may
+whose day passed (the owner's suggestions, D3), the courses whose last day is still to be confirmed (A8), the withdrawals in
+degree-days with no water temperature of today (A5) and the shifts ahead that nobody the alarms count on has (B2). The same row in both looks, from its area's one reader, only for a person who may
 open the page where it is dealt with, and no row, never a nought, when nothing waits."""
 import re
 from datetime import timedelta
 from html import unescape
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -18,8 +19,10 @@ from hr.models import ShiftAssignment
 from hr.tests.helpers_plan import d
 
 from .. import withdrawal_gate
+from ..handling import check
 from ..models import Treatment
 from .helpers import role
+from .test_health import HealthTestCase
 from .test_last_day_confirmed import LastDayCase
 from .test_plan_enough import PlanCase
 
@@ -47,6 +50,9 @@ class Asks:
         attention = props_of(new, 'production')['attention']
         island = [(' '.join([row['chip']['text'], row['title'], row['sub'], row['link']['label']]), row['link']['href'])
                   for row in (attention or {'rows': []})['rows'] if row['kind'] == kind]
+        # a dialog comes back to the page it was opened on, which names the look
+        classic, island = ([(said, url.replace(f'%3Fui%3D{look}', '')) for said, url in found]
+                           for look, found in (('classic', classic), ('next', island)))
         self.assertEqual(classic, island)
         for html in (old, new):
             head = re.search(r'<div class="ui-head-status">(.*?)</div>', html, re.S)
@@ -113,6 +119,41 @@ class LastDaysOnTheOverviewTests(Asks, LastDayCase):
                                                        created_at=timezone.now() - timedelta(days=400))
         self.assertEqual(self.open(), [old.pk])
         self.assertEqual(self.rows(keeper, 'last-day'), [])
+
+
+class TemperaturesOnTheOverviewTests(Asks, HealthTestCase):
+    def setUp(self):
+        super().setUp()
+        self.keeper = self.someone('water', 'view_stockoperation', 'view_watermeasurement', 'add_watermeasurement')
+
+    def said(self):
+        return self.rows(self.keeper, 'temperature')
+
+    def test_a_withdrawal_that_counts_degree_days_asks_for_a_temperature_of_today(self):
+        self.treat(self.medicine(degree_days=500), 6, 4)
+        self.temperature(self.t1, 1, '8')
+        [(said, url)] = self.said()
+        self.assertEqual(said, 'No temperature today T-01 No water temperature measured today. Their medicine withdrawal counts '
+                               'degree-days: a day without one is counted at an assumed temperature, or as 0 °C. Record water sample')
+        self.assertTrue(url.startswith(f"{reverse('farm:water_record')}?unit={self.t1.pk}&next="), url)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        for name, rights in (('reader', ['view_stockoperation', 'view_watermeasurement']), ('sampler', ['add_watermeasurement'])):
+            with self.subTest(name=name):                        # who may not record one, or not read the stock, is not asked
+                self.assertEqual(self.rows(self.someone(name, *rights), 'temperature'), [])
+        self.temperature(self.t1, 0, '8')
+        self.assertEqual(self.said(), [])
+
+    def test_nothing_is_asked_while_the_course_runs_nor_for_a_withdrawal_in_days(self):
+        self.treat(self.medicine(days=30), 6, 4)
+        self.treat(self.medicine('Later vet.', degree_days=500), 2, 0)
+        self.assertEqual(self.said(), [])
+
+    def test_the_withdrawals_are_read_once_for_the_page(self):
+        self.treat(self.medicine(degree_days=500), 6, 4)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look), mock.patch.object(check, 'in_force_now', wraps=check.in_force_now) as asked:
+                self.assertIn('No temperature today', self.page(self.keeper, look))
+                self.assertEqual(asked.call_count, 1)
 
 
 class EmptyShiftsOnTheOverviewTests(Asks, EmptyShiftCase):

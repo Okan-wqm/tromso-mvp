@@ -5502,7 +5502,11 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   edit of the assignment), the new tank gets its row for the group's protocol. The days the old tank was in stay as they are and what it
   gave up to its last day stays in the figures (the figures are bounded by the placement's days, so a replacement without a
   weighing at the move leaves a gap that the Overview names). One row "Places" and one "Reason it left" go on the experiment's log; the
-  tanks and batches are locked before the experiment, and a form older than the stored version is refused.
+  tanks and batches are locked before the experiment, and a form older than the stored version is refused. **What the database
+  refuses because something changed between the check and the write is said on the form, with nothing saved**
+  (`services._or_refused`): a tank booked or a protocol assigned meanwhile, and the site's midnight, which makes a placement
+  that was still ahead one that has begun, so that a replacement or an end may no longer take it back ("The day changed while
+  you were saving"). Everything else a trigger holds is checked under the experiment's lock: a refusal of it is a fault and stays one.
 - **What a tank that leaves leaves behind** (`read.leaving`, said in the Release, Replace and End dialogs before they are
   confirmed): the fish that stay in it, by batch; of a confidential experiment also that people outside it who do not hold
   Oversee read the tank as being in confidential work, and cannot record a death in it, until something of those fish is

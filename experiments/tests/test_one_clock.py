@@ -11,19 +11,24 @@ from unittest import mock
 
 from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
+from django.utils import translation
 
 from core.dates import company_zone
+from core.models import AuditLog
 from core.testing import CLOCK, database_now
+from farm.models import ProtocolAssignment
+from farm.tests.helpers import may_record
 
 from .. import sealing as experiment_sealing
-from ..models import ExperimentShare, Member
+from ..models import Experiment, ExperimentShare, Member, ReplicateUnit
 from . import world
+from .test_start import StartTestCase
 
 
-def before_the_databases_midnight():
-    """A second before the midnight that began the database's day on the company's clock: always behind the database's
-    now, a day earlier on the calendar."""
-    zone = company_zone()
+def before_the_databases_midnight(zone=None):
+    """A second before the midnight that began the database's day on `zone`'s clock (the company's): always behind the
+    database's now, a day earlier on the calendar."""
+    zone = zone or company_zone()
     midnight = datetime.combine(database_now().astimezone(zone).date(), time.min, tzinfo=zone)
     return midnight - timedelta(seconds=1)
 
@@ -111,6 +116,54 @@ class CellDayTests(TestCase):
         with mock.patch(CLOCK, return_value=held):
             self.assertEqual(experiment_sealing.today(self.experiment.site), held.astimezone(zone).date())
             self.assertEqual(sealing.cell_today(zone), held.astimezone(zone).date())
+
+
+class DayTurnedTests(StartTestCase):
+    """The midnight that passes between a check and its write: the code still sees the first day ahead, the trigger
+    (experiments 0012, on the database's clock) does not, and refuses to take the placement back. The person got a server
+    error; they are told that the day changed, on the form as they filled it in, and nothing is saved. The trial's day 0
+    is the database's today here, and the code's clock stands a second before it."""
+
+    days_ago = -1
+
+    def setUp(self):
+        held = mock.patch(CLOCK, return_value=before_the_databases_midnight())
+        held.start()
+        self.addCleanup(held.stop)
+        super().setUp()
+        may_record(self.user)
+        self.start()
+        self.trial.refresh_from_db()
+        self.client.force_login(self.user)
+
+    def stock(self, unit=None, days_ago=10, **fields):
+        return super().stock(unit, days_ago=max(days_ago, 0), **fields)            # stocked today, day 0 to come
+
+    def everything(self):
+        return (list(ReplicateUnit.all_objects.order_by('pk').values()), list(ProtocolAssignment.all_objects.order_by('pk')
+                .values()), Experiment.objects.values().get(pk=self.trial.pk), AuditLog.objects.count())
+
+    def assertSaidAndKept(self, url, **filled):
+        before = self.everything()
+        for look in ('classic', 'next'):
+            with self.subTest(look=look), translation.override('en'):
+                response = self.client.post(f'{url}?ui={look}', {'version': self.trial.version, 'reason': 'The pump failed',
+                                                                 **filled})
+                self.assertContains(response, 'The day changed while you were saving', status_code=422)
+                form = response.context['form']
+                self.assertEqual({name: str(form[name].value()) for name in filled}, filled)
+                self.assertEqual(form['reason'].value(), 'The pump failed')
+                self.assertEqual(self.everything(), before)
+
+    def test_a_replacement_from_the_first_day_that_has_come_meanwhile(self):
+        placement = ReplicateUnit.objects.get(unit=self.tanks[0])
+        self.assertGreater(placement.from_on, experiment_sealing.today(self.trial.site))
+        self.assertSaidAndKept(reverse('experiments:experiment_replace', args=[self.trial.pk, placement.pk]),
+                               new_unit=str(self.tanks[4].pk), from_day=self.first.isoformat())
+
+    def test_an_end_before_the_first_day_that_has_come_meanwhile(self):
+        self.assertSaidAndKept(reverse('experiments:experiment_end', args=[self.trial.pk]),
+                               last_day=experiment_sealing.today(self.trial.site).isoformat())
 
 
 class OneDayTests(SimpleTestCase):

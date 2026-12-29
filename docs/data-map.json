@@ -29973,6 +29973,7 @@
         "hr/tests/test_scheduling_settings.py",
         "hr/tests/test_who_names_managers.py",
         "experiments/tests/test_amend.py",
+        "experiments/tests/test_booked_system.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_guard_inputs_sealed.py",

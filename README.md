@@ -7902,7 +7902,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   every record a ready role can make, a ready role can take back.
 
   Each errs on the side of less: none of the first six deletes anything, changes the setup (HR its own), or opens the
-  activity log, the platform's settings, the regulatory reports, the sensors' setup or the alarms' rules; the page names
+  activity log, the platform's settings, the Server page, the regulatory reports, the sensors' setup or the alarms' rules; the page names
   the areas no ready role opens (`config.roles.LEFT_OUT`). The three that record on the fish have Experiments: Oversee, as
   every such role (owner decision C2.3), so no tank is out of sight of who keeps its fish alive. A role holds for the whole
   company, never one site. **A new area must be decided about**: `core/tests_ready_roles.py` fails until it is in a ready role

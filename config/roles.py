@@ -118,6 +118,6 @@ LEFT_OUT = (
     # When an alarm is raised, who hears of it and who may silence it.
     'sensors.AlarmRule', 'sensors.AlarmEvent', 'alarms.AlarmShelve', 'alarms.RecipientRule', 'alarms.SeverityPolicy',
     'alarms.ParameterDeadband',
-    # The platform owner's own.
-    'core.PlatformSettings', 'farm.OpeningBalance', 'core.AuditLog',
+    # The platform owner's own, and the server's health, for whoever runs it.
+    'core.PlatformSettings', 'farm.OpeningBalance', 'core.AuditLog', 'core.ServerLine',
 )

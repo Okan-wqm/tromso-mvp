@@ -97,11 +97,16 @@ class DocumentForm(TabbedForm):
                     self.tab_help[tab] = f'{self.tab_help[tab]} {warning}' if self.tab_help.get(tab) else warning
 
     def _post_clean(self):
-        """Reads the text of a new file once nothing in the form is wrong: before the save opens its transaction."""
+        """Reads the text of a new file once nothing in the form is wrong: before the save opens its transaction. When the
+        server cannot read it now, the form says so and not its File field, which nothing is wrong with: the page keeps the
+        chosen file then (frontend/save.ts, putFiles)."""
         super()._post_clean()
         upload = self.cleaned_data.get('file')
         if isinstance(upload, UploadedFile) and not self.errors:
-            extraction.reading_of(upload)
+            try:
+                extraction.reading_of(upload)
+            except forms.ValidationError as error:
+                self.add_error(None, error)
 
     def clean_authors(self):
         return normalise_authors(self.cleaned_data['authors'])

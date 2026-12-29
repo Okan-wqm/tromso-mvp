@@ -31,6 +31,16 @@ test('a server busy for good is given up, its own words are the error', async ()
   assert.equal(asked.length, 7);
 });
 
+test('a server that waits its turn is asked for as long as that takes, minutes', async () => {
+  let asked = 0;
+  const get = (async () => {
+    asked += 1;
+    return asked < 40 ? new Response('{}', { status: 503, headers: { 'retry-after': '1' } }) : new Response('{}', { status: 200 });
+  }) as unknown as typeof fetch;
+  assert.equal((await ask('/x', never, get, async () => {})).status, 200);
+  assert.equal(asked, 40);
+});
+
 test('a refusal is not asked again', async () => {
   const { asked, get } = answering(400);
   await assert.rejects(askJson('/x', never, get), NoAnswer);

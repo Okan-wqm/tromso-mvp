@@ -6,6 +6,8 @@ export interface MapSite {
   id: string; code: string; name: string; latitude: number; longitude: number; region: string;
   /** the depth its history is kept at, what its feeding reads the temperature from, and where that is changed ('' without the right) */
   depth: number; temperatureSource: string; editUrl: string;
+  /** whether its history is kept: an open sea cage site's */
+  keeps: boolean;
 }
 export interface Quantity {
   key: string; name: string; unit: string; decimals: number; kind: 'satellite' | 'model'; kindText: string; help: string;
@@ -52,6 +54,7 @@ export class NoAnswer extends Error {}
 
 export const BUSY = 503;
 const TRIES = 7;
+const TURNS = 60;                                    // of a server that is busy with others' questions: about five minutes
 
 const wait = (ms: number, signal: AbortSignal): Promise<void> => new Promise((done, stop) => {
   const timer = setTimeout(done, ms);
@@ -61,11 +64,12 @@ const wait = (ms: number, signal: AbortSignal): Promise<void> => new Promise((do
 /** How long before the `attempt`th new try (0, 1, …): 0.3 s, doubled each time, 5 s at most. */
 export const pause = (attempt: number): number => Math.min(5000, 300 * 2 ** attempt);
 
-/** The answer to a GET of this server; a busy server (503) is asked again, a few times. */
+/** The answer to a GET of this server; a 503 is asked again: a few times when Copernicus does not answer, for as long as it
+ *  takes when the server only waits its turn (a 503 with Retry-After: other people's questions come first). */
 export async function ask(url: string, signal: AbortSignal, get: typeof fetch = fetch, sleep = wait): Promise<Response> {
   for (let attempt = 0; ; attempt += 1) {
     const response = await get(url, { signal, credentials: 'same-origin' });
-    if (response.status !== BUSY || attempt + 1 >= TRIES) return response;
+    if (response.status !== BUSY || attempt + 1 >= (response.headers.has('retry-after') ? TURNS : TRIES)) return response;
     await sleep(pause(attempt), signal);
   }
 }

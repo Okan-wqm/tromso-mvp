@@ -12,7 +12,7 @@ export interface HistoryWords {
   title: string; back: { days: number; label: string }[]; spans: string[]; left: string; stopped: string; period: string;
   reads: string; change: string; about: string;
 }
-interface Shared { failed: string; again: string; reading: string; csv: string; noDays: string; ahead: string }
+interface Shared { failed: string; again: string; reading: string; csv: string; noDays: string; ahead: string; point: string }
 
 export function SeaHistory({ site, home, today, locale, csrfToken, queue, history, words }: {
   site: MapSite; home: string; today: string; locale: string; csrfToken: string; queue: Queue; history: HistoryWords; words: Shared;
@@ -77,6 +77,7 @@ export function SeaHistory({ site, home, today, locale, csrfToken, queue, histor
               <ChartFrame key={each.key} title={title} label={title} caption={[words.ahead, ...each.notes].join(' ')}
                 values={history.spans.map((label, row) => [label, [each.spans[row]?.text, each.spans[row]?.sub].filter(Boolean).join(' · ') || '–'] as [string, string])}>
                 <SeriesChart times={times} range={range} unit={each.unit} emptyLabel={words.noDays} height={220} daily zone="UTC" locale={locale}
+                  readout={words.point} pattern={`{} ${each.unit}`}
                   decimals={finer(values, each.decimals)} ahead={seconds(today)} series={[{ label: each.name, series: index === 0 ? 1 : 2, values }]} />
               </ChartFrame>
             );

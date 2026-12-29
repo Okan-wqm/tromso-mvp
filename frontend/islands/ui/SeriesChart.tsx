@@ -273,6 +273,8 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
       };
       setOverlay((was) => (was && JSON.stringify(was) === JSON.stringify(next) ? was : next));
     };
+    // days over most of a year or more: a day and a month alone could be of either year
+    const years = daily && (times[times.length - 1] ?? 0) - (times[0] ?? 0) > 300 * DAY;
     const chart = new uPlot({
       width: Math.max(element.clientWidth, 200),
       height,
@@ -295,9 +297,9 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
             const at = splits.map((split) => (split === null ? NaN : u.valToPos(split, 'x')));
             return spacedLabels(splits, texts, at, textWidths(tick, texts), { logLike: axis.scale === 'asinh' });
           } }
-          : { stroke: ink, font: tick, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, space: 64,
+          : { stroke: ink, font: tick, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, space: years ? 96 : 64,
             ...(daily ? { incrs: DAY_STEPS } : {}),
-            values: (_u: uPlot, splits: number[]) => splits.map((split) => clockText(split, zone)) },
+            values: (_u: uPlot, splits: number[]) => splits.map((split) => (years ? dayText(split, zone, true) : clockText(split, zone))) },
         { stroke: ink, font: tick, labelFont: axisFont, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, label: unit,
           ...(locale && decimals !== undefined ? { size: valuesWidth(tick, [low, high].map((value) => figure(value, decimals, locale))) } : {}),
           ...(decimals !== undefined ? { values: (_u: uPlot, splits: number[]) => splits.map((split) => (locale ? figure(split, decimals, locale) : split.toFixed(decimals))) } : {}) },

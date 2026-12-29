@@ -22,7 +22,7 @@ import { addDays, askJson, finer, meets, middle, query, Queue, readDay, readEnds
 type Words = Record<'site' | 'quantity' | 'day' | 'depth' | 'today' | 'earlier' | 'later' | 'waterAt'
   | 'reading' | 'readingMap' | 'mapIncomplete' | 'again' | 'failed' | 'noLayer' | 'forecast' | 'colours' | 'to' | 'reset'
   | 'badColours' | 'badColoursLog' | 'days' | 'back' | 'csv' | 'noDays' | 'ahead' | 'daysEmpty' | 'drawn' | 'smooth' | 'cells' | 'smoothNote' | 'daysFailed' | 'map' | 'zoomIn' | 'zoomOut'
-  | 'unplaced' | 'noSites' | 'sites' | 'credit' | 'baseCredit' | 'about' | 'noValue' | 'badDay' | 'lowest' | 'highest', string>;
+  | 'unplaced' | 'unknownSite' | 'point' | 'noSites' | 'sites' | 'credit' | 'baseCredit' | 'about' | 'noValue' | 'badDay' | 'lowest' | 'highest', string>;
 
 export interface SeaMapProps {
   sites: MapSite[]; unplaced: number; sitesUrl: string; quantities: Quantity[]; depths: { value: number; label: string }[];
@@ -79,7 +79,7 @@ function Water({ rows, chosen, choose, words }: { rows: WaterRow[]; chosen: stri
               {row.value === null ? <Chip kind="nodata">{words.noValue}</Chip> : <><strong>{row.text}</strong>{row.unit ? ` ${row.unit}` : ''}</>}
             </span>
             <span className="sea-water-source">
-              {row.value === null ? row.reason : [row.kindText, row.older ? '' : row.dayText, row.depth, row.where].filter(Boolean).join(' · ')}
+              {row.value === null ? row.reason : [row.kindText, row.older ? '' : row.dayText, row.depth, row.where, row.instead].filter(Boolean).join(' · ')}
             </span>
             {row.older || row.forecast ? (
               <span className="sea-water-mark">{row.older ? <Chip kind="stale">{row.dayText}</Chip> : <Chip kind="note">{words.forecast}</Chip>}</span>
@@ -101,6 +101,7 @@ function SeaMap(props: SeaMapProps) {
 function SiteWater(props: SeaMapProps & { first: MapSite }) {
   const { words, quantities, sites, home, today } = props;
   const [site, setSite] = useState(props.first);
+  const stranger = props.chosen.site !== '' && props.chosen.site !== props.first.id && site === props.first;      // an old link
   const region = site.region;
   const [key, setKey] = useState(() => (quantities.some((each) => each.key === props.chosen.quantity) ? props.chosen.quantity : quantities[0]?.key ?? ''));
   const [day, setDay] = useState(() => readDay(props.chosen.day) ?? today);
@@ -209,10 +210,11 @@ function SiteWater(props: SeaMapProps & { first: MapSite }) {
       const isChosen = each.id === site.id;
       const name = document.createElement('span');
       name.textContent = each.name;                    // text, never markup: a site's name is a person's words
-      circleMarker([each.latitude, each.longitude], { radius: isChosen ? 9 : 7, className: isChosen ? 'sea-site sea-site-chosen' : 'sea-site', bubblingMouseEvents: false })
+      const mark = circleMarker([each.latitude, each.longitude], { radius: isChosen ? 9 : 7, className: isChosen ? 'sea-site sea-site-chosen' : 'sea-site', bubblingMouseEvents: false })
         .bindTooltip(tooltip({ permanent: isChosen, direction: 'top', offset: [0, -8] }).setContent(name))
         .on('click', () => { setSite(each); })
         .addTo(group);
+      mark.getElement()?.setAttribute('tabindex', '-1');        // for the pointer: the keyboard's way is the list of sites
     }
   }, [sites, site]);
 
@@ -271,6 +273,7 @@ function SiteWater(props: SeaMapProps & { first: MapSite }) {
         </label>
       </div>
       {badDay ? <Notice tone="critical">{words.badDay}</Notice> : null}
+      {stranger ? <Notice tone="warning">{say(words.unknownSite, { site: props.first.name })}</Notice> : null}
       <Plates>
         <Plate title={quantity.name} span={8} badge={<Chip kind="neutral">{quantity.kindText}</Chip>} meta={site.name}>
           <div className="sea-frame">
@@ -322,7 +325,7 @@ function SiteWater(props: SeaMapProps & { first: MapSite }) {
           <p className="help">{words.about}</p>
           {props.unplaced ? <p className="help">{say(words.unplaced, { count: props.unplaced })}{props.sitesUrl ? <> <a href={props.sitesUrl}>{words.sites}</a></> : null}</p> : null}
         </Plate>
-        <SeaHistory site={site} home={home} today={today} locale={props.locale} csrfToken={props.csrfToken} queue={data} history={props.history} words={words} />
+        {site.keeps ? <SeaHistory site={site} home={home} today={today} locale={props.locale} csrfToken={props.csrfToken} queue={data} history={props.history} words={words} /> : null}
         <Plate title={say(words.days, { quantity: quantity.name })} span={12} meta={site.name}>
           <div className="ui-toolbar">
             <span className="ui-segmented" role="group" aria-label={words.day}>
@@ -340,7 +343,7 @@ function SiteWater(props: SeaMapProps & { first: MapSite }) {
                       values={[[words.lowest, figure(Math.min(...figures))], [words.highest, figure(Math.max(...figures))]]}
                       caption={[chart.of?.kindText, chart.of?.grid, chart.of?.depth, chart.of?.where, quantity.kind === 'model' ? words.ahead : ''].filter(Boolean).join(' · ')}>
                       <SeriesChart times={chart.days.map(seconds)} unit={quantity.unit} emptyLabel={words.noDays} height={240} daily zone="UTC"
-                        decimals={finer(chart.values, quantity.decimals)} locale={props.locale} {...(quantity.kind === 'model' ? { ahead: seconds(today) } : {})}
+                        decimals={finer(chart.values, quantity.decimals)} locale={props.locale} readout={words.point} pattern={`{} ${quantity.unit}`} {...(quantity.kind === 'model' ? { ahead: seconds(today) } : {})}
                         series={[{ label: quantity.name, series: 1, values: chart.values }]} />
                     </ChartFrame>
                   </>

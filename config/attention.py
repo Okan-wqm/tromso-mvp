@@ -1,16 +1,21 @@
-"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the plans whose day
-passed. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is
+"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the plans whose day passed,
+and the courses nobody has said were given as planned. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is
 none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
 config/production_props.py): the head's chips say `head`, once each."""
 from dataclasses import dataclass
 
+from django.urls import reverse
+from django.utils.http import urlencode
 from django.utils.translation import gettext as _, ngettext
 
 from core import ui
+from farm import words
 from farm.harvest import read as harvest_read
-from farm.stock.dates import shown_date
+from farm.health import read as health_read
+from farm.health.views import LAST_DAY
+from farm.stock.dates import earliest, shown_date
 
-LISTED = 5          # the plans a row names; how many more there are is said
+LISTED = 5          # the plans and the courses a row names; how many more there are is said
 
 
 @dataclass(frozen=True)
@@ -48,8 +53,29 @@ def _plans(user):
             'plans': _named(names, plans.count)}, plans.url, _('Harvest plan'), title)]
 
 
+def _courses(user):
+    """The courses whose planned last day has come and nobody has confirmed (farm.health.read.last_days_open), as long as the
+    day can still be changed (farm.health.services.change_last_day): for a person who may say it. The older ones wait on
+    Treatments."""
+    if not (user.has_perm('farm.change_treatment') and ui.may_open(user, 'farm:treatments')):
+        return []
+    first = earliest()
+    courses = health_read.last_days_open(since=first)
+    if not courses:
+        return []
+    title = ngettext('%(count)s last day to confirm', '%(count)s last days to confirm', len(courses)) % {'count': len(courses)}
+    names = [f"{course.medicine.name if course.medicine else course.get_method_display()} "
+             f"{'+'.join(unit.code for unit in course.units.all())} {shown_date(course.end_date)}" for course in courses[:LISTED]]
+    text = _('%(courses)s. Say whether each was given until its planned last day: the withdrawal counts from that day.') % {
+        'courses': _named(names, len(courses))}
+    return [Ask('last-day', 'last-day', 'clock', str(words.GIVEN_AS_PLANNED), title,
+                f"{text} {_('A last day older than %(date)s cannot be changed.') % {'date': shown_date(first)}}",
+                f"{reverse('farm:treatments')}?{urlencode({'show': LAST_DAY, 'from': first.isoformat()})}", _('Treatments'),
+                title)]
+
+
 def asks(user):
-    return _plans(user)
+    return [*_courses(user), *_plans(user)]
 
 
 def heads(rows):

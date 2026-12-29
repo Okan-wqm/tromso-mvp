@@ -1,17 +1,22 @@
 """What waits for a person's own act is a row of Needs attention on Production › Overview (config/attention.py): the plans
-whose day passed (the owner's suggestions, D3). The same row in both looks, from its area's one reader, only for a person who may
+whose day passed (the owner's suggestions, D3) and the courses whose last day is still to be confirmed (A8). The same row in both looks, from its area's one reader, only for a person who may
 open the page where it is dealt with, and no row, never a nought, when nothing waits."""
 import re
+from datetime import timedelta
 from html import unescape
 
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from core.island_props import props_of
 
+from .. import withdrawal_gate
+from ..models import Treatment
 from .helpers import role
+from .test_last_day_confirmed import LastDayCase
 from .test_plan_enough import PlanCase
 
 NOTHING = 'Nothing needs attention'
@@ -79,3 +84,27 @@ class OverduePlansOnTheOverviewTests(Asks, PlanCase):
         with CaptureQueriesContext(connection) as many:
             self.page(reader, 'classic')
         self.assertEqual(len(many), len(few))
+
+
+class LastDaysOnTheOverviewTests(Asks, LastDayCase):
+    def test_a_course_nobody_has_confirmed_is_a_row_for_who_may_say_it(self):
+        keeper = self.someone('keeper', 'view_treatment', 'change_treatment')
+        self.planned(last=-1)                                    # its last day is tomorrow
+        self.assertEqual(self.rows(keeper, 'last-day'), [])
+        self.planned(last=0)
+        [(said, url)] = self.rows(keeper, 'last-day')
+        self.assertTrue(said.startswith('Given as planned? 1 last day to confirm Salmosan vet. T-01 '), said)
+        self.assertIn('Say whether each was given until its planned last day: the withdrawal counts from that day.', said)
+        self.client.force_login(keeper)
+        for look in ('classic', 'next'):
+            self.assertEqual(len(self.client.get(f'{url}&ui={look}').context['rows']), 1)
+        self.assertEqual(self.rows(self.someone('reader', 'view_treatment'), 'last-day'), [])      # who may only read it
+
+    def test_a_course_whose_last_day_can_no_longer_be_changed_waits_on_treatments_alone(self):
+        keeper = self.someone('keeper', 'view_treatment', 'change_treatment')
+        old = self.planned(last=0)
+        with withdrawal_gate.opened('test fixture: a course of last year'):
+            Treatment.objects.filter(pk=old.pk).update(start_date=self.day(400), end_date=self.day(395),
+                                                       created_at=timezone.now() - timedelta(days=400))
+        self.assertEqual(self.open(), [old.pk])
+        self.assertEqual(self.rows(keeper, 'last-day'), [])

@@ -4619,7 +4619,9 @@ recorded waits: the list marks it "Given as planned?" and its Last day dialog as
 the course is by then; another day is the change of the last day as always, the withdrawal guard with it. Who said so and when is
 kept (`treatments.end_confirmed_at`, `end_confirmed_by`), shown and logged; a day still to come takes the answer back. Until it is
 answered nothing is blocked and the withdrawal counts from the planned day. One reader, `farm.health.read.last_days_open`, only the
-treatments the person looking may see; `?show=last-day` lists them.
+treatments the person looking may see; `?show=last-day` lists them. Production › Overview says how many wait in one row of Needs
+attention, to who may change treatments: those whose last day can still be changed (the backdating window), so that courses of
+years ago never fill the page of today; the older ones wait on the list.
 **The list reads the fish on the day of the site they are on now** (the owner's decision of 12.11.2026: everything
 is read on the site's own day, by the site's own clock; the company's day plays no part in whether fish are held).
 `farm.health.withdrawal.of_treatments` reads each batch a treatment reached or holds on today of the site its held fish are on now,
@@ -9341,7 +9343,8 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   days just then, a feed tile's list holds a day more of one site than the figure, as `farm.feeding.views` says.)
   **What waits for the person's own act** is a row of Needs attention too, the same in both looks (`config/attention.py`:
   each row from its area's one reader, its words finished there once, a chip of the head with it): the harvests and
-  transports whose planned day passed (`farm.harvest.read.overdue_plans`). Only for a person who may open the page where it
+  transports whose planned day passed (`farm.harvest.read.overdue_plans`), the courses whose last day is still to be
+  confirmed (`farm.health.read.last_days_open`). Only for a person who may open the page where it
   is dealt with; no row, never a 0, when nothing waits. Held:
   `farm/tests/test_overview_asks.py`, `farm/tests/test_production_overview_next.py` (every word of the classic page in three
   languages; a value's title said by its chip and origin line, never for a value that was critical or a warning).

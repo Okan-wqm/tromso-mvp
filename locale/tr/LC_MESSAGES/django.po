@@ -5052,6 +5052,9 @@ msgstr ""
 "Bu pH’ta alkalinite %(floor)s mg/L (CaCO₃ olarak) değerinin üzerindedir: yalnızca hidroksit, "
 "borat ve girilen fosfat bu kadar eder."
 
+msgid "Atlantic ocean colour, archive"
+msgstr "Atlantik okyanus rengi, arşiv"
+
 msgid "Atlantic ocean colour, gaps filled"
 msgstr "Atlantik okyanus rengi, boşlukları doldurulmuş"
 
@@ -5412,6 +5415,9 @@ msgstr "Bit"
 
 msgid "Black Sea model"
 msgstr "Karadeniz modeli"
+
+msgid "Black Sea ocean colour, archive"
+msgstr "Karadeniz okyanus rengi, arşiv"
 
 msgid "Black Sea ocean colour, gaps filled"
 msgstr "Karadeniz okyanus rengi, boşlukları doldurulmuş"
@@ -11600,6 +11606,9 @@ msgstr "İlaçlar ve aşılar"
 
 msgid "Mediterranean Sea model"
 msgstr "Akdeniz modeli"
+
+msgid "Mediterranean ocean colour, archive"
+msgstr "Akdeniz okyanus rengi, arşiv"
 
 msgid "Mediterranean ocean colour, gaps filled"
 msgstr "Akdeniz okyanus rengi, boşlukları doldurulmuş"

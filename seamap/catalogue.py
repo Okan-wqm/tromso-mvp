@@ -88,6 +88,9 @@ MARMARA = _('Marmara Sea model')
 ATLANTIC_COLOUR = _('Atlantic ocean colour, gaps filled')
 MEDITERRANEAN_COLOUR = _('Mediterranean ocean colour, gaps filled')
 BLACK_SEA_COLOUR = _('Black Sea ocean colour, gaps filled')
+ATLANTIC_COLOUR_ARCHIVE = _('Atlantic ocean colour, archive')
+MEDITERRANEAN_COLOUR_ARCHIVE = _('Mediterranean ocean colour, archive')
+BLACK_SEA_COLOUR_ARCHIVE = _('Black Sea ocean colour, archive')
 GLOBAL_COLOUR = _('Global ocean colour, gaps filled')
 GLOBAL_COLOUR_ARCHIVE = _('Global ocean colour, archive')
 SENTINEL_2 = _('Sentinel-2 coastal waters')
@@ -169,9 +172,16 @@ SATELLITE_CHLOROPHYLL = (
           BLACK_SEA_COLOUR, SATELLITE, 1, '10.48670/moi-00302', BLACK_VIEW),
     Layer('OCEANCOLOUR_MED_BGC_L4_NRT_009_142', ('cmems_obs-oc_med_bgc-plankton_nrt_l4-gapfree-multi-1km_P1D',), 'CHL',
           MEDITERRANEAN_COLOUR, SATELLITE, 1, '10.48670/moi-00298', MED_VIEW),
+    # Those keep about six weeks; the days before them are the archives' of the same seas. The global archive is the last: its
+    # chlorophyll read up to three times theirs in the Black Sea (Samsun, 0.45 against 0.15 µg/L).
+    Layer('OCEANCOLOUR_ATL_BGC_L4_MY_009_118', ('cmems_obs-oc_atl_bgc-plankton_my_l4-gapfree-multi-1km_P1D',), 'CHL',
+          ATLANTIC_COLOUR_ARCHIVE, SATELLITE, 1, '10.48670/moi-00289', ATLANTIC_VIEW),
+    Layer('OCEANCOLOUR_BLK_BGC_L4_MY_009_154', ('cmems_obs-oc_blk_bgc-plankton_my_l4-gapfree-multi-1km_P1D',), 'CHL',
+          BLACK_SEA_COLOUR_ARCHIVE, SATELLITE, 1, '10.48670/moi-00304', BLACK_VIEW),
+    Layer('OCEANCOLOUR_MED_BGC_L4_MY_009_144', ('cmems_obs-oc_med_bgc-plankton_my_l4-gapfree-multi-1km_P1D',), 'CHL',
+          MEDITERRANEAN_COLOUR_ARCHIVE, SATELLITE, 1, '10.48670/moi-00300', MED_VIEW),
     Layer('OCEANCOLOUR_GLO_BGC_L4_NRT_009_102', ('cmems_obs-oc_glo_bgc-plankton_nrt_l4-gapfree-multi-4km_P1D',), 'CHL',
           GLOBAL_COLOUR, SATELLITE, 4, '10.48670/moi-00279', WORLD),
-    # The regional products keep about six weeks; the days before them are the archive's.
     Layer('OCEANCOLOUR_GLO_BGC_L4_MY_009_104', ('cmems_obs-oc_glo_bgc-plankton_my_l4-gapfree-multi-4km_P1D',), 'CHL',
           GLOBAL_COLOUR_ARCHIVE, SATELLITE, 4, '10.48670/moi-00281', WORLD),
 )

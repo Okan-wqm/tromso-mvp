@@ -5036,6 +5036,9 @@ msgstr ""
 "Ved denne pH er alkaliteten over %(floor)s mg/L som CaCO₃: hydroksidet, boratet og det oppgitte "
 "fosfatet alene er så mye."
 
+msgid "Atlantic ocean colour, archive"
+msgstr "Havfarge i Atlanterhavet, arkiv"
+
 msgid "Atlantic ocean colour, gaps filled"
 msgstr "Havfarge i Atlanterhavet, hull fylt"
 
@@ -5395,6 +5398,9 @@ msgstr "Bit"
 
 msgid "Black Sea model"
 msgstr "Modell for Svartehavet"
+
+msgid "Black Sea ocean colour, archive"
+msgstr "Havfarge i Svartehavet, arkiv"
 
 msgid "Black Sea ocean colour, gaps filled"
 msgstr "Havfarge i Svartehavet, hull fylt"
@@ -11551,6 +11557,9 @@ msgstr "Legemidler og vaksiner"
 
 msgid "Mediterranean Sea model"
 msgstr "Modell for Middelhavet"
+
+msgid "Mediterranean ocean colour, archive"
+msgstr "Havfarge i Middelhavet, arkiv"
 
 msgid "Mediterranean ocean colour, gaps filled"
 msgstr "Havfarge i Middelhavet, hull fylt"

@@ -3305,7 +3305,8 @@ oxygen is shown, not calculated with: a feeding table has no column for it.
   from cell to cell (`frontend/islands/lib/seatiles.ts`: drawn from the tiles of the zoom where a pixel is about a cell);
   "In cells" shows them as they are. A figure is always its own cell's, never one between two.
 - **Satellite or model, said on every figure.** A satellite sees chlorophyll, turbidity and the surface's temperature, and
-  only the surface. No satellite measures oxygen, pH, nutrients or salinity: those are the values of Copernicus's sea models,
+  only the surface. Its chlorophyll of the last six weeks or so is the sea's own newest product, of the days before it that
+  sea's own archive (off Troms and Finnmark the global one). No satellite measures oxygen, pH, nutrients or salinity: those are the values of Copernicus's sea models,
   in cells of 0.5 to 7 km. They are the open sea round the place, never a measurement at the cages. Nothing here raises an
   alarm; only the kept temperature enters the feeding, and only of a site that chose it.
 - **What is missing is said** (`seamap/read.py`): no product for the place, no value that day, cloud or too little light (a

@@ -123,6 +123,14 @@ class SatelliteTests(ServiceMixin, SimpleTestCase):
         self.serve(Service(lambda _p, _v, _lat, _lon, day, _depth: .2 if day <= old else None))
         self.assertEqual(one('chlorophyll', BODRUM), read.Missing(read.NO_VIEW))
 
+    def test_a_day_long_past_is_read_from_the_archive_of_its_own_sea(self):
+        archives = {f'OCEANCOLOUR_{name}': ('1997-09-16', '2026-12-17')
+                    for name in ('ATL_BGC_L4_MY_009_118', 'BLK_BGC_L4_MY_009_154', 'MED_BGC_L4_MY_009_144', 'GLO_BGC_L4_MY_009_104')}
+        self.serve(Service(lambda *_place: .2, spans=archives))
+        for place, area in ((BODRUM, 'MED'), ((41.1, 39.7), 'BLK'), ((64.1, 8.6), 'ATL'), (TROMS, 'GLO')):    # Troms lies north of the Atlantic's
+            found = one('chlorophyll', place, day=date(2025, 7, 15))
+            self.assertEqual((found.day, found.layer.product[:19]), (date(2025, 7, 15), f'OCEANCOLOUR_{area}_BGC'), area)
+
     def test_a_product_that_stopped_says_its_last_day(self):
         self.serve(Service(lambda *_place: .2, spans={'SST_GLO_SST_L4_NRT_OBSERVATIONS_010_001': ('2024-01-17', '2026-11-30')}))
         self.assertEqual(one('surface_temperature', BODRUM), read.Missing(read.NO_DAY, date(2026, 11, 30)))

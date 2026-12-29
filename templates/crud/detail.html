@@ -11,6 +11,7 @@
 {% block head_actions %}{% if UI_NEXT %}<div class="ui-head-actions">
   <a class="ui-btn" data-variant="ghost" href="{{ list_url }}">{% blocktrans trimmed %}All {{ plural }}{% endblocktrans %}</a>
   {% if can_delete %}<a class="ui-btn" data-variant="danger-text" href="{{ delete_url }}">{% include "icons/_icon.html" with name="trash" %}{% trans "Delete" %}</a>{% endif %}
+  {% if copy_url %}<a class="ui-btn" data-variant="ghost" href="{{ copy_url }}">{% include "icons/_icon.html" with name="plus" %}{% trans "Copy" %}</a>{% endif %}
   {% if can_change %}<a class="ui-btn" data-variant="primary" href="{{ edit_url }}">{% include "icons/_icon.html" with name="pencil" %}{% trans "Edit" %}</a>{% endif %}
 </div>{% endif %}{% endblock %}
 {% block content %}
@@ -19,6 +20,7 @@
   {% if not UI_NEXT %}<div class="form-actions detail-actions">
     <a class="button button-ghost" href="{{ list_url }}" data-modal-close>{% blocktrans trimmed %}All {{ plural }}{% endblocktrans %}</a>
     {% if can_delete %}<a class="button button-ghost" href="{{ delete_url }}" data-modal>{% include "icons/_icon.html" with name="trash" %}{% trans "Delete" %}</a>{% endif %}
+    {% if copy_url %}<a class="ui-btn" data-variant="ghost" href="{{ copy_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{% trans "Copy" %}</a>{% endif %}
     {% if can_change %}<a class="button button-inline" href="{{ edit_url }}" data-modal>{% include "icons/_icon.html" with name="pencil" %}{% trans "Edit" %}</a>{% endif %}
   </div>{% endif %}
 </div>

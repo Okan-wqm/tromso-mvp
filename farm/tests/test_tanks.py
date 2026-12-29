@@ -14,10 +14,11 @@ from django.utils import translation
 
 from core import access, database, dbgrid, navigation, softdelete
 from core.audit import message
-from core.models import AuditLog, Profile
+from core.models import AuditLog, PlatformSettings, Profile
 
 from .. import withdrawal_gate as gate
-from ..models import ProductionDepartment, SamplingPoint, Site, System, Tank
+from ..forms.tank import TankForm
+from ..models import ProductionDepartment, SamplingPoint, Site, StockMovement, System, Tank
 from ..models.tank import NEEDS_FISH, STARTING_STATUSES, TRANSITIONS
 from ..stock import services
 from .helpers import always_in, leave_without_site, role, stock_fish
@@ -1072,6 +1073,178 @@ class TankPermissionTests(TankTestCase):
         self.assertEqual(perms[perms.index('farm.view_tank') - 1:][:2], ['farm.view_equipment', 'farm.view_tank'])
         (area,) = [area for area in access.areas() if area.model == 'farm.Tank']
         self.assertEqual((str(area.label), str(area.group)), ('Tanks, ponds & cages', 'Production · Setup · Facility structure'))
+
+
+class CopyTests(TankTestCase):
+    """C11: Copy opens the New unit form filled in from a unit (`?copy=`): what the unit is, never what happened to it. It is
+    checked, saved and logged as any new unit, by the same create."""
+
+    # Every field of the form that is the unit's own: a field added to the form is copied or named here.
+    OWN = {'name', 'code', 'status', 'status_reason', 'regulatory_unit_id', 'installation_date', 'description', 'notes'}
+    # A unit of each kind, with more than its form asks for.
+    KINDS = {'tank': {'shape': 'other', 'diameter': '', 'stated_volume_m3': '7.5', 'depth': '2', 'water_depth': '1.8'},
+             'pond': {'pond_type': 'lined', 'water_source': 'river', 'max_depth': '3', 'liner_type': 'hdpe',
+                      'liner_thickness_mm': '1.5'},
+             'cage': {'cage_type': 'submersible', 'shape': 'square', 'diameter': '', 'length': '25',
+                      'max_submersion_depth': '30', 'net_material': 'nylon', 'mesh_size_mm': '15.5', 'frame_type': 'steel'}}
+
+    def copy_url(self, unit):
+        return f"{reverse('farm:tank_create')}?copy={getattr(unit, 'pk', unit)}"
+
+    def sent(self, form, **changes):
+        """What a browser sends of the form as it was drawn."""
+        return {**{name: '' if (value := form[name].value()) is None else value for name, field in form.fields.items()
+                   if not field.disabled}, **changes}
+
+    def source(self, kind='tank'):
+        department, system = (self.sea, self.cage_line) if kind == 'cage' else (self.hall, self.ras_a)
+        self.post(unit_data(department, kind, name='First', code='U-1', system=str(system.pk), status='fallow',
+                            status_reason='Net out for repair', water_type='brackish', water_origin='salt_added',
+                            regulatory_unit_id='K-17', installation_date='2020-03-01', description='By the door',
+                            notes='Leaked in May', **self.KINDS[kind]))
+        return Tank.objects.get(code='U-1')
+
+    def test_every_field_of_the_form_is_copied_or_the_units_own(self):
+        self.assertEqual(set(TankForm.Meta.fields) - set(TankForm.copied), self.OWN)
+        self.assertLessEqual(set(TankForm.copied), set(TankForm.Meta.fields))
+
+    def test_a_copy_of_each_kind_is_the_same_unit_with_a_name_and_a_code_of_its_own(self):
+        for kind in self.KINDS:
+            with self.subTest(kind=kind), transaction.atomic():
+                unit = self.source(kind)
+                by_hand = AuditLog.objects.get(entity_id=str(unit.pk))
+                stock_fish(self.user, unit)                                 # what happened to it since
+                SamplingPoint.objects.create(unit=unit, name='By the pump', kind='depth', depth_m=Decimal('1'))
+                unit.refresh_from_db()
+                form = self.client.get(self.copy_url(unit)).context['form']
+                self.assertEqual({name: form[name].value() for name in self.OWN if form[name].value()},
+                                 {'status': 'preparing'})
+                self.assertEqual({name for name in form.fields if form[name].value() not in (None, '')},
+                                 {name for name in TankForm.copied if getattr(unit, name) not in (None, '')
+                                  and name in form.fields} | {'status', 'entry_key'})
+                version = unit.version
+                made = self.client.post(self.copy_url(unit), self.sent(form, name='Second', code='u-2'))
+                self.assertEqual(made.status_code, 302)
+                copy = Tank.objects.get(code='U-2')
+                same = lambda each: {name: getattr(each, name) for name in (                               # noqa: E731
+                    *TankForm.copied, 'volume_m3', 'water_volume_m3', 'max_biomass_kg')}
+                self.assertEqual(same(copy), same(unit))
+                self.assertEqual((copy.status, copy.status_reason, copy.regulatory_unit_id, copy.installation_date,
+                                  copy.description, copy.notes, copy.version, copy.created_by),
+                                 ('preparing', '', '', None, '', '', 1, self.user))
+                # its sampling points are a new unit's; no fish came with it; the unit it was made from is as it was
+                points = lambda each: sorted(SamplingPoint.objects.filter(unit=each).values_list('name', flat=True))   # noqa: E731
+                self.assertTrue(points(copy))
+                self.assertEqual(points(copy), sorted(set(points(unit)) - {'By the pump'}))
+                self.assertFalse(StockMovement.objects.filter(unit=copy).exists())
+                unit.refresh_from_db()
+                self.assertEqual((unit.version, unit.name), (version, 'First'))
+                # and it is logged as the first was: made, by whom, with every value, and nothing of a copy
+                entry = AuditLog.objects.get(entity_id=str(copy.pk))
+                self.assertEqual((entry.action, entry.entity_type, entry.entity_label), ('create', 'unit', 'Second (U-2)'))
+                own = {'Name', 'Code', 'Status', 'Reason for the status', 'Regulatory unit ID', 'Installation date',
+                       'Description', 'Notes'}
+                shared = lambda each: {label: value for label, value in each.changes.items() if label not in own}      # noqa: E731
+                self.assertEqual(shared(entry), shared(by_hand))
+                transaction.set_rollback(True)
+
+    def test_copy_is_offered_on_the_list_and_the_units_page_to_who_may_create(self):
+        unit = self.source()
+        pages = [reverse('farm:tank_list'), reverse('farm:tank_detail', args=[unit.pk])]
+        for look in ('classic', 'next'):
+            for page in pages:
+                self.assertIn(self.copy_url(unit), self.client.get(page, {'ui': look}).content.decode(), (look, page))
+        reader = get_user_model().objects.create_user('ola', 'ola@example.com', 'x')
+        reader.groups.add(role('Changes units', 'view_tank', 'change_tank'))
+        self.client.force_login(reader)
+        for look in ('classic', 'next'):
+            for page in pages:
+                self.assertNotIn('?copy=', self.client.get(page, {'ui': look}).content.decode(), (look, page))
+        self.assertEqual(self.client.get(self.copy_url(unit)).status_code, 403)
+        # who may create and not read the units is told of none
+        writer = get_user_model().objects.create_user('per', 'per@example.com', 'x')
+        writer.groups.add(role('Adds units', 'add_tank'))
+        self.client.force_login(writer)
+        self.assertEqual(self.client.get(self.copy_url(unit)).status_code, 404)
+
+    def test_what_is_to_be_looked_at_again_is_said_once_until_it_is_saved(self):
+        unit, said = self.source(), 'Filled in from First (U-1). Give this unit its own name and code'
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(f'{self.copy_url(unit)}&ui={look}')
+                self.assertEqual(page.content.decode().count(said), 1)
+                data = self.sent(page.context['form'], name='Second', code='U-2')
+                # another shape: drawn again with what was typed, and still a copy
+                again = self.client.post(self.copy_url(unit), {**data, 'shape': 'square', '_draft': 'shape'})
+                self.assertEqual(again.content.decode().count(said), 1)
+                self.assertEqual((again.context['form']['name'].value(), again.context['form']['depth'].value(),
+                                  again.context['form']['length'].value()), ('Second', '2.00', None))
+                refused = self.client.post(self.copy_url(unit), {**data, 'code': 'U-1'})
+                self.assertEqual(refused.context['form'].errors['code'], ['Another unit already uses this code.'])
+                self.assertEqual(refused.content.decode().count(said), 1)
+        self.assertNotContains(self.client.get(reverse('farm:tank_create')), 'Filled in from')
+        dialog = self.client.get(self.copy_url(unit), headers={'X-Modal': '1'})
+        self.assertContains(dialog, f'action="{self.copy_url(unit)}"')
+
+    def test_a_unit_that_is_gone_is_not_there_to_copy_and_what_was_typed_is_saved(self):
+        unit = self.source()
+        data = self.sent(self.client.get(self.copy_url(unit)).context['form'], name='Second', code='U-2')
+        unit.soft_delete(self.user)
+        for address in (unit, 'c0ffee00-0000-4000-8000-000000000000', 'T-01', ''):
+            self.assertEqual(self.client.get(self.copy_url(address)).status_code, 404, address)
+        self.assertEqual(self.client.post(self.copy_url(unit), data).status_code, 302)
+        self.assertEqual(Tank.objects.get().code, 'U-2')
+
+    def test_a_place_that_takes_no_new_unit_is_left_empty_and_the_system_is_said(self):
+        unit = self.source()
+        ProductionDepartment.objects.filter(pk=self.hall.pk).update(status='inactive')
+        page = self.client.get(self.copy_url(unit))
+        form = page.context['form']
+        self.assertEqual((form['production_department'].value(), form['system'].value()), (None, None))
+        self.assertContains(page, 'The system of First (U-1) is not filled in: choose one, or leave this unit outside a system.')
+        # a unit that is in no system has nothing to say of one
+        outside = self.make(code='T9')
+        ProductionDepartment.objects.filter(pk=self.hall.pk).update(status='active')
+        self.assertNotContains(self.client.get(self.copy_url(outside)), 'is not filled in')
+
+
+class DensityHelpTests(TankTestCase):
+    """What the help of Max density says of the law (LAW-7): a figure for an open cage, the one the program asks by, and none
+    for a unit on land."""
+
+    CAGE = ('Food fish and broodstock of salmon and rainbow trout may stand at no more than {} kg/m³ in an open cage '
+            '(akvakulturdriftsforskriften § 25), whatever you set here: above it you are asked before the fish are saved. '
+            'A slaughter cage and a closed unit are not bound by it.')
+    LAND = 'A tank or a pond is judged by the figure you set here alone, not by the law’s density for open cages.'
+
+    def helped(self, kind, unit=None):
+        page = self.draft(unit_data(self.hall, kind, _draft='kind')) if unit is None else \
+            self.client.get(reverse('farm:tank_edit', args=[unit.pk])).context['form']
+        return str(page.fields['max_density_kg_m3'].help_text)
+
+    def test_the_figure_of_an_open_cage_is_the_one_the_program_asks_by(self):
+        cage = self.make('cage', code='C1', department=self.sea)
+        for unit in (None, cage):
+            self.assertIn(self.CAGE.format('25'), self.helped('cage', unit))
+        PlatformSettings.objects.update(cage_max_density=Decimal('12.5'))
+        for unit in (None, cage):
+            self.assertIn(self.CAGE.format('12.50'), self.helped('cage', unit))
+            self.assertNotIn('25 kg', self.helped('cage', unit))
+
+    def test_a_unit_on_land_has_none(self):
+        for kind in ('tank', 'pond'):
+            for unit in (None, self.make(kind, code=f'L-{kind}')):
+                said = self.helped(kind, unit)
+                self.assertIn(self.LAND, said)
+                self.assertNotIn('§ 25', said)
+        blank = str(self.client.get(reverse('farm:tank_create')).context['form'].fields['max_density_kg_m3'].help_text)
+        self.assertNotIn('law', blank)                                                       # no kind is chosen yet
+
+    def test_it_is_beside_the_box_in_both_looks(self):
+        cage = self.make('cage', code='C1', department=self.sea)
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('farm:tank_edit', args=[cage.pk]), {'ui': look}),
+                                'akvakulturdriftsforskriften')
 
 
 class TankDatabaseViewerTests(TankTestCase):

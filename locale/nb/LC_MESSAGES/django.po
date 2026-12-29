@@ -4644,6 +4644,13 @@ msgstr ""
 "Et uttak til konfidensielt arbeid fra %(location)s %(date)s ville stått uten beholdning: bare "
 "%(available)s %(unit)s %(item)s, parti %(lot)s, ville vært der. Rett denne."
 
+msgid ""
+"A tank or a pond is judged by the figure you set here alone, not by the law’s density for open "
+"cages."
+msgstr ""
+"Et kar eller en dam vurderes bare etter tallet du setter her, ikke etter lovens tetthet for åpne "
+"merder."
+
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr ""
 "Et kar eller et system ble booket av et annet forsøk i mellomtiden: se på plasseringene og prøv "
@@ -10632,6 +10639,16 @@ msgstr ""
 "Fyll dem ut over når de står på sekken eller følgeseddelen. Kryss av bare når ingen av dem har "
 "dem (aktivitetsloggen merker det som kritisk)."
 
+#, python-format
+msgid ""
+"Filled in from %(unit)s. Give this unit its own name and code, and look over the rest before you "
+"save it: its place, its system and its measures. The regulatory unit ID, the installation date, "
+"the description and the notes are left empty."
+msgstr ""
+"Fylt ut fra %(unit)s. Gi denne enheten sitt eget navn og sin egen kode, og se over resten før du "
+"lagrer den: plasseringen, systemet og målene. Offisiell enhets-ID, installasjonsdato, beskrivelse"
+" og notater står tomme."
+
 msgid ""
 "Filled in from a ready role. Change the name and the rights as the farm needs them: there is no "
 "role until you save, and nobody has it until you give it to them."
@@ -11003,6 +11020,16 @@ msgstr "Oppfølging etter (sekunder)"
 
 msgid "Food fish (matfisk)"
 msgstr "Matfisk"
+
+#, python-format
+msgid ""
+"Food fish and broodstock of salmon and rainbow trout may stand at no more than %(most)s kg/m³ in "
+"an open cage (akvakulturdriftsforskriften § 25), whatever you set here: above it you are asked "
+"before the fish are saved. A slaughter cage and a closed unit are not bound by it."
+msgstr ""
+"Matfisk og stamfisk av laks og regnbueørret kan stå ved høyst %(most)s kg/m³ i en åpen merd "
+"(akvakulturdriftsforskriften § 25), uansett hva du setter her: over det blir du spurt før fisken "
+"lagres. Det gjelder ikke en slaktemerd eller en lukket enhet."
 
 msgid ""
 "Food fish and broodstock of salmon and rainbow trout that take a cage above this density are "
@@ -23803,6 +23830,12 @@ msgstr ""
 
 msgid "The system is on another site than the production department."
 msgstr "Systemet er på en annen lokalitet enn produksjonsavdelingen."
+
+#, python-format
+msgid "The system of %(unit)s is not filled in: choose one, or leave this unit outside a system."
+msgstr ""
+"Systemet til %(unit)s er ikke fylt ut: velg et system, eller la denne enheten stå utenfor et "
+"system."
 
 msgid "The system that runs the parts"
 msgstr "Systemet som kjører delene"

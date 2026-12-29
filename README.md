@@ -5660,10 +5660,10 @@ inside an unsealed and a sealed query, for such a reader.
 with ten years of records one confidential trial made the database judge 151,062 water samples to show 288, and a page of
 the activity log list the hidden rows of every sealed model first, over a minute each. A manager's condition is `EXISTS
 (this row, hidden)`, asked of the found row's own columns (`core.sealing.FoundRow`): the table is not read again for it,
-so no plan can judge it whole; a hidden parent or child is looked for, not the lack of a shown one; the places the hidden
-cells lie on are read once a statement and compared before the row's day; and an entry of the activity log has its own
-record looked up by its key (`core.audit.Named`), among the record types the log has entries of. What is hidden is the
-same as before. Two orders of the conditions matter, and the comments beside them say why.
+so no plan can judge it whole; a hidden parent or child is looked for, not the lack of a shown one; the hidden cells are
+read once a statement (`WITH … AS MATERIALIZED`), and the place a row lies on is compared before its day; and an entry of
+the activity log has its own record looked up by its key (`core.audit.Named`), among the record types the log has entries
+of. What is hidden is the same as before. Two orders of the conditions matter, and the comments beside them say why.
 `experiments/tests/test_seal_budget.py` (`OldRecordsTests`) counts the rows the database looks at: years of old samples
 and entries add none to a read of the newest.
 

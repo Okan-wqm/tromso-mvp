@@ -20,7 +20,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.db import connection, models
 from django.db.models import Max
 from django.db.models.signals import m2m_changed, pre_delete, pre_save
-from django.utils import timezone, translation
+from django.utils import translation
 from django.utils.functional import Promise
 from django.utils.text import capfirst
 from django.utils.translation import gettext, gettext_lazy as _, gettext_noop, pgettext
@@ -111,10 +111,8 @@ class HiddenEntries(models.Expression):
         found = sealing.reach()
         if not any(found.hidden.values()):
             return 'FALSE', []
-        # Built once for the reads of a request (a page asks for its entries, their number, the people and the record types); a
-        # minute at most, since a cell's today is written into it.
-        minute = timezone.now().replace(second=0, microsecond=0)
-        condition = sealing.memo(('hidden entries', self.model, self.only, minute),
+        # Built once for the reads of a request (a page asks for its entries, their number, the people and the record types).
+        condition = sealing.memo(('hidden entries', self.model, self.only, sealing.this_minute()),
                                  lambda: _hidden_entries(self.model, found, self.only))
         if condition is None:
             return 'FALSE', []

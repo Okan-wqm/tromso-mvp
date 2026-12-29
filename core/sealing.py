@@ -517,6 +517,13 @@ def _still_good(kept):
     return connection.in_atomic_block and tuple(connection.savepoint_ids[:len(block)]) == block
 
 
+def this_minute():
+    """The minute it is: part of the key of a condition kept for a request (`memo`), since a cell's today is written into it when
+    it is built (`_today`) and the day changes on a minute in every time zone."""
+    from django.utils import timezone
+    return timezone.now().replace(second=0, microsecond=0)
+
+
 def memo(key, compute):
     """`compute()`, kept for the rest of the request (or `as_viewer` block) under `key`: for a page that asks the
     same question of the seal for many rows (which unit codes the person may see), once."""
@@ -921,8 +928,9 @@ def hidden(seal, part=None, depth=None):
 
 
 def cells_read_once():
-    """The sealed cells as a WITH entry under their own name, for a condition asked row by row (core.audit.HiddenEntries): what follows
-    reads the few cells found once, and the database plans their view once instead of at every mention."""
+    """The sealed cells as a WITH entry under their own name, for a condition asked row by row (HiddenRows,
+    core.audit.HiddenEntries): what follows reads the few cells found once, and the database plans their view once instead of
+    at every mention."""
     from django.db import connection
     table = connection.ops.quote_name(_provider.cells().model._meta.db_table)
     return f'{table} AS MATERIALIZED (SELECT * FROM {table})'
@@ -1237,7 +1245,9 @@ class HiddenRows(models.Expression):
         alias = query.get_initial_alias()
         query.alias_map[alias] = FoundRow(alias, self.seal.model, [compiler.compile(column) for column in self.columns])
         inner, params = query.get_compiler(connection=connection).as_sql()
-        return f'EXISTS ({inner})', params
+        # The hidden cells once for the whole condition: planned at every mention, the view they come from cost more than the
+        # read of a short list.
+        return f'(WITH {cells_read_once()} SELECT EXISTS ({inner}))', params
 
 
 class FoundRow(BaseTable):
@@ -1265,6 +1275,11 @@ def _hidden_rows(seal, part=None):
     found = _reach_of_person()
     if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
         return None
+    # Built once for the reads of a request: it knows nothing of the person, and a page asks the same table many times.
+    return memo(('hidden rows', seal.model, part, this_minute()), lambda: _built(seal, part))
+
+
+def _built(seal, part):
     token = _building.set(True)
     try:
         condition = hidden(seal, part)
@@ -1276,9 +1291,8 @@ def _hidden_rows(seal, part=None):
 def hidden_among(model, ids):
     """The ids among `ids` of the rows of `model` hidden from whoever is looking, in one statement driven by those ids
     (`pk IN ids AND the seal's condition`): what a question about given rows asks (the alarm router: which of a pass's
-    alarms lie on a sealed cell, which of those a person may see). A manager's read of them writes `NOT (pk IN (every
-    hidden row))`, whose subquery runs over the whole table: every alarm ever recorded, on every pass, wherever some work
-    was hidden (sealing-hotfix REVIEW-1 M-3)."""
+    alarms lie on a sealed cell, which of those a person may see): the hidden ones themselves, where a manager's read
+    leaves them out."""
     ids = list(ids)
     seal = seal_of(model)
     rows = _hidden_rows(seal) if ids and seal is not None and seal.filters else None

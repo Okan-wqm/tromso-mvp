@@ -10696,6 +10696,33 @@ refuses it). Two tests are left out of the check, each by its exact id and with 
 (`core.testing.MIDNIGHT_EXEMPT`, which may only shrink: `MIDNIGHT_EXEMPT_MOST`): the two that run makemigrations, which
 reads migration files that name `django.utils.timezone.now` as a value, under the check a mock it cannot deconstruct.
 
+### Farms and stores run at random, read twice
+
+The stock, the feeding, the withdrawals and the store are read by readers that ask only what the days shown need. What such a
+reader may get wrong is a case nobody thought of, so two tests make farms nobody thought of and read each twice:
+
+- `farm/tests/test_random_farms.py`: seven units of two sites (one on Oslo's clock, one on Santiago's), several batches that stand
+  together for years, everything the program lets a farm do (stockings, opening balances, moves, splits, gradings, deaths, culls,
+  escapes, harvests, deliveries, weighings, feedings, water, tables, treatments in days and in degree-days, floors, voids, records
+  dated back and entered again, a confidential trial), all of it through the program's own services: what is refused is refused, and
+  asserted to be. `random_farm.py` makes the farm; `plain_farm.py` and `plain_holds.py` read it plainly, everything from the first
+  day by the shortest path, written from the rules and using none of the product's folds. Compared to the last digit: the stock,
+  presence, estimates, rations, the last meal, the feed conversion (to twenty digits), who is held until when and
+  why, and what a write asks before it is saved.
+- `inventory/tests/test_random_stores.py` with `plain_store.py`: three silos counted together, one by one, in part or never, and a
+  site of one store.
+
+**A failure names its farm** (the seed), the step and the figure; the same seed and steps make the same farm again. The suite runs a
+few short ones. After a change to a reader, more and longer ones are run by hand:
+
+```
+RANDOM_FARMS=100-139 RANDOM_FARM_STEPS=250 scripts/test.sh farm.tests.test_random_farms
+RANDOM_STORES=100-139 RANDOM_STORE_STEPS=400 scripts/test.sh inventory.tests.test_random_stores
+```
+
+A rule that changes on purpose changes in the plain reading too, by hand and from the rule: copied from the reader, it proves
+nothing.
+
 ### The behaviour catalogue and the end-to-end story
 
 `docs/behaviour/NN-<chapter>.md` is the behaviour catalogue (owner, 27.11.2026), one file per chapter in the farm's own

@@ -1215,7 +1215,7 @@ class DensityHelpTests(TankTestCase):
     CAGE = ('Food fish and broodstock of salmon and rainbow trout may stand at no more than {} kg/m³ in an open cage '
             '(akvakulturdriftsforskriften § 25), whatever you set here: above it you are asked before the fish are saved. '
             'A slaughter cage and a closed unit are not bound by it.')
-    LAND = 'The law gives a unit on land, a tank or a pond, no such figure: it is the farm’s own choice.'
+    LAND = 'A tank or a pond is judged by the figure you set here alone, not by the law’s density for open cages.'
 
     def helped(self, kind, unit=None):
         page = self.draft(unit_data(self.hall, kind, _draft='kind')) if unit is None else \

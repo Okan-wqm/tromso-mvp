@@ -299,7 +299,8 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
     @staticmethod
     def _density_help(kind):
         """What the max density is and what the law says of it (LAW-7; farm/stock/at_sea.py): a figure for an open cage, the
-        one a stocking is asked about, and none for a unit on land."""
+        one a stocking is asked about. Of a unit on land it says what the program does, not that the law has no figure: whether
+        one counts as a closed unit there is a question to the authority."""
         said = [WORDING[('max_density_kg_m3', None)][1]]
         if kind == Kind.CAGE:
             said.append(gettext(
@@ -308,7 +309,7 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
                 'A slaughter cage and a closed unit are not bound by it.') % {
                     'most': floatformat(platform.cage_max_density(), '-2g')})
         elif kind is not None:
-            said.append(gettext('The law gives a unit on land, a tank or a pond, no such figure: it is the farm’s own choice.'))
+            said.append(gettext('A tank or a pond is judged by the figure you set here alone, not by the law’s density for open cages.'))
         return ' '.join(map(str, said))
 
     def _capacity(self, unit, adding):

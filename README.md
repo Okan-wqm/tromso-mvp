@@ -333,7 +333,7 @@ status and water type, a form in the dialog and delete. The form has five inner 
 - **Capacity**: the max density; the volume, water volume, freeboard and max biomass are shown, never
   typed. The help of the max density says what the law says of the kind: for a cage the density of
   akvakulturdriftsforskriften § 25, read from the platform setting the stocking asks by (`cage_max_density`, 25 kg/m³;
-  Production units, A site at sea) with its exceptions; for a tank or a pond that the law gives no such figure.
+  Production units, A site at sea) with its exceptions; for a tank or a pond that the figure set there is the one it is judged by.
 - **Details**: installation date, description, notes.
 
 **Copy** (`/tanks/new/?copy=<id>`, on each row and on the unit's page, for who may add a unit) opens the

@@ -4669,6 +4669,13 @@ msgstr ""
 "%(location)s yerinden %(date)s tarihli gizli bir çalışma için alım stoksuz kalırdı: orada "
 "yalnızca %(available)s %(unit)s %(item)s (lot %(lot)s) olurdu. Bunu düzeltin."
 
+msgid ""
+"A tank or a pond is judged by the figure you set here alone, not by the law’s density for open "
+"cages."
+msgstr ""
+"Bir tank veya havuz yalnızca burada yazdığınız değere göre değerlendirilir, yasanın açık kafesler"
+" için verdiği yoğunluğa göre değil."
+
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr "Bu arada başka bir deney bir tank ya da sistem ayırdı: yerlere bakıp yeniden deneyin."
 
@@ -10672,6 +10679,16 @@ msgstr ""
 "Torbada ya da irsaliyede varsa yukarıda doldurun. Yalnızca ikisinde de yoksa işaretleyin "
 "(etkinlik günlüğü bunu kritik olarak işaretler)."
 
+#, python-format
+msgid ""
+"Filled in from %(unit)s. Give this unit its own name and code, and look over the rest before you "
+"save it: its place, its system and its measures. The regulatory unit ID, the installation date, "
+"the description and the notes are left empty."
+msgstr ""
+"%(unit)s biriminden dolduruldu. Bu birime kendi adını ve kodunu verin, kaydetmeden önce gerisini "
+"de gözden geçirin: yerini, sistemini ve ölçülerini. Resmî birim numarası, kurulum tarihi, "
+"açıklama ve notlar boş bırakıldı."
+
 msgid ""
 "Filled in from a ready role. Change the name and the rights as the farm needs them: there is no "
 "role until you save, and nobody has it until you give it to them."
@@ -11046,6 +11063,17 @@ msgstr "Takip mesajı sonrası (saniye)"
 
 msgid "Food fish (matfisk)"
 msgstr "Pazar balığı (matfisk)"
+
+#, python-format
+msgid ""
+"Food fish and broodstock of salmon and rainbow trout may stand at no more than %(most)s kg/m³ in "
+"an open cage (akvakulturdriftsforskriften § 25), whatever you set here: above it you are asked "
+"before the fish are saved. A slaughter cage and a closed unit are not bound by it."
+msgstr ""
+"Somon ve gökkuşağı alabalığının besi balığı ile damızlıkları açık bir kafeste en fazla %(most)s "
+"kg/m³ yoğunlukta durabilir (akvakulturdriftsforskriften § 25); buraya ne yazarsanız yazın, bunun "
+"üzerinde balıklar kaydedilmeden önce size sorulur. Kesim kafesi ve kapalı birim için geçerli "
+"değildir."
 
 msgid ""
 "Food fish and broodstock of salmon and rainbow trout that take a cage above this density are "
@@ -23868,6 +23896,10 @@ msgstr ""
 
 msgid "The system is on another site than the production department."
 msgstr "Sistem, üretim departmanından başka bir sahada."
+
+#, python-format
+msgid "The system of %(unit)s is not filled in: choose one, or leave this unit outside a system."
+msgstr "%(unit)s biriminin sistemi doldurulmadı: bir sistem seçin veya bu birimi sistem dışında bırakın."
 
 msgid "The system that runs the parts"
 msgstr "Parçaları çalıştıran sistem"

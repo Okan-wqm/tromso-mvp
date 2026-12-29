@@ -997,6 +997,12 @@ msgstr[0] "%(count)s üretim departmanı hiçbir sahada değil."
 msgstr[1] "%(count)s üretim departmanı hiçbir sahada değil."
 
 #, python-format
+msgid "%(count)s record you may not see"
+msgid_plural "%(count)s records you may not see"
+msgstr[0] "görme yetkiniz olmayan %(count)s kayıt"
+msgstr[1] "görme yetkiniz olmayan %(count)s kayıt"
+
+#, python-format
 msgid ""
 "%(count)s recurring task is not planned up to today: its tasks for today are missing here until "
 "the task job (manage.py generate_tasks) runs."
@@ -1311,6 +1317,10 @@ msgstr ""
 #, python-format
 msgid "%(field)s “%(record)s” is deleted."
 msgstr "%(field)s “%(record)s” silinmiş."
+
+#, python-format
+msgid "%(filed)s; a correction is started"
+msgstr "%(filed)s; bir düzeltme başlatıldı"
 
 #, python-format
 msgid "%(first)s and %(second)s"
@@ -4583,6 +4593,9 @@ msgstr ""
 "Bir saha, sizinle paylaşılmayan gizli bir çalışmadaki balıklarla birlikte, izinlerinin herhangi "
 "bir anda izin verdiğinden (MTB) fazlasını tutacak. Yine de devam etmek için aşağıdaki kutuyu "
 "işaretleyin."
+
+msgid "A site’s reports of a year"
+msgstr "Bir sahanın bir yıllık raporları"
 
 msgid ""
 "A snoozed alarm is still raised, kept and cleared; nobody is notified of it and it is not "
@@ -8757,6 +8770,9 @@ msgstr "Kurayla dağıtıldı, o günkü kodlarla: %(deal)s."
 msgid "Deaths"
 msgstr "Ölümler"
 
+msgid "Deaths until then are not counted. Check the number and the unit’s other plans."
+msgstr "O güne kadar ölecek balıklar hesaba katılmadı. Sayıyı ve birimin diğer planlarını kontrol edin."
+
 msgid "Decided at"
 msgstr "Karar zamanı"
 
@@ -9989,6 +10005,9 @@ msgstr "%(year)s yılının bütün resmî tatilleri listede. Başka bir yıl se
 msgid "Every reason"
 msgstr "Tüm nedenler"
 
+msgid "Every record the report read is listed, also one that moves none of its figures."
+msgstr "Raporun okuduğu her kayıt listelenir; hiçbir rakamı değiştirmeyenler de."
+
 msgid "Every site"
 msgstr "Tüm sahalar"
 
@@ -11175,6 +11194,9 @@ msgstr ""
 
 msgid "For food"
 msgstr "Gıda için"
+
+msgid "For food or not"
+msgstr "Gıda için ya da değil"
 
 msgid "For the calcite and aragonite saturation, in water of 5 to 44 ‰."
 msgstr "Kalsit ve aragonit doygunluğu için, 5 ile 44 ‰ arasındaki suda."
@@ -12723,6 +12745,14 @@ msgstr "CO₂ bölgesinde: sınırın %(margin)s pH ötesinde"
 #, python-format
 msgid "In the NH₃ region: %(margin)s pH past the limit"
 msgstr "NH₃ bölgesinde: sınırın %(margin)s pH ötesinde"
+
+#, python-format
+msgid ""
+"In the book now: %(book)s fish; planned to arrive: %(arriving)s; in the unit’s other open plans: "
+"%(leaving)s."
+msgstr ""
+"Şu an defterde: %(book)s balık; gelmesi planlanan: %(arriving)s; birimin diğer açık planlarında: "
+"%(leaving)s."
 
 msgid "In the library"
 msgstr "Kütüphanede"
@@ -14530,6 +14560,12 @@ msgstr "İzleme"
 msgid "Monitoring boards"
 msgstr "İzleme panoları"
 
+msgid "Month"
+msgstr "Ay"
+
+msgid "Month by month"
+msgstr "Ay ay"
+
 msgid "Monthly"
 msgstr "Aylık"
 
@@ -14992,6 +15028,9 @@ msgstr ""
 
 msgid "No alarm yet."
 msgstr "Henüz alarm yok."
+
+msgid "No annual duty outside this system this year."
+msgstr "Bu yıl bu sistemin dışında yıllık bir yükümlülük yok."
 
 msgid ""
 "No answer came from the server, so it is not certain that this was saved. What you entered is "
@@ -15750,6 +15789,9 @@ msgstr "Çalışma süresi grubu yok."
 msgid "No year class"
 msgstr "Yıl sınıfı yok"
 
+msgid "No yearly report and no notice this year."
+msgstr "Bu yıl yıllık rapor ve bildirim yok."
+
 msgid "Nobody"
 msgstr "Hiç kimse"
 
@@ -15941,6 +15983,9 @@ msgstr "Sayılmadı: rapor başlangıç tarihi yok"
 
 msgid "Not due"
 msgstr "Zamanı gelmedi"
+
+msgid "Not due yet"
+msgstr "Henüz gerekmiyor"
 
 #, python-format
 msgid "Not every unit: %(reason)s"
@@ -16236,6 +16281,9 @@ msgstr "Eksik bir değer için hiçbir şey doldurulmaz."
 msgid "Nothing is in stock: receive a delivery first."
 msgstr "Stokta hiçbir şey yok: önce bir teslimat alın."
 
+msgid "Nothing is known to be missing: the site is not set up for its reports."
+msgstr "Eksik olduğu bilinen bir şey yok: saha, raporları için ayarlanmamış."
+
 msgid "Nothing is owed there: it was filed, closed already or is not due."
 msgstr "Orada bir şey gerekmiyor: bildirildi, zaten kapatıldı veya zamanı gelmedi."
 
@@ -16320,6 +16368,9 @@ msgstr "Çizilecek bir şey yok: önümüzdeki günlerde ihtiyaç yok."
 msgid "Nothing to plan yet"
 msgstr "Henüz planlanacak bir şey yok"
 
+msgid "Nothing to report"
+msgstr "Bildirilecek bir şey yok"
+
 msgid "Nothing to show yet"
 msgstr "Henüz gösterilecek bir şey yok"
 
@@ -16341,6 +16392,9 @@ msgstr ""
 
 msgid "Nothing yet"
 msgstr "Henüz yok"
+
+msgid "Nothing: every report owed for the year so far is filed or closed."
+msgstr "Hiçbir şey: yılın şimdiye kadar gereken her raporu sunuldu ya da kapatıldı."
 
 msgid "Notifiable diagnosis"
 msgstr "Bildirimi zorunlu tanı"
@@ -17730,6 +17784,9 @@ msgstr "Her ölçüm noktasından plan"
 msgid "Plan harvest"
 msgstr "Hasat planla"
 
+msgid "Plan it anyway"
+msgstr "Yine de planla"
+
 msgid "Plan this day"
 msgstr "Bu günü planla"
 
@@ -17767,6 +17824,9 @@ msgstr ""
 #, python-format
 msgid "Planned for %(date)s."
 msgstr "Planlanan gün: %(date)s."
+
+msgid "Planned for more than expected in the unit"
+msgstr "Birimde beklenenden fazlası için planlandı"
 
 msgid "Planned harvests and transports this plan cannot count:"
 msgstr "Bu planın hesaba katamadığı planlı hasat ve taşımalar:"
@@ -18498,6 +18558,9 @@ msgstr "Kaydedildi: %(record)s"
 
 msgid "Records"
 msgstr "Kayıtlar"
+
+msgid "Records changed since"
+msgstr "Sonradan kayıtları değişti"
 
 msgid "Records of the farm"
 msgstr "Çiftliğin kayıtları"
@@ -19840,6 +19903,9 @@ msgstr "Hedefleri Üretim planlarında belirleyin"
 msgid "Set the status to Closed; the site stays open until that day."
 msgstr "Durumu Kapalı yapın; saha o güne kadar açık kalır."
 
+msgid "Set up the site"
+msgstr "Sahayı ayarla"
+
 msgid "Settings"
 msgstr "Ayarlar"
 
@@ -20549,6 +20615,9 @@ msgstr "Hâlâ yükleniyor mu? Tam sayfayı açın"
 #, python-format
 msgid "Still open after its snooze (opened %(opened)s): %(summary)s"
 msgstr "Ertelemesinden sonra hâlâ açık (açılış %(opened)s): %(summary)s"
+
+msgid "Still to do"
+msgstr "Yapılacaklar"
 
 msgid "Stock"
 msgstr "Stok"
@@ -23155,6 +23224,25 @@ msgid "The plan from a past start reads the records as they stood that day."
 msgstr "Geçmiş bir başlangıçtan plan, kayıtları o günkü halleriyle okur."
 
 #, python-format
+msgid ""
+"The plan is for %(asked)s fish; %(unit)s is expected to have %(left)s fish of %(batch)s for it on"
+" %(date)s."
+msgstr ""
+"Plan %(asked)s balık için; %(date)s günü %(unit)s biriminde bu plan için %(batch)s partisinden "
+"%(left)s balık olması bekleniyor."
+
+#, python-format
+msgid ""
+"The plan is for %(asked)s; %(unit)s is expected to have %(left)s of %(batch)s for it on %(date)s:"
+" %(fish)s fish at an estimated %(weight)s (%(measured)s)."
+msgstr ""
+"Plan %(asked)s için; %(date)s günü %(unit)s biriminde bu plan için %(batch)s partisinden %(left)s"
+" olması bekleniyor: tahminen %(weight)s ağırlığında %(fish)s balık (%(measured)s)."
+
+msgid "The plan is for more than its unit is expected to hold on the day."
+msgstr "Plan, biriminin o gün barındırması beklenenden fazlası için."
+
+#, python-format
 msgid "The plan of %(count)d day was cleared."
 msgid_plural "The plans of %(count)d days were cleared."
 msgstr[0] "%(count)d günün planı temizlendi."
@@ -23180,12 +23268,31 @@ msgstr ""
 "%(unit)s biriminin %(date)s tarihli planlı hasadında planlanmış kilo yok (Operasyonlar › Hasat › "
 "Hasat planı)."
 
+msgid "The planned slaughter is reported for each slaughter facility, not for a site:"
+msgstr "Planlanan kesim bir saha için değil, her kesimhane için bildirilir:"
+
 msgid ""
 "The planned-slaughter notice is filed per facility; it also needs the company that files for the "
 "facility (its operator, Purchasing › Suppliers) to have a 9-digit organisation number."
 msgstr ""
 "Planlı kesim bildirimi tesis başına verilir; ayrıca tesis adına bildirimi yapan şirketin "
 "(işletmecisi, Satın alma › Tedarikçiler) 9 haneli bir kuruluş numarası olması gerekir."
+
+#, python-format
+msgid ""
+"The plan’s kilos were not checked: the average of %(batch)s in %(unit)s was last measured too "
+"long ago (%(measured)s). Weigh a sample to know what the unit holds."
+msgstr ""
+"Planın kiloları kontrol edilmedi: %(unit)s birimindeki %(batch)s partisinin ortalaması en son çok"
+" önce ölçüldü (%(measured)s). Birimde ne olduğunu bilmek için bir örnek tartın."
+
+#, python-format
+msgid ""
+"The plan’s kilos were not checked: the feeding protocols give no expected weight of %(batch)s in "
+"%(unit)s on %(date)s."
+msgstr ""
+"Planın kiloları kontrol edilmedi: yemleme protokolleri %(date)s günü %(unit)s birimindeki "
+"%(batch)s partisi için beklenen bir ağırlık vermiyor."
 
 msgid "The points can be given once the profile is created."
 msgstr "Noktalar profil oluşturulduktan sonra girilebilir."
@@ -24085,6 +24192,14 @@ msgid "The transport planned for %(date)s has no destination yet: its fish are s
 msgstr "%(date)s için planlanan taşımanın hedef birimi henüz yok: balıkları hâlâ burada sayılıyor."
 
 #, python-format
+msgid ""
+"The transport to %(unit)s planned for %(date)s gives no number of fish: those it brings are not "
+"counted."
+msgstr ""
+"%(unit)s birimine %(date)s için planlanan nakil balık sayısı vermiyor: getireceği balıklar hesaba"
+" katılmadı."
+
+#, python-format
 msgid "The treatment of %(date)s has no amount used (Operations › Health): the report asks for it."
 msgstr "%(date)s tarihli tedavide kullanılan miktar yok (Operasyonlar › Sağlık): rapor bunu ister."
 
@@ -24522,6 +24637,9 @@ msgstr ""
 
 msgid "The working day is longer than the longest allowed."
 msgstr "Çalışma günü, izin verilen en uzun günden uzun."
+
+msgid "The year and its notices"
+msgstr "Yıl ve bildirimleri"
 
 msgid "The year cannot be later than next year (in press)."
 msgstr "Yıl gelecek yıldan (baskıda) sonra olamaz."
@@ -25435,6 +25553,9 @@ msgstr "Düzeltmek için kayıtları iptal edebilen birinden iptal etmesini iste
 
 msgid "To correct it, void it and record it again."
 msgstr "Düzeltmek için iptal edin ve yeniden kaydedin."
+
+msgid "To file"
+msgstr "Sunulacak"
 
 msgid "To fix before it can start"
 msgstr "Başlamadan önce düzeltilecekler"
@@ -26464,6 +26585,9 @@ msgstr "Neler girer"
 
 msgid "What caused it, or what is thought to have."
 msgstr "Nedeni veya neden olduğu düşünülen şey."
+
+msgid "What changed in its records since it was filed"
+msgstr "Sunulduktan sonra kayıtlarında ne değişti"
 
 msgid ""
 "What everyone who works its tanks must do: protective equipment, disinfection, the order the "
@@ -27812,6 +27936,12 @@ msgid "and"
 msgstr "ve"
 
 #, python-format
+msgid "and %(count)s earlier change"
+msgid_plural "and %(count)s earlier changes"
+msgstr[0] "ve daha önceki %(count)s değişiklik"
+msgstr[1] "ve daha önceki %(count)s değişiklik"
+
+#, python-format
 msgid "and %(count)s more: all alarms"
 msgstr "ve %(count)s tane daha: tüm alarmlar"
 
@@ -27968,6 +28098,9 @@ msgstr "sayımdan önce"
 msgid "before the fish came"
 msgstr "balıklar gelmeden önce"
 
+msgid "before the reports-from date"
+msgstr "raporlama başlangıç tarihinden önce"
+
 #, python-format
 msgid "below %(limit)s"
 msgstr "%(limit)s altında"
@@ -27998,6 +28131,10 @@ msgstr "%(first)s – %(last)s ayrılmış"
 #, python-format
 msgid "border pH %(ph)s, margin %(margin)s"
 msgstr "sınır pH %(ph)s, pay %(margin)s"
+
+#, python-format
+msgid "by %(day)s"
+msgstr "son gün %(day)s"
 
 #, python-format
 msgid "by %(name)s"
@@ -28704,6 +28841,10 @@ msgstr "yemleme tablosu hücreleri"
 msgid "feeds"
 msgstr "yemler"
 
+#, python-format
+msgid "filed %(day)s"
+msgstr "%(day)s tarihinde sunuldu"
+
 msgid "filed by the slaughterhouse or packing plant: a farm owes it only when it runs its own"
 msgstr ""
 "kesimhane veya paketleme tesisi tarafından bildirilir: çiftlik yalnızca kendi tesisi varsa "
@@ -28890,6 +29031,10 @@ msgid "in a flood message of %(alarms)s alarm"
 msgid_plural "in a flood message of %(alarms)s alarms"
 msgstr[0] "%(alarms)s alarmlık bir sel mesajında"
 msgstr[1] "%(alarms)s alarmlık bir sel mesajında"
+
+#, python-format
+msgid "in place of %(before)s"
+msgstr "%(before)s yerine"
 
 msgid "in place of the area’s value"
 msgstr "bölgenin değeri yerine"
@@ -29197,6 +29342,9 @@ msgstr "%(date)s tarihinden beri boş sahaya, bildirimi verilmemiş balık gelme
 #, python-format
 msgid "no fish held at %(site)s since %(date)s"
 msgstr "%(date)s tarihinden beri %(site)s sahasında balık yok"
+
+msgid "no fish it is asked for"
+msgstr "kapsadığı balık yok"
 
 msgid "no fish now"
 msgstr "şu anda balık yok"

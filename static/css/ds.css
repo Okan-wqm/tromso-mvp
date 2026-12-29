@@ -190,7 +190,7 @@
 /* What only paper has (a box to tick before a name) and what only a screen can use (its buttons). */
 @media screen { .ui-paper-only { display: none; } }
 @media print { .ui-screen-only { display: none; } }
-.ui-paper-box { display: inline-block; width: 1.1em; height: 1.1em; border: 1.5px solid var(--text-1); }
+.ui-paper-box { display: inline-block; width: 1.1em; height: 1.1em; border: 1.5px solid var(--line-control); }
 :is(.ui-table, .data-table) { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-body); }
 :is(.ui-table, .data-table) :is(th, td) { padding: 10px var(--space-3); border-bottom: 1px solid var(--line-hair); text-align: left; vertical-align: top; }
 :is(.ui-table, .data-table) thead th {

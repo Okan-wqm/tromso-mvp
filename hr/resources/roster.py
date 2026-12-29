@@ -76,7 +76,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
                            # the way to People on site for who reads the schedule and has no Today to find it on
                            'to_on_site': not request.user.has_perm('hr.view_attendancerecord')}
 
-    CREW = 'hr.crew_shiftassignment'
+    CREW = scope.CREW
 
     @classmethod
     def crew(cls, request, week):

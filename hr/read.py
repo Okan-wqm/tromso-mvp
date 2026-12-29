@@ -4,8 +4,12 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
 from decimal import Decimal
+from functools import reduce
+from operator import or_
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Exists, OuterRef, Q, Subquery, Value
@@ -16,6 +20,7 @@ from django.utils.translation import gettext as _
 from core.dates import company_zone, on_clock_or_earlier, weekday_day
 from core.models import in_tree_order
 from core.navigation import Badge
+from core.people import person_name, who_can
 from farm.clocks import clocks
 from farm.models import ProductionDepartment
 from farm.models.site import zone_of
@@ -853,7 +858,29 @@ def _site_name(row):
 # The right to every name on the evacuation list; without it a person reads the names they may read elsewhere: of the people
 # they reach (hr.scope), for who reads the attendance or the shift schedule.
 EVERY_NAME = 'hr.on_site_attendancerecord'
-READS_PEOPLE = ('hr.view_attendancerecord', 'hr.view_shiftassignment')
+READS_PEOPLE = ('hr.view_attendancerecord', 'hr.view_shiftassignment')     # either opens the list
+REACHES_EVERY_NAME = (EVERY_NAME, scope.ALL)                               # and either of these gives every name on it
+READERS_NAMED = 3                  # who can read every name is said by name up to so many, else as a number
+
+
+def reads_every_name(user):
+    """Whether `user` reads the name of everybody on the list for an evacuation: THE rule, of the list (`on_site`) and of who is
+    said to be able to (`every_name_readers`). A right that opens the list, and Names on site or Everyone's reach."""
+    return (any(user.has_perm(each) for each in READS_PEOPLE)
+            and any(user.has_perm(each) for each in REACHES_EVERY_NAME))
+
+
+def every_name_readers(day=None):
+    """The accounts beside the platform admins that `reads_every_name` holds for and that can be here to do it on `day` (the
+    company's today): active, with a password set (an invitation nobody took up reads nothing), and not of a person whose
+    employment has not begun or is over: their account stays (hr.services.leave_company). Worked out when it is asked and
+    never stored, so the last one who leaves, is made inactive or loses the role is missed at once."""
+    day = day or site_today(None)
+    held = [reduce(or_, (Q(pk__in=who_can(*right.split('.')).values('pk')) for right in rights))
+            for rights in (READS_PEOPLE, REACHES_EVERY_NAME)]
+    away = Employee.objects.filter(Q(joined_on__gt=day) | Q(left_on__lt=day), user=OuterRef('pk'))
+    return (get_user_model().objects.filter(*held, ~Exists(away), is_superuser=False)
+            .exclude(password__startswith=UNUSABLE_PASSWORD_PREFIX).order_by('first_name', 'last_name', 'username'))
 
 
 @dataclass(frozen=True)
@@ -881,7 +908,9 @@ class OnSite:
     moment: object
     zone: object               # the company's clock, which the list's own time is said on
     sites: list                # [SitePeople] by name, the people placed at no site last
-    every_name: bool           # the viewer holds EVERY_NAME
+    every_name: bool           # the viewer reads every name (`reads_every_name`)
+    readers: int               # how many others than the platform admins do (`every_name_readers`): 0 is said, loudly
+    reader_names: list         # who they are, for a viewer who reads a part and may read a colleague's name; [] else
 
     @property
     def count(self):
@@ -896,14 +925,17 @@ def on_site(user, moment=None):
     """Who is on site at `moment`, site by site, for an evacuation: the people the count of On site now counts (`muster`), and
     beside them the people planned now who are not clocked in, of whom nobody knows. Everybody of the farm, whichever panel it
     is opened from: a list that left some out would be read as whole. The names are those of the board's people (whom the
-    viewer reaches today, `_on_the_board`), or every one with EVERY_NAME."""
+    viewer reaches today, `_on_the_board`), or every one (`reads_every_name`). Who reads a part is told whom to ask for the
+    rest; who reads no colleague's name (a person from outside, alone on their list) is told how many there are."""
     moment = moment or timezone.now()
     roster = DutyRoster(moment, people=Employee.all_objects.filter(Q(is_deleted=False) | _still_in(moment)))
-    every_name = user.has_perm(EVERY_NAME)
-    named = set()
+    every_name = reads_every_name(user)
+    named, colleague = set(), False
+    readers = list(every_name_readers(timezone.localdate(moment, zone_of(None))))
     if not every_name and any(user.has_perm(permission) for permission in READS_PEOPLE):
         low, high = roster._days(moment)
-        named = set(_on_the_board(user, low, high, None).values_list('pk', flat=True))
+        people = dict(_on_the_board(user, low, high, None).values_list('pk', 'user'))
+        named, colleague = set(people), any(account != user.pk for account in people.values()) or _reads_a_crew(user, high)
     sites = {}
     for each in roster.at():
         if _here(each) or (each.on_shift and each.presence == OUT):
@@ -919,7 +951,13 @@ def on_site(user, moment=None):
         here = sorted((replace(each, said_left=given.get(each.employee.pk)) for each in rows if _here(each)),
                       key=lambda each: each.presence == FORGOTTEN)
         found.append(SitePeople(name, zone_of(rows[0].site), *split(here), *split([each for each in rows if not _here(each)])))
-    return OnSite(moment, zone_of(None), found, every_name)
+    return OnSite(moment, zone_of(None), found, every_name, len(readers),
+                  [person_name(each) for each in readers] if colleague and len(readers) <= READERS_NAMED else [])
+
+
+def _reads_a_crew(user, day):
+    """Whether the viewer reads the names of the people beside them on `day` on the Shift schedule (its Crew block)."""
+    return (user.has_perm('hr.view_shiftassignment') and user.has_perm(scope.CREW) and bool(scope.colleagues(user, day, day)))
 
 
 # ---- the team overview and the organisation chart -------------------------------------------------------------------

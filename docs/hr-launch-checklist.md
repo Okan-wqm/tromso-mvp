@@ -43,6 +43,7 @@ once; it never changes a role an administrator has edited.
 |---|---|---|
 | The person | their own week, punches, leave requests with type and reason | |
 | A colleague in the same production department, with **Crew** | name, shift code and times on the days both are in the department | note, leave, leave type, absence, punches, employee number, hours |
+| Whoever leads an evacuation: a holder of **Names on site** (in the Production manager role), or of **Everyone** with Read on attendance or shifts | on People on site, the name of everyone clocked in on the farm and of who is planned now and not clocked in; every opening is logged | |
 | A department manager, or a holder of **All production**, with Read on leave | the requests of their people with dates and status | the leave type unless they may also decide (Edit), the reason, the decision note |
 | The same, with Edit on leave | the type and dates too, to replace a shift | the reason, the decision note |
 | A holder of **Everyone** (HR) | everything about every person, office people in Company › HR, production people in Production › Team | |

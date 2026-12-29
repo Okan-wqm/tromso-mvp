@@ -26,6 +26,7 @@ from .names import by_name
 
 ALL = 'hr.all_employee'
 ALL_PRODUCTION = 'hr.all_production_employee'
+CREW = 'hr.crew_shiftassignment'
 PRODUCTION, OFFICE = 'production', 'office'
 
 # A placement in a live production department: what makes a person a production person on its days.

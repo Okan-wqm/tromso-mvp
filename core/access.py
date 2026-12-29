@@ -2,7 +2,7 @@
 standard permissions (view/add/change/delete) each offers. The project's areas live in
 config/access.py; the role form shows them as a matrix (core.forms.PermissionMatrix).
 
-Create, Edit and Delete include Read: a role that may edit sites may also see them. Crew, All production and
+Create, Edit and Delete include Read: a role that may edit sites may also see them; so does Names on site. Crew, All production and
 Everyone include nothing: they widen whose rows the role's other rights reach (HR's Production manager preset holds All
 production without Read on the Team list, and keeps it that way when it is saved in the matrix). Permissions no
 area offers (roles and users among them) cannot be given to a role, so only the platform admin has
@@ -25,15 +25,16 @@ from . import navigation
 # gives (Resource.scoped), a role with it reaches every row. It includes no other right (INCLUDES_READ). Two more columns
 # widen HR's rows for production: `crew` (Shift schedule: a production worker also sees the name and shift of the people
 # in their own department) and `all_production` (Employees: every production person, never the office's). Each is
-# offered by its one area; the other rows have an empty cell there.
+# offered by its one area; the other rows have an empty cell there. `on_site` (Attendance) shows every name on the list of
+# people on site, for an evacuation, whoever the reader's people are.
 ACTIONS = [('view', _('Read')), ('add', _('Create')), ('change', _('Edit')), ('delete', _('Delete')),
            ('crew', _('Crew')), ('all_production', _('All production')), ('oversee', _('Oversee')),
-           ('all', _('Everyone'))]
+           ('on_site', _('Names on site')), ('all', _('Everyone'))]
 READ = 'view'
 ALL = 'all'
-# The actions that include Read on their area. The others widen rows (crew, all_production, all, oversee) and include
-# nothing.
-INCLUDES_READ = ('add', 'change', 'delete')
+# The actions that include Read on their area: the list of Names on site is opened from the area's own page. The others widen
+# rows (crew, all_production, all, oversee) and include nothing.
+INCLUDES_READ = ('add', 'change', 'delete', 'on_site')
 # The widening columns that are read on their own area's page, through its Read: Crew is drawn only under one's own week on
 # the Shift schedule, so Read beside it is how it works at all (the Production worker preset), never a Read left over from
 # the old matrix rule. The others (all_production, all) widen other areas' rows and stand without Read on their area.
@@ -80,7 +81,7 @@ def permissions():
 
 
 def implied(names):
-    """The permission names plus Read on every area for which Create, Edit or Delete is chosen."""
+    """The permission names plus Read on every area for which a right that includes it (INCLUDES_READ) is chosen."""
     names = set(names)
     for area in areas():
         if READ in area.actions and any(area.perm(action) in names for action in area.actions

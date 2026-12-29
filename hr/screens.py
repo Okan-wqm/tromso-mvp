@@ -35,13 +35,23 @@ SCREENS = {
     ),
     'AttendanceRecord': Screen(
         restore=RESTORE,
-        create=(views.punch,), edit=(views.punch,), read=(views.today,),
+        create=(views.punch,), edit=(views.punch,), read=(views.today, views.on_site),
         columns={'via': system('self for a person\'s own clock-in and out, entered for a lead\'s form and for a stretch '
                                'whose time a lead\'s correction changed (a forgotten clock-out closed by hand)')},
         note="A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open "
              "longer than Scheduling settings' limit is a forgotten clock-out, closed on the Attendance page. The "
              "Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and "
              "void_presence.",
+    ),
+    'ClockOutProposal': Screen(
+        restore=RESTORE,
+        part_of='hr.AttendanceRecord',
+        create=(views.give_clock_out,), edit=(views.give_clock_out,), read=(views.today, views.on_site, views.confirm_clock_out),
+        delete=no('the person changes it while the stretch is open; it goes with a voided stretch'),
+        columns={'record': system('the open stretch of the person who gives the time'),
+                 'left_at': system('typed by the person in the dialog "Give the time you left"')},
+        note='A proposal, never a clock-out: the stretch is closed by hr.services.correct_presence alone, with this time '
+             '(hr.services.confirm_clock_out) or another.',
     ),
     'LeaveRequest': Screen(
         restore=RESTORE,

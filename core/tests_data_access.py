@@ -1011,7 +1011,7 @@ class OneWriterTests(SimpleTestCase):
         self.assertTrue({'AttendanceRecord', 'Employee', 'LeaveRequest', 'Posting', 'ShiftAssignment', 'StockOperation',
                          'Task', 'Report'} <= names, names)
         self.assertEqual({model.__name__ for model in self.declared},
-                         {'AttendanceRecord', 'Employee', 'LeaveRequest', 'Posting', 'ShiftAssignment',
+                         {'AttendanceRecord', 'ClockOutProposal', 'Employee', 'LeaveRequest', 'Posting', 'ShiftAssignment',
                           'InventoryItem'})
 
     def test_a_declared_model_is_written_by_its_service(self):

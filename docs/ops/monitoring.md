@@ -158,6 +158,8 @@ lower bound; `RESET=1` starts the count again, before a change whose effect is t
 with `$1` in place of each value (`pg_stat_statements`). It writes no slow statement to its log, and of a refused one the
 error alone, because the program's statements hold what people typed, and the log is kept for months outside the rules on
 privacy and erasure; the web server's, the jobs' and the alarm worker's logs leave the refused row out too (`core/logs.py`).
+The one-time link of an invitation or a reset mail opens an account while it lives: these logs keep its beginning only
+(`/accounts/reset/(not logged)`), whatever follows it, and the proxy's log leaves the key out of the link too.
 
 ## When the alarm worker is red
 

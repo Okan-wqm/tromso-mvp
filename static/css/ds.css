@@ -181,6 +181,8 @@
   .ui-filters[open] > .ui-btn .icon { transform: rotate(180deg); }
   .ui-filters:not([open]) ~ :not(.ui-filters-said) { display: none !important; }     /* whatever draws a control: a grid, a flex row, the page's own */
   .ui-filters:not([open]) ~ .ui-filters-said { display: block; flex: 0 1 auto; align-self: center; min-width: 0; margin: 0; color: var(--text-1); font-size: var(--fs-small); font-weight: 600; overflow-wrap: anywhere; }
+  .filters:has(> .ui-filters:not([open])) { padding-bottom: 1.25rem; }     /* a card's foot was its last field's margin */
+  .filters > .ui-filters[open] { margin-bottom: var(--space-3); }
   .ui-more { display: block; margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
   .ui-more > summary { width: fit-content; list-style: none; color: var(--action); font-size: var(--fs-small); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .ui-more > summary::-webkit-details-marker, .ui-more[open] .ui-more-closed, .ui-more:not([open]) .ui-more-open { display: none; }

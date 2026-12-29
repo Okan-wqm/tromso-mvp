@@ -75,6 +75,11 @@ test('on a phone the filters stand behind one button that says their number, and
       const box = await tab.locator('#shared summary').boundingBox();
       assert.ok(box && box.height >= 44, `${at}: a button for a finger`);
       assert.deepEqual(await told(tab, '#shared summary'), { name: 'Filters (1)', expanded: false }, at);
+      const foot = await tab.evaluate(() => {
+        const [card, last] = ['#fields', '#fields .ui-filters-said'].map((each) => document.querySelector(each)?.getBoundingClientRect().bottom ?? 0);
+        return (card ?? 0) - (last ?? 0);
+      });
+      assert.ok(foot >= 12, `${at}: a closed card has its foot (${foot})`);
 
       await tab.locator('#shared input[type="search"]').focus();
       await tab.keyboard.press('Tab');

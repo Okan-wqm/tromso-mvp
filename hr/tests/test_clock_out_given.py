@@ -157,6 +157,17 @@ class TheLeadTests(GivenCase):
                     if name != 'hr:production_on_site':
                         self.assertContains(self.ask(self.lead, name, look=look), self.url)
 
+    def test_both_dialogs_open_and_save_in_the_new_look(self):
+        for actor, name, args, label in ((self.ann, GIVE, (), 'When did you leave?'), (self.lead, CONFIRM, (self.open.pk,), 'Note')):
+            with self.subTest(name=name):
+                page = self.ask(actor, name, *args, look='next')
+                self.assertContains(page, 'data-ui="next"')
+                self.assertContains(page, 'data-island="record-form"')
+                self.assertContains(page, label)
+        data = {'version': services.shown_proposal(self.proposal), 'note': 'Clock-out forgotten'}
+        self.ask(self.lead, CONFIRM, self.open.pk, data=data, look='next')
+        self.assertEqual(self.stretch(), (LEFT, 'entered', 2))
+
     def test_the_lead_closes_the_stretch_with_it_as_a_correction(self):
         page = self.ask(self.lead, CONFIRM, self.open.pk)
         self.assertIn(f'{self.in_a.full_name} clocked in 27.02.2026 07:00 and says they left 27.02.2026 15:10.', self.words(page))

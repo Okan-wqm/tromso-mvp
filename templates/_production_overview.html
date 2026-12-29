@@ -94,19 +94,10 @@
           <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:coarse:min-h-12" href="{{ hold.url }}">{% trans "Production units" %}</a>
         </li>
         {% endfor %}
-        {% for ask in asks %}
-        <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:[box-shadow:var(--edge-warn)] tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_auto]" data-attention="{{ ask.kind }}">
-          <span class="tw:flex tw:col-start-1"><span class="ui-chip" data-status="warning">{% include "icons/_icon.html" with name=ask.icon %}{{ ask.chip }}</span></span>
-          <span class="tw:min-w-0 tw:col-start-1 tw:xl:col-start-2 tw:xl:row-start-1"><span class="tw:font-semibold">{{ ask.title }}</span> <span class="tw:text-small tw:text-ink-2">{{ ask.text }}</span></span>
-          <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:xl:col-start-3 tw:xl:row-span-1 tw:coarse:min-h-12" href="{{ ask.url }}">{{ ask.link }}</a>
-        </li>
-        {% endfor %}
+        {% for ask in asks %}{% include "_attention_row.html" with kind=ask.kind icon=ask.icon chip=ask.chip title=ask.title text=ask.text url=ask.url link=ask.link only %}{% endfor %}
         {% if late_tasks %}
-        <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:[box-shadow:var(--edge-warn)] tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_auto]" data-attention="tasks">
-          <span class="tw:flex tw:col-start-1"><span class="ui-chip" data-status="warning">{% include "icons/_icon.html" with name="clock" %}{% trans "Overdue" %}</span></span>
-          <span class="tw:font-semibold tw:min-w-0 tw:col-start-1 tw:xl:col-start-2 tw:xl:row-start-1">{% blocktrans trimmed count count=late_tasks %}{{ count }} task is overdue{% plural %}{{ count }} tasks are overdue{% endblocktrans %}</span>
-          <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:xl:col-start-3 tw:xl:row-span-1 tw:coarse:min-h-12" href="{{ tasks.overdue.url }}">{% trans "Tasks" %}</a>
-        </li>
+        {% blocktrans trimmed count count=late_tasks asvar title %}{{ count }} task is overdue{% plural %}{{ count }} tasks are overdue{% endblocktrans %}{% trans "Overdue" as chip %}{% trans "Tasks" as link %}
+        {% include "_attention_row.html" with kind="tasks" icon="clock" chip=chip title=title url=tasks.overdue.url link=link only %}
         {% endif %}
         {% for row in upcoming.late %}
         <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:[box-shadow:var(--edge-warn)] tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_auto]" data-attention="report">

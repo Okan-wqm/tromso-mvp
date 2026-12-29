@@ -331,8 +331,21 @@ status and water type, a form in the dialog and delete. The form has five inner 
   floating or submersible, circular or square, diameter or side, net depth, submersion depth (submersible
   only), net material, mesh size (half mesh) and frame. Each field has the bounds of its kind in its help.
 - **Capacity**: the max density; the volume, water volume, freeboard and max biomass are shown, never
-  typed.
+  typed. The help of the max density says what the law says of the kind: for a cage the density of
+  akvakulturdriftsforskriften § 25, read from the platform setting the stocking asks by (`cage_max_density`, 25 kg/m³;
+  Production units, A site at sea) with its exceptions; for a tank or a pond that the law gives no such figure.
 - **Details**: installation date, description, notes.
+
+**Copy** (`/tanks/new/?copy=<id>`, on each row and on the unit's page, for who may add a unit) opens the
+New unit form filled in from a unit with what the unit is (`farm/forms/tank.py` `COPIED`): its kind, form,
+measures, stated volume, department, system, water type and origin, max density. Its name and code are
+empty, and so are the regulatory unit ID, the installation date and the texts; its status is a new unit's;
+fish, equipment, sensors and records stay with the unit they are of. The General tab says once what is to
+be looked at again, and still says so when the form is drawn again. It is saved by the tab's own create:
+the same checks, a new unit's sampling points, a new unit's log entry. A department that takes no new unit
+is left empty with its system; a system the person is not shown is left empty and said so, with no reason;
+a unit hidden from them is a 404, as one that never was. One unit at a time: several at once would need a
+second way to save.
 
 The volume, the water volume and the max biomass are **generated columns**: the database works them out
 from the measures on every write (`Tank.water_surface()`: π·d²/4, L·W, an ellipse π·L·W/4, a D-ended
@@ -9915,6 +9928,9 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
 2. The form on `TabbedForm` and the `Resource`, each in its own module (`farm/forms/<tab>.py`,
    `farm/resources/<tab>.py`, the model in `farm/models/<tab>.py`); the URLs and the admin follow from
    the registered resource and the model, nothing to add by hand.
+   A form that names `copied` fields gives the tab a **Copy** (`Resource.copies`): the New form filled in from a record
+   (`?copy=<id>`), saved by the same create. Name only what the record is, never what happened to it, and say on the form
+   what is to be looked at again (Tanks, ponds & cages).
 3. **The permission matrix**: the area in `config/access.py`, so a role can be given it.
 4. **The menu entry** in `config/navigation.py`, in the right panel, under the right main heading
    (Setup for structure and reference lists, Operations for daily records) and group, with the read

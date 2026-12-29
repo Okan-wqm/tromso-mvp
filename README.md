@@ -7193,8 +7193,13 @@ said as such; then who is planned now and not clocked in, of whom it says that n
 now are the same people at the same sites: `muster` counts the rows of the one reader of who is where (`hr.read.DutyRoster`), so
 a night begun at one site stays there after midnight, in the count too. The whole farm is on it from either panel. **Whose names**: the
 people the viewer reaches today, for who has Read on Attendance or on the Shift schedule; the others are counted, never left out
-without a word. **Names on site**, a right of its own under Attendance in the role matrix (it includes Read there), gives every
-name; no preset and no role that exists holds it, so an administrator gives it to who leads an evacuation. The page says the
+without a word. Two things give every name (`hr.read.reads_every_name`, the one rule): **Names on site**, a right of its own under
+Attendance in the role matrix (it includes Read there), and Everyone's reach (HR). The Production manager role holds Names on site
+when it is made from now on; a role a farm has already is not changed, so its administrator gives it to who leads an evacuation.
+**When nobody can read it all**, the page says so to whoever opens it and the Roles page to the platform admin, until somebody
+can: an active account with a password set, not of a person who has left or not begun, beside the platform admins
+(`every_name_readers`; worked out on read, never stored). Who reads a part is told whom to ask: up to three by name, more as their
+number; who reads no colleague's name (a person from outside) is told the number alone. The page says the
 moment it was read, on the company's clock, and does not change by itself: Read it again draws a new one. It also says what it
 cannot know: who did not clock in, visitors, who helps at another site than the one they are placed at, who is placed at no site.
 Every opening is a row of the read log (`core_access_events`: who, when, every name or their own people).
@@ -7335,8 +7340,8 @@ production people in Production, with the same permission.
   blocks the approval. Nobody decides their own leave (service and trigger), so a sole production manager's own request goes to a head
   of production or HR.
 - **Roles.** `manage.py hr_roles` creates **Production manager** (Today, Attendance with entering presence and correcting a
-  stretch, Shift schedule with planning and clearing a day, Leave requests with deciding, All production; no voiding of a
-  stretch, no Team list, chart, settings or office people) and **Production worker** (own Today, own week with Crew,
+  stretch, every name on People on site (Names on site), Shift schedule with planning and clearing a day, Leave requests with deciding,
+  All production; no voiding of a stretch, no Team list, chart or settings, and office people on that list alone) and **Production worker** (own Today, own week with Crew,
   own leave) when they do not exist, and keeps a role an administrator changed as it is (`hr/roles.py`, never run on migrate).
   Clearing a day and entering and correcting attendance are the owner's addition of 2026-11-10 (F-203: the manager closes
   a forgotten clock-out). A Production manager role made before it gets the three rights from migration
@@ -7911,9 +7916,9 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice; their own tasks | Voiding (the site manager does), health events and treatments, plans, the store, people, reports |
   | Fish health | The vet or fish-health biologist: treatments, health events and sea lice (record and void, the first two also edit); reads the fish, water, feeding, harvests, limits, library | Recording or voiding deaths, feedings or water, voiding what a treatment took from the store (the site manager does, before the treatment can be voided), the medicines' and limits' own lists, the store, people, reports |
   | Store keeper | Deliveries, issues, moves, write-offs and counts; reads the feed plan, feeds, medicines, suppliers | Voiding (the site manager does), feedings, the lists it reads, the pages of the fish |
-  | HR | People, office departments, shifts, holidays, leave types and working-time settings, deciding leave; reads everybody's plan, attendance and leave with its reason | Deleting, planning shifts, attendance, the fish, accounts and roles |
+  | HR | People, office departments, shifts, holidays, leave types and working-time settings, deciding leave; reads everybody's plan, attendance and leave with its reason, and every name on People on site | Deleting, planning shifts, attendance, the fish, accounts and roles |
   | Visitor, read only | Reads sites, tanks, equipment, the fish, feeding, water, harvests | Writing anything, health, the store, alarms, reports, library, people, confidential experiments' fish |
-  | Production manager, Production worker | The people of Production › Team, and one's own shifts and leave there (`hr/roles.py`) | The pages of the fish, the office's people |
+  | Production manager, Production worker | The people of Production › Team (the manager also every name on People on site, for an evacuation), and one's own shifts and leave there (`hr/roles.py`) | The pages of the fish, the office's people elsewhere |
   | Research collaborator | The experiments shared with an outside researcher (`experiments/roles.py`) | Every farm page |
 
   **A wrong figure never waits for the platform admin**: on a farm built from these roles alone the site manager voids what

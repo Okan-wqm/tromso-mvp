@@ -91,7 +91,7 @@ READY_ROLES = (
         *rights('all', 'hr.employee')),
         can=_('Keeps the register of everyone who works here, the office’s departments, the shifts, the holidays, the leave '
               'types and the working-time settings, and decides leave requests. Reads everybody’s shifts, attendance and '
-              'leave with its reason, sick leave among it.'),
+              'leave with its reason, sick leave among it, and the name of everyone on site, for an evacuation.'),
         cannot=_('Cannot delete anything, plan a shift, or enter or correct attendance. It opens no page of the fish, and '
                  'makes no account and no role.')),
     Preset(gettext_noop('Visitor, read only'), (

@@ -14,7 +14,7 @@ from django.utils import translation
 
 from core import access, database, dbgrid, navigation, softdelete
 from core.audit import message
-from core.models import AuditLog, Profile
+from core.models import AuditLog, PlatformSettings, Profile
 
 from .. import withdrawal_gate as gate
 from ..forms.tank import TankForm
@@ -1206,6 +1206,45 @@ class CopyTests(TankTestCase):
         outside = self.make(code='T9')
         ProductionDepartment.objects.filter(pk=self.hall.pk).update(status='active')
         self.assertNotContains(self.client.get(self.copy_url(outside)), 'is not filled in')
+
+
+class DensityHelpTests(TankTestCase):
+    """What the help of Max density says of the law (LAW-7): a figure for an open cage, the one the program asks by, and none
+    for a unit on land."""
+
+    CAGE = ('Food fish and broodstock of salmon and rainbow trout may stand at no more than {} kg/m³ in an open cage '
+            '(akvakulturdriftsforskriften § 25), whatever you set here: above it you are asked before the fish are saved. '
+            'A slaughter cage and a closed unit are not bound by it.')
+    LAND = 'The law gives a unit on land, a tank or a pond, no such figure: it is the farm’s own choice.'
+
+    def helped(self, kind, unit=None):
+        page = self.draft(unit_data(self.hall, kind, _draft='kind')) if unit is None else \
+            self.client.get(reverse('farm:tank_edit', args=[unit.pk])).context['form']
+        return str(page.fields['max_density_kg_m3'].help_text)
+
+    def test_the_figure_of_an_open_cage_is_the_one_the_program_asks_by(self):
+        cage = self.make('cage', code='C1', department=self.sea)
+        for unit in (None, cage):
+            self.assertIn(self.CAGE.format('25'), self.helped('cage', unit))
+        PlatformSettings.objects.update(cage_max_density=Decimal('12.5'))
+        for unit in (None, cage):
+            self.assertIn(self.CAGE.format('12.50'), self.helped('cage', unit))
+            self.assertNotIn('25 kg', self.helped('cage', unit))
+
+    def test_a_unit_on_land_has_none(self):
+        for kind in ('tank', 'pond'):
+            for unit in (None, self.make(kind, code=f'L-{kind}')):
+                said = self.helped(kind, unit)
+                self.assertIn(self.LAND, said)
+                self.assertNotIn('§ 25', said)
+        blank = str(self.client.get(reverse('farm:tank_create')).context['form'].fields['max_density_kg_m3'].help_text)
+        self.assertNotIn('law', blank)                                                       # no kind is chosen yet
+
+    def test_it_is_beside_the_box_in_both_looks(self):
+        cage = self.make('cage', code='C1', department=self.sea)
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('farm:tank_edit', args=[cage.pk]), {'ui': look}),
+                                'akvakulturdriftsforskriften')
 
 
 class TankDatabaseViewerTests(TankTestCase):

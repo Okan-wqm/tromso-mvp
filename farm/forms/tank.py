@@ -8,7 +8,7 @@ from django.template.defaultfilters import floatformat
 from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
-from core import sealing
+from core import platform, sealing
 from core.crud import CodedFormMixin, Fieldset, TabbedForm
 from core.widgets import DayInput, DependentSelect, Output
 
@@ -296,9 +296,24 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
         return [Fieldset(label, [name for name in names if name in self.fields])
                 for label, names in LAYOUT.get(kind, [])]
 
+    @staticmethod
+    def _density_help(kind):
+        """What the max density is and what the law says of it (LAW-7; farm/stock/at_sea.py): a figure for an open cage, the
+        one a stocking is asked about, and none for a unit on land."""
+        said = [WORDING[('max_density_kg_m3', None)][1]]
+        if kind == Kind.CAGE:
+            said.append(gettext(
+                'Food fish and broodstock of salmon and rainbow trout may stand at no more than %(most)s kg/m³ in an open cage '
+                '(akvakulturdriftsforskriften § 25), whatever you set here: above it you are asked before the fish are saved. '
+                'A slaughter cage and a closed unit are not bound by it.') % {
+                    'most': floatformat(platform.cage_max_density(), '-2g')})
+        elif kind is not None:
+            said.append(gettext('The law gives a unit on land, a tank or a pond, no such figure: it is the farm’s own choice.'))
+        return ' '.join(map(str, said))
+
     def _capacity(self, unit, adding):
-        density = self.fields['max_density_kg_m3']
-        self._bound(density, 'max_density_kg_m3', self.current('kind'), None, WORDING[('max_density_kg_m3', None)][1])
+        density, kind = self.fields['max_density_kg_m3'], self.current('kind')
+        self._bound(density, 'max_density_kg_m3', kind, None, self._density_help(kind))
         if adding:
             for name in CALCULATED:
                 del self.fields[name]

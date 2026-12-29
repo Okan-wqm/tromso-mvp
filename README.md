@@ -6270,6 +6270,13 @@ was and that smaller files can be read, in the reader's language (`extraction.sa
 2,000 full pages (8.8 million characters) read in 9 s and saved in 5 s more; the largest text the limits allow, every word
 a new one, saved in 10 s.
 
+*So many at once* (`KNOWLEDGE_READ_AT_ONCE`, in the environment beside `GUNICORN_WORKERS` and `GUNICORN_THREADS`): a reading holds
+one of the web server's threads, so the whole server reads a quarter of its threads' number at a time (3 with the usual 12),
+whoever sends the PDFs; half of the threads or more is refused at the start (`knowledge.E001`). One more is refused before
+anything is saved: the form stays with what was typed and the chosen file, and says why and to save again in a minute. The
+places are advisory locks of the requests' own database sessions, tried and never waited for, so they hold across the
+server's processes and containers, and the place of one that dies is free again by itself.
+
 **Searching** (`knowledge/search.py`). Every searchable text is a `tsvector` in a **generated column**, so the
 database keeps it in step with the text whatever writes the row, each with a GIN index: a document's own
 (title weighted A, authors B, abstract C, venue D), one per page of its PDF (so a hit names its page; of a page of more

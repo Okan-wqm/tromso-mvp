@@ -13,15 +13,23 @@ How much work a PDF is cannot be told from its size, so the reading has limits o
 characters, seconds, memory) and is done in a process of its own that is ended when its time is up: a thread of the web
 server could not be ended. A document over a limit has no text at all, never a part of it: a search that finds nothing in it
 must not look like a search of the whole.
+
+And only so many are read at once by the whole server (KNOWLEDGE_READ_AT_ONCE), whoever sends them: each holds the thread of its
+request, and the pages need most of those. A reading takes one of so many places in the database, tried and never waited for;
+one that finds none is refused before anything is saved. A place is a lock of the request's own session, so the place of a
+request, a process or a server that dies is free again by itself.
 """
 import json
 import logging
 import subprocess
 import sys
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from django.conf import settings
-from django.utils.translation import gettext, gettext_noop
+from django.core.exceptions import ValidationError
+from django.db import connection
+from django.utils.translation import gettext, gettext_lazy as _, gettext_noop
 
 from .pdftext import LABEL_LENGTH, clean
 
@@ -37,6 +45,11 @@ TOO_MUCH_TEXT = gettext_noop('The PDF holds more text than the library reads fro
 TOO_MUCH_WORK = gettext_noop('Reading the PDF takes more time or memory than the library gives one file.')
 OVER_A_LIMIT = (TOO_MANY_PAGES, TOO_MUCH_TEXT, TOO_MUCH_WORK)
 REFUSED = {'password': PASSWORD, 'pages': TOO_MANY_PAGES, 'characters': TOO_MUCH_TEXT, 'memory': TOO_MUCH_WORK}
+
+# Why a file was not read now: nothing of it is wrong.
+ALL_PLACES_TAKEN = _('Not saved: the library is reading as many PDFs as it reads at once. Wait a minute, then save again. If the '
+                     'File field is empty, choose the PDF again.')
+PLACE = 426_160_730         # the advisory lock class of a reading's place (with its number): an identity
 
 logger = logging.getLogger(__name__)
 
@@ -84,11 +97,30 @@ def read_pdf(stream):
     return Extraction(TEXT_FOUND if any(page.text for page in pages) else NO_TEXT, pages)
 
 
+@contextmanager
+def _place():
+    """One of the server's places for a reading, given back however the reading ends; ValidationError when all are taken."""
+    with connection.cursor() as cursor:
+        for number in range(settings.KNOWLEDGE_READ_AT_ONCE):
+            cursor.execute('SELECT pg_try_advisory_lock(%s, %s)', [PLACE, number])
+            if cursor.fetchone()[0]:
+                break
+        else:
+            raise ValidationError(ALL_PLACES_TAKEN, code='busy')
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_advisory_unlock(%s, %s)', [PLACE, number])
+
+
 def reading_of(upload):
     """What reading an uploaded file gave: read once, whoever asks first. The document's form asks before its save opens a
-    transaction, which a long reading would hold open; Document.save asks for one no form has read."""
+    transaction, which a long reading would hold open; Document.save asks for one no form has read. ValidationError when the
+    server reads as many as it does at once: nothing is saved then."""
     if not hasattr(upload, 'reading'):
-        upload.reading = read_pdf(upload)
+        with _place():
+            upload.reading = read_pdf(upload)
     return upload.reading
 
 

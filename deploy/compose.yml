@@ -186,6 +186,7 @@ services:
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
       GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
       GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-120}
+      KNOWLEDGE_READ_AT_ONCE: ${KNOWLEDGE_READ_AT_ONCE:-}
       # the health check's loopback, and the address the proxy reaches it at: not the database's network, where the
       # jobs, the ingest and the backup agent are
       GUNICORN_BIND: 127.0.0.1:8000 ${WEB_FRONT_ADDRESS:-172.31.250.10}:8000

@@ -11,15 +11,16 @@ from core.crud import TabbedForm, tab_fields
 from core.widgets import DependentSelect
 
 from ..handling import check
+from ..harvest import enough
 from ..models import Batch, HandlingPlanItem, ProductionPlan, SlaughterFacility, Species, Supplier, Tank
 from ..models.harvest import PlanKind, offered_facilities
 from ..models.species import with_linked_species
 from ..models.stock import on_a_closed_site, on_an_open_site
-from ..stock import read as stock_read
+from ..stock import read as stock_read, unusual
 from ..stock.dates import local_today, shown_date
 from ..stock.services import refuse_withheld
 from .species import say_deleted_species
-from .stock import DATE, DECIMAL, TransportChoice, transport_suppliers
+from .stock import DATE, DECIMAL, AcknowledgeInput, TransportChoice, transport_suppliers
 
 
 class SupplierOf(forms.ModelChoiceField):
@@ -143,11 +144,17 @@ class UnitChoice(forms.ModelChoiceField):
 class HandlingPlanItemForm(TabbedForm):
     """A planned harvest (to a slaughter facility) or transport (to another unit) of one batch's fish in a
     unit. The kind is chosen once and decides the fields; the batches follow the unit, the facilities the
-    batch's species. Cancelling is giving a reason, and clearing it plans the item again."""
+    batch's species. Cancelling is giving a reason, and clearing it plans the item again. A plan for more fish or kilos than
+    its unit is expected to hold on the day is asked about once (farm/harvest/enough.py, `expected_ack`)."""
 
     tabs = PLAN_ITEM_TABS
     fixed_after_creation = ('kind',)
     refresh_on = ('kind', 'unit', 'batch', 'date')     # the day's note reads them (`_day`)
+    # what the question reads: a plan saved with none of them changed is not asked again
+    ASKED_OF = frozenset({'unit', 'batch', 'date', 'planned_count', 'planned_kg', 'cancelled_reason'})
+
+    expected_ack = forms.CharField(label=_('Plan it anyway'), required=False, widget=AcknowledgeInput,
+                                   help_text=_('Going on is stored with what is shown here and logged as critical.'))
 
     class Meta:
         model = HandlingPlanItem
@@ -224,6 +231,8 @@ class HandlingPlanItemForm(TabbedForm):
             self.fields['destination_unit'].empty_label = _('Not chosen yet')
         self.fields['transport'].queryset = transport_suppliers()
         self.fields['transport'].empty_label = _('None')
+        if not self.is_bound:
+            del self.fields['expected_ack']
         self._day(kind)
 
     def _day(self, kind):
@@ -276,6 +285,25 @@ class HandlingPlanItemForm(TabbedForm):
                                                  'no fish on the plan’s day.') % {
                 'unit': unit.code, 'site': site.name, 'day': shown_date(site.closed_on or day)})
         return data
+
+    def _post_clean(self):
+        """The question last, of a plan nothing refuses (the model's checks are done here): the box comes with what it
+        answers, and its tick holds for those words only."""
+        super()._post_clean()
+        found = None
+        if not self.errors and (self.instance._state.adding or self.ASKED_OF.intersection(self.changed_data)):
+            found = enough.expected(self.instance)
+        said = found.asked if found is not None else ''
+        self.instance.unchecked = found.unchecked if found is not None else ''
+        if not said:
+            del self.fields['expected_ack']
+            return
+        shown = unusual.fingerprint([lambda: said])
+        self.fields['expected_ack'].widget.fingerprint = shown
+        self.tabs = [(key, label, [*names, 'expected_ack'] if key == 'plan' else names) for key, label, names in self.tabs]
+        self.instance.gone_past = self.cleaned_data.get('expected_ack') == shown
+        if not self.instance.gone_past:
+            self.add_error('expected_ack', said)
 
 
 def planned_kg(count, target_g):

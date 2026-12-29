@@ -217,7 +217,9 @@ before any meal of the day, so today's "what is left of its ration" is the whole
 - **A harvest**: the stock operation's entry, with its lines, the facility, the transport, the vessel and where the fish
   go; critical when
   handling warnings were acknowledged, which it lists (farm/stock/services.py:911-921).
-- **A plan**: created and changed on its tab, as every record (farm/resources/harvest_plan.py:43-60).
+- **A plan**: created and changed on its tab, as every record (farm/resources/harvest_plan.py:43-60). One saved for more fish
+  or kilos than its unit is expected to hold has the words the person went on past in a critical entry: an edit's own, a new
+  plan's beside its creation (farm/harvest/enough.py).
 - **A target** (production plan): created and changed on its tab, as every record. The plans ahead and the feed plan
   are worked out on read and log nothing.
 

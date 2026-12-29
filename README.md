@@ -4034,7 +4034,15 @@ change. Planned against actual: the fish and kilos of the linked operation (a ha
 transfer's book kilos). Each open item shows the fast it asks of its unit ("Fasting before the harvest of 15 Nov
 2026: from 12 Nov 2026, 00:00 (72 h)") and a medicine withdrawal on its day, and a harvest is warned, on the list and when it is
 saved, when more is planned for its slaughter day than its facility takes a day, or when plans without kilos keep that from being
-known (XCK-12, `farm.harvest.read.day_loads`; never refused, and only the plans the reader may see are added up). A plan names fish that are in the
+known (XCK-12, `farm.harvest.read.day_loads`; never refused, and only the plans the reader may see are added up). A plan
+for more fish or kilos than its unit is expected to hold on the day is asked about when it is saved (`farm/harvest/enough.py`):
+the batch's fish there by the book, with those other open transports bring by the day, less those its other open plans take;
+the kilos at the average the plan ahead gives the day. A box ("Plan it anyway") goes on with it, its value the fingerprint of the
+words shown, and those words stay in the log's critical entry; an edit asks again only when the unit, the batch, the day, the fish
+or the kilos change. The kilos are not judged, and the page says so after the save, when the average was last measured longer ago
+than the farm says to weigh again, or when no protocol gives an expected weight for the day. The open plans whose day has passed
+are read for a page in one place (`farm.harvest.read.overdue_plans`: the oldest few, their number and the way to all of them).
+A plan names fish that are in the
 unit, a day inside the backdating window at the earliest, and, for a harvest, an active facility that takes the
 species; a done item cannot be cancelled (void its operation first). Nothing requires a plan: a harvest is
 never refused for lacking one (the source's HRV-05).

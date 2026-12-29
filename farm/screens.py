@@ -87,6 +87,9 @@ SCREENS = {
         'fasting_unit': 'typed with the amount and stored as hours (min_fasting_hours)'}),
     'ProtocolAssignment': Screen(extra_fields={'units': 'a row is written for each unit chosen (the unit column)'}),
     'TemperatureProfileAssignment': Screen(extra_fields={'units': 'a row is written for each unit chosen (the unit column)'}),
+    'HandlingPlanItem': Screen(extra_fields={
+        'expected_ack': 'the box to go on with a plan for more than its unit is expected to hold: kept with its words in the '
+                        'activity log, as critical'}),
     'HealthEvent': Screen(
         delete=(health.void_event,),
         note='A health event is voided with a reason, not deleted.',

@@ -1266,8 +1266,7 @@ AUDIENCE = gettext_lazy('Who may read it')
 
 def is_lead(user, experiment):
     """Whether `user` is the experiment's lead now (its window open)."""
-    from .sealing import live
-    return Member._base_manager.filter(live(), experiment=experiment, user=user, role=Member.Role.LEAD).exists()
+    return read.led(user).filter(experiment=experiment).exists()
 
 
 def _lead_only(user, experiment):

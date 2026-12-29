@@ -176,9 +176,10 @@ class ExperimentResource(Resource):
             group_count=core_sealing.count_of(ExperimentGroup.objects.filter(experiment=OuterRef('pk')), 'experiment'),
             replicate_count=core_sealing.count_of(Replicate.objects.filter(group__experiment=OuterRef('pk'), group__is_deleted=False),
                                     'group__experiment'))
+        ending = [] if view == TEMPLATES else words.shares_ending(read.shares_ending(request.user))
         # The list shows the experiments it finds: a sealed one outside the person's team is a read (review F8).
         sealing.note_reads(list(objects.values_list('pk', flat=True)[:cls.page_size]), 'experiments:experiment_list')
-        return objects, {'view': view, 'views': [(EXPERIMENTS, _('Experiments')), (MINE, _('Mine')),
+        return objects, {'view': view, 'ending': ending, 'views': [(EXPERIMENTS, _('Experiments')), (MINE, _('Mine')),
                                                   (TEMPLATES, _('Templates'))],
                          'sites': sites, 'chosen_site': chosen_site, 'species_list': species,
                          'chosen_species': chosen_species, 'statuses': Status.choices, 'chosen_status': chosen_status}
@@ -231,12 +232,22 @@ class ExperimentResource(Resource):
             'notices': [L.notice('trial', 'neutral', _(
                 'A trial of one species on one site: its groups, their replicates and the tanks and days each is booked '
                 'to. A draft reserves its tanks; starting it fixes its design, and the figures are read from the farm’s '
-                'own records.'))],
+                'own records.')), *cls.ending_notice(context['ending'])],
             'columns': [L.column('experiment', _('Experiment')), L.column('status', _('Status')), L.column('site', _('Site')),
                         L.column('species', pgettext_lazy('singular', 'Species')), L.column('day0', _('Day 0')),
                         L.column('days', _('Days'), numeric=True), L.column('groups', _('Groups'), numeric=True),
                         L.column('replicates', _('Replicates'), numeric=True)],
             'rows': rows}
+
+    @staticmethod
+    def ending_notice(ending):
+        """[the lead's notice of the shares that end soon], or [] without one (experiments/_shares_ending.html's words)."""
+        if not ending:
+            return []
+        links = [(each['url'], gettext('Sharing of %(code)s') % {'code': each['experiment'].code}) for each in ending]
+        return [L.notice('ending', 'warning', words.THEY_END_BY_THEMSELVES, links[0], links[1:],
+                         title=words.SHARES_THAT_END_SOON,
+                         items=[f"{each['experiment'].code} · {line}" for each in ending for line in each['lines']])]
 
     @classmethod
     def recorded(cls, obj):
@@ -263,6 +274,7 @@ class ExperimentResource(Resource):
         extras = {
             'tab': tab, 'tabs': [(key, READ_TABS[key], f'?tab={key}') for key in offered],
             'parts': parts, 'is_lead': lead, 'in_team': sealing.in_team(experiment),
+            'ending': words.shares_ending(read.shares_ending(request.user, experiment)) if lead else [],
             'sharing_url': reverse('experiments:experiment_sharing', args=[experiment.pk]),
             'team': TeamList.rows(experiment),
             'start_url': reverse('experiments:experiment_start', args=[experiment.pk]),

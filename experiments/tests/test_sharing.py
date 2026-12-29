@@ -1,18 +1,24 @@
-"""The Sharing page: what a refusal of the service says on it, and the days of a share on the site's clock."""
+"""The Sharing page: what a refusal of the service says on it, the days of a share on the site's clock, and what the lead is
+told before a share ends."""
+import html
 from datetime import timedelta
 from unittest import mock
 
+from django.contrib.auth import get_user_model
+from django.test import Client
 from django.urls import reverse
 from django.utils import translation
 from django.utils.formats import date_format
 
-from core.models import AuditLog
+from core import platform, sealing as core_sealing
+from core.models import AuditLog, PlatformSettings
 from core.testing import CLOCK, database_now
 from farm.models import Site
+from farm.models.site import zone_of
 from farm.tests.helpers import role
 
-from .. import sealing, services
-from ..models import Experiment, ExperimentShare
+from .. import read, sealing, services, words
+from ..models import Experiment, ExperimentShare, Member
 from .test_pages import RESEARCHER, person
 from .test_start import StartTestCase
 
@@ -83,3 +89,71 @@ class ShareDaysTests(StartTestCase):
             entity_id=str(self.trial.pk), changes__has_key='Shares').order_by('created_at')]
         text = f'reader: water until {until.isoformat()} (Audit)'
         self.assertEqual(said, [[None, text], [text, None]])
+
+
+class SharesEndingTests(StartTestCase):
+    """E5: the lead hears of a share's end some days ahead, on the experiment's page and on the list, and nobody else does."""
+
+    SAID = 'Shares that end soon'
+
+    def setUp(self):
+        super().setUp()
+        self.user.groups.add(role('Researcher', *RESEARCHER))
+        self.reader = person('reader', 'view_experiment', first_name='Kari', last_name='Nord')
+        self.pages = [f'{reverse(name, args=args)}?ui={look}' for look in ('classic', 'next') for name, args in (
+            ('experiments:experiment_detail', [self.trial.pk]), ('experiments:experiment_list', []))]
+
+    def share(self, days, part='water', **to):
+        return services.share(self.user, self.trial, None if to else self.reader, [part], database_now() + timedelta(days=days),
+                              'Audit', **to)[0]
+
+    def said(self, client=None):
+        with translation.override('en'):
+            return [self.SAID in (client or self.client).get(url).content.decode() for url in self.pages]
+
+    def test_the_lead_reads_who_reads_what_until_when_on_both_pages_in_both_looks(self):
+        share = self.share(6)
+        self.assertEqual(self.said(), [True] * 4)
+        with translation.override('en'):
+            day = date_format(core_sealing.day_on(share.valid_until, zone_of(self.trial.site)), 'DATE_FORMAT')
+            for url in self.pages:
+                page = html.unescape(self.client.get(url).content.decode())
+                self.assertIn(f'Kari Nord: Water until {day}', page)
+                self.assertIn(f'Sharing of {self.trial.code}', page)
+                self.assertIn(reverse('experiments:experiment_sharing', args=[self.trial.pk]), page)
+
+    def test_the_days_are_the_platform_owners_a_week_until_set(self):
+        self.assertEqual(platform.share_ending_days(), 7)
+        self.share(9)
+        self.assertEqual(self.said(), [False] * 4)
+        PlatformSettings.objects.update(share_ending_days=10)
+        self.assertEqual(self.said(), [True] * 4)
+
+    def test_a_share_renewed_revoked_or_ended_is_said_no_more(self):
+        share = self.share(3)
+        self.assertEqual(read.shares_ending(self.user), [share])
+        self.share(60)                                                                  # renewed: the old one is revoked
+        self.assertEqual(read.shares_ending(self.user), [])
+        share = self.share(3)
+        services.revoke(self.user, share)
+        self.assertEqual(read.shares_ending(self.user), [])
+        ExperimentShare.objects.create(experiment=self.trial, user=self.reader, part='data', reason='Audit',
+                                       valid_from=database_now() - timedelta(days=9),
+                                       valid_until=database_now() - timedelta(minutes=1))
+        self.assertEqual(read.shares_ending(self.user), [])
+
+    def test_nobody_but_the_lead_is_told(self):
+        self.share(3)
+        mate = person('mate', *RESEARCHER)
+        Member.objects.create(experiment=self.trial, user=mate, role=Member.Role.RESEARCHER)
+        admin = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        for user in (mate, self.reader, admin):
+            with self.subTest(user=user.username):
+                client = Client()
+                client.force_login(user)
+                self.assertEqual(self.said(client), [False] * 4)
+
+    def test_a_share_of_a_role_names_the_role(self):
+        self.share(3, group=role('Vets of the farm', 'view_experiment'))
+        self.assertEqual([word.split(':')[0] for each in words.shares_ending(read.shares_ending(self.user))
+                          for word in each['lines']], ['Vets of the farm'])

@@ -482,10 +482,11 @@ UNUSUAL_DOSE_PERCENT = (10, 1000)    # the biomass a dose is worked out on is an
 # Limits the code held until 2026-12 (the cross check, XCK-10): a weighing counts for the monthly report (reports/compute/
 # biomass.py), a yearly duty is due soon (reports/duties.py), a repeating task's tasks are made ahead (tasks/services.py),
 # the oxygen's two units may differ (farm/water/read.py), a unit marked fresh water looks salted (alarms/sources.py), a
-# device is offline (sensors/read.py).
+# device is offline (sensors/read.py). And how long before it ends the lead hears of a share's end (experiments/read.py).
 REPORT_WEIGHING_DAYS = (1, 366)
 DUTY_SOON_DAYS = (1, 366)
 TASK_AHEAD_DAYS = (1, 366)
+SHARE_ENDING_DAYS = (1, 90)
 OXYGEN_TOLERANCE_PCT = (1, 100)
 SALTED_WINDOW_DAYS = (2, 31)         # today and the days before it
 SALTED_SPREAD_HOURS = (1, 720)       # and less than the window holds
@@ -650,6 +651,9 @@ class PlatformSettings(AuditedModel):
     task_ahead_days = models.PositiveSmallIntegerField(
         _('Recurring tasks are planned ahead (days)'), default=14,
         validators=[MinValueValidator(TASK_AHEAD_DAYS[0]), MaxValueValidator(TASK_AHEAD_DAYS[1])])
+    share_ending_days = models.PositiveSmallIntegerField(
+        _('The lead is told before a share ends (days)'), default=7,
+        validators=[MinValueValidator(SHARE_ENDING_DAYS[0]), MaxValueValidator(SHARE_ENDING_DAYS[1])])
     oxygen_tolerance_pct = models.PositiveSmallIntegerField(
         _('Oxygen in mg/L and in % may differ by (%)'), default=10,
         validators=[MinValueValidator(OXYGEN_TOLERANCE_PCT[0]), MaxValueValidator(OXYGEN_TOLERANCE_PCT[1])])
@@ -750,6 +754,7 @@ class PlatformSettings(AuditedModel):
                                         ('unusual_dose_percent', UNUSUAL_DOSE_PERCENT),
                                         ('report_weighing_days', REPORT_WEIGHING_DAYS),
                                         ('duty_soon_days', DUTY_SOON_DAYS), ('task_ahead_days', TASK_AHEAD_DAYS),
+                                        ('share_ending_days', SHARE_ENDING_DAYS),
                                         ('oxygen_tolerance_pct', OXYGEN_TOLERANCE_PCT),
                                         ('salted_window_days', SALTED_WINDOW_DAYS),
                                         ('salted_spread_hours', SALTED_SPREAD_HOURS),

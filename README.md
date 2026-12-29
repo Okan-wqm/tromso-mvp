@@ -7888,6 +7888,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a
     yearly duty is due soon (1 to 366, 60; `duty_soon_days`, `reports/duties.py`).
+  - **Experiments**: how many days before a share of an experiment ends its lead is told so (1 to 90, 7;
+    `share_ending_days`, `experiments.read.shares_ending`; new, no value the code held).
   - **Tasks**: how many days ahead a recurring task's tasks are made (1 to 366, 14; `task_ahead_days`,
     `tasks/services.py`). A shorter plan removes no task that is made.
   - **Water**: by how much an oxygen typed in mg/L and in % may disagree before the page says to check the meter and judges

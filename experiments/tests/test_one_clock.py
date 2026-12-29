@@ -345,6 +345,7 @@ CLOCK_OWNERS = {
     ('experiments/models.py', 'ExperimentShare'): 'a share\'s window starts on the database\'s clock (valid_from '
                                                   'db_default=Now()): the windows\' clock by decision (H2-9)',
     ('experiments/sealing.py', 'live'): 'a team place\'s and a share\'s window, on the database\'s clock (H2-9)',
+    ('experiments/sealing.py', 'ending'): 'a share\'s window: how long until it ends, on the same clock as `live`',
     ('experiments/resources.py', 'page'): 'the sharing page says Live or Ended by the windows\' clock, the database\'s',
     ('experiments/rawdata.py', 'filename'): 'the raw-data file\'s name: a label on the company\'s clock',
     ('experiments/read.py', '_ration_off_diet'): 'the moment a ration\'s policy is read at (its table\'s version), no day',

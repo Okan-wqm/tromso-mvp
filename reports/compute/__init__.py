@@ -8,7 +8,7 @@ from core import sealing
 from .. import periods
 from ..kinds import KINDS, ReportKind
 from . import biomass, cleaner, lice, notices, slaughter, smolt
-from .common import FORMAT_VERSION, Result, content_hash, fingerprint, flatten, said_to  # noqa: F401
+from .common import FORMAT_VERSION, Result, content_hash, fingerprint, fingerprints, flatten, said_to  # noqa: F401
 
 # The kinds whose computation is built; a report of another kind cannot be started yet.
 COMPUTE = {
@@ -38,18 +38,18 @@ SCOPE_VERSIONS = {ReportKind.SEA_LICE.value: lice.SCOPE_VERSION,
                   ReportKind.BIOMASS.value: biomass.SCOPE_VERSION}
 
 SCOPE = {
-    ReportKind.SEA_LICE: lambda report, version: lice.scope(report.site, report.period, version=version),
-    ReportKind.SMOLT: lambda report, version: smolt.scope(report.site, report.period),
-    ReportKind.CLEANER_FISH: lambda report, version: cleaner.scope(report.site, report.period),
-    ReportKind.BIOMASS: lambda report, version: biomass.scope(report.site, report.period, version=version),
-    ReportKind.SLAUGHTER_PLANNED: lambda report, version: slaughter.scope(report.facility, report.period,
-                                                                          version=version),
-    ReportKind.LAND_STOCK: lambda report, version: notices.land_stock_scope(report),
-    ReportKind.SITE_IN_USE: lambda report, version: notices.site_change_scope(report),
-    ReportKind.SITE_EMPTIED: lambda report, version: notices.site_change_scope(report),
-    ReportKind.ESCAPE: lambda report, version: notices.event_scope(report),
-    ReportKind.DISEASE: lambda report, version: notices.event_scope(report),
-    ReportKind.WELFARE: lambda report, version: notices.event_scope(report),
+    ReportKind.SEA_LICE: lambda report, version, units: lice.scope(report.site, report.period, units, version),
+    ReportKind.SMOLT: lambda report, version, units: smolt.scope(report.site, report.period, units),
+    ReportKind.CLEANER_FISH: lambda report, version, units: cleaner.scope(report.site, report.period, units),
+    ReportKind.BIOMASS: lambda report, version, units: biomass.scope(report.site, report.period, units, version),
+    ReportKind.SLAUGHTER_PLANNED: lambda report, version, units: slaughter.scope(report.facility, report.period,
+                                                                                 version=version),
+    ReportKind.LAND_STOCK: lambda report, version, units: notices.land_stock_scope(report, units),
+    ReportKind.SITE_IN_USE: lambda report, version, units: notices.site_change_scope(report, units),
+    ReportKind.SITE_EMPTIED: lambda report, version, units: notices.site_change_scope(report, units),
+    ReportKind.ESCAPE: lambda report, version, units: notices.event_scope(report),
+    ReportKind.DISEASE: lambda report, version, units: notices.event_scope(report),
+    ReportKind.WELFARE: lambda report, version, units: notices.event_scope(report),
 }
 
 
@@ -58,10 +58,11 @@ def scope_version(kind):
     return SCOPE_VERSIONS.get(str(kind), 1)
 
 
-def scope(report, version=None):
+def scope(report, version=None, units=None):
     """The rows the report reads, as `compute` reads them (a pair of label and queryset each); of `version` (default:
-    the current one), for a report filed under an earlier one."""
-    return SCOPE[report.kind](report, version or scope_version(report.kind))
+    the current one), for a report filed under an earlier one. `units`: its site's units (stock.site_units), when they were
+    read for several of its reports."""
+    return SCOPE[report.kind](report, version or scope_version(report.kind), units)
 
 
 # The kinds filed while their period runs, as their rules ask: the lice week and the planned slaughter.

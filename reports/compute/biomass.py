@@ -222,7 +222,7 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
     `version` 1 for a report filed before version 2."""
     units = units if units is not None else stock.site_units(site)
     unit_ids = [unit.pk for unit in units]
-    batch_ids = read.batches_ever_in(unit_ids)
+    batch_ids = units.batch_ids if isinstance(units, stock.Units) else read.batches_ever_in(unit_ids)
     assignments = ProtocolAssignment.all_objects.filter(Q(unit__in=unit_ids) | Q(batch__in=batch_ids))
     rows = stock.scope_rows(units, period.end) + [
         ('feeding_records', FeedingRecord.all_objects.filter(unit__in=units, date__lte=period.end)),

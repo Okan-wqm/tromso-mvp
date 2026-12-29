@@ -5926,7 +5926,17 @@ dyrehelseforskriften § 7 second paragraph; a welfare notice), from their record
 notice told by telephone counts). The days are Oslo's calendar, whatever
 clock the site keeps, and the ISO week of 28 December to 3 January is 2026-W53. The page also lists the **filed reports whose
 records changed**: only the rows a report read are compared with the ones it was filed from (never a ledger folded again), and a
-report of a period older than the last 31 days, the backdating window, is not read again.
+report of a period older than the last 31 days, the backdating window, is not read again. The database takes the hash of those rows
+for all the reports in one statement (`compute.fingerprints`, the same hash as `fingerprint`), and only a report whose hash differs
+has its rows read, before anything is said of it.
+
+**A site's reports of a year** (`/reports/year/?site=&year=`, `reports/site_year.py`): every week and month the site reports for,
+its year and its notices, each with where it stands (not due yet, to file, a draft, overdue, filed, records changed since, closed
+without filing with its reason, nothing to report and why, not counted when the site is not set up) and the way into it; what is
+still to do stands first, the overdue at the top, and the yearly duties outside this system beside it. A sea site and a land site
+have different ones (`due.owed`), a week stands in the month of its Thursday, and the planned slaughter is not here: it is reported
+per slaughter facility. Every state is the due list's (`due.due_of`, the rules of `due.due` for one site), so the two pages cannot
+disagree. It is one read however many reports there are: the site's stock lines of that year, those of before and after it summed.
 
 **Tabs and where each kind stands.** The Reports page has a tab for every kind of report, always there: *All reports* first,
 then the urgent notices (welfare, disease, escape, a land site taken into use or emptied) and the scheduled reports (sea
@@ -10284,7 +10294,8 @@ runs the server:
 | `/operations/tasks/recurring/` | Operations › Recurring tasks; `new/`, `<id>/`, `<id>/delete/`, `<id>/checklist/` |
 | `/research/experiments/` | Research › Experiments; `?view=mine` or `templates`, `new/`, `<id>/` the form, `<id>/view/` the read page, `<id>/design/` saves the design, `<id>/places/` places or randomises the tanks, `<id>/start/` the Start dialog, `<id>/copy/` the copy dialog, `<id>/release/<placement>/` and `<id>/replace/<placement>/` release or replace a tank of a running experiment, `<id>/team/` saves the team, `<id>/delete/` |
 | `/reports/` | Production › Reports › Regulatory reports: a tab for every kind (`?kind=`) with where it stands for each site, what is due, the filed reports whose records changed, the reports and notices; `site=`, `status=` filter, `new/?kind=&site=&period=2026-W45` (or `&facility=`, `&health_event=`, `&escape=`) starts one |
-| `/reports/<id>/view/`, `<id>/`, `<id>/delete/` | A report's page (the figures as filed, or as the records give them now, and the differences), its form, discarding a draft; `<id>/treatments/`, `resistance/`, `sensitivity/`, `units/` save the answers of its kind |
+| `/reports/year/` | A site's reports of a year (`?site=&year=`): each period with where it stands and the way into it, what is still to do |
+| `/reports/<id>/view/`, `<id>/`, `<id>/delete/` | A report's page (the figures as filed, or as the records give them now, the differences and the records that changed since), its form, discarding a draft; `<id>/treatments/`, `resistance/`, `sensitivity/`, `units/` save the answers of its kind |
 | `/loss-categories/`, `/loss-causes/` | Production › Reports › Loss categories (`new/`, `<id>/`, `<id>/delete/`) and Causes of loss (`<id>/`: one row per cause, only edited) |
 | `/reports/<id>/submit/`, `correct/`, `export.<csv or json>`, `print/` | Records the filing (POST); starts a correction (POST); the exports; the printable page |
 | `/messages/` | Communication › Messages: the person's conversations |
@@ -10349,7 +10360,7 @@ runs the server:
 | `farm/placements.py` | The placement registry: the chip an app puts beside a unit (the experiments', on Production units, its drawer and the meal board); fails open |
 | `farm/water/degree_days.py` | The batch's daily water temperature (the lowest of a tier's closed probe days and water samples; a day a probe is still expected for projected; else the species' assumed temperature under its cap, else 0 °C; 0 °C or below adds nothing) and the one accrual (`BatchWater.walk`) the medicine withdrawal and the purging fast share, with the days of each source (`accrual_text`); the probe days are closed, backfilled and corrected by `farm/water/services.py`, the floors set and lifted by `farm/health/services.py`, the landing's ends by `farm/management/commands/withdrawal_ends.py` |
 | `inventory/` | The store (its own app): storage locations, items, lots and the ledger (`models.py`), the fold (`fold.py`), reading it for the pages (`read.py`), the one write path (`services.py`), the integrity check (`integrity.py`, `manage.py check_inventory`), the location tab (`resources.py`), the page and dialogs (`views.py`, `forms.py`, `templatetags/inventory.py`, `templates/inventory/`) |
-| `reports/` | Regulatory reports (its own app): the models (`models.py`), the kinds (`kinds.py`) and periods (`periods.py`), each report's computation from the records (`compute/`), the filing and corrections (`services.py`), what is due (`due.py`), the exports (`exports.py`), the check (`integrity.py`) and the provider the health records read (`health.py`) |
+| `reports/` | Regulatory reports (its own app): the models (`models.py`), the kinds (`kinds.py`) and periods (`periods.py`), each report's computation from the records (`compute/`), the filing and corrections (`services.py`), what is due (`due.py`), a site's reports of a year (`site_year.py`), the records that changed after a filing (`changed.py`), the exports (`exports.py`), the check (`integrity.py`) and the provider the health records read (`health.py`) |
 | `messaging/` | Messages: models (`models.py`), the one write path (`services.py`), the reads (`read.py`), the event a push or an AI assistant listens to (`events.py`), the pages and fragments (`views.py`, `templates/messaging/`, `static/css/messages.css`) |
 | `tasks/` | Tasks and recurring tasks: models (`models.py`), the place as a choice (`places.py`), the one write path and the planned tasks (`services.py`), overdue and the views on read (`read.py`), the tabs (`resources.py`, `forms.py`), the drawer's actions and the overview tiles (`views.py`), `manage.py generate_tasks`, `templates/tasks/`, `static/css/tasks.css` |
 | `experiments/` | Experiments (its own app, reading the farm): the design, the placements and the team (`models.py`), the endpoints (`variables.py`), the tab, its design view and its team list (`resources.py`, `forms.py`), what is wrong with a design (`design.py`), the seeded deal (`allocation.py`), the reads that every figure goes through and the deviations (`read.py`), the check of every started experiment (`integrity.py`, `manage.py check_experiments`), the write path of the design and the places (`services.py`), the constraints and composite keys (`migrations/0001_initial.py`), the triggers that freeze a started design (`migrations/0002_design_frozen.py`), `templates/experiments/`, tests, `docs/experiments.md` |

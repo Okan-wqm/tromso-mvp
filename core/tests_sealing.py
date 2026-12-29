@@ -246,6 +246,7 @@ SYSTEM_CALLS = {
     'reports/compute/__init__.py:_notice_owed': 'from when a notice is owed at once, over the fish of every unit, as the notice '
                                                 'itself counts them',
     'reports/compute/common.py:fingerprint': 'the fingerprint of the rows a filed report read, as compute read them',
+    'reports/compute/common.py:fingerprints': 'the same fingerprints of several reports, worked out by the database',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
     'farm/health/withdrawal.py:_harvest_lines': 'the withdrawal’s facts: the harvests of every unit',
@@ -308,6 +309,7 @@ SYSTEM_CALLS = {
                                      'person does not see still has its day (12b-G11); only the days are read',
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
+    'reports/due.py:due_of': 'the same due list for one site and a span of days (a site’s reports of a year)',
     'reports/due.py:no_longer_match': 'the due list’s duties that no longer match, over every unit',
     'alarms/sources.py:_unreached': 'the alarm system supervises itself: the critical alarms told to nobody (each an '
                                     'alarm of its own that names nothing of it)',
@@ -439,6 +441,8 @@ RAW_SQL = {
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/extraction.py:_place': 'the advisory locks that are the places of the PDFs being read, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
+    'reports/compute/common.py:fingerprints': 'a hash of the rows a filed report reads, worked out by the database: a hash '
+                                              'per report, no row, as the system (as `fingerprint` takes it)',
     'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
     'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',

@@ -15756,6 +15756,13 @@ msgstr ""
 msgid "Not saved"
 msgstr "Ikke lagret"
 
+msgid ""
+"Not saved: the library is reading as many PDFs as it reads at once. Wait a minute, then save "
+"again. If the File field is empty, choose the PDF again."
+msgstr ""
+"Ikke lagret: biblioteket leser allerede så mange PDF-er som det leser samtidig. Vent et minutt, "
+"og lagre på nytt. Er feltet Fil tomt, velger du PDF-en på nytt."
+
 msgid "Not sent"
 msgstr "Ikke sendt"
 

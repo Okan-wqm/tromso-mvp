@@ -437,6 +437,7 @@ RAW_SQL = {
     'core/versions.py:resync': 'the repair bringing a kept table’s versions in step with its rows, as the system',
     'inventory/feed_plan.py:snapshot': 'the isolation of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
+    'knowledge/extraction.py:_place': 'the advisory locks that are the places of the PDFs being read, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
     'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
     'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',

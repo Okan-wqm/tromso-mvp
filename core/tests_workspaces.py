@@ -56,7 +56,7 @@ class PanelSwitcherTests(WorkspaceTestCase):
         self.assertEqual(self.labels(company), ['Overview', 'Sites', 'Storage locations', 'Library', 'Knowledge entries',
                                                  'Alarms', 'Alarm snoozes', 'Alarm recipients', 'Alarm severity rules',
                                                  'Alarm deadbands',
-                                                 'Activity log', 'Roles', 'Users', 'Database',
+                                                 'Activity log', 'Roles', 'Users', 'Database', 'Server',
                                                  'Platform settings', 'Opening balances', 'Today & attendance', 'Team list', 'Departments',
                                                  'Organization chart', 'Shift schedule', 'Team overview', 'Attendance', 'Leave requests', 'Scheduling settings'])
         production = self.page(reverse('farm:system_list'))
@@ -284,6 +284,7 @@ class MenuPlacementTests(TestCase):
             'alarms.SeverityPolicy': 'Company · Alarms',
             'alarms.ParameterDeadband': 'Company · Alarms',
             'core.PlatformSettings': 'Company · Administration',
+            'core.ServerLine': 'Company · Administration',
             'farm.OpeningBalance': 'Company · Administration',
             'core.AuditLog': 'Company · Administration',
         })

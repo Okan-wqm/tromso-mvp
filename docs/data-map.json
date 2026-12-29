@@ -5563,6 +5563,7 @@
         "farm/tests/test_system_biomass.py",
         "farm/tests/test_systems.py",
         "farm/tests/test_tanks.py",
+        "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_dose.py",
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_record.py",
@@ -6601,6 +6602,208 @@
         "core/tests_versions.py",
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_row_versions.py"
+      ]
+    },
+    {
+      "app": "core",
+      "model": "ServerLine",
+      "table": "core_server_lines",
+      "description": "What the farm server's heartbeat found at its last run (deploy/scripts/heartbeat.sh, every five minutes): each check by its name with its state, never the words of its line, which may name the server's folders and addresses; and the facts no check judges, without a state: a moment (the last backup) or an amount (how full the disk is, in %).",
+      "columns": [
+        {
+          "name": "name",
+          "field": "name",
+          "type": "varchar(80)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "state",
+          "field": "state",
+          "type": "varchar(8)",
+          "null": false,
+          "choices": [
+            "ok",
+            "none",
+            "warning",
+            "failing"
+          ],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "what the server's heartbeat found, and when",
+          "read_by": [
+            "core"
+          ],
+          "shown_at": [
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "moment",
+          "field": "moment",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "what the server's heartbeat found, and when",
+          "read_by": [
+            "core",
+            "farm",
+            "farm/feeding",
+            "farm/handling",
+            "farm/harvest",
+            "farm/stock",
+            "inventory",
+            "sensors",
+            "sensors-ingest/src",
+            "tasks"
+          ],
+          "shown_at": [
+            "core",
+            "farm",
+            "farm/feeding",
+            "farm/handling",
+            "farm/harvest",
+            "farm/stock",
+            "inventory",
+            "sensors",
+            "tasks"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "amount",
+          "field": "amount",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "what the server's heartbeat found, and when",
+          "read_by": [
+            "core",
+            "farm",
+            "farm/calculator",
+            "farm/health",
+            "monitoring"
+          ],
+          "shown_at": [
+            "core",
+            "farm",
+            "farm/calculator",
+            "farm/health",
+            "monitoring"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "said_at",
+          "field": "said_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "core"
+          ],
+          "shown_at": [
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_core_server_lines_one_thing",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_core_server_lines_name",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the farm server's heartbeat alone (deploy/scripts/heartbeat.sh), as the database's backup role: the app may not write the table"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the farm server's heartbeat alone (deploy/scripts/heartbeat.sh), as the database's backup role: the app may not write the table"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the farm server's heartbeat alone (deploy/scripts/heartbeat.sh), as the database's backup role: the app may not write the table"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "core.server.server",
+              "url_names": [
+                "core:server"
+              ],
+              "routes": [
+                "/administration/server/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "core.server.server_now",
+              "url_names": [
+                "core:server_now"
+              ],
+              "routes": [
+                "/administration/server/now/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "Each run of the heartbeat replaces every row; an older one is the outside monitor's to keep.",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Administration",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_server_page.py"
       ]
     },
     {
@@ -7940,6 +8143,28 @@
           "unseen": ""
         },
         {
+          "name": "server_silent_minutes",
+          "field": "server_silent_minutes",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Server"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "sea_unit_max_fish",
           "field": "sea_unit_max_fish",
           "type": "integer",
@@ -8256,6 +8481,12 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_server_silent_minutes",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_sea_unit_max_fish",
           "kind": "check",
           "fields": [],
@@ -8378,6 +8609,7 @@
             "salted_window_days": "Water",
             "salted_spread_hours": "Water",
             "device_offline_intervals": "Sensors",
+            "server_silent_minutes": "Server",
             "sea_unit_max_fish": "Sites at sea",
             "cage_max_density": "Sites at sea",
             "fallow_months": "Sites at sea",
@@ -8411,6 +8643,7 @@
         "core/tests_newlook_reads.py",
         "core/tests_platform.py",
         "core/tests_rev.py",
+        "core/tests_server_page.py",
         "core/tests_signin.py",
         "core/tests_simple_db.py",
         "core/tests_ui_look.py",
@@ -10472,6 +10705,7 @@
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_tasks_out_of_sight.py",
+        "experiments/tests/test_treatment_again_sealed.py",
         "experiments/tests/test_university.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
@@ -22896,6 +23130,7 @@
         "farm/tests/test_listed_disease.py",
         "farm/tests/test_migration_health_controls.py",
         "farm/tests/test_overview_truth.py",
+        "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_event_choice.py",
         "farm/tests/test_vet_advice.py",
         "reports/tests/test_at_once.py",
@@ -23423,6 +23658,7 @@
         "farm/tests/test_health.py",
         "farm/tests/test_lice_weeks.py",
         "farm/tests/test_partial_treatment.py",
+        "farm/tests/test_treatment_again.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_lice_waiting_sealed.py",
@@ -25071,6 +25307,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_row_list_refused.py",
         "farm/tests/test_species.py",
+        "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_dose.py",
         "farm/tests/test_treatment_draw_guards.py",
         "farm/tests/test_treatment_record.py",
@@ -29639,6 +29876,7 @@
         "farm/tests/test_suppliers.py",
         "farm/tests/test_systems.py",
         "farm/tests/test_tanks.py",
+        "farm/tests/test_treatment_again.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_points.py",
         "farm/tests/test_withdrawal_clocks.py",
@@ -39437,6 +39675,30 @@
           ],
           "unread": "",
           "unseen": ""
+        },
+        {
+          "name": "replaces_id",
+          "field": "replaces",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "treatments",
+            "model": "farm.Treatment",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "farm/health",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
         }
       ],
       "constraints": [
@@ -39655,7 +39917,7 @@
           "why": ""
         }
       },
-      "note": "Only the last day of a course can be changed; anything else is a void and a new treatment.",
+      "note": "Only the last day of a course can be changed; anything else is a void and a new treatment in its place (Correct in the Void dialog, Enter again of a voided one).",
       "forms": [
         {
           "form": "TreatmentForm",
@@ -39724,6 +39986,7 @@
         "farm/tests/test_partial_treatment.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock_dialog_questions.py",
+        "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_dose.py",
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_record.py",
@@ -39737,6 +40000,7 @@
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_ordered_for.py",
+        "inventory/tests/test_treatment_corrected.py",
         "reports/tests/test_lice.py",
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
@@ -39744,6 +40008,7 @@
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_last_day_sealed.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_treatment_again_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
@@ -44030,6 +44295,7 @@
       "tests": [
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_probe_day_catch_up.py",
+        "farm/tests/test_treatment_again.py",
         "farm/tests/test_withdrawal_floors.py",
         "farm/tests/test_withdrawal_gate.py"
       ]
@@ -49232,6 +49498,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "core",
             "core/templatetags",
             "farm",
             "hr",
@@ -49243,6 +49510,7 @@
           ],
           "shown_at": [
             "the read page of shifts",
+            "core",
             "core/templatetags",
             "farm",
             "hr",

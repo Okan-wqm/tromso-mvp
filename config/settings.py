@@ -302,6 +302,14 @@ KNOWLEDGE_READ_PAGES = 2000
 KNOWLEDGE_READ_CHARACTERS = 10_000_000
 KNOWLEDGE_READ_SECONDS = 60
 KNOWLEDGE_READ_BYTES = 512 * 1024 * 1024
+# The requests the web server serves at a time: gunicorn's processes and threads, by the names and the defaults it reads them
+# with (deploy/web/gunicorn.conf.py).
+SERVER_THREADS = int(os.environ.get('GUNICORN_WORKERS') or '3') * int(os.environ.get('GUNICORN_THREADS') or '4')
+# How many PDFs the whole server reads at once, whoever sends them: each holds one of its threads, and up to
+# KNOWLEDGE_READ_BYTES of its memory, for up to KNOWLEDGE_READ_SECONDS. One more is refused with the reason, and nothing typed is
+# lost. A quarter of the threads unless the environment says otherwise, so that the pages always have most of them; a number
+# that leaves them fewer than half is refused (knowledge.E001).
+KNOWLEDGE_READ_AT_ONCE = int(os.environ.get('KNOWLEDGE_READ_AT_ONCE') or max(1, SERVER_THREADS // 4))
 
 
 # Email

@@ -612,8 +612,8 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-tile-figure { font-size: var(--fs-readout); font-weight: 600; line-height: 1.2; white-space: nowrap; }
 [data-ui="next"] .ui-tile-figure { overflow: hidden; font-family: var(--font-display); font-size: clamp(var(--fs-figure), 14cqi, var(--fs-tile)); line-height: 1.05; text-overflow: ellipsis; }
 [data-ui="next"] .ui-tiles[data-size="small"] .ui-tile-figure { font-size: clamp(var(--fs-figure), 14cqi, var(--fs-h1)); }
-.ui-tile[data-status="critical"] .ui-tile-figure { color: var(--crit-text); }
-.ui-tile[data-status="warning"] .ui-tile-figure { color: var(--warn-text); }
+.ui-tile[data-status="critical"] :is(.ui-tile-figure, .ui-tile-value) { color: var(--crit-text); }
+.ui-tile[data-status="warning"] :is(.ui-tile-figure, .ui-tile-value) { color: var(--warn-text); }
 .ui-tile-sub { color: var(--text-2); font-size: var(--fs-small); }
 .ui-tile-sub2 { color: var(--text-3); font-size: var(--fs-small); }
 .ui-tile-source { margin-top: auto; padding-top: var(--space-1); color: var(--text-3); font-size: var(--fs-caption); }

@@ -165,7 +165,8 @@ class GuardInputsTests(TestCase):
         from core.models import AuditLog
         from farm.models import ProductionDepartment, Site, Tank
         from farm.stock import at_sea
-        sea = Site.objects.create(name='Outer sound', code='OUT', timezone='UTC', type='sea_cage', latitude=69, longitude=18)
+        zone = self.mixed_tank.production_department.site.timezone            # the clock `self.today` is read on
+        sea = Site.objects.create(name='Outer sound', code='OUT', timezone=zone, type='sea_cage', latitude=69, longitude=18)
         moorings = ProductionDepartment.objects.create(site=sea, name='Cages', code='CG')
         own = make_unit('M-01', moorings)
         Tank.objects.filter(pk=self.mixed_tank.pk).update(production_department=moorings)

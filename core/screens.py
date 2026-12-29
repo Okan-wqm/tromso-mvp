@@ -2,7 +2,11 @@
 from .datamap import Screen, elsewhere, machine, no, system
 from .forms import UserForm
 from .resources import UserResource
+from .server import server, server_now
 from .views import activity_log, set_language
+
+HEARTBEAT = ('written by the farm server\'s heartbeat alone (deploy/scripts/heartbeat.sh), as the database\'s backup role: the '
+             'app may not write the table')
 
 SCREENS = {
     'PlatformSettings': Screen(
@@ -95,6 +99,11 @@ SCREENS = {
                 'shows the table with its values masked and without the versions of a row the viewer may not see'),
         columns={'*': system('written by the versions\' triggers (core.operations.version_triggers, each function a '
                              'DefinerTrigger)')},
+    ),
+    'ServerLine': Screen(
+        create=no(HEARTBEAT), edit=no(HEARTBEAT), delete=no(HEARTBEAT), read=(server, server_now),
+        note='Each run of the heartbeat replaces every row; an older one is the outside monitor\'s to keep.',
+        columns={'*': system('what the server\'s heartbeat found, and when')},
     ),
     'KeptTable': Screen(
         create=no('written by the migration that keeps a table, once its triggers are made: KeepVersions after '

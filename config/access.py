@@ -199,4 +199,6 @@ AREAS = [
     # a right of its own: it is the one record dated beyond the correction window.
     Area(_('Opening balances'), 'farm.OpeningBalance', actions=('view',)),
     Area(_('Activity log'), 'core.AuditLog', actions=('view',)),
+    # The Server page: whether the farm's server is well, for whoever runs it. Its own heartbeat writes it, nobody else.
+    Area(_('Server'), 'core.ServerLine', actions=('view',)),
 ]

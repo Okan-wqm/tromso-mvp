@@ -237,14 +237,15 @@ def concerns(named_unit_ids, unit_id):
     return not named_unit_ids or unit_id in named_unit_ids
 
 
-def concerning(unit_ids, closed_since=None):
+def concerning(unit_ids, closed_since=None, named=None):
     """The live health events that concern any of the units (`unit_ids`: ids, or a query of them), open ones, and with
-    `closed_since` those closed on or after that day too: a queryset, one row per event, in one query."""
+    `closed_since` those closed on or after that day too: a queryset, one row per event, in one query. `named`: the id of an
+    event taken along whatever became of it (the one a record being corrected names)."""
     sites = Tank.all_objects.filter(pk__in=unit_ids).values('production_department__site_id')
     still = Q(closed_on__isnull=True) if closed_since is None else Q(closed_on__isnull=True) | Q(
         closed_on__gte=closed_since)
-    return (HealthEvent.objects.filter(site_id__in=sites).filter(still)
-            .filter(Q(units__in=unit_ids) | Q(units__isnull=True)).distinct())
+    found = Q(site_id__in=sites) & still & (Q(units__in=unit_ids) | Q(units__isnull=True))
+    return HealthEvent.objects.filter(found if named is None else found | Q(pk=named)).distinct()
 
 
 def open_events(units):
@@ -338,6 +339,19 @@ def last_days_open():
              .select_related('medicine').prefetch_related('units__production_department__site')
              .order_by('end_date', 'created_at'))              # a day to spare either way: a site's clock is not the company's
     return [treatment for treatment in asked if last_day_open(treatment)]
+
+
+def enterable_again():
+    """The treatments that may be entered again corrected, live or voided ones the person looking may see: given here, and not
+    entered again yet (`record_treatment`'s `replaces`, once). The service judges the day and the fish once more."""
+    return Treatment.all_objects.filter(before_batch__isnull=True).exclude(pk__in=entered_again())
+
+
+def entered_again(pks=None):
+    """The ids of the treatments that are entered again already, among `pks` when given: a query, as stored (whatever became of
+    the new one, and whoever may read it: a treatment is entered again once)."""
+    named = Q(replaces__isnull=False) if pks is None else Q(replaces__in=list(pks))
+    return Treatment._base_manager.filter(named).values_list('replaces', flat=True)
 
 
 def treatments_on(unit, first, last):

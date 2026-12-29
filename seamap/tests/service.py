@@ -3,7 +3,6 @@ at a tile's pixel, a legend, a tile), from a sea a test describes. Nothing of a 
 raises."""
 import itertools
 import json
-import math
 import struct
 import zlib
 from datetime import date

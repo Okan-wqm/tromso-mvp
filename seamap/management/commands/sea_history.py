@@ -33,7 +33,7 @@ class Command(BaseCommand):
                         return
                     was = left
                     try:
-                        left = history.fill(site, key, today)
+                        left = history.fill(site, key, today, ends=ends)
                     except client.Unavailable as error:
                         self.stdout.write(f'{site.code} {key}: Copernicus Marine gave no answer ({error.reason})')
                         break

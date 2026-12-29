@@ -37,9 +37,11 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('quantity', models.CharField(max_length=20, verbose_name='Quantity')),
+                ('coming', models.BooleanField(default=False, verbose_name='Being read to replace the present one')),
                 ('site_latitude', models.DecimalField(decimal_places=6, max_digits=9, verbose_name='Latitude of the site')),
                 ('site_longitude', models.DecimalField(decimal_places=6, max_digits=9, verbose_name='Longitude of the site')),
                 ('depth_m', models.PositiveSmallIntegerField(verbose_name='Depth of the sea data (m)')),
+                ('reach_km', models.PositiveSmallIntegerField(verbose_name='Farthest sea to read (km)')),
                 ('looked_on', models.DateField(verbose_name='Looked for on')),
                 ('dataset', models.CharField(blank=True, max_length=200, verbose_name='Dataset')),
                 ('level', models.CharField(blank=True, max_length=40, verbose_name='Depth level')),
@@ -55,8 +57,8 @@ class Migration(migrations.Migration):
                 'verbose_name': 'place of the sea',
                 'verbose_name_plural': 'places of the sea',
                 'db_table': 'sea_places',
-                'ordering': ['site', 'quantity'],
-                'constraints': [models.UniqueConstraint(fields=('site', 'quantity'), name='uq_sea_places_site_quantity'), models.CheckConstraint(condition=models.Q(models.Q(('dataset', ''), ('latitude__isnull', True), ('longitude__isnull', True), models.Q(('reason', ''), _negated=True)), models.Q(models.Q(('dataset', ''), _negated=True), ('begins__isnull', False), ('ends__isnull', False), ('latitude__isnull', False), ('longitude__isnull', False), ('reason', '')), _connector='OR'), name='chk_sea_places_found_or_why')],
+                'ordering': ['site', 'quantity', 'coming'],
+                'constraints': [models.UniqueConstraint(fields=('site', 'quantity', 'coming'), name='uq_sea_places_site_quantity'), models.CheckConstraint(condition=models.Q(models.Q(('dataset', ''), ('latitude__isnull', True), ('longitude__isnull', True), models.Q(('reason', ''), _negated=True)), models.Q(models.Q(('dataset', ''), _negated=True), ('begins__isnull', False), ('ends__isnull', False), ('latitude__isnull', False), ('longitude__isnull', False), ('reason', '')), _connector='OR'), name='chk_sea_places_found_or_why')],
             },
         ),
     ]

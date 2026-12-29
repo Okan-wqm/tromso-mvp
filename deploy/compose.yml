@@ -53,6 +53,8 @@ x-app-environment: &app-environment
   SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-480}
   SESSION_MAX_DAYS: ${SESSION_MAX_DAYS:-14}
   SENSORS_BROKER_AUTH_DIR: /broker-auth
+  SEAMAP_TILE_SLOTS: ${SEAMAP_TILE_SLOTS:-2}
+  SEAMAP_DATA_SLOTS: ${SEAMAP_DATA_SLOTS:-1}
 
 x-app: &app
   image: ${WEB_IMAGE:-balik-web:local}
@@ -214,6 +216,8 @@ services:
       # their reasons; empty is the default)
       JOBS_TIMEOUT_SECONDS: ${JOBS_TIMEOUT_SECONDS:-}
       JOBS_STALE_SECONDS: ${JOBS_STALE_SECONDS:-}
+      JOBS_SEA_SECONDS: ${JOBS_SEA_SECONDS:-}
+      JOBS_SEA_BUDGET: ${JOBS_SEA_BUDGET:-}
     secrets: [django_secret_key, django_audit_digest_key, db_app_password, email_password, mqtt_passwd_extra]
     volumes:
       - broker-auth:/broker-auth

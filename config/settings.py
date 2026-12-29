@@ -91,7 +91,8 @@ INSTALLED_APPS = [
     # The alarms: what the water limits and the sensor rules raise, who is notified (the outbox, push first), escalation and
     # acknowledgements, all append-only; nothing is sent until a transport is connected (ALARM_TRANSPORTS).
     'alarms',
-    # The sea chemistry map: Copernicus Marine's products over the sea with the farm's sites, asked live; it keeps nothing.
+    # The sea chemistry map: Copernicus Marine's products over the sea with the farm's sites, asked live, and the kept history
+    # of the sea's temperature and oxygen at them.
     'seamap',
 ]
 

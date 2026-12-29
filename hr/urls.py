@@ -21,6 +21,8 @@ def pages(root, mount=None):
         route('', views.today, 'today'),
         route('today/board/', views.today_board, 'today_board'),
         route('today/on-site/', views.on_site, 'on_site'),
+        route('today/left/', views.give_clock_out, 'clock_out_give'),
+        route('today/left/<uuid:pk>/', views.confirm_clock_out, 'clock_out_confirm'),
         route('organization/', views.organisation_chart, 'orgchart'),
         route('overview/', views.team_overview, 'overview'),
         route('hours/', views.hours_worked, 'hours'),

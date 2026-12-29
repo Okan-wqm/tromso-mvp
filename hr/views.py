@@ -23,8 +23,9 @@ from core.widgets import NONE
 from farm.stock.dates import site_today
 
 from . import leave, read, rules, scope, services, units
+from .forms.attendance import ClockOutConfirmForm, ClockOutGivenForm
 from .forms.roster import CopyWeekForm, week_said
-from .models import AttendanceRecord, Employee, Shift
+from .models import AttendanceRecord, ClockOutProposal, Employee, Shift
 
 OFF, CLEAR = 'off', 'clear'
 
@@ -266,7 +267,8 @@ def cancel(request, pk):
 # ---- today & attendance -------------------------------------------------------------------------------------------
 def _today_context(request):
     """The board, the person's own open stretch and, when it is a forgotten clock-out, what they are told instead of the
-    buttons (services.forgotten_refusal); a forgotten row carries the address of its stretch for who may correct it."""
+    buttons (services.forgotten_refusal) and the time they gave, if they did; a forgotten row carries the address of its
+    stretch for who may correct it, and where it is closed with the time its person gave."""
     own = services.own_employee(request.user)
     open_punch = services.open_stretch(own) if own else None
     open_zone = read.governing(own, open_punch.clock_in).zone if open_punch else None
@@ -276,8 +278,11 @@ def _today_context(request):
         for row in board.rows:
             if row.open_record is not None and not services.own_record(request.user, row.employee):
                 row.close_url = _here(request, 'hr:attendancerecord_edit', row.open_record)
+                if row.said_left is not None:
+                    row.confirm_url = _here(request, 'hr:clock_out_confirm', row.open_record)
     return {'board': board, 'own': own, 'open_punch': open_punch, 'open_zone': open_zone,
             'forgotten': ' '.join(refusal.messages) if refusal is not None else '',
+            'said_left': read.said_left([own.pk]).get(own.pk) if refusal is not None else None,
             'can_enter': request.user.has_perm('hr.add_attendancerecord'), 'states': rules.STATES}
 
 
@@ -364,6 +369,70 @@ def punch(request, direction):
     else:
         messages.success(request, _('You are clocked in.') if direction == 'in' else _('You are clocked out.'))
     return redirect(_return(request, _here(request, 'hr:today')))
+
+
+def _clock_out_dialog(request, form, heading, back, refused=False, **said):
+    """The dialog of a forgotten clock-out's time, the person's and the lead's (hr/clock_out_given.html, hr/dialogs.py)."""
+    place = navigation.page(mounted_name('hr:today', mount_of(request)))
+    return dialogs.page(request, 'hr/clock_out_given.html', {
+        'form': form, 'heading': heading, 'eyebrow': f'{place.heading} · {place.entry.label}', 'back_url': back, **said},
+        refused=refused)
+
+
+def give_clock_out(request):
+    """The person says when they left, for their own forgotten clock-out (hr.services.propose_clock_out). The stretch stays open
+    until a lead closes it; asked for with nothing forgotten, it says so on Today."""
+    own = services.own_employee(request.user)
+    if own is None or not request.user.has_perm('hr.view_attendancerecord'):
+        raise PermissionDenied
+    back, record = _here(request, 'hr:today'), services.open_stretch(own)
+    if services.forgotten_refusal(record) is None:
+        messages.error(request, services.nothing_forgotten())
+        return done(request, back)
+    sent = request.method == 'POST'
+    form = ClockOutGivenForm(request.POST if sent else None, employee=own, given=read.said_left([own.pk]).get(own.pk))
+    if sent and form.is_valid():
+        try:
+            services.propose_clock_out(request.user, form.cleaned_data['clock_out'])
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            if form.told:
+                messages.info(request, form.told)
+            messages.success(request, _('The time you left was sent to your lead, or whoever keeps attendance for you.'))
+            return done(request, back)
+    return _clock_out_dialog(request, form, _('Give the time you left'), back, refused=sent, since=record.clock_in,
+                             zone=read.governing(own, record.clock_in).zone)
+
+
+def confirm_clock_out(request, pk):
+    """A lead closes a forgotten stretch with the time its person gave (hr.services.confirm_clock_out): the person, both times
+    and the reason; another time is given in the stretch's own correction. `?list`: asked from the Attendance page."""
+    from .resources import AttendanceRecordResource
+    if not request.user.has_perm('hr.change_attendancerecord'):
+        raise PermissionDenied
+    record = get_object_or_404(AttendanceRecordResource.visible(request), pk=pk)
+    if services.own_record(request.user, record.employee):
+        raise PermissionDenied
+    back = _here(request, 'hr:attendancerecord_list' if 'list' in request.GET else 'hr:today')
+    proposal = ClockOutProposal.objects.filter(record=record, record__clock_out__isnull=True).select_related('record').first()
+    if proposal is None:
+        messages.error(request, _('There is no time to confirm: the stretch was closed meanwhile.'))
+        return done(request, back)
+    sent = request.method == 'POST'
+    form = ClockOutConfirmForm(request.POST if sent else None, noted=record.note,
+                               initial={'version': services.shown_proposal(proposal)})
+    if sent and form.is_valid():
+        try:
+            services.confirm_clock_out(request.user, record, form.cleaned_data['version'], form.cleaned_data['note'])
+        except ValidationError as error:
+            messages.error(request, ' '.join(error.messages))
+        else:
+            messages.success(request, _('The stretch was closed with the time the person gave.'))
+        return done(request, back)
+    zone = read.governing(record.employee, record.clock_in).zone
+    return _clock_out_dialog(request, form, _('Close with this time'), back, refused=sent, person=record.employee,
+                             since=record.clock_in, zone=zone, left=proposal.left_at, given_at=proposal.updated_at)
 
 
 # ---- the team overview and the organisation chart ---------------------------------------------------------------

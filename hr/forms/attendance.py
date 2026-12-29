@@ -3,7 +3,7 @@ from datetime import timezone as utc
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from core.crud import TabbedForm, tab_fields
 from core.dates import first_taken
@@ -11,6 +11,7 @@ from farm.forms.water import SiteClockField
 
 from .. import read, scope, services
 from ..models import AttendanceRecord, Employee
+from ..models.attendance import NOTE_MESSAGE
 
 TABS = [('record', _('Record'), ['employee', 'clock_in', 'clock_out', 'note'])]
 
@@ -113,3 +114,39 @@ class AttendanceRecordForm(TabbedForm):
                 for field, messages in error.message_dict.items():
                     self.add_error(field, messages)       # which also takes the time out of what is checked next
         return super().clean()
+
+
+class ClockOutGivenForm(forms.Form):
+    """When the person left, typed by the person for their own forgotten clock-out (hr.services.propose_clock_out), on the
+    clock that governs the moment. Empty until they say it: no time is guessed for them."""
+
+    clock_out = SiteClockField(label=_('When did you leave?'), help_text=_('Date and time on the site’s clock.'))
+
+    def __init__(self, *args, employee, given=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.employee, self.told = employee, ''
+        if given is not None:
+            zone = read.governing(employee, given).zone
+            self.initial['clock_out'] = timezone.localtime(given, zone).replace(tzinfo=None)
+
+    def clean_clock_out(self):
+        typed = self.cleaned_data['clock_out']
+        moment = read.typed_moment(self.employee, typed)
+        self.told = first_taken(typed, moment.tzinfo)
+        return moment
+
+
+class ClockOutConfirmForm(forms.Form):
+    """What a lead sends to close a stretch with the time its person gave (hr.services.confirm_clock_out): what the page showed,
+    and the reason every time typed by hand has, filled in by the page and theirs to change."""
+
+    version = forms.CharField(required=False, widget=forms.HiddenInput())
+    note = forms.CharField(label=_('Note'), max_length=AttendanceRecord._meta.get_field('note').max_length,
+                           error_messages={'required': NOTE_MESSAGE},
+                           help_text=_('Why the time was entered or corrected. The person reads it; it is not shown in the log.'))
+
+    def __init__(self, *args, noted='', **kwargs):
+        super().__init__(*args, **kwargs)
+        # a note the stretch has already (why it was entered by hand) is kept before the reason, or alone where both are too long
+        both = '. '.join(filter(None, [noted.strip(' .'), gettext('Clock-out forgotten')]))
+        self.initial['note'] = both if len(both) <= self.fields['note'].max_length else noted

@@ -24,7 +24,7 @@ from farm.stock.dates import site_today
 from . import clock, leave, rules, scope, units
 from .names import by_name, person_match
 from .placed import placed_on, placements, site_of_day, site_of_posting
-from .models import (AttendanceRecord, Employee, LeaveRequest, OfficeDepartment, Posting, SchedulingSettings,
+from .models import (AttendanceRecord, ClockOutProposal, Employee, LeaveRequest, OfficeDepartment, Posting, SchedulingSettings,
                      ShiftAssignment)
 from .models.leave import LeaveStatus
 from .scope import OFFICE, PRODUCTION      # the two kinds of department are the two realms
@@ -445,6 +445,8 @@ class BoardRow:
     zone: object
     open_record: object = None   # the id of the stretch left open, when the state is a forgotten clock-out
     close_url: str = ''          # where the viewer closes it, when they may correct this person's attendance (the view)
+    said_left: object = None     # when the person says they left (`said_left`), and where the viewer closes it with that
+    confirm_url: str = ''
 
     @property
     def state(self):
@@ -595,6 +597,7 @@ class DutyRow:
     posting: object
     presence: str | None = None
     since: object = None
+    said_left: object = None      # of a forgotten clock-out, when they say they left: read by `on_site` alone
 
     @property
     def on_shift(self):
@@ -803,9 +806,22 @@ def board(user, moment=None, realm=None):
             unplanned_done += 1
         else:
             unplanned += 1
+    given = said_left([row.employee.pk for row in rows if row.open_record is not None])
+    for row in rows:
+        row.said_left = given.get(row.employee.pk)
     on_site, muster_sites, forgotten_open = muster(moment, hr_settings.forgotten_after_hours)
     return Board(rows, dict(counts), planned, moment, unplanned, unplanned_done, on_site, muster_sites, forgotten_open,
                  hr_settings.forgotten_after_hours, unplanned_forgotten)
+
+
+def said_left(employee_ids):
+    """{employee id: when they say they left} of the people with a forgotten clock-out who have given a time nobody has closed
+    it with yet (ClockOutProposal). It is what they say, never a clock-out: no figure and no state is read from it."""
+    if not employee_ids:
+        return {}
+    return dict(ClockOutProposal.objects.filter(
+        record__employee__in=employee_ids, record__clock_out__isnull=True, record__is_deleted=False).values_list(
+        'record__employee_id', 'left_at'))
 
 
 def muster(moment, forgotten_after_hours):
@@ -896,9 +912,12 @@ def on_site(user, moment=None):
     def split(rows):
         shown = [each for each in rows if every_name or each.employee.pk in named]
         return shown, len(rows) - len(shown)
+    given = said_left([each.employee.pk for rows in sites.values() for each in rows
+                       if each.presence == FORGOTTEN and (every_name or each.employee.pk in named)])
     found = []
     for (_nowhere, name), rows in sorted(sites.items(), key=lambda each: each[0]):
-        here = sorted((each for each in rows if _here(each)), key=lambda each: each.presence == FORGOTTEN)
+        here = sorted((replace(each, said_left=given.get(each.employee.pk)) for each in rows if _here(each)),
+                      key=lambda each: each.presence == FORGOTTEN)
         found.append(SitePeople(name, zone_of(rows[0].site), *split(here), *split([each for each in rows if not _here(each)])))
     return OnSite(moment, zone_of(None), found, every_name)
 

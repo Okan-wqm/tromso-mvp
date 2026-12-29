@@ -10,7 +10,8 @@
 <div class="toolbar">
   {% if own and forgotten %}
   {# A forgotten clock-out (hr.services.forgotten_refusal): no button would be honest; the person is told the way forward. #}
-  <p class="notice notice-warning" role="status">{{ forgotten }}</p>
+  <p class="notice notice-warning" role="status"><span>{{ forgotten }}{% if said_left is not None %} <strong>{% blocktrans trimmed with left=said_left|on_clock:open_zone|date:"DATETIME_FORMAT" %}You gave {{ left }} as the time you left. Your lead, or whoever keeps attendance for you, has it to confirm.{% endblocktrans %}</strong>{% endif %}</span></p>
+  <a class="ui-btn" data-variant="primary" href="{% url 'hr:clock_out_give'|mounted:request %}" data-modal>{% include "icons/_icon.html" with name="clock" %}{% if said_left is not None %}{% trans "Change the time you gave" %}{% else %}{% trans "Give the time you left" %}{% endif %}</a>
   {% elif own %}
   <form method="post" action="{% url 'hr:punch'|mounted:request 'out' %}" {% if not open_punch %}hidden{% endif %}>{% csrf_token %}<button type="submit" class="button">{% include "icons/_icon.html" with name="user-check" %}{% trans "Clock out" %}</button></form>
   <form method="post" action="{% url 'hr:punch'|mounted:request 'in' %}" {% if open_punch %}hidden{% endif %}>{% csrf_token %}<button type="submit" class="button">{% include "icons/_icon.html" with name="user-check" %}{% trans "Clock in" %}</button></form>

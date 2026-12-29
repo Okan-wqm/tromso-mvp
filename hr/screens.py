@@ -43,6 +43,16 @@ SCREENS = {
              "Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and "
              "void_presence.",
     ),
+    'ClockOutProposal': Screen(
+        restore=RESTORE,
+        part_of='hr.AttendanceRecord',
+        create=(views.give_clock_out,), edit=(views.give_clock_out,), read=(views.today, views.on_site, views.confirm_clock_out),
+        delete=no('the person changes it while the stretch is open; it goes with a voided stretch'),
+        columns={'record': system('the open stretch of the person who gives the time'),
+                 'left_at': system('typed by the person in the dialog "Give the time you left"')},
+        note='A proposal, never a clock-out: the stretch is closed by hr.services.correct_presence alone, with this time '
+             '(hr.services.confirm_clock_out) or another.',
+    ),
     'LeaveRequest': Screen(
         restore=RESTORE,
         edit=(views.approve, views.reject, views.cancel),

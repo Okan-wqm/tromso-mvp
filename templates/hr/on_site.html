@@ -33,7 +33,7 @@
         <tr{% if row.presence == "forgotten" %} data-status="warning"{% endif %}>
           <td class="ui-paper-only"><span class="ui-paper-box"></span></td>
           <th scope="row"><span class="ui-cell-strong">{{ row.employee.full_name }}</span><span class="ui-cell-sub">{% if row.department %}{{ row.department.name }}{% else %}{% trans "Not placed" %}{% endif %}</span></th>
-          <td>{{ row.since|on_clock:site.zone|date:"DATETIME_FORMAT" }}{% if row.presence == "forgotten" %}<span class="ui-cell-sub">{% trans "Clock-out forgotten" as said %}{% include "ui/_chip.html" with kind="warning" text=said %}</span>{% endif %}</td>
+          <td>{{ row.since|on_clock:site.zone|date:"DATETIME_FORMAT" }}{% if row.presence == "forgotten" %}<span class="ui-cell-sub">{% trans "Clock-out forgotten" as said %}{% include "ui/_chip.html" with kind="warning" text=said %}</span>{% if row.said_left is not None %}<span class="ui-cell-sub">{% blocktrans trimmed with left=row.said_left|on_clock:site.zone|date:"DATETIME_FORMAT" %}Time given by the person: {{ left }}{% endblocktrans %}</span>{% endif %}{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

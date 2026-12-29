@@ -7201,6 +7201,14 @@ left, so nothing is assumed in either direction and no hours are invented:
   all the same is refused with the same sentence and writes nothing (`hr.services.forgotten_refusal`). A clock-out now would store
   the days since as worked; a second clock-in cannot stand beside an open stretch (the table's exclusion constraint), and closing
   the old one for them would invent the time they left.
+- **The person says when they left** (Give the time you left, under that sentence; `hr.services.propose_clock_out`): one time a
+  forgotten stretch, theirs to change until it is closed, on the clock of the site and by the rule of a typed time below. It is a
+  row of its own (`hr.ClockOutProposal`: who, when, which time; each step in the activity log), never the attendance record: the
+  stretch stays open, so the person still counts as on site and still cannot clock in. "Time given by the person: …" stands
+  beside the forgotten clock-out on Today, on the Attendance page and on People on site. Whoever may close the stretch has
+  **Close with this time** there: both times, and the reason filled in, theirs to change (`hr.services.confirm_clock_out`,
+  which closes it through `correct_presence`, by its right, its reach and its checks; a time or a stretch changed since the page
+  was opened is said, and nothing is written). Closed with another time, the Attendance page keeps the person's beside it.
 - **The lead closes it** on the Attendance page: whoever may correct that person's attendance (Edit on Attendance, never
   one's own stretch without Everyone) types the real clock-out and the reason. **An open stretch is reached by whoever
   reaches the person today as well as on its first day** (`hr.scope.stretches`, the one rule of who reaches a stretch): a

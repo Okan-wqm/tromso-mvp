@@ -28,8 +28,8 @@ from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
 from . import clock, leave, read, rules, scope, units
-from .models import (AttendanceRecord, Employee, LeaveRequest, LeaveType, Posting, SchedulingSettings,
-                     ShiftAssignment)
+from .models import (AttendanceRecord, ClockOutProposal, Employee, LeaveRequest, LeaveType, Posting,
+                     SchedulingSettings, ShiftAssignment)
 from .models.leave import LeaveStatus
 from .placed import placements
 
@@ -1149,6 +1149,73 @@ def correct_presence(user, record, clock_in_at, clock_out_at, note):
         current.updated_by, current.version = user, current.version + 1
         _save_punch(user, current, False, before)
         return current
+
+
+PROPOSAL_FIELDS = ['record', 'left_at']
+
+
+def _proposal_values(proposal):
+    with audit.source_language():
+        return audit.snapshot(proposal, PROPOSAL_FIELDS)
+
+
+def propose_clock_out(user, left_at):
+    """The person says when they left (an instant), for their own forgotten clock-out: a proposal a lead reads
+    (ClockOutProposal), logged; the stretch is not touched, so they count as on site and cannot clock in until it is closed.
+    Given again it changes the one there is. The rights of clocking in; the time by the rule of a time typed by a lead
+    (`check_times`). Refused when nothing is forgotten: an open clock-in under the limit is clocked out of."""
+    if not user.has_perm('hr.view_attendancerecord'):
+        raise PermissionDenied
+    with transaction.atomic():
+        employee = own_employee(user)
+        if employee is None:
+            raise PermissionDenied
+        employee = lock_person(employee.pk)
+        record = open_stretch(employee)
+        if forgotten_refusal(record) is None:
+            raise ValidationError(nothing_forgotten())
+        check_times(record.clock_in, left_at)
+        proposal = ClockOutProposal.objects.filter(record=record).first()
+        if proposal is not None and proposal.left_at == left_at:
+            return proposal
+        before = None
+        if proposal is None:
+            proposal = ClockOutProposal(record=record, created_by=user)
+        else:
+            before = _proposal_values(proposal)
+            proposal.version += 1
+        proposal.left_at, proposal.updated_by = left_at, user
+        proposal.save()
+        entity_type = audit.entity_type_of(ClockOutProposal)
+        if before is None:
+            audit.record_create(user, proposal, _proposal_values(proposal), entity_type=entity_type)
+        else:
+            audit.record_update(user, proposal, before, _proposal_values(proposal), entity_type=entity_type)
+        return proposal
+
+
+def nothing_forgotten():
+    return _('You have no forgotten clock-out to give a time for. It may have been closed meanwhile.')
+
+
+def shown_proposal(proposal):
+    """What the lead's page carries of what it showed: the stretch's version and the proposal's."""
+    return f'{proposal.record.version}.{proposal.version}'
+
+
+def confirm_clock_out(user, record, seen, note):
+    """A lead closes a forgotten stretch with the time its person gave: `correct_presence`, with its right, its reach, its
+    checks and its reason, and nothing of its own. Only for the time and the stretch the lead was shown (`seen`,
+    `shown_proposal`): changed or closed since, it is said and nothing is written."""
+    _verb(user, ('hr.change_attendancerecord',))
+    with transaction.atomic():
+        lock_person(record.employee_id)
+        proposal = ClockOutProposal.objects.filter(record=record, record__clock_out__isnull=True).select_related(
+            'record').first()
+        if proposal is None or shown_proposal(proposal) != seen:
+            raise ValidationError(_('The time or the stretch was changed while you were looking at it. Nothing was saved: look '
+                                    'at it again.'))
+        return correct_presence(user, proposal.record, proposal.record.clock_in, proposal.left_at, note)
 
 
 def void_presence(user, record, seen):

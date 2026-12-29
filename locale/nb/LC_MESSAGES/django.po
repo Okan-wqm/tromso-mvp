@@ -4350,6 +4350,9 @@ msgstr ""
 msgid "A rest shorter than the minimum"
 msgstr "En hvile kortere enn minimum"
 
+msgid "A role holds for the whole company: it cannot be kept to one site."
+msgstr "En rolle gjelder for hele selskapet: den kan ikke begrenses til én lokalitet."
+
 #, python-format
 msgid "A round takes at most %(rows)d rows."
 msgstr "En runde tar høyst %(rows)d rader."
@@ -7190,6 +7193,77 @@ msgstr "Kan ikke vurderes"
 msgid "Cannot be worked out: %(why)s."
 msgstr "Kan ikke regnes ut: %(why)s."
 
+msgid "Cannot change an experiment. It opens no page of the farm."
+msgstr "Kan ikke endre et forsøk. Rollen åpner ingen side om anlegget."
+
+msgid ""
+"Cannot delete anything, plan a shift, or enter or correct attendance. It opens no page of the "
+"fish, and makes no account and no role."
+msgstr ""
+"Kan ikke slette noe, planlegge skift eller føre eller rette oppmøte. Rollen åpner ingen side om "
+"fisken, og lager ingen konto og ingen rolle."
+
+msgid ""
+"Cannot plan a shift, decide leave or see anybody else’s attendance or leave. It opens no page of "
+"the fish."
+msgstr ""
+"Kan ikke planlegge skift, avgjøre permisjon eller se andres oppmøte eller permisjon. Rollen åpner"
+" ingen side om fisken."
+
+msgid ""
+"Cannot record or void a death, a feeding or a water sample: the site manager does. Cannot void a "
+"treatment while medicine taken from the store for it stands: the site manager voids that first. "
+"Cannot change a medicine or a limit. It opens nothing of the store, the people’s shifts and "
+"leave, and no regulatory report."
+msgstr ""
+"Kan ikke registrere eller annullere dødfisk, en fôring eller en vannprøve: det gjør "
+"lokalitetslederen. Kan ikke annullere en behandling så lenge legemiddel tatt fra lageret til den "
+"står: lokalitetslederen annullerer det først. Kan ikke endre et legemiddel eller en grense. "
+"Rollen åpner ingenting av lageret eller av folks skift og permisjon, og ingen lovpålagt rapport."
+
+msgid ""
+"Cannot record or void a treatment, delete a plan or a task, or change the setup, the limits or "
+"the feeding tables. It opens nothing of the people’s shifts and leave, and no regulatory report."
+msgstr ""
+"Kan ikke registrere eller annullere en behandling, slette en plan eller en oppgave, eller endre "
+"oppsettet, grensene eller fôringstabellene. Rollen åpner ingenting om folks skift og permisjon, "
+"og ingen lovpålagt rapport."
+
+msgid ""
+"Cannot record, change or delete anything. It opens no page of treatments and health events, the "
+"store, the alarms, the reports, the library or the people, and does not see the fish of "
+"confidential experiments."
+msgstr ""
+"Kan ikke registrere, endre eller slette noe. Rollen åpner ingen side om behandlinger og "
+"helsehendelser, lageret, alarmene, rapportene, biblioteket eller folkene, og ser ikke fisken i "
+"konfidensielle forsøk."
+
+msgid ""
+"Cannot take a wrong entry back: the site manager does (Void, with the reason). Cannot record a "
+"feeding, or change a feed, a medicine, a storage location or a supplier. It opens no page of the "
+"fish, their water or their health; the feed plan names the batches and their feed."
+msgstr ""
+"Kan ikke ta en feil registrering tilbake: det gjør lokalitetslederen (Annuller, med begrunnelse)."
+" Kan ikke registrere en fôring eller endre et fôr, et legemiddel, en lagerplass eller en "
+"leverandør. Rollen åpner ingen side om fisken, vannet eller helsen; fôrplanen nevner "
+"fiskegruppene og fôret deres."
+
+msgid ""
+"Cannot take a wrong record back: the site manager does (Void, with the reason). Cannot record a "
+"health event or a treatment, plan, or open the store, the setup’s limits, the reports or the "
+"people’s shifts and leave."
+msgstr ""
+"Kan ikke ta en feil registrering tilbake: det gjør lokalitetslederen (Annuller, med begrunnelse)."
+" Kan ikke registrere en helsehendelse eller en behandling, planlegge, eller åpne lageret, "
+"grensene i oppsettet, rapportene eller folks skift og permisjon."
+
+msgid ""
+"Cannot void attendance, open the list of people, read why somebody is on leave or see the "
+"office’s people. It opens no page of the fish."
+msgstr ""
+"Kan ikke annullere oppmøte, åpne listen over folk, lese hvorfor noen har permisjon eller se "
+"kontorets folk. Rollen åpner ingen side om fisken."
+
 msgid "Capacity"
 msgstr "Kapasitet"
 
@@ -7783,6 +7857,11 @@ msgstr "Stemplet inn siden %(since)s."
 
 msgid "Clocks"
 msgstr "Klokker"
+
+msgid "Clocks in and out, reads their own shifts and who is on shift with them, and asks for leave."
+msgstr ""
+"Stempler inn og ut, leser sine egne skift og hvem som er på skift sammen med dem, og søker om "
+"permisjon."
 
 msgid "Close"
 msgstr "Lukk"
@@ -9025,6 +9104,15 @@ msgstr "Dokumentnummer"
 
 msgid "Does not count"
 msgstr "Teller ikke"
+
+msgid ""
+"Does the daily round: records deaths, weighings, moves and harvests, feedings, water samples and "
+"sea-lice counts, does their own tasks, and reads the alarms. Sees the fish in the tanks of "
+"confidential experiments, never the experiment."
+msgstr ""
+"Går den daglige runden: registrerer dødfisk, veiinger, flyttinger og høstinger, fôringer, "
+"vannprøver og lusetellinger, gjør sine egne oppgaver og leser alarmene. Ser fisken i karene til "
+"konfidensielle forsøk, aldri selve forsøket."
 
 msgid "Done"
 msgstr "Utført"
@@ -10544,6 +10632,13 @@ msgstr ""
 "Fyll dem ut over når de står på sekken eller følgeseddelen. Kryss av bare når ingen av dem har "
 "dem (aktivitetsloggen merker det som kritisk)."
 
+msgid ""
+"Filled in from a ready role. Change the name and the rights as the farm needs them: there is no "
+"role until you save, and nobody has it until you give it to them."
+msgstr ""
+"Fylt ut fra en ferdig rolle. Endre navnet og rettighetene slik anlegget trenger dem: det finnes "
+"ingen rolle før du lagrer, og ingen har den før du gir den til dem."
+
 #, python-format
 msgid "Filled in from the species catalogue: %(values)s."
 msgstr "Fylt ut fra artskatalogen: %(values)s."
@@ -10668,6 +10763,9 @@ msgstr "Fisk frigjort fra en tilbakeholdelsestid"
 msgid "Fish harvested"
 msgstr "Høstet fisk"
 
+msgid "Fish health"
+msgstr "Fiskehelse"
+
 msgctxt "task category"
 msgid "Fish health"
 msgstr "Fiskehelse"
@@ -10690,6 +10788,9 @@ msgstr "Skadde fisk"
 
 msgid "Fish involved"
 msgstr "Berørte fisk"
+
+msgid "Fish keeper"
+msgstr "Røkter"
 
 msgid "Fish now"
 msgstr "Fisk nå"
@@ -10955,6 +11056,13 @@ msgstr ""
 " Mattilsynet."
 
 msgid ""
+"For a student, an auditor or a partner with an account of their own: reads the sites, the tanks "
+"and their equipment, the fish in them, their feeding, their water and the harvests."
+msgstr ""
+"For en student, en revisor eller en partner med egen konto: leser lokalitetene, karene og "
+"utstyret, fisken i dem, fôringen, vannet og høstingene."
+
+msgid ""
 "For bought fish: farmed, or caught in the wild. Required for cleaner fish (their report asks it);"
 " the own hatchery’s fish are farmed, the farm’s catch wild-caught."
 msgstr ""
@@ -11010,6 +11118,19 @@ msgstr "For oksygenmetningen."
 
 msgid "For the regulation’s own values. Leave it empty for a rule of one site."
 msgstr "For forskriftens egne verdier. La den stå tom for en regel for én lokalitet."
+
+msgid ""
+"For the vet or the fish-health biologist: records and changes treatments and health events, "
+"records sea-lice counts, and takes a wrong one of these back, whoever typed it (Void, with the "
+"reason; it is logged). Reads the fish, their feeding, their water, the harvests and their plan, "
+"the medicines, the limits, the alarms and the library. Sees the fish in the tanks of confidential"
+" experiments, never the experiment."
+msgstr ""
+"For veterinæren eller fiskehelsebiologen: registrerer og endrer behandlinger og helsehendelser, "
+"registrerer lusetellinger, og tar en feil registrering av disse tilbake, uansett hvem som skrev "
+"den (Annuller, med begrunnelse; det loggføres). Leser fisken, fôringen, vannet, høstingene og "
+"høsteplanen, legemidlene, grensene, alarmene og biblioteket. Ser fisken i karene til "
+"konfidensielle forsøk, aldri selve forsøket."
 
 msgid "For the withdrawal"
 msgstr "For tilbakeholdelsestiden"
@@ -13162,6 +13283,15 @@ msgstr "Keep-alive (sekunder)"
 msgid "Keeping of the sensor data"
 msgstr "Oppbevaring av sensordataene"
 
+msgid ""
+"Keeps the register of everyone who works here, the office’s departments, the shifts, the "
+"holidays, the leave types and the working-time settings, and decides leave requests. Reads "
+"everybody’s shifts, attendance and leave with its reason, sick leave among it."
+msgstr ""
+"Fører registeret over alle som arbeider her, kontorets avdelinger, skiftene, helligdagene, "
+"permisjonstypene og innstillingene for arbeidstid, og avgjør permisjonssøknader. Leser alles "
+"skift, oppmøte og permisjon med begrunnelsen, også sykefravær."
+
 msgid "Kept here with the report, not sent to the authority."
 msgstr "Lagres her sammen med rapporten, sendes ikke til myndigheten."
 
@@ -13454,6 +13584,13 @@ msgstr "Leder"
 msgid "Lead: %(name)s"
 msgstr "Leder: %(name)s"
 
+msgid ""
+"Leads the people of production: sees who is at work, enters and corrects attendance, plans and "
+"clears shifts and decides leave requests, for everyone placed in a production department."
+msgstr ""
+"Leder folkene i produksjonen: ser hvem som er på jobb, fører og retter oppmøte, planlegger og "
+"fjerner skift og avgjør permisjonssøknader, for alle som er plassert i en produksjonsavdeling."
+
 msgid "Least"
 msgstr "Minst"
 
@@ -13726,6 +13863,9 @@ msgstr "Lengdegrad"
 
 msgid "Longitude is required for a sea cage."
 msgstr "Lengdegrad er påkrevd for en merd."
+
+msgid "Look at it"
+msgstr "Se på den"
 
 msgid "Looks salted: proofs of salt within the last (days)"
 msgstr "Ser ut til å være saltet: målt salt innenfor de siste (dager)"
@@ -15256,6 +15396,10 @@ msgstr "Ingen spørsmål til myndighetene er registrert."
 
 msgid "No ration"
 msgstr "Ingen rasjon"
+
+#, python-format
+msgid "No ready role opens these; tick them on a role yourself: %(areas)s."
+msgstr "Ingen ferdig rolle åpner disse; kryss dem av på en rolle selv: %(areas)s."
 
 msgid "No recent data"
 msgstr "Ingen ferske data"
@@ -17172,6 +17316,10 @@ msgstr "PVC"
 msgid "Page"
 msgstr "Side"
 
+msgctxt "of the menu"
+msgid "Page"
+msgstr "Side"
+
 #, python-format
 msgid "Page %(number)s of %(total)s"
 msgstr "Side %(number)s av %(total)s"
@@ -17777,6 +17925,9 @@ msgstr "Produksjonsfisk siden %(came)s"
 msgid "Production form"
 msgstr "Produksjonsform"
 
+msgid "Production manager"
+msgstr "Produksjonsleder"
+
 msgid "Production overview"
 msgstr "Produksjonsoversikt"
 
@@ -17794,6 +17945,9 @@ msgstr "Produksjonsenheter"
 
 msgid "Production units, scrolls sideways"
 msgstr "Produksjonsenheter, rulles sidelengs"
+
+msgid "Production worker"
+msgstr "Produksjonsmedarbeider"
 
 msgid "Profile assignments"
 msgstr "Profiltildelinger"
@@ -18000,6 +18154,9 @@ msgstr "Rasjon"
 msgid "Rations"
 msgstr "Rasjoner"
 
+msgid "Reached from another page: it has no line in the menu."
+msgstr "Nås fra en annen side: den har ingen linje i menyen."
+
 msgid "Read"
 msgstr "Les"
 
@@ -18057,6 +18214,16 @@ msgstr "Å lese PDF-en krever mer tid eller minne enn biblioteket gir én fil."
 
 msgid "Reading the alarms…"
 msgstr "Leser alarmene …"
+
+msgid ""
+"Reads the experiments they are in the team of, that are shared with them or that are open, with "
+"the farm figures of those experiments’ own tanks."
+msgstr ""
+"Leser forsøkene de er med i teamet for, som er delt med dem eller som er åpne, med driftstallene "
+"for disse forsøkenes egne kar."
+
+msgid "Ready roles"
+msgstr "Ferdige roller"
 
 msgid "Reagents"
 msgstr "Kjemikalier"
@@ -18260,6 +18427,14 @@ msgstr "Registreringer lest"
 
 msgid "Records were added or voided since it was filed, but the figures are the same."
 msgstr "Registreringer er lagt til eller annullert siden den ble sendt inn, men tallene er de samme."
+
+msgid ""
+"Records what comes into the store, what leaves it, moves, write-offs and counts, and reads the "
+"feed plan, the storage locations, the feeds, the medicines and the suppliers. Does their own "
+"tasks."
+msgstr ""
+"Registrerer det som kommer inn på lageret, det som går ut, flyttinger, kasseringer og tellinger, "
+"og leser fôrplanen, lagerplassene, fôret, legemidlene og leverandørene. Gjør sine egne oppgaver."
 
 msgid "Rectangular"
 msgstr "Rektangulær"
@@ -18619,6 +18794,9 @@ msgstr "Trukket tilbake"
 msgid "Revoked by"
 msgstr "Trukket tilbake av"
 
+msgid "Rights without a page of their own: they widen what is seen on the pages above"
+msgstr "Rettigheter uten egen side: de utvider det som vises på sidene over"
+
 msgid "River or stream"
 msgstr "Elv eller bekk"
 
@@ -18704,6 +18882,19 @@ msgstr "Går tomt %(date)s"
 
 msgid "Runs out today."
 msgstr "Går tomt i dag."
+
+msgid ""
+"Runs the farm from day to day: records what happens to the fish, feedings, water samples, sea-"
+"lice counts, health events and the store’s movements, and takes a wrong one back, whoever typed "
+"it (Void, with the reason; it is logged). Plans harvests and production, gives out tasks and "
+"acknowledges alarms. Reads the setup, the limits, the treatments and the library. Sees the fish "
+"in the tanks of confidential experiments, never the experiment."
+msgstr ""
+"Driver anlegget fra dag til dag: registrerer det som skjer med fisken, fôringer, vannprøver, "
+"lusetellinger, helsehendelser og lagerets bevegelser, og tar en feil registrering tilbake, "
+"uansett hvem som skrev den (Annuller, med begrunnelse; det loggføres). Planlegger høsting og "
+"produksjon, deler ut oppgaver og kvitterer alarmer. Leser oppsettet, grensene, behandlingene og "
+"biblioteket. Ser fisken i karene til konfidensielle forsøk, aldri selve forsøket."
 
 msgid "SFR"
 msgstr "SFR"
@@ -20154,6 +20345,12 @@ msgstr "Start en korrigering"
 msgid "Start despite these warnings"
 msgstr "Start til tross for disse advarslene"
 
+msgid "Start from a ready role"
+msgstr "Start fra en ferdig rolle"
+
+msgid "Start from this role"
+msgstr "Start fra denne rollen"
+
 msgid "Start one"
 msgstr "Start en"
 
@@ -20192,6 +20389,13 @@ msgstr ""
 
 msgid "Starting later"
 msgstr "Starter senere"
+
+msgid ""
+"Starting points to choose from and change. None is on anybody until you save it as a role and "
+"give it to a person on the Users page. A person may hold more than one role; their rights add up."
+msgstr ""
+"Utgangspunkter å velge blant og endre. Ingen har en av dem før du lagrer den som en rolle og gir "
+"den til en person på Brukere-siden. En person kan ha flere roller; rettighetene legges sammen."
 
 #, python-format
 msgid "Starts %(day)s"
@@ -20351,6 +20555,9 @@ msgstr "Lagre en verdi når den endrer seg mer enn dødbåndet"
 
 msgid "Store every value"
 msgstr "Lagre hver verdi"
+
+msgid "Store keeper"
+msgstr "Lageransvarlig"
 
 msgid "Store: a lot is expiring this many days before its expiry date"
 msgstr "Lager: et parti regnes som utløpende så mange dager før utløpsdatoen"
@@ -23114,6 +23321,22 @@ msgstr ""
 "grensene sine, ligger mellom dem; minst en halv pH-enhet fra hverandre."
 
 #, python-format
+msgid ""
+"The role also has rights the role form does not offer: %(rights)s. Saving the role there takes "
+"them away."
+msgstr ""
+"Rollen har også rettigheter rolleskjemaet ikke tilbyr: %(rights)s. Når rollen lagres der, tas de "
+"bort."
+
+#, python-format
+msgid ""
+"The role as it is on %(moment)s: what the menu opens for its rights, and what may be done there. "
+"A page that is not here is not opened by this role; another role of the same person may open it."
+msgstr ""
+"Rollen slik den er %(moment)s: hva menyen åpner for rettighetene, og hva som kan gjøres der. En "
+"side som ikke står her, åpnes ikke av denne rollen; en annen rolle hos samme person kan åpne den."
+
+#, python-format
 msgid "The role of group %(name)s is not one of the four."
 msgstr "Rollen til gruppe %(name)s er ikke en av de fire."
 
@@ -24229,6 +24452,10 @@ msgid ""
 msgstr ""
 "Det er oppgaver på forsøkets plasser for personer som ikke ser dem: be den som planlegger "
 "oppgavene, gi dem til noen som ser dem."
+
+#, python-format
+msgid "There is a role named %(name)s already. It is left as it is."
+msgstr "Det finnes allerede en rolle som heter %(name)s. Den blir stående som den er."
 
 msgid "There is already a rule for this handling and species."
 msgstr "Det finnes allerede en regel for denne håndteringen og arten."
@@ -25757,6 +25984,9 @@ msgstr "Viral hemoragisk septikemi (VHS)"
 msgid "Viral nervous necrosis (VNN/VER)"
 msgstr "Viral nervøs nekrose (VNN/VER)"
 
+msgid "Visitor, read only"
+msgstr "Besøkende, bare lesing"
+
 msgid "Visitors, drivers and others who do not clock in."
 msgstr "Besøkende, sjåfører og andre som ikke stempler inn."
 
@@ -26202,6 +26432,9 @@ msgstr "Hva den er, og hvor langt vektene dens er til å stole på."
 msgid "What it sets"
 msgstr "Hva den setter"
 
+msgid "What may be done"
+msgstr "Hva som kan gjøres"
+
 msgid "What measured the weight, as the pages name it: a sample weighed by hand, a biomass camera."
 msgstr "Hva som målte vekten, slik sidene kaller det: en prøve veid for hånd, et biomassekamera."
 
@@ -26276,6 +26509,10 @@ msgstr ""
 
 msgid "What the report is filed under has changed since it was filed."
 msgstr "Det rapporten er sendt inn under, har endret seg siden den ble sendt inn."
+
+#, python-format
+msgid "What the role “%(name)s” opens"
+msgstr "Hva rollen «%(name)s» åpner"
 
 msgid "What the rules say of the copied days"
 msgstr "Hva reglene sier om de kopierte dagene"
@@ -26598,6 +26835,13 @@ msgstr ""
 
 msgid "Which of the eight colours of the schedule the shift is shown in, 1 to 8."
 msgstr "Hvilken av de åtte fargene i planen skiftet vises i, 1 til 8."
+
+msgid ""
+"Which people, experiments and conversations are seen on a page depends on the person too: whom "
+"they lead, and what is shared with them."
+msgstr ""
+"Hvilke personer, forsøk og samtaler som vises på en side, avhenger også av personen: hvem de "
+"leder, og hva som er delt med dem."
 
 msgid "Which permissions each role allows."
 msgstr "Hvilke tillatelser hver rolle gir."

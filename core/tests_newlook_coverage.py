@@ -67,6 +67,7 @@ RESTYLED = {
 POST = 'a POST action: no link leads to it (a GET answers 405, checked)'
 FRAGMENT = 'a polled fragment or JSON for a page, not a page'
 FILE = 'a file or CSV download'
+FORGOTTEN = 'opened from a forgotten clock-out: the test world has none (hr/tests/test_clock_out_given.py opens it, both looks)'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
 UNREACHED = {
@@ -88,8 +89,12 @@ UNREACHED = {
     'farm:water_calculator_results': FRAGMENT,
     'farm:water_system_chart': FRAGMENT,
     'farm:water_unit_chart': FRAGMENT,
+    'hr:clock_out_confirm': FORGOTTEN,
+    'hr:clock_out_give': FORGOTTEN,
     'hr:leaverequest_shorten': POST,
     'hr:production_leaverequest_shorten': POST,
+    'hr:production_clock_out_confirm': FORGOTTEN,
+    'hr:production_clock_out_give': FORGOTTEN,
     'hr:production_punch': POST,
     'hr:production_today_board': FRAGMENT,
     'hr:punch': POST,

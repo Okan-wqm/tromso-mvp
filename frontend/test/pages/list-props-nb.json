@@ -32,11 +32,11 @@
        "label": "Kontoravdelinger",
        "options": [
         {
-         "value": "office:f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9",
+         "value": "office:53e3c371-6286-43ff-ab75-d5bf4d3e31e8",
          "label": "Test Accounts (TAC)"
         },
         {
-         "value": "office:04d107e8-cdff-4623-a306-e6aee9858ee4",
+         "value": "office:502db2fd-a46e-4e8b-9c9a-cc3335337125",
          "label": "Test Office (TOF)"
         }
        ]
@@ -154,13 +154,13 @@
    ],
    "rows": [
     {
-     "key": "fbea93e3-3d42-48f5-a272-4d06c601c8b5",
+     "key": "37522786-1694-4a5a-9949-a9739ae4e370",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Former",
-       "href": "/hr/team/fbea93e3-3d42-48f5-a272-4d06c601c8b5/",
+       "href": "/hr/team/37522786-1694-4a5a-9949-a9739ae4e370/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -218,14 +218,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/team/fbea93e3-3d42-48f5-a272-4d06c601c8b5/view/",
+       "href": "/hr/team/37522786-1694-4a5a-9949-a9739ae4e370/view/",
        "label": "Vis Test Former",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/team/fbea93e3-3d42-48f5-a272-4d06c601c8b5/",
+       "href": "/hr/team/37522786-1694-4a5a-9949-a9739ae4e370/",
        "label": "Rediger Test Former",
        "icon": "pencil",
        "danger": false
@@ -233,13 +233,13 @@
      ]
     },
     {
-     "key": "158c977c-8fb4-46ee-b276-69f4bff19605",
+     "key": "f9dfc049-7a97-4d9e-9f04-1f9b95457868",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Person",
-       "href": "/hr/team/158c977c-8fb4-46ee-b276-69f4bff19605/",
+       "href": "/hr/team/f9dfc049-7a97-4d9e-9f04-1f9b95457868/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -294,14 +294,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/team/158c977c-8fb4-46ee-b276-69f4bff19605/view/",
+       "href": "/hr/team/f9dfc049-7a97-4d9e-9f04-1f9b95457868/view/",
        "label": "Vis Test Person",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/team/158c977c-8fb4-46ee-b276-69f4bff19605/",
+       "href": "/hr/team/f9dfc049-7a97-4d9e-9f04-1f9b95457868/",
        "label": "Rediger Test Person",
        "icon": "pencil",
        "danger": false
@@ -352,15 +352,15 @@
        "label": "Produksjonsavdelinger",
        "options": [
         {
-         "value": "production:6ea165a8-c9e7-4230-a25e-d75f460f0052",
+         "value": "production:00395af4-32de-4c6c-9784-4b20a3e9172b",
          "label": "Test Cages (TCG)"
         },
         {
-         "value": "production:8a7bb610-5d71-4527-b41d-8e79d9d0a2e7",
+         "value": "production:217db912-c0db-4e48-a448-0768449717eb",
          "label": "Test Hall A (THA)"
         },
         {
-         "value": "production:20c804f7-562c-4e56-b270-e79936bb8431",
+         "value": "production:5ac7d33d-fb8c-4a51-ad20-b7d13b2eceeb",
          "label": "Test Trial Hall (TTH)"
         }
        ]
@@ -478,13 +478,13 @@
    ],
    "rows": [
     {
-     "key": "c48d07ea-2b2c-4391-baae-f9e9563d5d4d",
+     "key": "e302e0a5-74e1-4d26-9416-d1e8968c4cac",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Absent",
-       "href": "/production/team/people/c48d07ea-2b2c-4391-baae-f9e9563d5d4d/",
+       "href": "/production/team/people/e302e0a5-74e1-4d26-9416-d1e8968c4cac/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -539,14 +539,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/c48d07ea-2b2c-4391-baae-f9e9563d5d4d/view/",
+       "href": "/production/team/people/e302e0a5-74e1-4d26-9416-d1e8968c4cac/view/",
        "label": "Vis Test Absent",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/c48d07ea-2b2c-4391-baae-f9e9563d5d4d/",
+       "href": "/production/team/people/e302e0a5-74e1-4d26-9416-d1e8968c4cac/",
        "label": "Rediger Test Absent",
        "icon": "pencil",
        "danger": false
@@ -554,13 +554,13 @@
      ]
     },
     {
-     "key": "6f224ae9-a8ec-4ad7-8462-ed36a8887e81",
+     "key": "fabca1d7-c104-43e8-9781-9cb574db6681",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Away",
-       "href": "/production/team/people/6f224ae9-a8ec-4ad7-8462-ed36a8887e81/",
+       "href": "/production/team/people/fabca1d7-c104-43e8-9781-9cb574db6681/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -615,14 +615,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/6f224ae9-a8ec-4ad7-8462-ed36a8887e81/view/",
+       "href": "/production/team/people/fabca1d7-c104-43e8-9781-9cb574db6681/view/",
        "label": "Vis Test Away",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/6f224ae9-a8ec-4ad7-8462-ed36a8887e81/",
+       "href": "/production/team/people/fabca1d7-c104-43e8-9781-9cb574db6681/",
        "label": "Rediger Test Away",
        "icon": "pencil",
        "danger": false
@@ -630,13 +630,13 @@
      ]
     },
     {
-     "key": "e02f5290-9317-4cae-9a51-1f5f0ee74891",
+     "key": "e10f28ef-ee95-4cdc-bfa7-fa04587848ef",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Done",
-       "href": "/production/team/people/e02f5290-9317-4cae-9a51-1f5f0ee74891/",
+       "href": "/production/team/people/e10f28ef-ee95-4cdc-bfa7-fa04587848ef/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -691,14 +691,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/e02f5290-9317-4cae-9a51-1f5f0ee74891/view/",
+       "href": "/production/team/people/e10f28ef-ee95-4cdc-bfa7-fa04587848ef/view/",
        "label": "Vis Test Done",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/e02f5290-9317-4cae-9a51-1f5f0ee74891/",
+       "href": "/production/team/people/e10f28ef-ee95-4cdc-bfa7-fa04587848ef/",
        "label": "Rediger Test Done",
        "icon": "pencil",
        "danger": false
@@ -706,13 +706,13 @@
      ]
     },
     {
-     "key": "7be2c47b-09c8-467f-9540-37201a09bed9",
+     "key": "fe696c67-589a-4ff3-bb30-ac347149c981",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Late",
-       "href": "/production/team/people/7be2c47b-09c8-467f-9540-37201a09bed9/",
+       "href": "/production/team/people/fe696c67-589a-4ff3-bb30-ac347149c981/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -767,14 +767,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/7be2c47b-09c8-467f-9540-37201a09bed9/view/",
+       "href": "/production/team/people/fe696c67-589a-4ff3-bb30-ac347149c981/view/",
        "label": "Vis Test Late",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/7be2c47b-09c8-467f-9540-37201a09bed9/",
+       "href": "/production/team/people/fe696c67-589a-4ff3-bb30-ac347149c981/",
        "label": "Rediger Test Late",
        "icon": "pencil",
        "danger": false
@@ -782,13 +782,13 @@
      ]
     },
     {
-     "key": "7c300198-3198-45b6-a0af-5d82b109ade5",
+     "key": "db1523c3-e88f-4203-8cb6-ceccd4691606",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Present",
-       "href": "/production/team/people/7c300198-3198-45b6-a0af-5d82b109ade5/",
+       "href": "/production/team/people/db1523c3-e88f-4203-8cb6-ceccd4691606/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -843,14 +843,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/7c300198-3198-45b6-a0af-5d82b109ade5/view/",
+       "href": "/production/team/people/db1523c3-e88f-4203-8cb6-ceccd4691606/view/",
        "label": "Vis Test Present",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/7c300198-3198-45b6-a0af-5d82b109ade5/",
+       "href": "/production/team/people/db1523c3-e88f-4203-8cb6-ceccd4691606/",
        "label": "Rediger Test Present",
        "icon": "pencil",
        "danger": false
@@ -858,13 +858,13 @@
      ]
     },
     {
-     "key": "d8559c78-ebf0-4edd-a40d-b28b2968e37f",
+     "key": "72017a8e-5159-46a8-90e1-198b0b560f7f",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Second",
-       "href": "/production/team/people/d8559c78-ebf0-4edd-a40d-b28b2968e37f/",
+       "href": "/production/team/people/72017a8e-5159-46a8-90e1-198b0b560f7f/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -919,14 +919,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/d8559c78-ebf0-4edd-a40d-b28b2968e37f/view/",
+       "href": "/production/team/people/72017a8e-5159-46a8-90e1-198b0b560f7f/view/",
        "label": "Vis Test Second",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/d8559c78-ebf0-4edd-a40d-b28b2968e37f/",
+       "href": "/production/team/people/72017a8e-5159-46a8-90e1-198b0b560f7f/",
        "label": "Rediger Test Second",
        "icon": "pencil",
        "danger": false
@@ -934,13 +934,13 @@
      ]
     },
     {
-     "key": "41bf3156-d0cd-4942-91b8-68e03b4a6d80",
+     "key": "aa7e58cd-d99a-4457-a021-ca003c9c4e9e",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Upcoming",
-       "href": "/production/team/people/41bf3156-d0cd-4942-91b8-68e03b4a6d80/",
+       "href": "/production/team/people/aa7e58cd-d99a-4457-a021-ca003c9c4e9e/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -995,14 +995,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/41bf3156-d0cd-4942-91b8-68e03b4a6d80/view/",
+       "href": "/production/team/people/aa7e58cd-d99a-4457-a021-ca003c9c4e9e/view/",
        "label": "Vis Test Upcoming",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/41bf3156-d0cd-4942-91b8-68e03b4a6d80/",
+       "href": "/production/team/people/aa7e58cd-d99a-4457-a021-ca003c9c4e9e/",
        "label": "Rediger Test Upcoming",
        "icon": "pencil",
        "danger": false
@@ -1010,13 +1010,13 @@
      ]
     },
     {
-     "key": "bb2f9e67-2f06-464f-9df3-a1ab9d18a854",
+     "key": "e39ffc37-1404-4a5c-bfc7-a6f10f5dcceb",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Waiting",
-       "href": "/production/team/people/bb2f9e67-2f06-464f-9df3-a1ab9d18a854/",
+       "href": "/production/team/people/e39ffc37-1404-4a5c-bfc7-a6f10f5dcceb/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1071,14 +1071,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/bb2f9e67-2f06-464f-9df3-a1ab9d18a854/view/",
+       "href": "/production/team/people/e39ffc37-1404-4a5c-bfc7-a6f10f5dcceb/view/",
        "label": "Vis Test Waiting",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/bb2f9e67-2f06-464f-9df3-a1ab9d18a854/",
+       "href": "/production/team/people/e39ffc37-1404-4a5c-bfc7-a6f10f5dcceb/",
        "label": "Rediger Test Waiting",
        "icon": "pencil",
        "danger": false
@@ -1174,13 +1174,13 @@
    ],
    "rows": [
     {
-     "key": "04d107e8-cdff-4623-a306-e6aee9858ee4",
+     "key": "502db2fd-a46e-4e8b-9c9a-cc3335337125",
      "status": null,
      "voided": false,
      "cells": {
       "department": {
        "text": "Test Office",
-       "href": "/hr/departments/04d107e8-cdff-4623-a306-e6aee9858ee4/",
+       "href": "/hr/departments/502db2fd-a46e-4e8b-9c9a-cc3335337125/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1227,14 +1227,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/departments/04d107e8-cdff-4623-a306-e6aee9858ee4/",
+       "href": "/hr/departments/502db2fd-a46e-4e8b-9c9a-cc3335337125/",
        "label": "Rediger Test Office",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/departments/04d107e8-cdff-4623-a306-e6aee9858ee4/delete/",
+       "href": "/hr/departments/502db2fd-a46e-4e8b-9c9a-cc3335337125/delete/",
        "label": "Slett Test Office",
        "icon": "trash",
        "danger": true
@@ -1242,13 +1242,13 @@
      ]
     },
     {
-     "key": "f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9",
+     "key": "53e3c371-6286-43ff-ab75-d5bf4d3e31e8",
      "status": null,
      "voided": false,
      "cells": {
       "department": {
        "text": "Test Accounts",
-       "href": "/hr/departments/f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9/",
+       "href": "/hr/departments/53e3c371-6286-43ff-ab75-d5bf4d3e31e8/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1301,14 +1301,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/departments/f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9/",
+       "href": "/hr/departments/53e3c371-6286-43ff-ab75-d5bf4d3e31e8/",
        "label": "Rediger Test Accounts",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/departments/f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9/delete/",
+       "href": "/hr/departments/53e3c371-6286-43ff-ab75-d5bf4d3e31e8/delete/",
        "label": "Slett Test Accounts",
        "icon": "trash",
        "danger": true
@@ -1396,13 +1396,13 @@
    ],
    "rows": [
     {
-     "key": "7941fff4-93f5-48d7-b761-78c1c9a7996d",
+     "key": "2ba9110c-af67-4cd8-ac31-3672cb5ddcb3",
      "status": "warning",
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Person",
-       "href": "/hr/time/attendance/7941fff4-93f5-48d7-b761-78c1c9a7996d/",
+       "href": "/hr/time/attendance/2ba9110c-af67-4cd8-ac31-3672cb5ddcb3/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1441,14 +1441,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/time/attendance/7941fff4-93f5-48d7-b761-78c1c9a7996d/",
+       "href": "/hr/time/attendance/2ba9110c-af67-4cd8-ac31-3672cb5ddcb3/",
        "label": "Rett",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/time/attendance/7941fff4-93f5-48d7-b761-78c1c9a7996d/delete/",
+       "href": "/hr/time/attendance/2ba9110c-af67-4cd8-ac31-3672cb5ddcb3/delete/",
        "label": "Annuller",
        "icon": "trash",
        "danger": true
@@ -1658,13 +1658,13 @@
    ],
    "rows": [
     {
-     "key": "4db192c6-a634-4957-ace0-153bb1f052a6",
+     "key": "096febf9-cf58-4548-88a0-92b159882c01",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Person",
-       "href": "/hr/leave/4db192c6-a634-4957-ace0-153bb1f052a6/view/",
+       "href": "/hr/leave/096febf9-cf58-4548-88a0-92b159882c01/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1717,7 +1717,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/leave/4db192c6-a634-4957-ace0-153bb1f052a6/cancel/",
+       "href": "/hr/leave/096febf9-cf58-4548-88a0-92b159882c01/cancel/",
        "label": "Kanseller søknaden",
        "icon": "calendar-off",
        "danger": true
@@ -1791,13 +1791,13 @@
    ],
    "rows": [
     {
-     "key": "8b0ed8d6-cce1-45b7-99d4-c99cc46dfcf6",
+     "key": "edf1fd25-612b-4e81-9b8f-e921e435c125",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test early shift",
-       "href": "/hr/settings/shifts/8b0ed8d6-cce1-45b7-99d4-c99cc46dfcf6/",
+       "href": "/hr/settings/shifts/edf1fd25-612b-4e81-9b8f-e921e435c125/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -1847,14 +1847,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/8b0ed8d6-cce1-45b7-99d4-c99cc46dfcf6/",
+       "href": "/hr/settings/shifts/edf1fd25-612b-4e81-9b8f-e921e435c125/",
        "label": "Rediger Test early shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/8b0ed8d6-cce1-45b7-99d4-c99cc46dfcf6/delete/",
+       "href": "/hr/settings/shifts/edf1fd25-612b-4e81-9b8f-e921e435c125/delete/",
        "label": "Slett Test early shift",
        "icon": "trash",
        "danger": true
@@ -1862,13 +1862,13 @@
      ]
     },
     {
-     "key": "a25c77bf-53ab-4198-9273-ab6537559b43",
+     "key": "1c519cc0-22f1-483b-a019-725a5e8b77d0",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test day shift",
-       "href": "/hr/settings/shifts/a25c77bf-53ab-4198-9273-ab6537559b43/",
+       "href": "/hr/settings/shifts/1c519cc0-22f1-483b-a019-725a5e8b77d0/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -1918,14 +1918,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/a25c77bf-53ab-4198-9273-ab6537559b43/",
+       "href": "/hr/settings/shifts/1c519cc0-22f1-483b-a019-725a5e8b77d0/",
        "label": "Rediger Test day shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/a25c77bf-53ab-4198-9273-ab6537559b43/delete/",
+       "href": "/hr/settings/shifts/1c519cc0-22f1-483b-a019-725a5e8b77d0/delete/",
        "label": "Slett Test day shift",
        "icon": "trash",
        "danger": true
@@ -1933,13 +1933,13 @@
      ]
     },
     {
-     "key": "06d1b5b9-9a7b-483e-ad15-d5dfb126aa99",
+     "key": "12f484f0-9b78-4117-91f3-9795e746e2d6",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test morning shift",
-       "href": "/hr/settings/shifts/06d1b5b9-9a7b-483e-ad15-d5dfb126aa99/",
+       "href": "/hr/settings/shifts/12f484f0-9b78-4117-91f3-9795e746e2d6/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -1989,14 +1989,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/06d1b5b9-9a7b-483e-ad15-d5dfb126aa99/",
+       "href": "/hr/settings/shifts/12f484f0-9b78-4117-91f3-9795e746e2d6/",
        "label": "Rediger Test morning shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/06d1b5b9-9a7b-483e-ad15-d5dfb126aa99/delete/",
+       "href": "/hr/settings/shifts/12f484f0-9b78-4117-91f3-9795e746e2d6/delete/",
        "label": "Slett Test morning shift",
        "icon": "trash",
        "danger": true
@@ -2004,13 +2004,13 @@
      ]
     },
     {
-     "key": "60cafc85-d78d-4d44-9e0c-ca5d91403eb0",
+     "key": "326dcfaa-8487-4201-befb-50dc0b8071ef",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test midday shift",
-       "href": "/hr/settings/shifts/60cafc85-d78d-4d44-9e0c-ca5d91403eb0/",
+       "href": "/hr/settings/shifts/326dcfaa-8487-4201-befb-50dc0b8071ef/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2060,14 +2060,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/60cafc85-d78d-4d44-9e0c-ca5d91403eb0/",
+       "href": "/hr/settings/shifts/326dcfaa-8487-4201-befb-50dc0b8071ef/",
        "label": "Rediger Test midday shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/60cafc85-d78d-4d44-9e0c-ca5d91403eb0/delete/",
+       "href": "/hr/settings/shifts/326dcfaa-8487-4201-befb-50dc0b8071ef/delete/",
        "label": "Slett Test midday shift",
        "icon": "trash",
        "danger": true
@@ -2075,13 +2075,13 @@
      ]
     },
     {
-     "key": "133fe054-4c61-4038-a557-4f6c5f6b3799",
+     "key": "6f6030f4-2c7c-4dc6-801d-d1a0f0a080c3",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test later shift",
-       "href": "/hr/settings/shifts/133fe054-4c61-4038-a557-4f6c5f6b3799/",
+       "href": "/hr/settings/shifts/6f6030f4-2c7c-4dc6-801d-d1a0f0a080c3/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2131,14 +2131,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/133fe054-4c61-4038-a557-4f6c5f6b3799/",
+       "href": "/hr/settings/shifts/6f6030f4-2c7c-4dc6-801d-d1a0f0a080c3/",
        "label": "Rediger Test later shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/133fe054-4c61-4038-a557-4f6c5f6b3799/delete/",
+       "href": "/hr/settings/shifts/6f6030f4-2c7c-4dc6-801d-d1a0f0a080c3/delete/",
        "label": "Slett Test later shift",
        "icon": "trash",
        "danger": true
@@ -2146,13 +2146,13 @@
      ]
     },
     {
-     "key": "2a7f8e6a-53c9-4f74-8c05-de69507e3e03",
+     "key": "05e605dc-a4d0-4c36-b859-a97b6f5406e2",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test evening shift",
-       "href": "/hr/settings/shifts/2a7f8e6a-53c9-4f74-8c05-de69507e3e03/",
+       "href": "/hr/settings/shifts/05e605dc-a4d0-4c36-b859-a97b6f5406e2/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2202,14 +2202,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/2a7f8e6a-53c9-4f74-8c05-de69507e3e03/",
+       "href": "/hr/settings/shifts/05e605dc-a4d0-4c36-b859-a97b6f5406e2/",
        "label": "Rediger Test evening shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/2a7f8e6a-53c9-4f74-8c05-de69507e3e03/delete/",
+       "href": "/hr/settings/shifts/05e605dc-a4d0-4c36-b859-a97b6f5406e2/delete/",
        "label": "Slett Test evening shift",
        "icon": "trash",
        "danger": true
@@ -2217,13 +2217,13 @@
      ]
     },
     {
-     "key": "c3864097-4d9a-425a-bc45-1b715c67e6d8",
+     "key": "3e43a1dc-5f81-4ba0-a7db-dab5dc0b5fca",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test night shift",
-       "href": "/hr/settings/shifts/c3864097-4d9a-425a-bc45-1b715c67e6d8/",
+       "href": "/hr/settings/shifts/3e43a1dc-5f81-4ba0-a7db-dab5dc0b5fca/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2275,14 +2275,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/c3864097-4d9a-425a-bc45-1b715c67e6d8/",
+       "href": "/hr/settings/shifts/3e43a1dc-5f81-4ba0-a7db-dab5dc0b5fca/",
        "label": "Rediger Test night shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/c3864097-4d9a-425a-bc45-1b715c67e6d8/delete/",
+       "href": "/hr/settings/shifts/3e43a1dc-5f81-4ba0-a7db-dab5dc0b5fca/delete/",
        "label": "Slett Test night shift",
        "icon": "trash",
        "danger": true
@@ -2346,7 +2346,7 @@
    ],
    "rows": [
     {
-     "key": "36779c7b-e68a-41f2-a2e1-2bf09efbe047",
+     "key": "94bf69b5-acfa-49c3-b56f-45b7c098507c",
      "status": null,
      "voided": false,
      "cells": {
@@ -2362,7 +2362,7 @@
       },
       "holiday": {
        "text": "Test holiday",
-       "href": "/hr/settings/holidays/36779c7b-e68a-41f2-a2e1-2bf09efbe047/",
+       "href": "/hr/settings/holidays/94bf69b5-acfa-49c3-b56f-45b7c098507c/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2380,14 +2380,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/holidays/36779c7b-e68a-41f2-a2e1-2bf09efbe047/",
+       "href": "/hr/settings/holidays/94bf69b5-acfa-49c3-b56f-45b7c098507c/",
        "label": "Rediger Test holiday",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/holidays/36779c7b-e68a-41f2-a2e1-2bf09efbe047/delete/",
+       "href": "/hr/settings/holidays/94bf69b5-acfa-49c3-b56f-45b7c098507c/delete/",
        "label": "Slett Test holiday",
        "icon": "trash",
        "danger": true
@@ -2456,13 +2456,13 @@
    ],
    "rows": [
     {
-     "key": "3c887083-f591-4764-a125-650d55edfb8d",
+     "key": "70961040-5c85-468b-8945-814457b72bf9",
      "status": null,
      "voided": false,
      "cells": {
       "type": {
        "text": "Test annual leave",
-       "href": "/hr/settings/leave-types/3c887083-f591-4764-a125-650d55edfb8d/",
+       "href": "/hr/settings/leave-types/70961040-5c85-468b-8945-814457b72bf9/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2501,14 +2501,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/leave-types/3c887083-f591-4764-a125-650d55edfb8d/",
+       "href": "/hr/settings/leave-types/70961040-5c85-468b-8945-814457b72bf9/",
        "label": "Rediger Test annual leave",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/leave-types/3c887083-f591-4764-a125-650d55edfb8d/delete/",
+       "href": "/hr/settings/leave-types/70961040-5c85-468b-8945-814457b72bf9/delete/",
        "label": "Slett Test annual leave",
        "icon": "trash",
        "danger": true

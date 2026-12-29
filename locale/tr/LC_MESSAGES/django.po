@@ -4370,6 +4370,9 @@ msgstr ""
 msgid "A rest shorter than the minimum"
 msgstr "En azdan kısa bir dinlenme"
 
+msgid "A role holds for the whole company: it cannot be kept to one site."
+msgstr "Bir rol tüm şirket için geçerlidir: tek bir sahayla sınırlanamaz."
+
 #, python-format
 msgid "A round takes at most %(rows)d rows."
 msgstr "Bir tur en çok %(rows)d satır alır."
@@ -7218,6 +7221,77 @@ msgstr "Değerlendirilemiyor"
 msgid "Cannot be worked out: %(why)s."
 msgstr "Hesaplanamıyor: %(why)s."
 
+msgid "Cannot change an experiment. It opens no page of the farm."
+msgstr "Bir deneyi değiştiremez. Çiftliğin hiçbir sayfasını açmaz."
+
+msgid ""
+"Cannot delete anything, plan a shift, or enter or correct attendance. It opens no page of the "
+"fish, and makes no account and no role."
+msgstr ""
+"Hiçbir şeyi silemez, vardiya planlayamaz, yoklama giremez ya da düzeltemez. Balıklarla ilgili "
+"hiçbir sayfayı açmaz; hesap ve rol oluşturmaz."
+
+msgid ""
+"Cannot plan a shift, decide leave or see anybody else’s attendance or leave. It opens no page of "
+"the fish."
+msgstr ""
+"Vardiya planlayamaz, izne karar veremez, başkasının yoklamasını ya da iznini göremez. Balıklarla "
+"ilgili hiçbir sayfayı açmaz."
+
+msgid ""
+"Cannot record or void a death, a feeding or a water sample: the site manager does. Cannot void a "
+"treatment while medicine taken from the store for it stands: the site manager voids that first. "
+"Cannot change a medicine or a limit. It opens nothing of the store, the people’s shifts and "
+"leave, and no regulatory report."
+msgstr ""
+"Ölüm, yemleme ya da su numunesi kaydedemez ya da iptal edemez: bunu saha sorumlusu yapar. Bir "
+"tedavi için depodan alınan ilacın kaydı durdukça o tedaviyi iptal edemez: önce saha sorumlusu o "
+"kaydı iptal eder. Bir ilacı ya da sınırı değiştiremez. Depoyla, çalışanların vardiya ve "
+"izinleriyle ilgili hiçbir şeyi ve hiçbir yasal raporu açmaz."
+
+msgid ""
+"Cannot record or void a treatment, delete a plan or a task, or change the setup, the limits or "
+"the feeding tables. It opens nothing of the people’s shifts and leave, and no regulatory report."
+msgstr ""
+"Tedavi kaydedemez ya da iptal edemez, bir planı ya da görevi silemez, kurulumu, sınırları ya da "
+"yemleme tablolarını değiştiremez. Çalışanların vardiya ve izinleriyle ilgili hiçbir şeyi ve "
+"hiçbir yasal raporu açmaz."
+
+msgid ""
+"Cannot record, change or delete anything. It opens no page of treatments and health events, the "
+"store, the alarms, the reports, the library or the people, and does not see the fish of "
+"confidential experiments."
+msgstr ""
+"Hiçbir şey kaydedemez, değiştiremez ya da silemez. Tedaviler ve sağlık olayları, depo, alarmlar, "
+"raporlar, kütüphane ya da çalışanlarla ilgili hiçbir sayfayı açmaz ve gizli deneylerin "
+"balıklarını görmez."
+
+msgid ""
+"Cannot take a wrong entry back: the site manager does (Void, with the reason). Cannot record a "
+"feeding, or change a feed, a medicine, a storage location or a supplier. It opens no page of the "
+"fish, their water or their health; the feed plan names the batches and their feed."
+msgstr ""
+"Yanlış bir kaydı geri alamaz: bunu saha sorumlusu yapar (İptal et, nedeniyle). Yemleme "
+"kaydedemez; bir yemi, ilacı, depolama yerini ya da tedarikçiyi değiştiremez. Balıkların, "
+"sularının ya da sağlıklarının hiçbir sayfasını açmaz; yem planı partileri ve yemlerini adıyla "
+"gösterir."
+
+msgid ""
+"Cannot take a wrong record back: the site manager does (Void, with the reason). Cannot record a "
+"health event or a treatment, plan, or open the store, the setup’s limits, the reports or the "
+"people’s shifts and leave."
+msgstr ""
+"Yanlış bir kaydı geri alamaz: bunu saha sorumlusu yapar (İptal et, nedeniyle). Sağlık olayı ya da"
+" tedavi kaydedemez, plan yapamaz; depoyu, kurulumdaki sınırları, raporları ya da çalışanların "
+"vardiya ve izinlerini açamaz."
+
+msgid ""
+"Cannot void attendance, open the list of people, read why somebody is on leave or see the "
+"office’s people. It opens no page of the fish."
+msgstr ""
+"Yoklama iptal edemez, kişi listesini açamaz, birinin neden izinli olduğunu okuyamaz, ofis "
+"çalışanlarını göremez. Balıklarla ilgili hiçbir sayfayı açmaz."
+
 msgid "Capacity"
 msgstr "Kapasite"
 
@@ -7818,6 +7892,9 @@ msgstr "%(since)s itibarıyla içeride."
 
 msgid "Clocks"
 msgstr "Saatler"
+
+msgid "Clocks in and out, reads their own shifts and who is on shift with them, and asks for leave."
+msgstr "Giriş ve çıkış kaydeder, kendi vardiyalarını ve kiminle vardiyada olduğunu okur, izin ister."
 
 msgid "Close"
 msgstr "Kapat"
@@ -9065,6 +9142,15 @@ msgstr "Belge numarası"
 
 msgid "Does not count"
 msgstr "Sayılmaz"
+
+msgid ""
+"Does the daily round: records deaths, weighings, moves and harvests, feedings, water samples and "
+"sea-lice counts, does their own tasks, and reads the alarms. Sees the fish in the tanks of "
+"confidential experiments, never the experiment."
+msgstr ""
+"Günlük turu yapar: ölümleri, tartımları, taşımaları ve hasatları, yemlemeleri, su numunelerini ve"
+" deniz biti sayımlarını kaydeder, kendi görevlerini yapar ve alarmları okur. Gizli deneylerin "
+"tanklarındaki balıkları görür, deneyin kendisini asla."
 
 msgid "Done"
 msgstr "Tamamlandı"
@@ -10586,6 +10672,13 @@ msgstr ""
 "Torbada ya da irsaliyede varsa yukarıda doldurun. Yalnızca ikisinde de yoksa işaretleyin "
 "(etkinlik günlüğü bunu kritik olarak işaretler)."
 
+msgid ""
+"Filled in from a ready role. Change the name and the rights as the farm needs them: there is no "
+"role until you save, and nobody has it until you give it to them."
+msgstr ""
+"Hazır bir rolden dolduruldu. Adı ve yetkileri çiftliğin ihtiyacına göre değiştirin: siz kaydedene"
+" kadar rol yoktur, siz verene kadar da kimsede yoktur."
+
 #, python-format
 msgid "Filled in from the species catalogue: %(values)s."
 msgstr "Balık türü kataloğundan dolduruldu: %(values)s."
@@ -10710,6 +10803,9 @@ msgstr "Arınma süresinden çıkan balık"
 msgid "Fish harvested"
 msgstr "Hasat edilen balık"
 
+msgid "Fish health"
+msgstr "Balık sağlığı"
+
 msgctxt "task category"
 msgid "Fish health"
 msgstr "Balık sağlığı"
@@ -10732,6 +10828,9 @@ msgstr "Yaralı balık"
 
 msgid "Fish involved"
 msgstr "Etkilenen balık"
+
+msgid "Fish keeper"
+msgstr "Balık bakıcısı"
 
 msgid "Fish now"
 msgstr "Şimdiki balık"
@@ -11001,6 +11100,13 @@ msgstr ""
 "Mattilsynet’in bir kararı."
 
 msgid ""
+"For a student, an auditor or a partner with an account of their own: reads the sites, the tanks "
+"and their equipment, the fish in them, their feeding, their water and the harvests."
+msgstr ""
+"Kendi hesabı olan bir öğrenci, denetçi ya da ortak için: sahaları, tankları ve ekipmanlarını, "
+"içlerindeki balıkları, yemlemelerini, sularını ve hasatları okur."
+
+msgid ""
 "For bought fish: farmed, or caught in the wild. Required for cleaner fish (their report asks it);"
 " the own hatchery’s fish are farmed, the farm’s catch wild-caught."
 msgstr ""
@@ -11057,6 +11163,19 @@ msgstr "Oksijen doygunluğu için."
 
 msgid "For the regulation’s own values. Leave it empty for a rule of one site."
 msgstr "Yönetmeliğin kendi değerleri için. Tek bir sahanın kuralı için boş bırakın."
+
+msgid ""
+"For the vet or the fish-health biologist: records and changes treatments and health events, "
+"records sea-lice counts, and takes a wrong one of these back, whoever typed it (Void, with the "
+"reason; it is logged). Reads the fish, their feeding, their water, the harvests and their plan, "
+"the medicines, the limits, the alarms and the library. Sees the fish in the tanks of confidential"
+" experiments, never the experiment."
+msgstr ""
+"Veteriner ya da balık sağlığı biyoloğu için: tedavileri ve sağlık olaylarını kaydeder ve "
+"değiştirir, deniz biti sayımlarını kaydeder; bunlardan yanlış olanı, kim girmiş olursa olsun, "
+"geri alır (İptal et, nedeniyle; günlüğe yazılır). Balıkları, yemlemelerini, sularını, hasatları "
+"ve hasat planını, ilaçları, sınırları, alarmları ve kütüphaneyi okur. Gizli deneylerin "
+"tanklarındaki balıkları görür, deneyin kendisini asla."
 
 msgid "For the withdrawal"
 msgstr "Arınma süresi için"
@@ -13225,6 +13344,15 @@ msgstr "Keep-alive (saniye)"
 msgid "Keeping of the sensor data"
 msgstr "Sensör verilerinin korunması"
 
+msgid ""
+"Keeps the register of everyone who works here, the office’s departments, the shifts, the "
+"holidays, the leave types and the working-time settings, and decides leave requests. Reads "
+"everybody’s shifts, attendance and leave with its reason, sick leave among it."
+msgstr ""
+"Burada çalışan herkesin kaydını, ofis departmanlarını, vardiyaları, tatilleri, izin türlerini ve "
+"çalışma süresi ayarlarını tutar, izin taleplerine karar verir. Herkesin vardiyasını, yoklamasını "
+"ve iznini gerekçesiyle okur; hastalık izni de buna dahildir."
+
 msgid "Kept here with the report, not sent to the authority."
 msgstr "Raporla birlikte burada saklanır, kuruma gönderilmez."
 
@@ -13519,6 +13647,14 @@ msgstr "Yürütücü"
 msgid "Lead: %(name)s"
 msgstr "Yürütücü: %(name)s"
 
+msgid ""
+"Leads the people of production: sees who is at work, enters and corrects attendance, plans and "
+"clears shifts and decides leave requests, for everyone placed in a production department."
+msgstr ""
+"Üretim çalışanlarını yönetir: kimin işte olduğunu görür, yoklama girer ve düzeltir, vardiya "
+"planlar ve siler, izin taleplerine karar verir; bir üretim departmanına yerleştirilmiş herkes "
+"için."
+
 msgid "Least"
 msgstr "En az"
 
@@ -13791,6 +13927,9 @@ msgstr "Boylam"
 
 msgid "Longitude is required for a sea cage."
 msgstr "Deniz kafesi için boylam zorunludur."
+
+msgid "Look at it"
+msgstr "Role bak"
 
 msgid "Looks salted: proofs of salt within the last (days)"
 msgstr "Tuzlanıyor görünüyor: son (gün) içinde tuz kanıtı"
@@ -15315,6 +15454,10 @@ msgstr "Kuruma sorulan bir soru kaydedilmemiş."
 
 msgid "No ration"
 msgstr "Rasyon yok"
+
+#, python-format
+msgid "No ready role opens these; tick them on a role yourself: %(areas)s."
+msgstr "Hiçbir hazır rol bunları açmaz; bir rolde kendiniz işaretleyin: %(areas)s."
 
 msgid "No recent data"
 msgstr "Güncel veri yok"
@@ -17227,6 +17370,10 @@ msgstr "PVC"
 msgid "Page"
 msgstr "Sayfa"
 
+msgctxt "of the menu"
+msgid "Page"
+msgstr "Sayfa"
+
 #, python-format
 msgid "Page %(number)s of %(total)s"
 msgstr "Sayfa %(number)s / %(total)s"
@@ -17833,6 +17980,9 @@ msgstr "%(came)s tarihinden beri üretim balığı var"
 msgid "Production form"
 msgstr "Üretim biçimi"
 
+msgid "Production manager"
+msgstr "Üretim müdürü"
+
 msgid "Production overview"
 msgstr "Üretim genel bakışı"
 
@@ -17850,6 +18000,9 @@ msgstr "Üretim birimleri"
 
 msgid "Production units, scrolls sideways"
 msgstr "Üretim birimleri, yana kayar"
+
+msgid "Production worker"
+msgstr "Üretim çalışanı"
 
 msgid "Profile assignments"
 msgstr "Profil atamaları"
@@ -18056,6 +18209,9 @@ msgstr "Rasyon"
 msgid "Rations"
 msgstr "Rasyonlar"
 
+msgid "Reached from another page: it has no line in the menu."
+msgstr "Başka bir sayfadan ulaşılır: menüde satırı yoktur."
+
 msgid "Read"
 msgstr "Görüntüle"
 
@@ -18115,6 +18271,16 @@ msgstr "PDF'yi okumak, kütüphanenin tek dosyaya ayırdığından daha fazla s�
 
 msgid "Reading the alarms…"
 msgstr "Alarmlar okunuyor…"
+
+msgid ""
+"Reads the experiments they are in the team of, that are shared with them or that are open, with "
+"the farm figures of those experiments’ own tanks."
+msgstr ""
+"Ekibinde olduğu, kendisiyle paylaşılan ya da herkese açık olan deneyleri, bu deneylerin kendi "
+"tanklarının çiftlik rakamlarıyla birlikte okur."
+
+msgid "Ready roles"
+msgstr "Hazır roller"
 
 msgid "Reagents"
 msgstr "Kimyasallar"
@@ -18316,6 +18482,14 @@ msgstr "Okunan kayıtlar"
 
 msgid "Records were added or voided since it was filed, but the figures are the same."
 msgstr "Sunulduğundan beri kayıtlar eklendi veya iptal edildi, ancak rakamlar aynı."
+
+msgid ""
+"Records what comes into the store, what leaves it, moves, write-offs and counts, and reads the "
+"feed plan, the storage locations, the feeds, the medicines and the suppliers. Does their own "
+"tasks."
+msgstr ""
+"Depoya geleni, depodan çıkanı, transferleri, zayileri ve sayımları kaydeder; yem planını, "
+"depolama yerlerini, yemleri, ilaçları ve tedarikçileri okur. Kendi görevlerini yapar."
 
 msgid "Rectangular"
 msgstr "Dikdörtgen"
@@ -18676,6 +18850,9 @@ msgstr "Geri alınma zamanı"
 msgid "Revoked by"
 msgstr "Geri alan"
 
+msgid "Rights without a page of their own: they widen what is seen on the pages above"
+msgstr "Kendi sayfası olmayan yetkiler: yukarıdaki sayfalarda görüneni genişletirler"
+
 msgid "River or stream"
 msgstr "Nehir veya dere"
 
@@ -18761,6 +18938,19 @@ msgstr "%(date)s tarihinde bitiyor"
 
 msgid "Runs out today."
 msgstr "Bugün bitiyor."
+
+msgid ""
+"Runs the farm from day to day: records what happens to the fish, feedings, water samples, sea-"
+"lice counts, health events and the store’s movements, and takes a wrong one back, whoever typed "
+"it (Void, with the reason; it is logged). Plans harvests and production, gives out tasks and "
+"acknowledges alarms. Reads the setup, the limits, the treatments and the library. Sees the fish "
+"in the tanks of confidential experiments, never the experiment."
+msgstr ""
+"Çiftliği günden güne yürütür: balıklara ne olduğunu, yemlemeleri, su numunelerini, deniz biti "
+"sayımlarını, sağlık olaylarını ve depo hareketlerini kaydeder; yanlış bir kaydı, kim girmiş "
+"olursa olsun, geri alır (İptal et, nedeniyle; günlüğe yazılır). Hasadı ve üretimi planlar, görev "
+"verir ve alarmları onaylar. Kurulumu, sınırları, tedavileri ve kütüphaneyi okur. Gizli deneylerin"
+" tanklarındaki balıkları görür, deneyin kendisini asla."
 
 msgid "SFR"
 msgstr "SFR"
@@ -20209,6 +20399,12 @@ msgstr "Düzeltme başlat"
 msgid "Start despite these warnings"
 msgstr "Bu uyarılara rağmen başlat"
 
+msgid "Start from a ready role"
+msgstr "Hazır bir rolden başla"
+
+msgid "Start from this role"
+msgstr "Bu rolden başla"
+
 msgid "Start one"
 msgstr "Bir tane başlat"
 
@@ -20249,6 +20445,14 @@ msgstr ""
 
 msgid "Starting later"
 msgstr "Daha sonra başlayacak"
+
+msgid ""
+"Starting points to choose from and change. None is on anybody until you save it as a role and "
+"give it to a person on the Users page. A person may hold more than one role; their rights add up."
+msgstr ""
+"Aralarından seçip değiştirebileceğiniz başlangıç noktaları. Siz rol olarak kaydedip Kullanıcılar "
+"sayfasında birine verene kadar hiçbiri kimsede değildir. Bir kişinin birden fazla rolü olabilir; "
+"yetkileri toplanır."
 
 #, python-format
 msgid "Starts %(day)s"
@@ -20409,6 +20613,9 @@ msgstr "Değer ölü bandı aştığında sakla"
 
 msgid "Store every value"
 msgstr "Her değeri sakla"
+
+msgid "Store keeper"
+msgstr "Depo sorumlusu"
 
 msgid "Store: a lot is expiring this many days before its expiry date"
 msgstr "Depo: bir lot, son kullanma tarihinden bu kadar gün önce süresi dolmak üzere sayılır"
@@ -23180,6 +23387,22 @@ msgstr ""
 "şekilde seçin; aralarında en az yarım pH birimi olmalıdır."
 
 #, python-format
+msgid ""
+"The role also has rights the role form does not offer: %(rights)s. Saving the role there takes "
+"them away."
+msgstr ""
+"Rolün, rol formunun sunmadığı yetkileri de var: %(rights)s. Rol orada kaydedildiğinde "
+"kaldırılırlar."
+
+#, python-format
+msgid ""
+"The role as it is on %(moment)s: what the menu opens for its rights, and what may be done there. "
+"A page that is not here is not opened by this role; another role of the same person may open it."
+msgstr ""
+"Rolün %(moment)s tarihindeki hâli: menünün bu yetkilere açtıkları ve orada neler yapılabileceği. "
+"Burada olmayan bir sayfayı bu rol açmaz; aynı kişinin başka bir rolü açabilir."
+
+#, python-format
 msgid "The role of group %(name)s is not one of the four."
 msgstr "%(name)s grubunun rolü dört roldan biri değil."
 
@@ -24305,6 +24528,10 @@ msgid ""
 msgstr ""
 "Bu deneyin yerlerinde, onları göremeyen kişilere verilmiş görevler var: görevleri planlayan "
 "kişiden bunları görebilen birine vermesini isteyin."
+
+#, python-format
+msgid "There is a role named %(name)s already. It is left as it is."
+msgstr "%(name)s adında bir rol zaten var. Olduğu gibi bırakılır."
 
 msgid "There is already a rule for this handling and species."
 msgstr "Bu elleçleme ve tür için zaten bir kural var."
@@ -25832,6 +26059,9 @@ msgstr "Viral hemorajik septisemi (VHS)"
 msgid "Viral nervous necrosis (VNN/VER)"
 msgstr "Viral sinir nekrozu (VNN/VER)"
 
+msgid "Visitor, read only"
+msgstr "Ziyaretçi, yalnızca okuma"
+
 msgid "Visitors, drivers and others who do not clock in."
 msgstr "Ziyaretçiler, sürücüler ve giriş yapmayan diğer kişiler."
 
@@ -26277,6 +26507,9 @@ msgstr "Ne olduğu ve ağırlıklarına ne kadar güvenilebileceği."
 msgid "What it sets"
 msgstr "Neyi belirler"
 
+msgid "What may be done"
+msgstr "Neler yapılabilir"
+
 msgid "What measured the weight, as the pages name it: a sample weighed by hand, a biomass camera."
 msgstr ""
 "Ağırlığı neyin ölçtüğü, sayfalarda geçtiği adıyla: elle tartılan bir örnek, bir biyokütle "
@@ -26354,6 +26587,10 @@ msgstr ""
 
 msgid "What the report is filed under has changed since it was filed."
 msgstr "Raporun sunulduğu kimlik bilgileri sunulduğundan beri değişti."
+
+#, python-format
+msgid "What the role “%(name)s” opens"
+msgstr "“%(name)s” rolü neleri açar"
 
 msgid "What the rules say of the copied days"
 msgstr "Kopyalanan günler için kuralların söylediği"
@@ -26674,6 +26911,13 @@ msgstr ""
 
 msgid "Which of the eight colours of the schedule the shift is shown in, 1 to 8."
 msgstr "Vardiyanın çizelgede gösterildiği sekiz renkten hangisi, 1 ile 8 arası."
+
+msgid ""
+"Which people, experiments and conversations are seen on a page depends on the person too: whom "
+"they lead, and what is shared with them."
+msgstr ""
+"Bir sayfada hangi kişilerin, deneylerin ve konuşmaların görüneceği kişiye de bağlıdır: kimleri "
+"yönettiğine ve kendisiyle neyin paylaşıldığına."
 
 msgid "Which permissions each role allows."
 msgstr "Her rolün hangi izinlere izin verdiği."

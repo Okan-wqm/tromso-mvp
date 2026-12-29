@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import re
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import timedelta
 from urllib.parse import urlencode
@@ -11,8 +12,8 @@ from xml.etree import ElementTree
 
 from core.dates import read_day
 
-from . import client
-from .catalogue import UNITS
+from . import client, png
+from .catalogue import FILLED, LIMITS, UNITS
 
 logger = logging.getLogger(__name__)
 
@@ -87,11 +88,13 @@ def parse(body):
     return found
 
 
-def published(product, wait=30):
+def published(product, wait=30, lane=None):
     """What `product` has now ([Published]), asked once in six hours and by one thread at a time (a tile does not wait for
-    it, `wait` 0: it is asked for again)."""
+    it, `wait` 0: it is asked for again). `lane`: the slot the question takes when it has to be asked; None: the caller
+    holds one already."""
     def ask():
-        answer = _ask(f'/{product}', timeout=20, REQUEST='GetCapabilities')
+        with client.slot(lane) if lane else nullcontext():
+            answer = _ask(f'/{product}', timeout=20, REQUEST='GetCapabilities')
         if answer.status != 200:
             raise client.Unavailable('down')
         try:
@@ -102,11 +105,11 @@ def published(product, wait=30):
     return facts.once(('product', product), ask, wait)
 
 
-def versions(layer, wait=30):
+def versions(layer, wait=30, lane=None):
     """The published versions of a catalogue layer, the newest first. One stored in another unit than the catalogue counts
     on is left out; with none left, Unavailable('changed')."""
     found, changed = [], False
-    for each in published(layer.product, wait):
+    for each in published(layer.product, wait, lane):
         _product, dataset, variable = each.identifier.split('/')
         if variable != layer.variable or VERSIONED.match(dataset)['name'] not in layer.datasets:
             continue
@@ -120,9 +123,9 @@ def versions(layer, wait=30):
     return sorted(found, key=lambda each: each.version, reverse=True)
 
 
-def for_day(layer, day, wait=30):
+def for_day(layer, day, wait=30, lane=None):
     """The newest version of the layer that has `day`, or None."""
-    return next((each for each in versions(layer, wait) if each.has(day)), None)
+    return next((each for each in versions(layer, wait, lane) if each.has(day)), None)
 
 
 def _keep(day, today):
@@ -186,32 +189,91 @@ def cell_zoom(layer):
     return max(0, min(14, math.ceil(math.log2(side / layer.grid_km))))
 
 
+def degree_pixel(latitude, longitude, zoom):
+    """(column, row, i, j) of a place in the tiles of whole degrees (EPSG:4326: two tiles across at zoom 0)."""
+    count = 2 ** zoom
+    across, down = (longitude + 180) / 180 * count, (90 - latitude) / 180 * count
+    column, row = min(int(across), 2 * count - 1), min(int(down), count - 1)
+    return column, row, min(int((across - column) * TILE_PIXELS), 255), min(int((down - row) * TILE_PIXELS), 255)
+
+
+def place(column, row, i, j, zoom):
+    """(latitude, longitude) of the middle of a pixel of the Web Mercator tiles."""
+    count = 2 ** zoom
+    down = (row + (j + .5) / TILE_PIXELS) / count
+    return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * down)))), (column + (i + .5) / TILE_PIXELS) / count * 360 - 180
+
+
+def sea_zoom(layer, latitude):
+    """The zoom at which a pixel is a quarter to half a cell at `latitude`: every cell has pixels of its own there."""
+    side = 40075 * math.cos(math.radians(latitude)) / TILE_PIXELS
+    return max(0, min(14, math.ceil(math.log2(side / (layer.grid_km / 2)))))
+
+
+def sea(layer, found, zoom, column, row, day, level, today):
+    """Where a tile has a value on `day`: TILE_PIXELS rows of as many bytes in one bytes, 0 where it has none."""
+    query = {'LAYER': found.identifier, 'STYLE': 'cmap:gray', 'FORMAT': 'image/png', 'TILEMATRIXSET': 'EPSG:3857',
+             'TILEMATRIX': zoom, 'TILEROW': row, 'TILECOL': column, 'time': f'{day.isoformat()}T00:00:00Z'}
+    if level is not None:
+        query['elevation'] = level
+    key = ('sea', *sorted(query.items()))
+    kept = pictures.get(key)
+    if kept is None:
+        answer = _ask(REQUEST='GetTile', **query)
+        try:
+            if answer.status != 200:
+                raise ValueError(answer.status)
+            kept = png.alpha(answer.body, TILE_PIXELS)
+        except ValueError as error:
+            logger.warning('Copernicus Marine gave no picture of %s on %s: %s', found.identifier, day, error)
+            raise client.Unavailable('down') from error
+        pictures.put(key, kept, _keep(day, today), len(kept))
+    return kept
+
+
 NOTHING = (None, None, None)
+FINEST = 13                     # the nearest zoom a value is asked at
 
 
 def value(layer, found, latitude, longitude, day, level, today):
     """(value, latitude, longitude) of the cell a place falls in, in the unit shown; (None, None, None) on land, in a hole
-    or on a day the product does not have. The service is asked for a pixel of a tile, at most about a quarter of a cell
-    wide (under 1.6 km for the coarsest model, some 25 m for Sentinel-2), never by the place's own coordinates."""
-    zoom = max(6, min(13, round(math.log2(40075 * math.cos(math.radians(latitude)) / TILE_PIXELS / (layer.grid_km / 4)))))
-    column, row, i, j = pixel(latitude, longitude, zoom)
+    or on a day the product left out: the service then answers 200 with an empty value. Any other answer says nothing of
+    the sea (it refuses a question, a 400, for a day past the end or a version it no longer has): Unavailable, never
+    "none". A value no sea has (catalogue.LIMITS: a file's own filler) is none, and logged; so is the value of a cell that is no
+    result of the model's (catalogue.FILLED).
+
+    The service is asked for a pixel of a tile, at most a sixteenth of a cell wide (400 m for the coarsest model), never by
+    the place's own coordinates, and in the tiles of whole degrees (EPSG:4326). In the map's own (EPSG:3857) it reads a pixel
+    up to 3 km too far south, as if latitude were spaced evenly over a tile, so a place got the next cell's figure and a cell
+    on the coast none at all (found on 29.12.2026; the tiles' pictures are drawn right, `sea`)."""
+    zoom = max(0, min(FINEST, math.ceil(math.log2(180 / TILE_PIXELS / (layer.grid_km / 111.2 / 16)))))
+    column, row, i, j = degree_pixel(latitude, longitude, zoom)
     key = ('value', found.identifier, day, level, zoom, column, row, i, j)
     kept = facts.get(key)
     if kept is None:
-        query = {'LAYER': found.identifier, 'TILEMATRIXSET': 'EPSG:3857', 'TILEMATRIX': zoom, 'TILEROW': row,
+        query = {'LAYER': found.identifier, 'TILEMATRIXSET': 'EPSG:4326', 'TILEMATRIX': zoom, 'TILEROW': row,
                  'TILECOL': column, 'I': i, 'J': j, 'INFOFORMAT': 'application/json', 'time': f'{day.isoformat()}T00:00:00Z'}
         if level is not None:
             query['elevation'] = level
         answer = _ask(REQUEST='GetFeatureInfo', **query)
+        if answer.status != 200:
+            logger.warning('Copernicus Marine refused a value of %s on %s: %s', found.identifier, day, answer.status)
+            raise client.Unavailable('down')
         kept = NOTHING
-        if answer.status == 200:
-            try:
-                facts_of = json.loads(answer.body)['features'][0]['properties']
-                stored = facts_of.get('value')
-                if isinstance(stored, (int, float)) and not isinstance(stored, bool) and math.isfinite(stored):
-                    kept = (stored * layer.scale + layer.offset, facts_of.get('lat'), facts_of.get('lon'))
-            except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
-                raise client.Unavailable('down') from error
+        try:
+            facts_of = json.loads(answer.body)['features'][0]['properties']
+            stored = facts_of.get('value')
+            if isinstance(stored, (int, float)) and not isinstance(stored, bool) and math.isfinite(stored):
+                shown, (low, high) = stored * layer.scale + layer.offset, LIMITS[layer.variable]
+                cell = facts_of.get('lat'), facts_of.get('lon')
+                if any(math.dist(cell, each) < .005 for each in FILLED.get((layer.product, layer.grid_km), ()) if None not in cell):
+                    pass
+                elif low <= shown <= high:
+                    kept = (shown, *cell)
+                else:
+                    logger.error('%s on %s gives %s, which no sea has: left out', found.identifier, day, shown)
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+            raise client.Unavailable('down') from error
         facts.put(key, kept, _keep(day, today))
     return kept
 

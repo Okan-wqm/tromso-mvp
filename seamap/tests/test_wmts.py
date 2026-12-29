@@ -1,6 +1,7 @@
 """The reader of the map service (seamap/wmts.py), on a document recorded from it on 28.12.2026 (data/capabilities.xml: two
 versions of the Black Sea oxygen, its last six depths) and on the tests' own service."""
 import math
+import random
 from datetime import date
 from pathlib import Path
 
@@ -85,14 +86,46 @@ class ServiceTests(ServiceMixin, SimpleTestCase):
     def test_the_service_is_asked_for_a_pixel_and_once_for_all_places_in_it(self):
         layer = OXYGEN.layers[0]
         found = wmts.for_day(layer, TODAY)
-        zoom = 6
-        self.assertEqual(wmts.pixel(69.9012, 16.6034, zoom), wmts.pixel(69.9052, 16.6074, zoom))        # 470 m apart
-        for place in ((69.9012, 16.6034), (69.9052, 16.6074)):
+        zoom, places = 8, ((69.9012, 16.6042), (69.9025, 16.6052))                               # 150 m apart
+        self.assertEqual(wmts.degree_pixel(*places[0], zoom), wmts.degree_pixel(*places[1], zoom))
+        for place in places:
             wmts.value(layer, found, *place, TODAY, '-5', TODAY)
         asked, = self.service.questions('GetFeatureInfo')
         self.assertIn(f'TILEMATRIX={zoom}&', asked)
         self.assertNotIn('69.9', asked)
         self.assertNotIn('16.6', asked)
+
+    def test_a_place_gets_the_value_of_its_own_cell(self):
+        # 6.25 km cells: with a pixel of a quarter of a cell every seventh place was read in the next one
+        layer, side = OXYGEN.layers[0], (.0625, .16)
+        self.serve(Service(lambda _p, _v, latitude, longitude, *_rest: 100 + latitude + longitude / 100, cell=side))
+        found, near, other = wmts.for_day(layer, TODAY), random.Random(1), 0
+        for _place in range(300):
+            latitude, longitude = near.uniform(62, 71), near.uniform(3, 30)
+            _value, lat, lon = wmts.value(layer, found, latitude, longitude, TODAY, '-5', TODAY)
+            off = max(abs(lat - latitude) / side[0], abs(lon - longitude) / side[1])
+            other += off > .5
+            self.assertLess(off, .5 + 1 / 16 + .001)            # and then it lies on the border of the two
+        self.assertLess(other, 300 * .06)
+
+    def test_a_cell_that_is_filled_in_is_none(self):
+        oxygen = next(layer for layer in OXYGEN.layers if layer.grid_km == 2.5)
+        self.serve(Service(lambda *_place: 100.0, cell=(.025, .0375)))
+        found = wmts.for_day(oxygen, TODAY)
+        self.assertEqual(wmts.value(oxygen, found, 41.225, 29.101, TODAY, '-5', TODAY), wmts.NOTHING)
+        self.assertIsNotNone(wmts.value(oxygen, found, 41.275, 29.101, TODAY, '-5', TODAY)[0])
+
+    def test_where_the_sea_is_is_read_off_a_picture(self):
+        layer = OXYGEN.layers[0]
+        found = wmts.for_day(layer, TODAY)
+        self.serve(Service(lambda _p, _v, _lat, longitude, *_rest: 9.0 if longitude < 16 else None))
+        picture = wmts.sea(layer, found, 5, 17, 7, TODAY, '-5', TODAY)             # from 11.25° to 22.5° E
+        self.assertEqual(len(picture), 256 * 256)
+        self.assertEqual({picture[row * 256:row * 256 + 256] for row in range(256)}, {b'\xff' * 108 + b'\x00' * 148})
+        for answer in (client.Answer(400, 'text/xml', b'<ExceptionReport/>'), client.Answer(200, 'image/png', b'<html>')):
+            self.service.GetTile = lambda *_args, answer=answer: answer
+            with self.assertRaises(client.Unavailable), self.assertLogs('seamap.wmts', 'WARNING'):
+                wmts.sea(layer, found, 5, 18, 7, TODAY, '-5', TODAY)
 
     def test_a_unit_that_changed_is_not_shown(self):
         self.serve(Service(lambda *_place: 9.0, units={'o2': 'mg l-1'}))

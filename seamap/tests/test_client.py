@@ -1,5 +1,6 @@
 """The one way out (seamap/client.py): two hosts over https, no redirect followed, a service that fails left alone, few
 questions at once, a memory that is bounded."""
+import http.client
 import io
 import threading
 import time
@@ -74,6 +75,27 @@ class FetchTests(SimpleTestCase):
         self.answering(Response(b'x' * 1000))
         with self.assertRaises(client.Unavailable):
             client.fetch(URL, limit=999)
+
+    def test_an_answer_that_trickles_in_is_late(self):
+        class Trickle(Response):
+            def read1(self, _size=-1):
+                time.sleep(.02)
+                return b'x'
+        self.answering(Trickle())
+        began = time.monotonic()
+        with self.assertRaises(client.Unavailable) as caught:
+            client.fetch(URL, timeout=.1)
+        self.assertEqual(caught.exception.reason, 'timeout')
+        self.assertLess(time.monotonic() - began, 1)
+
+    def test_an_answer_that_was_cut_off_is_none(self):
+        cut = Response(b'half')
+        cut.length = 5                                  # what http.client still waits for
+        self.answering(cut, http.client.IncompleteRead(b''))
+        for _how in ('short', 'broken'):
+            with self.assertRaises(client.Unavailable) as caught:
+                client.fetch(URL)
+            self.assertEqual(caught.exception.reason, 'down')
 
 
 class SlotTests(SimpleTestCase):

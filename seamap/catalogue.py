@@ -26,6 +26,17 @@ UNITS = {
     'chl': {'mg m-3'}, 'CHL': {'milligram m-3', 'milligram m^-3', 'mg m-3'}, 'TUR': {'FNU'},
     'thetao': {'degrees_C'}, 'so': {'1e-3', '0.001'}, 'analysed_sst': {'kelvin'},
 }
+# What no sea has, in the unit shown: a figure outside these is a file's filler (-32767) or a broken file, never the water's,
+# and counts as none. No limit of a farm's: far wider than any water fish live in.
+LIMITS = {
+    'o2': (-0.1, 30), 'no3': (-0.1, 300), 'nh4': (-0.1, 300), 'po4': (-0.1, 30), 'ph': (5, 10), 'chl': (-0.01, 2000),
+    'CHL': (-0.01, 2000), 'TUR': (-1, 10000), 'thetao': (-3, 45), 'so': (-0.1, 60), 'analysed_sst': (-3, 45),
+}
+# Cells (latitude, longitude) of a model, by its product and cell size, that hold a constant and no result: where its file
+# feeds a boundary in. The Black Sea chemistry's cell at the Bosphorus says 100 mmol/m³ of oxygen (3.2 mg/L, beside 9.6 in the
+# next cell) on every day and at every depth. Found on 29.12.2026 by comparing four days a year over the Black Sea, the
+# Aegean and the eastern Mediterranean; it was the only one.
+FILLED = {('BLKSEA_ANALYSISFORECAST_BGC_007_010', 2.5): ((41.225, 29.1),)}
 
 
 @dataclass(frozen=True)
@@ -42,14 +53,17 @@ class Layer:
     scale: float = 1.0
     offset: float = 0.0
     gaps: bool = False       # a satellite view with holes where there was cloud: a hole says nothing about the next cell
+    only: tuple = ()         # boxes: a place is read from it inside these only; () everywhere in `area`
+    without: tuple = ()      # boxes: a place inside one of these is other water, and is not read from it
 
     @property
     def link(self):
         return f'https://data.marine.copernicus.eu/product/{self.product}/description'
 
     def reaches(self, latitude, longitude):
-        west, south, east, north = self.area
-        return west <= longitude <= east and south <= latitude <= north
+        def inside(boxes):
+            return any(west <= longitude <= east and south <= latitude <= north for west, south, east, north in boxes)
+        return inside((self.area,)) and (not self.only or inside(self.only)) and not inside(self.without)
 
 
 @dataclass(frozen=True)
@@ -86,6 +100,14 @@ ARCTIC_AREA = (-180, 50, 180, 90)
 SHELF_CHEMISTRY, SHELF_PHYSICS = (-20, 40, 13, 65.1), (-16.1, 46, 13.1, 62.8)
 BLACK_SEA_AREA, MARMARA_AREA = (27.2, 40.4, 42, 47), (25, 39.4, 30.1, 41.6)
 MED_CHEMISTRY, MED_PHYSICS = (-5.6, 30.1, 36.3, 46), (-17.4, 30.1, 36.4, 46)
+# The Sea of Marmara with its two straits, as boxes that leave the Saros Gulf, the Aegean and the Black Sea out. Only its own
+# model has them, and it is read for nothing else: its area reaches into the Aegean and the Black Sea too, where it is much
+# further from what satellites measure at the surface than those seas' own models (NOAA CoralTemp, 48 days over two years:
+# 1.2 to 2.1 °C against 0.5 to 1.05 in the north Aegean, 1.5 to 1.6 against 0.3 to 0.4 in the south-west Black Sea).
+MARMARA_WATERS = ((26.9, 40.28, 29.95, 41.1), (26.75, 40.28, 26.9, 40.5), (26.55, 40.28, 26.75, 40.42),
+                  (26.3, 40.03, 26.55, 40.3), (26.15, 39.98, 26.3, 40.12), (28.95, 41.0, 29.2, 41.22))
+# The corner of the Mediterranean models' area where the Black Sea lies.
+BLACK_SEA_CORNER = (27.2, 40.2, 42, 47)
 ATLANTIC_VIEW, MED_VIEW, BLACK_VIEW = (-46, 20, 13, 66), (-6, 30, 37, 46), (26, 40, 42, 48)
 SHELF_VIEW = (-12, 48, 13.1, 62)
 
@@ -101,11 +123,13 @@ def _chemistry(arctic, shelf, mediterranean, black_sea, scale=1.0):
                            shelf, NORTH_WEST, MODEL, 7, '10.48670/moi-00056', SHELF_CHEMISTRY, scale))
     if black_sea:
         found.append(Layer('BLKSEA_ANALYSISFORECAST_BGC_007_010', (f'cmems_mod_blk_bgc-{black_sea[0]}_anfc_2.5km_P1D-m',),
-                           black_sea[1], BLACK_SEA, MODEL, 2.5, '10.48670/mds-00354', BLACK_SEA_AREA, scale))
+                           black_sea[1], BLACK_SEA, MODEL, 2.5, '10.48670/mds-00354', BLACK_SEA_AREA, scale,
+                           without=MARMARA_WATERS))
     if mediterranean:
         found.append(Layer('MEDSEA_ANALYSISFORECAST_BGC_006_014',
                            (f'cmems_mod_med_bgc-{mediterranean[0]}_anfc_4.2km_P1D-m',), mediterranean[1], MEDITERRANEAN,
-                           MODEL, 4.2, '10.48670/mds-00358', MED_CHEMISTRY, scale))
+                           MODEL, 4.2, '10.48670/mds-00358', MED_CHEMISTRY, scale,
+                           without=(BLACK_SEA_CORNER, *MARMARA_WATERS)))
     return tuple(found)
 
 
@@ -116,12 +140,14 @@ def _physics(variable, names):
               NORTH_WEST, MODEL, 1.5, '10.48670/moi-00054', SHELF_PHYSICS),
         Layer('ARCTIC_ANALYSISFORECAST_PHY_002_001', ('cmems_mod_arc_phy_anfc_6km_detided_P1D-m',), variable,
               ARCTIC, MODEL, 6.25, '10.48670/moi-00001', ARCTIC_AREA),
-        Layer('BLKSEA_ANALYSISFORECAST_PHY_007_001', tuple(f'cmems_mod_blk_phy-{n}_anfc_mrm-500m_P1D-m' for n in names),
-              variable, MARMARA, MODEL, 0.5, '10.48670/mds-00355', MARMARA_AREA),
         Layer('BLKSEA_ANALYSISFORECAST_PHY_007_001', tuple(f'cmems_mod_blk_phy-{n}_anfc_2.5km_P1D-m' for n in names),
-              variable, BLACK_SEA, MODEL, 2.5, '10.48670/mds-00355', BLACK_SEA_AREA),
+              variable, BLACK_SEA, MODEL, 2.5, '10.48670/mds-00355', BLACK_SEA_AREA, without=MARMARA_WATERS),
         Layer('MEDSEA_ANALYSISFORECAST_PHY_006_013', tuple(f'cmems_mod_med_phy-{n}_anfc_4.2km_P1D-m' for n in names),
-              variable, MEDITERRANEAN, MODEL, 4.2, '10.48670/mds-00359', MED_PHYSICS),
+              variable, MEDITERRANEAN, MODEL, 4.2, '10.48670/mds-00359', MED_PHYSICS,
+              without=(BLACK_SEA_CORNER, *MARMARA_WATERS)),
+        # the last, so the map draws it under the two seas beside it
+        Layer('BLKSEA_ANALYSISFORECAST_PHY_007_001', tuple(f'cmems_mod_blk_phy-{n}_anfc_mrm-500m_P1D-m' for n in names),
+              variable, MARMARA, MODEL, 0.5, '10.48670/mds-00355', MARMARA_AREA, only=MARMARA_WATERS),
     )
 
 

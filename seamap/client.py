@@ -8,6 +8,7 @@ at once (Unavailable 'busy', a 503 the page tries again). A service that failed 
 half a minute (Unavailable 'down').
 
 No name, no code and no e-mail address leaves with a request: only the layer, the day and a point of the map."""
+import http.client
 import threading
 import time
 import urllib.error
@@ -141,6 +142,23 @@ def rest_over():
             state[:] = [0, 0.0]
 
 
+def _body(response, timeout, limit):
+    """The answer's body, at most a byte over `limit`. `timeout` bounds the whole of it and not only each read: an answer
+    that trickles in is late, and must not hold its thread."""
+    ends, parts, size = time.monotonic() + timeout, [], 0
+    while size <= limit:
+        part = response.read1(min(65536, limit + 1 - size))
+        if not part:
+            break
+        parts.append(part)
+        size += len(part)
+        if time.monotonic() > ends:
+            raise TimeoutError
+    if size <= limit and getattr(response, 'length', None):
+        raise ConnectionError(f'{response.length} bytes of the answer are missing')       # cut off: read1 says only "the end"
+    return b''.join(parts)
+
+
 def fetch(url, timeout=10, limit=8 * 1024 * 1024):
     """The answer to a GET of `url` (one of HOSTS). A 4xx is an answer (the service understood and said no); a 5xx, a
     broken connection or a late one is Unavailable."""
@@ -153,7 +171,7 @@ def fetch(url, timeout=10, limit=8 * 1024 * 1024):
     request = urllib.request.Request(url, headers={'User-Agent': AGENT})
     try:
         with _opener.open(request, timeout=timeout) as response:
-            body = response.read(limit + 1)
+            body = _body(response, timeout, limit)
             answer = Answer(response.status, response.headers.get_content_type(), body)
     except urllib.error.HTTPError as error:
         with error:
@@ -165,7 +183,7 @@ def fetch(url, timeout=10, limit=8 * 1024 * 1024):
     except TimeoutError as error:
         _note(host, False)
         raise Unavailable('timeout') from error
-    except (urllib.error.URLError, OSError) as error:
+    except (OSError, http.client.HTTPException) as error:           # a URLError is an OSError
         _note(host, False)
         raise Unavailable('timeout' if isinstance(getattr(error, 'reason', None), TimeoutError) else 'down') from error
     if len(answer.body) > limit:

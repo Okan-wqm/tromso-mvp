@@ -1,6 +1,7 @@
 """The page and what it asks (seamap/views.py): the right to read the water, the questions refused, the words of a value."""
 import json
 import re
+import threading
 from unittest import mock
 from uuid import uuid4
 
@@ -10,7 +11,7 @@ from django.urls import reverse
 
 from farm.models import Site
 from farm.tests.helpers import role
-from seamap import client, views
+from seamap import client, views, wmts
 
 from .service import TODAY, Service, ServiceMixin
 
@@ -107,6 +108,25 @@ class WaterTests(SeaMapCase):
         self.serve(Service(lambda _p, _v, _lat, longitude, *_rest: 280.0 if longitude < 16.3 else None))
         self.assertRegex(self.rows()['oxygen']['where'], r'^1\d km to the (west|south-west|north-west)$')
 
+    def test_the_next_cell_is_said_however_near(self):
+        # the place's own cell is land; the next one's middle is 5.4 km to the west, less than a cell away: rounded, never cut
+        side = (.0625, .16)
+        self.serve(Service(lambda _p, _v, _lat, longitude, *_rest: 280.0 if longitude < 16.5 else None, cell=side))
+        self.assertRegex(self.rows()['oxygen']['where'], r'^5\.4 km to the (west|south-west)$')
+        self.serve(Service(lambda _p, _v, _lat, longitude, *_rest: 280.0 if longitude < 16.1 else None, cell=side))
+        wmts.facts.clear()
+        wmts.pictures.clear()
+        row = self.rows()['oxygen']
+        self.assertEqual(row['where'].split(' km')[0], str(round(row['km'])))
+
+    def test_another_model_in_place_of_the_first_is_said(self):
+        self.troms.latitude, self.troms.longitude = '62.0', '4.0'
+        self.troms.save()
+        self.serve(Service(lambda product, *_place: None if product.startswith('ARCTIC') else 277.0))   # it left the day out
+        row = self.rows()['oxygen']
+        self.assertEqual((row['source'], row['instead']),
+                         ('North-West Shelf model', 'Nothing from the Arctic Ocean model for this day'))
+
     def test_in_norwegian_the_figure_has_its_comma(self):
         self.reader.language = 'nb'
         self.client.cookies['django_language'] = 'nb'
@@ -132,10 +152,10 @@ class QuestionTests(SeaMapCase):
     def test_no_free_place_and_a_service_that_is_down_are_a_503_with_words(self):
         with client.slot('data'), client.slot('data'):
             response = self.ask('water', **self.place, **DAY)
-        self.assertEqual((response.status_code, response['Retry-After'], response.json()['busy']), (503, '1', True))
+        self.assertEqual((response.status_code, response['Retry-After']), (503, '1'))
         self.serve(Service(down={layer.product for layer in views.BY_KEY['oxygen'].layers}))
         response = self.ask('layers', quantity='oxygen', **DAY, **ENDS)
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual((response.status_code, response.headers.get('Retry-After')), (503, None))
         self.assertIn('does not answer', response.json()['error'])
 
     def test_only_a_sites_own_place_is_asked_about(self):
@@ -187,6 +207,17 @@ class TileTests(SeaMapCase):
         self.assertEqual((response.status_code, response['Content-Type'], response['Cache-Control']),
                          (200, 'image/png', 'private, max-age=1800'))
         self.assertEqual(self.tile('oxygen', 0, 5, 17, 7, day='01.12.2026')['Cache-Control'], 'private, max-age=86400')
+
+    def test_a_tile_holds_a_place_while_it_asks_what_a_product_has(self):
+        """Else tiles of several products, each asking for its product's capabilities, would hold every thread."""
+        def GetCapabilities(product, query):
+            with self.assertRaises(client.Unavailable) as caught, client.slot('tile'):
+                pass
+            self.assertEqual(caught.exception.reason, 'busy')
+            return Service.GetCapabilities(self.service, product, query)
+        self.service.GetCapabilities = GetCapabilities
+        with mock.patch.dict(client._slots, tile=threading.BoundedSemaphore(1)):
+            self.assertEqual(self.tile('oxygen', 0, 5, 17, 7).status_code, 200)
 
     def test_no_such_tile(self):
         for args in (('gold', 0, 5, 17, 7), ('oxygen', 9, 5, 17, 7), ('oxygen', 0, 5, 32, 7), ('oxygen', 0, 15, 1, 1)):

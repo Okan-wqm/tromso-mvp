@@ -20,6 +20,7 @@ from core import navigation
 from core.crud import render_page
 from core.dates import company_today, read_day, show_day
 from farm.models import Site
+from farm.templatetags.stock import number
 
 from . import client, history as sea_history, read, wmts
 from .catalogue import BY_KEY, DEPTHS, QUANTITIES, SATELLITE, region
@@ -76,9 +77,17 @@ def _site(values):
 
 
 def _place(request):
-    """The coordinates of the site asked for."""
+    """The coordinates of the site asked for, and how far from it its sea may be read."""
     site = _site(request.GET)
-    return float(site.latitude), float(site.longitude)
+    return float(site.latitude), float(site.longitude), site.sea_reach_km
+
+
+def _kept_site(values):
+    """The site asked for, whose history is kept."""
+    site = _site(values)
+    if not sea_history.keeps(site):
+        raise Refused(_('A history is kept for sea cage sites that are not closed.'))
+    return site
 
 
 def _depth(request):
@@ -94,8 +103,8 @@ def answers(view):
         except Refused as error:
             return JsonResponse({'error': str(error)}, status=400)
         except client.Unavailable as error:
-            return JsonResponse({'error': str(DOWN_WORDS[error.reason]), 'busy': error.reason == 'busy'}, status=503,
-                                headers={'Retry-After': '1'})
+            busy = error.reason == 'busy'               # with it the page asks for longer: its turn comes
+            return JsonResponse({'error': str(DOWN_WORDS[error.reason])}, status=503, headers={'Retry-After': '1'} if busy else {})
     wrapped.__name__, wrapped.__doc__ = view.__name__, view.__doc__
     return wrapped
 
@@ -128,16 +137,16 @@ def _figure(value, quantity):
     return formats.number_format(round(value, quantity.decimals), quantity.decimals)
 
 
-def said(quantity, found, asked, today):
+def said(quantity, found, asked, today, reach):
     """One quantity of a place as the page shows it: the value and what it is, or why there is none."""
     row = {'key': quantity.key, 'name': str(quantity.name), 'unit': quantity.unit, 'kind': quantity.kind,
            'kindText': str(KINDS[quantity.kind])}
     if isinstance(found, read.Missing):
-        return {**row, 'value': None, 'text': '', 'reason': _reason(quantity, found), 'failed': found.reason == read.DOWN}
+        return {**row, 'value': None, 'text': '', 'reason': _reason(found, reach), 'failed': found.reason == read.DOWN}
     layer = found.layer
-    if found.km > layer.grid_km:                # not the cell the place is in, but the nearest one with sea
+    if found.beside:
         where = _('%(km)s km to the %(direction)s') % {
-            'km': formats.number_format(found.km, 0 if found.km >= 10 else 1),
+            'km': number(found.km, 0 if found.km >= 10 else 1),
             'direction': _directions()[round(found.bearing / 45) % 8]}
     else:
         where = ''
@@ -145,21 +154,25 @@ def said(quantity, found, asked, today):
         **row, 'value': found.value, 'text': _figure(found.value, quantity), 'day': found.day.isoformat(),
         'dayText': show_day(found.day), 'older': found.day != asked, 'forecast': quantity.kind == 'model' and found.day > today,
         'depth': _('surface') if found.depth is None or found.depth < 2 else
-                 _('%(depth)s m deep') % {'depth': formats.number_format(found.depth, 0)},
+                 _('%(depth)s m deep') % {'depth': number(found.depth)},
+        'instead': _('Nothing from the %(source)s for this day') % {
+            'source': ', '.join(str(each.name) for each in found.passed)} if found.passed else '',
         'source': str(layer.name), 'grid': grid_text(layer), 'where': where, 'km': round(found.km, 1),
         'latitude': found.latitude, 'longitude': found.longitude, 'link': layer.link,
     }
 
 
-def _reason(quantity, missing):
+def _reason(missing, reach):
     if missing.reason in (read.DOWN, read.CHANGED):
         return str(DOWN_WORDS[missing.reason])
+    if missing.reason == read.NO_DAY and missing.first is not None:
+        return _('Nothing for this day: the product begins on %(day)s.') % {'day': show_day(missing.first)}
     if missing.reason == read.NO_DAY and missing.last is not None:
         return _('Nothing for this day; the newest is of %(day)s.') % {'day': show_day(missing.last)}
     if missing.reason == read.NO_VIEW:
         return _('No satellite view in the last %(days)s days: cloud, or too little light.') % {'days': read.LOOK_BACK}
     if missing.reason == read.NO_SEA:
-        return _('No sea at this depth within %(km)s km in the model.') % {'km': read.NEAREST_KM}
+        return _('No sea at this depth within %(km)s km in the model.') % {'km': reach}
     if missing.reason == read.NO_DAY:
         return _('Nothing for this day.')
     return _('No product covers this place.')
@@ -179,7 +192,7 @@ def page(request):
     props = {
         'sites': [{'id': str(site.pk), 'code': site.code, 'name': site.name, 'latitude': float(site.latitude),
                    'longitude': float(site.longitude), 'region': region(float(site.latitude), float(site.longitude)),
-                   'depth': site.sea_depth_m, 'temperatureSource': site.get_temperature_source_display(),
+                   'depth': site.sea_depth_m, 'keeps': sea_history.keeps(site), 'temperatureSource': site.get_temperature_source_display(),
                    'editUrl': reverse('farm:site_edit', args=[site.pk]) if request.user.has_perm('farm.change_site') else ''}
                   for site in placed],
         'unplaced': len(everyone) - len(placed),
@@ -218,7 +231,9 @@ def words():
         'badColoursLog': _('Give two numbers above zero, the lower one first.'),
         'badDay': _('Give the date as dd.mm.yyyy, e.g. 06.11.2026.'),
         'days': _('%(quantity)s day by day'), 'back': _('%(days)s days back'), 'csv': _('Download CSV'),
-        'noDays': _('No day has a value here.'), 'ahead': _('Dashed: forecast.'),
+        'noDays': _('No day has a value here.'), 'point': _('Point at a chart to read a day’s values.'),
+        'unknownSite': _('The address names a site that is not here, or has no coordinates: this is %(site)s.'),
+        'ahead': _('Dashed: forecast.'),
         'lowest': _('Lowest'), 'highest': _('Highest'),
         'daysEmpty': _('%(days)s days have no value at Copernicus; they are left blank.'),
         'daysFailed': _('%(days)s days did not arrive; they are left out, not zero.'),
@@ -227,7 +242,7 @@ def words():
         'noSites': _('No site has coordinates yet. Give a site its coordinates and its water is shown here.'), 'sites': _('Sites'),
         'credit': _('Generated using E.U. Copernicus Marine Service Information'), 'baseCredit': _('Base map: EMODnet Bathymetry'),
         'about': _('These are Copernicus’ figures for the open sea round the place, not measurements at the cages. Nothing '
-                   'here raises an alarm.'),
+                   'here raises an alarm. A model can be wrong: hold an unlikely figure against your own measurement.'),
     }
 
 
@@ -303,18 +318,18 @@ def _ends(request, quantity):
 def water(request):
     """Every quantity at a site on a day and at a depth."""
     today = company_today()
-    latitude, longitude = _place(request)
+    latitude, longitude, reach = _place(request)
     day = _day(request, today)
-    found = read.everything_at(QUANTITIES, latitude, longitude, day, _depth(request), today)
-    return JsonResponse({'rows': [said(quantity, found[quantity.key], day, today) for quantity in QUANTITIES]})
+    found = read.everything_at(QUANTITIES, latitude, longitude, day, _depth(request), today, reach)
+    return JsonResponse({'rows': [said(quantity, found[quantity.key], day, today, reach) for quantity in QUANTITIES]})
 
 
 def _days_of(request):
     today, quantity = company_today(), _quantity(request)
-    latitude, longitude = _place(request)
+    latitude, longitude, reach = _place(request)
     back = int(_number(request, 'back', 1, max(BACK)))
     day = _day(request, today)
-    return today, quantity, day, read.day_by_day(quantity, latitude, longitude, day, _depth(request), today, back)
+    return today, quantity, day, reach, read.day_by_day(quantity, latitude, longitude, day, _depth(request), today, back, reach)
 
 
 @require_GET
@@ -322,13 +337,13 @@ def _days_of(request):
 @answers
 def days(request):
     """One quantity at a site day by day, the forecast after today."""
-    today, quantity, day, found = _days_of(request)
+    today, quantity, day, reach, found = _days_of(request)
     if isinstance(found, read.Missing):
-        return JsonResponse({'reason': _reason(quantity, found), 'days': [], 'values': [], 'failed': 0, 'empty': 0, 'of': None})
+        return JsonResponse({'reason': _reason(found, reach), 'days': [], 'values': [], 'failed': 0, 'empty': 0, 'of': None})
     return JsonResponse({
         'days': [each.isoformat() for each in found.days], 'values': found.values, 'failed': found.failed, 'reason': '',
         'empty': sum(value is None for value in found.values) - found.failed,
-        'of': said(quantity, found.found, day, today)})
+        'of': said(quantity, found.found, day, today, reach)})
 
 
 @require_GET
@@ -336,9 +351,9 @@ def days(request):
 @answers
 def days_csv(request):
     """The days of the chart as CSV, each with the product it is from."""
-    today, quantity, _asked, found = _days_of(request)
+    today, quantity, _asked, reach, found = _days_of(request)
     if isinstance(found, read.Missing):
-        raise Refused(_reason(quantity, found))
+        raise Refused(_reason(found, reach))
     response = HttpResponse(content_type='text/csv; charset=utf-8',
                             headers={'Content-Disposition': f'attachment; filename="sea-{quantity.key}.csv"'})
     writer = csv.writer(response)
@@ -383,13 +398,13 @@ def _history_said(site, today):
                'values': [each.days[day].value if day in each.days else None for day in days],
                'spans': _spans(each, quantity, today), 'reason': '', 'source': '', 'notes': []}
         if place is not None and place.reason:
-            row['reason'] = _reason(quantity, read.Missing(place.reason))
+            row['reason'] = _reason(read.Missing(place.reason), site.sea_reach_km)
         elif each.layer is not None:
-            km = read.distance_km(float(site.latitude), float(site.longitude), float(place.latitude), float(place.longitude))
+            km = sea_history.km_away(site, place)
             row['source'] = ' · '.join([
                 str(each.layer.name), grid_text(each.layer),
-                _('%(depth)s m deep') % {'depth': formats.number_format(abs(float(place.level or 0)), 0)},
-                _('cell %(km)s km from the site') % {'km': formats.number_format(km, 1)}])
+                _('%(depth)s m deep') % {'depth': number(abs(float(place.level or 0)))},
+                _('cell %(km)s km from the site') % {'km': number(km, 1)}])
             if place.begins > days[0]:
                 row['notes'].append(_('Copernicus’ dataset begins on %(day)s.') % {'day': show_day(place.begins)})
             empty = sum(item.value is None for item in each.days.values())
@@ -410,19 +425,27 @@ def _history_said(site, today):
 def history(request):
     """The temperature and the oxygen kept of a site's sea, two years back and the days ahead, and how many days are still
     to be read."""
-    return JsonResponse(_history_said(_site(request.GET), company_today()))
+    return JsonResponse(_history_said(_kept_site(request.GET), company_today()))
 
 
 @require_POST
 @permission_required(READ, raise_exception=True)
 @answers
 def history_fill(request):
-    """Reads the next part of a site's history from Copernicus and answers with what is kept then."""
-    site, today = _site(request.POST), company_today()
+    """Reads the next part of a site's history from Copernicus and answers with what is kept then: of the first quantity that
+    has days left and gets an answer, so one that keeps failing does not hold up the other."""
+    site, today = _kept_site(request.POST), company_today()
+    failed = None
     for key in sea_history.KEYS:
         if sea_history.left(site, key, today):
-            sea_history.fill(site, key, today)
-            break
+            try:
+                sea_history.fill(site, key, today)
+                break
+            except client.Unavailable as error:
+                failed = failed or error
+    else:
+        if failed is not None:
+            raise failed
     return JsonResponse(_history_said(site, today))
 
 
@@ -431,7 +454,7 @@ def history_fill(request):
 @answers
 def history_csv(request):
     """The kept history as CSV: a row per day and quantity, each with its source and the day it was read."""
-    site, today = _site(request.GET), company_today()
+    site, today = _kept_site(request.GET), company_today()
     response = HttpResponse(content_type='text/csv; charset=utf-8',
                             headers={'Content-Disposition': 'attachment; filename="sea-history.csv"'})
     writer = csv.writer(response)
@@ -469,7 +492,7 @@ def tile(request, key, number, zoom, x, y):
     today = company_today()
     day, layer = _day(request, today), quantity.layers[number]
     low, high = _ends(request, quantity)
-    drawn = wmts.for_day(layer, day, wait=0)
+    drawn = wmts.for_day(layer, day, wait=0, lane='tile')
     if drawn is None:
         raise Http404
     return _picture(wmts.tile(quantity, layer, drawn, zoom, x, y, day, _depth(request), low, high, today),

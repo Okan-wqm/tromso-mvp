@@ -12,16 +12,26 @@ from django.conf import settings
 from django.db import connection
 
 from .. import withdrawal_gate
-from ..models import Batch, FeedingRecord, StockMovement, StockOperation
+from ..models import Batch, Feed, FeedingRecord, Medicine, MedicineWithdrawal, StockMovement, StockOperation, Treatment
 
 FED_DAYS = 40
 
 
 def close_batches(user, units, species, feed, today, years):
     """A batch a year in each of `units` for each of `years` (1: gone a year ago): 1,000 fish stocked, fed every day
-    of FED_DAYS, and all gone at the end. Returns the batches."""
+    of FED_DAYS, bathed with a medicine whose withdrawal is counted in days and with one in degree-days (which no age ends
+    by itself), given medicated feed no course covers, and all gone at the end. Returns the batches."""
     made = []
     with withdrawal_gate.opened('test fixture: years of closed batches written straight in the database'):
+        medicated = Feed.objects.get_or_create(code='OLD-MED', defaults={
+            'name': 'Old medicated', 'feed_type': 'medicated', 'pellet_size_mm': 4})[0]
+        baths = []
+        for name, rule in (('Old bath, days', {'days': 7}), ('Old bath, degree-days', {'degree_days': 100})):
+            bath, made_now = Medicine.objects.get_or_create(name=name, defaults={
+                'kind': 'lice', 'administration': 'bath', 'active_substance': 'azamethiphos', 'lice_report_code': 'AZAMETHIPHOS'})
+            if made_now:
+                MedicineWithdrawal.objects.create(medicine=bath, species=None, safety_margin_pct=0, note='', **rule)
+            baths.append(bath)
         for year in years:
             for unit in units:
                 first = today - timedelta(days=365 * year + FED_DAYS)
@@ -37,6 +47,12 @@ def close_batches(user, units, species, feed, today, years):
                 FeedingRecord.objects.bulk_create(
                     FeedingRecord(unit=unit, date=first + timedelta(days=n), feed=feed, amount_kg=Decimal('0.5'), meals=1,
                                   created_by=user) for n in range(FED_DAYS))
+                FeedingRecord.objects.create(unit=unit, date=first + timedelta(days=20), feed=medicated, amount_kg=1, meals=1,
+                                             created_by=user)
+                for days, bath in enumerate(baths, 12):
+                    course = Treatment.objects.create(method='bath', medicine=bath, reason='sea_lice', created_by=user,
+                                                      start_date=first + timedelta(days=days), end_date=first + timedelta(days=days))
+                    course.units.set([unit])
                 made.append(batch)
     return made
 

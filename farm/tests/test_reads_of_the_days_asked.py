@@ -12,15 +12,18 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.urls import reverse
+from django.utils import timezone
 
 from .. import withdrawal_gate
 from ..feeding import read as feeding_read, services as feeding_services
 from ..handling import check
-from ..models import FeedingRecord
+from ..health import services as health_services, withdrawal
+from ..models import FeedingRecord, Medicine, MedicineWithdrawal, Treatment
 from ..models.feeding import FeedTarget
 from ..stock import read, services as stock_services, views as stock_views
+from ..water import services as water_services
 from .closed_years import close_batches, rows_read
-from .helpers import correction_window
+from .helpers import brought, correction_window, make_facility, point_of
 from .test_estimate_walk import figures_of
 from .test_protocols import ProtocolTestCase
 from .test_stock import StockTestCase, make_unit
@@ -273,7 +276,6 @@ class ClosedYearsTests(MixedFarm):
     # The readers that still go back through the years, each with the page that shows it: what is left of the speed work, taken
     # from here as it is done. A new one is a page or a save that costs more every year: ask `batches_since`, not `batches_ever_in`.
     LATER = {
-        'farm/stock/read.py:spans for ',                                                # the medicine withdrawal
         'farm/water/read.py:__init__ for ', 'farm/stock/read.py:__init__ for farm/water/read.py',  # the species a sample is of
         'reports/due.py:_site for ', 'farm/stock/read.py:__init__ for reports/due.py',                 # the reports due
         'farm/feeding/read.py:given_each for inventory/read.py',                                       # the store's feed
@@ -286,10 +288,22 @@ class ClosedYearsTests(MixedFarm):
         self.client.force_login(self.root)
         self.client.get(reverse('home'), {'ui': 'next'})
         self.enterContext(mock.patch.object(stock_views, 'HISTORY', 1))    # a drawer's list is full of this year's operations
+        with withdrawal_gate.opened('test fixture: a medicine straight in the database'):
+            self.bath = Medicine.objects.create(name='Salmosan vet.', kind='lice', administration='bath',
+                                                active_substance='azamethiphos', lice_report_code='AZAMETHIPHOS')
+            MedicineWithdrawal.objects.create(medicine=self.bath, species=None, days=7, safety_margin_pct=0, note='')
         self.close(years=(1, 2))
 
     def close(self, years):
         close_batches(self.user, self.units, self.salmon, self.feed, self.today, years)
+
+    def seen(self, unit, day):
+        """What the dialog showed of the bath the saves record (`brought`)."""
+        given = brought()
+        return health_services.handling(
+            [unit], day, 'bath', self.bath, 'sea_lice', given['medicine_source'], given['outside_supplier'], last_day=day,
+            amount=given['amount_value'], amount_unit=given['amount_unit'], prescribed_by=given['prescribed_by'],
+            prescription_ref=given['prescription_ref']).fingerprint
 
     def assertReadsNoMore(self, works):
         """`works`: {name: a callable}. Each is done twice (what is kept from one to the next is there), then its rows are
@@ -345,4 +359,25 @@ class ClosedYearsTests(MixedFarm):
                             legs=[(self.t1, 100)], reason='split',
                             handling_ack=check.assess('transport', self.t4, self.today, self.batch).fingerprint),
             'a feeding': saved(feeding_services.record_feeding, unit=self.t4, day=self.today, feed=self.feed, amount_kg=D(2)),
+            'a harvest': saved(stock_services.record_harvest, **fish, count=10, measured_weight_kg=D(1), facility=make_facility(),
+                               handling_ack=check.assess('harvest', self.t4, self.today, self.batch).fingerprint),
+            'a treatment': saved(health_services.record_treatment, units=[self.t4], method='bath', reason='sea_lice',
+                                 start_date=self.today, end_date=self.today, medicine=self.bath, **brought(),
+                                 handling_ack=self.seen(self.t4, self.today)),
+            'a water sample': saved(water_services.record, point=point_of(self.t4), source='manual', measured_at=timezone.now(),
+                                    values={'temperature_c': D(12)}),
         })
+
+    def test_what_holds_the_fish_there_now(self):
+        """The withdrawals of the units, of a course of today and of the fish harvested, with a course that holds some."""
+        course = health_services.record_treatment(self.root, units=[self.t2], method='bath', reason='sea_lice', start_date=self.day(3),
+                                                  end_date=self.day(3), medicine=self.bath, **brought(),
+                                                  handling_ack=self.seen(self.t2, self.day(3)))
+        course = Treatment.objects.prefetch_related('units').get(pk=course.pk)
+        self.assertReadsNoMore({
+            'the units': lambda: withdrawal.of_units(self.units),
+            'the units, two weeks ago': lambda: withdrawal.of_units(self.units, self.day(15)),
+            'the course': lambda: withdrawal.of_treatments([course]),
+            'the harvests': withdrawal.harvests_inside,
+            'what a guard compares': lambda: withdrawal.snapshot({self.batch.pk}, self.today),
+            'what a write locks': lambda: withdrawal.held_with({self.batch.pk}, self.today)})

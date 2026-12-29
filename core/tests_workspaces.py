@@ -61,7 +61,8 @@ class PanelSwitcherTests(WorkspaceTestCase):
                                                  'Organization chart', 'Shift schedule', 'Team overview', 'Attendance', 'Leave requests', 'Scheduling settings'])
         production = self.page(reverse('farm:system_list'))
         self.assertEqual(production.context['workspace']['key'], 'production')
-        self.assertEqual(self.labels(production), ['Overview', 'Production units', 'Monitoring', 'Water chemistry', 'Storage', 'Tasks',
+        self.assertEqual(self.labels(production), ['Overview', 'Production units', 'Monitoring', 'Water chemistry',
+                                        'Sea chemistry map', 'Storage', 'Tasks',
                                         'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Feed plan',
                                         'Temperature profiles', 'Profile assignments', 'Harvested',
                                         'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',
@@ -125,7 +126,8 @@ class PanelMemoryTests(WorkspaceTestCase):
         self.assertEqual(self.client.session['workspace'], 'production')
         response = self.page(reverse('password_change'))
         self.assertEqual(response.context['workspace']['key'], 'production')
-        self.assertEqual(self.labels(response), ['Overview', 'Production units', 'Monitoring', 'Water chemistry', 'Storage', 'Tasks',
+        self.assertEqual(self.labels(response), ['Overview', 'Production units', 'Monitoring', 'Water chemistry',
+                                        'Sea chemistry map', 'Storage', 'Tasks',
                                         'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Feed plan',
                                         'Temperature profiles', 'Profile assignments', 'Harvested',
                                         'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',

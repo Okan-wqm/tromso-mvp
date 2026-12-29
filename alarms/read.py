@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 
-from core import elapsed
+from core import elapsed, sealing
 
 from .models import (OPEN, RANK, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
                      DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
@@ -288,6 +289,60 @@ def listing(state='open', now=None):
     if state == 'open':
         alarms = alarms.filter(OPEN)
     return alarms.order_by('is_cleared', '-opened_at', '-id')
+
+
+# How far behind the newest alarm the ones counted once for good end: no alarm numbered that long ago is still unwritten.
+SETTLED = 1000
+
+
+class Listed:
+    """The alarms of the page as django.core.paginator asks for them, `listing`'s rows in its order, read so that ten years
+    of them cost what a week does (the list asks for itself every 30 s): the open ones from their own queue, the cleared
+    ones newest first by the index of `opened_at`, and what `listing` adds to a row (its counts, its snooze) for the
+    page's alarms only. Every alarm there is (`state` 'all') is counted once: `counted` says up to which alarm and how
+    many, and the next look counts the ones after it. It is signed with what the person may read (core.sealing.reach_key):
+    a count made for another reach, or typed into the address, is made anew."""
+
+    def __init__(self, state='open', counted='', now=None):
+        self.state, self.counted, self.now = state, counted, now or timezone.now()
+        self.open = list(Alarm.objects.filter(OPEN).order_by('-opened_at', '-id').values_list('pk', flat=True))
+
+    def count(self):
+        if self.state == 'open':
+            return len(self.open)
+        upto, below = self._counted()
+        self.counted = self._signed(upto, below)
+        return below + Alarm.objects.filter(pk__gt=upto).count()
+
+    def _counted(self):
+        numbers = self.counted.split('.')[:2]
+        if len(numbers) == 2 and all(each.isdecimal() for each in numbers) \
+                and constant_time_compare(self.counted, self._signed(*numbers)):
+            return int(numbers[0]), int(numbers[1])
+        newest = Alarm.objects.order_by('-pk').values_list('pk', flat=True).first() or 0
+        upto = max(newest - SETTLED, 0)
+        return upto, Alarm.objects.filter(pk__lte=upto).count()
+
+    @staticmethod
+    def _signed(upto, below):
+        said = f'{upto}.{below}'
+        return f'{said}.{salted_hmac("alarms.read.Listed", f"{said}.{sealing.reach_key()}", algorithm="sha256").hexdigest()[:16]}'
+
+    def __getitem__(self, cut):
+        ids = self.open[cut]
+        missing = cut.stop - cut.start - len(ids)
+        if self.state != 'open' and missing > 0:
+            after = max(cut.start - len(self.open), 0)
+            ids += Alarm.objects.exclude(pk__in=self.open).order_by('-opened_at', '-id').values_list(
+                'pk', flat=True)[after:after + missing]
+        found = {alarm.pk: alarm for alarm in listing('all', self.now).filter(pk__in=ids)}
+        return [found[pk] for pk in ids if pk in found]
+
+
+def open_criticals():
+    """[(id, what it is about)] of the open critical alarms, the newest first, whatever the list on the screen shows: what a
+    screen reader is told of when one is new (templates/alarms/_criticals.html)."""
+    return list(Alarm.objects.filter(OPEN, severity='critical').order_by('-opened_at', '-id').values_list('pk', 'summary'))
 
 
 @dataclass(frozen=True)

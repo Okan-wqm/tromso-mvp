@@ -8,9 +8,12 @@ the pages' floods, the open list and the overview's open alarms read no more of 
 beside the other (core.testing.assert_reads_do_not_grow)."""
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.db import DatabaseError, connection, transaction
 from django.test import TransactionTestCase, override_settings
+from django.urls import reverse
 
+from core.dbgrid import PAGE_SIZE
 from core.testing import assert_reads_do_not_grow, reads
 from sensors.models import AlarmEvent, AlarmRule
 from sensors.tests import make_channel, make_connection, make_device, make_format
@@ -289,6 +292,23 @@ class OpenHistoryTests(OpenWorld, TransactionTestCase):
                            ('the open list', lambda: list(read.listing('open'))),
                            ('the open alarms', read.open_alarms)):
             assert_reads_do_not_grow(self, self.grow, look(what, call), HISTORY_TABLES, what)
+
+    def test_the_list_that_follows_reads_its_own_page_never_the_history(self):
+        """What a page left open asks every 30 s (alarms.views.alarm_list_part), of the open alarms and of every alarm:
+        the rows it shows, by index, and the count its page has made already (read.Listed)."""
+        from .test_followed import address
+        desk = get_user_model().objects.create_superuser('desk', 'desk@example.com', 'x')
+        self.client.force_login(desk)
+        opened = [self.open(f'open{number}').pk for number in range(3)]
+        for state, rows_shown in (('open', 3), ('all', PAGE_SIZE)):
+            def again(state=state, rows_shown=rows_shown):
+                url = address(self.client.get(reverse('alarms:alarm_list'), {'state': state}), 'alarms:alarm_list_part')
+                with transaction.atomic(), reads() as found:
+                    html = self.client.get(url, headers={'X-Poll': '1'}).content.decode()
+                self.assertEqual(html.count('<tr data-key='), rows_shown)
+                self.assertTrue(all(f'<tr data-key="{pk}">' in html for pk in opened))
+                return found
+            assert_reads_do_not_grow(self, self.grow, again, HISTORY_TABLES, f'the list that follows ({state})')
 
 
 @override_settings(ALARM_TRANSPORTS=RECORDING)

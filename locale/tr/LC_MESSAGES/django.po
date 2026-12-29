@@ -15809,6 +15809,13 @@ msgstr "KÜB’den mi veterinerden mi geldiği belirtilmedi: ilacın Arınma sü
 msgid "Not saved"
 msgstr "Kaydedilmedi"
 
+msgid ""
+"Not saved: the library is reading as many PDFs as it reads at once. Wait a minute, then save "
+"again. If the File field is empty, choose the PDF again."
+msgstr ""
+"Kaydedilmedi: kütüphane şu anda bir seferde okuyabildiği kadar PDF okuyor. Bir dakika bekleyin, "
+"sonra yeniden kaydedin. Dosya alanı boşsa PDF'yi yeniden seçin."
+
 msgid "Not sent"
 msgstr "Gönderilmedi"
 

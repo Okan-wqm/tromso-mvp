@@ -12,6 +12,7 @@ from django.utils.formats import date_format
 from core import sealing
 from core.models import AuditLog
 from farm.models import System, Tank
+from farm.stock.dates import site_today
 
 from .. import services
 from ..models import Experiment, ReplicateSystem, ReplicateUnit
@@ -117,6 +118,35 @@ class BookedSystemTests(TestCase):
         response = self.post(self.worker, 'farm:tank_edit', tank.pk, notes='Cleaned')
         self.assertIn(response.status_code, (200, 302))
         self.assertEqual(self.stored(Tank, tank.pk, 'notes', 'system_id'), ('Cleaned', self.sealed_system.pk))
+
+    def test_a_copy_of_a_unit_says_nothing_of_the_experiment(self):
+        """C11: a unit hidden from the person is not there to copy, as one that never was; the copy of a unit left in a system
+        they are not shown leaves the system empty, says so and nothing of why."""
+        outsider = world.person('adds', *world.area_perms(actions=('view', 'add'), exclude_apps=('reports',)))
+        self.leave(self.sealed_tanks[1], last=site_today(self.site) - timedelta(days=1))    # a midnight may have passed
+        hidden, left = self.sealed_tanks[:2]
+        shown = 'XQZ tank XQZ-2 (XQZ-2)'                                           # the name it has on the list, too
+        create, client = reverse('farm:tank_create'), Client()
+        client.force_login(outsider)
+        with translation.override('en'):
+            answers = [client.get(create, {'copy': pk}) for pk in (hidden.pk, 'c0ffee00-0000-4000-8000-000000000000')]
+            self.assertEqual([answer.status_code for answer in answers], [404, 404])
+            self.assertEqual(*(world.page_text(answer).replace(str(hidden.pk), 'ID')
+                               .replace('c0ffee00-0000-4000-8000-000000000000', 'ID') for answer in answers))
+            for look in ('classic', 'next'):
+                self.assertNotIn(f'copy={hidden.pk}', world.page_text(client.get(reverse('farm:tank_list'), {'ui': look})))
+                page = client.get(create, {'copy': left.pk, 'ui': look})
+                form, text = page.context['form'], world.page_text(page)
+                self.assertEqual((form['production_department'].value(), form['system'].value()), (self.hall.pk, None))
+                self.assertIn(f'The system of {shown} is not filled in', text)
+                self.assertNotIn('XQZ', text.replace(shown, ''))
+                self.assertNotIn(HIDDEN, text)
+                self.assertNotIn(str(self.sealed_system.pk), text)
+            # who is in the experiment's team sees the system, and it is filled in for them
+            member = world.person('adds2', *world.area_perms(actions=('view', 'add'), exclude_apps=('reports',)),
+                                  'experiments.oversee_experiment')
+            client.force_login(member)
+            self.assertEqual(client.get(create, {'copy': left.pk}).context['form']['system'].value(), self.sealed_system.pk)
 
     # ---- the booking ends with its last tank -------------------------------------------------------------------------
     def test_the_booking_ends_with_the_last_of_its_tanks(self):

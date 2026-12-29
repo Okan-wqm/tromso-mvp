@@ -4,16 +4,22 @@ clean data and keeps it confidential; the analysis is the experiment owner's, on
 One row per value recorded on a tank of the experiment on its days (each placement, read.cells): the feeding records
 fed to the experiment's fish (read.feed_target), the stock lines (counts and weights: stocked, died, weighed,
 moved), the sea-lice counts and the water measured at the tank's own sampling points or its system's; and a row for a tank
-that left before its last booked day, with the reason typed. Long format, so
+that left before its last booked day, with the reason typed. Beside what was recorded, each tank has two rows `daily` for
+every day that is over (read.daily): `count`, its fish at the end of the day, and `biomass_kg_estimated`, their biomass at
+the weight the pages estimate, never a measured one: the source says the day of the weighing it runs from and what it
+lacks, and the value is empty on a day without an estimate, the source saying why. Long format, so
 every kind of record fits the same columns: date (dd.mm.yyyy), time (HH:MM on the site's clock, or empty), group,
 replicate, tank, record, source (the feed, the operation, the sampling point), variable (the column's code, its unit in
-its name) and value (a dot for decimals, as analysis tools read it). Voided records are not there.
+its name), value (a dot for decimals, as analysis tools read it) and date_iso (the date again, yyyy-mm-dd: last, so a script
+that reads the columns by their place reads what it did). Voided records are not there.
+
+The rows are read and sorted before the first line is sent (an error is an error page, never half a file; the seal's rules
+hold while they are read), and the lines are written as they are sent: two years of 24 tanks are 35,000 daily rows.
 
 Who may download it: whoever reads the experiment's data (its team, a grantee of the data or the results;
 experiments.sealing.parts_of); every download goes to the read log (core.sealing.log_access, EXPORT), the team's too."""
-import csv
-import io
 from datetime import datetime, time
+
 from django.utils import timezone
 
 from core import csvfile, sealing
@@ -29,7 +35,7 @@ from farm.water.parameters import COLUMNS as WATER_COLUMNS
 
 from . import read
 
-HEADER = ('date', 'time', 'group', 'replicate', 'tank', 'record', 'source', 'variable', 'value')
+HEADER = ('date', 'time', 'group', 'replicate', 'tank', 'record', 'source', 'variable', 'value', 'date_iso')
 STOCK_VALUES = ('count_delta', 'avg_weight_g', 'measured_weight_kg', 'sample_count', 'sample_weight_kg')
 LICE_VALUES = ('fish_counted', 'adult_females', 'mobile', 'attached')
 
@@ -44,6 +50,22 @@ def _clock(value):
 
 def _number(value):
     return '' if value is None else format(value, 'f') if not isinstance(value, int) else str(value)
+
+
+def _estimate(tank_day):
+    """The source of a day's estimated biomass, in the file's English: what it runs from and what it lacks."""
+    if not tank_day.fish:
+        return 'no fish'
+    if tank_day.measured_on is None:
+        return 'no estimate: never weighed'
+    blind, outside = ('' if not count else f'{count} feeding day{"s"[:count != 1]} {what}' for count, what in (
+        (tank_day.blind_days, 'without an expected FCR'), (tank_day.outside_days, 'outside the feeding table')))
+    if tank_day.biomass_kg is None and not blind:
+        return 'no estimate: cleaner fish beside other fish are not modelled'
+    weighed = f'the weight of {tank_day.measured_on:%Y-%m-%d}'
+    if tank_day.biomass_kg is None:
+        return f'no estimate: {blind} since {weighed}'
+    return '; '.join(filter(None, [f'estimated from {weighed}', blind and f'incomplete: {blind}', outside]))
 
 
 def rows(experiment):
@@ -76,6 +98,11 @@ def rows(experiment):
         for cell in places(row.unit_id, row.date):
             add(cell, row.date, _clock(row.time), 'feeding', row.feed.code or row.feed.name,
                 [('amount_kg', row.amount_kg), ('meals', row.meals)])
+    for tank_day in read.daily(experiment):
+        cell, kilos = tank_day.cell, tank_day.biomass_kg
+        add(cell, tank_day.day, '', 'daily', '', [('count', tank_day.fish)])
+        found.append((tank_day.day, '', cell.group.name, f'R{cell.replicate.number}', cell.unit.code, 'daily',
+                      _estimate(tank_day), 'biomass_kg_estimated', '' if kilos is None else _number(round(kilos, 3))))
     for line in stock_read.lines_of(units, first, last):
         for cell in places(line.unit_id, line.operation.date):
             add(cell, line.operation.date, '', 'stock', f'{line.operation.kind} {line.kind} {line.batch.code}',
@@ -100,18 +127,15 @@ def rows(experiment):
                 add(cell, day, _clock(moment), 'water', sample.point.name,
                     [(code, getattr(sample, code)) for code in WATER_COLUMNS])
     found.sort(key=lambda row: (row[0], row[1], row[4], row[5], row[6], row[7]))
-    return [(_day(row[0]), *row[1:]) for row in found]
+    return [(_day(row[0]), *row[1:], row[0].isoformat()) for row in found]
 
 
-def csv_text(experiment):
-    """The CSV, with its header, as text (UTF-8 with a byte-order mark, so a spreadsheet reads its letters right), a name that
-    starts as a formula marked (core.csvfile.guarded)."""
-    out = io.StringIO()
-    out.write('﻿')
-    writer = csv.writer(out, lineterminator='\n')
-    writer.writerow(HEADER)
-    writer.writerows([csvfile.guarded(cell) for cell in row] for row in rows(experiment))
-    return out.getvalue()
+def lines(experiment):
+    """The CSV's lines, with its header (UTF-8 with a byte-order mark, so a spreadsheet reads its letters right), a name that
+    starts as a formula marked (core.csvfile.guarded). Every row is read by the time this returns; the text of a line is
+    made when it is sent."""
+    found = rows(experiment)
+    return csvfile.csv_lines(([csvfile.guarded(cell) for cell in row] for row in (HEADER, *found)), end='\n')
 
 
 def filename(experiment, now=None):

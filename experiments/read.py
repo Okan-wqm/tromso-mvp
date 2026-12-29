@@ -13,6 +13,7 @@ farm/feeding/read.py) over the days a placement gives, never copied, and the que
   biomass now, survival over the days and the feed conversion over the days: every figure through the farm's own reads,
   bounded by the placement's days, with no "since stocking" figure beside them;
 - `data(experiment)`: per tank its days and the feeding records of them, for the Data tab;
+- `daily(experiment)`: per tank and day the fish and their estimated biomass, for the raw data;
 - `chips(units, user)`: the placement registry's provider (farm/placements.py): each unit's experiment, group and replicate
   on its site's today, for those who may read experiments;
 - `withdrawal_sign(experiment)`: what its team is told of the withdrawal sign at the site, which nobody else is told of;
@@ -505,6 +506,52 @@ def _diet_protocols(experiment):
     rows = (GroupLevel.objects.filter(experiment=experiment, factor__kind=FactorKind.DIET, level__protocol__isnull=False)
             .select_related('level__protocol'))
     return {row.group_id: row.level.protocol for row in rows}
+
+
+@dataclass(frozen=True)
+class TankDay:
+    """A tank of the experiment at the end of a day of its placement: its fish of the experiment's species, and their biomass
+    at the weight the pages estimate (farm.feeding.read.project: the weight last measured, `measured_on`, and what the feed
+    since then grew). `blind_days`: the feeding days since then that gave no growth to read, for want of an expected FCR
+    (the estimate is incomplete); `outside_days`: those fed outside the feeding table; `biomass_kg` None: no estimate, the
+    feed since the weighing grew nothing anyone can say (`blind_days`), or they are cleaner fish beside other fish, which
+    are not modelled."""
+    cell: Cell
+    day: date
+    fish: int
+    biomass_kg: Decimal = None
+    measured_on: date = None
+    blind_days: int = 0
+    outside_days: int = 0
+
+
+def daily(experiment, today=None):
+    """[TankDay] of an experiment: every tank on every day of its placements that is over, in the order of its design; none
+    for a draft (nothing has begun). One walk of the feeding for all of them: the estimate of a day is the one the unit's
+    drawer and the meal board show on it, never a second calculation."""
+    if experiment.status == Status.DRAFT:
+        return []
+    yesterday = (today or experiments_sealing.today(experiment.site)) - ONE_DAY
+    asked = [(cell, day) for cell in cells(experiment) for day in _days(cell.first, _until(cell, yesterday))]
+    if not asked:
+        return []
+    found = feeding_read.project(sorted({cell.unit.pk for cell, _day in asked}),
+                                 [(cell.unit.pk, day) for cell, day in asked]).days
+    held = {share.batch_id for unit_day in found.values() for share in unit_day.shares}
+    mine = set(Batch.all_objects.filter(pk__in=held, species=experiment.species_id).values_list('pk', flat=True))
+    return [_tank_day(cell, day, found.get((cell.unit.pk, day)), mine) for cell, day in asked]
+
+
+def _tank_day(cell, day, unit_day, mine):
+    shares = [share for share in unit_day.shares if share.batch_id in mine] if unit_day is not None else []
+    if not shares:
+        return TankDay(cell, day, 0, Decimal(0))
+    grown = all(share.measured_on is not None and not share.end.cleaner_fish and (share.fed_since_kg or not share.blind_days)
+                for share in shares)
+    return TankDay(cell, day, sum(share.fish for share in shares),
+                   sum((share.biomass_kg for share in shares), Decimal(0)) if grown else None,
+                   min((share.measured_on for share in shares if share.measured_on), default=None),
+                   max(share.blind_days for share in shares), max(share.outside_days for share in shares))
 
 
 def withdrawal_sign(experiment):

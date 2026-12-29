@@ -5801,10 +5801,15 @@ of its days for them, and the page does not yet mark that estimate incomplete.
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
 feeding fed to its fish, stock lines, sea-lice counts and the water of the tanks' own sampling points and their systems',
-one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out,
+one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value, and the date again as
+yyyy-mm-dd, `date_iso`, last so a script that reads by place reads what it did), voided records out,
 and a row (`left`, `reason`) on the last day of a tank that left before its last booked day, with the reason typed when it
 was released or replaced or the experiment ended; the Data and Places tabs say it under the tank's last day
-(`experiments/rawdata.py`). Every download is in the read log, the team's too; anyone else who may open the experiment
+(`experiments/rawdata.py`). For every day that is over each tank has two rows `daily` (`experiments.read.daily`): `count`, its
+fish at the end of the day, and `biomass_kg_estimated`, their biomass at the weight the unit's drawer estimates
+(`farm.feeding.read.project`, one walk for the whole file): the source names the weighing it runs from and what it lacks
+("incomplete: 3 feeding days without an expected FCR"), and where nothing can be estimated the value is empty and the source
+says why. Every download is in the read log, the team's too; anyone else who may open the experiment
 is refused, and the refusal is logged.
 
 A booking held by an experiment the person may not read is said with its days only ("booked by another experiment

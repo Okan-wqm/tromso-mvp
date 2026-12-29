@@ -13,7 +13,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, Validatio
 from django.db import transaction
 from django.db.models import BooleanField, ExpressionWrapper, OuterRef, Q
 from django.db.models.functions import Now
-from django.http import HttpResponse
+from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils import formats, timezone
@@ -975,10 +975,10 @@ class ExperimentRawDataView(ResourceView):
             core_sealing.log_access(AccessEvent.Kind.DENIED, self.resource.entity_type(), experiment.pk, part='data',
                                     route=request.path)
             raise PermissionDenied
-        text = rawdata.csv_text(experiment)
+        lines = rawdata.lines(experiment)
         core_sealing.log_access(AccessEvent.Kind.EXPORT, self.resource.entity_type(), experiment.pk, part='data',
                                 route=request.path)
-        response = HttpResponse(text, content_type='text/csv; charset=utf-8')
+        response = StreamingHttpResponse(lines, content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="{rawdata.filename(experiment)}"'
         return response
 

@@ -88,9 +88,9 @@ class ReleaseTests(AmendTestCase):
                 with self.subTest(look=look, route=route):
                     page = self.client.get(reverse(f'experiments:{route}', args=[self.trial.pk]), {**tab, 'ui': look})
                     self.assertContains(page, said, 1)                                     # the others stay, and say nothing
-        file = self.client.get(reverse('experiments:experiment_raw_data', args=[self.trial.pk])).content.decode('utf-8-sig')
+        file = self.client.get(reverse('experiments:experiment_raw_data', args=[self.trial.pk])).getvalue().decode('utf-8-sig')
         self.assertEqual([line for line in file.splitlines() if ',left,' in line],
-                         [f"{self.day(1):%d.%m.%Y},,Control,R2,T-02,left,,reason,'=The pump failed"])
+                         [f"{self.day(1):%d.%m.%Y},,Control,R2,T-02,left,,reason,'=The pump failed,{self.day(1)}"])
 
     def test_the_figures_of_what_the_tank_gave_stay_bounded_by_its_last_day(self):
         stock_services.record_weighing(self.user, unit=self.tanks[1], batch=self.batches[1], day=self.day(1),

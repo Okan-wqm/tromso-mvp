@@ -5,8 +5,10 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import connection
+from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.formats import date_format
 
 from farm.feeding import read as feeding_read, services as feeding_services
@@ -295,6 +297,22 @@ class ReadPageTests(RanTrialCase):
             self.assertIn(text, html)
         self.assertContains(page, 'title="Not weighed since the fish came in."')
         self.assertNotContains(page, 'To fix before it can start')
+
+    def test_the_team_of_a_running_experiment_reads_that_its_approval_ends_too_early(self):
+        def said(client, text):
+            return [text in client.get(f'{self.url}?ui={look}').content.decode() for look in ('classic', 'next')]
+        other, reader = Client(), person('reader', 'view_experiment')
+        other.force_login(reader)                                       # reads its results, and is not in its team
+        Experiment.objects.filter(pk=self.trial.pk).update(audience='sealed')
+        services.share(self.user, self.trial, reader, ['results'], timezone.now() + timedelta(days=30), 'Analysis')
+        yesterday, before_last = self.day(1), self.end - timedelta(days=1)
+        for until, text in ((yesterday, f'The approval FOTS 1 ended on {yesterday:%d.%m.%Y}.'),
+                            (before_last, f'The approval FOTS 1 ends on {before_last:%d.%m.%Y}, before the last day')):
+            Experiment.objects.filter(pk=self.trial.pk).update(approval_valid_until=until)
+            self.assertEqual((said(self.client, text), said(other, text)), ([True, True], [False, False]))
+        self.assertEqual(said(other, 'Biomass gain'), [True, True])                                # they do read the Overview
+        Experiment.objects.filter(pk=self.trial.pk).update(approval_valid_until=self.end)
+        self.assertEqual(said(self.client, 'FOTS 1'), [False, False])
 
     def test_a_draft_shows_what_is_wrong_before_its_rows(self):
         draft = self.experiment('Draft')

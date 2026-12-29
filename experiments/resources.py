@@ -280,6 +280,10 @@ class ExperimentResource(Resource):
                 extras['findings'] = design_module.assess(experiment)
             elif experiment.status != Status.DRAFT:
                 extras['deviations'] = read.deviations(experiment, today)
+            if experiment.status == Status.RUNNING and extras['in_team']:
+                # a missing approval was answered at the start; one that ends while the fish are in the experiment is news
+                extras['approval'] = [found for found in design_module.approval(experiment)
+                                      if found.code != design_module.NO_APPROVAL]
         elif tab == 'looked':
             extras['looked'] = AccessEvent.objects.filter(entity_type=cls.entity_type(),
                                                           entity_id=str(experiment.pk))[:200]

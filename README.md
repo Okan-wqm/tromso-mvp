@@ -5390,7 +5390,9 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   the farm's 31 days; no group; a group without a replicate or without a level of some factor; two groups with the same
   levels; a diet protocol that is not active or is of another species), warnings are acknowledged at Start (one group;
   fewer than two replicates in a group; no control; unequal replicates; a protocol not yet assigned, so its table can change
-  until Start; feeding tables that differ in more than the feed). It is derived on read: nothing about it is stored. `CHECKS`
+  until Start; feeding tables that differ in more than the feed; **the approval** (the Approval tab) missing, ended, ending before the
+  experiment's last day or without a last day, `design.approval`: never an error, since not every experiment needs one, and the team
+  of a running experiment, of an open one everyone, reads on its Overview when the approval it has ends too early). It is derived on read: nothing about it is stored. `CHECKS`
   is a list other areas append to, so a permit can block Start without this module knowing it. The warnings carry a
   fingerprint, as the handling check's, so a start whose warnings changed meanwhile is asked again.
 - **The Places tab** (`ExperimentPlacesView`, `<id>/places/`; `services.save_places` and `randomise`) gives the replicates their

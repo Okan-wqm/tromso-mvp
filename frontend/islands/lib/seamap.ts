@@ -24,7 +24,7 @@ export interface Layers { layers: LayerRow[]; colours: string[]; down: number }
 export interface WaterRow {
   key: string; name: string; unit: string; kind: string; kindText: string; value: number | null; text: string;
   reason?: string; failed?: boolean; dayText?: string; older?: boolean; forecast?: boolean; depth?: string; source?: string;
-  grid?: string; where?: string; link?: string;
+  grid?: string; where?: string; instead?: string; link?: string;
 }
 export interface DaysOf { days: string[]; values: (number | null)[]; failed: number; empty: number; reason: string; of: WaterRow | null }
 

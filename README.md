@@ -5580,7 +5580,9 @@ only while today is inside one of its cells, so a booking for next month hides n
 system that is booked from today on only once the booking is over, and "today" is the experiment's site's day at the
 statement's moment (`system_booked_from_today`, experiments 0010; it was the database's UTC date, which held a system
 past an Oslo site's midnight and let tanks go on a site west of UTC on the booking's own last day: REVIEW-1 T1-1, held
-by a test on Kiritimati and Pago Pago, whose day differs from UTC's at every hour). The rule is applied in one
+by a test on Kiritimati and Pago Pago, whose day differs from UTC's at every hour; the form asks the same day,
+`experiments.read.system_booked_until`, and `test_booked_system.BookingGuardTests` holds the two together on both sides of
+a site's midnight). The rule is applied in one
 place: every manager of a sealed model narrows its rows for the person looking, with what they are granted read inside
 the same SQL statement (no query of its own). Every model that reaches a unit, a system or another sealed record
 declares its seal in its app's `sealing.py` (`declare_all`); a new one that does not fails the system check (`core.E101`,

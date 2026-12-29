@@ -777,7 +777,7 @@ class TemperatureProfileTests(PlanTestCase):
         self.assertEqual((round(line.ration_kg, 6), line.end.temperature_said),
                          (D('3.420668'), 'at 10.8 °C, temperature profile Hall A'))
         # a profile's ration says the profile wherever the ration is shown, without the stand-in's warning
-        self.assertEqual((line.end.profile_said, line.end.stand_in_note), ('at 10.8 °C, temperature profile Hall A', ''))
+        self.assertEqual((line.end.source_note, line.end.stand_in_note), ('at 10.8 °C, temperature profile Hall A', ''))
         drawer = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
         self.assertContains(drawer, 'at 10.8 °C, temperature profile Hall A')
         self.assertNotContains(drawer, 'no temperature measured')

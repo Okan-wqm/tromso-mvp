@@ -71,7 +71,7 @@ class WordsTests(SimpleTestCase):
         # the owner, 2026-12-01: capped where the temperature is measured or a profile's, not at a stand-in
         caps = [basis(temperature).caps_growth for temperature in (
             Measured(), ration.PlannedTemperature(Decimal(10), Named()),
-            ration.SeaTemperature(Decimal(10), date(2026, 12, 28), Decimal(5)), ration.StandIn(Decimal(10), ration.SPECIES_OPTIMUM),
+            ration.SeaTemperature(Decimal(10), date(2026, 12, 28), Decimal(5), Decimal(2)), ration.StandIn(Decimal(10), ration.SPECIES_OPTIMUM),
             ration.StandIn(Decimal(10), ration.DEFAULT_SETTING))]
         self.assertEqual(caps, [True, True, True, False, False])
         said = str(words.THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES)
@@ -91,7 +91,7 @@ class WordsTests(SimpleTestCase):
 
     def test_a_stand_in_says_itself_as_a_warning_and_a_profile_without_points_is_named(self):
         stand_in = basis(ration.StandIn(Decimal(10), ration.DEFAULT_SETTING))
-        self.assertEqual((stand_in.temperature_said, stand_in.stand_in_note, stand_in.profile_said),
+        self.assertEqual((stand_in.temperature_said, stand_in.stand_in_note, stand_in.source_note),
                          ('at 10.0 °C, default setting',
                           'no temperature measured: ration at 10.0 °C, the default setting — record a temperature', ''))
         optimum = basis(ration.StandIn(Decimal(12), ration.SPECIES_OPTIMUM))
@@ -102,5 +102,5 @@ class WordsTests(SimpleTestCase):
         self.assertEqual(gap.stand_in_note, 'no temperature measured: ration at 10.0 °C, the default setting — record a '
                                             'temperature; the temperature profile Hall B has no points')
         profile = basis(ration.PlannedTemperature(Decimal('10.8'), Named()))
-        self.assertEqual((profile.profile_said, profile.stand_in_note), ('at 10.8 °C, temperature profile Hall B', ''))
-        self.assertEqual((basis(Measured()).temperature_said, basis(Measured()).profile_said), ('at 10.0 °C, measured', ''))
+        self.assertEqual((profile.source_note, profile.stand_in_note), ('at 10.8 °C, temperature profile Hall B', ''))
+        self.assertEqual((basis(Measured()).temperature_said, basis(Measured()).source_note), ('at 10.0 °C, measured', ''))

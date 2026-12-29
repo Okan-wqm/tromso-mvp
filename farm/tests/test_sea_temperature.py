@@ -26,21 +26,24 @@ class SeaTemperatureTests(ProfileCase):
         self.site = self.t1.production_department.site
         self.asked = []
         self.days = {}
+        self.unread = False
 
-        def reader(sites, since):
+        def reader(sites, since, today):
             self.asked.append([site.pk for site in sites])
-            return {site.pk: {self.today + timedelta(days=ahead): (D(value), self.today - timedelta(days=read), D(5))
-                              for ahead, (value, read) in self.days.items()} for site in sites}
+            return {site.pk: sea.SeaWater({self.today + timedelta(days=ahead): (D(value), self.today - timedelta(days=read))
+                                           for ahead, (value, read) in self.days.items()}, D(5), D('2.4'), self.unread)
+                    for site in sites}
         patch = mock.patch.object(sea, '_reader', reader)
         patch.start()
         self.addCleanup(patch.stop)
 
     def choose(self, **days):
-        """The site is fed by the sea; `days`: d0, d1, … (today, tomorrow, …) -> °C, or (°C, days since it was read)."""
+        """The site is fed by the sea; `days`: d0, d1, … (today, tomorrow, …; b1, b2, … the days before) -> °C, or (°C, days
+        since it was read)."""
         Site.objects.filter(pk=self.site.pk).update(type=Site.Type.SEA_CAGE, latitude=D('69.9'), longitude=D('16.6'),
                                                     temperature_source=Site.TemperatureSource.COPERNICUS)
         self.t1 = type(self.t1).objects.get(pk=self.t1.pk)
-        self.days = {int(name[1:]): value if isinstance(value, tuple) else (value, 0) for name, value in days.items()}
+        self.days = {int(name[1:]) * (-1 if name[0] == 'b' else 1): value if isinstance(value, tuple) else (value, 0) for name, value in days.items()}
 
     def board(self):
         found = feeding_read.project([self.t1.pk], [(self.t1.pk, self.today)]).days[(self.t1.pk, self.today)]
@@ -69,16 +72,40 @@ class RationTests(SeaTemperatureTests):
         self.choose(d0='11')
         share = self.board()
         self.assertEqual(round(share.ration_kg, 6), D('3.6'))
-        self.assertEqual(str(share.end.temperature_said), 'at 11.0 °C, Copernicus Marine’s model at 5 m')
+        self.assertEqual(str(share.end.temperature_said), 'at 11.0 °C, Copernicus Marine’s model at 5 m, 2.4 km from the site')
         self.assertEqual(share.end.measured_temperature.value_c, D('10'))
         self.assertTrue(share.end.caps_growth)
         self.assertEqual(share.end.stand_in_note, '')
         page = self.client.get(reverse('farm:meal_board'), {'ui': 'classic'}).content.decode()
-        self.assertIn('at 11.0 °C, Copernicus Marine’s model at 5 m', page)
+        self.assertIn('at 11.0 °C, Copernicus Marine’s model at 5 m, 2.4 km from the site', page)
 
     def test_a_figure_read_some_days_ago_says_when(self):
         self.choose(d0=('11', 4))
         self.assertIn(f'read on {self.today - timedelta(days=4):%d.%m.%Y}', self.board().end.temperature_said)
+
+    def test_a_past_days_figure_read_before_the_day_was_a_forecast_and_says_so(self):
+        self.choose(b1=('11', 8), b2=('11', 2), b3=('11', 1), d0='11')
+        policy = feeding_read.policy({self.t1.pk: self.t1}, [], self.today - timedelta(days=5), feeding_read.timezone.now())
+        read = [policy.sea_temperature(self.t1.pk, self.today - timedelta(days=back)).read_on for back in (1, 2, 3)]
+        self.assertEqual(read, [self.today - timedelta(days=8), None, None])
+
+    def test_days_still_to_be_read_are_said_as_that_not_as_none(self):
+        ProtocolTestCase.water(self, '10')
+        self.unread = True
+        self.choose()
+        self.assertEqual(str(self.board().end.temperature_said),
+                         'at 10.0 °C, measured; Copernicus Marine’s days are still being read')
+        self.choose(d0='11')
+        self.assertIn('the days before are still being read', str(self.board().end.temperature_said))
+
+    def test_a_past_days_feed_is_credited_at_the_seas_figure_of_that_day(self):
+        """The estimate reads the sea of each past day too: 10 °C in the pen (1 %), 12 °C in the sea (2 %)."""
+        ProtocolTestCase.water(self, '10')
+        self.choose(b1='12', d0='12')
+        policy = feeding_read.policy({self.t1.pk: self.t1}, [self.batch.pk], self.today - timedelta(days=3),
+                                     feeding_read.timezone.now())
+        found = policy.basis(self.t1.pk, self.batch.pk, self.today - timedelta(days=1), D(40))
+        self.assertEqual((found.temperature.value_c, found.credit_sfr_pct), (D('12'), D('2')))
 
     def test_a_day_without_a_figure_is_fed_by_the_measured_temperature_and_says_so(self):
         ProtocolTestCase.water(self, '10')
@@ -96,7 +123,29 @@ class RationTests(SeaTemperatureTests):
         self.choose(d0='4')
         share = self.board()
         self.assertEqual(share.end.missing, ration.OUTSIDE_TABLE)
-        self.assertEqual(str(share.end.why()), '4.0 °C, Copernicus Marine’s model at 5 m, is outside this table (10.0–12.0 °C).')
+        self.assertEqual(str(share.end.why()), '4.0 °C, Copernicus Marine’s model at 5 m, 2.4 km from the site, is outside this table (10.0–12.0 °C).')
+
+
+    def test_an_old_figure_of_the_sea_is_marked_on_the_board(self):
+        self.choose(d0=('11', 4))
+        for look in ('classic', 'next'):
+            self.assertIn('old sea temperature', self.client.get(reverse('farm:meal_board'), {'ui': look}).content.decode(), look)
+        self.choose(d0=('11', 1))
+        self.assertNotIn('old sea temperature', self.client.get(reverse('farm:meal_board'), {'ui': 'classic'}).content.decode())
+
+    def test_every_page_that_shows_a_ration_names_the_sea(self):
+        # the rendered guard of the other sources (TemperatureProfileTests), for a site fed by the sea; the pen's own 10 °C
+        # stands beside the ration on the monitoring card
+        ProtocolTestCase.water(self, '10')
+        self.set_target('41.5')
+        self.record(kilos='0.5', days_ago=0, unit=self.t1)
+        self.choose(b1='11', d0='11', d1='12')
+        pages = self.ration_pages(self.t1)
+        self.assert_says(pages, {name: 'Copernicus Marine’s model at 5 m, 2.4 km from the site' for name, _look in pages})
+        self.choose(d1='12')                            # and today without a figure: why the pen's own is read
+        rations = {key: html for key, html in self.ration_pages(self.t1).items()
+                   if key[0] in ('meal board', 'drawer', 'feeding days', 'record meal', 'monitor card')}
+        self.assert_says(rations, {name: 'Copernicus Marine has no temperature for this day' for name, _look in rations})
 
 
 class PlanTests(SeaTemperatureTests):
@@ -119,10 +168,53 @@ class PlanTests(SeaTemperatureTests):
         page = self.client.get(self.growth_url(self.t1))
         last = self.today + timedelta(days=2)
         said = [str(line) for line in page.context['props']['lines']]
-        self.assertIn(f'The temperature of the open sea at the site: Copernicus Marine’s model at 5 m, '
-                      f'{self.today:%d.%m.%Y}–{last:%d.%m.%Y}; 11.5 °C, Copernicus Marine’s model at 5 m, the figure of '
+        self.assertIn(f'The temperature of the open sea at the site: Copernicus Marine’s model at 5 m, 2.4 km from the '
+                      f'site, {self.today:%d.%m.%Y}–{last:%d.%m.%Y}; 11.5 °C, Copernicus Marine’s model at 5 m, 2.4 km from the site, the figure of '
                       f'{last:%d.%m.%Y}, held.', said)
         self.assertFalse([line for line in said if 'measured temperature' in line], said)
+
+    def said(self, **query):
+        page = self.client.get(self.growth_url(self.t1), query)
+        return [str(line) for line in page.context['props']['lines']]
+
+    def listed(self, target='41.5'):
+        self.set_target(target)
+        return self.client.get(reverse('farm:productionplan_list'), {'ui': 'classic'}).context['objects'][0]['forecast_said']['lines']
+
+    def test_a_plan_whose_source_has_nothing_says_so_everywhere(self):
+        ProtocolTestCase.water(self, '10')
+        self.choose()
+        self.assertIn('The temperature of the open sea at the site: Copernicus Marine has no temperature for these days.', self.said())
+        self.assertIn('Copernicus Marine has no temperature for these days', self.listed())
+        self.unread = True
+        self.assertIn('The temperature of the open sea at the site: Copernicus Marine’s days are still being read.', self.said())
+
+    def test_a_hole_before_the_last_day_is_named(self):
+        ProtocolTestCase.water(self, '10')
+        self.choose(d0='11', d1='11', d3='11')
+        hole = self.today + timedelta(days=2)
+        gap = f'Copernicus Marine has no temperature on {hole:%d.%m.%Y}, read at 10.0 °C, measured'
+        self.assertTrue([line for line in self.said() if gap in line], self.said())
+        self.assertFalse([line for line in self.said() if 'Every day without' in line], self.said())
+        lines = self.listed('42.5')                       # one day of the plan at 10 °C is no plan at 10 °C
+        self.assertNotIn('held', lines[0])
+        self.assertIn(gap, ' '.join(lines))
+
+    def test_a_list_names_the_profile_that_follows_the_forecast(self):
+        self.profiles()
+        self.choose(d0='11', d1='12')
+        lines = self.listed()
+        self.assertIn('Hall A', lines[0])
+        self.assertIn('Copernicus Marine’s model', ' '.join(lines))
+
+    def test_a_plan_from_a_past_start_reads_that_days_sea_and_does_not_call_it_measured(self):
+        ProtocolTestCase.water(self, '10')
+        self.recorded_back(16)
+        self.choose(b5='12')
+        found = self.said(**{'from': self.day(5).isoformat()})
+        self.assertTrue([line for line in found if '12.0 °C, Copernicus Marine’s model' in line], found)
+        self.assertFalse([line for line in found if 'measured by then' in line], found)
+        self.assertTrue([line for line in found if 'Copernicus Marine’s figure of that day as it is today' in line], found)
 
     def test_the_kilos_follow_the_forecast(self):
         # today 11 °C, 1.5 %: 3.6 kg → 40.6 g; tomorrow 12 °C, 2 %: 40.6 × 0.02 × 6,000 = 4.872 kg

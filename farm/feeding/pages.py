@@ -58,7 +58,8 @@ def _next_meal(line):
         if line['feed_until']:            # the first day of a fast that starts inside it (the owner, 2026-12-06)
             sub = [*sub, str(line['feed_until'])]
         # a meal read at a stand-in temperature: a short warning beside its figure, seen on a phone too (REVIEW-5 P5-4)
-        alert = L.chip('warning', _('stand-in temperature')) if basis.stand_in_note else None
+        alert = (L.chip('warning', _('stand-in temperature')) if basis.stand_in_note else
+                 L.chip('stale', _('old sea temperature')) if basis.sea_is_old else None)
         return L.cell(feed_kg(share.next_meal_kg), figure=True, sub=sub, alert=alert)
     if share.ration_kg is not None:            # nothing left of the day's ration (ShareDay.left_kg, 8-G4)
         return L.cell(str(words.RATION_GIVEN))

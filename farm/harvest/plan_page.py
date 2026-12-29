@@ -114,13 +114,13 @@ def lines(unit, batch, target_g, found):
         for profile in forecast.profiles:  # each read on some day ahead
             said.append(_('The temperature of a day is the temperature profile %(profile)s at the fish’s weight that '
                           'day.') % {'profile': profile.name})
-        if forecast.sea:
+        if forecast.sea_said:
             said.append(_('The temperature of the open sea at the site: %(said)s.') % {'said': forecast.sea_said})
-        if forecast.held is not None:
+        if forecast.held_throughout is not None:
             said.append(_('Every day without a temperature profile at %(temperature)s, the unit’s latest measured '
                           'temperature at the start, held.') % {'temperature': celsius(forecast.temperature_c)})
-            said.append(forecast.stale)             # "Based on the temperature from … (N days old)", or nothing
-        stand_in = forecast.stand_in
+        said.append(forecast.stale)                 # "Based on the temperature from … (N days old)", or nothing
+        stand_in = forecast.stand_in if not forecast.sea else None          # beside the sea's days `sea_said` says it
         if stand_in is not None and stand_in.kind == SPECIES_OPTIMUM:
             said.append(_('Every day without a temperature profile or a measured temperature at %(temperature)s, the '
                           'species’ optimum temperature.') % {'temperature': celsius(stand_in.value_c)})
@@ -130,8 +130,11 @@ def lines(unit, batch, target_g, found):
                 'temperature': celsius(stand_in.value_c)})
     said += [ProfileGap(profile).why() for profile in forecast.gaps]     # a profile in force without points, read past
     if forecast.as_recorded:
-        said.append(_('The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s) and the '
-                      'temperature measured by then; nothing assigned or measured since counts in it.') % {
+        said.append((_('The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s); nothing assigned '
+                       'since counts in it. The open sea’s temperature is Copernicus Marine’s figure of that day as it is '
+                       'today.') if forecast.sea else
+                     _('The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s) and the '
+                       'temperature measured by then; nothing assigned or measured since counts in it.')) % {
             'date': _day(forecast.start),
             'tables': ', '.join(each.name for each in (*forecast.protocols, *forecast.profiles)) or '—'})
         stand_in = forecast.stand_in                    # REVIEW-4 P4-3: the stand-in is today's, not as it stood

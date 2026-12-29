@@ -246,12 +246,15 @@ class StandIn:
 
 @dataclass(frozen=True)
 class SeaTemperature:
-    """The open sea's temperature a ration reads where its site is fed by it (sea.py): the figure of `day`, held over the
-    days after it when `held`. `measured`: the unit's own Temperature that day, still the Water column's."""
+    """The open sea's temperature a ration reads where its site is fed by it (sea.py): the figure of `day` of the model's
+    cell `km` from the site, held over the days after it when `held`. `measured`: the unit's own Temperature that day,
+    still the Water column's."""
     value_c: Decimal
     day: date
     depth_m: Decimal
-    read_on: date = None            # given when it was read longer ago than READ_LATELY
+    km: Decimal
+    read_on: date = None            # given when it is not a late reading of the day (sea.SeaBook.at)
+    unread: bool = False            # days before it are still to be read: the estimate read something else for them
     held: bool = False
     measured: object = None
     warning = ''
@@ -264,19 +267,29 @@ class SeaTemperature:
     @property
     def label(self):
         """Its source in the page's words."""
-        said = [_('Copernicus Marine’s model at %(depth)s m') % {'depth': number(self.depth_m, 0)}]
+        said = [_('Copernicus Marine’s model at %(depth)s m, %(km)s km from the site') % {
+            'depth': number(self.depth_m, 0), 'km': number(self.km, 0 if self.km >= 10 else 1)}]
         if self.held:
             said.append(_('the figure of %(day)s, held') % {'day': f'{self.day:%d.%m.%Y}'})
         if self.read_on is not None:
             said.append(_('read on %(day)s') % {'day': f'{self.read_on:%d.%m.%Y}'})
+        if self.unread:
+            said.append(_('the days before are still being read'))
         return ', '.join(said)
 
 
+@dataclass(frozen=True)
 class NoSeaDay:
-    """A site fed by the sea has no figure for the day."""
+    """A site fed by the sea has no figure for the day: Copernicus has none, or (`unread`) it is still to be read."""
+    unread: bool = False
+
+    @property
+    def said(self):
+        return (_('Copernicus Marine’s days are still being read') if self.unread else
+                _('Copernicus Marine has no temperature for this day'))
 
 
-NO_SEA_DAY = NoSeaDay()
+NO_SEA_DAY, SEA_UNREAD = NoSeaDay(), NoSeaDay(unread=True)
 
 
 @dataclass(frozen=True)
@@ -296,7 +309,7 @@ class Basis:
     until: object = None          # the moment feeding stops on the day, when that fast starts inside it
     share: Decimal = None         # ... and the share of the day before it (Fast.fed_share); None: the whole day
     nearest: Sfr = None           # a temperature outside the table (OUTSIDE_TABLE): the SFR at its nearest column (8-G1)
-    sea_gap: bool = False         # the site is fed by the sea's temperature, which has no figure for the day (sea.py)
+    sea_gap: object = None        # NoSeaDay: the site is fed by the sea's temperature, which has no figure for the day (sea.py)
 
     @property
     def protocol(self):
@@ -409,7 +422,7 @@ class Basis:
 
     def _gap_said(self):
         gap = getattr(self.temperature, 'gap', None)
-        said = [_('Copernicus Marine has no temperature for this day')] if self.sea_gap else []
+        said = [self.sea_gap.said] if self.sea_gap is not None else []
         if gap is not None:
             said.append(_('the temperature profile %(profile)s has no points') % {'profile': gap.name})
         return '; '.join(said)
@@ -427,9 +440,19 @@ class Basis:
         return f'{note}; {self._gap_said()}' if self._gap_said() else note
 
     @property
-    def profile_said(self):
-        """A ration read at a temperature profile's temperature, in words ('' otherwise): what a card says under it."""
-        return self.temperature_said if isinstance(self.temperature, PlannedTemperature) else ''
+    def source_note(self):
+        """What a card says under a ration whose temperature is not simply the unit's measured one, which stands beside it
+        there ('' otherwise): a temperature profile's, the open sea's, or the measured one where the site is fed by the sea
+        and the sea has no figure (a stand-in has its own warning, `stand_in_note`)."""
+        found = self.temperature
+        if found is None or isinstance(found, StandIn):
+            return ''
+        return self.temperature_said if isinstance(found, (PlannedTemperature, SeaTemperature)) or self.sea_gap is not None else ''
+
+    @property
+    def sea_is_old(self):
+        """Whether the ration reads a figure of the sea that Copernicus was asked for some days ago: shown, and marked."""
+        return isinstance(self.temperature, SeaTemperature) and self.temperature.read_on is not None
 
     @property
     def cleaner_fish(self):
@@ -613,15 +636,16 @@ class Policy:
         return PlannedTemperature(value, found.profile)
 
     def sea_temperature(self, unit_id, day):
-        """The SeaTemperature a unit's ration of `day` reads, NO_SEA_DAY where its site is fed by the sea and has no figure
+        """The SeaTemperature a unit's ration of `day` reads, a NoSeaDay where its site is fed by the sea and has no figure
         for the day, None where the site reads its own measurements."""
         return self.sea.at(unit_id, day) if self.sea is not None else None
 
     def basis(self, unit_id, batch_id, day, weight_g, beside=False, temperature=READ, fasts=True):
         """The Basis of the ration (`_basis`), with the day's gap in the sea's temperature where it was to be read."""
         found = self._basis(unit_id, batch_id, day, weight_g, beside, temperature, fasts)
-        if temperature is READ and self.sea_temperature(unit_id, day) is NO_SEA_DAY:
-            return replace(found, sea_gap=not isinstance(found.temperature, SeaTemperature))
+        if temperature is READ and not isinstance(found.temperature, SeaTemperature):
+            sea = self.sea_temperature(unit_id, day)
+            return replace(found, sea_gap=sea) if isinstance(sea, NoSeaDay) else found
         return found
 
     def _basis(self, unit_id, batch_id, day, weight_g, beside, temperature, fasts):
@@ -651,7 +675,7 @@ class Policy:
             return Basis(weight_g, table, assignment, missing=OUTSIDE_BANDS, **fasted)
         if temperature is READ:
             temperature, sea = self.temperature(unit_id, day), self.sea_temperature(unit_id, day)
-            if sea is NO_SEA_DAY:
+            if isinstance(sea, NoSeaDay):
                 sea = self.sea.held(unit_id, day)
             if sea is not None:
                 temperature = replace(sea, measured=temperature)

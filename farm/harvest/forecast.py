@@ -79,18 +79,37 @@ class Forecast:
     outside_feedings: frozenset = frozenset()
     # the sea's temperatures its days read (ration.SeaTemperature), a day each and the one held, in their order
     sea: tuple = ()
+    # the days that were to read it and found none ((day, ration.NoSeaDay)): all of them with no figure from the start on,
+    # else the holes before the last one (past it the profile or the figure held is the rule, not a gap)
+    sea_gaps: tuple = ()
 
     @property
     def sea_said(self):
-        """What the days read of the open sea's temperature, in words ('' when none did): the source with the days that had
-        a figure of their own, and the one held after them."""
+        """What the days read of the open sea's temperature where the site is fed by it, in words ('' where it is not): the
+        source with the days that had a figure of their own, the one held after them, and the days without one."""
         own, held = [each for each in self.sea if not each.held], [each for each in self.sea if each.held]
         said = []
         if own:
             said.append(_('%(source)s, %(first)s–%(last)s') % {
                 'source': own[0].label, 'first': f'{own[0].day:%d.%m.%Y}', 'last': f'{own[-1].day:%d.%m.%Y}'})
         said += [f'{number(each.value_c, 1)} °C, {each.label}' for each in held]
+        if self.sea_gaps and not said:
+            unread = next((gap for _day, gap in self.sea_gaps if gap.unread), None)
+            said.append(unread.said if unread is not None else _('Copernicus Marine has no temperature for these days'))
+        elif self.sea_gaps:
+            days = {'days': ', '.join(f'{day:%d.%m.%Y}' for day, _gap in self.sea_gaps)}
+            other = self.held or self.stand_in              # what those days read instead (else a profile, named by itself)
+            said.append(_('Copernicus Marine has no temperature on %(days)s') % days if other is None else
+                        _('Copernicus Marine has no temperature on %(days)s, read at %(temperature)s °C, %(source)s') % {
+                            **days, 'temperature': number(other.value_c, 1),
+                            'source': _('measured') if other is self.held else other.label})
         return '; '.join(said)
+
+    @property
+    def held_throughout(self):
+        """The one measured temperature its days without a profile read, held; None also where the site's days read the open
+        sea: it then stands only for the days the sea has no figure for (`sea_said`)."""
+        return self.held if not self.sea else None
 
     @property
     def outside_said(self):
@@ -191,16 +210,17 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
     then = policy.temperature(unit.pk, start) if past else None
     if past:
         by_sea = policy.sea_temperature(unit.pk, start)
-        if by_sea is not None and by_sea is not ration.NO_SEA_DAY:
+        if isinstance(by_sea, ration.SeaTemperature):
             then = replace(by_sea, held=True, measured=then)
     held, profiles, protocols, stand_ins, gaps, sea = [], [], [], [], [], []
+    sea_gaps = {start: by_sea} if past and isinstance(by_sea, ration.NoSeaDay) else {}
     boards_today = start == today and estimate.calculated_kg is not None
 
     def terms_of(day, weight):
         board = boards_today and day == today
         # a day the sea has a figure of its own for reads it, before a profile (where the site is fed by the sea)
         by_sea = None if past else policy.sea_temperature(unit.pk, day)
-        own = board or (by_sea is not None and by_sea is not ration.NO_SEA_DAY)
+        own = board or isinstance(by_sea, ration.SeaTemperature)
         planned = None if own else policy.planned_temperature(unit.pk, batch.pk, day, weight)
         if isinstance(planned, ration.ProfileGap):
             # no profile (REVIEW-4 P4-6): the measured temperature, else the stand-in, as the board reads it; named
@@ -214,6 +234,8 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
             basis = policy.basis(unit.pk, batch.pk, day, weight, temperature=then)
         else:
             basis = policy.basis(unit.pk, batch.pk, day, weight)
+        if isinstance(by_sea, ration.NoSeaDay) and not isinstance(basis.temperature, ration.SeaTemperature):
+            sea_gaps[day] = by_sea
         if basis.protocol is not None and basis.protocol not in protocols:
             protocols.append(basis.protocol)
         if basis.missing == ration.FASTING:
@@ -247,8 +269,10 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
                                         estimate.left_kg, beyond_days)
     else:
         curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days)
+    last = max((each.day for each in sea), default=None)
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
-                    tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps), sea=tuple(sea))
+                    tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps), sea=tuple(sea),
+                    sea_gaps=tuple((day, sea_gaps[day]) for day in sorted(sea_gaps) if last is None or day < last))
 
 
 def outside_words(user, forecasts):

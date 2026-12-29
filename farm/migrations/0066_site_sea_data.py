@@ -1,6 +1,6 @@
 """Where a site's rations read the water temperature (Site.temperature_source: its own measurements, as every site did, or
-the open sea's as Copernicus Marine's models have it; a sea cage site only) and the depth its sea history is kept at (5 m to
-begin with). Schema only: two columns with constant defaults, in the database too, and their checks, which every row meets.
+the open sea's as Copernicus Marine's models have it; a sea cage site only), the depth its sea history is kept at (5 m to begin
+with) and how far from the site its sea may be read (30 km to begin with). Schema only: three columns with constant defaults, in the database too, and their checks, which every row meets.
 Back, the columns go and every site reads its own measurements."""
 import django.core.validators
 from django.db import migrations, models
@@ -22,6 +22,14 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name='site',
+            name='sea_reach_km',
+            field=models.PositiveSmallIntegerField(db_default=30, default=30,
+                                                   validators=[django.core.validators.MinValueValidator(1),
+                                                               django.core.validators.MaxValueValidator(100)],
+                                                   verbose_name='Farthest sea to read (km)'),
+        ),
+        migrations.AddField(
+            model_name='site',
             name='temperature_source',
             field=models.CharField(choices=[('measured', 'Own sensors and water samples'),
                                             ('copernicus', 'Copernicus Marine (sea model)')],
@@ -40,5 +48,10 @@ class Migration(migrations.Migration):
             model_name='site',
             constraint=models.CheckConstraint(condition=models.Q(('sea_depth_m__lte', 200)),
                                               name='chk_sites_sea_depth'),
+        ),
+        migrations.AddConstraint(
+            model_name='site',
+            constraint=models.CheckConstraint(condition=models.Q(('sea_reach_km__gte', 1), ('sea_reach_km__lte', 100)),
+                                              name='chk_sites_sea_reach'),
         ),
     ]

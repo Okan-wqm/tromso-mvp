@@ -23,6 +23,7 @@ from .contact import ONE_PRIMARY, Contact
 ALTITUDE_LOW, ALTITUDE_HIGH = 0, 5000
 ALTITUDE_MESSAGE = _('Between 0 and 5000 m: sea level to the highest farms.')
 SEA_DEPTH_MOST = 200            # metres: below any net pen
+SEA_REACH_MOST = 100            # km: farther water says nothing of a site
 
 
 def company_zone():
@@ -137,6 +138,9 @@ class Site(CodedMixin, AuditedModel):
         default=TemperatureSource.MEASURED, db_default=TemperatureSource.MEASURED)
     sea_depth_m = models.PositiveSmallIntegerField(
         _('Depth of the sea data (m)'), default=5, db_default=5, validators=[MaxValueValidator(SEA_DEPTH_MOST)])
+    sea_reach_km = models.PositiveSmallIntegerField(
+        _('Farthest sea to read (km)'), default=30, db_default=30,
+        validators=[MinValueValidator(1), MaxValueValidator(SEA_REACH_MOST)])
     # Every site has its zone, stored and shown (an empty one ran on the company's zone unseen, UTC on a server set so);
     # a site made without one is given the company's (settings.COMPANY_TIME_ZONE), the database refuses an empty one.
     timezone = models.CharField(_('Timezone'), max_length=50, choices=TIMEZONES, default=company_zone)
@@ -253,6 +257,7 @@ class Site(CodedMixin, AuditedModel):
                 violation_error_message=_('Only a sea cage site can be fed by the open sea’s temperature.'),
             ),
             models.CheckConstraint(condition=Q(sea_depth_m__lte=SEA_DEPTH_MOST), name='chk_sites_sea_depth'),
+            models.CheckConstraint(condition=Q(sea_reach_km__gte=1, sea_reach_km__lte=SEA_REACH_MOST), name='chk_sites_sea_reach'),
             models.CheckConstraint(condition=~Q(timezone=''), name='chk_sites_timezone_given'),
             models.CheckConstraint(condition=Q(lice_area='') | Q(lice_area__in=lice.AREAS),
                                    name='chk_sites_lice_area'),

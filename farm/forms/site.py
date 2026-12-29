@@ -20,7 +20,7 @@ SITE_FORM_TABS = [
         'altitude',
     ]),
     # What the feeding reads at sea (Operations › Sea chemistry map).
-    ('sea', _('Sea data'), ['temperature_source', 'sea_depth_m']),
+    ('sea', _('Sea data'), ['temperature_source', 'sea_depth_m', 'sea_reach_km']),
     ('contact', _('Contact'), ['site_manager', 'contact_email', 'contact_phone']),
     # What the regulatory reports need of the site (Production › Reports).
     ('reports', _('Reports'), ['organisation_number', 'production_form', 'reports_from']),
@@ -66,7 +66,11 @@ class SiteForm(CodedFormMixin, TabbedForm):
                                     'ahead, not a measurement in the pens. A change works the estimate since the last '
                                     'weighing out again. Medicine withdrawals never read it.'),
             'sea_depth_m': _('The temperature and the oxygen of the sea are kept at this depth, two years back: the '
-                             'depth the fish stand at. Copernicus’ nearest level is taken.'),
+                             'depth the fish stand at. Copernicus’ nearest level is taken. They are read by '
+                             'themselves once the site is saved; Operations › Sea chemistry map shows them.'),
+            'sea_reach_km': _('Where the model has no sea at the site itself (a fjord, a narrow sound), the nearest sea it has '
+                              'is read, up to this far; farther than this, the site has none. Each figure says its '
+                              'distance.'),
             'lice_area': _('For a sea site with salmonids: the lower sea-lice limit of spring runs in weeks 16–21 '
                            'from Nord-Trøndelag southwards and in weeks 21–26 in Nordland, Troms and Finnmark '
                            '(lakselusforskriften § 8).'),

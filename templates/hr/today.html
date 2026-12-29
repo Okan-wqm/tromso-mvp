@@ -17,6 +17,7 @@
   {% if open_punch %}<span class="muted">{% blocktrans trimmed with since=open_punch.clock_in|on_clock:open_zone|date:"TIME_FORMAT" %}Clocked in since {{ since }}.{% endblocktrans %}</span>{% endif %}
   {% endif %}
   {% if can_enter %}<a class="button button-inline" href="{% url 'hr:attendancerecord_create'|mounted:request %}" data-modal>{% include "icons/_icon.html" with name="plus" %}{% trans "Mark present" %}</a>{% endif %}
+  <a class="ui-btn" href="{% url 'hr:on_site'|mounted:request %}">{% include "icons/_icon.html" with name="users" %}{% trans "People on site" %}</a>
 </div>
 <div data-poll="{% url 'hr:today_board'|mounted:request %}" data-poll-every="30">{% include "hr/_board.html" %}</div>
 {% endblock %}

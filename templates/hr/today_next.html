@@ -17,6 +17,7 @@
   {% if open_punch %}<span class="ui-cell-sub">{% blocktrans trimmed with since=open_punch.clock_in|on_clock:open_zone|date:"TIME_FORMAT" %}Clocked in since {{ since }}.{% endblocktrans %}</span>{% endif %}
   {% endif %}
   {% if can_enter %}<a class="ui-btn" data-variant="primary" href="{% url 'hr:attendancerecord_create'|mounted:request %}">{% include "icons/_icon.html" with name="plus" %}{% trans "Mark present" %}</a>{% endif %}
+  <a class="ui-btn" href="{% url 'hr:on_site'|mounted:request %}">{% include "icons/_icon.html" with name="users" %}{% trans "People on site" %}</a>
 </div>
 <div data-poll="{% url 'hr:today_board'|mounted:request %}" data-poll-every="30">{% include "hr/_board_next.html" %}</div>
 {% endblock %}

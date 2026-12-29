@@ -14,16 +14,17 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
-from core import csvfile, dialogs, navigation, query, stack
+from core import audit, csvfile, dialogs, navigation, query, sealing, stack
 from core.crud import DRAFT, done, mount_of, mounted_name
 from core.dates import read_day
+from core.models import AccessEvent
 from core.ui import is_next
 from core.widgets import NONE
 from farm.stock.dates import site_today
 
 from . import leave, read, rules, scope, services, units
 from .forms.roster import CopyWeekForm, week_said
-from .models import Employee, Shift
+from .models import AttendanceRecord, Employee, Shift
 
 OFF, CLEAR = 'off', 'clear'
 
@@ -330,6 +331,24 @@ def today_board(request):
     if is_next(request):
         return render(request, 'hr/_board_next.html', _today_next(request, _today_context(request)))
     return render(request, 'hr/_board.html', _today_context(request))
+
+
+def on_site(request):
+    """People on site: who is clocked in, site by site, to be read out or printed for an evacuation (hr.read.on_site). It is
+    the state of the moment it was asked for, and says so: it is not polled, so no name changes under a finger and every
+    opening is one row of the read log."""
+    if not any(request.user.has_perm(permission) for permission in read.READS_PEOPLE):
+        raise PermissionDenied
+    found = read.on_site(request.user)
+    sealing.log_access(AccessEvent.Kind.VIEW, audit.entity_type_of(AttendanceRecord),
+                       'people on site, every name' if found.every_name else 'people on site, own people',
+                       route=request.resolver_match.view_name)
+    place = navigation.page(mounted_name('hr:today', mount_of(request)))
+    response = render(request, 'hr/on_site.html', {
+        'title': _('People on site'), 'eyebrow': f'{place.heading} · {place.entry.label}', 'base_template': 'app_base.html',
+        'found': found, 'today_url': _here(request, 'hr:today') if request.user.has_perm(place.entry.perm) else ''})
+    response['Cache-Control'] = 'no-store'          # the browser's Back must not bring an old list as if it were read now
+    return response
 
 
 @require_POST

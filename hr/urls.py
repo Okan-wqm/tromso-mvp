@@ -20,6 +20,7 @@ def pages(root, mount=None):
     return [
         route('', views.today, 'today'),
         route('today/board/', views.today_board, 'today_board'),
+        route('today/on-site/', views.on_site, 'on_site'),
         route('organization/', views.organisation_chart, 'orgchart'),
         route('overview/', views.team_overview, 'overview'),
         route('hours/', views.hours_worked, 'hours'),

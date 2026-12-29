@@ -35,7 +35,7 @@ SCREENS = {
     ),
     'AttendanceRecord': Screen(
         restore=RESTORE,
-        create=(views.punch,), edit=(views.punch,), read=(views.today,),
+        create=(views.punch,), edit=(views.punch,), read=(views.today, views.on_site),
         columns={'via': system('self for a person\'s own clock-in and out, entered for a lead\'s form and for a stretch '
                                'whose time a lead\'s correction changed (a forgotten clock-out closed by hand)')},
         note="A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open "

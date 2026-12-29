@@ -51,6 +51,9 @@ class AttendanceRecord(AuditedModel):
         ordering = ['-clock_in']
         verbose_name = _('attendance record')
         verbose_name_plural = _('attendance records')
+        # Names on site: every name on the list for an evacuation (hr.read.on_site), whoever the viewer's people are. The
+        # matrix offers it as a column; no role is given it.
+        permissions = [('on_site_attendancerecord', 'Can read the name of everyone on site')]
         constraints = [
             models.CheckConstraint(condition=Q(clock_out__isnull=True) | Q(clock_out__gt=F('clock_in')),
                                    name='chk_attendance_records_order', violation_error_message=ORDER_MESSAGE),

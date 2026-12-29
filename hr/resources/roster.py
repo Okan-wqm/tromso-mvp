@@ -72,7 +72,9 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
             row.may_change = cls.allowed(request, row, 'change')      # nobody plans their own days (allowed)
         return week.rows, {'week': week, 'departments': units.choices(kinds=[scope.realm_for(request)], every=True),
                            'chosen_department': request.GET.get('department', ''),
-                           'shifts': cls.shifts(), 'crew': cls.crew(request, week)}
+                           'shifts': cls.shifts(), 'crew': cls.crew(request, week),
+                           # the way to People on site for who reads the schedule and has no Today to find it on
+                           'to_on_site': not request.user.has_perm('hr.view_attendancerecord')}
 
     CREW = 'hr.crew_shiftassignment'
 

@@ -1,0 +1,78 @@
+{% extends base_template %}
+{% load i18n hr %}
+{% comment %} People on site (hr.views.on_site, hr.read.on_site): the list for an evacuation, in both looks: when it was read, what it
+   cannot know, and site by site who is clocked in and who is planned now and is not. On paper a box to tick before each name. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block head_actions %}<div class="ui-head-actions ui-screen-only">
+  {% if today_url %}<a class="ui-btn" href="{{ today_url }}">{% trans "Back to Today" %}</a>{% endif %}
+  <a class="ui-btn" href="{{ request.path }}">{% include "icons/_icon.html" with name="repeat" %}{% trans "Read it again" %}</a>
+  <button type="button" class="ui-btn" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
+</div>{% endblock %}
+{% block content %}
+<div class="ui-plates">
+<section class="ui-plate" data-span="12" aria-labelledby="on-site-when">
+  <div class="ui-plate-head"><h2 id="on-site-when">{% blocktrans trimmed with moment=found.moment|on_clock:found.zone|date:"DATETIME_FORMAT" zone=found.zone.key %}As it was at {{ moment }} ({{ zone }}){% endblocktrans %}</h2></div>
+  <div class="ui-plate-body">
+    <p><strong>{% blocktrans trimmed count total=found.count %}{{ total }} person clocked in{% plural %}{{ total }} people clocked in{% endblocktrans %}</strong>{% for site in found.sites %} · {{ site.name }} {{ site.count }}{% endfor %}</p>
+    <p class="ui-screen-only">{% trans "The list does not change by itself. Read it again for the people here now." %}</p>
+    <div class="ui-notice" data-tone="warning">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% trans "Someone who is here and did not clock in is not counted, nor are visitors and drivers." %}</div></div>
+    {% if found.unnamed %}<p>{% trans "You see the names of the people whose attendance or shifts you may read. The others are counted, without a name." %}</p>{% endif %}
+  </div>
+</section>
+{% for site in found.sites %}
+<section class="ui-plate" data-span="12" aria-labelledby="on-site-{{ forloop.counter }}">
+  <div class="ui-plate-head"><h2 id="on-site-{{ forloop.counter }}">{{ site.name }}</h2><span class="ui-plate-meta">{% blocktrans trimmed count total=site.count %}{{ total }} person clocked in{% plural %}{{ total }} people clocked in{% endblocktrans %} · {{ found.moment|on_clock:site.zone|date:"DATETIME_FORMAT" }}</span></div>
+  {% if site.here %}
+  <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="on-site-{{ forloop.counter }}">
+    <table class="ui-table">
+      <thead><tr><th scope="col" class="ui-paper-only">{% trans "Accounted for" %}</th><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "Clocked in since" %}</th></tr></thead>
+      <tbody>
+        {% for row in site.here %}
+        <tr{% if row.presence == "forgotten" %} data-status="warning"{% endif %}>
+          <td class="ui-paper-only"><span class="ui-paper-box"></span></td>
+          <th scope="row"><span class="ui-cell-strong">{{ row.employee.full_name }}</span><span class="ui-cell-sub">{% if row.department %}{{ row.department.name }}{% else %}{% trans "Not placed" %}{% endif %}</span></th>
+          <td>{{ row.since|on_clock:site.zone|date:"DATETIME_FORMAT" }}{% if row.presence == "forgotten" %}<span class="ui-cell-sub">{% trans "Clock-out forgotten" as said %}{% include "ui/_chip.html" with kind="warning" text=said %}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if site.here_unnamed or not site.count %}<div class="ui-plate-body"><p>{% if site.count %}{% blocktrans trimmed count total=site.here_unnamed %}{{ total }} person clocked in without a name for you{% plural %}{{ total }} people clocked in without a name for you{% endblocktrans %}{% else %}{% trans "Nobody is clocked in here." %}{% endif %}</p></div>{% endif %}
+  {% if site.not_in_count %}
+  <div class="ui-plate-head"><h3 class="ui-plate-sub" id="not-in-{{ forloop.counter }}">{% trans "Planned now, not clocked in" %}</h3><span class="ui-plate-meta">{% blocktrans trimmed count total=site.not_in_count %}{{ total }} person: not known whether they are here{% plural %}{{ total }} people: not known whether they are here{% endblocktrans %}</span></div>
+  {% if site.not_in %}
+  <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="not-in-{{ forloop.counter }}">
+    <table class="ui-table">
+      <thead><tr><th scope="col" class="ui-paper-only">{% trans "Accounted for" %}</th><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "Shift" %}</th></tr></thead>
+      <tbody>
+        {% for row in site.not_in %}
+        <tr>
+          <td class="ui-paper-only"><span class="ui-paper-box"></span></td>
+          <th scope="row"><span class="ui-cell-strong">{{ row.employee.full_name }}</span><span class="ui-cell-sub">{% if row.department %}{{ row.department.name }}{% else %}{% trans "Not placed" %}{% endif %}</span></th>
+          <td>{{ row.shift.name }}<span class="ui-cell-sub">{{ row.shift.starts_at|time:"TIME_FORMAT" }}–{{ row.shift.ends_at|time:"TIME_FORMAT" }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if site.not_in_unnamed %}<div class="ui-plate-body"><p>{% blocktrans trimmed count total=site.not_in_unnamed %}{{ total }} person planned now without a name for you{% plural %}{{ total }} people planned now without a name for you{% endblocktrans %}</p></div>{% endif %}
+  {% endif %}
+</section>
+{% empty %}
+<section class="ui-plate" data-span="12"><div class="ui-empty"><p class="ui-empty-title">{% trans "Nobody is clocked in" %}</p><p class="ui-empty-text">{% trans "Nobody is planned now either. That does not mean that nobody is here." %}</p></div></section>
+{% endfor %}
+<section class="ui-plate" data-span="12" aria-labelledby="on-site-unknown">
+  <div class="ui-plate-head"><h2 id="on-site-unknown">{% trans "What this list cannot know" %}</h2></div>
+  <div class="ui-plate-body"><ul>
+    <li>{% trans "Who is here without a clock-in. Who is planned now and not clocked in is named under each site: nobody knows whether they are here." %}</li>
+    <li>{% trans "Who is at another site today: each person stands under the site they are placed at, and who is placed at no site under Not placed." %}</li>
+    <li>{% trans "Whether a person who forgot to clock out has gone home: they stay on the list." %}</li>
+    <li>{% trans "Visitors, drivers and others who do not clock in." %}</li>
+  </ul></div>
+</section>
+</div>
+{% endblock %}

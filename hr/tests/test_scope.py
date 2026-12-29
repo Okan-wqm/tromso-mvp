@@ -229,6 +229,14 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                                              'planner': (planner, 200)}.items():
                 self.assertEqual(self.status(actor, 'get', name), expected, (name, label))
 
+    def test_the_routes_of_the_people_on_site(self):
+        stranger, attendance, plans = (user('sitestranger'), user('siteattendance', 'view_attendancerecord'),
+                                       user('siteplans', 'view_shiftassignment'))
+        for name in ('hr:on_site', 'hr:production_on_site'):
+            for label, (actor, expected) in {'anonymous': (None, 302), 'stranger': (stranger, 403),
+                                             'reads attendance': (attendance, 200), 'reads the schedule': (plans, 200)}.items():
+                self.assertEqual(self.status(actor, 'get', name), expected, (name, label))
+
     def test_every_route_of_the_hr_resources_has_an_expectation(self):
         from django.urls import get_resolver
         names = sorted(name for name in get_resolver().namespace_dict['hr'][1].reverse_dict if isinstance(name, str))
@@ -240,7 +248,7 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                  'shiftassignment_delete', 'roster_plan', 'roster_copy', 'leaverequest_list', 'leaverequest_create', 'leaverequest_edit',
                  'leaverequest_detail', 'leaverequest_approve', 'leaverequest_reject', 'leaverequest_cancel', 'leaverequest_shorten',
                  'leavetype_list', 'leavetype_create', 'leavetype_edit', 'leavetype_delete', 'attendancerecord_list',
-                 'attendancerecord_create', 'attendancerecord_edit', 'attendancerecord_delete', 'today', 'today_board', 'punch', 'orgchart', 'overview', 'hours',
+                 'attendancerecord_create', 'attendancerecord_edit', 'attendancerecord_delete', 'today', 'today_board', 'on_site', 'punch', 'orgchart', 'overview', 'hours',
                  'workingtimegroup_list', 'workingtimegroup_create', 'workingtimegroup_edit', 'workingtimegroup_delete',
                  'leaveallowance_list', 'leaveallowance_create', 'leaveallowance_edit', 'leaveallowance_delete',
                  # the read pages (test_the_read_pages_show_nobody_outside_the_readers_people; the company's own lists have no
@@ -254,7 +262,7 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                    'leaverequest_create', 'leaverequest_edit', 'leaverequest_detail', 'leaverequest_approve',
                    'leaverequest_reject', 'leaverequest_cancel', 'leaverequest_shorten', 'attendancerecord_list', 'attendancerecord_create',
                    'attendancerecord_edit', 'attendancerecord_delete', 'attendancerecord_detail', 'shiftassignment_detail',
-                   'today', 'today_board', 'punch', 'orgchart', 'overview', 'hours'}
+                   'today', 'today_board', 'on_site', 'punch', 'orgchart', 'overview', 'hours'}
         known |= {f'production_{name}' for name in mounted}
         self.assertEqual(set(names) - known, set(), 'give every new HR route a row in the URL matrix')
 

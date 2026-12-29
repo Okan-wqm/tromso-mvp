@@ -1,12 +1,14 @@
 """The ready roles (core/roles.py, config/roles.py): a proposal the platform admin chooses from, changes and saves as any role.
 Every right is one the matrix offers, every area is decided about, nobody is given one, and a role that has the name is
-never written over; each is what its words say on the side of less. And the printed list of what a role opens."""
+never written over; each is what its words say on the side of less, and what one of them types wrong another can take back.
+And the printed list of what a role opens."""
 from io import StringIO
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import CommandError, call_command
-from django.test import SimpleTestCase, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -16,10 +18,18 @@ from django.utils.timezone import localtime
 from . import access, navigation, roles
 from .dates import company_zone
 from .models import AuditLog
+from .test_world import MOMENT, health_ops_world, world
+from .testing import FrozenClock
 
 # What a ready role never gives, whatever is added to one: the keys of everything else, and what silences or steers it.
 NEVER = {'core.view_auditlog', 'core.change_platformsettings', 'sensors.view_credential', 'alarms.add_alarmshelve',
          'reports.view_report'}
+# Who may take a record back, and which: a void with its reason, logged. Nothing else is deleted by a ready role.
+TAKES_BACK = {
+    'site-manager': {'farm.delete_stockoperation', 'farm.delete_feedingrecord', 'farm.delete_watermeasurement',
+                     'farm.delete_licecount', 'farm.delete_healthevent', 'inventory.delete_inventoryoperation'},
+    'fish-health': {'farm.delete_treatment', 'farm.delete_healthevent', 'farm.delete_licecount'},
+}
 
 
 def new_ones():
@@ -49,16 +59,35 @@ class ReadyRoleDataTests(SimpleTestCase):
         self.assertEqual(sorted(LEFT_OUT), sorted(left))         # each names an area there is, once
 
     def test_each_errs_on_the_side_of_less(self):
-        """The rule config/roles.py states: nothing is deleted or voided, no setup is changed but HR's own, one role reads people."""
+        """The rule config/roles.py states: nothing is deleted, only voided and by two roles, no setup is changed but HR's
+        own, one role reads people."""
         self.assertGreaterEqual(len(new_ones()), 6)
         for preset in new_ones():
             with self.subTest(role=preset.name):
                 rights = set(preset.permissions)
-                self.assertEqual({right for right in rights if '.delete_' in right}, set())
+                gone = {right for right in rights if '.delete_' in right}
+                self.assertEqual(gone, TAKES_BACK.get(preset.key, set()))
+                self.assertEqual({right for right in gone if not voided(right)}, set())
                 self.assertEqual(rights & NEVER, set())
                 self.assertEqual(any(right.startswith('hr.') for right in rights), preset.key == 'hr')
         visitor = roles.ready_role('visitor-read-only')
         self.assertEqual({right.split('.')[1].split('_')[0] for right in visitor.permissions}, {'view'})
+
+    def test_what_a_ready_role_types_wrong_another_takes_back_and_its_words_say_who(self):
+        """A farm built from the ready roles alone can correct every record they make: "100 dead" typed for 10 never waits
+        for the platform admin. Who may record and not void is told, in words, who voids."""
+        back = {right for preset in roles.ready() for right in preset.permissions if '.delete_' in right}
+        recorded = 0
+        for preset in new_ones():
+            for right in preset.permissions:
+                void = right.replace('.add_', '.delete_')
+                if '.add_' in right and voided(void):
+                    recorded += 1
+                    self.assertIn(void, back, preset.name)
+                    if void not in preset.permissions:
+                        self.assertIn('the site manager does', str(preset.cannot), preset.name)
+                        self.assertIn(void, roles.ready_role('site-manager').permissions, preset.name)
+        self.assertGreater(recorded, 10)
 
     def test_who_records_on_the_fish_sees_every_fish(self):
         """The owner's decision C2.3 (experiments 0005): a role that cares for the fish oversees the tanks of confidential
@@ -76,13 +105,101 @@ class ReadyRoleDataTests(SimpleTestCase):
             self.assertTrue(str(preset.can).endswith('.') and str(preset.cannot).startswith('Cannot '), preset.name)
 
 
+def field(page, name):
+    return page.context['form'][name].value()
+
+
+def voided(right):
+    """Whether a delete right takes a record back as a void: with its reason, the record kept, never edited."""
+    app, codename = right.split('.')
+    return any(field.name == 'void_reason' for field in apps.get_model(app, codename.split('_')[1])._meta.get_fields())
+
+
+class ReadyRoleVoidTests(FrozenClock, TestCase):
+    """What the words promise is done through the pages: on THE test world, by a person who has the ready role alone."""
+    NOW = MOMENT
+
+    @classmethod
+    def setUpTestData(cls):
+        admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
+        world(admin, Client())
+        health_ops_world(admin)
+        roles.create(new_ones())
+        cls.people = {}
+        for preset in new_ones():
+            cls.people[preset.key] = get_user_model().objects.create_user(preset.key, f'{preset.key}@example.com', 'x')
+            cls.people[preset.key].groups.add(Group.objects.get(name=preset.name))
+
+    def as_role(self, key):
+        self.client.force_login(self.people[key])
+        return self.client
+
+    def taken_back(self, record, key, reason):
+        """The record is kept, voided by the person with the reason, and the activity log says so."""
+        now = type(record).all_objects.get(pk=record.pk)
+        self.assertEqual((now.is_deleted, now.deleted_by, now.void_reason), (True, self.people[key], reason))
+        entry = AuditLog.objects.get(action=AuditLog.Action.VOID, entity_id=record.pk)
+        self.assertEqual((entry.user, entry.changes['Reason for voiding']), (self.people[key], [None, reason]))
+
+    def test_the_keeper_types_a_hundred_dead_for_ten_and_the_site_manager_takes_it_back(self):
+        from farm.models import StockOperation, Tank
+        from farm.stock import read
+        from farm.tests.helpers import figures_right
+        unit = Tank.objects.get(code='TT-01')
+        count = read.stock_of([unit])[unit.pk].count
+        batch, = read.stock_of([unit])[unit.pk].batches
+        keeper = self.as_role('fish-keeper')
+        dead = reverse('farm:stock_mortality', args=[unit.pk])
+        token = field(keeper.get(dead), 'token')
+        data = {'token': token, 'date': localtime(timezone=company_zone()).date().isoformat(), 'batch': batch.pk,
+                'count': '100', 'cause': 'unknown'}
+        self.assertEqual(list(keeper.post(dead, data).context['form'].errors), ['unusual_ack'])     # asked, then ticked in haste
+        answer = figures_right(keeper, dead, data)
+        self.assertRedirects(answer, f'{reverse("farm:production_units")}?unit={unit.pk}')
+        wrong = StockOperation.objects.get(kind='mortality', created_by=self.people['fish-keeper'])
+        self.assertEqual(read.stock_of([unit])[unit.pk].count, count - 100)
+        void, records = reverse('farm:stock_void', args=[wrong.pk]), reverse('farm:stock_records')
+        self.assertNotContains(keeper.get(records), void)
+        self.assertEqual(keeper.post(void, {'reason': 'Typed 100 for 10'}).status_code, 403)
+        self.assertEqual(read.stock_of([unit])[unit.pk].count, count - 100)
+        manager = self.as_role('site-manager')
+        self.assertContains(manager.get(records), void)
+        self.assertIn('reason', manager.post(void, {'reason': ''}).context['form'].errors)
+        self.assertEqual(manager.post(void, {'reason': 'Typed 100 for 10'}).status_code, 302)
+        self.taken_back(wrong, 'site-manager', 'Typed 100 for 10')
+        self.assertEqual(read.stock_of([unit])[unit.pk].count, count)
+
+    def test_each_record_is_taken_back_by_the_roles_that_say_so_and_refused_to_the_others(self):
+        from farm.models import FeedingRecord, HealthEvent, LiceCount, Treatment, WaterMeasurement
+        from inventory.models import InventoryOperation
+        records = {
+            'farm:feeding_void': FeedingRecord.objects.order_by('-date'),
+            'farm:water_void': WaterMeasurement.objects.order_by('-measured_at'),
+            'farm:lice_void': LiceCount.objects.all(),
+            'farm:healthevent_void': HealthEvent.objects.filter(kind='observation'),
+            'inventory:void': InventoryOperation.objects.order_by('-date', '-created_at'),
+            'farm:treatment_void': Treatment.objects.filter(medicine=None),
+        }
+        for name, rows in records.items():
+            record = rows.first()
+            right = f'{record._meta.app_label}.delete_{record._meta.model_name}'
+            address = reverse(name, args=[record.pk])
+            may = [key for key, rights in TAKES_BACK.items() if right in rights]
+            self.assertTrue(may, right)
+            for key in self.people:
+                with self.subTest(record=right, role=key):
+                    self.assertEqual(self.as_role(key).get(address).status_code, 200 if key in may else 403)
+                    if key not in may:
+                        self.assertEqual(self.client.post(address, {'reason': 'Typed twice'}).status_code, 403)
+            with self.subTest(record=right, voids=may[-1]):
+                self.assertEqual(self.as_role(may[-1]).post(address, {'reason': 'Typed twice'}).status_code, 302)
+                self.taken_back(record, may[-1], 'Typed twice')
+
+
 class ReadyRolePageTests(TestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
         self.client.force_login(self.admin)
-
-    def field(self, page, name):
-        return page.context['form'][name].value()
 
     def rights(self, role):
         return {access.perm_name(permission) for permission in role.permissions.select_related('content_type')}
@@ -90,7 +207,7 @@ class ReadyRolePageTests(TestCase):
     def ticked(self, page):
         """{right: the box's value} of the boxes the form has ticked."""
         return {access.perm_name(permission): permission.pk for permission in access.permissions()
-                if permission.pk in self.field(page, 'permissions')}
+                if permission.pk in field(page, 'permissions')}
 
     def test_the_page_says_each_and_makes_nothing_in_both_looks(self):
         for look in ('classic', 'next'):
@@ -107,7 +224,7 @@ class ReadyRolePageTests(TestCase):
     def test_one_is_chosen_changed_and_saved_as_any_role_and_nobody_has_it(self):
         address = f'{reverse("core:group_create")}?ready=fish-health'
         page = self.client.get(address)
-        self.assertEqual(self.field(page, 'name'), 'Fish health')
+        self.assertEqual(field(page, 'name'), 'Fish health')
         ticked = self.ticked(page)
         self.assertEqual(set(ticked), set(roles.ready_role('fish-health').permissions))
         self.assertContains(page, 'Filled in from a ready role.')
@@ -125,7 +242,7 @@ class ReadyRolePageTests(TestCase):
         self.assertContains(page, 'Store keeper')
         for key in ('nobody', ''):
             page = self.client.get(reverse('core:group_create'), {'ready': key})
-            self.assertFalse(self.field(page, 'name') or self.field(page, 'permissions'))
+            self.assertFalse(field(page, 'name') or field(page, 'permissions'))
 
     def test_a_role_that_has_the_name_is_named_and_kept_in_any_language(self):
         """Also one named in another language than the page, and one written with other letters."""

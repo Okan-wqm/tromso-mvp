@@ -7844,16 +7844,21 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
 
   | Ready role | Is for | Leaves out |
   |---|---|---|
-  | Site manager | The farm's day: records on the fish, feedings, water, sea lice, health events and the store, plans harvests and production, gives out tasks, acknowledges alarms | Voiding, treatments, the setup, people, regulatory reports |
-  | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice; their own tasks | Voiding, health events and treatments, plans, the store, people, reports |
-  | Fish health | The vet or fish-health biologist: treatments and health events (create and edit), sea lice; reads the fish, water, feeding, harvests, limits, library | Voiding, recording deaths, feedings or water, the medicines' and limits' own lists, the store, people, reports |
-  | Store keeper | Deliveries, issues, moves, write-offs and counts; reads the feed plan, feeds, medicines, suppliers | Voiding, feedings, the lists it reads, the pages of the fish |
+  | Site manager | The farm's day: records on the fish, feedings, water, sea lice, health events and the store, and voids any of these typed wrong; plans harvests and production, gives out tasks, acknowledges alarms | Treatments, deleting plans or tasks, the setup, people, regulatory reports |
+  | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice; their own tasks | Voiding (the site manager does), health events and treatments, plans, the store, people, reports |
+  | Fish health | The vet or fish-health biologist: treatments, health events and sea lice (record and void, the first two also edit); reads the fish, water, feeding, harvests, limits, library | Recording or voiding deaths, feedings or water, voiding what a treatment took from the store (the site manager does, before the treatment can be voided), the medicines' and limits' own lists, the store, people, reports |
+  | Store keeper | Deliveries, issues, moves, write-offs and counts; reads the feed plan, feeds, medicines, suppliers | Voiding (the site manager does), feedings, the lists it reads, the pages of the fish |
   | HR | People, office departments, shifts, holidays, leave types and working-time settings, deciding leave; reads everybody's plan, attendance and leave with its reason | Deleting, planning shifts, attendance, the fish, accounts and roles |
   | Visitor, read only | Reads sites, tanks, equipment, the fish, feeding, water, harvests | Writing anything, health, the store, alarms, reports, library, people, confidential experiments' fish |
   | Production manager, Production worker | The people of Production › Team, and one's own shifts and leave there (`hr/roles.py`) | The pages of the fish, the office's people |
   | Research collaborator | The experiments shared with an outside researcher (`experiments/roles.py`) | Every farm page |
 
-  Each errs on the side of less: none of the first six deletes or voids, changes the setup (HR its own), or opens the
+  **A wrong figure never waits for the platform admin**: on a farm built from these roles alone the site manager voids what
+  the daily round and the store typed ("100 dead" for 10), fish health its treatments, events and counts, each with its reason,
+  logged, asked about where it would lift a withdrawal; the roles that record and may not void say who does. A test holds it:
+  every record a ready role can make, a ready role can take back.
+
+  Each errs on the side of less: none of the first six deletes anything, changes the setup (HR its own), or opens the
   activity log, the platform's settings, the regulatory reports, the sensors' setup or the alarms' rules; the page names
   the areas no ready role opens (`config.roles.LEFT_OUT`). The three that record on the fish have Experiments: Oversee, as
   every such role (owner decision C2.3), so no tank is out of sight of who keeps its fish alive. A role holds for the whole

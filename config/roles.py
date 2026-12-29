@@ -26,25 +26,29 @@ OVERSEE = rights('oversee', 'experiments.experiment')
 TOGETHER = rights('view', 'tasks.task messaging.conversation')
 
 # The ready roles the platform admin may start from (core.roles; README, Roles and users). A proposal: each is on the side of
-# less, so an administrator adds what a farm wants more, knowingly. None of those below deletes or voids anything, changes the
-# setup, or gives a right on roles, users, the activity log or the platform's settings; HR alone reads people.
+# less, so an administrator adds what a farm wants more, knowingly. A record is corrected by a void and a new entry (who, when
+# and why, logged; asked about where it would lift a withdrawal), so a wrong figure must not wait for the platform admin: the
+# site manager voids what the daily round and the store type, fish health its own records, and nobody else voids. None of
+# those below deletes anything else, changes the setup (HR its own), or gives a right on roles, users, the activity log or the
+# platform's settings; HR alone reads people.
 READY_ROLES = (
     Preset(gettext_noop('Site manager'), (
         *rights('view', PLACES), *rights('view', LIMITS), *rights('view', FEEDING_TABLES),
         *rights('view', 'inventory.storagelocation monitoring.monitorboard farm.samplingpoint farm.weightsource '
                         'farm.slaughterfacility farm.supplier farm.harvestrecord farm.treatment tasks.taskseries '
                         'alarms.alarm sensors.reading knowledge.document knowledge.knowledgeentry'),
-        *rights('view add', 'farm.stockoperation farm.feedingrecord farm.watermeasurement farm.licecount '
-                            'farm.healthevent inventory.inventoryoperation'),
+        *rights('view add delete', 'farm.stockoperation farm.feedingrecord farm.watermeasurement farm.licecount '
+                                   'farm.healthevent inventory.inventoryoperation'),
         *rights('view add change', 'farm.handlingplanitem farm.productionplan'),
         *rights('change', 'alarms.alarm'), *rights('add change', 'tasks.task'),
         *TOGETHER, *OVERSEE),
         can=_('Runs the farm from day to day: records what happens to the fish, feedings, water samples, sea-lice counts, '
-              'health events and the store’s movements, plans harvests and production, gives out tasks and acknowledges '
-              'alarms. Reads the setup, the limits, the treatments and the library. Sees the fish in the tanks of '
-              'confidential experiments, never the experiment.'),
-        cannot=_('Cannot void or delete a record, record a treatment, or change the setup, the limits or the feeding tables. '
-                 'It opens nothing of the people’s shifts and leave, and no regulatory report.')),
+              'health events and the store’s movements, and takes a wrong one back, whoever typed it (Void, with the '
+              'reason; it is logged). Plans harvests and production, gives out tasks and acknowledges alarms. Reads the '
+              'setup, the limits, the treatments and the library. Sees the fish in the tanks of confidential experiments, '
+              'never the experiment.'),
+        cannot=_('Cannot record or void a treatment, delete a plan or a task, or change the setup, the limits or the feeding '
+                 'tables. It opens nothing of the people’s shifts and leave, and no regulatory report.')),
     Preset(gettext_noop('Fish keeper'), (
         *rights('view', 'farm.site farm.tank farm.feed farm.species farm.feedingprotocol alarms.alarm'),
         *rights('view add', 'farm.stockoperation farm.feedingrecord farm.watermeasurement farm.licecount'),
@@ -52,29 +56,33 @@ READY_ROLES = (
         can=_('Does the daily round: records deaths, weighings, moves and harvests, feedings, water samples and sea-lice '
               'counts, does their own tasks, and reads the alarms. Sees the fish in the tanks of confidential experiments, '
               'never the experiment.'),
-        cannot=_('Cannot void or delete a record, record a health event or a treatment, plan, or open the store, the setup’s '
-                 'limits, the reports or the people’s shifts and leave.')),
+        cannot=_('Cannot take a wrong record back: the site manager does (Void, with the reason). Cannot record a health '
+                 'event or a treatment, plan, or open the store, the setup’s limits, the reports or the people’s shifts and '
+                 'leave.')),
     Preset(gettext_noop('Fish health'), (
         *rights('view', PLACES), *rights('view', LIMITS), *rights('view', FEEDING_TABLES),
         *rights('view', 'farm.samplingpoint farm.stockoperation farm.feedingrecord farm.watermeasurement farm.harvestrecord '
                         'farm.handlingplanitem alarms.alarm sensors.reading knowledge.document knowledge.knowledgeentry'),
-        *rights('view add change', 'farm.treatment farm.healthevent'),
-        *rights('view add', 'farm.licecount'),
+        *rights('view add change delete', 'farm.treatment farm.healthevent'),
+        *rights('view add delete', 'farm.licecount'),
         *TOGETHER, *OVERSEE),
         can=_('For the vet or the fish-health biologist: records and changes treatments and health events, records sea-lice '
-              'counts, and reads the fish, their feeding, their water, the harvests and their plan, the medicines, the '
-              'limits, the alarms and the library. Sees the fish in the tanks of confidential experiments, never the '
-              'experiment.'),
-        cannot=_('Cannot void or delete a record, record a death, a feeding or a water sample, or change a medicine or a '
-                 'limit. It opens nothing of the store, the people’s shifts and leave, and no regulatory report.')),
+              'counts, and takes a wrong one of these back, whoever typed it (Void, with the reason; it is logged). Reads '
+              'the fish, their feeding, their water, the harvests and their plan, the medicines, the limits, the alarms and '
+              'the library. Sees the fish in the tanks of confidential experiments, never the experiment.'),
+        cannot=_('Cannot record or void a death, a feeding or a water sample: the site manager does. Cannot void a treatment '
+                 'while medicine taken from the store for it stands: the site manager voids that first. Cannot change a '
+                 'medicine or a limit. It opens nothing of the store, the people’s shifts and leave, and no regulatory '
+                 'report.')),
     Preset(gettext_noop('Store keeper'), (
         *rights('view', 'inventory.storagelocation farm.feed farm.medicine farm.supplier'),
         *rights('view add', 'inventory.inventoryoperation'),
         *TOGETHER),
         can=_('Records what comes into the store, what leaves it, moves, write-offs and counts, and reads the feed plan, the '
               'storage locations, the feeds, the medicines and the suppliers. Does their own tasks.'),
-        cannot=_('Cannot void an entry, record a feeding, or change a feed, a medicine, a storage location or a supplier. It '
-                 'opens no page of the fish, their water or their health; the feed plan names the batches and their feed.')),
+        cannot=_('Cannot take a wrong entry back: the site manager does (Void, with the reason). Cannot record a feeding, or '
+                 'change a feed, a medicine, a storage location or a supplier. It opens no page of the fish, their water or '
+                 'their health; the feed plan names the batches and their feed.')),
     Preset(gettext_noop('HR'), (
         *rights('view add change', 'hr.employee hr.officedepartment hr.shift hr.leaverequest hr.leavetype hr.leaveallowance '
                                    'hr.holiday hr.workingtimegroup'),

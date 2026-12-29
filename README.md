@@ -4054,7 +4054,8 @@ the kilos at the average the plan ahead gives the day. A box ("Plan it anyway") 
 words shown, and those words stay in the log's critical entry; an edit asks again only when the unit, the batch, the day, the fish
 or the kilos change. The kilos are not judged, and the page says so after the save, when the average was last measured longer ago
 than the farm says to weigh again, or when no protocol gives an expected weight for the day. The open plans whose day has passed
-are read for a page in one place (`farm.harvest.read.overdue_plans`: the oldest few, their number and the way to all of them).
+are read for a page in one place (`farm.harvest.read.overdue_plans`: the oldest few, their number and the way to all of them):
+Production › Overview says them in one row of Needs attention, to who may read the plans.
 A plan names fish that are in the
 unit, a day inside the backdating window at the earliest, and, for a harvest, an active facility that takes the
 species; a done item cannot be cancelled (void its operation first). Nothing requires a plan: a harvest is
@@ -9337,7 +9338,12 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   counts them), the task tiles `?due=`, a status of the systems the systems with it (`?status=`), a kind its units, the
   sums the list that adds up to them. `farm/tests/test_overview_tiles.py` walks every tile of both looks and counts the
   rows of the list it opens; a new tile whose list says another number is red. (On a farm whose sites are on different
-  days just then, a feed tile's list holds a day more of one site than the figure, as `farm.feeding.views` says.) Held: `farm/tests/test_production_overview_next.py` (every word of the classic page in three
+  days just then, a feed tile's list holds a day more of one site than the figure, as `farm.feeding.views` says.)
+  **What waits for the person's own act** is a row of Needs attention too, the same in both looks (`config/attention.py`:
+  each row from its area's one reader, its words finished there once, a chip of the head with it): the harvests and
+  transports whose planned day passed (`farm.harvest.read.overdue_plans`). Only for a person who may open the page where it
+  is dealt with; no row, never a 0, when nothing waits. Held:
+  `farm/tests/test_overview_asks.py`, `farm/tests/test_production_overview_next.py` (every word of the classic page in three
   languages; a value's title said by its chip and origin line, never for a value that was critical or a warning).
 - **Production › Production units** (`farm.stock.views.production_units`): the table on the shared list page
   (`farm/stock/units_next.py`, from the rows the view read; the classic filter buttons are the toolbar's selects with the

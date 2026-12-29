@@ -16,6 +16,8 @@ from reports import duties
 from reports.views import overview_upcoming
 from tasks.views import overview_tiles as task_tiles, unplanned_count
 
+from .attention import asks, heads
+
 
 def _counts(user, *tiles):
     """[{key, label, count, url}] for the records the person may see; tiles are (label, model, url name), the key is the
@@ -109,7 +111,7 @@ def production_home(request):
     (templates/production_home.html): the day's figures as metric cards (the stock now from the ledger, the feed given
     today and over 7 days, the water's critical and warning points, the tasks due today and overdue, the reports due), each
     with its source and the moment it was worked out; what needs attention (the water points with a critical or warning
-    value, the critical first; overdue tasks and reports); beside it the farm's structure (departments, systems and their
+    value, the critical first; what waits for the person's own act, config/attention.py; overdue tasks and reports); beside it the farm's structure (departments, systems and their
     status, equipment, units and their kind) and the reports due. Each part only for a person who may read it, read by the
     areas' own functions; the one primary action, Record water sample, only for a person who may record one."""
     user = request.user
@@ -121,6 +123,7 @@ def production_home(request):
     water = water_overview(user)
     upcoming = _upcoming(user)
     tasks_named = _named(tasks)
+    waiting = asks(user)
     context = {
         **(_next_parts(user, stock_part) if look else {}),
         'stock_tiles': stock,
@@ -142,6 +145,8 @@ def production_home(request):
         'at_once': len(upcoming['at_once']) if upcoming else 0,
         'not_set_up': len(upcoming['not_set_up']) if upcoming else 0,
         'unmeasured': len(water.get('unmeasured', ())) if water else 0,
+        # what waits for this person's own act (config/attention.py), and what the head's chips say of it
+        'asks': waiting, 'ask_heads': heads(waiting),
         'tiles': _counts(request.user,
                          (_('Production departments'), ProductionDepartment, 'farm:productiondepartment_list'),
                          (_('Systems'), System, 'farm:system_list'),

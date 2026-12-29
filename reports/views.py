@@ -17,7 +17,7 @@ from core.crud import done, render_page
 from core.dates import on_clock_or_earlier
 from farm.models import Site
 
-from . import compute, due, duties, exports, periods, services
+from . import compute, due, duties, exports, periods, services, site_year
 from .forms import CloseForm, DutyDoneForm, SubmitForm
 from .kinds import ReportKind
 from .models import DueClosure, OpenQuestion, OutsideDutyDone
@@ -153,6 +153,20 @@ def outside_duties(request):
         'eyebrow': f'{place.heading} · {place.entry.label}',
         'can_change': request.user.has_perm('reports.change_report'),
         'questions': {question.code: question for question in OpenQuestion.objects.all()}})
+
+
+@permission_required('reports.view_report', raise_exception=True)
+def year_page(request):
+    """A site's reports of one year (reports/site_year.py): the first site and this year until others are chosen."""
+    place, sites = navigation.place(ReportResource.perm('view')), list(Site.objects.order_by('name'))
+    site = next((site for site in sites if str(site.pk) == request.GET.get('site', '')), sites[0] if sites else None)
+    years = site_year.years_of(site) if site is not None else []
+    asked = query.year(request.GET.get('year', ''))
+    chosen = asked if asked in years else next(iter(years), None)
+    return render_page(request, 'reports/year.html', {
+        'sites': sites, 'site': site, 'years': years, 'year': chosen,
+        'found': site_year.of(site, chosen, request.user) if site is not None else None, 'list_url': reverse('reports:report_list'),
+        'title': _('A site’s reports of a year'), 'eyebrow': f'{place.heading} · {place.entry.label}'})
 
 
 @permission_required('reports.change_report', raise_exception=True)

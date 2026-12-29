@@ -129,6 +129,8 @@ ENTRY_KEY = 'entry_key'
 # The hidden field of an edit form on a record without a version (a person's account, a role): the mark of what the form
 # showed (TabbedForm.mark), so an edit that crossed another one is refused there too (UpdateView).
 SHOWN = 'shown_mark'
+# The parameter of the New address that names the record its form starts as a copy of (`…/new/?copy=<id>`, Resource.copies).
+COPY = 'copy'
 
 
 @dataclass(frozen=True)
@@ -206,6 +208,10 @@ class TabbedForm(BoundedModelForm):
     A form can drop fields for one record (`del self.fields[name]` in `__init__`, e.g. the measures a
     pond does not have); the tabs then show the fields it kept, and a heading left without fields goes.
 
+    `copied` names the fields a copy of a record takes over: with it the tab offers Copy (Resource.copies), and the new
+    record's form is handed the record as `copy_of` and starts from its values. What a form does not name there starts as
+    on any new record; the form says what is to be looked at again (`tab_help`).
+
     A new record's form gets a hidden key (ENTRY_KEY); `note_sent()` stores it with the record it created
     (core.models.EntryKey) and `sent_before()` finds the record a form with the same key already created (CreateView).
 
@@ -220,11 +226,14 @@ class TabbedForm(BoundedModelForm):
     fixed_after_creation = ()
     refresh_on = ()
     words_only = {}
+    copied = ()
     version = forms.IntegerField(widget=forms.HiddenInput, required=False)
 
-    def __init__(self, *args, draft=None, **kwargs):
-        self.draft = draft
+    def __init__(self, *args, draft=None, copy_of=None, **kwargs):
+        self.draft, self.copy_of = draft, copy_of
         self.tab_help = {}
+        if copy_of is not None:
+            kwargs['initial'] = forms.model_to_dict(copy_of, fields=self.copied)
         super().__init__(*args, **kwargs)
         for name in self.refresh_on:
             self.fields[name].widget.attrs['data-refresh'] = DRAFT
@@ -729,6 +738,12 @@ class Resource:
         return action == 'view' or action in cls.actions
 
     @classmethod
+    def copies(cls):
+        """Whether a new record can start as a copy of one: the New form filled in from it (`?copy=`), checked, saved and
+        logged as any new record. The tab's form says which fields are taken over (TabbedForm.copied)."""
+        return cls.allows('add') and bool(getattr(cls.form_class, 'copied', ()))
+
+    @classmethod
     def entity_type(cls):
         """How the activity log names this kind of record: its English name, shown translated."""
         return audit.english(cls.name or audit.entity_type_of(cls.model))
@@ -981,6 +996,10 @@ class ResourceView:
         """The address of one of the tab's routes, under the mount the page came by."""
         return reverse(self.resource.url_name(action, self.mount), args=args)
 
+    def copy_url(self, obj):
+        """The address of the New form filled in from `obj`."""
+        return f"{self.url('create')}?{urlencode({COPY: obj.pk})}"
+
     def context(self, **extra):
         r, user = self.resource, self.request.user
         return {
@@ -1091,6 +1110,8 @@ class FormView(ResourceView):
             action = self.url('edit', obj.pk)
         else:
             action = self.url('create') if obj is None and r.allows('add') else self.request.path
+            if obj is None and getattr(form, 'copy_of', None) is not None:
+                action = self.copy_url(form.copy_of)        # drawn again (a draft, a refusal), it says what it is still
         panels = r.next_panels(self, form, obj, extra) if not is_modal(self.request) and is_next(self.request) else None
         if formprops.drawable(r, form, extra, panels):
             # The new look's record form (core/formprops.py): the same form, view and address, drawn by the island, with
@@ -1118,7 +1139,23 @@ class CreateView(FormView):
     action = 'add'
 
     def get(self, request):
-        return self.page(self.resource.form(request))
+        source = self.copied()
+        if source is None and self.resource.copies() and COPY in request.GET:
+            raise Http404                    # deleted, hidden from the person or never there: one answer
+        return self.page(self.new_form(source))
+
+    def copied(self):
+        """The record the address names for the new one to start as (`?copy=`), of those the person may read; else None."""
+        r, pk = self.resource, self.request.GET.get(COPY)
+        if not pk or not r.copies() or not self.request.user.has_perm(r.perm('view')):
+            return None
+        try:
+            return r.visible(self.request).filter(pk=pk).first()
+        except ValidationError:              # not an id
+            return None
+
+    def new_form(self, source, *args, **kwargs):
+        return self.resource.form(self.request, *args, **kwargs, **({'copy_of': source} if source is not None else {}))
 
     def created(self, obj):
         """Where the person goes once the record exists: its edit page when they may edit it; else its read
@@ -1137,10 +1174,11 @@ class CreateView(FormView):
         return response
 
     def post(self, request):
-        r = self.resource
+        # A copy's record may be gone by now: what was typed is saved all the same.
+        r, source = self.resource, self.copied()
         if DRAFT in request.POST:    # TabbedForm.refresh_on: the form again with what was entered
-            return self.draft_page(r.form(request, draft=request.POST))
-        form = r.form(request, request.POST, request.FILES)
+            return self.draft_page(self.new_form(source, draft=request.POST))
+        form = self.new_form(source, request.POST, request.FILES)
         # Looked up before the form is checked again: a second sending would be refused as a clash with its own first
         # record (a code taken).
         sent = form.sent_before()
@@ -1386,6 +1424,8 @@ class DetailView(ResourceView):
         context = {**self.context(), **urls}
         for action in ('change', 'delete'):
             context[f'can_{action}'] = context[f'can_{action}'] and r.allowed(request, obj, action)
+        if context['can_add'] and r.copies():
+            context['copy_url'] = self.copy_url(obj)
         if r.detail_template == Resource.detail_template:
             context.update(parts=readable.parts(r, request, obj), **self.history(obj))
         return render_page(request, r.detail_template, {**context, 'object': obj, **r.detail_extras(request, obj)})

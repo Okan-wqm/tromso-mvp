@@ -14,6 +14,7 @@ from django.contrib import messages
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from core import audit
 from core.crud import Resource
 from core.models import AuditLog
 from core.dates import read_day
@@ -23,7 +24,7 @@ from core.query import starting
 from ..feeding import read as feeding_read
 from ..forms.harvest import FROM_ADDRESS, HandlingPlanItemForm, ProductionPlanForm, planned_kg
 from ..handling import check, fasting
-from ..harvest import forecast, lists, read as harvest_read, views as harvest_views
+from ..harvest import enough, forecast, lists, read as harvest_read, views as harvest_views
 from ..models import HandlingPlanItem, ProductionPlan, Site, StockMovement, Tank
 from ..models.harvest import PlanKind, PlanStatus
 from ..models.stock import MovementKind
@@ -31,6 +32,7 @@ from ..stock import read as stock_read
 from ..stock.dates import local_today
 
 RECORD = 'farm.add_stockoperation'
+GONE_PAST = _('Planned for more than expected in the unit')
 
 
 class FromAddress:
@@ -70,7 +72,10 @@ class HandlingPlanItemResource(FromAddress, Resource):
     @classmethod
     def after_commit(cls, request, item, created):
         """A harvest planned inside a medicine withdrawal, or where none is checked, is saved and said (11-G5), and
-        so is a day with more planned than the slaughter facility takes (XCK-12)."""
+        so is a day with more planned than the slaughter facility takes (XCK-12), and kilos that could not be checked against
+        what the unit is expected to hold (farm/harvest/enough.py)."""
+        if item.unchecked:
+            messages.warning(request, item.unchecked)
         if item.kind != PlanKind.HARVEST or not item.is_open:
             return
         load = harvest_read.day_loads([item]).get(item.pk)
@@ -85,11 +90,29 @@ class HandlingPlanItemResource(FromAddress, Resource):
             'operation')
 
     @classmethod
+    def after_save(cls, request, item, created):
+        """A new plan saved although it was asked about has its own critical entry beside the plan's, with the words
+        (an edit's are in the edit's own entry, `snapshot`)."""
+        if created and item.gone_past:
+            with audit.source_language():
+                audit.record(request.user, AuditLog.Action.UPDATE, item, {str(GONE_PAST): [None, enough.acknowledged(item)]},
+                             severity=AuditLog.Severity.CRITICAL)
+
+    @classmethod
+    def snapshot(cls, item):
+        """With the words an edit was saved in spite of (HandlingPlanItemForm.expected_ack)."""
+        values = super().snapshot(item)
+        if item.gone_past and item.version > 1:
+            values[str(GONE_PAST)] = enough.acknowledged(item)
+        return values
+
+    @classmethod
     def change_severity(cls, before, obj):
         """Critical when the day or the time of a plan of today moves (a NIT of REVIEW-1 of core-fixes-5): the fast the
-        handling check of today's harvest or transport counts moves with it."""
+        handling check of today's harvest or transport counts moves with it; and when it was saved for more than its unit is
+        expected to hold."""
         today = local_today(obj.unit)
-        if (before.date, before.time) != (obj.date, obj.time) and today in (before.date, obj.date):
+        if obj.gone_past or (before.date, before.time) != (obj.date, obj.time) and today in (before.date, obj.date):
             return AuditLog.Severity.CRITICAL
         return super().change_severity(before, obj)
 

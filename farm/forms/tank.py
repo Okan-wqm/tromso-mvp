@@ -8,7 +8,7 @@ from django.template.defaultfilters import floatformat
 from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
-from core import sealing
+from core import platform, sealing
 from core.crud import CodedFormMixin, Fieldset, TabbedForm
 from core.widgets import DayInput, DependentSelect, Output
 
@@ -26,6 +26,11 @@ CALCULATED = ['volume_m3', 'water_volume_m3', 'freeboard', 'max_biomass_kg']
 DECIMAL = {'inputmode': 'decimal'}
 DATE = DayInput()
 NUMBERS = [field.name for field in Tank._meta.concrete_fields if isinstance(field, models.DecimalField)]
+
+# What a copy of a unit takes over: what the unit is. Not what is its own (a name, a code, its number to the authorities) nor
+# what happened to it (its status, the day it was installed, what was written about it).
+COPIED = ('kind', 'water_type', 'water_origin', 'production_department', 'system', *KIND_FIELDS, 'depth',
+          'max_density_kg_m3')
 
 # How a kind's fields are grouped on the Dimensions tab; each kind shows only the ones it is described by.
 LAYOUT = {
@@ -85,8 +90,10 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
     or a cage's), the pond type and the cage type: changing one renders the form again with what was
     entered (TabbedForm.refresh_on). Each field gets the bounds of the chosen kind (models.tank.LIMITS).
     The volume, the water volume, the freeboard and the max biomass are shown, never typed: the database
-    calculates them when the unit is saved."""
+    calculates them when the unit is saved. A copy of a unit (`copied`) says once, on the first tab, what it was filled in
+    from and what is to be looked at again."""
 
+    copied = COPIED
     tabs = [
         ('general', _('General'), ['name', 'code', 'kind', 'status', 'status_changed_at', 'status_reason',
                                    'water_type', 'water_origin', 'regulatory_unit_id']),
@@ -155,6 +162,11 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
         status = self.fields['status']
         status.choices = [(value, Tank.Status(value).label) for value in unit.next_statuses()]
         status.help_text = STATUS_HELP_NEW if adding else STATUS_HELP
+        if self.copy_of is not None:
+            self.tab_help['general'] = gettext(
+                'Filled in from %(unit)s. Give this unit its own name and code, and look over the rest before you save it: '
+                'its place, its system and its measures. The regulatory unit ID, the installation date, the description and '
+                'the notes are left empty.') % {'unit': self.copy_of}
         if adding:
             del self.fields['status_changed_at']
         else:
@@ -189,6 +201,21 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
         DependentSelect.apply(system_field, 'production_department', {
             str(system.pk): [str(system.production_department_id)] if system.production_department_id
             else on_site.get(system.site_id, []) for system in systems})
+        if self.copy_of is not None:
+            self._copied_place({department.pk for department in departments}, {system.pk for system in systems})
+
+    def _copied_place(self, departments, systems):
+        """A copy starts where its unit stands, as far as the person can choose it: a department that takes no new unit is
+        left empty with its system, and so is a system the person is not shown. An empty system would say that the copy is
+        in none as its unit is, so it is said, in words that tell nothing of why."""
+        if self.initial['production_department'] not in departments:
+            self.initial['production_department'] = self.initial['system'] = None
+        if self.initial['system'] not in systems:
+            self.initial['system'] = None
+        if self.initial['system'] is None and self.copy_of.system_id is not None:
+            self.tab_help['general'] += ' ' + gettext(
+                'The system of %(unit)s is not filled in: choose one, or leave this unit outside a system.') % {
+                    'unit': self.copy_of}
 
     def loop_hidden(self):
         return self.instance.system_id is not None and bool(sealing.hidden_among(System, [self.instance.system_id]))
@@ -269,9 +296,25 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
         return [Fieldset(label, [name for name in names if name in self.fields])
                 for label, names in LAYOUT.get(kind, [])]
 
+    @staticmethod
+    def _density_help(kind):
+        """What the max density is and what the law says of it (LAW-7; farm/stock/at_sea.py): a figure for an open cage, the
+        one a stocking is asked about. Of a unit on land it says what the program does, not that the law has no figure: whether
+        one counts as a closed unit there is a question to the authority."""
+        said = [WORDING[('max_density_kg_m3', None)][1]]
+        if kind == Kind.CAGE:
+            said.append(gettext(
+                'Food fish and broodstock of salmon and rainbow trout may stand at no more than %(most)s kg/m³ in an open cage '
+                '(akvakulturdriftsforskriften § 25), whatever you set here: above it you are asked before the fish are saved. '
+                'A slaughter cage and a closed unit are not bound by it.') % {
+                    'most': floatformat(platform.cage_max_density(), '-2g')})
+        elif kind is not None:
+            said.append(gettext('A tank or a pond is judged by the figure you set here alone, not by the law’s density for open cages.'))
+        return ' '.join(map(str, said))
+
     def _capacity(self, unit, adding):
-        density = self.fields['max_density_kg_m3']
-        self._bound(density, 'max_density_kg_m3', self.current('kind'), None, WORDING[('max_density_kg_m3', None)][1])
+        density, kind = self.fields['max_density_kg_m3'], self.current('kind')
+        self._bound(density, 'max_density_kg_m3', kind, None, self._density_help(kind))
         if adding:
             for name in CALCULATED:
                 del self.fields[name]

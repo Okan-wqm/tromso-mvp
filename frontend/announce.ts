@@ -12,6 +12,10 @@
 // 2026-11-23): there is no picture yet that could mislead, and the page says it on the screen; so is the grid's "Updated
 // again." when the cards come after it (review F3). The shell's first fill straight from loading says nothing: it is
 // the first load.
+//
+// The same voice serves a list that asks for itself again (crud/_followed.html: Alarms, Live values): what an answer
+// brought in with `data-say` (a new critical alarm, in the server's words) is said in the assertive region, and that the
+// list is not updated, or updated again; never a round that brought nothing of the kind.
 
 /** The states in rising order (worst last) from the page's list (#monitor-announce data-states: monitoring/read.py
  *  STATES, worst first, the one list); empty is no state to rise from. */
@@ -219,6 +223,51 @@ function start(): void {
   }
 }
 
+/** What a followed list says of the elements an answer brought in: each that has `data-say`, its words; the first and a
+ *  count (`more`) when they are more than three. */
+export function saidOf(inserted: Element[], more: string): string {
+  const words = inserted.flatMap((node) => [...(node.matches('[data-say]') ? [node] : []), ...node.querySelectorAll('[data-say]')])
+    .map((node) => node.textContent?.trim() ?? '').filter(Boolean);
+  return words.length > 3 ? `${words[0]} ${fill(more, { count: words.length - 1 })}` : words.join(' ');
+}
+
+/** The list that asks for itself again and its region beside it (crud/_followed.html). */
+function follow(list: HTMLElement): void {
+  const region = document.querySelector<HTMLElement>('.followed-said');
+  if (region === null) {
+    return;
+  }
+  const limiter = new Limiter(WINDOW);
+  let waiting = '';                   // what came within the window of the last one: said with the next, never dropped
+  const speak = (text: string): void => {
+    waiting = [waiting, text].filter(Boolean).join(' ');
+    const out = limiter.take(waiting, Date.now());
+    if (out !== null) {
+      region.textContent = out;
+      waiting = '';
+    } else if (waiting) {
+      window.setTimeout(() => speak(''), WINDOW);
+    }
+  };
+  list.addEventListener('poll:merged', (event) => {
+    const text = saidOf((event as CustomEvent<{ inserted: Element[] }>).detail.inserted, region.dataset.more ?? '');
+    if (text) {
+      speak(text);
+    }
+  });
+  let pollState = list.dataset.pollState;
+  new MutationObserver(() => {
+    const now = list.dataset.pollState ?? '';
+    const note = list.dataset.pollNote ?? '';
+    const text = pollNotice(pollState, now, { stale: note, gone: note, live: region.dataset.updated ?? '' });
+    pollState = now;
+    if (text) {
+      speak(text);
+    }
+  }).observe(list, { attributes: true, attributeFilter: ['data-poll-state'] });
+}
+
 if (typeof document !== 'undefined') {
   start();
+  document.querySelectorAll<HTMLElement>('.followed[data-poll]').forEach(follow);
 }

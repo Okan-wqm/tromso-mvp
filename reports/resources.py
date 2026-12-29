@@ -13,7 +13,7 @@ from farm.health.read import with_deaths
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site
 from farm.models.site import zone_of
 
-from . import compute, due, exports, labels, periods, services
+from . import changed, compute, due, exports, labels, periods, services
 from .compute.common import OutsideWarning
 from .forms import (
     LossCategoryForm, LossPlacementForm, OpenQuestionForm, ReportForm, ResistanceSuspicionFormSet, SensitivityTestFormSet, SubmitForm, TreatmentAnswerFormSet,
@@ -375,6 +375,11 @@ class ReportResource(Resource):
             'print_url': reverse('reports:report_print', args=[report.pk]),
             'has_api': report.kind in exports.API_KINDS,
         })
+        found = extras['differences']
+        # also when the list alone says that its records changed: a change that moved no figure (due.no_longer_match)
+        if found and (any(found[part] for part in ('figures', 'identity', 'sources'))
+                      or due.no_longer_match(reports=Report.objects.filter(pk=report.pk))):
+            extras['changes'] = changed.since_filed(report, request.user)
         extras['event_kinds'] = [str(kind) for kind in EVENTS]
         if extras['can_submit']:
             extras['preview_hash'] = compute.content_hash(result.content)

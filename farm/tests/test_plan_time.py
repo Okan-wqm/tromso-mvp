@@ -31,7 +31,7 @@ from .test_production_plan import shown
 class PlanTimeCase(HarvestTestCase):
     def plan(self, days_ahead=3, at='', kind='harvest', **fields):
         data = {'kind': kind, 'date': self.day(-days_ahead).isoformat(), 'time': at, 'unit': str(self.t1.pk),
-                'batch': str(self.batch.pk), 'planned_count': '9000', 'planned_kg': '4500',
+                'batch': str(self.batch.pk), 'planned_count': '900', 'planned_kg': '45',
                 'facility': str(self.facility.pk) if kind == 'harvest' else '', 'transport': '', 'vessel': '',
                 'notes': '', 'cancelled_reason': '', **fields}
         response = self.client.post(reverse('farm:handlingplanitem_create'), data)
@@ -123,7 +123,7 @@ class OnThePlansDayTests(FrozenClock, PlanTimeCase):
         """A NIT of REVIEW-1 of core-fixes-5: the time of today's plan moves the fasting check of today, as its date does."""
         edited = self.client.post(reverse('farm:handlingplanitem_edit', args=[self.item.pk]), {
             'kind': 'harvest', 'date': self.today.isoformat(), 'time': '11:00', 'unit': str(self.t1.pk),
-            'batch': str(self.batch.pk), 'planned_count': '9000', 'planned_kg': '4500',
+            'batch': str(self.batch.pk), 'planned_count': '900', 'planned_kg': '45',
             'facility': str(self.facility.pk), 'transport': '', 'vessel': '', 'notes': '', 'cancelled_reason': '',
             'version': str(HandlingPlanItem.objects.get(pk=self.item.pk).version)})
         self.assertEqual(edited.status_code, 302, edited.context and edited.context['form'].errors)

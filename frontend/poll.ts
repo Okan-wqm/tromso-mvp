@@ -13,6 +13,15 @@
 //                              key is replaced only when its markup differs, a new key is inserted where the
 //                              fragment has it, a key the fragment lacks goes, focus stays on the element of the
 //                              same id; a fragment with an element without the key replaces the whole content
+//   data-poll-rows             on an element inside such a child (a table's body, a list of facts): its own children carry
+//                              the key too and are merged in their turn, the child itself staying as it is: a table
+//                              keeps its scroll, a disclosure stays open, a row is replaced only when it changed. What
+//                              stands around the rows is the same in every answer
+//   data-poll-keep             a child of a merged element that no answer replaces: the page's own (a filter form, an
+//                              island); the answer holds an empty element of its key, which says where it stands
+//   data-poll-steady           a press that comes within half a second of an answer having moved the links and buttons
+//                              of the element is not taken: it was aimed at what stood there (Acknowledge, on the
+//                              alarm above). A press by the keyboard is: the focus moves with its element
 //   data-poll-skip-same        an answer equal to the previous one changes nothing (a chart keeps its scroll)
 //   data-poll-stale-after="<n>"  failures in a row after which it is stale (default 2): 1 for a part whose old words
 //                              could mislead at once (the new look's status strip, "No open alarms")
@@ -90,6 +99,8 @@ const JITTER = 0.1;
 /** The wait (ms) before asking again after `failures` in a row: `interval`, doubled by each, `slowest` at most. */
 const backoff = (interval: number, failures: number, slowest: number): number =>
   Math.min(interval * 2 ** failures, slowest) * (1 + JITTER * (Math.random() * 2 - 1));
+// How long (ms) after an answer moved a steady element's links and buttons a press is still one at what stood there.
+const AIMED = 500;
 // Failures in a row after which the element says it is stale.
 const STALE_AFTER = 2;
 
@@ -122,6 +133,19 @@ export interface Merged {
   removed: Element[];
 }
 
+const TOKEN = 'input[name="csrfmiddlewaretoken"]';
+
+/** Whether the page's element says what the answer's says. A form's token is new in every answer: the element that
+ *  stays takes it, so a row with a button in it is not a new row every time. */
+function same(old: Element, node: Element): boolean {
+  const fresh = node.querySelectorAll(TOKEN);
+  old.querySelectorAll(TOKEN).forEach((input, index) => {
+    const value = fresh[index]?.getAttribute('value');
+    if (value) input.setAttribute('value', value);
+  });
+  return old.outerHTML === node.outerHTML;
+}
+
 /** Replaces `container`'s keyed children by those of `html`: a child of the same key is kept when its markup is the
  *  same and replaced when it differs, a new key is inserted at its place in the answer, a child the answer lacks is removed (keyed or not).
  *  Null (nothing done) when an element of the answer has no key: the caller then replaces everything. */
@@ -133,6 +157,13 @@ function merge(container: HTMLElement, html: string, key: string): Merged | null
   const done: Merged = { replaced: [], inserted: [], removed: [] };
   const focused = document.activeElement instanceof HTMLElement && container.contains(document.activeElement)
     ? document.activeElement.id : '';
+  mergeInto(container, incoming, key, done);
+  if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus();
+  return done;
+}
+
+/** `merge` of one element's children, and of the rows ([data-poll-rows]) inside a child that stays; `done` is told. */
+function mergeInto(container: Element, incoming: HTMLElement[], key: string, done: Merged): void {
   const current = new Map<string, HTMLElement>();
   for (const child of Array.from(container.children) as HTMLElement[]) {
     const id = child.getAttribute(key);
@@ -144,8 +175,13 @@ function merge(container: HTMLElement, html: string, key: string): Merged | null
     const old = current.get(id);
     let target = node;
     if (old !== undefined) {
-      if (old.outerHTML === node.outerHTML) target = old;
-      else {
+      const rows = old.querySelector('[data-poll-rows]');
+      const answered = node.querySelector('[data-poll-rows]');
+      if (old.hasAttribute('data-poll-keep') || same(old, node)) target = old;
+      else if (rows && answered) {
+        target = old;
+        mergeInto(rows, Array.from(answered.children) as HTMLElement[], key, done);
+      } else {
         old.replaceWith(node);
         done.replaced.push({ old, node });
       }
@@ -162,9 +198,14 @@ function merge(container: HTMLElement, html: string, key: string): Merged | null
       done.removed.push(child);
     }
   });
-  if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus();
-  return done;
 }
+
+/** Where the links and the buttons of `element` stand on the screen, each with its place. */
+const pressable = (element: HTMLElement): [Element, number][] =>
+  Array.from(element.querySelectorAll('a[href], button'), (each) => [each, each.getBoundingClientRect().top]);
+const moved = (before: [Element, number][], after: [Element, number][]): boolean =>
+  before.length !== after.length
+  || before.some(([each, top], index) => after[index]?.[0] !== each || Math.abs(after[index][1] - top) > 1);
 
 // The elements asked for, so one listener serves them all and a gone element is let go.
 interface Watched { element: HTMLElement; refresh: () => Promise<void>; }
@@ -236,6 +277,7 @@ function start(element: HTMLElement): () => void {
   const skipSame = element.hasAttribute('data-poll-skip-same');
   const staleAfter = Number(element.dataset.pollStaleAfter) >= 1 ? Number(element.dataset.pollStaleAfter) : STALE_AFTER;
   const ifShown = element.hasAttribute('data-poll-if-shown');
+  const steady = element.hasAttribute('data-poll-steady');
   const dropped = new WeakSet<AbortController>();
   let running: AbortController | null = null;
   let failures = 0;
@@ -244,6 +286,14 @@ function start(element: HTMLElement): () => void {
   let stopped = false;
   // Whether the element holds an answer yet: not while the server's placeholder stands in it.
   let filled = element.dataset.pollState !== LOADING;
+
+  let movedAt = -AIMED;
+  const press = (event: MouseEvent): void => {
+    if (event.detail === 0 || performance.now() - movedAt >= AIMED) return;    // (0: a key pressed it, not a finger)
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  if (steady) element.addEventListener('click', press, true);
 
   let answered = new Date();     // when what it shows was last the server's: the page itself, then each answer
   const state = (value: PollState): void => {
@@ -266,6 +316,7 @@ function start(element: HTMLElement): () => void {
     stopped = true;
     window.clearTimeout(timer);
     running?.abort();
+    element.removeEventListener('click', press, true);
     watching.delete(entry);
     stoppers.delete(element);
   };
@@ -289,9 +340,11 @@ function start(element: HTMLElement): () => void {
       element.insertAdjacentHTML('beforeend', html);
       if (follow) element.scrollTop = element.scrollHeight;
     } else if (mergeBy) {
+      const before = steady ? pressable(element) : [];
       const done = merge(element, html, mergeBy);
       if (done === null) element.innerHTML = html.trim();
       else element.dispatchEvent(new CustomEvent<Merged>('poll:merged', { bubbles: true, detail: done }));
+      if (steady && moved(before, pressable(element))) movedAt = performance.now();
     } else if (!(skipSame && html === last)) {
       element.innerHTML = html.trim();
     }

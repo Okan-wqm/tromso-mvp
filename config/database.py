@@ -69,6 +69,7 @@ VIEWER = Viewer(
         'leave_allowances': _('Extra days of leave for one person, type and year (carried over, or given on top), with why.'),
         'leave_requests': _('A person’s request to be away from a first to a last day, and how it was decided; its reason and note are masked.'),
         'attendance_records': _('One stretch of a person’s presence: from a clock-in to a clock-out, by the person or entered by hand; its note is masked.'),
+        'clock_out_proposals': _('When a person says they left, for a clock-out they forgot: read by who closes the stretch.'),
         'postings': _('Where each person works from a day: one department, production or office, and the title.'),
         'office_departments': _('The company’s office departments (finance, administration), nested under one another.'),
         'auth_user': _('People who can sign in: account details and a hash of the password.'),

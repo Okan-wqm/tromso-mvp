@@ -24,6 +24,7 @@
     </select></label>
     <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
   </form>
+  <a class="ui-btn" href="{% url 'reports:year' %}{% if chosen_site %}?site={{ chosen_site }}{% endif %}">{% trans "A site’s reports of a year" %}</a>
   {% if can_add %}<a class="ui-btn" data-variant="primary" href="{{ create_url }}">{% include "icons/_icon.html" with name="plus" %}{% blocktrans trimmed %}Add {{ name }}{% endblocktrans %}</a>{% endif %}
 </div>
 

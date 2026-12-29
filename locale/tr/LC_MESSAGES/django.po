@@ -1966,6 +1966,10 @@ msgid "%(name)s can no longer use Messages: what you write is kept here, but the
 msgstr "%(name)s artık Mesajlar'ı kullanamıyor: yazdığınız burada saklanır ama kendisi görmez."
 
 #, python-format
+msgid "%(name)s clocked in %(since)s and says they left %(left)s."
+msgstr "%(name)s %(since)s tarihinde giriş yaptı ve %(left)s tarihinde ayrıldığını bildirdi."
+
+#, python-format
 msgid ""
 "%(name)s has already set a password: they sign in with it, or ask for a new link with “Forgot "
 "your password?”."
@@ -2684,6 +2688,30 @@ msgid "%(total)s person"
 msgid_plural "%(total)s people"
 msgstr[0] "%(total)s kişi"
 msgstr[1] "%(total)s kişi"
+
+#, python-format
+msgid "%(total)s person clocked in"
+msgid_plural "%(total)s people clocked in"
+msgstr[0] "%(total)s kişi giriş yapmış"
+msgstr[1] "%(total)s kişi giriş yapmış"
+
+#, python-format
+msgid "%(total)s person clocked in without a name for you"
+msgid_plural "%(total)s people clocked in without a name for you"
+msgstr[0] "Adını göremediğiniz %(total)s kişi giriş yapmış"
+msgstr[1] "Adlarını göremediğiniz %(total)s kişi giriş yapmış"
+
+#, python-format
+msgid "%(total)s person planned now without a name for you"
+msgid_plural "%(total)s people planned now without a name for you"
+msgstr[0] "Adını göremediğiniz %(total)s kişi şu an planlı"
+msgstr[1] "Adlarını göremediğiniz %(total)s kişi şu an planlı"
+
+#, python-format
+msgid "%(total)s person: not known whether they are here"
+msgid_plural "%(total)s people: not known whether they are here"
+msgstr[0] "%(total)s kişi: burada olup olmadığı bilinmiyor"
+msgstr[1] "%(total)s kişi: burada olup olmadıkları bilinmiyor"
 
 #, python-format
 msgid "%(total)s, by %(who)s, %(when)s"
@@ -5019,6 +5047,9 @@ msgstr "Kabul edildi"
 msgid "Account"
 msgstr "Hesap"
 
+msgid "Accounted for"
+msgstr "Bulundu"
+
 msgid "Accuracy"
 msgstr "Doğruluk"
 
@@ -6219,6 +6250,10 @@ msgstr "Sunulduğu gibi."
 msgid "As given, to the gram (0.035 for 35 g)."
 msgstr "Verildiği gibi, gram hassasiyetinde (35 g için 0,035)."
 
+#, python-format
+msgid "As it was at %(moment)s (%(zone)s)"
+msgstr "%(moment)s anındaki durum (%(zone)s)"
+
 msgid "As many tanks or systems as replicates; a system gives all its tanks to one replicate."
 msgstr "Tekrar sayısı kadar tank veya sistem; bir sistem tüm tanklarını tek bir tekrara verir."
 
@@ -6456,6 +6491,9 @@ msgstr "Deneme zamanı"
 msgid "Attendance"
 msgstr "Yoklama"
 
+msgid "Attendance record"
+msgstr "Yoklama kaydı"
+
 msgid "Author"
 msgstr "Yazan"
 
@@ -6509,6 +6547,9 @@ msgstr "Limitin içine döndü"
 
 msgid "Back to Production plans"
 msgstr "Üretim planlarına dön"
+
+msgid "Back to Today"
+msgstr "Bugün sayfasına dön"
 
 msgid "Back to draft"
 msgstr "Taslağa geri al"
@@ -7303,6 +7344,9 @@ msgstr "Parolayı değiştir"
 msgid "Change the last day"
 msgstr "Son günü değiştir"
 
+msgid "Change the time you gave"
+msgstr "Bildirdiğiniz saati değiştirin"
+
 msgid "Changed"
 msgstr "Değiştirildi"
 
@@ -7765,6 +7809,9 @@ msgstr "Çıkış unutulmuş"
 msgid "Clocked in by the person"
 msgstr "Kişinin kendisi giriş yaptı"
 
+msgid "Clocked in since"
+msgstr "Giriş zamanı"
+
 #, python-format
 msgid "Clocked in since %(since)s."
 msgstr "%(since)s itibarıyla içeride."
@@ -7787,6 +7834,9 @@ msgstr "Büyük kartı kapat"
 
 msgid "Close the big card (Esc)"
 msgstr "Büyük kartı kapat (Esc)"
+
+msgid "Close with this time"
+msgstr "Bu saatle kapat"
 
 msgid "Close without filing"
 msgstr "Bildirmeden kapat"
@@ -11459,6 +11509,9 @@ msgstr "Önce sıcaklık sütunlarını girin: tablo onlara göre oluşur."
 msgid "Give the template a name."
 msgstr "Şablona bir ad verin."
 
+msgid "Give the time you left"
+msgstr "Ayrıldığınız saati bildirin"
+
 msgid "Give the topic the device publishes on."
 msgstr "Cihazın yayın yaptığı konuyu girin."
 
@@ -11480,6 +11533,12 @@ msgstr "Verilen"
 #, python-format
 msgid "Given %(given)s"
 msgstr "Verilen %(given)s"
+
+#, python-format
+msgid "Given %(given)s. If it is not right, go back and choose Close it to enter another time."
+msgstr ""
+"Bildirildiği zaman: %(given)s. Doğru değilse geri dönün ve başka bir saat girmek için Kapat "
+"seçeneğini kullanın."
 
 msgid "Given as planned?"
 msgstr "Planlandığı gibi verildi mi?"
@@ -13507,6 +13566,9 @@ msgstr "Ayrıldı"
 msgid "Left %(date)s: %(reason)s"
 msgstr "Ayrıldı %(date)s: %(reason)s"
 
+msgid "Left at"
+msgstr "Ayrıldığı saat"
+
 #, python-format
 msgid "Left empty beside an oxygen: the latest fresh value at %(point)s at the sample’s time (%(now)s)."
 msgstr ""
@@ -14536,6 +14598,16 @@ msgstr "Gözlemin ya da önerinin kime ait olduğunu yazın."
 msgid "Name the units and a first and a last day."
 msgstr "Üniteleri ve bir ilk ve bir son günü belirtin."
 
+msgid "Names on site"
+msgstr "Sahadakilerin adları"
+
+msgid ""
+"Names on site shows the name of everyone clocked in on the farm, for an evacuation. Without it a "
+"person reads the names of the people they lead there, and the others as a number."
+msgstr ""
+"Sahadakilerin adları, bir tahliye için çiftlikte giriş yapmış herkesin adını gösterir. Bu yetki "
+"olmadan kişi yalnız yönettiği kişilerin adlarını, diğerlerini sayı olarak görür."
+
 msgid "Narrow"
 msgstr "Dar"
 
@@ -15524,6 +15596,12 @@ msgstr "Bu hesapla oturum açmayı deneyen olmadı."
 msgid "Nobody is called when the server or its alarm worker stops, or this could not be read."
 msgstr "Sunucu veya alarm servisi durduğunda kimseye haber verilmiyor veya bu okunamadı."
 
+msgid "Nobody is clocked in"
+msgstr "Kimse giriş yapmamış"
+
+msgid "Nobody is clocked in here."
+msgstr "Burada kimse giriş yapmamış."
+
 msgid "Nobody is expected today"
 msgstr "Bugün kimse beklenmiyor"
 
@@ -15533,6 +15611,9 @@ msgid ""
 msgstr ""
 "Bir kural kimi söyleyene kadar bir alarmdan kimse haberdar edilmez: bir rol ya da bir kişi, bir "
 "sahada ya da her sahada, bir önem derecesinden itibaren, bir seviyede."
+
+msgid "Nobody is planned now either. That does not mean that nobody is here."
+msgstr "Şu an planlı kimse de yok. Bu, burada kimse olmadığı anlamına gelmez."
 
 msgid "Nobody is planned today."
 msgstr "Bugün kimse planlanmadı."
@@ -17322,6 +17403,9 @@ msgstr ""
 "vardiyayı pasif yapın, kendi kodu ve yeni saatleriyle yeni bir vardiya ekleyin ve gelecek günleri"
 " ona planlayın."
 
+msgid "People on site"
+msgstr "Sahadaki kişiler"
+
 msgid "People to copy"
 msgstr "Kopyalanacak kişiler"
 
@@ -17511,6 +17595,9 @@ msgstr "Planlanan gün: %(date)s."
 
 msgid "Planned harvests and transports this plan cannot count:"
 msgstr "Bu planın hesaba katamadığı planlı hasat ve taşımalar:"
+
+msgid "Planned now, not clocked in"
+msgstr "Şu an planlı, giriş yapmamış"
 
 msgid "Planned off"
 msgstr "Planlı boş gün"
@@ -18013,6 +18100,9 @@ msgid ""
 msgstr ""
 "Veritabanının kendisinden okundu ve <code>%(app)s</code> uygulamasının <code>%(model)s</code> "
 "Django modeliyle eşleştirildi."
+
+msgid "Read it again"
+msgstr "Yeniden oku"
 
 msgid "Read the text, page by page"
 msgstr "Metni sayfa sayfa oku"
@@ -19957,6 +20047,9 @@ msgstr ""
 
 msgid "Someone signed in on this browser after this page was opened."
 msgstr "Bu sayfa açıldıktan sonra bu tarayıcıda birisi oturum açtı."
+
+msgid "Someone who is here and did not clock in is not counted, nor are visitors and drivers."
+msgstr "Burada olup giriş yapmamış kişiler sayılmaz; ziyaretçiler ve sürücüler de öyle."
 
 msgid "Something went wrong"
 msgstr "Bir şeyler ters gitti"
@@ -22296,6 +22389,9 @@ msgid_plural "The link works once and expires after %(hours)s hours."
 msgstr[0] "Bağlantı bir kez kullanılabilir ve %(hours)s saat sonra geçerliliğini yitirir."
 msgstr[1] "Bağlantı bir kez kullanılabilir ve %(hours)s saat sonra geçerliliğini yitirir."
 
+msgid "The list does not change by itself. Read it again for the people here now."
+msgstr "Liste kendiliğinden değişmez. Şu an burada olanlar için yeniden okuyun."
+
 msgid "The list was drawn for another year. Look at the days again."
 msgstr "Liste başka bir yıl içindi. Günlere yeniden bakın."
 
@@ -23521,6 +23617,9 @@ msgstr "Depodaki %(product)s kaydı bu arada değişti: yeniden gönderin."
 msgid "The store’s records are not available."
 msgstr "Deponun kayıtlarına ulaşılamıyor."
 
+msgid "The stretch was closed with the time the person gave."
+msgstr "Kayıt, kişinin bildirdiği saatle kapatıldı."
+
 msgid "The stretches these hours come from"
 msgstr "Bu saatlerin geldiği giriş-çıkışlar"
 
@@ -23707,6 +23806,14 @@ msgstr "Zaman okunamıyor"
 
 msgid "The time is missing"
 msgstr "Zaman eksik"
+
+msgid ""
+"The time or the stretch was changed while you were looking at it. Nothing was saved: look at it "
+"again."
+msgstr "Siz bakarken saat veya kayıt değiştirildi. Hiçbir şey kaydedilmedi: yeniden bakın."
+
+msgid "The time you left was sent to your lead, or whoever keeps attendance for you."
+msgstr "Ayrıldığınız saat sorumlunuza veya yoklamanızı tutan kişiye iletildi."
 
 msgid "The tone is between 1 and 8."
 msgstr "Ton 1 ile 8 arasındadır."
@@ -24219,6 +24326,9 @@ msgid ""
 msgstr ""
 "Ağ bağlantısı yok; bu nedenle bu kaydedilmedi. Girdikleriniz hâlâ burada. Bağlantı geri "
 "geldiğinde yeniden kaydedin."
+
+msgid "There is no time to confirm: the stretch was closed meanwhile."
+msgstr "Onaylanacak saat yok: kayıt bu arada kapatıldı."
 
 msgid "There is nothing to copy to this week. Choose another week."
 msgstr "Bu haftaya kopyalanacak bir şey yok. Başka bir hafta seçin."
@@ -24987,6 +25097,10 @@ msgstr "Bulunma saati"
 msgid "Time given"
 msgstr "Saat verildi"
 
+#, python-format
+msgid "Time given by the person: %(left)s"
+msgstr "Kişinin bildirdiği saat: %(left)s"
+
 msgid "Time is written as"
 msgstr "Zaman yazım biçimi"
 
@@ -25718,6 +25832,9 @@ msgstr "Viral hemorajik septisemi (VHS)"
 msgid "Viral nervous necrosis (VNN/VER)"
 msgstr "Viral sinir nekrozu (VNN/VER)"
 
+msgid "Visitors, drivers and others who do not clock in."
+msgstr "Ziyaretçiler, sürücüler ve giriş yapmayan diğer kişiler."
+
 msgid "Void"
 msgstr "İptal et"
 
@@ -26279,6 +26396,9 @@ msgstr "Deneyin başlamadan önce neyi sınadığı. Başlatmak için gereklidir
 msgid "What they went on past"
 msgstr "Neye rağmen devam ettiler"
 
+msgid "What this list cannot know"
+msgstr "Bu listenin bilemeyeceği şeyler"
+
 msgid "What time was it counted?"
 msgstr "Saat kaçta sayıldı?"
 
@@ -26320,6 +26440,9 @@ msgstr ""
 "Deniz bitine karşı bir ilaç sahanın yalnızca bazı birimlerinde verildiğinde: diğerlerinde neden "
 "açıkça gereksiz olduğu (lakselusforskriften § 9)."
 
+msgid "When a person says they left, for a clock-out they forgot: read by who closes the stretch."
+msgstr "Bir kişinin unuttuğu çıkış için ayrıldığını bildirdiği saat: kaydı kapatan kişi okur."
+
 msgid ""
 "When a probe’s daily mean and the same day’s water samples differ by more than this, the "
 "withdrawal says so; the lower always counts. 0 to 10 °C; 1.0 until you set another."
@@ -26341,6 +26464,9 @@ msgstr ""
 
 msgid "When and who"
 msgstr "Ne zaman ve kim"
+
+msgid "When did you leave?"
+msgstr "Ne zaman ayrıldınız?"
 
 msgid "When it happened, on the clock of the site; empty: now. The days before keep the water they had."
 msgstr "Ne zaman olduğu, sahanın saatine göre; boş: şimdi. Önceki günler o günkü suyuyla kalır."
@@ -26508,6 +26634,9 @@ msgstr "Nereye sunulur"
 msgid "Where “%(query)s” is in the text"
 msgstr "“%(query)s” metnin neresinde geçiyor"
 
+msgid "Whether a person who forgot to clock out has gone home: they stay on the list."
+msgstr "Çıkış yapmayı unutan birinin eve gidip gitmediği: kişi listede kalır."
+
 msgid "Whether it applies to the permit and county of the farm is unknown (Q9). Not built."
 msgstr "Çiftliğin iznine ve ilçesine uygulanıp uygulanmadığı bilinmiyor (Q9). Yapılmadı."
 
@@ -26601,8 +26730,22 @@ msgstr ""
 "Kim yapacak: Görevleri görebilen aktif kullanıcılar. Her biri görür ve herhangi biri başlatıp "
 "tamamlayabilir."
 
+msgid ""
+"Who is at another site today: each person stands under the site they are placed at, and who is "
+"placed at no site under Not placed."
+msgstr ""
+"Bugün başka bir sahada olanlar: herkes yerleştirildiği sahanın altında, sahası olmayanlar "
+"Yerleştirilmemiş altında yazılıdır."
+
 msgid "Who is called"
 msgstr "Kime haber verilir"
+
+msgid ""
+"Who is here without a clock-in. Who is planned now and not clocked in is named under each site: "
+"nobody knows whether they are here."
+msgstr ""
+"Giriş yapmadan burada olanlar. Şu an planlı olup giriş yapmamış olanlar her sahanın altında "
+"yazılıdır: burada olup olmadıklarını kimse bilmiyor."
 
 msgid "Who it goes back to."
 msgstr "Kime geri gittiği."
@@ -27067,6 +27210,10 @@ msgstr "Artık yeni parolanızla giriş yapabilirsiniz."
 msgid "You cannot deactivate your own account."
 msgstr "Kendi hesabınızı devre dışı bırakamazsınız."
 
+#, python-format
+msgid "You clocked in %(since)s and did not clock out."
+msgstr "%(since)s tarihinde giriş yaptınız ve çıkış yapmadınız."
+
 msgid "You do not enter or correct your own attendance."
 msgstr "Kendi yoklamanızı girmezsiniz ya da düzeltmezsiniz."
 
@@ -27082,8 +27229,19 @@ msgstr "Kendi günlerinizi planlamazsınız."
 msgid "You do not see this person on this day."
 msgstr "Bu kişiyi bu günde görmüyorsunuz."
 
+#, python-format
+msgid ""
+"You gave %(left)s as the time you left. Your lead, or whoever keeps attendance for you, has it to"
+" confirm."
+msgstr ""
+"Ayrıldığınız saati %(left)s olarak bildirdiniz. Sorumlunuzun veya yoklamanızı tutan kişinin "
+"onayını bekliyor."
+
 msgid "You have already acknowledged this alarm."
 msgstr "Bu alarmı zaten onayladınız."
+
+msgid "You have no forgotten clock-out to give a time for. It may have been closed meanwhile."
+msgstr "Saat bildireceğiniz unutulmuş bir çıkışınız yok. Bu arada kapatılmış olabilir."
 
 #, python-format
 msgid "You left %(channel)s."
@@ -27091,6 +27249,13 @@ msgstr "%(channel)s kanalından ayrıldınız."
 
 msgid "You may not open this page"
 msgstr "Bu sayfayı açamazsınız"
+
+msgid ""
+"You see the names of the people whose attendance or shifts you may read. The others are counted, "
+"without a name."
+msgstr ""
+"Yoklamasını veya vardiyalarını okuyabildiğiniz kişilerin adlarını görürsünüz. Diğerleri adsız "
+"olarak sayılır."
 
 msgid "You stop seeing its messages. Your messages stay, with your name; an owner can add you again."
 msgstr "Artık mesajlarını görmezsiniz. Mesajlarınız adınızla kalır; bir sahip sizi yeniden ekleyebilir."
@@ -27117,6 +27282,13 @@ msgstr ""
 
 msgid "Your farm console account: set your password"
 msgstr "Çiftlik konsolu hesabınız: parolanızı belirleyin"
+
+msgid ""
+"Your lead, or whoever keeps attendance for you, reads the time and closes the stretch. Until then"
+" you count as on site and cannot clock in again."
+msgstr ""
+"Sorumlunuz veya yoklamanızı tutan kişi saati okur ve kaydı kapatır. O zamana kadar sahada "
+"sayılırsınız ve yeniden giriş yapamazsınız."
 
 msgid "Your new password is saved. Use it the next time you sign in."
 msgstr "Yeni parolanız kaydedildi. Bir sonraki girişinizde kullanın."
@@ -29212,6 +29384,12 @@ msgstr "profil ataması"
 
 msgid "profile assignments"
 msgstr "profil atamaları"
+
+msgid "proposed clock-out"
+msgstr "önerilen çıkış"
+
+msgid "proposed clock-outs"
+msgstr "önerilen çıkışlar"
 
 msgid "protocol assignment"
 msgstr "protokol ataması"

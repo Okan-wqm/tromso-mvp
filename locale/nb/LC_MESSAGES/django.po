@@ -1950,6 +1950,10 @@ msgstr ""
 "det ikke."
 
 #, python-format
+msgid "%(name)s clocked in %(since)s and says they left %(left)s."
+msgstr "%(name)s stemplet inn %(since)s og oppgir å ha gått %(left)s."
+
+#, python-format
 msgid ""
 "%(name)s has already set a password: they sign in with it, or ask for a new link with “Forgot "
 "your password?”."
@@ -2666,6 +2670,30 @@ msgid "%(total)s person"
 msgid_plural "%(total)s people"
 msgstr[0] "%(total)s person"
 msgstr[1] "%(total)s personer"
+
+#, python-format
+msgid "%(total)s person clocked in"
+msgid_plural "%(total)s people clocked in"
+msgstr[0] "%(total)s person stemplet inn"
+msgstr[1] "%(total)s personer stemplet inn"
+
+#, python-format
+msgid "%(total)s person clocked in without a name for you"
+msgid_plural "%(total)s people clocked in without a name for you"
+msgstr[0] "%(total)s person stemplet inn, uten navn for deg"
+msgstr[1] "%(total)s personer stemplet inn, uten navn for deg"
+
+#, python-format
+msgid "%(total)s person planned now without a name for you"
+msgid_plural "%(total)s people planned now without a name for you"
+msgstr[0] "%(total)s person planlagt nå, uten navn for deg"
+msgstr[1] "%(total)s personer planlagt nå, uten navn for deg"
+
+#, python-format
+msgid "%(total)s person: not known whether they are here"
+msgid_plural "%(total)s people: not known whether they are here"
+msgstr[0] "%(total)s person: ikke kjent om personen er her"
+msgstr[1] "%(total)s personer: ikke kjent om de er her"
 
 #, python-format
 msgid "%(total)s, by %(who)s, %(when)s"
@@ -4992,6 +5020,9 @@ msgstr "Godtatt"
 msgid "Account"
 msgstr "Konto"
 
+msgid "Accounted for"
+msgstr "Gjort rede for"
+
 msgid "Accuracy"
 msgstr "Nøyaktighet"
 
@@ -6193,6 +6224,10 @@ msgstr "Slik den ble sendt inn."
 msgid "As given, to the gram (0.035 for 35 g)."
 msgstr "Som gitt, på grammet (0,035 for 35 g)."
 
+#, python-format
+msgid "As it was at %(moment)s (%(zone)s)"
+msgstr "Slik det var %(moment)s (%(zone)s)"
+
 msgid "As many tanks or systems as replicates; a system gives all its tanks to one replicate."
 msgstr "Like mange kar eller systemer som replikater; et system gir alle karene sine til ett replikat."
 
@@ -6432,6 +6467,9 @@ msgstr "Forsøkt"
 msgid "Attendance"
 msgstr "Oppmøte"
 
+msgid "Attendance record"
+msgstr "Oppmøtepost"
+
 msgid "Author"
 msgstr "Forfatter"
 
@@ -6485,6 +6523,9 @@ msgstr "Tilbake innenfor grensen"
 
 msgid "Back to Production plans"
 msgstr "Tilbake til Produksjonsplaner"
+
+msgid "Back to Today"
+msgstr "Tilbake til I dag"
 
 msgid "Back to draft"
 msgstr "Tilbake til utkast"
@@ -7276,6 +7317,9 @@ msgstr "Endre passord"
 msgid "Change the last day"
 msgstr "Endre siste dag"
 
+msgid "Change the time you gave"
+msgstr "Endre tidspunktet du oppga"
+
 msgid "Changed"
 msgstr "Endret"
 
@@ -7730,6 +7774,9 @@ msgstr "Utstempling glemt"
 msgid "Clocked in by the person"
 msgstr "Stemplet inn av personen"
 
+msgid "Clocked in since"
+msgstr "Stemplet inn siden"
+
 #, python-format
 msgid "Clocked in since %(since)s."
 msgstr "Stemplet inn siden %(since)s."
@@ -7752,6 +7799,9 @@ msgstr "Lukk det store kortet"
 
 msgid "Close the big card (Esc)"
 msgstr "Lukk det store kortet (Esc)"
+
+msgid "Close with this time"
+msgstr "Lukk med dette tidspunktet"
 
 msgid "Close without filing"
 msgstr "Lukk uten innsending"
@@ -11411,6 +11461,9 @@ msgstr "Oppgi temperaturkolonnene først: rutenettet følger dem."
 msgid "Give the template a name."
 msgstr "Gi malen et navn."
 
+msgid "Give the time you left"
+msgstr "Oppgi når du gikk"
+
 msgid "Give the topic the device publishes on."
 msgstr "Oppgi emnet apparatet publiserer på."
 
@@ -11434,6 +11487,12 @@ msgstr "Gitt"
 #, python-format
 msgid "Given %(given)s"
 msgstr "Gitt %(given)s"
+
+#, python-format
+msgid "Given %(given)s. If it is not right, go back and choose Close it to enter another time."
+msgstr ""
+"Oppgitt %(given)s. Stemmer det ikke, gå tilbake og velg Lukk den for å skrive inn et annet "
+"tidspunkt."
 
 msgid "Given as planned?"
 msgstr "Gitt som planlagt?"
@@ -13442,6 +13501,9 @@ msgstr "Sluttet"
 msgid "Left %(date)s: %(reason)s"
 msgstr "Gikk ut %(date)s: %(reason)s"
 
+msgid "Left at"
+msgstr "Gikk"
+
 #, python-format
 msgid "Left empty beside an oxygen: the latest fresh value at %(point)s at the sample’s time (%(now)s)."
 msgstr ""
@@ -14469,6 +14531,16 @@ msgstr "Oppgi hvem observasjonen eller rådet kommer fra."
 msgid "Name the units and a first and a last day."
 msgstr "Oppgi enhetene og en første og en siste dag."
 
+msgid "Names on site"
+msgstr "Navn på stedet"
+
+msgid ""
+"Names on site shows the name of everyone clocked in on the farm, for an evacuation. Without it a "
+"person reads the names of the people they lead there, and the others as a number."
+msgstr ""
+"Navn på stedet viser navnet på alle som er stemplet inn på anlegget, til en evakuering. Uten den "
+"ser en person navnene på dem personen leder, og de andre som et tall."
+
 msgid "Narrow"
 msgstr "Smal"
 
@@ -15467,6 +15539,12 @@ msgstr "Ingen har prøvd å logge inn med denne kontoen."
 msgid "Nobody is called when the server or its alarm worker stops, or this could not be read."
 msgstr "Ingen varsles når serveren eller alarmtjenesten stanser, eller dette kunne ikke leses."
 
+msgid "Nobody is clocked in"
+msgstr "Ingen er stemplet inn"
+
+msgid "Nobody is clocked in here."
+msgstr "Ingen er stemplet inn her."
+
 msgid "Nobody is expected today"
 msgstr "Ingen forventes i dag"
 
@@ -15476,6 +15554,9 @@ msgid ""
 msgstr ""
 "Ingen varsles om en alarm før en regel sier hvem: en rolle eller en person, på én lokalitet eller"
 " alle, fra en alvorlighetsgrad, på et nivå."
+
+msgid "Nobody is planned now either. That does not mean that nobody is here."
+msgstr "Ingen er planlagt nå heller. Det betyr ikke at ingen er her."
 
 msgid "Nobody is planned today."
 msgstr "Ingen er planlagt i dag."
@@ -17264,6 +17345,9 @@ msgstr ""
 "Noen har arbeidet dette skiftet: nye tider ville endre timene for de dagene. Sett dette skiftet "
 "inaktivt, legg til et nytt med egen kode og de nye tidene, og planlegg de kommende dagene på det."
 
+msgid "People on site"
+msgstr "Personer på stedet"
+
 msgid "People to copy"
 msgstr "Personer å kopiere"
 
@@ -17453,6 +17537,9 @@ msgstr "Planlagt %(date)s."
 
 msgid "Planned harvests and transports this plan cannot count:"
 msgstr "Planlagt høsting og transport som denne planen ikke kan regne med:"
+
+msgid "Planned now, not clocked in"
+msgstr "Planlagt nå, ikke stemplet inn"
 
 msgid "Planned off"
 msgstr "Planlagt fri"
@@ -17955,6 +18042,9 @@ msgid ""
 msgstr ""
 "Lest fra selve databasen og koblet til Django-modellen <code>%(model)s</code> i appen "
 "<code>%(app)s</code>."
+
+msgid "Read it again"
+msgstr "Les på nytt"
 
 msgid "Read the text, page by page"
 msgstr "Les teksten side for side"
@@ -19902,6 +19992,9 @@ msgstr ""
 
 msgid "Someone signed in on this browser after this page was opened."
 msgstr "Noen logget inn i denne nettleseren etter at denne siden ble åpnet."
+
+msgid "Someone who is here and did not clock in is not counted, nor are visitors and drivers."
+msgstr "En som er her uten å ha stemplet inn, er ikke talt med, heller ikke besøkende og sjåfører."
 
 msgid "Something went wrong"
 msgstr "Noe gikk galt"
@@ -22230,6 +22323,9 @@ msgid_plural "The link works once and expires after %(hours)s hours."
 msgstr[0] "Lenken virker én gang og utløper etter %(hours)s time."
 msgstr[1] "Lenken virker én gang og utløper etter %(hours)s timer."
 
+msgid "The list does not change by itself. Read it again for the people here now."
+msgstr "Listen endrer seg ikke av seg selv. Les på nytt for å se hvem som er her nå."
+
 msgid "The list was drawn for another year. Look at the days again."
 msgstr "Listen gjaldt et annet år. Se på dagene igjen."
 
@@ -23456,6 +23552,9 @@ msgstr "Lagerets oppføring av %(product)s ble endret i mellomtiden: send det p�
 msgid "The store’s records are not available."
 msgstr "Lagerets oppføringer er ikke tilgjengelige."
 
+msgid "The stretch was closed with the time the person gave."
+msgstr "Oppmøtet ble lukket med tidspunktet personen oppga."
+
 msgid "The stretches these hours come from"
 msgstr "Stemplingene disse timene kommer fra"
 
@@ -23638,6 +23737,14 @@ msgstr "Tiden kan ikke leses"
 
 msgid "The time is missing"
 msgstr "Tiden mangler"
+
+msgid ""
+"The time or the stretch was changed while you were looking at it. Nothing was saved: look at it "
+"again."
+msgstr "Tidspunktet eller oppmøtet ble endret mens du så på det. Ingenting ble lagret: se på det igjen."
+
+msgid "The time you left was sent to your lead, or whoever keeps attendance for you."
+msgstr "Tidspunktet du gikk er sendt til lederen din, eller den som fører oppmøte for deg."
 
 msgid "The tone is between 1 and 8."
 msgstr "Fargen er mellom 1 og 8."
@@ -24143,6 +24250,9 @@ msgid ""
 msgstr ""
 "Det er ikke noe nettverk, så dette er ikke lagret. Det du skrev inn, står her fortsatt. Lagre på "
 "nytt når nettverket er tilbake."
+
+msgid "There is no time to confirm: the stretch was closed meanwhile."
+msgstr "Det er ikke noe tidspunkt å bekrefte: oppmøtet ble lukket i mellomtiden."
 
 msgid "There is nothing to copy to this week. Choose another week."
 msgstr "Det er ingenting å kopiere til denne uken. Velg en annen uke."
@@ -24913,6 +25023,10 @@ msgstr "Tidspunkt funnet"
 msgid "Time given"
 msgstr "Klokkeslett oppgitt"
 
+#, python-format
+msgid "Time given by the person: %(left)s"
+msgstr "Tidspunkt oppgitt av personen: %(left)s"
+
 msgid "Time is written as"
 msgstr "Tiden skrives som"
 
@@ -25643,6 +25757,9 @@ msgstr "Viral hemoragisk septikemi (VHS)"
 msgid "Viral nervous necrosis (VNN/VER)"
 msgstr "Viral nervøs nekrose (VNN/VER)"
 
+msgid "Visitors, drivers and others who do not clock in."
+msgstr "Besøkende, sjåfører og andre som ikke stempler inn."
+
 msgid "Void"
 msgstr "Annuller"
 
@@ -26201,6 +26318,9 @@ msgstr "Hva forsøket tester, før det starter. Trengs for å starte det."
 msgid "What they went on past"
 msgstr "Hva de fortsatte tross"
 
+msgid "What this list cannot know"
+msgstr "Det denne listen ikke kan vite"
+
 msgid "What time was it counted?"
 msgstr "Hva var klokken da det ble telt?"
 
@@ -26242,6 +26362,9 @@ msgstr ""
 "Når et legemiddel mot lakselus bare gis i noen av lokalitetens enheter: hvorfor det åpenbart er "
 "unødvendig i de andre (lakselusforskriften § 9)."
 
+msgid "When a person says they left, for a clock-out they forgot: read by who closes the stretch."
+msgstr "Når en person oppgir å ha gått, for en glemt utstempling: leses av den som lukker oppmøtet."
+
 msgid ""
 "When a probe’s daily mean and the same day’s water samples differ by more than this, the "
 "withdrawal says so; the lower always counts. 0 to 10 °C; 1.0 until you set another."
@@ -26263,6 +26386,9 @@ msgstr ""
 
 msgid "When and who"
 msgstr "Når og hvem"
+
+msgid "When did you leave?"
+msgstr "Når gikk du?"
 
 msgid "When it happened, on the clock of the site; empty: now. The days before keep the water they had."
 msgstr "Når det skjedde, etter klokken på anlegget; tomt: nå. Dagene før beholder vannet de hadde."
@@ -26432,6 +26558,9 @@ msgstr "Hvor den sendes inn"
 msgid "Where “%(query)s” is in the text"
 msgstr "Hvor «%(query)s» står i teksten"
 
+msgid "Whether a person who forgot to clock out has gone home: they stay on the list."
+msgstr "Om en person som har glemt å stemple ut, har gått hjem: personen blir stående på listen."
+
 msgid "Whether it applies to the permit and county of the farm is unknown (Q9). Not built."
 msgstr "Om den gjelder for anleggets tillatelse og fylke er ukjent (Q9). Ikke bygget."
 
@@ -26527,8 +26656,22 @@ msgstr ""
 "Hvem som gjør den: aktive brukere som kan lese Oppgaver. Alle ser den, og hvem som helst av dem "
 "kan starte og fullføre den."
 
+msgid ""
+"Who is at another site today: each person stands under the site they are placed at, and who is "
+"placed at no site under Not placed."
+msgstr ""
+"Hvem som er på en annen lokalitet i dag: hver person står under lokaliteten personen er plassert "
+"på, og de uten en lokalitet under Ikke plassert."
+
 msgid "Who is called"
 msgstr "Hvem som varsles"
+
+msgid ""
+"Who is here without a clock-in. Who is planned now and not clocked in is named under each site: "
+"nobody knows whether they are here."
+msgstr ""
+"Hvem som er her uten å ha stemplet inn. De som er planlagt nå og ikke har stemplet inn, står "
+"under hver lokalitet: ingen vet om de er her."
 
 msgid "Who it goes back to."
 msgstr "Hvem det går tilbake til."
@@ -26990,6 +27133,10 @@ msgstr "Du kan nå logge inn med det nye passordet ditt."
 msgid "You cannot deactivate your own account."
 msgstr "Du kan ikke deaktivere din egen konto."
 
+#, python-format
+msgid "You clocked in %(since)s and did not clock out."
+msgstr "Du stemplet inn %(since)s og stemplet ikke ut."
+
 msgid "You do not enter or correct your own attendance."
 msgstr "Du legger ikke inn eller retter ditt eget oppmøte."
 
@@ -27005,8 +27152,19 @@ msgstr "Du planlegger ikke dine egne dager."
 msgid "You do not see this person on this day."
 msgstr "Du ser ikke denne personen denne dagen."
 
+#, python-format
+msgid ""
+"You gave %(left)s as the time you left. Your lead, or whoever keeps attendance for you, has it to"
+" confirm."
+msgstr ""
+"Du oppga at du gikk %(left)s. Lederen din, eller den som fører oppmøte for deg, har tidspunktet "
+"til bekreftelse."
+
 msgid "You have already acknowledged this alarm."
 msgstr "Du har allerede kvittert denne alarmen."
+
+msgid "You have no forgotten clock-out to give a time for. It may have been closed meanwhile."
+msgstr "Du har ingen glemt utstempling å oppgi tidspunkt for. Den kan ha blitt lukket i mellomtiden."
 
 #, python-format
 msgid "You left %(channel)s."
@@ -27014,6 +27172,13 @@ msgstr "Du har forlatt %(channel)s."
 
 msgid "You may not open this page"
 msgstr "Du kan ikke åpne denne siden"
+
+msgid ""
+"You see the names of the people whose attendance or shifts you may read. The others are counted, "
+"without a name."
+msgstr ""
+"Du ser navnene på dem du har lov til å lese oppmøtet eller skiftene til. De andre er talt med, "
+"uten navn."
 
 msgid "You stop seeing its messages. Your messages stay, with your name; an owner can add you again."
 msgstr ""
@@ -27042,6 +27207,13 @@ msgstr ""
 
 msgid "Your farm console account: set your password"
 msgstr "Kontoen din i driftskonsollen: velg passord"
+
+msgid ""
+"Your lead, or whoever keeps attendance for you, reads the time and closes the stretch. Until then"
+" you count as on site and cannot clock in again."
+msgstr ""
+"Lederen din, eller den som fører oppmøte for deg, leser tidspunktet og lukker oppmøtet. Til da "
+"regnes du som til stede og kan ikke stemple inn igjen."
 
 msgid "Your new password is saved. Use it the next time you sign in."
 msgstr "Det nye passordet ditt er lagret. Bruk det neste gang du logger inn."
@@ -29134,6 +29306,12 @@ msgstr "profiltildeling"
 
 msgid "profile assignments"
 msgstr "profiltildelinger"
+
+msgid "proposed clock-out"
+msgstr "foreslått utstempling"
+
+msgid "proposed clock-outs"
+msgstr "foreslåtte utstemplinger"
 
 msgid "protocol assignment"
 msgstr "protokolltildeling"

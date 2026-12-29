@@ -4005,7 +4005,8 @@
         "alarms/tests/test_pages.py",
         "alarms/tests/test_queue_repair.py",
         "alarms/tests/test_reference.py",
-        "alarms/tests/test_snooze.py"
+        "alarms/tests/test_snooze.py",
+        "seamap/tests/test_history.py"
       ]
     },
     {
@@ -19271,6 +19272,19 @@
           "why": ""
         },
         {
+          "name": "sea_reach_km",
+          "field": "sea_reach_km",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SiteForm › Sea data"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "timezone",
           "field": "timezone",
           "type": "varchar(50)",
@@ -19506,6 +19520,12 @@
           "conditional": false
         },
         {
+          "name": "chk_sites_sea_reach",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_sites_timezone_given",
           "kind": "check",
           "fields": [],
@@ -19611,6 +19631,7 @@
             "altitude": "Location",
             "temperature_source": "Sea data",
             "sea_depth_m": "Sea data",
+            "sea_reach_km": "Sea data",
             "site_manager": "Contact",
             "contact_email": "Contact",
             "contact_phone": "Contact",
@@ -19758,6 +19779,7 @@
         "alarms/tests/test_migration_reverse.py",
         "alarms/tests/test_migration_subjects.py",
         "alarms/tests/test_reaction.py",
+        "seamap/tests/test_feeding.py",
         "seamap/tests/test_history.py",
         "seamap/tests/test_views.py"
       ]
@@ -42357,6 +42379,17 @@
           "why": "where the site’s sea is read, as found for its coordinates and depth"
         },
         {
+          "name": "coming",
+          "field": "coming",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
           "name": "site_latitude",
           "field": "site_latitude",
           "type": "numeric(9, 6)",
@@ -42381,6 +42414,17 @@
         {
           "name": "depth_m",
           "field": "depth_m",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "reach_km",
+          "field": "reach_km",
           "type": "smallint",
           "null": false,
           "choices": [],
@@ -42495,7 +42539,8 @@
           "kind": "unique",
           "fields": [
             "site",
-            "quantity"
+            "quantity",
+            "coming"
           ],
           "conditional": false
         },
@@ -47607,7 +47652,8 @@
         "monitoring/tests/test_read.py",
         "monitoring/tests/test_render.py",
         "sensors/tests/test_timescale.py",
-        "alarms/tests/test_derived_fresh.py"
+        "alarms/tests/test_derived_fresh.py",
+        "seamap/tests/test_png.py"
       ]
     },
     {

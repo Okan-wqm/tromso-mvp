@@ -2967,6 +2967,9 @@ msgid ""
 "every."
 msgstr "%(heartbeat)d saniyelik nabız, cihazın gönderim aralığı olan %(interval)d saniyeden kısadır."
 
+msgid "A history is kept for sea cage sites that are not closed."
+msgstr "Geçmiş, kapalı olmayan deniz kafesi sahaları için tutulur."
+
 msgid "A job that comes back: every day, on chosen weekdays, or on a day of the month."
 msgstr "Tekrar eden bir iş: her gün, seçilen hafta günlerinde veya ayın bir gününde."
 
@@ -5303,6 +5306,9 @@ msgstr "Bu sayımdan önce"
 msgid "Begun at"
 msgstr "Başlangıç"
 
+msgid "Being read to replace the present one"
+msgstr "Şimdikinin yerini almak için okunuyor"
+
 msgid "Below"
 msgstr "Altında"
 
@@ -6565,15 +6571,31 @@ msgstr "Copernicus Marine zamanında yanıt vermedi."
 msgid "Copernicus Marine does not answer at the moment."
 msgstr "Copernicus Marine şu anda yanıt vermiyor."
 
+msgid "Copernicus Marine has no temperature for these days"
+msgstr "Copernicus Marine’de bu günlerin sıcaklığı yok"
+
 msgid "Copernicus Marine has no temperature for this day"
 msgstr "Copernicus Marine’de bu günün sıcaklığı yok"
+
+#, python-format
+msgid "Copernicus Marine has no temperature on %(days)s"
+msgstr "Copernicus Marine’de şu günlerin sıcaklığı yok: %(days)s"
+
+#, python-format
+msgid "Copernicus Marine has no temperature on %(days)s, read at %(temperature)s °C, %(source)s"
+msgstr ""
+"Copernicus Marine’de şu günlerin sıcaklığı yok: %(days)s; bu günlerde %(temperature)s °C alındı "
+"(%(source)s)"
 
 msgid "Copernicus Marine, held"
 msgstr "Copernicus Marine, sabit tutuldu"
 
+msgid "Copernicus Marine’s days are still being read"
+msgstr "Copernicus Marine’in günleri hâlâ okunuyor"
+
 #, python-format
-msgid "Copernicus Marine’s model at %(depth)s m"
-msgstr "Copernicus Marine modeli, %(depth)s m derinlik"
+msgid "Copernicus Marine’s model at %(depth)s m, %(km)s km from the site"
+msgstr "Copernicus Marine modeli, %(depth)s m derinlik, sahadan %(km)s km uzakta"
 
 #, python-format
 msgid "Copernicus’ dataset begins on %(day)s."
@@ -8383,6 +8405,9 @@ msgid "Farmed or wild-caught? The cleaner-fish report asks it of every cleaner f
 msgstr ""
 "Yetiştirilmiş mi, doğadan mı yakalanmış? Temizleyici balık raporu bunu her temizleyici balık için"
 " ister."
+
+msgid "Farthest sea to read (km)"
+msgstr "Okunacak en uzak deniz (km)"
 
 msgid "Fasting"
 msgstr "Aç bırakma"
@@ -13098,11 +13123,19 @@ msgid "Nothing for this day."
 msgstr "Bu gün için bir şey yok."
 
 #, python-format
+msgid "Nothing for this day: the product begins on %(day)s."
+msgstr "Bu gün için veri yok: ürün %(day)s günü başlıyor."
+
+#, python-format
 msgid "Nothing for this day; the newest is of %(day)s."
 msgstr "Bu gün için bir şey yok; en yenisi %(day)s tarihli."
 
 msgid "Nothing found"
 msgstr "Hiçbir şey bulunmadı"
+
+#, python-format
+msgid "Nothing from the %(source)s for this day"
+msgstr "%(source)s bu gün için veri vermiyor"
 
 msgid "Nothing in stock"
 msgstr "Stokta hiçbir şey yok"
@@ -15928,6 +15961,9 @@ msgstr "Deniz kimyası haritası"
 msgid "Sea data"
 msgstr "Deniz verisi"
 
+msgid "Sea data read from"
+msgstr "Deniz verisinin okunduğu yer"
+
 msgid "Sea lice"
 msgstr "Deniz biti"
 
@@ -17562,6 +17598,10 @@ msgstr "Adres yanlış ya da gösterdiği kayıt silinmiş."
 msgid "The address lacks a key its protocol needs."
 msgstr "Adreste, protokolünün gerektirdiği bir anahtar eksik."
 
+#, python-format
+msgid "The address names a site that is not here, or has no coordinates: this is %(site)s."
+msgstr "Adresteki saha burada yok ya da koordinatı girilmemiş: gösterilen saha %(site)s."
+
 msgid "The address of a mis-sent invitation"
 msgstr "Yanlış gönderilen bir davetin adresi"
 
@@ -18908,6 +18948,15 @@ msgstr ""
 "ölçülen sıcaklık; sonradan atanan ya da ölçülen hiçbir şey sayılmaz."
 
 #, python-format
+msgid ""
+"The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s); nothing assigned"
+" since counts in it. The open sea’s temperature is Copernicus Marine’s figure of that day as it "
+"is today."
+msgstr ""
+"Planın %(date)s günkü hâli: o güne kadar kaydedilmiş atamalar (%(tables)s); sonradan atananlar "
+"sayılmaz. Açık denizin sıcaklığı, Copernicus Marine’in o gün için bugünkü değeridir."
+
+#, python-format
 msgid "The plan from %(start)s is not drawn: %(why)s"
 msgstr "%(start)s başlangıçlı plan çizilmedi: %(why)s"
 
@@ -19558,10 +19607,12 @@ msgstr "Ekibin bir yürütücüsü olmalı."
 
 msgid ""
 "The temperature and the oxygen of the sea are kept at this depth, two years back: the depth the "
-"fish stand at. Copernicus’ nearest level is taken."
+"fish stand at. Copernicus’ nearest level is taken. They are read by themselves once the site is "
+"saved; Operations › Sea chemistry map shows them."
 msgstr ""
-"Denizin sıcaklığı ve oksijeni bu derinlikte, iki yıl geriye saklanır: balıkların durduğu "
-"derinlik. Copernicus’un en yakın katmanı alınır."
+"Denizin sıcaklığı ve oksijeni bu derinlikte, iki yıl geriye doğru tutulur: balığın durduğu "
+"derinlik. Copernicus’un en yakın seviyesi alınır. Saha kaydedilince kendiliğinden okunur; "
+"Operasyonlar › Deniz kimyası haritası gösterir."
 
 #, python-format
 msgid "The temperature is %(source)s."
@@ -20054,10 +20105,12 @@ msgstr "Termal bitten arındırma"
 
 msgid ""
 "These are Copernicus’ figures for the open sea round the place, not measurements at the cages. "
-"Nothing here raises an alarm."
+"Nothing here raises an alarm. A model can be wrong: hold an unlikely figure against your own "
+"measurement."
 msgstr ""
-"Bunlar Copernicus’un, yerin çevresindeki açık deniz için verdiği sayılardır; kafeslerde yapılmış "
-"ölçümler değildir. Buradaki hiçbir şey alarm vermez."
+"Bunlar Copernicus’un, yerin çevresindeki açık deniz için verdiği değerlerdir; kafeslerdeki "
+"ölçümler değildir. Buradaki hiçbir şey alarm üretmez. Model yanılabilir: beklenmedik bir değeri "
+"kendi ölçümünüzle karşılaştırın."
 
 msgid ""
 "These are defaults the company can change, not the law: confirm them with your agreements. A "
@@ -21785,6 +21838,13 @@ msgstr "İşin yapıldığı yer: bütün bir saha, bir üretim departmanı, bir
 
 msgid "Where the knowledge comes from: every entry has exactly one source."
 msgstr "Bilginin geldiği yer: her kaydın tam olarak bir kaynağı vardır."
+
+msgid ""
+"Where the model has no sea at the site itself (a fjord, a narrow sound), the nearest sea it has "
+"is read, up to this far; farther than this, the site has none. Each figure says its distance."
+msgstr ""
+"Modelde sahanın bulunduğu yer deniz değilse (fiyort, dar boğaz), en çok bu uzaklığa kadar en "
+"yakın deniz okunur; daha uzaksa sahanın verisi olmaz. Her değer uzaklığını yazar."
 
 msgid ""
 "Where the salt in its water comes from. Fresh water with salt added (NaCl, for smolt or against "
@@ -23992,6 +24052,9 @@ msgstr "ofis departmanları"
 msgid "old"
 msgstr "eski"
 
+msgid "old sea temperature"
+msgstr "eski deniz sıcaklığı"
+
 #, python-format
 msgid "on call %(phone)s"
 msgstr "nöbet %(phone)s"
@@ -24590,6 +24653,9 @@ msgid ""
 msgstr ""
 "burada ölçülen iletkenlik PSS-78’in aralığının dışında (42 ‰’den fazla), bu yüzden ondan tuzluluk"
 " hesaplanmıyor; tuzluluğu ölçün"
+
+msgid "the days before are still being read"
+msgstr "önceki günler hâlâ okunuyor"
 
 #, python-format
 msgid "the figure of %(day)s, held"

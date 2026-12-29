@@ -2947,6 +2947,9 @@ msgstr ""
 "Et hjerteslag på %(heartbeat)d sekunder er kortere enn de %(interval)d sekundene apparatet sender"
 " med."
 
+msgid "A history is kept for sea cage sites that are not closed."
+msgstr "Historikk lagres for merdlokaliteter i sjø som ikke er lagt ned."
+
 msgid "A job that comes back: every day, on chosen weekdays, or on a day of the month."
 msgstr "En jobb som kommer igjen: hver dag, på valgte ukedager eller på en dag i måneden."
 
@@ -5287,6 +5290,9 @@ msgstr "Før denne tellingen"
 msgid "Begun at"
 msgstr "Startet"
 
+msgid "Being read to replace the present one"
+msgstr "Leses inn for å erstatte den nåværende"
+
 msgid "Below"
 msgstr "Under"
 
@@ -6539,15 +6545,29 @@ msgstr "Copernicus Marine svarte ikke i tide."
 msgid "Copernicus Marine does not answer at the moment."
 msgstr "Copernicus Marine svarer ikke for øyeblikket."
 
+msgid "Copernicus Marine has no temperature for these days"
+msgstr "Copernicus Marine har ingen temperatur for disse dagene"
+
 msgid "Copernicus Marine has no temperature for this day"
 msgstr "Copernicus Marine har ingen temperatur for denne dagen"
+
+#, python-format
+msgid "Copernicus Marine has no temperature on %(days)s"
+msgstr "Copernicus Marine har ingen temperatur for %(days)s"
+
+#, python-format
+msgid "Copernicus Marine has no temperature on %(days)s, read at %(temperature)s °C, %(source)s"
+msgstr "Copernicus Marine har ingen temperatur for %(days)s, lest ved %(temperature)s °C, %(source)s"
 
 msgid "Copernicus Marine, held"
 msgstr "Copernicus Marine, holdt"
 
+msgid "Copernicus Marine’s days are still being read"
+msgstr "Dagene fra Copernicus Marine leses fortsatt inn"
+
 #, python-format
-msgid "Copernicus Marine’s model at %(depth)s m"
-msgstr "Copernicus Marines modell på %(depth)s m"
+msgid "Copernicus Marine’s model at %(depth)s m, %(km)s km from the site"
+msgstr "Copernicus Marines modell på %(depth)s m, %(km)s km fra lokaliteten"
 
 #, python-format
 msgid "Copernicus’ dataset begins on %(day)s."
@@ -6847,7 +6867,7 @@ msgid "Danish"
 msgstr "Dansk"
 
 msgid "Dashed: forecast."
-msgstr "Stiplet: varsel."
+msgstr "Stiplet: prognose."
 
 #, python-format
 msgid "Dashed: the plan ahead of today (%(date)s)."
@@ -8352,6 +8372,9 @@ msgstr "Oppdrett eller villfanget er ikke oppgitt"
 msgid "Farmed or wild-caught? The cleaner-fish report asks it of every cleaner fish."
 msgstr "Oppdrett eller villfanget? Rensefiskrapporten spør om dette for all rensefisk."
 
+msgid "Farthest sea to read (km)"
+msgstr "Lengste avstand til sjøen som leses (km)"
+
 msgid "Fasting"
 msgstr "Sulting"
 
@@ -9071,7 +9094,7 @@ msgid "For the oxygen saturation."
 msgstr "For oksygenmetningen."
 
 msgid "Forecast"
-msgstr "Varsel"
+msgstr "Prognose"
 
 msgid "Foreign key"
 msgstr "Fremmednøkkel"
@@ -13060,11 +13083,19 @@ msgid "Nothing for this day."
 msgstr "Ingenting for denne dagen."
 
 #, python-format
+msgid "Nothing for this day: the product begins on %(day)s."
+msgstr "Ingenting for denne dagen: produktet begynner %(day)s."
+
+#, python-format
 msgid "Nothing for this day; the newest is of %(day)s."
 msgstr "Ingenting for denne dagen; det nyeste er fra %(day)s."
 
 msgid "Nothing found"
 msgstr "Ingenting funnet"
+
+#, python-format
+msgid "Nothing from the %(source)s for this day"
+msgstr "Ingenting fra %(source)s for denne dagen"
 
 msgid "Nothing in stock"
 msgstr "Ingen beholdning"
@@ -15886,6 +15917,9 @@ msgstr "Havkjemikart"
 msgid "Sea data"
 msgstr "Havdata"
 
+msgid "Sea data read from"
+msgstr "Havdata leses fra"
+
 msgid "Sea lice"
 msgstr "Lakselus"
 
@@ -17512,6 +17546,12 @@ msgstr "Adressen er feil, eller det den viste er slettet."
 msgid "The address lacks a key its protocol needs."
 msgstr "Adressen mangler en nøkkel protokollen trenger."
 
+#, python-format
+msgid "The address names a site that is not here, or has no coordinates: this is %(site)s."
+msgstr ""
+"Adressen viser til en lokalitet som ikke finnes her, eller som mangler koordinater: dette er "
+"%(site)s."
+
 msgid "The address of a mis-sent invitation"
 msgstr "Adressen til en feilsendt invitasjon"
 
@@ -18852,6 +18892,16 @@ msgstr ""
 "innen da; ingenting som er tildelt eller målt siden teller i den."
 
 #, python-format
+msgid ""
+"The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s); nothing assigned"
+" since counts in it. The open sea’s temperature is Copernicus Marine’s figure of that day as it "
+"is today."
+msgstr ""
+"Planen slik den var %(date)s: tilordningene som var registrert da (%(tables)s); ingenting som er "
+"tilordnet siden, teller med. Temperaturen i åpent hav er Copernicus Marines tall for den dagen, "
+"slik det er i dag."
+
+#, python-format
 msgid "The plan from %(start)s is not drawn: %(why)s"
 msgstr "Planen fra %(start)s er ikke tegnet: %(why)s"
 
@@ -19507,10 +19557,12 @@ msgstr "Teamet trenger en leder."
 
 msgid ""
 "The temperature and the oxygen of the sea are kept at this depth, two years back: the depth the "
-"fish stand at. Copernicus’ nearest level is taken."
+"fish stand at. Copernicus’ nearest level is taken. They are read by themselves once the site is "
+"saved; Operations › Sea chemistry map shows them."
 msgstr ""
-"Havets temperatur og oksygen lagres på denne dybden, to år bakover: dybden fisken står på. "
-"Copernicus’ nærmeste nivå brukes."
+"Temperatur og oksygen i sjøen lagres for dette dypet, to år tilbake: dypet der fisken står. Det "
+"nærmeste nivået hos Copernicus brukes. De leses inn av seg selv når lokaliteten er lagret; Drift "
+"› Havkjemikart viser dem."
 
 #, python-format
 msgid "The temperature is %(source)s."
@@ -19993,10 +20045,11 @@ msgstr "Termisk avlusing"
 
 msgid ""
 "These are Copernicus’ figures for the open sea round the place, not measurements at the cages. "
-"Nothing here raises an alarm."
+"Nothing here raises an alarm. A model can be wrong: hold an unlikely figure against your own "
+"measurement."
 msgstr ""
 "Dette er Copernicus’ tall for åpent hav rundt stedet, ikke målinger ved merdene. Ingenting her "
-"utløser en alarm."
+"utløser en alarm. En modell kan ta feil: hold et usannsynlig tall opp mot din egen måling."
 
 msgid ""
 "These are defaults the company can change, not the law: confirm them with your agreements. A "
@@ -21724,6 +21777,14 @@ msgstr "Hvor jobben gjøres: en hel lokalitet, en produksjonsavdeling, et system
 
 msgid "Where the knowledge comes from: every entry has exactly one source."
 msgstr "Hvor kunnskapen kommer fra: hver oppføring har nøyaktig én kilde."
+
+msgid ""
+"Where the model has no sea at the site itself (a fjord, a narrow sound), the nearest sea it has "
+"is read, up to this far; farther than this, the site has none. Each figure says its distance."
+msgstr ""
+"Når modellen ikke har sjø der lokaliteten ligger (en fjord, et trangt sund), leses den nærmeste "
+"sjøen den har, opp til denne avstanden; er det lenger, har lokaliteten ingen. Hvert tall oppgir "
+"avstanden."
 
 msgid ""
 "Where the salt in its water comes from. Fresh water with salt added (NaCl, for smolt or against "
@@ -23927,6 +23988,9 @@ msgstr "kontoravdelinger"
 msgid "old"
 msgstr "gammel"
 
+msgid "old sea temperature"
+msgstr "gammel sjøtemperatur"
+
 #, python-format
 msgid "on call %(phone)s"
 msgstr "vakt %(phone)s"
@@ -24525,6 +24589,9 @@ msgid ""
 msgstr ""
 "konduktiviteten målt her er utenfor området til PSS-78 (mer enn 42 ‰), så ingen salinitet regnes "
 "ut fra den; mål saliniteten"
+
+msgid "the days before are still being read"
+msgstr "dagene før leses fortsatt inn"
 
 #, python-format
 msgid "the figure of %(day)s, held"

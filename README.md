@@ -51,7 +51,8 @@ Tables `sites` and `site_contacts`. Cards with search by name, code or region; a
 inner tabs (Basic info, Location, Sea data, Contact, Reports); contacts saved as a whole list on the Contact tab;
 delete is a soft delete. **Sea data** says what the site's feeding reads its temperature from (`temperature_source`: its own
 sensors and water samples, the default, or Copernicus Marine, for a sea cage site only, held by a database check) and the
-depth the open sea's temperature and oxygen are kept at (`sea_depth_m`, 5 m until changed, 0 to 200): see Sea chemistry map.
+depth the open sea's temperature and oxygen are kept at (`sea_depth_m`, 5 m until changed, 0 to 200) and how far from the site
+that sea may be (`sea_reach_km`, 30 km, 1 to 100): see Sea chemistry map.
 Differences from the source:
 
 - Single company: no `tenantId`, no row-level security.
@@ -3274,9 +3275,16 @@ and the week or so ahead the model has, at the site's own depth (Copernicus' nea
   `seamap/services.py` is their one write path. They are public figures, not the farm's records, so no activity is logged.
 - **A figure is read again** once a day while it may still change: the days ahead and the last 30 (`history.SETTLED`, this
   project's own margin: a model replaces its forecasts by analyses). An older one stays as it was read.
-- **Never joined**: another place, another depth or a new version of the dataset is read whole anew, and the old days are
-  not shown for it. A day Copernicus left out is kept as empty, said, never filled in; a day that did not arrive is asked for
-  again. When Copernicus does not answer, what is kept is shown with the day it was read.
+- **Never joined**: another place or another depth is read whole anew, and the old days are not shown for it. A new version of
+  the dataset is read beside the old one, which goes on feeding, and takes over when it is whole, or when the old one no longer
+  has today; the activity log says so ("Sea data read from", by the system).
+- **A site keeps its model.** Its cell is looked for once and only a definite answer counts (`read.cell`): a product that does
+  not answer, or lacks the day, never hands the site to another model. Only Copernicus' own "none" is kept as an empty day (said,
+  never filled in); a refused or lost question is asked again, and an empty answer takes no kept figure away. When Copernicus
+  does not answer, what is kept is shown with the day it was read.
+- **How far the sea may be** is the site's own figure (`sites.sea_reach_km`, 30 km, 1 to 100; Sea data): where the site itself
+  is land for the model, the nearest cell with sea within it is read, else the site has none. Kept for sea cage sites that are
+  not closed.
 
 **What the feeding reads its temperature from** is each site's own choice (Facility › Sites, Sea data). *Own sensors and water
 samples* is the default and changes nothing. With *Copernicus Marine* (`farm/feeding/sea.py`, which the `seamap` app gives its
@@ -3284,9 +3292,11 @@ reader; `ration.Policy.basis` holds the rule) the rations, the growth estimate a
 
 1. the day's own kept figure, for a past day, today and every day ahead that the model has;
 2. past the forecast the temperature profile in force, else the last figure held;
-3. on a day without a figure, what they would read without the choice, and they say that Copernicus Marine has none.
+3. on a day without a figure, what they would read without the choice, and they say that Copernicus Marine has none, or that its
+   days are still being read; a plan names those days and what they read instead.
 
-Every page names it ("at 11.0 °C, Copernicus Marine’s model at 5 m", with "read on" when it is not today's reading). It caps the
+Every page names it, the monitoring card too ("at 11.0 °C, Copernicus Marine’s model at 5 m, 2.4 km from the site"; "read on"
+with the day when it is not a late reading, and the meal board marks it "old sea temperature"). It caps the
 growth as a measured temperature does. Changing the choice works the estimate since the last weighing out again. **Never from
 it**: a medicine withdrawal's and a fast's degree-days, the water page, the alarms: those read only what was measured. The
 oxygen is shown, not calculated with: a feeding table has no column for it.
@@ -3299,9 +3309,19 @@ oxygen is shown, not calculated with: a feeding table has no column for it.
   in cells of 0.5 to 7 km. They are the open sea round the place, never a measurement at the cages. Nothing here raises an
   alarm; only the kept temperature enters the feeding, and only of a site that chose it.
 - **What is missing is said** (`seamap/read.py`): no product for the place, no value that day, cloud or too little light (a
-  satellite's newest view is taken up to 10 days back and carries its own day), a service that does not answer. On land for
-  the model, the nearest sea within 30 km is read and its distance and direction said. In the dark months the satellites give
-  no chlorophyll over Norway; the model's is its own row. No product gives oxygen or pH for the Sea of Marmara.
+  satellite's newest view is taken up to 10 days back and carries its own day), a day before the product begins, a service that
+  does not answer. On land for the model, the nearest cell with sea within the site's own reach (30 km) is read, and its
+  distance and direction said: the sea is read off the picture of the water round the place (`seamap/png.py`), so "no sea
+  within 30 km" means none. Where one model lacks the day and the next one answers, the row says whose figure it is not. In the
+  dark months the satellites give no chlorophyll over Norway; the model's is its own row.
+- **The Sea of Marmara and its straits** (`catalogue.MARMARA_WATERS`) are read from their own model and from no other, and that
+  model for nothing else: in the north Aegean and the south-west Black Sea it is much further from what satellites measure than
+  those seas' models. No product gives oxygen or pH there.
+- **How right the models are** (checked on 29.12.2026 at some 60 places off Norway and Turkey): every figure is Copernicus'
+  own for the cell named. Against others' figures the temperature is off by 0.3 to 1.1 °C in the open sea (MET Norway's NorKyst
+  model, NOAA's satellite temperature). In fjords, sounds and gulfs it can be off by several degrees, and off Ordu and Giresun
+  the Black Sea model lost nearly all its oxygen in May and June 2025: hold an unlikely figure against your own measurement.
+  One cell that holds a constant instead of a result is left out (`catalogue.FILLED`).
 - **pH** is on the total scale (all four models publish `sea_water_ph_reported_on_total_scale`); the farm's meters read NBS.
 - **The products** are `seamap/catalogue.py`: per quantity its layers in the order they are asked, each with its DOI, cell
   size and extent. Copernicus renames its datasets' versions, so the newest is found in the service's own list at run time. A
@@ -3309,7 +3329,8 @@ oxygen is shown, not calculated with: a feeding table has no column for it.
 - **The way out** (`seamap/client.py`): the server asks, never the browser (the page's policy stays same-origin), two hosts
   over https only: `wmts.marine.copernicus.eu` (no account needed) and `tiles.emodnet-bathymetry.eu` (the base map). A
   question holds a day, a depth and a map pixel or tile, nothing of the company, of a site's name or of a person. The pixel is at
-  most about a quarter of a cell wide, so the service can tell roughly where a place lies.
+  most a sixteenth of a cell wide (30 to 400 m), so the service can tell about where a place lies. A value is asked in the
+  tiles of whole degrees: in the map's own the service reads a pixel up to 3 km too far south.
 - **Load**: each process has `SEAMAP_TILE_SLOTS` (2; 8 in development) and `SEAMAP_DATA_SLOTS` (1; 2) questions out at once;
   more get a 503 at once and the page asks again, so the farm's own pages always have a thread. Answers are kept in the
   process's memory within a fixed size; after three failures in a row a host is left alone for 30 s.

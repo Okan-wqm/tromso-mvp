@@ -472,7 +472,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 152 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 153 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1936,8 +1936,8 @@ A physical facility (locality).
 - **read**: sites tab (`/sites/`)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
-- **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_temperature_source (check); chk_sites_sea_depth (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 124 more
+- **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_temperature_source (check); chk_sites_sea_depth (check); chk_sites_sea_reach (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 125 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1973,6 +1973,7 @@ A physical facility (locality).
 | lice_area | varchar(10) |  |  | SiteForm › Location |
 | temperature_source | varchar(10) |  |  | SiteForm › Sea data |
 | sea_depth_m | smallint |  |  | SiteForm › Sea data |
+| sea_reach_km | smallint |  |  | SiteForm › Sea data |
 | timezone | varchar(50) |  |  | SiteForm › Basic info |
 | area_m2 | numeric(12, 2) | yes |  | SiteForm › Basic info |
 | water_capacity_m3 | numeric(12, 2) | yes |  | gap: no field on the Site form |
@@ -3969,7 +3970,7 @@ Where the temperature and the oxygen of the open sea are read for each site: Cop
 - **read**: seamap.views.answers.<locals>.wrapped (`/operations/sea/history/`); seamap.views.answers.<locals>.wrapped (`/operations/sea/history/csv/`)
 - **how it works**: Written by the page and by `manage.py sea_history` (the server’s jobs).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sea chemistry map › sea_places
-- **constraints**: uq_sea_places_site_quantity (unique: site, quantity); chk_sea_places_found_or_why (check)
+- **constraints**: uq_sea_places_site_quantity (unique: site, quantity, coming); chk_sea_places_found_or_why (check)
 - **tests that mention it**: `seamap/tests/test_history.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
@@ -3977,9 +3978,11 @@ Where the temperature and the oxygen of the open sea are read for each site: Cop
 | id | bigint |  |  | system: primary key |
 | site_id | uuid |  | sites (DO_NOTHING) | system: where the site’s sea is read, as found for its coordinates and depth |
 | quantity | varchar(20) |  |  | system: where the site’s sea is read, as found for its coordinates and depth |
+| coming | boolean |  |  | system: where the site’s sea is read, as found for its coordinates and depth |
 | site_latitude | numeric(9, 6) |  |  | system: where the site’s sea is read, as found for its coordinates and depth |
 | site_longitude | numeric(9, 6) |  |  | system: where the site’s sea is read, as found for its coordinates and depth |
 | depth_m | smallint |  |  | system: where the site’s sea is read, as found for its coordinates and depth |
+| reach_km | smallint |  |  | system: where the site’s sea is read, as found for its coordinates and depth |
 | looked_on | date |  |  | system: where the site’s sea is read, as found for its coordinates and depth |
 | dataset | varchar(200) |  |  | system: where the site’s sea is read, as found for its coordinates and depth |
 | level | varchar(40) |  |  | system: where the site’s sea is read, as found for its coordinates and depth |
@@ -4486,7 +4489,7 @@ One stored value of a channel at the device's time: the hypertable `sensors_read
 - **how it works**: A TimescaleDB hypertable; left out of the database viewer (billions of rows).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: left out on purpose (config/database.py)
 - **constraints**: chk_sensors_reading_value (check); chk_sensors_reading_quality (check); chk_sensors_reading_run (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 17 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 18 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

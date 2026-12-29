@@ -5588,6 +5588,7 @@
         "farm/tests/test_water.py",
         "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_points.py",
+        "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -5680,6 +5681,7 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_sharing.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_tasks_out_of_sight.py",
         "monitoring/tests/test_boards.py",
@@ -10732,10 +10734,12 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_sealing_schema.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_treatment_again_sealed.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_water_waiting_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_withdrawal_words_stored.py",
@@ -11559,6 +11563,7 @@
         "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_water_waiting_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "alarms/tests/test_open_alarms.py"
@@ -23701,6 +23706,7 @@
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_lice_waiting_sealed.py",
         "experiments/tests/test_oversee.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_golden.py"
@@ -25364,6 +25370,7 @@
         "inventory/tests/test_services.py",
         "inventory/tests/test_words.py",
         "reports/tests/test_lice.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_read.py",
@@ -29919,6 +29926,7 @@
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_points.py",
+        "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_sign.py",
@@ -29986,6 +29994,7 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_sharing.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_start.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_said.py",
@@ -31663,6 +31672,7 @@
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_lice_waiting_sealed.py",
         "experiments/tests/test_pages.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_golden.py",
         "monitoring/tests/test_templates_db.py"
@@ -40057,6 +40067,7 @@
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_last_day_sealed.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_treatment_again_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
@@ -40469,6 +40480,32 @@
           ],
           "unread": "",
           "unseen": ""
+        },
+        {
+          "name": "sample_days",
+          "field": "sample_days",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WaterFreshnessForm › Freshness"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/resources",
+            "farm/water"
+          ],
+          "shown_at": [
+            "the read page of water freshness",
+            "farm",
+            "farm/resources",
+            "farm/water"
+          ],
+          "unread": "",
+          "unseen": ""
         }
       ],
       "constraints": [
@@ -40482,6 +40519,12 @@
         },
         {
           "name": "chk_water_freshness_hours",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_water_freshness_sample_days",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -40546,6 +40589,7 @@
           "module": "farm.forms.water",
           "fields": {
             "fresh_hours": "Freshness",
+            "sample_days": "Freshness",
             "version": ""
           }
         }
@@ -40570,6 +40614,8 @@
         "farm/tests/test_phosphate.py",
         "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_ionic_inputs.py",
+        "farm/tests/test_water_waiting.py",
+        "experiments/tests/test_water_waiting_sealed.py",
         "alarms/tests/test_freshness.py"
       ]
     },
@@ -42403,6 +42449,7 @@
         "farm/tests/test_water_points.py",
         "farm/tests/test_water_resolver.py",
         "farm/tests/test_water_review3.py",
+        "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_guard.py",
@@ -42414,6 +42461,7 @@
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_water_waiting_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_pages.py",

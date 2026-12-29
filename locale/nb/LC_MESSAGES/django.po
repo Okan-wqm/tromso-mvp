@@ -749,8 +749,8 @@ msgstr[1] "%(count)d enheter kritiske"
 #, python-format
 msgid "%(count)d unit with a warning"
 msgid_plural "%(count)d units with a warning"
-msgstr[0] "%(count)d enhet med varsel"
-msgstr[1] "%(count)d enheter med varsel"
+msgstr[0] "%(count)d enhet med en advarsel"
+msgstr[1] "%(count)d enheter med en advarsel"
 
 #, python-format
 msgid "%(count)d unit with no limit"
@@ -1676,6 +1676,12 @@ msgid "%(label)s deleted with it"
 msgstr "%(label)s som slettes sammen med den"
 
 #, python-format
+msgid "%(label)s every day"
+msgid_plural "%(label)s every %(days)d days"
+msgstr[0] "%(label)s hver dag"
+msgstr[1] "%(label)s hver %(days)d. dag"
+
+#, python-format
 msgid "%(label)s kept with it"
 msgstr "%(label)s som beholdes med den"
 
@@ -1686,6 +1692,10 @@ msgstr "%(label)s knyttet til den"
 #, python-format
 msgid "%(label)s that lose their %(link)s"
 msgstr "%(label)s som mister koblingen «%(link)s»"
+
+#, python-format
+msgid "%(label)s: last %(time)s"
+msgstr "%(label)s: sist %(time)s"
 
 #, python-format
 msgid "%(label)s: measured %(moment)s"
@@ -1702,6 +1712,10 @@ msgstr "%(label)s: ingen ferske data"
 #, python-format
 msgid "%(label)s: no recent data, %(age)s old"
 msgstr "%(label)s: ingen ferske data, %(age)s gammel"
+
+#, python-format
+msgid "%(label)s: none in the last year"
+msgstr "%(label)s: ingen det siste året"
 
 #, python-format
 msgid "%(label)s: the stored value %(value)s is not in the form it is saved in."
@@ -3476,11 +3490,11 @@ msgstr[1] ""
 
 #, python-format
 msgid ""
-"A chitin synthesis inhibitor was given in the feed at %(site)s in the same period, in "
-"confidential work that is not shared with you."
+"A chitin synthesis inhibitor was given in the feed at %(site)s in the same period. The days are "
+"not shown: you may not see the fish of all its units."
 msgstr ""
-"En kitinsyntesehemmer ble gitt i fôret på %(site)s i samme periode, i konfidensielt arbeid som "
-"ikke er delt med deg."
+"En kitinsyntesehemmer ble gitt i fôret på %(site)s i samme periode. Dagene vises ikke: du har "
+"ikke tilgang til fisken i alle enhetene."
 
 msgid "A clock-in counts as forgotten after"
 msgstr "En innstempling regnes som glemt etter"
@@ -11332,6 +11346,9 @@ msgstr "Fra (g)"
 msgid "From 0 to 100. The shares of the owner’s outlets add up to at most 100."
 msgstr "Fra 0 til 100. Andelene til eierens utløp summerer seg til høyst 100."
 
+msgid "From 1 day to a year (365 days)."
+msgstr "Fra 1 dag til et år (365 dager)."
+
 msgid "From 1 hour to a year (8760 hours)."
 msgstr "Fra 1 time til et år (8760 timer)."
 
@@ -15456,6 +15473,13 @@ msgstr ""
 "Ingen av eierne av denne kanalen kan bruke Meldinger lenger. Du har vært medlem lengst, så nå "
 "styrer du den."
 
+msgid ""
+"No parameter has a sampling interval (Reference data › Water freshness), so no unit is said to "
+"wait."
+msgstr ""
+"Ingen parameter har et prøveintervall (Referansedata › Vannets ferskhet), så ingen enhet står som"
+" ventende."
+
 msgid "No parent (top level)"
 msgstr "Ingen overordnet (øverste nivå)"
 
@@ -15514,6 +15538,9 @@ msgstr "Ingen regel er registrert: årets helsekontroller telles ikke mot noe f�
 
 msgid "No samples match these filters."
 msgstr "Ingen prøver samsvarer med disse filtrene."
+
+msgid "No sampling point"
+msgstr "Ingen prøvepunkt"
 
 msgid "No sampling points here."
 msgstr "Ingen prøvepunkter her."
@@ -15691,6 +15718,9 @@ msgstr "Ingen enhet på lokaliteten hadde fisk i måneden: rapporten har ingenti
 
 msgid "No unit of the site held salmonids in the week: the report has nothing to file."
 msgstr "Ingen enhet på lokaliteten hadde laksefisk i uken: rapporten har ingenting å sende inn."
+
+msgid "No unit waits for a sample today."
+msgstr "Ingen enhet venter på prøve i dag."
 
 msgid "No unit with fish matches these filters."
 msgstr "Ingen enhet med fisk passer disse filtrene."
@@ -19100,6 +19130,9 @@ msgstr "Prøven oksygenets temperatur er fra"
 
 msgid "Sample: fish examined in each cage"
 msgstr "Utvalg: fisk som undersøkes i hver merd"
+
+msgid "Sampled every (days)"
+msgstr "Prøve tas hver (dager)"
 
 msgid "Samples"
 msgstr "Prøver"
@@ -25947,6 +25980,14 @@ msgstr ""
 msgid "Units stocked"
 msgstr "Enheter med fisk"
 
+#, python-format
+msgid ""
+"Units with fish and their loops, by the farm’s own intervals (Reference data › Water freshness): "
+"%(rules)s."
+msgstr ""
+"Enheter med fisk og sløyfene deres, etter anleggets egne intervaller (Referansedata › Vannets "
+"ferskhet): %(rules)s."
+
 msgid "Unknown"
 msgstr "Ukjent"
 
@@ -26250,11 +26291,17 @@ msgstr "Volum (m³)"
 msgid "Volunteer"
 msgstr "Frivillig"
 
+msgid "Waiting for a sample"
+msgstr "Venter på prøve"
+
 msgid "Waiting for their medicine from the store"
 msgstr "Venter på legemiddelet sitt fra lageret"
 
 msgid "Waiting for this week’s count"
 msgstr "Venter på ukens telling"
+
+msgid "Waits for"
+msgstr "Venter på"
 
 msgid "Wall"
 msgstr "Veggskjerm"
@@ -26324,6 +26371,17 @@ msgstr "Vannkjemi"
 
 msgid "Water chemistry report"
 msgstr "Vannkjemirapport"
+
+msgid ""
+"Water chemistry › Waiting for a sample lists the units with fish, and their loops, where it is "
+"measured and has no value of the last so many days (1: none today); a sensor’s fresh value "
+"counts. Empty: nobody is reminded of it. The program starts with the temperature and the oxygen "
+"every day: set your own, with your fish-health service."
+msgstr ""
+"Vannkjemi › Venter på prøve viser enhetene med fisk, og sløyfene deres, der den måles og ikke har"
+" noen verdi fra de siste så mange dagene (1: ingen i dag); en fersk sensorverdi teller. Tom: "
+"ingen blir minnet på den. Programmet starter med temperatur og oksygen hver dag: sett deres egne "
+"intervaller, sammen med fiskehelsetjenesten."
 
 msgid "Water depth (m)"
 msgstr "Vanndybde (m)"
@@ -30363,8 +30421,8 @@ msgctxt "quantity"
 msgid "units"
 msgstr "enheter"
 
-msgid "units of confidential work"
-msgstr "enheter i konfidensielt arbeid"
+msgid "units whose fish you may not see"
+msgstr "enheter med fisk du ikke har tilgang til"
 
 msgid "unknown"
 msgstr "ukjent"

@@ -28,7 +28,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from core import access, atomic, audit, sealing as core_sealing, softdelete
 from core.codes import next_code
 from core.models import AuditLog, EntryKey
-from farm.feeding import assignments
+from farm.feeding import assignments, read as feeding_read
 from farm.handling import check
 from farm.models import Batch, FeedingProtocol, ProtocolAssignment, Site, System, Tank
 from farm.models.feeding_protocol import ProtocolStatus
@@ -36,6 +36,8 @@ from farm.models.site import zone_of
 from farm.models.stock import on_a_closed_site
 from farm.stock.read import batches_ever_in
 from farm.stock.services import locked as stock_locked
+from tasks import read as tasks_read, services as tasks_services
+from tasks.models import Category, Task
 
 from . import allocation, read, sealing
 from . import design as design_module
@@ -792,7 +794,39 @@ def _diet_rows(experiment):
     return made
 
 
-def start(user, experiment, seen, version):
+def weighings(experiment):
+    """[(tank, day)] of the weighings the experiment's figures are read from, those still to come, by day: the fish of each
+    tank on its first day in the experiment and on its last (the feed conversion runs from the one to the other), from today
+    on. A tank whose fish are weighed today already has had that one (`feeding.read.measured_on`)."""
+    today = sealing.today(experiment.site)
+    placed = list(ReplicateUnit.objects.filter(replicate__group__experiment=experiment).select_related('unit'))
+    weighed = {unit_id for unit_id, _batch_id in feeding_read.measured_on([row.unit_id for row in placed], today)}
+    days = {(row.unit, day) for row in placed for day in (row.from_on, row.until_on)
+            if day > today or (day == today and row.unit_id not in weighed)}
+    return sorted(days, key=lambda each: (each[1], each[0].code))
+
+
+def weighers(experiment):
+    """The people who can be given the weighings' tasks: who reads tasks, and will see the experiment's tanks once it has
+    started (`sealing.kept_out`): a task nobody sees is a weighing nobody makes."""
+    able = list(tasks_read.readers())
+    out = {user.pk for user in sealing.kept_out(experiment, Task, able)}
+    return [user for user in able if user.pk not in out]
+
+
+def _make_weighing_tasks(user, experiment, people):
+    """A task at each tank for each weighing to come (`weighings`), for `people`, asked for with the start. Its words are any
+    farm's, never the experiment's: who keeps the fish (Oversee) reads the tank's tasks and not whose trial it is in, and a
+    task that leaves the days of a confidential experiment (the tank released, the task moved) is read by everyone."""
+    may = {each.pk for each in weighers(experiment)}
+    if any(each.pk not in may for each in people):
+        raise _refused(_('Someone chosen for the weighings does not see the tanks of this experiment: choose again.'))
+    return tasks_services.make(user, weighings(experiment), people, title=_('Weigh the fish'), category=Category.OTHER,
+                               description=_('Weigh a sample of the fish of this unit on this day and record the weighing: the '
+                                             'growth and the feed conversion are read from one weighing to the next.'))
+
+
+def start(user, experiment, seen, version, weighed_by=()):
     """Starts a draft: its design is fixed from now on (the triggers hold it for any writer), and the diet is applied.
     The experiment must have no error (`design.problems`, which includes a unit's own assignment that stands in the way:
     starting never ends another record), and the person must have acknowledged the warnings they were shown (`seen`, their
@@ -800,7 +834,9 @@ def start(user, experiment, seen, version):
     a diet level the farm's own assignment rows are written (unit scope, from the first to the last day of each placement,
     through `farm.feeding.assignments`, each logged as the dialog logs them), so the meal board follows the diet; they
     are found later by (unit, protocol, first day), with no link column. The batches the tanks held, the tanks and then
-    the experiment are locked, in that order. Logged on the experiment as "Status", with the warnings acknowledged."""
+    the experiment are locked, in that order. Logged on the experiment as "Status", with the warnings acknowledged. With
+    `weighed_by` (people) the weighings still to come are made tasks for them, in the same transaction
+    (`_make_weighing_tasks`)."""
     access.require(user, CHANGE)
     with transaction.atomic():
         unit_ids = set(ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
@@ -834,6 +870,8 @@ def start(user, experiment, seen, version):
             if warned:
                 changes[str(ACKNOWLEDGED)] = [None, '\n'.join(warned)]
             audit.record(user, AuditLog.Action.UPDATE, locked, changes)
+        if weighed_by:
+            _make_weighing_tasks(user, locked, weighed_by)
         return locked
 
 

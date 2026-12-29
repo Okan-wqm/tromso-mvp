@@ -19,6 +19,7 @@
     {% csrf_token %}
     {{ form.version }}
     {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% if form.weigh %}{% include "registration/_field.html" with field=form.weigh %}{% include "registration/_field.html" with field=form.weighed_by %}{% endif %}
     {% if findings.warnings %}
     {% with field=form.start_ack %}
     <div class="field{% if field.errors %} has-error{% endif %}">

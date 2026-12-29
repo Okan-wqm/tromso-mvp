@@ -225,6 +225,19 @@ class ApprovalTests(StartTestCase):
             self.assertNotContains(self.client.get(f'{detail}?ui={look}'), 'No approval for research')
 
 
+class WeighingDaysTests(StartTestCase):
+    def test_the_weighings_to_come_are_each_tanks_first_and_last_day_less_those_already_made(self):
+        # stocked, so weighed, today, which is day 0: only the last day is to come
+        self.assertEqual([(tank.code, day) for tank, day in services.weighings(self.trial)],
+                         [(tank.code, self.end) for tank in self.tanks[:4]])
+        first, second = ReplicateUnit.objects.order_by('unit__code')[:2]
+        ReplicateUnit.objects.filter(pk=first.pk).update(unit=self.tanks[5])                       # no fish yet
+        ReplicateUnit.objects.filter(pk=second.pk).update(from_on=self.today + timedelta(days=3))
+        self.assertEqual([(tank.code, day) for tank, day in services.weighings(self.trial)],
+                         [('T-06', self.today), ('T-02', self.today + timedelta(days=3)),
+                          *((code, self.end) for code in ('T-02', 'T-03', 'T-04', 'T-06'))])
+
+
 class RefusalTests(StartTestCase):
     def codes(self):
         return [(finding.level, finding.code) for finding in self.assess().findings]

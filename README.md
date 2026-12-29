@@ -5442,7 +5442,14 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   dialog would write, so the meal board and the rations follow the diet; they are found later by (unit, protocol, first day),
   with no link column on a farm table. The status goes draft to running through `TRANSITIONS`, and one row on the experiment
   says "Status: Draft → Running" with the warnings acknowledged, in English. A feeding recorded while it starts waits for the tank
-  (a test races the two), and two starts at once give one winner and one assignment row each.
+  (a test races the two), and two starts at once give one winner and one assignment row each. **The weighings as tasks**: for
+  whoever may create tasks the dialog offers, unticked, a task a tank on each weighing still to come (`services.weighings`: its
+  first day in the experiment and its last, the two the feed conversion is read between; a tank weighed today has had
+  today's), for the people chosen among those who read Tasks and will see the tanks (`services.weighers`). They are made in
+  the start's own transaction through `tasks.services.make`, ordinary tasks from then on, sealed by the tank and their day like
+  every task there; their words name no experiment, since who holds Oversee reads them too. Nothing keeps them in step with the
+  experiment afterwards: a tank released or replaced keeps its open one, and the dialog that lets it go names it
+  (`tasks.read.leaving`), and a replacement's weighings are asked for in the Replace dialog in words, not made.
 - **Copy and templates** (the dialog `<id>/copy/`, **Copy as a new experiment** and **Save as a template** on the read page and the
   Design tab; the add permission: Create creates and copies; `services.copy`). A copy is a new draft with the design of an
   experiment of any status, or of a template: the factors, their levels (the same feeding-protocol rows, so a repeat of a started

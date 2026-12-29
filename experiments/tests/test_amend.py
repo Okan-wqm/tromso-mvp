@@ -466,6 +466,14 @@ class AmendPageTests(AmendTestCase):
                          ['T-01', 'T-03', 'T-04'])                            # the one that leaves is not offered
         self.assertEqual(replace.context['form']['from_day'].value(), self.today)
 
+    def test_the_replacement_says_that_the_fish_are_to_be_weighed_and_why(self):
+        said = {}
+        for route in ('experiment_replace', 'experiment_release'):
+            url = reverse(f'experiments:{route}', args=[self.trial.pk, self.placed(self.tanks[0]).pk])
+            said[route] = ['Weigh the fish at the move' in self.client.get(f'{url}?ui={look}').content.decode()
+                           for look in ('classic', 'next')]
+        self.assertEqual(said, {'experiment_replace': [True, True], 'experiment_release': [False, False]})
+
     def test_a_release_and_a_replacement_through_the_dialogs(self):
         version = Experiment.objects.get(pk=self.trial.pk).version
         response = self.client.post(self.release_url, {'version': version, 'last_day': self.day(1).isoformat(),

@@ -43,6 +43,7 @@ from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentSh
 EXPERIMENTS, MINE, TEMPLATES = '', 'mine', 'templates'
 VIEWS = (EXPERIMENTS, MINE, TEMPLATES)
 READS_TASKS = ['tasks.view_task', 'tasks.view_taskseries']
+MAKES_TASKS = ['tasks.view_task', 'tasks.add_task']
 SHOWN_TASKS = 5                    # the tasks named in one notice; the others are counted
 ADD_FACTOR = 'add_factor'          # the marker of the button that adds a factor row to the design grid
 READ_TABS = {'overview': _('Overview'), 'data': _('Data'), 'team': _('Team'), 'looked': _('Who looked')}
@@ -624,6 +625,16 @@ class ExperimentStartView(ResourceView):
     action = 'change'
     template = 'experiments/experiment_start.html'
 
+    def form(self, experiment, data=None, initial=None):
+        """The form as it stands now: what is wrong with the design, and the weighings to come with who may be given them, for
+        whoever may create tasks."""
+        assessment = design_module.assess(experiment) if experiment.status == Status.DRAFT else None
+        starts = assessment is not None and not experiment.is_template and not assessment.errors
+        ahead = services.weighings(experiment) if starts and self.request.user.has_perms(MAKES_TASKS) else []
+        people = services.weighers(experiment) if ahead else []
+        return StartForm(data, assessment=assessment, weighings=ahead, people=people, initial={
+            **(initial or {}), 'weighed_by': [user.pk for user in people if user == self.request.user]})
+
     def page(self, form, experiment, status=200):
         r = self.resource
         starts = experiment.status == Status.DRAFT and not experiment.is_template
@@ -638,23 +649,27 @@ class ExperimentStartView(ResourceView):
 
     def get(self, request, pk):
         experiment = self.get_object(pk)
-        assessment = design_module.assess(experiment) if experiment.status == Status.DRAFT else None
-        return self.page(StartForm(initial={'version': experiment.version}, assessment=assessment), experiment)
+        return self.page(self.form(experiment, initial={'version': experiment.version}), experiment)
 
     def post(self, request, pk):
         r = self.resource
         experiment = self.get_object(pk)
-        assessment = design_module.assess(experiment) if experiment.status == Status.DRAFT else None
-        form = StartForm(request.POST, assessment=assessment)
+        form = self.form(experiment, data=request.POST)
         if form.is_valid():
             try:
-                services.start(request.user, experiment, form.cleaned_data['start_ack'], form.cleaned_data['version'])
+                services.start(request.user, experiment, form.cleaned_data['start_ack'], form.cleaned_data['version'],
+                               weighed_by=form.weighers)
             except ValidationError as error:
                 for field, found in error.message_dict.items():
                     for message in found:
                         form.add_error(None if field == NON_FIELD_ERRORS else field, message)
             else:
                 messages.success(request, gettext('“%(experiment)s” started.') % {'experiment': experiment})
+                if form.weighers:
+                    count = len(form.weighings)
+                    messages.success(request, ngettext('%(count)d task made for the weighings: it is on Tasks.',
+                                                       '%(count)d tasks made for the weighings: they are on Tasks.', count)
+                                     % {'count': count})
                 say_tasks_out_of_sight(request, experiment)
                 return done(request, reverse(r.url_name('edit'), args=[pk]), stay=True)
         return self.page(form, experiment, status=422)
@@ -730,6 +745,7 @@ class ExperimentAmendView(ResourceView):
     template = 'experiments/experiment_amend.html'
     heading = ''
     done_text = ''
+    weigh_at_the_move = False           # whether the dialog says that the fish are to be weighed, and why
 
     def get_placement(self, experiment, placement):
         return get_object_or_404(ReplicateUnit.objects.select_related('replicate__group', 'unit'), pk=placement,
@@ -737,6 +753,7 @@ class ExperimentAmendView(ResourceView):
 
     def page(self, form, experiment, placement, status=200):
         context = self.context(form=form, object=experiment, placement=placement, heading_text=self.heading,
+                               weigh_at_the_move=self.weigh_at_the_move,
                                leaving=read.leaving(experiment, [placement]),
                                back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk]) + '?tab=data')
         response = dialogs.page(self.request, self.template, {
@@ -826,6 +843,7 @@ class ExperimentEndView(ResourceView):
 class ExperimentReplaceView(ExperimentAmendView):
     heading = _('Replace a tank')
     done_text = _('%(tank)s was replaced in “%(experiment)s”.')
+    weigh_at_the_move = True
 
     def initial(self, day):
         return {'from_day': day}

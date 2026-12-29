@@ -749,8 +749,8 @@ msgstr[1] "%(count)d enheter kritiske"
 #, python-format
 msgid "%(count)d unit with a warning"
 msgid_plural "%(count)d units with a warning"
-msgstr[0] "%(count)d enhet med varsel"
-msgstr[1] "%(count)d enheter med varsel"
+msgstr[0] "%(count)d enhet med en advarsel"
+msgstr[1] "%(count)d enheter med en advarsel"
 
 #, python-format
 msgid "%(count)d unit with no limit"
@@ -1676,6 +1676,12 @@ msgid "%(label)s deleted with it"
 msgstr "%(label)s som slettes sammen med den"
 
 #, python-format
+msgid "%(label)s every day"
+msgid_plural "%(label)s every %(days)d days"
+msgstr[0] "%(label)s hver dag"
+msgstr[1] "%(label)s hver %(days)d. dag"
+
+#, python-format
 msgid "%(label)s kept with it"
 msgstr "%(label)s som beholdes med den"
 
@@ -1686,6 +1692,10 @@ msgstr "%(label)s knyttet til den"
 #, python-format
 msgid "%(label)s that lose their %(link)s"
 msgstr "%(label)s som mister koblingen «%(link)s»"
+
+#, python-format
+msgid "%(label)s: last %(time)s"
+msgstr "%(label)s: sist %(time)s"
 
 #, python-format
 msgid "%(label)s: measured %(moment)s"
@@ -1702,6 +1712,10 @@ msgstr "%(label)s: ingen ferske data"
 #, python-format
 msgid "%(label)s: no recent data, %(age)s old"
 msgstr "%(label)s: ingen ferske data, %(age)s gammel"
+
+#, python-format
+msgid "%(label)s: none in the last year"
+msgstr "%(label)s: ingen det siste året"
 
 #, python-format
 msgid "%(label)s: the stored value %(value)s is not in the form it is saved in."
@@ -2682,6 +2696,12 @@ msgstr[0] "%(total)s person"
 msgstr[1] "%(total)s personer"
 
 #, python-format
+msgid "%(total)s person can read every name."
+msgid_plural "%(total)s people can read every name."
+msgstr[0] "%(total)s person kan lese alle navnene."
+msgstr[1] "%(total)s personer kan lese alle navnene."
+
+#, python-format
 msgid "%(total)s person clocked in"
 msgid_plural "%(total)s people clocked in"
 msgstr[0] "%(total)s person stemplet inn"
@@ -3470,11 +3490,11 @@ msgstr[1] ""
 
 #, python-format
 msgid ""
-"A chitin synthesis inhibitor was given in the feed at %(site)s in the same period, in "
-"confidential work that is not shared with you."
+"A chitin synthesis inhibitor was given in the feed at %(site)s in the same period. The days are "
+"not shown: you may not see the fish of all its units."
 msgstr ""
-"En kitinsyntesehemmer ble gitt i fôret på %(site)s i samme periode, i konfidensielt arbeid som "
-"ikke er delt med deg."
+"En kitinsyntesehemmer ble gitt i fôret på %(site)s i samme periode. Dagene vises ikke: du har "
+"ikke tilgang til fisken i alle enhetene."
 
 msgid "A clock-in counts as forgotten after"
 msgstr "En innstempling regnes som glemt etter"
@@ -7282,11 +7302,11 @@ msgstr ""
 "grensene i oppsettet, rapportene eller folks skift og permisjon."
 
 msgid ""
-"Cannot void attendance, open the list of people, read why somebody is on leave or see the "
-"office’s people. It opens no page of the fish."
+"Cannot void attendance, open the list of people, read why somebody is on leave or see more of the"
+" office’s people than who is on site. It opens no page of the fish."
 msgstr ""
-"Kan ikke annullere oppmøte, åpne listen over folk, lese hvorfor noen har permisjon eller se "
-"kontorets folk. Rollen åpner ingen side om fisken."
+"Kan ikke annullere oppmøte, åpne listen over folk, lese hvorfor noen har permisjon eller se mer "
+"av kontorets folk enn hvem som er på stedet. Rollen åpner ingen side om fisken."
 
 msgid "Capacity"
 msgstr "Kapasitet"
@@ -11326,6 +11346,9 @@ msgstr "Fra (g)"
 msgid "From 0 to 100. The shares of the owner’s outlets add up to at most 100."
 msgstr "Fra 0 til 100. Andelene til eierens utløp summerer seg til høyst 100."
 
+msgid "From 1 day to a year (365 days)."
+msgstr "Fra 1 dag til et år (365 dager)."
+
 msgid "From 1 hour to a year (8760 hours)."
 msgstr "Fra 1 time til et år (8760 timer)."
 
@@ -13347,11 +13370,13 @@ msgstr "Oppbevaring av sensordataene"
 msgid ""
 "Keeps the register of everyone who works here, the office’s departments, the shifts, the "
 "holidays, the leave types and the working-time settings, and decides leave requests. Reads "
-"everybody’s shifts, attendance and leave with its reason, sick leave among it."
+"everybody’s shifts, attendance and leave with its reason, sick leave among it, and the name of "
+"everyone on site, for an evacuation."
 msgstr ""
 "Fører registeret over alle som arbeider her, kontorets avdelinger, skiftene, helligdagene, "
 "permisjonstypene og innstillingene for arbeidstid, og avgjør permisjonssøknader. Leser alles "
-"skift, oppmøte og permisjon med begrunnelsen, også sykefravær."
+"skift, oppmøte og permisjon med begrunnelsen, også sykefravær, og navnet på alle på stedet, til "
+"en evakuering."
 
 msgid "Kept here with the report, not sent to the authority."
 msgstr "Lagres her sammen med rapporten, sendes ikke til myndigheten."
@@ -13647,10 +13672,12 @@ msgstr "Leder: %(name)s"
 
 msgid ""
 "Leads the people of production: sees who is at work, enters and corrects attendance, plans and "
-"clears shifts and decides leave requests, for everyone placed in a production department."
+"clears shifts and decides leave requests, for everyone placed in a production department. Reads "
+"the name of everyone on site, the office’s people too, for an evacuation."
 msgstr ""
 "Leder folkene i produksjonen: ser hvem som er på jobb, fører og retter oppmøte, planlegger og "
-"fjerner skift og avgjør permisjonssøknader, for alle som er plassert i en produksjonsavdeling."
+"fjerner skift og avgjør permisjonssøknader, for alle som er plassert i en produksjonsavdeling. "
+"Leser navnet på alle på stedet, også kontorets folk, til en evakuering."
 
 msgid "Least"
 msgstr "Minst"
@@ -14742,11 +14769,13 @@ msgid "Names on site"
 msgstr "Navn på stedet"
 
 msgid ""
-"Names on site shows the name of everyone clocked in on the farm, for an evacuation. Without it a "
-"person reads the names of the people they lead there, and the others as a number."
+"Names on site shows the name of everyone clocked in on the farm, for an evacuation; Everyone, "
+"under Employees, does too. Without either a person reads the names of the people they lead there,"
+" and the others as a number."
 msgstr ""
-"Navn på stedet viser navnet på alle som er stemplet inn på anlegget, til en evakuering. Uten den "
-"ser en person navnene på dem personen leder, og de andre som et tall."
+"Navn på stedet viser navnet på alle som er stemplet inn på anlegget, til en evakuering; det gjør "
+"også Alle, under Ansatte. Uten noen av dem ser en person navnene på dem personen leder, og de "
+"andre som et tall."
 
 msgid "Narrow"
 msgstr "Smal"
@@ -15444,6 +15473,13 @@ msgstr ""
 "Ingen av eierne av denne kanalen kan bruke Meldinger lenger. Du har vært medlem lengst, så nå "
 "styrer du den."
 
+msgid ""
+"No parameter has a sampling interval (Reference data › Water freshness), so no unit is said to "
+"wait."
+msgstr ""
+"Ingen parameter har et prøveintervall (Referansedata › Vannets ferskhet), så ingen enhet står som"
+" ventende."
+
 msgid "No parent (top level)"
 msgstr "Ingen overordnet (øverste nivå)"
 
@@ -15502,6 +15538,9 @@ msgstr "Ingen regel er registrert: årets helsekontroller telles ikke mot noe f�
 
 msgid "No samples match these filters."
 msgstr "Ingen prøver samsvarer med disse filtrene."
+
+msgid "No sampling point"
+msgstr "Ingen prøvepunkt"
 
 msgid "No sampling points here."
 msgstr "Ingen prøvepunkter her."
@@ -15680,6 +15719,9 @@ msgstr "Ingen enhet på lokaliteten hadde fisk i måneden: rapporten har ingenti
 msgid "No unit of the site held salmonids in the week: the report has nothing to file."
 msgstr "Ingen enhet på lokaliteten hadde laksefisk i uken: rapporten har ingenting å sende inn."
 
+msgid "No unit waits for a sample today."
+msgstr "Ingen enhet venter på prøve i dag."
+
 msgid "No unit with fish matches these filters."
 msgstr "Ingen enhet med fisk passer disse filtrene."
 
@@ -15745,6 +15787,13 @@ msgstr "Ingen årsrapport og ingen melding dette året."
 
 msgid "Nobody"
 msgstr "Ingen"
+
+msgid ""
+"Nobody but the platform admins can read out the whole list of people on site in an evacuation. "
+"Give Names on site (under Attendance in a role) to whoever leads one."
+msgstr ""
+"Ingen andre enn plattformadministratorene kan lese opp hele listen over folk på stedet ved en "
+"evakuering. Gi Navn på stedet (under Oppmøte i en rolle) til den som leder en."
 
 msgid "Nobody else can use Messages yet: the platform admin gives it to a role (Roles, Messages: Read)."
 msgstr ""
@@ -19081,6 +19130,9 @@ msgstr "Prøven oksygenets temperatur er fra"
 
 msgid "Sample: fish examined in each cage"
 msgstr "Utvalg: fisk som undersøkes i hver merd"
+
+msgid "Sampled every (days)"
+msgstr "Prøve tas hver (dager)"
 
 msgid "Samples"
 msgstr "Prøver"
@@ -25928,6 +25980,14 @@ msgstr ""
 msgid "Units stocked"
 msgstr "Enheter med fisk"
 
+#, python-format
+msgid ""
+"Units with fish and their loops, by the farm’s own intervals (Reference data › Water freshness): "
+"%(rules)s."
+msgstr ""
+"Enheter med fisk og sløyfene deres, etter anleggets egne intervaller (Referansedata › Vannets "
+"ferskhet): %(rules)s."
+
 msgid "Unknown"
 msgstr "Ukjent"
 
@@ -26231,11 +26291,17 @@ msgstr "Volum (m³)"
 msgid "Volunteer"
 msgstr "Frivillig"
 
+msgid "Waiting for a sample"
+msgstr "Venter på prøve"
+
 msgid "Waiting for their medicine from the store"
 msgstr "Venter på legemiddelet sitt fra lageret"
 
 msgid "Waiting for this week’s count"
 msgstr "Venter på ukens telling"
+
+msgid "Waits for"
+msgstr "Venter på"
 
 msgid "Wall"
 msgstr "Veggskjerm"
@@ -26305,6 +26371,17 @@ msgstr "Vannkjemi"
 
 msgid "Water chemistry report"
 msgstr "Vannkjemirapport"
+
+msgid ""
+"Water chemistry › Waiting for a sample lists the units with fish, and their loops, where it is "
+"measured and has no value of the last so many days (1: none today); a sensor’s fresh value "
+"counts. Empty: nobody is reminded of it. The program starts with the temperature and the oxygen "
+"every day: set your own, with your fish-health service."
+msgstr ""
+"Vannkjemi › Venter på prøve viser enhetene med fisk, og sløyfene deres, der den måles og ikke har"
+" noen verdi fra de siste så mange dagene (1: ingen i dag); en fersk sensorverdi teller. Tom: "
+"ingen blir minnet på den. Programmet starter med temperatur og oksygen hver dag: sett deres egne "
+"intervaller, sammen med fiskehelsetjenesten."
 
 msgid "Water depth (m)"
 msgstr "Vanndybde (m)"
@@ -27061,6 +27138,10 @@ msgstr "Første pinsedag"
 
 msgid "Who"
 msgstr "Hvem"
+
+#, python-format
+msgid "Who can read every name: %(names)s"
+msgstr "Disse kan lese alle navnene: %(names)s"
 
 msgid ""
 "Who does it: active users who can read Tasks. Each of them sees it, and any of them can start and"
@@ -30340,8 +30421,8 @@ msgctxt "quantity"
 msgid "units"
 msgstr "enheter"
 
-msgid "units of confidential work"
-msgstr "enheter i konfidensielt arbeid"
+msgid "units whose fish you may not see"
+msgstr "enheter med fisk du ikke har tilgang til"
 
 msgid "unknown"
 msgstr "ukjent"

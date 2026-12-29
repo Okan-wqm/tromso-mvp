@@ -1,18 +1,19 @@
 {% extends "crud/list.html" %}
 {% load i18n %}
 {% comment %} Setup › Reference data › Water freshness (farm.resources.WaterFreshnessResource): per water parameter, how long a
-   value says something about the water now. The user's reference data, never the code's (alarm plan §7c). {% endcomment %}
+   value says something about the water now, and how often it is sampled. The user's reference data, never the code's (alarm plan §7c). {% endcomment %}
 {% block search_placeholder %}{% trans "Search" %}{% endblock %}
 {% block empty_text %}{% trans "One row per water parameter is made by the platform; it is changed, never added or deleted." %}{% endblock %}
 {% block items %}
 <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th scope="col">{% trans "Parameter" %}</th><th scope="col" class="num">{% trans "Fresh for (hours)" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
+    <thead><tr><th scope="col">{% trans "Parameter" %}</th><th scope="col" class="num">{% trans "Fresh for (hours)" %}</th><th scope="col" class="num">{% trans "Sampled every (days)" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
     <tbody>
       {% for row in objects %}
       <tr>
         <td><a class="row-title" href="{% if can_change %}{% url 'farm:waterfreshness_edit' row.pk %}{% else %}{% url 'farm:waterfreshness_detail' row.pk %}{% endif %}" data-modal>{{ row.get_parameter_display }}</a></td>
         <td class="num">{{ row.fresh_hours }}</td>
+        <td class="num">{{ row.sample_days|default_if_none:"" }}</td>
         <td class="row-actions">{% if can_change %}<a class="icon-button" href="{% url 'farm:waterfreshness_edit' row.pk %}" data-modal title="{% trans "Edit" %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% trans "Edit" %}</span></a>{% endif %}</td>
       </tr>
       {% endfor %}

@@ -336,7 +336,7 @@ class PageTests(Case):
         self.assertContains(wall, f'data-poll="{reverse("alarms:alarm_watch_notice")}?sent_note=1"')
         notice = reverse('alarms:alarm_watch_notice') + '?sent_note=1'
         self.assertContains(self.client.get(notice), 'no alarm worker has run here')
-        now = timezone.now()
+        now = database_now()                                   # the clock the watch reads the row by
         AlarmWorkerStatus.objects.create(name='alarms', state='running', started_at=now, heartbeat_at=now,
                                          last_pass_at=now, last_ok_pass_at=now, last_send_at=now, stale_after_seconds=45)
         page = self.client.get(notice).content.decode()

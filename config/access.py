@@ -120,10 +120,11 @@ AREAS = [
     Area(_('Shift schedule'), 'hr.ShiftAssignment', actions=('view', 'add', 'change', 'delete', 'crew')),
     # Attendance: Read is Today & attendance (the team's board, and clocking oneself in and out) and the Attendance page, Create
     # enters presence by hand (with a reason), Edit corrects a stretch (logged), Delete voids one. Names on site is for who
-    # leads an evacuation and is not everybody's lead: no preset holds it.
+    # leads an evacuation and is not everybody's lead: the Production manager preset holds it (hr.roles).
     Area(_('Attendance'), 'hr.AttendanceRecord', actions=('view', 'add', 'change', 'delete', 'on_site'),
-         note=_('Names on site shows the name of everyone clocked in on the farm, for an evacuation. Without it a person reads '
-                'the names of the people they lead there, and the others as a number.')),
+         note=_('Names on site shows the name of everyone clocked in on the farm, for an evacuation; Everyone, under '
+                'Employees, does too. Without either a person reads the names of the people they lead there, and the others '
+                'as a number.')),
     # Leave requests: Read is the team's requests, Create files one (for oneself or a person of the team), Edit also approves,
     # rejects and cancels (as a review is for knowledge entries), nobody deletes one: a wrong request is cancelled. Leave
     # types are the owner's list.

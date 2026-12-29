@@ -136,8 +136,20 @@ class DutyLine:
     status: str
     done: object = None
 
+    @property
+    def words(self):
+        return SAID[self.status][0]
+
+    @property
+    def tone(self):
+        return SAID[self.status][1]
+
 
 DONE, OVERDUE, DUE_SOON, UPCOMING, UNCOUNTED = 'done', 'overdue', 'due_soon', 'upcoming', 'uncounted'
+# Each status's words and its chip (templates/ui/_chip.html), as templates/reports/outside_duties.html says them.
+SAID = {DONE: (_('Done'), 'ok'), OVERDUE: (_('Overdue'), 'critical'),
+        DUE_SOON: (_('Due soon'), 'warning'), UPCOMING: (_('Upcoming'), 'neutral'),
+        UNCOUNTED: (_('Not counted: no reports-from date'), 'nodata')}
 
 
 def opens(year):

@@ -5,6 +5,7 @@
 {% block search_placeholder %}{% trans "Search by site, facility or receipt" %}{% endblock %}
 {% block above %}
 {% include "reports/_report_tabs.html" %}
+<p class="panel-help"><a href="{% url 'reports:year' %}{% if chosen_site %}?site={{ chosen_site }}{% endif %}">{% trans "A site’s reports of a year" %}</a></p>
 {% endblock %}
 {% block filters %}
 <form method="get" class="toolbar-filter">

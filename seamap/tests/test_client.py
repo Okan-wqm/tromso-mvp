@@ -77,16 +77,18 @@ class FetchTests(SimpleTestCase):
             client.fetch(URL, limit=999)
 
     def test_an_answer_that_trickles_in_is_late(self):
+        clock, reads = [1000.0], []
+
         class Trickle(Response):
             def read1(self, _size=-1):
-                time.sleep(.02)
+                clock[0] += 4                           # each part well inside the 10 s, all of them never
+                reads.append(1)
                 return b'x'
         self.answering(Trickle())
-        began = time.monotonic()
-        with self.assertRaises(client.Unavailable) as caught:
-            client.fetch(URL, timeout=.1)
-        self.assertEqual(caught.exception.reason, 'timeout')
-        self.assertLess(time.monotonic() - began, 1)
+        with mock.patch.object(client.time, 'monotonic', side_effect=lambda: clock[0]), \
+                self.assertRaises(client.Unavailable) as caught:
+            client.fetch(URL, timeout=10, limit=50)
+        self.assertEqual((caught.exception.reason, len(reads)), ('timeout', 3))
 
     def test_an_answer_that_was_cut_off_is_none(self):
         cut = Response(b'half')

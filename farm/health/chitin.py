@@ -36,8 +36,8 @@ class TooSoon:
     def message(self):
         sealing.name(Treatment, [self.course.pk])        # words kept in the log are judged by the course they name
         if withdrawal.hidden_rows(Treatment, [self.course.pk]):
-            said = _('A chitin synthesis inhibitor was given in the feed at %(site)s in the same period, in confidential work '
-                     'that is not shared with you.') % {'site': self.site.name}
+            said = _('A chitin synthesis inhibitor was given in the feed at %(site)s in the same period. The days are not '
+                     'shown: you may not see the fish of all its units.') % {'site': self.site.name}
         elif self.later:
             said = _('%(medicine)s was given in the feed at %(site)s from %(date)s.') % {
                 'medicine': self.course.medicine, 'site': self.site.name, 'date': shown_date(self.course.start_date)}

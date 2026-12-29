@@ -455,8 +455,9 @@ def _acknowledged(values, checked):
         values[str(gettext_lazy('Handling warnings acknowledged'))] = audit.sealed(
             lambda: ' '.join(warning.message() for warning in checked.handling_warnings))
     if checked.reported:
-        # a course of a chitin synthesis inhibitor named in the words (farm.health.chitin) is said to who may read it
-        words = audit.sealed(lambda: ' '.join(warning.message() for warning in checked.reported))
+        # a course of a chitin synthesis inhibitor named in the words (farm.health.chitin) is said to who may read it; a cage
+        # of confidential work (farm.health.partial) to nobody
+        words = audit.sealed(lambda: ' '.join(getattr(warning, 'logged', warning.message)() for warning in checked.reported))
         values[str(gettext_lazy('Warnings acknowledged'))] = words if words[audit.SEALED] else words['words']
     if checked.paperwork:
         values[str(gettext_lazy('Paperwork warnings acknowledged'))] = ' '.join(

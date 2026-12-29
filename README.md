@@ -4943,8 +4943,12 @@ in the log with what was said, and a course too soon makes the entry critical.
 
 **Sea lice treated in some of a site's cages** (LAW-15; lakselusforskriften, Vedlegg 1 point 7 and § 9; `farm/health/partial.py`): the
 dialog names the cages with salmonids that have no count of the last 7 days, and, of a medicine, those left out while **Why
-not every unit of the site** is empty (a cage treated for lice in the last 14 days is of the same round). Asked, never refused; the
-reason is stored with the treatment (`partial_reason`) and shown on the list. Cages of confidential work count and are not named.
+not every unit of the site** is empty (a cage treated for lice in the 14 days before or after is of the same round). Asked, never refused; the
+reason is stored with the treatment (`partial_reason`) and shown on the list.
+
+Both are judged as stored, whoever records, since the law and the fish are the site's: a trial's cage counts, and one the trial has
+counted or treated is not asked about. What comes from work the person may not see is said without its cage, day or medicine ("units
+whose fish you may not see"; "The days are not shown: you may not see the fish of all its units"), in the dialog and in the activity log.
 
 **The withdrawal sign** (LAW-12; akvakulturdriftsforskriften § 15; `farm/health/sign.py`): Facility › Sites says of each site
 whether the sign must stand beside the site number, until when and for which units, and for 14 days after the last withdrawal ended

@@ -7,6 +7,7 @@ only draws it, and core.pagesays holds the new page to the old one (farm/tests/t
 A water value is its figure in its status's chip, its parameter, what was measured, the unit's own older value and its
 origin and age, as on Production units (farm/stock/units_next.py); a stale value that was critical or a warning says so
 ("Stale, was critical"). The head (its status chips and Record water sample) stays the server's, as on the classic page."""
+from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
@@ -49,9 +50,9 @@ def _today(context, clock):
         said = _('Samples and sensors at %(clock)s') % {'clock': clock}
         points = ngettext('of %(total)s sampling point', 'of %(total)s sampling points', water['points']) % {
             'total': water['points']}
-        tiles += [_tile('water-critical', {'count': water['critical'], 'url': water['url']}, _('Critical water points'),
+        tiles += [_tile('water-critical', {'count': water['critical'], 'url': water['critical_url']}, _('Critical water points'),
                         points, said, 'critical' if water['critical'] else None),
-                  _tile('water-warning', {'count': water['warning'], 'url': water['url']}, _('Water points with a warning'),
+                  _tile('water-warning', {'count': water['warning'], 'url': water['warning_url']}, _('Water points with a warning'),
                         points, said, 'warning' if water['warning'] else None)]
     if tasks:
         said = _('Tasks at %(clock)s') % {'clock': clock}
@@ -140,7 +141,7 @@ def _attention(context, clock):
                          ngettext('%(count)s recurring task not planned up to today',
                                   '%(count)s recurring tasks not planned up to today', count) % {'count': count},
                          _('Its tasks for today are missing from the counts until the task job runs.'),
-                         {'href': tasks['overdue']['url'], 'label': _('Tasks')}))
+                         {'href': reverse('tasks:task_list'), 'label': _('Tasks')}))
     reports = {'href': upcoming['url'], 'label': _('Regulatory reports')} if upcoming else None
     for index, row in enumerate((upcoming or {}).get('late', ())):
         rows.append(_row(f'late-{index}', 'report', {'kind': 'warning', 'text': _('Overdue')}, _report(row),

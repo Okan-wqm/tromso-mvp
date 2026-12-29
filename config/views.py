@@ -149,7 +149,7 @@ def production_home(request):
                          (_('Tanks, ponds & cages'), Tank, 'farm:tank_list')),
         'systems_by_status': [
             {'value': value, 'label': label, 'count': System.objects.filter(status=value).count(),
-             'url': reverse('farm:system_list')}
+             'url': f"{reverse('farm:system_list')}?status={value}"}
             for value, label in System.Status.choices
         ] if request.user.has_perm('farm.view_system') else [],
         'units_by_kind': [

@@ -36,8 +36,8 @@
       {% blocktrans trimmed asvar source %}Samples and sensors at {{ clock }}{% endblocktrans %}
       {% blocktrans trimmed count total=water.points asvar of_points %}of {{ total }} sampling point{% plural %}of {{ total }} sampling points{% endblocktrans %}
       {% trans "Critical water points" as critical_label %}{% trans "Water points with a warning" as warning_label %}
-      {% include "_metric_card.html" with key="water-critical" url=water.url label=critical_label figure=water.critical sub=of_points source=source status=water.critical|yesno:"critical," icon=water.critical|yesno:"octagon," only %}
-      {% include "_metric_card.html" with key="water-warning" url=water.url label=warning_label figure=water.warning sub=of_points source=source status=water.warning|yesno:"warning," icon=water.warning|yesno:"alert," only %}
+      {% include "_metric_card.html" with key="water-critical" url=water.critical_url label=critical_label figure=water.critical sub=of_points source=source status=water.critical|yesno:"critical," icon=water.critical|yesno:"octagon," only %}
+      {% include "_metric_card.html" with key="water-warning" url=water.warning_url label=warning_label figure=water.warning sub=of_points source=source status=water.warning|yesno:"warning," icon=water.warning|yesno:"alert," only %}
       {% endif %}
       {% if tasks %}
       {% blocktrans trimmed asvar source %}Tasks at {{ clock }}{% endblocktrans %}

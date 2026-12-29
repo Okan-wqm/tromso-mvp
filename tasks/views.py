@@ -7,11 +7,11 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext as _, gettext_lazy
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 
 from core import dialogs, navigation
 from core.crud import done
@@ -101,17 +101,18 @@ def add_note(request, pk):
     return done(request, _back(request, task))
 
 
-def _dialog(request, task, form, *, heading, question, submit, danger, field, asks):
+def _dialog(request, task, form, *, heading, question, submit, danger, field, asks, recorded=None):
     place = navigation.place(VIEW)
     return dialogs.page(request, 'tasks/task_action.html', {
         'title': heading, 'eyebrow': f'{place.section.label} · {place.entry.label}', 'heading': heading,
         'task': task, 'form': form, 'question': question, 'submit': submit, 'danger': danger, 'asks': asks,
+        'recorded': recorded,
         'field': form[field], 'back_url': _back(request, task),
     })
 
 
 def _action(request, pk, *, form_class, call, allowed, heading, question, submit, done_text, danger=False,
-            asks=lambda task: ()):
+            finishes=False):
     task = _task(pk)
     if not allowed(request.user, task):
         raise PermissionDenied
@@ -127,7 +128,8 @@ def _action(request, pk, *, form_class, call, allowed, heading, question, submit
             messages.success(request, done_text % {'task': task})
             return done(request, _back(request, task))
     return _dialog(request, task, form, heading=heading, question=question % {'task': task}, submit=submit,
-                   danger=danger, field=field, asks=asks(task))
+                   danger=danger, field=field, asks=services.asks(request.user, task) if finishes else (),
+                   recorded=read.record_of(request.user, task) if finishes else None)
 
 
 def _finish(request, pk):
@@ -151,8 +153,24 @@ def complete(request, pk):
     if request.method == 'POST' and 'at_once' in request.POST:
         return _finish(request, pk)
     return _action(request, pk, form_class=CompleteForm, call=services.complete, allowed=services.may_work_on,
-                   asks=services.asks, heading=_('Complete task'), question=gettext_lazy('Mark “%(task)s” as done?'),
+                   finishes=True, heading=_('Complete task'), question=gettext_lazy('Mark “%(task)s” as done?'),
                    submit=_('Mark as done'), done_text=_('“%(task)s” is done.'))
+
+
+@require_safe
+@permission_required(VIEW, raise_exception=True)
+def recorded(request, pk):
+    """Where the form of a task's record goes back to, saved or not (`next`: tasks.resources.record_address). It only reads:
+    when one more record is there than when the form was opened (`had`), the person made it and is asked at once whether that
+    finishes the task (its Complete dialog, which says the record); else, back to the task. A form that is only opened, or
+    left, finishes nothing."""
+    task = _task(pk)
+    back = _back(request, task)
+    record, had = read.record_of(request.user, task), request.GET.get('had', '')
+    if (record is not None and had.isdecimal() and record.count > int(had) and task.is_open
+            and services.may_work_on(request.user, task)):
+        return redirect(f"{reverse('tasks:task_complete', args=[task.pk])}?{urlencode({'next': back})}")
+    return redirect(back)
 
 
 @permission_required(VIEW, raise_exception=True)

@@ -41,7 +41,7 @@ from ..forms.stock import (
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
-from .. import placements, words
+from .. import placements, recording, words
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, StockOperation, Tank
 from ..models.stock import AdjustmentReason, takes_fish
@@ -243,7 +243,8 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
     # day (S-04); the drawer says so.
     left = read.left_within([unit], services.earliest).get(unit.pk, []) if stock is None and not sealed else []
     if (stock is not None or left) and request.user.has_perm(feeding_views.RECORD):
-        actions.append({'label': _('Record feeding'), 'url': reverse('farm:feeding_record', args=[unit.pk]) + query})
+        feeding_form = recording.KINDS['feeding']
+        actions.append({'label': feeding_form.action, 'url': feeding_form.address(unit) + query})
     if can_record and (stock is not None or left):
         actions += [{'label': heading, 'url': reverse(f'farm:stock_{kind}', args=[unit.pk]) + query}
                     for kind, (_form, heading) in OPERATIONS.items()]
@@ -446,13 +447,13 @@ def _first_unit(operation):
 
 # The operations on a unit's fish, in the order the drawer offers them: kind -> (form, heading).
 OPERATIONS = {
-    'mortality': (MortalityForm, gettext_lazy('Record mortality')),
-    'weighing': (WeighingForm, gettext_lazy('Sampling weigh-in')),
-    'transfer': (TransferForm, gettext_lazy('Transfer / split')),
-    'grading': (GradingForm, gettext_lazy('Grading')),
-    'cull': (CullForm, gettext_lazy('Record cull')),
-    'harvest': (HarvestForm, gettext_lazy('Harvest')),
-    'delivery': (DeliveryForm, gettext_lazy('Deliver fish')),
+    'mortality': (MortalityForm, recording.KINDS['mortality'].action),
+    'weighing': (WeighingForm, recording.KINDS['weighing'].action),
+    'transfer': (TransferForm, recording.KINDS['transfer'].action),
+    'grading': (GradingForm, recording.KINDS['grading'].action),
+    'cull': (CullForm, recording.KINDS['cull'].action),
+    'harvest': (HarvestForm, recording.KINDS['harvest'].action),
+    'delivery': (DeliveryForm, recording.KINDS['delivery'].action),
     'escape': (EscapeForm, gettext_lazy('Record escape')),
     'count': (CountCorrectionForm, gettext_lazy('Count correction')),
 }

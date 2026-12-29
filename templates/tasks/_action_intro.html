@@ -1,4 +1,5 @@
 {% load tasks %}{% comment %} The question a task's Complete or Cancel asks, the task's place and due day, and what the task asks before it is
    finished (tasks.services.asks; tasks/task_action.html; the new look's dialog reads it, tasks/dialogs.py). {% endcomment %}<p class="confirm-question">{{ question }}</p>
   <p class="muted">{{ task.place|place_label }} · {{ task.due_date|date:"DATE_FORMAT" }}{% if task.due_time %} {{ task.due_time|time:"TIME_FORMAT" }}{% endif %}</p>
+  {% if recorded.count %}<p>{{ recorded.line }}</p>{% endif %}
   {% for said in asks %}<p class="notice notice-warning">{{ said }}</p>{% endfor %}

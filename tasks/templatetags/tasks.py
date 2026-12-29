@@ -36,12 +36,20 @@ def people(users):
 
 
 @register.simple_tag(takes_context=True)
-def may_finish(context, task):
-    """Whether the person looking may finish the task: an open one they may work on."""
-    return task.status in OPEN_STATUSES and services.may_work_on(context['request'].user, task)
+def look_up_records(context, tasks):
+    """Before a list's rows are drawn: the records its tasks end in, asked for all of them at once."""
+    read.look_up_records(context['request'].user, tasks)
+    return ''
 
 
-register.filter('asks', services.asks)
+@register.simple_tag(takes_context=True)
+def finishing(context, task):
+    """How the person looking may finish the task from its row: 'press' (one press does it), 'dialog' (it asks something
+    first), '' for a task that is closed or that they may not work on."""
+    user = context['request'].user
+    if task.status not in OPEN_STATUSES or not services.may_work_on(user, task):
+        return ''
+    return 'dialog' if services.asks(user, task) else 'press'
 
 
 @register.filter

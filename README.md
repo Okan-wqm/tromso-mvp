@@ -5174,6 +5174,11 @@ optionally a due time, and:
 - **its people**: one or more user accounts, offered as the active users who can read Tasks (the platform
   admin among them). Each of them sees it under My tasks and any of them can start and complete it. Someone
   who can no longer be chosen (deactivated, or the role taken away) stays on the tasks they had, marked so.
+- optionally **what is recorded** (`record_kind`, General): the record of the farm the job ends in, at the task's unit: a feeding,
+  a water sample, a mortality, a weighing, a sea-lice count, a treatment, a health event, a transfer, a grading, a cull, a
+  harvest or a delivery (`farm.recording.KINDS`, the same list the unit's own drawer offers its forms from). It is chosen, since
+  the category cannot say it (cleaning a probe is Water quality and ends in no sample), and needs a unit under Location (a
+  database check). A recurring task gives it to each of its tasks.
 - a **checklist**, once the task exists: its lines, at most 30, edited as a list on the dialog's Checklist
   tab until the first line is ticked; then each tick is the only change, with who and when.
 - **notes**: anyone who can read Tasks adds one in the drawer; the same form sent again (a network cut before the answer)
@@ -5194,6 +5199,20 @@ Each change is one call of `tasks/services.py`, in one transaction with the task
 the database holds the rule (done exactly with who and when, cancelled exactly with a reason, in progress
 exactly with who started it).
 
+**The record a task ends in** (`tasks.read.records`, worked out on read, never stored). The drawer names it, says whether one was
+made and leads to the farm's own form with the unit filled in, for whoever may record there; nothing is recorded in the tasks.
+A record counts when it is of that kind, at that unit, not voided, and dated on the task's days on the site's clock: from the
+day the task was given (its due date when that is sooner) to the day it was finished, today while it is open; a recurring task's,
+from its own day to the day before the next one, so Tuesday's record never answers for Monday's task. So a record made without
+the task counts, and one that is voided no longer does. **A task done without its record says so**: "No record" on its row and
+in its drawer, where the way to the form still stands. An open one without it asks before it is finished (`tasks.services.asks`),
+and is finished all the same when the person says so: a round may find nothing to record. What the person looking may not see is
+not counted and not told apart: the sentence says "as far as you may see" to everyone, and whoever may not read that kind of
+record is told that, never that there is none. **Opening the form finishes nothing.** Its way back (`tasks:task_recorded`, which
+only reads) asks whether that finishes the task, by the task's Complete dialog, when one more record is there than when the form
+was opened; a form that was left leads back to the task. A health event's form stays on the new event (it is a tab's form), so
+its task is finished from the task.
+
 **Overdue is worked out on read**, never stored: a task that is open or in progress is overdue once its due
 date has passed, or on its due date once its due time has passed, each on the clock of its place's site
 (`farm.models.site.zone_of`; the company's for a production department without a site). A task due 3 Nov at
@@ -5207,8 +5226,8 @@ latest first; no number: it only grows), a search, filters (site or "without a s
 none of whose people can read Tasks any more (`tasks.read.to_nobody`): its row says so and names who left. **Complete** stands
 on the row of an open task, for whoever may work on it: one press finishes it by the service its dialog calls, with the same
 right and the same log, comes back to the same list and says so with a link to the task, where whoever may edit tasks reopens
-it. A task that asks something first (`tasks.services.asks`: a line of its checklist not ticked) opens its dialog instead,
-which names the lines and still finishes it; the service asks again with the task locked, so a list drawn earlier never
+it. A task that asks something first (`tasks.services.asks`: a line of its checklist not ticked, a record that is not there) opens
+its dialog instead, which says it and still finishes it; the service asks again with the task locked, so a list drawn earlier never
 finishes one silently. A row is one link otherwise: it opens **the drawer**
 (`?task=`) with the place (shown "Place deleted" once its place is deleted), batch, due date, people,
 recurring task, who started, completed or cancelled it, the checklist with a tick per line, the notes, and
@@ -10317,6 +10336,7 @@ runs the server:
 | `chemcore/`, `farm/water/native.py`, `docker/testrunner.Dockerfile` | The water-chemistry core in Rust (server only): the chemistry crate, the PyO3 module, the gates (`chemcore/scripts/test.sh`), the handshake file `chemcore/EXPECTED`; the one door Django calls it through; the image that builds it |
 | `farm/models/harvest.py`, `farm/harvest/` | Harvest: slaughter facilities, a harvest's record, production plans and plan items; the Harvested list and its totals (`read.py`, `views.py`), the drawer's harvest part; the plan pages (`farm/resources/harvest_plan.py`, `farm/forms/harvest.py`) |
 | `farm/models/handling.py`, `farm/handling/` | The handling check: the withdrawal registry (`withdrawal.py`), fasting, the purging in degree-days, when feeding must stop and the fasts plans ask for (`fasting.py`, `start_of_fast`, `fasting_on`), the check, the earliest suitable harvest date and the acknowledgement (`check.py`); the handling rules tab (`farm/forms/handling.py`, `farm/resources/handling_rule.py`) |
+| `farm/recording.py` | What can be recorded at one unit, a kind at a time: its form with the unit filled in, its rights, and the live records of it between two days as the person looking may see them; read by the unit's drawer and by the tasks |
 | `farm/placements.py` | The placement registry: the chip an app puts beside a unit (the experiments', on Production units, its drawer and the meal board); fails open |
 | `farm/water/degree_days.py` | The batch's daily water temperature (the lowest of a tier's closed probe days and water samples; a day a probe is still expected for projected; else the species' assumed temperature under its cap, else 0 °C; 0 °C or below adds nothing) and the one accrual (`BatchWater.walk`) the medicine withdrawal and the purging fast share, with the days of each source (`accrual_text`); the probe days are closed, backfilled and corrected by `farm/water/services.py`, the floors set and lifted by `farm/health/services.py`, the landing's ends by `farm/management/commands/withdrawal_ends.py` |
 | `inventory/` | The store (its own app): storage locations, items, lots and the ledger (`models.py`), the fold (`fold.py`), reading it for the pages (`read.py`), the one write path (`services.py`), the integrity check (`integrity.py`, `manage.py check_inventory`), the location tab (`resources.py`), the page and dialogs (`views.py`, `forms.py`, `templatetags/inventory.py`, `templates/inventory/`) |

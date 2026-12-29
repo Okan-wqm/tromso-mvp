@@ -25,6 +25,7 @@ from core.dates import read_day
 from core.ui import is_next
 from core.platform import unknown_withdrawal_days
 
+from .. import recording
 from ..forms.health import LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm
 from ..forms.stock import VoidForm
 from ..handling import passed
@@ -562,13 +563,7 @@ def drawer(request, unit, back):
     if user.has_perm(COUNTS['view']):
         context['health_lice'] = read.latest_counts([unit.pk]).get(unit.pk)
         shown = True
-    actions = []
-    if user.has_perm(TREATMENTS['add']):
-        actions.append({'label': _('Record treatment'), 'url': dialog_url('farm:treatment_record', back, unit)})
-    if user.has_perm(COUNTS['add']):
-        actions.append({'label': _('Record sea-lice count'), 'url': dialog_url('farm:lice_record', back, unit)})
-    if user.has_perm(EVENTS['add']):
-        actions.append({'label': _('Record health event'),
-                        'url': f'{reverse("farm:healthevent_create")}?{urlencode({"unit": unit.pk})}'})
+    actions = [{'label': kind.action, 'url': kind.address(unit, back)}
+               for kind in map(recording.KINDS.get, ('treatment', 'lice', 'health_event')) if user.has_perm(kind.record_right)]
     context.update(health_shown=shown, health_actions=actions)
     return context

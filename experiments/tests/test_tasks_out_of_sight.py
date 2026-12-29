@@ -6,10 +6,12 @@ from datetime import timedelta
 
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from core import audit, sealing
 from core.models import AuditLog
-from farm.tests.helpers import role
+from farm.stock import services as stock_services
+from farm.tests.helpers import may_record, role
 from tasks import places, read
 from tasks.models import Task, TaskSeries
 from tasks.tests import SUPERVISOR, form_data
@@ -95,6 +97,35 @@ class GivenToSomeoneWhoDoesNotSeeItTests(SealedPlaceTestCase):
         listed = self.said(self.client.get(LIST))
         self.assertNotIn('Oxygen round', listed)
         self.assertNotIn('onfidential', listed)
+
+
+class RecordNotSeenTests(SealedPlaceTestCase):
+    """A task whose record was made in confidential work that is over: its days reach back into it, the task itself is in the
+    open. What the task says of its record is what the person looking may see, in the same words with the trial as without."""
+
+    def test_a_task_says_of_its_record_what_a_farm_without_the_trial_says(self):
+        task = Task(title='Collect the dead', due_date=self.today, record_kind='mortality')
+        task.set_place(self.open_tank)
+        task.save()
+        Task.objects.filter(pk=task.pk).update(created_at=timezone.now() - timedelta(days=4))
+        self.client.force_login(may_record(self.staff, 'add_stockoperation'))
+        address = f'{reverse("tasks:task_list")}?task={task.pk}'
+
+        def said():
+            pages = [self.client.get(f'{address}&ui={look}') for look in ('classic', 'next')]
+            return [(page.context['recorded'].said, page.context['record_url']) for page in pages]
+        without = said()
+        self.assertIn('Not recorded at T-01', without[0][0])
+        self.assertIn('as far as you may see', without[0][0])
+        self.assertIn(reverse('farm:stock_mortality', args=[self.open_tank.pk]), without[0][1])
+        stock_services.record_mortality(self.boss, unit=self.open_tank, batch=self.open_batch,
+                                        day=self.today - timedelta(days=3), count=2, cause='disease')
+        self.assertIn('Recorded at T-01', said()[0][0])                            # in the open, it is there for them
+        ReplicateUnit.objects.create(replicate=self.replicates[1], unit=self.open_tank,
+                                     from_on=self.today - timedelta(days=4), until_on=self.today - timedelta(days=2))
+        self.assertEqual(said(), without)
+        self.client.force_login(self.lead)
+        self.assertIn('Recorded at T-01', said()[0][0])
 
 
 class BookedTestCase(SealedPlaceTestCase):

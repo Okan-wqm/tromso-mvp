@@ -37,7 +37,7 @@ CHECKLIST = gettext_lazy('Checklist')
 NOTE = gettext_lazy('Note')
 OUT_OF_SIGHT = gettext_lazy('Do not see it')
 # What the activity log keeps of a task, besides its place.
-LOGGED = ['title', 'description', 'category', 'priority', 'status', 'due_date', 'due_time']
+LOGGED = ['title', 'description', 'category', 'record_kind', 'priority', 'status', 'due_date', 'due_time']
 LOGGED_AFTER = ['batch', 'assignees', 'started_by', 'completed_by', 'completion_note', 'cancelled_by', 'cancel_reason']
 # A person's free text on a task: the log says that it was given, replaced or cleared, never its words (it may name a
 # person, and nobody can erase from the log; owner decision F-061, 2026-11-10). A task's note (`add_note`) is kept the
@@ -45,7 +45,7 @@ LOGGED_AFTER = ['batch', 'assignees', 'started_by', 'completed_by', 'completion_
 # the reason on the task and keeps each as a note (`reopen`).
 PRIVATE = ('description', 'completion_note', 'cancel_reason')
 SERIES_PRIVATE = ('description',)     # a recurring task's description is the same free text
-SERIES_LOGGED = ['title', 'description', 'category', 'priority']
+SERIES_LOGGED = ['title', 'description', 'category', 'record_kind', 'priority']
 SERIES_LOGGED_AFTER = ['assignees', 'frequency', 'interval', 'weekdays', 'day_of_month', 'due_time', 'starts_on',
                        'ends_on', 'is_active']
 
@@ -130,14 +130,16 @@ class Asks(Exception):
     """One press would have finished a task that asks something first (`asks`): nothing was written, its dialog asks it."""
 
 
-def asks(task):
-    """What a task asks before it is finished, a sentence each: the lines of its checklist nobody ticked. Its dialog says
-    them (tasks/_action_intro.html) and still finishes it, for a job may be done without one; only the one press from the
-    list does not, since nobody would have read them."""
+def asks(user, task):
+    """What a task asks `user` before it is finished, a sentence each: the lines of its checklist nobody ticked, and its
+    record (Task.record_kind) when none is there. Its dialog says them (tasks/_action_intro.html) and still finishes it, for
+    a job may be done without one; only the one press from the list does not, since nobody would have read them."""
+    record = read.record_of(user, task)
+    missing = [record.line] if record is not None and not record.count else []
     left = [line.text for line in task.checklist.all() if line.done_at is None]
     if not left:
-        return []
-    return [ngettext('%(count)d line of the checklist is not ticked: %(lines)s',
+        return missing
+    return [*missing, ngettext('%(count)d line of the checklist is not ticked: %(lines)s',
                      '%(count)d lines of the checklist are not ticked: %(lines)s', len(left)) % {
                          'count': len(left), 'lines': '; '.join(left)}]
 
@@ -168,7 +170,7 @@ def complete(user, task, note='', at_once=False):
         if task.status not in OPEN_STATUSES:
             raise ValidationError({NON_FIELD_ERRORS: _('This task is already %(status)s.') % {
                 'status': str(task.get_status_display()).lower()}})
-        if at_once and asks(task):
+        if at_once and asks(user, task):
             raise Asks
         before = _before(task)
         task.status, task.completed_at, task.completed_by, task.completion_note = (
@@ -319,7 +321,7 @@ def materialise(series):
             if day in taken:
                 continue
             task = Task(title=series.title, description=series.description, category=series.category,
-                        priority=series.priority, due_date=day, due_time=series.due_time, series=series,
+                        record_kind=series.record_kind, priority=series.priority, due_date=day, due_time=series.due_time, series=series,
                         occurrence_date=day)
             task.set_place(series.place)
             task.save()

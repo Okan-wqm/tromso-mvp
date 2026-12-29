@@ -6325,7 +6325,10 @@ pages ("Olsen nephrocalcinosis" finds Olsen's article that speaks of it on page 
 words or those of the document it cites. Results are ranked by `ts_rank` (a title hit above an abstract hit
 above a hit in the text), the best page's passage shown with the words marked (one written otherwise than typed, "m³" for
 "m3", is found but not marked). What is typed is turned into
-quoted lexemes, never read as query syntax.
+quoted lexemes, never read as query syntax. **What it could not look into is said**: above the results, and above an empty
+one, how many of the documents the filters leave have a PDF no text was read from (a scan, a file that could not be read),
+with the first five by title, each a link (`knowledge.search.not_searched`). A document known by its reference alone is not
+one of them, nor is a file read in part: its own page says on how many of its pages text was found.
 
 **Knowledge entries.** An entry is a statement in the person's own words (at most 2000 characters), its topics
 (at least one: water quality, feeding, health, growth, welfare, harvest, procurement and logistics, equipment,
@@ -6359,7 +6362,11 @@ will act on reviewed entries only.
 **The page and the quote are compared with the PDF** when an entry is saved (`knowledge/checking.py`), and what is not
 found there is said, never refused: a page is known by its place in the file, by the PDF's own label or by the pages of the
 reference; a quote by its letters, whatever its line breaks, hyphens and quotation marks, in parts where it says "…".
-Nothing is said of a document without text. An observation cannot be dated after today (the latest day of the sites' clocks).
+Nothing is said of a document without text. **The entry's page says where its quote stands** in the PDF ("p. 237", each page of
+one that runs over a page's end; of several places the one on a page the entry cites), a link to that page's text for who may
+read the library; or that it was not found, or that no text was read to look for it in (`checking.quote_place`). It is looked
+for on read and never kept, so a PDF put in its place is looked into at once (0.6 to 0.9 s in the largest book the library
+takes, 2,000 full pages). An observation cannot be dated after today (the latest day of the sites' clocks).
 
 **Who may do what:** the areas Library and Knowledge entries (Company · Knowledge) with read, create, edit and
 delete; for entries, Edit also reviews. Reading the PDF and its text needs the Library's read.

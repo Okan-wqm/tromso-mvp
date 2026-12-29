@@ -15,7 +15,10 @@ from farm.models.species import with_linked_species
 from .. import services
 from ..forms import DocumentForm
 from ..models import Document, KnowledgeEntry, TextStatus, Topic
-from ..search import matching_pages, plain, search_documents
+from ..search import matching_pages, not_searched, plain, search_documents
+
+# Of the documents a search could not look into, how many it names: the rest are counted.
+SCANS_NAMED = 5
 
 
 def entry_counts():
@@ -57,20 +60,42 @@ class DocumentResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         chosen_topic = request.GET.get('topic', '')
-        if chosen_topic in Topic.values:
-            objects = objects.filter(topics__contains=[chosen_topic])
-        else:
+        if chosen_topic not in Topic.values:
             chosen_topic = ''
         species = Species.objects.all()
-        objects, chosen_species = filter_by(request, objects, 'species', species, 'species')
         years = [(year, year) for year in Document.objects.exclude(year=None).order_by('-year')
                  .values_list('year', flat=True).distinct()]
-        objects, chosen_year = filter_by(request, objects, 'year', years, 'year')
+
+        def narrowed(documents):
+            if chosen_topic:
+                documents = documents.filter(topics__contains=[chosen_topic])
+            documents, chosen_species = filter_by(request, documents, 'species', species, 'species')
+            documents, chosen_year = filter_by(request, documents, 'year', years, 'year')
+            return documents, chosen_species, chosen_year
+
+        objects, chosen_species, chosen_year = narrowed(objects)
         return objects, {
             'topics': Topic.choices, 'chosen_topic': chosen_topic,
             'species_choices': species, 'chosen_species': chosen_species,
             'years': [year for year, _label in years], 'chosen_year': chosen_year,
+            'unsearched': cls.unsearched(narrowed(cls.scoped(request, Document.objects.all()))[0])
+            if request.GET.get('q', '').strip() else None,
         }
+
+    @classmethod
+    def unsearched(cls, documents):
+        """What a search of `documents` could not look into (knowledge.search.not_searched): the sentence that says how many, and
+        the first of them; None when it looked into all."""
+        found = not_searched(documents)
+        count = found.count()
+        if not count:
+            return None
+        said = ngettext('The text of %(count)d document could not be searched: none was read from its PDF, as with a scan.',
+                        'The text of %(count)d documents could not be searched: none was read from their PDFs, as with scans.',
+                        count) % {'count': count}
+        if count > SCANS_NAMED:
+            said += ' ' + gettext('The first %(count)d by title:') % {'count': SCANS_NAMED}
+        return {'text': said, 'named': list(found[:SCANS_NAMED])}
 
     @classmethod
     def list_filters(cls, view, context):
@@ -104,7 +129,12 @@ class DocumentResource(Resource):
             return L.cell('PDF', href=reverse('knowledge:document_file', args=[document.pk]),
                           sub=[' · '.join(part for part in (pages, str(document.get_text_status_display())) if part)])
 
+        unsearched, notices = context.get('unsearched'), []
+        if unsearched:
+            first, *others = [(view.url('detail', document.pk), document.short_title()) for document in unsearched['named']]
+            notices.append(L.notice('unsearched', 'info', unsearched['text'], first, others))
         return {
+            'notices': notices,
             'columns': [L.column('document', _('Document')), L.column('year', _('Year')), L.column('topics', _('Topics')),
                         L.column('species', pgettext('plural', 'Species')), L.column('file', _('File')),
                         L.column('entries', _('Entries'), numeric=True)],

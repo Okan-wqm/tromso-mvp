@@ -1,11 +1,13 @@
 """The Sharing page: what a refusal of the service says on it, and the days of a share on the site's clock."""
 from datetime import timedelta
+from unittest import mock
 
 from django.urls import reverse
 from django.utils import translation
 from django.utils.formats import date_format
 
 from core.models import AuditLog
+from core.testing import CLOCK, database_now
 from farm.models import Site
 from farm.tests.helpers import role
 
@@ -45,6 +47,11 @@ class ShareDaysTests(StartTestCase):
         self.user.groups.add(role('Researcher', *RESEARCHER))
         self.reader = person('reader', 'view_experiment')
         self.url = reverse('experiments:experiment_sharing', args=[self.trial.pk])
+        # A share begins on the database's clock and its last day is counted on the code's: one clock on a server, two here when
+        # the class's was moved past a midnight (NoMidnightInside), and hours apart they make two years too long.
+        clock = mock.patch(CLOCK, return_value=database_now())
+        clock.start()
+        self.addCleanup(clock.stop)
 
     def share(self, until):
         with translation.override('en'):

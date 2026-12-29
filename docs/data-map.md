@@ -404,7 +404,7 @@ The alarm worker's own row (alarms/worker.py; one per worker name, written only 
 - **how it works**: Read through alarms/watch.py: {% alarm_watch %} on these pages, and manage.py alarm_worker_health. `pid` is shown in the database viewer only: it helps whoever is on the server.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_worker_status
 - **constraints**: chk_alarm_worker_status_state (check); chk_alarm_worker_status_stale_after (check)
-- **tests that mention it**: `core/tests_newlook_lists.py`, `farm/tests/test_production_overview.py`, `alarms/tests/test_clock_set_back.py` and 7 more
+- **tests that mention it**: `core/tests_newlook_lists.py`, `farm/tests/test_production_overview.py`, `alarms/tests/test_clock_set_back.py` and 8 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -438,7 +438,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 54 more
+- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 56 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2105,7 +2105,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 178 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 179 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4168,7 +4168,7 @@ A question only the authority can answer, on which a rule of a report rests (doc
 | status | varchar(10) |  |  | OpenQuestionForm › Question | reports | the read page of open questions, reports |
 | asked_by | varchar(150) |  |  | OpenQuestionForm › Question | reports | the read page of open questions, reports |
 | asked_on | date | yes |  | OpenQuestionForm › Question | reports | the read page of open questions, reports |
-| answer | varchar(2000) |  |  | OpenQuestionForm › Question | alarms, experiments, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, hr, inventory, reports, sensors-ingest/src | the read page of open questions, alarms, experiments, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, hr, inventory, reports |
+| answer | varchar(2000) |  |  | OpenQuestionForm › Question | alarms, experiments, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, hr, inventory, reports, sensors, sensors-ingest/src | the read page of open questions, alarms, experiments, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, hr, inventory, reports, sensors |
 | answered_on | date | yes |  | OpenQuestionForm › Question | reports | the read page of open questions, reports |
 
 <a id="reportsresistancesuspicion"></a>
@@ -4539,7 +4539,7 @@ One value a device sends: what it measures (a quantity of sensors/quantities.py)
 | fresh_s | integer |  |  | system: not editable: set by the code | sensors | sensors |
 | range_min | double precision | yes |  | ChannelForm › Storing | sensors, sensors-ingest/src | the read page of channels, sensors |
 | range_max | double precision | yes |  | ChannelForm › Storing | sensors, sensors-ingest/src | the read page of channels, sensors |
-| state | varchar(12) |  |  | ChannelForm › Storing | alarms/templatetags, monitoring, sensors | the read page of channels, alarms/templatetags, monitoring, sensors |
+| state | varchar(12) |  |  | ChannelForm › Storing | alarms, alarms/templatetags, monitoring, sensors | the read page of channels, alarms, alarms/templatetags, monitoring, sensors |
 | note | text |  |  | ChannelForm › Source | alarms, monitoring, sensors | the read page of channels, monitoring, sensors |
 | ph_scale | varchar(5) |  |  | ChannelForm › Quantity and unit | sensors, sensors/models | the read page of channels, sensors |
 | ph_scale_from | timestamp with time zone | yes |  | system: not editable: set by the code | farm/water, sensors | farm/water, sensors |
@@ -4555,7 +4555,7 @@ What the ingest service remembers of each sensor channel: its last value, the la
 - **read**: none, by design: read by the latest values (sensors/read.py)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_channel_state
 - **constraints**: chk_sensors_channel_state_run_n (check)
-- **tests that mention it**: `core/test_world.py`, `farm/tests/test_unit_without_point.py`, `monitoring/tests/test_stopped_probe.py` and 17 more
+- **tests that mention it**: `core/test_world.py`, `farm/tests/test_unit_without_point.py`, `monitoring/tests/test_stopped_probe.py` and 18 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

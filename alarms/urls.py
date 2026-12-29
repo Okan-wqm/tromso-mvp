@@ -10,6 +10,7 @@ app_name = 'alarms'
 urlpatterns = [route for tab in Resource.registry if tab.model._meta.app_label == app_name for route in tab.urls()]
 urlpatterns += [
     path('alarms/', views.alarm_list, name='alarm_list'),
+    path('alarms/list/', views.alarm_list_part, name='alarm_list_part'),
     path('alarms/<int:pk>/', views.alarm_detail, name='alarm_detail'),
     path('alarms/<int:pk>/acknowledge/', views.alarm_acknowledge, name='alarm_acknowledge'),
     path('alarms/<int:pk>/note/', views.alarm_note, name='alarm_note'),

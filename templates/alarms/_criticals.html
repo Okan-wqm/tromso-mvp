@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %} The open critical alarms, whatever the list shows, for a screen reader only (alarms.read.open_criticals): one that an answer
+   brings in is said (frontend/announce.ts `data-say`), never the ones that were there, so the page itself draws them
+   without words. {% endcomment %}<div hidden data-key="criticals"><ul data-poll-rows>{% for pk, summary in criticals %}<li data-key="{{ pk }}"{% if polled %} data-say>{% blocktrans trimmed %}New critical alarm: {{ summary }}{% endblocktrans %}{% else %}>{% endif %}</li>{% endfor %}</ul></div>

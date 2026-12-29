@@ -5592,7 +5592,9 @@ only while today is inside one of its cells, so a booking for next month hides n
 system that is booked from today on only once the booking is over, and "today" is the experiment's site's day at the
 statement's moment (`system_booked_from_today`, experiments 0010; it was the database's UTC date, which held a system
 past an Oslo site's midnight and let tanks go on a site west of UTC on the booking's own last day: REVIEW-1 T1-1, held
-by a test on Kiritimati and Pago Pago, whose day differs from UTC's at every hour). The rule is applied in one
+by a test on Kiritimati and Pago Pago, whose day differs from UTC's at every hour; the form asks the same day,
+`experiments.read.system_booked_until`, and `test_booked_system.BookingGuardTests` holds the two together on both sides of
+a site's midnight). The rule is applied in one
 place: every manager of a sealed model narrows its rows for the person looking, with what they are granted read inside
 the same SQL statement (no query of its own). Every model that reaches a unit, a system or another sealed record
 declares its seal in its app's `sealing.py` (`declare_all`); a new one that does not fails the system check (`core.E101`,
@@ -6483,7 +6485,8 @@ What works:
   rows in time order, so the same chart and CSV are the same on every read), Live values (every channel listened to, its last value at its quantity's decimals, the water parameter's
   own, as the water pages say it: `sensors/templatetags/sensors.py` `measured`, also the alarm thresholds and peaks; its
   age, fresh or stale, where it is bound; a value taken before the channel came to that place is not shown beside it:
-  "Nothing measured here yet"),
+  "Nothing measured here yet"; the page asks for itself again every 30 s and says as of when it is: Alarms, "A list that
+  asks for itself again"),
   Dead letters (what the ingest could not store, counted, the payload shown escaped as text and hex; resolved by a
   person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with; under its last time when it first came, and
   who resolved it when), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
@@ -7695,12 +7698,26 @@ from which device, how late) is logged. The server side is built; the push trans
   a critical alarm). The Alarms page lists them, open first; an alarm's page shows its whole history in time order.
   An open alarm nobody has acknowledged has its Acknowledge button on its row too, for who may: one alarm a press, back to
   the same page of the list, and never several at once (an alarm acknowledged unread stops its escalation).
-  The list does not follow new alarms by itself: it says as of when it is and offers to load it again, and like an
-  alarm's page it keeps asking whether the alarms are checked (`{% alarm_watch live=True %}`).
-  Above them it names the units that need a look on the Monitoring screen, from the new look's strip's own reading
+  The list asks for itself again every 30 s while it is in view and says as of when it is (`core/followed.py`, below), and
+  like an alarm's page it keeps asking whether the alarms are checked (`{% alarm_watch live=True %}`).
+  Above them it names the units that need a look on the Monitoring screen, read for the page alone and dated there (the
+  list's own asking never reads the water of every unit), from the new look's strip's own reading
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
   alarm of their own of that level (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
   for (blind, no limit, over capacity, weigh now), and nothing is promised.
+- **A list that asks for itself again** (Alarms here, Live values under Sensors; `core/followed.py`,
+  `templates/crud/_followed.html`): `frontend/poll.ts` asks the page's part (`alarms:alarm_list_part`,
+  `sensors:live_part`) at the page's own address, its filter and its page included, in the look the page was drawn in, and
+  merges the answer by key; in the new look the answer carries the island's new props, and `mount.tsx` draws the island
+  with them as it stands. So what is typed or chosen and not sent, the focus, an open dialog or disclosure and a table's
+  own scroll stay. An answer that does not come is said at once above the list, in sight wherever it is scrolled to ("Not
+  updated since 12:34"), and aloud; the values under it stay as they were, never without those words. A screen reader is
+  told of a new open critical alarm, whatever page or filter is shown (`alarms.read.open_criticals`), of a list that is
+  not updated and of one that is again, never of a round. A press within half a second of the rows having moved is not
+  taken (`data-poll-steady`): it was aimed at the alarm that stood there, and acknowledging one unread stops its
+  escalation. One round reads the page's own rows by index, however many years of alarms there are (`alarms.read.Listed`:
+  the open ones from their queue, the cleared ones newest first, how many there are counted once and then only the ones
+  after; `alarms/tests/test_open_alarms.py` counts the rows).
 - **A clock set back** (audit of 2026-12-26, ALM-4). A time the alarms stamped more than 10 s ahead of the clock is one a
   fast clock wrote (`core.elapsed.since`, `ahead`): the wait counted from it is over, so an escalation, a retry, a raise
   and "cannot be delivered" go at the first pass after the clock is right, and a worker whose last pass is still to come
@@ -8972,7 +8989,9 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   implementation, and `watch(element)` is what other scripts import. A timed request carries `X-Poll: 1`, which the server
   does not count as use of the session (7-G9; a `poll:now`, a person's asking, is use). Nothing is asked before every module script
   of the page has run (DOMContentLoaded): an element watched earlier waits, a `poll:now` sent to it meanwhile kept, so
-  a script that listens (announce.ts) never misses the first answer whatever the scripts' order. Every request has a 20 s timeout, each
+  a script that listens (announce.ts) never misses the first answer whatever the scripts' order. A merged part may keep a
+  child of its own through every answer (`data-poll-keep`: a filter form, an island) and merge the rows inside another in
+  place (`data-poll-rows`: a table's, a disclosure's). Every request has a 20 s timeout, each
   wait a few per cent shorter or longer by chance (screens never line up), a failure doubles the wait up to
   a minute, nothing is asked while the page is hidden, one shared listener serves every element and an
   element that left the page is let go. The element carries `data-poll-state` (`live`, `stale` after two
@@ -9029,6 +9048,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   shell's first fill when it succeeds, while a failed first answer, the grid's or the pane's, says once, in the
   polite region, that the cards cannot be read (the placeholder's own words), and the grid's cards that come after it
   say "Updated again." there. The sentences and the state words are the page's (`data-announce-*`, `data-state-*`).
+  It also speaks for a list that asks for itself again (`.followed`): what an answer brings in with `data-say`.
 - `designer.ts` the card designer of Reference data › Card templates (the Design tab, `templates/monitoring/widgets/_designer.html`):
   it edits the form's own layout textarea (without script the layout is edited as text); a palette (click or Enter adds), a
   canvas of the 12 columns under the card's fixed frame band (select; drag to move, the corner handle to resize, one history

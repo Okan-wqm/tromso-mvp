@@ -25,11 +25,6 @@ def _columns(parameters):
     return [L.column(parameter.code, parameter.short, numeric=True) for parameter in parameters]
 
 
-def _toolbar(label, filters, keep=()):
-    return {'label': label, 'search': None, 'keep': [{'name': name, 'value': str(value)} for name, value in keep],
-            'filters': filters, 'submit': _('Filter'), 'add': None}
-
-
 def _sites(context):
     site = context['site']
     return L.choice('site', _('Site'), site.pk if site else '',
@@ -65,7 +60,7 @@ def latest_props(request, context):
             'The live sensor values could not be read: the values below come from the water samples only.')))
     return {
         'csrfToken': '', 'tabs': None,
-        'toolbar': _toolbar(_('Water chemistry'), [_sites(context)]),
+        'toolbar': L.bar(request, _('Water chemistry'), [_sites(context)]),
         'notices': notices, 'lines': [],
         'table': {'label': _('Latest water values, scrolls sideways'),
                   'columns': [L.column('point', _('Sampling point')), L.column('status', _('Status')),
@@ -119,7 +114,7 @@ def history_props(request, context):
             'A page shows at most %(days)s days: the first day was moved.', context['span']) % {'days': context['span']}))
     return {
         'csrfToken': '', 'tabs': None,
-        'toolbar': _toolbar(_('Water chemistry'), filters, keep=[('view', 'history')]),
+        'toolbar': L.bar(request, _('Water chemistry'), filters, keep=[('view', 'history')]),
         'notices': notices, 'lines': [],
         'table': {'label': _('Water samples, scrolls sideways'),
                   'columns': [L.column('measured', _('Measured at')), L.column('point', _('Sampling point')),

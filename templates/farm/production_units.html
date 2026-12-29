@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n stock feeding health %}
+{% load folded i18n stock feeding health %}
 {% comment %} Operations › Production units (farm.stock.views.production_units): the platform's /sites/tanks. One
    table of every unit with its fish now, computed from the stock ledger, and a drawer for the unit
    picked (?unit=). Filters and the drawer live in the address; a row is one link (its code stretched
@@ -31,7 +31,7 @@
       </form>
     </div>
 
-    <div class="ui-toolbar filter-bar">
+    <div class="ui-toolbar filter-bar">{% folded_filters %}
       {% if site_buttons %}
       <div class="ui-seg filter-group" role="group" aria-label="{% trans "Site" %}">
         {% for button in site_buttons %}<a href="{{ button.href }}" aria-pressed="{{ button.pressed|yesno:"true,false" }}">{{ button.label }}</a>{% endfor %}
@@ -54,7 +54,7 @@
         </select>
         <noscript><button type="submit" class="ui-btn">{% trans "Filter" %}</button></noscript>
       </form>
-    </div>
+    {% endfolded_filters %}</div>
 
 
     {% if not units %}

@@ -9853,6 +9853,18 @@ shows the current tab, the charts' text size):
   a trial's replicates, a growth plan) says `data-across` (`across` in `ui/Table.tsx` and `core/listprops.page_props`) and stays a
   table; so do the role matrix, the shift plan, a report's figures and the database viewer's rows. On paper nothing changes.
   `frontend/test/cards.browser.test.ts` holds it.
+- **On a phone a list's filters stand behind one button** (under 640 px, both looks), and a long introduction shows two lines
+  with "Read it all": Tasks' first row stood under seven filters, more than a screen down. The button says how many filters
+  are in force (`Filters (2)`); it stands open when the address sets one, so a filtered list never looks like the whole list,
+  and while it is closed those in force stand beside it in words, a period the page sets by itself among them. The search and
+  the Add link stay outside. One rule for both looks, `core/folded.py`: an island's toolbar is made by `core/listprops.bar`,
+  a form the server draws stands in `{% folded_filters %}`, which reads the filters back from the form's own markup (a new
+  form without it fails `core/tests_folded.py`; `templates/crud/list.html` has it around every tab's block `filters`).
+  The button is a `<details>` that holds nothing: ds.css hides what follows it while it is closed, so it needs no script, the
+  keyboard and a screen reader know it, and from 640 px and on paper no box is another than before. An introduction is cut
+  from 240 characters (`info` and `neutral` notices of words alone, a tab's block `notice` or `{% folded_intro %}`); a
+  warning never is, nor what says a state of today (`whole` in `listprops.notice`). `frontend/test/filters.browser.test.ts`
+  holds both.
 - **On paper a page says what the screen says** (A4 across, both looks; ds.css, app.css and components.css `@media print`).
   What can only be pressed is not printed (buttons, a row's actions: pinned at the edge, they lay over the row's last
   values), nor the example in an empty box. A status keeps its fill, which its words need to be read. An open panel or

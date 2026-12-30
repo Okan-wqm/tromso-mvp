@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 684" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>The method in five steps</title>
+<defs><marker id="water" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8ab4dd"/></marker><marker id="data" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5f5f5f"/></marker><marker id="gas" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#191919"/></marker></defs>
+<rect width="1000" height="684" fill="#ffffff"/>
+<text x="20" y="30" font-size="18" fill="#191919" text-anchor="start" font-weight="600">The method in five steps</text>
+<text x="70" y="62" font-size="14" fill="#5f5f5f" text-anchor="start" font-weight="600">Reads</text>
+<text x="325" y="62" font-size="14" fill="#5f5f5f" text-anchor="start" font-weight="600">Works out</text>
+<text x="755" y="62" font-size="14" fill="#5f5f5f" text-anchor="start" font-weight="600">Gives</text>
+<rect x="20" y="74" width="960" height="104" rx="10" fill="#f6f6f6" stroke="#e4e4e4" stroke-width="1.5"/>
+<circle cx="44" cy="98" r="14" fill="#191919"/>
+<text x="44" y="103" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="600">1</text>
+<text x="70" y="104" font-size="16" fill="#191919" text-anchor="start" font-weight="600">Totals at the station</text>
+<text x="70" y="134" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">T, S, pH, free CO₂,</text>
+<text x="70" y="156" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">free H₂S at the station</text>
+<rect x="315" y="112" width="415" height="56" rx="6" fill="#ffffff" stroke="#e4e4e4" stroke-width="1"/>
+<text x="327" y="135" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">Σ = [H₂S] · (1 + K_H2S / [H⁺])</text>
+<text x="327" y="157" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">C = [CO₂] / α₀,  A = C·(α₁ + 2α₂) + B</text>
+<text x="755" y="134" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">total sulfide Σ, inorganic</text>
+<text x="755" y="156" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">carbon C, alkalinity A</text>
+<polyline points="285.0,140.0 308.0,140.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<polyline points="732.0,140.0 748.0,140.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<rect x="20" y="196" width="960" height="104" rx="10" fill="#f6f6f6" stroke="#e4e4e4" stroke-width="1.5"/>
+<circle cx="44" cy="220" r="14" fill="#191919"/>
+<text x="44" y="225" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="600">2</text>
+<text x="70" y="226" font-size="16" fill="#191919" text-anchor="start" font-weight="600">Carry to each tank</text>
+<text x="70" y="256" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">flow, volume, pipe delay,</text>
+<text x="70" y="278" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">mixing, dosing</text>
+<rect x="315" y="234" width="415" height="56" rx="6" fill="#ffffff" stroke="#e4e4e4" stroke-width="1"/>
+<text x="327" y="257" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">V·dX/dt = Q·(X_in − X) + P − k·V·X</text>
+<text x="327" y="279" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">for X = Σ and X = A</text>
+<text x="755" y="256" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">Σ and A of the water</text>
+<text x="755" y="278" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">that is in the tank now</text>
+<polyline points="285.0,262.0 308.0,262.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<polyline points="732.0,262.0 748.0,262.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<polyline points="500.0,179.0 500.0,193.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<rect x="20" y="318" width="960" height="104" rx="10" fill="#f6f6f6" stroke="#e4e4e4" stroke-width="1.5"/>
+<circle cx="44" cy="342" r="14" fill="#191919"/>
+<text x="44" y="347" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="600">3</text>
+<text x="70" y="348" font-size="16" fill="#191919" text-anchor="start" font-weight="600">Virtual sensors</text>
+<text x="70" y="378" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">T, S and pH</text>
+<text x="70" y="400" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">in the tank</text>
+<rect x="315" y="356" width="415" height="56" rx="6" fill="#ffffff" stroke="#e4e4e4" stroke-width="1"/>
+<text x="327" y="379" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">[H₂S] = Σ · [H⁺] / ([H⁺] + K_H2S)</text>
+<text x="327" y="401" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">[CO₂] = α₀ · (A − B) / (α₁ + 2α₂)</text>
+<text x="755" y="378" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">free H₂S and free CO₂</text>
+<text x="755" y="400" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">of the tank</text>
+<polyline points="285.0,384.0 308.0,384.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<polyline points="732.0,384.0 748.0,384.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<polyline points="500.0,301.0 500.0,315.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<rect x="20" y="440" width="960" height="104" rx="10" fill="#f6f6f6" stroke="#e4e4e4" stroke-width="1.5"/>
+<circle cx="44" cy="464" r="14" fill="#191919"/>
+<text x="44" y="469" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="600">4</text>
+<text x="70" y="470" font-size="16" fill="#191919" text-anchor="start" font-weight="600">What if the pH moves</text>
+<text x="70" y="500" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">the limits of</text>
+<text x="70" y="522" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">H₂S and CO₂</text>
+<rect x="315" y="478" width="415" height="56" rx="6" fill="#ffffff" stroke="#e4e4e4" stroke-width="1"/>
+<text x="327" y="501" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">pH_H2S = −log₁₀(K_H2S · f / (1 − f)), f = limit / Σ</text>
+<text x="327" y="523" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">pH_CO2: solve [CO₂](pH) = limit</text>
+<text x="755" y="500" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">the critical pH, the margin</text>
+<text x="755" y="522" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">and the time left</text>
+<polyline points="285.0,506.0 308.0,506.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<polyline points="732.0,506.0 748.0,506.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<polyline points="500.0,423.0 500.0,437.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<rect x="20" y="562" width="960" height="104" rx="10" fill="#f6f6f6" stroke="#e4e4e4" stroke-width="1.5"/>
+<circle cx="44" cy="586" r="14" fill="#191919"/>
+<text x="44" y="591" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="600">5</text>
+<text x="70" y="592" font-size="16" fill="#191919" text-anchor="start" font-weight="600">Uncertainty and checks</text>
+<text x="70" y="622" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">the probes’ errors,</text>
+<text x="70" y="644" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">any real reading</text>
+<rect x="315" y="600" width="415" height="56" rx="6" fill="#ffffff" stroke="#e4e4e4" stroke-width="1"/>
+<text x="327" y="623" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">σ² = Σᵢ (∂y/∂xᵢ · σᵢ)²</text>
+<text x="327" y="645" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">real − virtual = what the tank makes or loses</text>
+<text x="755" y="622" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">± of each value, a drifting</text>
+<text x="755" y="644" font-size="14.5" fill="#191919" text-anchor="start" font-weight="400">probe, sulfide made in the tank</text>
+<polyline points="285.0,628.0 308.0,628.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<polyline points="732.0,628.0 748.0,628.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+<polyline points="500.0,545.0 500.0,559.0" fill="none" stroke="#5f5f5f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#data)"/>
+</svg>

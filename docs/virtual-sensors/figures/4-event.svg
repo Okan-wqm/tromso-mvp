@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 624" role="img" font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif">
+<title>SIMULATED: the degasser fails at 60 min and runs again from 150 min</title>
+<defs><marker id="water" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8ab4dd"/></marker><marker id="data" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5f5f5f"/></marker><marker id="gas" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#191919"/></marker></defs>
+<rect width="1000" height="624" fill="#ffffff"/>
+<text x="20" y="30" font-size="18" fill="#191919" text-anchor="start" font-weight="600">SIMULATED: the degasser fails at 60 min and runs again from 150 min</text>
+<rect x="260" y="84" width="300" height="126" fill="#f0f0f0"/>
+<text x="20" y="70" font-size="15" fill="#191919" text-anchor="start" font-weight="600">pH in the tank (measured)</text>
+<text x="410" y="102" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">degasser off</text>
+<polyline points="60.0,210.0 860.0,210.0" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="215" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">6.6</text>
+<polyline points="60.0,184.8 860.0,184.8" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="189.8" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">6.8</text>
+<polyline points="60.0,159.6 860.0,159.6" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="164.6" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">7.0</text>
+<polyline points="60.0,134.4 860.0,134.4" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="139.4" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">7.2</text>
+<polyline points="60.0,109.2 860.0,109.2" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="114.2" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">7.4</text>
+<polyline points="60.0,84.0 860.0,84.0" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="89" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">7.6</text>
+<polyline points="60.0,102.2 76.7,102.2 93.3,102.2 110.0,102.2 126.7,102.2 143.3,102.2 160.0,102.2 176.7,102.2 193.3,102.2 210.0,102.2 226.7,102.2 243.3,102.2 260.0,102.2 276.7,117.0 293.3,127.5 310.0,135.5 326.7,141.7 343.3,146.8 360.0,150.9 376.7,154.4 393.3,157.3 410.0,159.8 426.7,161.9 443.3,163.8 460.0,165.4 476.7,166.8 493.3,168.0 510.0,169.1 526.7,170.0 543.3,170.8 560.0,171.6 576.7,167.3 593.3,163.1 610.0,159.1 626.7,155.2 643.3,151.5 660.0,148.0 676.7,144.7 693.3,141.5 710.0,138.4 726.7,135.6 743.3,132.9 760.0,130.3 776.7,128.0 793.3,125.8 810.0,123.7 826.7,121.8 843.3,120.1 860.0,118.4" fill="none" stroke="#6a4ce2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560.0" cy="171.6" r="6" fill="#6a4ce2" stroke="#ffffff" stroke-width="2"/>
+<text x="560" y="195.554" font-size="14" fill="#191919" text-anchor="middle" font-weight="600" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">6.91</text>
+<rect x="260" y="270" width="300" height="126" fill="#f0f0f0"/>
+<text x="20" y="256" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Free H₂S, µg/L (virtual)</text>
+<polyline points="60.0,396.0 860.0,396.0" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="401" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">0</text>
+<polyline points="60.0,364.5 860.0,364.5" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="369.5" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">1</text>
+<polyline points="60.0,333.0 860.0,333.0" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="338" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">2</text>
+<polyline points="60.0,301.5 860.0,301.5" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="306.5" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">3</text>
+<polyline points="60.0,270.0 860.0,270.0" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="275" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">4</text>
+<polyline points="60.0,333.0 860.0,333.0" fill="none" stroke="#5f5f5f" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+<text x="868" y="338" font-size="13" fill="#5f5f5f" text-anchor="start" font-weight="400">example limit 2</text>
+<polyline points="60.0,355.1 76.7,355.1 93.3,355.1 110.0,355.1 126.7,355.1 143.3,355.1 160.0,355.1 176.7,355.1 193.3,355.1 210.0,355.1 226.7,355.1 243.3,355.1 260.0,355.1 276.7,346.0 293.3,338.8 310.0,333.0 326.7,328.3 343.3,324.4 360.0,321.1 376.7,318.3 393.3,316.0 410.0,314.0 426.7,312.3 443.3,310.8 460.0,309.5 476.7,308.3 493.3,307.4 510.0,306.5 526.7,305.7 543.3,305.1 560.0,304.5 576.7,308.0 593.3,311.3 610.0,314.6 626.7,317.7 643.3,320.6 660.0,323.4 676.7,326.0 693.3,328.5 710.0,330.8 726.7,332.9 743.3,334.9 760.0,336.7 776.7,338.4 793.3,340.0 810.0,341.4 826.7,342.7 843.3,343.9 860.0,345.0" fill="none" stroke="#f47230" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560.0" cy="304.5" r="6" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="560" y="291.473" font-size="14" fill="#191919" text-anchor="middle" font-weight="600" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">2.9</text>
+<rect x="260" y="456" width="300" height="126" fill="#f0f0f0"/>
+<text x="20" y="442" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Free CO₂, mg/L (virtual)</text>
+<polyline points="60.0,582.0 860.0,582.0" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="587" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">0</text>
+<polyline points="60.0,540.0 860.0,540.0" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="545" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">10</text>
+<polyline points="60.0,498.0 860.0,498.0" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="503" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">20</text>
+<polyline points="60.0,456.0 860.0,456.0" fill="none" stroke="#e4e4e4" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="52" y="461" font-size="13" fill="#5f5f5f" text-anchor="end" font-weight="400">30</text>
+<polyline points="60.0,519.0 860.0,519.0" fill="none" stroke="#5f5f5f" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+<text x="868" y="524" font-size="13" fill="#5f5f5f" text-anchor="start" font-weight="400">example limit 15</text>
+<polyline points="60.0,552.6 76.7,552.6 93.3,552.6 110.0,552.6 126.7,552.6 143.3,552.6 160.0,552.6 176.7,552.6 193.3,552.6 210.0,552.6 226.7,552.6 243.3,552.6 260.0,552.6 276.7,543.3 293.3,535.0 310.0,527.6 326.7,521.0 343.3,515.0 360.0,509.7 376.7,504.9 393.3,500.7 410.0,496.8 426.7,493.4 443.3,490.4 460.0,487.6 476.7,485.2 493.3,483.0 510.0,481.1 526.7,479.3 543.3,477.7 560.0,476.3 576.7,484.4 593.3,491.5 610.0,498.0 626.7,503.7 643.3,508.8 660.0,513.4 676.7,517.6 693.3,521.2 710.0,524.5 726.7,527.5 743.3,530.1 760.0,532.5 776.7,534.6 793.3,536.5 810.0,538.2 826.7,539.7 843.3,541.1 860.0,542.3" fill="none" stroke="#257de0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560.0" cy="476.3" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="560" y="463.337" font-size="14" fill="#191919" text-anchor="middle" font-weight="600" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">25</text>
+<text x="60" y="606" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">0</text>
+<text x="160" y="606" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">30</text>
+<text x="260" y="606" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">60</text>
+<text x="360" y="606" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">90</text>
+<text x="460" y="606" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">120</text>
+<text x="560" y="606" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">150</text>
+<text x="660" y="606" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">180</text>
+<text x="760" y="606" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">210</text>
+<text x="860" y="606" font-size="13" fill="#5f5f5f" text-anchor="middle" font-weight="400">240</text>
+<text x="884" y="606" font-size="13" fill="#5f5f5f" text-anchor="start" font-weight="400">minutes</text>
+</svg>

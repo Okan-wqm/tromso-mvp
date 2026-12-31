@@ -65966,6 +65966,7 @@
         "left_out": false
       },
       "tests": [
+        "farm/tests/test_overview_asks.py",
         "experiments/tests/test_calibration_sealed.py",
         "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_calibration_history.py",
@@ -66997,6 +66998,7 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch12b.py",
+        "farm/tests/test_overview_asks.py",
         "farm/tests/test_sensor_ph_scale.py",
         "reports/tests/test_how_filed.py",
         "experiments/tests/test_calibration_sealed.py",

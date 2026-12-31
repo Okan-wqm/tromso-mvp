@@ -1,6 +1,7 @@
 """What waits for a person's own act is a row of Needs attention on Production › Overview (config/attention.py): the plans
 whose day passed (the owner's suggestions, D3), the courses whose last day is still to be confirmed (A8), the withdrawals in
-degree-days with no water temperature of today (A5) and the shifts ahead that nobody the alarms count on has (B2). The same row in both looks, from its area's one reader, only for a person who may
+degree-days with no water temperature of today (A5), the probes to calibrate (A7) and the shifts ahead that nobody the
+alarms count on has (B2). The same row in both looks, from its area's one reader, only for a person who may
 open the page where it is dealt with, and no row, never a nought, when nothing waits."""
 import re
 from datetime import timedelta
@@ -17,6 +18,8 @@ from alarms.tests.test_empty_shifts import EmptyShiftCase
 from core.island_props import props_of
 from hr.models import ShiftAssignment
 from hr.tests.helpers_plan import d
+from sensors.models import Calibration, Channel
+from sensors.tests import SensorsCase, make_channel
 
 from .. import withdrawal_gate
 from ..handling import check
@@ -154,6 +157,33 @@ class TemperaturesOnTheOverviewTests(Asks, HealthTestCase):
             with self.subTest(look=look), mock.patch.object(check, 'in_force_now', wraps=check.in_force_now) as asked:
                 self.assertIn('No temperature today', self.page(self.keeper, look))
                 self.assertEqual(asked.call_count, 1)
+
+
+class CalibrationsOnTheOverviewTests(Asks, SensorsCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.keeper = get_user_model().objects.create_user('probes', 'probes@example.com', 'x')
+        cls.keeper.groups.add(role('Keeps the probes', 'view_channel', 'change_channel'))
+
+    def calibrated(self, channel, days_ago):
+        Channel.objects.filter(pk=channel.pk).update(calibrate_every_days=30)
+        Calibration.objects.create(channel=channel, valid_from=timezone.now() - timedelta(days=days_ago))
+
+    def test_the_probes_whose_day_came_are_named_to_who_records_it_and_open_exactly_those(self):
+        self.assertEqual(self.rows(self.keeper, 'calibration'), [])                      # no channel has a day
+        self.calibrated(self.channel, 5)
+        self.assertEqual(self.rows(self.keeper, 'calibration'), [])                      # its day is far
+        late = make_channel(self.device, 'temperature_c', 'LATE')
+        self.calibrated(late, 40)
+        [(said, url)] = self.rows(self.keeper, 'calibration')
+        self.assertTrue(said.startswith(f'To calibrate 1 probe to calibrate {late}: Calibration was due '), said)
+        self.assertNotIn(str(self.channel), said)
+        listed = self.client.get(f'{url}&ui=classic').content.decode()
+        self.assertIn('LATE', listed)
+        reader = get_user_model().objects.create_user('reads', 'reads@example.com', 'x')
+        reader.groups.add(role('Reads the probes', 'view_channel'))
+        self.assertEqual(self.rows(reader, 'calibration'), [])
 
 
 class EmptyShiftsOnTheOverviewTests(Asks, EmptyShiftCase):

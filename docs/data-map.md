@@ -4482,7 +4482,7 @@ A channel's calibration from a moment on: value = gain × raw + offset, applied 
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_calibration
 - **forms**: `CalibrationForm`, `CalibrationForm`
 - **constraints**: uq_sensors_calibration_from (unique: channel, valid_from); chk_sensors_calibration_gain (check); chk_sensors_calibration_offset (check)
-- **tests that mention it**: `experiments/tests/test_calibration_sealed.py`, `sensors/tests/test_calibration_days.py`, `sensors/tests/test_calibration_history.py` and 4 more
+- **tests that mention it**: `farm/tests/test_overview_asks.py`, `experiments/tests/test_calibration_sealed.py`, `sensors/tests/test_calibration_days.py` and 5 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4508,7 +4508,7 @@ One value a device sends: what it measures (a quantity of sensors/quantities.py)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_channel
 - **forms**: `ChannelForm`
 - **constraints**: uq_sensors_channel_code_live (unique: device, code); chk_sensors_channel_code (check); chk_sensors_channel_name (check); chk_sensors_channel_quantity (check); chk_sensors_channel_unit_factor (check); chk_sensors_channel_unit_offset (check); chk_sensors_channel_fresh_heartbeats (check); chk_sensors_channel_source (check); chk_sensors_channel_value_path (check); chk_sensors_channel_protocol (check); chk_sensors_channel_address (check); chk_sensors_channel_reduction (check); chk_sensors_channel_deadband (check); chk_sensors_channel_heartbeat (check); chk_sensors_channel_range (check); chk_sensors_channel_state (check); chk_sensors_channel_calibrate_every (check); chk_sensors_channel_ph_scale (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_rev.py` and 27 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_rev.py` and 28 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

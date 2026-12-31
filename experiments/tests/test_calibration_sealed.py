@@ -34,6 +34,8 @@ class CalibrationSealedTests(TestCase):
                 with self.subTest(user=user.username, look=look):
                     home = self.client.get(reverse('sensors:home'), {'ui': look}).content.decode()
                     self.assertEqual('Probes to calibrate' in home, seen)
+                    overview = self.client.get(reverse('production_home'), {'ui': look}).content.decode()
+                    self.assertEqual('1 probe to calibrate' in overview, seen)
                     listed = self.client.get(reverse('sensors:channel_list'), {'ui': look}).content.decode()
                     self.assertEqual(('XQZ' in listed, 'To calibrate' in listed, 'Calibration was due' in listed), (seen,) * 3)
                     due = self.client.get(reverse('sensors:channel_list'), {'ui': look, 'calibration': 'due'}).content.decode()

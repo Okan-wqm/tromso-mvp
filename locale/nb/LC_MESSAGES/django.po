@@ -993,6 +993,12 @@ msgstr[0] "%(count)s utstyrsenhet er ikke knyttet til noe system."
 msgstr[1] "%(count)s utstyrsenheter er ikke knyttet til noe system."
 
 #, python-format
+msgid "%(count)s probe to calibrate"
+msgid_plural "%(count)s probes to calibrate"
+msgstr[0] "%(count)s sonde å kalibrere"
+msgstr[1] "%(count)s sonder å kalibrere"
+
+#, python-format
 msgid "%(count)s production department is not on any site."
 msgid_plural "%(count)s production departments are not on any site."
 msgstr[0] "%(count)s produksjonsavdeling tilhører ingen lokalitet."
@@ -2211,6 +2217,10 @@ msgid ""
 msgstr ""
 "%(probe)s: oksygensonden er stille; oksygenet måles på annen måte (for hånd eller med en annen "
 "sonde)."
+
+#, python-format
+msgid "%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed."
+msgstr "%(probes)s. Kalibrer hver av dem og registrer det på kanalen, også når ingenting måtte endres."
 
 #, python-format
 msgid "%(product)s (retired, %(unit)s)"

@@ -1,7 +1,8 @@
 """What waits for a person's own act among the rows of Needs attention on Production › Overview: the plans whose day passed,
 the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of
-today, and the times ahead when nobody is on shift whom the alarms count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is
-none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
+today, the probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms
+count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and
+absent when there is none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
 config/production_props.py): the head's chips say `head`, once each."""
 from dataclasses import dataclass
 
@@ -19,8 +20,10 @@ from farm.models import Treatment
 from farm.stock.dates import earliest, local_today, shown_date
 from farm.water import due, parameters
 from farm.water.views import RECORD as WATER_RECORD
+from sensors import read as sensors_read
+from sensors.words import calibration_said
 
-LISTED = 5          # the plans, the courses and the units a row names; how many more there are is said
+LISTED = 5          # the plans, the courses, the units and the probes a row names; how many more there are is said
 
 
 @dataclass(frozen=True)
@@ -106,6 +109,22 @@ def _adding_up(block, unit):
     return block.approximate and isinstance(block.source, Treatment) and block.source.end_date < local_today(unit)
 
 
+def _calibrations(user):
+    """The probes whose calibration day has passed, is today or is near (sensors.read.calibrations_due), each with its day: for a
+    person who may record a calibration."""
+    if not (user.has_perm('sensors.change_channel') and ui.may_open(user, 'sensors:channel_list')):
+        return []
+    probes = sensors_read.calibrations_due()
+    if not probes:
+        return []
+    title = ngettext('%(count)s probe to calibrate', '%(count)s probes to calibrate', len(probes)) % {'count': len(probes)}
+    names = [f'{probe.channel}: {calibration_said(probe)[1]}' for probe in probes[:LISTED]]
+    text = _('%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed.') % {
+        'probes': _named(names, len(probes))}
+    return [Ask('calibration', 'calibration', 'clock', _('To calibrate'), title, text,
+                f"{reverse('sensors:channel_list')}?calibration=due", _('Channels'), title)]
+
+
 def _shifts(user):
     """The times nobody is on shift whom the alarm recipient rules count on, in the words of Alarm recipients
     (alarms.read.EmptyShift), with the page the person mends them on."""
@@ -123,7 +142,7 @@ def _shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*_shifts(user), *_temperatures(user, holds, here), *_courses(user), *_plans(user)]
+    return [*_shifts(user), *_temperatures(user, holds, here), *_courses(user), *_plans(user), *_calibrations(user)]
 
 
 def heads(rows):

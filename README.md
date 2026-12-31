@@ -6497,7 +6497,7 @@ What works:
   calibration, on the site's clock; a channel never calibrated counts from the day it was made and says "Never calibrated",
   never a day nobody entered. It is said on Channels (with a filter, To calibrate) and on the channel's form; marked
   from the days before it that Platform settings › Sensors says (7), and never before half the interval is over, or a
-  weekly probe would be marked all week; and counted on the Sensors overview (Probes to calibrate) for whoever may edit
+  weekly probe would be marked all week; and counted on the Sensors overview (Probes to calibrate), named in one row of Production › Overview (config/attention.py), for whoever may edit
   channels, who is the one that records a calibration. A retired channel and one whose device or connection is switched off say nothing.
   It is a mark: no alarm and no task is made of it, and no value is held back.
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly

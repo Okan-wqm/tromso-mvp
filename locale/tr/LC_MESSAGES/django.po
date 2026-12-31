@@ -1003,6 +1003,12 @@ msgstr[0] "%(count)s ekipman hiçbir sisteme bağlı değil."
 msgstr[1] "%(count)s ekipman hiçbir sisteme bağlı değil."
 
 #, python-format
+msgid "%(count)s probe to calibrate"
+msgid_plural "%(count)s probes to calibrate"
+msgstr[0] "Kalibre edilecek %(count)s prob"
+msgstr[1] "Kalibre edilecek %(count)s prob"
+
+#, python-format
 msgid "%(count)s production department is not on any site."
 msgid_plural "%(count)s production departments are not on any site."
 msgstr[0] "%(count)s üretim departmanı hiçbir sahada değil."
@@ -2229,6 +2235,10 @@ msgid ""
 msgstr ""
 "%(probe)s: oksijen sondası veri göndermiyor; oksijen başka yolla ölçülüyor (elle ya da başka bir "
 "sondayla)."
+
+#, python-format
+msgid "%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed."
+msgstr "%(probes)s. Her birini kalibre edin ve kanalına kaydedin; hiçbir şeyi değiştirmek gerekmese de."
 
 #, python-format
 msgid "%(product)s (retired, %(unit)s)"

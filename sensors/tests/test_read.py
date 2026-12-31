@@ -156,6 +156,21 @@ class NewestTests(ReadCase):
             self.assertIsNone(read.value_at(self.temp.channel_no, self.start, since=self.start - timedelta(days=1)))
         self.assertEqual(len(readings_statements(queries)), 1)
 
+    def test_moments_far_apart_are_asked_a_stretch_at_a_time(self):
+        """Look-ups over most of a year: no statement is planned over the chunks between the oldest and the newest of them."""
+        insert(self.temp.channel_no, [(self.start - timedelta(days=day, hours=1), 9.0 + day / 1000) for day in range(300)])
+        lookups = [(self.temp.channel_no, self.start - timedelta(days=day), None, None) for day in range(0, 300, 5)]
+        with CaptureQueriesContext(connection) as queries:
+            found = read.newest(lookups)
+        self.assertEqual(found, {index: (moment - timedelta(hours=1), 9.0 + day / 1000)
+                                 for index, (day, (_no, moment, _floor, _ceiling)) in enumerate(zip(range(0, 300, 5), lookups))})
+        asked = readings_statements(queries)
+        self.assertGreater(len(asked), 5)
+        self.assertLessEqual(max(len(chunks_planned(statement)) for statement in asked), 7)
+        with CaptureQueriesContext(connection) as queries:
+            read.newest(lookups[:6])
+        self.assertEqual(len(readings_statements(queries)), 1)           # a month of moments: one statement
+
     def test_every_answer_is_mains_at_the_probes_border_floors_ceilings_and_bad_readings(self):
         other = make_channel(self.device, 'temperature_c', code='T-2')
         rng = random.Random(20261129)
@@ -179,7 +194,7 @@ class NewestTests(ReadCase):
             lookups.append((number, moment, floor, ceiling))
         with CaptureQueriesContext(connection) as queries:
             found = read.newest(lookups)
-        self.assertLessEqual(len(readings_statements(queries)), 2)
+        self.assertLessEqual(len(readings_statements(queries)), 9)      # 110 days: four stretches near, four further, one without a floor
         wanted = {index: newest_as_main_asked_it(*lookup) for index, lookup in enumerate(lookups)}
         self.assertEqual(found, {index: row for index, row in wanted.items() if row is not None})
         self.assertGreater(len(found), 100)

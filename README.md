@@ -6969,7 +6969,9 @@ the device.
   (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm rule's rate and the replay all
   go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a week (or the look-up's own
   floor: the binding's start, the channel's freshness), inside one constant time envelope, so TimescaleDB plans only
-  those chunks; only a look-up that found nothing there looks further, down to its own floor. A chart's raw parts are
+  those chunks; only a look-up that found nothing there looks further, down to its own floor. Moments more than a month
+  apart are asked in a statement a stretch (`read.ENVELOPE`), so none is planned over the chunks of the months between.
+  A chart's raw parts are
   one `UNION ALL` branch each with constant bounds. Same answers as before (tests against main's own queries); without
   the bound, planning such a look-up cost 1.2 s a fresh session at ten years of chunks against 10 ms (the panel's A7).
 - Late or old readings are written one row per statement. TimescaleDB 2.17.2 silently dropped the remaining rows of a

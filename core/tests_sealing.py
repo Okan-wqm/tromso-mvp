@@ -475,7 +475,7 @@ RAW_SQL = {
                                                    'check, as the system)',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
                                                'by the closing of probe days, as the system)',
-    'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
+    'sensors/read.py:_newest_of': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
                                '(value_at, the alarm rules’ rate, the sources’ values_at)',
     'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned',
     'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned',

@@ -2,7 +2,7 @@
    page and its print page: the month's losses by the authority's category, then per unit the fish of every day with their
    average weight and what was lost. A loss without a category and a count adjustment are said, never left out.
    {% endcomment %}{% daily content as month %}
-<h3 class="panel-title">{% trans "Losses of the month by the authority’s category" %}</h3>
+<h3 class="panel-title"><abbr title="{% trans "Every fish that died, was culled or was lost, as the authority counts them: fish taken as samples are among the culled here, and are no loss in the survival the farm’s pages show" %}">{% trans "Losses of the month by the authority’s category" %}</abbr></h3>
 <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Figures, scrolls sideways" %}"><table class="ui-table">
   <thead><tr><th scope="col">{% trans "Category" %}</th><th scope="col">{% trans "The authority’s code" %}</th><th scope="col" class="num">{% trans "Fish" %}</th></tr></thead>
   <tbody>

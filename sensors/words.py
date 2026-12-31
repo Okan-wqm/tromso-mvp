@@ -4,6 +4,10 @@ from here. Each is the msgid the template said itself."""
 from django.utils.functional import lazy
 from django.utils.translation import gettext_lazy as _
 
+LAST_MESSAGE = _('Last message')
+WHAT_EACH_CHANNEL_READ = _('What each channel read')
+MEASURED = _('Measured')
+DEAD_LETTERS = _('Dead letters')
 CHANNELS = _('Channels')
 PLACEMENT = _('Placement')
 CHANNEL = _('Channel')

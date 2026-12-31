@@ -6500,6 +6500,19 @@ What works:
   weekly probe would be marked all week; and counted on the Sensors overview (Probes to calibrate) for whoever may edit
   channels, who is the one that records a calibration. A retired channel and one whose device or connection is switched off say nothing.
   It is a mark: no alarm and no task is made of it, and no value is held back.
+- **Last message, and why a device is silent** (`sensors/heard.py`, on a device's form in both looks): for whoever sets a probe
+  up and wants to know that it is heard before trusting it. When its last message came and whether that is in time; what
+  each channel read: its newest value and when it was measured, a value kept but not used with the reason (outside its
+  range, maintenance, simulated), a channel the last message did not hold, one no message has held yet with where it is
+  looked for; and in plain words what is wrong. What stops everything is said alone, in this order: the device switched
+  off, its connection switched off, the ingest not answering, the ingest not connected to its broker. Else, for a device
+  not heard in time: no channel in use, no credential the farm's own broker takes, a topic whose messages are taken as
+  another device's (the ingest's own rule, `config.rs` `route`), nothing ever arrived on its topic, nothing since; then
+  the messages refused as late as its last ones, with the reason, and a clock far off (`alarms/clock.py`). It works out
+  nothing of its own: device status, ingest state, dead letters and channel state are read where they are kept. The
+  values need Sensor readings: Read, the reasons of a refusal Dead letters: Read; a channel of a hidden trial leaves no
+  sign. The message itself is not shown: the ingest keeps none that it took (a second step, with a change of the
+  contract). The page does not follow by itself: it says as of when it is.
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly
   the drawn buckets; `sensors:chart_data` gives the same chart as data for the redesigned page behind `?ui=next`:
   `sensors/chart.py` `data`, exactly what the SVG draws, each manual sample with its source, meter or lab, the fish's

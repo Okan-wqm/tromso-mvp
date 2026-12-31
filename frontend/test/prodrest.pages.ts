@@ -63,7 +63,7 @@ const EXPECTED: Record<string, string[]> = {
     .concat(everyLanguage(['outside-duties'], 'reports')),
   'sensors.tests.test_dialogs_next': ['dialog-device-move-en', 'dialog-device-move-nb']
     .concat(everyLanguage(['credential-secret'], 'sensors')),
-  'farm.tests.test_setup_lists_next': ['sites', 'storage', 'departments', 'equipment', 'tanks', 'sampling', 'species', 'feeds',
+  'farm.tests.test_setup_lists_next': ['sites', 'storage', 'departments', 'equipment', 'tanks', 'sampling', 'species', 'lice', 'feeds',
     'limits', 'freshness', 'medicines', 'handling', 'slaughter', 'suppliers', 'boards', 'cardtemplates', 'cardrules', 'phscales']
     .map((name) => `setup-${name}-en`)
     .concat(['setup-sites-nb', 'setup-sites-tr', 'setup-limits-nb', 'setup-limits-tr']),

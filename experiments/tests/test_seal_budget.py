@@ -7,9 +7,11 @@ queries follow the farm's records, sealed or not: they are not the seal's cost.)
 from datetime import timedelta
 from unittest import mock
 
+from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from core import audit, sealing
@@ -202,3 +204,37 @@ class OldRecordsTests(TestCase):
                 sql = str(sealing.narrow(sealing.unsealed(model)).values('pk').query)
                 self.assertIn('experiment_cells', sql)
                 self.assertEqual(sql.count(f'FROM "{model._meta.db_table}"'), 1)
+
+
+class LogPageTests(TestCase):
+    """The activity log's page counts the entries its reader may read and names their people and record types: many entries
+    about the sealed trial, by a person and of a type no other entry has, change nothing an outsider reads."""
+
+    @classmethod
+    def setUpTestData(cls):
+        world.build_open(cls)
+        world.build_sealed(cls)
+        for person in (cls.researcher, cls.lead):
+            person.user_permissions.add(Permission.objects.get(codename='view_auditlog'))
+
+    def page(self, person):
+        client = Client()
+        client.force_login(person)
+        return client.get(reverse('core:activity_log')).context
+
+    def test_neither_the_count_nor_the_lists_say_that_entries_are_hidden(self):
+        kind = audit.entity_type_of(self.sample)
+        with sealing.as_viewer(self.researcher):
+            shown = audit.readable(self.researcher).count()
+            self.assertFalse(audit.readable(self.researcher).filter(entity_type=kind).exists(), 'no other entry has the type')
+        with mock.patch('core.views.CountedPages.MOST', shown):
+            before = self.page(self.researcher)
+            AuditLog.objects.bulk_create(AuditLog(user_name='only.hidden', action='create', entity_type=kind, entity_label='XQZ',
+                                                  entity_id=str(self.sample.pk)) for _ in range(shown + 60))
+            after, lead = self.page(self.researcher), self.page(self.lead)
+            self.assertEqual((after['page'].paginator.count, after['page'].paginator.more), (shown, False))
+            self.assertTrue(lead['page'].paginator.more)
+        for name in ('users', 'types'):
+            self.assertEqual(list(after[name]), list(before[name]))
+        self.assertIn('only.hidden', lead['users'])
+        self.assertIn(kind, [name for name, _label in lead['types']])

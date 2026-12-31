@@ -43,13 +43,13 @@ from ..models.site import zone_of
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, owner_type_of, site_of
 from ..stock.read import unit_counts
 from ..stock.services import AlreadyRecorded
-from . import calculation, messages as words, parameters, read, services
+from . import calculation, due, messages as words, parameters, read, services
 from .evaluate import ALERTS, Status
 from .messages import rounded
 from .parameters import MEASURED, NH3_N
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
-HISTORY = 'history'
+HISTORY, WAITING = 'history', 'waiting'
 PAGE_SIZE = 50
 HISTORY_DAYS = 30      # the history's default span, back from today
 HISTORY_MAX_DAYS = 366  # the longest span a history page judges: a longer one starts later, and the page says so
@@ -161,8 +161,11 @@ def water_page(request):
     site = _site_param(request, sites)
     place = _place(request)
     showing_history = place.owner is not None or request.GET.get('view') == HISTORY
+    showing_waiting = not showing_history and request.GET.get('view') == WAITING
     context = _context(
         sites=sites, site=site, place=place, owner=place.owner, point=place.point, showing_history=showing_history,
+        showing_waiting=showing_waiting, tab=HISTORY if showing_history else WAITING if showing_waiting else 'latest',
+        waiting_url=page_url(view=WAITING, site=site.pk if site else ''),
         latest_url=page_url(site=site.pk if site else ''),
         history_tab_url=page_url(view=HISTORY, site=site.pk if site else ''),
         calculator_url=reverse('farm:water_calculator'),
@@ -172,7 +175,8 @@ def water_page(request):
         # the days a withdrawal is counted from: those of the unit or the system looked at, else of every place
         days_url=days_url(place.owner) if place.owner is not None else reverse('farm:temperature_days'),
     )
-    context.update(_history(request, site, place) if showing_history else _latest(site, ui.is_next(request)))
+    context.update(_history(request, site, place) if showing_history else _waiting(request, site, sites) if showing_waiting
+                   else _of_status(_latest(site, ui.is_next(request)), request.GET.get('status', '')))
     if ui.is_next(request):
         # the new look: the same rows on the shared list page (farm/water/page_next.py)
         from .page_next import page_props
@@ -186,6 +190,16 @@ def _dialog_url(name, request, target=None, args=()):
     if target is not None:
         query.update([target_query(target)])
     return f'{reverse(name, args=args)}?{urlencode(query)}'
+
+
+def _waiting(request, site, sites):
+    """The places that wait for a sample today (farm/water/due.py), a row each with its way into the sample form and back here."""
+    found = due.waiting([site] if site else sites)
+    rows = [{'owner': place.owner, 'point': place.point, 'loop': isinstance(place.owner, System),
+             'waits': words.waits_for(place), 'history_url': history_url(place.point or place.owner),
+             'record_url': _dialog_url('farm:water_record', request, place.point)
+             if place.point is not None and request.user.has_perm(RECORD) else ''} for place in found.places]
+    return {'rows': rows, 'sampled_every': words.sampled_every(due.intervals()), 'sensors_failed': found.sensors_failed}
 
 
 def _latest(site, next_look=False):
@@ -236,6 +250,15 @@ def _latest(site, next_look=False):
     return {'rows': rows, 'columns': columns, 'point_count': sum(1 for row in rows if row['point'] is not None),
             'critical_count': counts[Status.CRITICAL], 'warning_count': counts[Status.WARNING],
             'sensors_failed': any(point_water.sensors_failed for point_water in water.values()), 'now': timezone.now()}
+
+
+def _of_status(latest, chosen):
+    """The latest rows of one status, critical or warning (`?status=`, what the overview's tiles open), by what was measured
+    at the point itself (`point_status`): the rows `_latest` counted, no more and no fewer. The counts stay the whole
+    page's, and any other value shows every row."""
+    chosen = chosen if chosen in ALERTS else ''
+    return {**latest, 'rows': [row for row in latest['rows'] if not chosen or row['water'].point_status == chosen],
+            'statuses': [(status.value, status.label) for status in ALERTS], 'chosen_status': chosen}
 
 
 def _day(request, name, default):
@@ -386,7 +409,7 @@ def _calculator_context(request, data, all_layers=False):
         ph_conversion=form.ph_conversion if result else None,
         chart=result.chart if result else None, source=_source(form, owner) if owner is not None else None,
         point_gone=bool(chosen) and owner is None, query=query,
-        latest_url=page_url(), history_tab_url=page_url(view=HISTORY), calculator_url=reverse('farm:water_calculator'),
+        latest_url=page_url(), waiting_url=page_url(view=WAITING), history_tab_url=page_url(view=HISTORY), calculator_url=reverse('farm:water_calculator'),
         results_url=reverse('farm:water_calculator_results'),
         report_url=reverse('farm:water_calculator_report') + (f'?{query}' if query else ''))
 
@@ -823,9 +846,15 @@ def record_round(request):
     assumed = read.assumed_salinities(points) if oxygen else {}
     rows = [RoundRowForm(data, point=point, columns=columns, water=water.get(point.pk), assumed=assumed.get(point.pk))
             for point in points]
+    if data is None and points:
+        # what each row waits for, as the list of the places that wait for a sample says it (`_waiting`)
+        waits = {place.point.pk: words.waits_for(place) for place in due.waiting([site]).places if place.point is not None}
+        for row in rows:
+            row.waits = waits.get(row.point.pk, ())
     context = _context(heading=_('Water round'), scope=scope, header=header, rows=rows,
                        ph_column=parameters.PH in columns, phosphate_column=parameters.PHOSPHATE in columns,
                        columns=[parameters.get(code) for code in columns], site=site,
+                       waiting_url=page_url(view=WAITING, site=site.pk if site else ''),
                        back_url=page_url(site=site.pk if site else ''))
     if data is not None and points:
         valid = header.is_valid() & all([row.is_valid() for row in rows])
@@ -965,5 +994,7 @@ def overview(user):
             'unevaluated': [row for row in latest['rows'] if row['point'] is not None and row['water'].unevaluated],
             'alerts': alerting[:OVERVIEW_ALERTS], 'more': max(len(alerting) - OVERVIEW_ALERTS, 0),
             'sensors_failed': latest['sensors_failed'], 'url': page_url(),
+            # the rows each of the two counts counted (`_of_status`)
+            'critical_url': page_url(status=Status.CRITICAL.value), 'warning_url': page_url(status=Status.WARNING.value),
             'tiles': [{'label': _('Sampling points with a critical water value'), 'count': latest['critical_count'],
-                       'url': page_url()}]}
+                       'url': page_url(status=Status.CRITICAL.value)}]}

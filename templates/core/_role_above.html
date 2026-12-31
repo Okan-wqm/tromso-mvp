@@ -1,3 +1,4 @@
-{% load i18n %}{% comment %} Above the Roles list, in both looks (RoleResource.list_above_next, core/role_list.html): the way to the ready
-   roles (core.resources.ReadyRolesView). {% endcomment %}
+{% load hr i18n readpage %}{% comment %} Above the Roles list, in both looks (RoleResource.list_above_next, core/role_list.html): that no role
+   anybody holds gives every name on People on site, and the way to the ready roles (core.resources.ReadyRolesView). {% endcomment %}
+{% nobody_reads_every_name as nobody %}{% if nobody %}{% notice "warning" role="status" %}{% include "hr/_no_reader.html" %}{% endnotice %}{% endif %}
 {% if can_add %}<p class="{% if UI_NEXT %}ui-cell-sub{% else %}muted{% endif %}"><a href="{% url 'core:group_ready' %}">{% trans "Start from a ready role" %}</a></p>{% endif %}

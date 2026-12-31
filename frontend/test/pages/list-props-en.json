@@ -32,11 +32,11 @@
        "label": "Office departments",
        "options": [
         {
-         "value": "office:f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9",
+         "value": "office:1a56eff3-2abc-4741-8141-82b019459e67",
          "label": "Test Accounts (TAC)"
         },
         {
-         "value": "office:04d107e8-cdff-4623-a306-e6aee9858ee4",
+         "value": "office:460deeee-d03e-4c10-bbdf-3282eab57d17",
          "label": "Test Office (TOF)"
         }
        ]
@@ -110,6 +110,11 @@
      "groups": []
     }
    ],
+   "fold": {
+    "label": "Filters",
+    "open": false,
+    "said": ""
+   },
    "submit": "Filter",
    "add": {
     "href": "/hr/team/new/",
@@ -154,13 +159,13 @@
    ],
    "rows": [
     {
-     "key": "fbea93e3-3d42-48f5-a272-4d06c601c8b5",
+     "key": "c96599f0-cdf4-41af-bea3-19ac825ed4b6",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Former",
-       "href": "/hr/team/fbea93e3-3d42-48f5-a272-4d06c601c8b5/",
+       "href": "/hr/team/c96599f0-cdf4-41af-bea3-19ac825ed4b6/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -218,14 +223,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/team/fbea93e3-3d42-48f5-a272-4d06c601c8b5/view/",
+       "href": "/hr/team/c96599f0-cdf4-41af-bea3-19ac825ed4b6/view/",
        "label": "Show Test Former",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/team/fbea93e3-3d42-48f5-a272-4d06c601c8b5/",
+       "href": "/hr/team/c96599f0-cdf4-41af-bea3-19ac825ed4b6/",
        "label": "Edit Test Former",
        "icon": "pencil",
        "danger": false
@@ -233,13 +238,13 @@
      ]
     },
     {
-     "key": "158c977c-8fb4-46ee-b276-69f4bff19605",
+     "key": "ceaf33c6-0aa4-40b1-968c-aa54cd92ae15",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Person",
-       "href": "/hr/team/158c977c-8fb4-46ee-b276-69f4bff19605/",
+       "href": "/hr/team/ceaf33c6-0aa4-40b1-968c-aa54cd92ae15/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -294,14 +299,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/team/158c977c-8fb4-46ee-b276-69f4bff19605/view/",
+       "href": "/hr/team/ceaf33c6-0aa4-40b1-968c-aa54cd92ae15/view/",
        "label": "Show Test Person",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/team/158c977c-8fb4-46ee-b276-69f4bff19605/",
+       "href": "/hr/team/ceaf33c6-0aa4-40b1-968c-aa54cd92ae15/",
        "label": "Edit Test Person",
        "icon": "pencil",
        "danger": false
@@ -352,15 +357,15 @@
        "label": "Production departments",
        "options": [
         {
-         "value": "production:6ea165a8-c9e7-4230-a25e-d75f460f0052",
+         "value": "production:09c56f88-5871-4ed9-8a86-c61484b81ed3",
          "label": "Test Cages (TCG)"
         },
         {
-         "value": "production:8a7bb610-5d71-4527-b41d-8e79d9d0a2e7",
+         "value": "production:e1db3037-6464-463c-a3ab-f4a5e795e703",
          "label": "Test Hall A (THA)"
         },
         {
-         "value": "production:20c804f7-562c-4e56-b270-e79936bb8431",
+         "value": "production:2d471a6c-8b94-46c2-b5e0-82423db8abac",
          "label": "Test Trial Hall (TTH)"
         }
        ]
@@ -434,6 +439,11 @@
      "groups": []
     }
    ],
+   "fold": {
+    "label": "Filters",
+    "open": false,
+    "said": ""
+   },
    "submit": "Filter",
    "add": {
     "href": "/production/team/people/new/",
@@ -478,13 +488,13 @@
    ],
    "rows": [
     {
-     "key": "c48d07ea-2b2c-4391-baae-f9e9563d5d4d",
+     "key": "0faa2195-f8fe-43c9-ae30-a67cc71a098d",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Absent",
-       "href": "/production/team/people/c48d07ea-2b2c-4391-baae-f9e9563d5d4d/",
+       "href": "/production/team/people/0faa2195-f8fe-43c9-ae30-a67cc71a098d/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -539,14 +549,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/c48d07ea-2b2c-4391-baae-f9e9563d5d4d/view/",
+       "href": "/production/team/people/0faa2195-f8fe-43c9-ae30-a67cc71a098d/view/",
        "label": "Show Test Absent",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/c48d07ea-2b2c-4391-baae-f9e9563d5d4d/",
+       "href": "/production/team/people/0faa2195-f8fe-43c9-ae30-a67cc71a098d/",
        "label": "Edit Test Absent",
        "icon": "pencil",
        "danger": false
@@ -554,13 +564,13 @@
      ]
     },
     {
-     "key": "6f224ae9-a8ec-4ad7-8462-ed36a8887e81",
+     "key": "cd09eecc-7b0e-4246-bbb9-a2e8fe05d0b3",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Away",
-       "href": "/production/team/people/6f224ae9-a8ec-4ad7-8462-ed36a8887e81/",
+       "href": "/production/team/people/cd09eecc-7b0e-4246-bbb9-a2e8fe05d0b3/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -615,14 +625,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/6f224ae9-a8ec-4ad7-8462-ed36a8887e81/view/",
+       "href": "/production/team/people/cd09eecc-7b0e-4246-bbb9-a2e8fe05d0b3/view/",
        "label": "Show Test Away",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/6f224ae9-a8ec-4ad7-8462-ed36a8887e81/",
+       "href": "/production/team/people/cd09eecc-7b0e-4246-bbb9-a2e8fe05d0b3/",
        "label": "Edit Test Away",
        "icon": "pencil",
        "danger": false
@@ -630,13 +640,13 @@
      ]
     },
     {
-     "key": "e02f5290-9317-4cae-9a51-1f5f0ee74891",
+     "key": "90ba436a-9818-4932-be6a-5530fe14a3a7",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Done",
-       "href": "/production/team/people/e02f5290-9317-4cae-9a51-1f5f0ee74891/",
+       "href": "/production/team/people/90ba436a-9818-4932-be6a-5530fe14a3a7/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -691,14 +701,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/e02f5290-9317-4cae-9a51-1f5f0ee74891/view/",
+       "href": "/production/team/people/90ba436a-9818-4932-be6a-5530fe14a3a7/view/",
        "label": "Show Test Done",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/e02f5290-9317-4cae-9a51-1f5f0ee74891/",
+       "href": "/production/team/people/90ba436a-9818-4932-be6a-5530fe14a3a7/",
        "label": "Edit Test Done",
        "icon": "pencil",
        "danger": false
@@ -706,13 +716,13 @@
      ]
     },
     {
-     "key": "7be2c47b-09c8-467f-9540-37201a09bed9",
+     "key": "11e28839-6476-4be6-8b37-c168b3c915aa",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Late",
-       "href": "/production/team/people/7be2c47b-09c8-467f-9540-37201a09bed9/",
+       "href": "/production/team/people/11e28839-6476-4be6-8b37-c168b3c915aa/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -767,14 +777,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/7be2c47b-09c8-467f-9540-37201a09bed9/view/",
+       "href": "/production/team/people/11e28839-6476-4be6-8b37-c168b3c915aa/view/",
        "label": "Show Test Late",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/7be2c47b-09c8-467f-9540-37201a09bed9/",
+       "href": "/production/team/people/11e28839-6476-4be6-8b37-c168b3c915aa/",
        "label": "Edit Test Late",
        "icon": "pencil",
        "danger": false
@@ -782,13 +792,13 @@
      ]
     },
     {
-     "key": "7c300198-3198-45b6-a0af-5d82b109ade5",
+     "key": "b16dbff6-2fb6-4f03-813b-41421e0d6d27",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Present",
-       "href": "/production/team/people/7c300198-3198-45b6-a0af-5d82b109ade5/",
+       "href": "/production/team/people/b16dbff6-2fb6-4f03-813b-41421e0d6d27/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -843,14 +853,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/7c300198-3198-45b6-a0af-5d82b109ade5/view/",
+       "href": "/production/team/people/b16dbff6-2fb6-4f03-813b-41421e0d6d27/view/",
        "label": "Show Test Present",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/7c300198-3198-45b6-a0af-5d82b109ade5/",
+       "href": "/production/team/people/b16dbff6-2fb6-4f03-813b-41421e0d6d27/",
        "label": "Edit Test Present",
        "icon": "pencil",
        "danger": false
@@ -858,13 +868,13 @@
      ]
     },
     {
-     "key": "d8559c78-ebf0-4edd-a40d-b28b2968e37f",
+     "key": "2897a291-3a37-4186-80da-214910f75e60",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Second",
-       "href": "/production/team/people/d8559c78-ebf0-4edd-a40d-b28b2968e37f/",
+       "href": "/production/team/people/2897a291-3a37-4186-80da-214910f75e60/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -919,14 +929,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/d8559c78-ebf0-4edd-a40d-b28b2968e37f/view/",
+       "href": "/production/team/people/2897a291-3a37-4186-80da-214910f75e60/view/",
        "label": "Show Test Second",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/d8559c78-ebf0-4edd-a40d-b28b2968e37f/",
+       "href": "/production/team/people/2897a291-3a37-4186-80da-214910f75e60/",
        "label": "Edit Test Second",
        "icon": "pencil",
        "danger": false
@@ -934,13 +944,13 @@
      ]
     },
     {
-     "key": "41bf3156-d0cd-4942-91b8-68e03b4a6d80",
+     "key": "75f194f0-2d97-4b05-a3a9-d0eab9c94bc2",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Upcoming",
-       "href": "/production/team/people/41bf3156-d0cd-4942-91b8-68e03b4a6d80/",
+       "href": "/production/team/people/75f194f0-2d97-4b05-a3a9-d0eab9c94bc2/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -995,14 +1005,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/41bf3156-d0cd-4942-91b8-68e03b4a6d80/view/",
+       "href": "/production/team/people/75f194f0-2d97-4b05-a3a9-d0eab9c94bc2/view/",
        "label": "Show Test Upcoming",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/41bf3156-d0cd-4942-91b8-68e03b4a6d80/",
+       "href": "/production/team/people/75f194f0-2d97-4b05-a3a9-d0eab9c94bc2/",
        "label": "Edit Test Upcoming",
        "icon": "pencil",
        "danger": false
@@ -1010,13 +1020,13 @@
      ]
     },
     {
-     "key": "bb2f9e67-2f06-464f-9df3-a1ab9d18a854",
+     "key": "7955b18d-a968-4e18-954b-4199d85a26dd",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Waiting",
-       "href": "/production/team/people/bb2f9e67-2f06-464f-9df3-a1ab9d18a854/",
+       "href": "/production/team/people/7955b18d-a968-4e18-954b-4199d85a26dd/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1071,14 +1081,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/bb2f9e67-2f06-464f-9df3-a1ab9d18a854/view/",
+       "href": "/production/team/people/7955b18d-a968-4e18-954b-4199d85a26dd/view/",
        "label": "Show Test Waiting",
        "icon": "search",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/production/team/people/bb2f9e67-2f06-464f-9df3-a1ab9d18a854/",
+       "href": "/production/team/people/7955b18d-a968-4e18-954b-4199d85a26dd/",
        "label": "Edit Test Waiting",
        "icon": "pencil",
        "danger": false
@@ -1135,6 +1145,11 @@
      "groups": []
     }
    ],
+   "fold": {
+    "label": "Filters",
+    "open": false,
+    "said": ""
+   },
    "submit": "Filter",
    "add": {
     "href": "/hr/departments/new/",
@@ -1174,13 +1189,13 @@
    ],
    "rows": [
     {
-     "key": "04d107e8-cdff-4623-a306-e6aee9858ee4",
+     "key": "460deeee-d03e-4c10-bbdf-3282eab57d17",
      "status": null,
      "voided": false,
      "cells": {
       "department": {
        "text": "Test Office",
-       "href": "/hr/departments/04d107e8-cdff-4623-a306-e6aee9858ee4/",
+       "href": "/hr/departments/460deeee-d03e-4c10-bbdf-3282eab57d17/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1227,14 +1242,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/departments/04d107e8-cdff-4623-a306-e6aee9858ee4/",
+       "href": "/hr/departments/460deeee-d03e-4c10-bbdf-3282eab57d17/",
        "label": "Edit Test Office",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/departments/04d107e8-cdff-4623-a306-e6aee9858ee4/delete/",
+       "href": "/hr/departments/460deeee-d03e-4c10-bbdf-3282eab57d17/delete/",
        "label": "Delete Test Office",
        "icon": "trash",
        "danger": true
@@ -1242,13 +1257,13 @@
      ]
     },
     {
-     "key": "f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9",
+     "key": "1a56eff3-2abc-4741-8141-82b019459e67",
      "status": null,
      "voided": false,
      "cells": {
       "department": {
        "text": "Test Accounts",
-       "href": "/hr/departments/f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9/",
+       "href": "/hr/departments/1a56eff3-2abc-4741-8141-82b019459e67/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1301,14 +1316,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/departments/f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9/",
+       "href": "/hr/departments/1a56eff3-2abc-4741-8141-82b019459e67/",
        "label": "Edit Test Accounts",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/departments/f690c7ff-6704-4a4c-a0f9-e31acbf7a7e9/delete/",
+       "href": "/hr/departments/1a56eff3-2abc-4741-8141-82b019459e67/delete/",
        "label": "Delete Test Accounts",
        "icon": "trash",
        "danger": true
@@ -1362,6 +1377,11 @@
      "groups": []
     }
    ],
+   "fold": {
+    "label": "Filters (2)",
+    "open": false,
+    "said": "From: 09.11.2026 · To: 23.11.2026"
+   },
    "submit": "Filter",
    "add": {
     "href": "/hr/time/attendance/new/",
@@ -1396,13 +1416,13 @@
    ],
    "rows": [
     {
-     "key": "7941fff4-93f5-48d7-b761-78c1c9a7996d",
+     "key": "fcd44c9e-8162-4a44-ab66-15230fc9f651",
      "status": "warning",
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Person",
-       "href": "/hr/time/attendance/7941fff4-93f5-48d7-b761-78c1c9a7996d/",
+       "href": "/hr/time/attendance/fcd44c9e-8162-4a44-ab66-15230fc9f651/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1441,14 +1461,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/time/attendance/7941fff4-93f5-48d7-b761-78c1c9a7996d/",
+       "href": "/hr/time/attendance/fcd44c9e-8162-4a44-ab66-15230fc9f651/",
        "label": "Correct",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/time/attendance/7941fff4-93f5-48d7-b761-78c1c9a7996d/delete/",
+       "href": "/hr/time/attendance/fcd44c9e-8162-4a44-ab66-15230fc9f651/delete/",
        "label": "Void",
        "icon": "trash",
        "danger": true
@@ -1511,6 +1531,7 @@
    },
    "keep": [],
    "filters": [],
+   "fold": null,
    "submit": "Filter",
    "add": {
     "href": "/hr/leave/new/",
@@ -1614,6 +1635,7 @@
     }
    ],
    "filters": [],
+   "fold": null,
    "submit": "Filter",
    "add": {
     "href": "/hr/leave/new/",
@@ -1658,13 +1680,13 @@
    ],
    "rows": [
     {
-     "key": "4db192c6-a634-4957-ace0-153bb1f052a6",
+     "key": "9d3cec7d-8c10-4c4e-9e18-ef8f00771a4d",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Person",
-       "href": "/hr/leave/4db192c6-a634-4957-ace0-153bb1f052a6/view/",
+       "href": "/hr/leave/9d3cec7d-8c10-4c4e-9e18-ef8f00771a4d/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1717,7 +1739,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/leave/4db192c6-a634-4957-ace0-153bb1f052a6/cancel/",
+       "href": "/hr/leave/9d3cec7d-8c10-4c4e-9e18-ef8f00771a4d/cancel/",
        "label": "Cancel the request",
        "icon": "calendar-off",
        "danger": true
@@ -1752,6 +1774,7 @@
    },
    "keep": [],
    "filters": [],
+   "fold": null,
    "submit": "Filter",
    "add": {
     "href": "/hr/settings/shifts/new/",
@@ -1791,13 +1814,13 @@
    ],
    "rows": [
     {
-     "key": "8b0ed8d6-cce1-45b7-99d4-c99cc46dfcf6",
+     "key": "12d5d995-6fe2-4fcc-8227-e34d3cebc991",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test early shift",
-       "href": "/hr/settings/shifts/8b0ed8d6-cce1-45b7-99d4-c99cc46dfcf6/",
+       "href": "/hr/settings/shifts/12d5d995-6fe2-4fcc-8227-e34d3cebc991/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -1847,14 +1870,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/8b0ed8d6-cce1-45b7-99d4-c99cc46dfcf6/",
+       "href": "/hr/settings/shifts/12d5d995-6fe2-4fcc-8227-e34d3cebc991/",
        "label": "Edit Test early shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/8b0ed8d6-cce1-45b7-99d4-c99cc46dfcf6/delete/",
+       "href": "/hr/settings/shifts/12d5d995-6fe2-4fcc-8227-e34d3cebc991/delete/",
        "label": "Delete Test early shift",
        "icon": "trash",
        "danger": true
@@ -1862,13 +1885,13 @@
      ]
     },
     {
-     "key": "a25c77bf-53ab-4198-9273-ab6537559b43",
+     "key": "54ad1c70-2924-40ac-a18a-e11b9977df08",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test day shift",
-       "href": "/hr/settings/shifts/a25c77bf-53ab-4198-9273-ab6537559b43/",
+       "href": "/hr/settings/shifts/54ad1c70-2924-40ac-a18a-e11b9977df08/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -1918,14 +1941,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/a25c77bf-53ab-4198-9273-ab6537559b43/",
+       "href": "/hr/settings/shifts/54ad1c70-2924-40ac-a18a-e11b9977df08/",
        "label": "Edit Test day shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/a25c77bf-53ab-4198-9273-ab6537559b43/delete/",
+       "href": "/hr/settings/shifts/54ad1c70-2924-40ac-a18a-e11b9977df08/delete/",
        "label": "Delete Test day shift",
        "icon": "trash",
        "danger": true
@@ -1933,13 +1956,13 @@
      ]
     },
     {
-     "key": "06d1b5b9-9a7b-483e-ad15-d5dfb126aa99",
+     "key": "27a24d3e-f58c-48f9-a805-1bf8e9b1a081",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test morning shift",
-       "href": "/hr/settings/shifts/06d1b5b9-9a7b-483e-ad15-d5dfb126aa99/",
+       "href": "/hr/settings/shifts/27a24d3e-f58c-48f9-a805-1bf8e9b1a081/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -1989,14 +2012,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/06d1b5b9-9a7b-483e-ad15-d5dfb126aa99/",
+       "href": "/hr/settings/shifts/27a24d3e-f58c-48f9-a805-1bf8e9b1a081/",
        "label": "Edit Test morning shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/06d1b5b9-9a7b-483e-ad15-d5dfb126aa99/delete/",
+       "href": "/hr/settings/shifts/27a24d3e-f58c-48f9-a805-1bf8e9b1a081/delete/",
        "label": "Delete Test morning shift",
        "icon": "trash",
        "danger": true
@@ -2004,13 +2027,13 @@
      ]
     },
     {
-     "key": "60cafc85-d78d-4d44-9e0c-ca5d91403eb0",
+     "key": "d68b9cb4-3d9c-4453-85c3-622c94a16747",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test midday shift",
-       "href": "/hr/settings/shifts/60cafc85-d78d-4d44-9e0c-ca5d91403eb0/",
+       "href": "/hr/settings/shifts/d68b9cb4-3d9c-4453-85c3-622c94a16747/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2060,14 +2083,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/60cafc85-d78d-4d44-9e0c-ca5d91403eb0/",
+       "href": "/hr/settings/shifts/d68b9cb4-3d9c-4453-85c3-622c94a16747/",
        "label": "Edit Test midday shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/60cafc85-d78d-4d44-9e0c-ca5d91403eb0/delete/",
+       "href": "/hr/settings/shifts/d68b9cb4-3d9c-4453-85c3-622c94a16747/delete/",
        "label": "Delete Test midday shift",
        "icon": "trash",
        "danger": true
@@ -2075,13 +2098,13 @@
      ]
     },
     {
-     "key": "133fe054-4c61-4038-a557-4f6c5f6b3799",
+     "key": "c549d857-e750-47b8-b43a-709164952d4f",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test later shift",
-       "href": "/hr/settings/shifts/133fe054-4c61-4038-a557-4f6c5f6b3799/",
+       "href": "/hr/settings/shifts/c549d857-e750-47b8-b43a-709164952d4f/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2131,14 +2154,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/133fe054-4c61-4038-a557-4f6c5f6b3799/",
+       "href": "/hr/settings/shifts/c549d857-e750-47b8-b43a-709164952d4f/",
        "label": "Edit Test later shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/133fe054-4c61-4038-a557-4f6c5f6b3799/delete/",
+       "href": "/hr/settings/shifts/c549d857-e750-47b8-b43a-709164952d4f/delete/",
        "label": "Delete Test later shift",
        "icon": "trash",
        "danger": true
@@ -2146,13 +2169,13 @@
      ]
     },
     {
-     "key": "2a7f8e6a-53c9-4f74-8c05-de69507e3e03",
+     "key": "59bbcc56-6c03-451e-beb6-b5b85ef0d3f8",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test evening shift",
-       "href": "/hr/settings/shifts/2a7f8e6a-53c9-4f74-8c05-de69507e3e03/",
+       "href": "/hr/settings/shifts/59bbcc56-6c03-451e-beb6-b5b85ef0d3f8/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2202,14 +2225,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/2a7f8e6a-53c9-4f74-8c05-de69507e3e03/",
+       "href": "/hr/settings/shifts/59bbcc56-6c03-451e-beb6-b5b85ef0d3f8/",
        "label": "Edit Test evening shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/2a7f8e6a-53c9-4f74-8c05-de69507e3e03/delete/",
+       "href": "/hr/settings/shifts/59bbcc56-6c03-451e-beb6-b5b85ef0d3f8/delete/",
        "label": "Delete Test evening shift",
        "icon": "trash",
        "danger": true
@@ -2217,13 +2240,13 @@
      ]
     },
     {
-     "key": "c3864097-4d9a-425a-bc45-1b715c67e6d8",
+     "key": "4fd6cdde-a053-4425-b936-1c456a6e91f5",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test night shift",
-       "href": "/hr/settings/shifts/c3864097-4d9a-425a-bc45-1b715c67e6d8/",
+       "href": "/hr/settings/shifts/4fd6cdde-a053-4425-b936-1c456a6e91f5/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2275,14 +2298,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/c3864097-4d9a-425a-bc45-1b715c67e6d8/",
+       "href": "/hr/settings/shifts/4fd6cdde-a053-4425-b936-1c456a6e91f5/",
        "label": "Edit Test night shift",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/c3864097-4d9a-425a-bc45-1b715c67e6d8/delete/",
+       "href": "/hr/settings/shifts/4fd6cdde-a053-4425-b936-1c456a6e91f5/delete/",
        "label": "Delete Test night shift",
        "icon": "trash",
        "danger": true
@@ -2317,6 +2340,7 @@
    },
    "keep": [],
    "filters": [],
+   "fold": null,
    "submit": "Filter",
    "add": {
     "href": "/hr/settings/holidays/new/",
@@ -2346,7 +2370,7 @@
    ],
    "rows": [
     {
-     "key": "36779c7b-e68a-41f2-a2e1-2bf09efbe047",
+     "key": "e79460f0-db9d-425d-8715-9990a2598d74",
      "status": null,
      "voided": false,
      "cells": {
@@ -2362,7 +2386,7 @@
       },
       "holiday": {
        "text": "Test holiday",
-       "href": "/hr/settings/holidays/36779c7b-e68a-41f2-a2e1-2bf09efbe047/",
+       "href": "/hr/settings/holidays/e79460f0-db9d-425d-8715-9990a2598d74/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2380,14 +2404,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/holidays/36779c7b-e68a-41f2-a2e1-2bf09efbe047/",
+       "href": "/hr/settings/holidays/e79460f0-db9d-425d-8715-9990a2598d74/",
        "label": "Edit Test holiday",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/holidays/36779c7b-e68a-41f2-a2e1-2bf09efbe047/delete/",
+       "href": "/hr/settings/holidays/e79460f0-db9d-425d-8715-9990a2598d74/delete/",
        "label": "Delete Test holiday",
        "icon": "trash",
        "danger": true
@@ -2422,6 +2446,7 @@
    },
    "keep": [],
    "filters": [],
+   "fold": null,
    "submit": "Filter",
    "add": {
     "href": "/hr/settings/leave-types/new/",
@@ -2456,13 +2481,13 @@
    ],
    "rows": [
     {
-     "key": "3c887083-f591-4764-a125-650d55edfb8d",
+     "key": "3093d0eb-fed2-4190-980c-24594f369d29",
      "status": null,
      "voided": false,
      "cells": {
       "type": {
        "text": "Test annual leave",
-       "href": "/hr/settings/leave-types/3c887083-f591-4764-a125-650d55edfb8d/",
+       "href": "/hr/settings/leave-types/3093d0eb-fed2-4190-980c-24594f369d29/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2501,14 +2526,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/leave-types/3c887083-f591-4764-a125-650d55edfb8d/",
+       "href": "/hr/settings/leave-types/3093d0eb-fed2-4190-980c-24594f369d29/",
        "label": "Edit Test annual leave",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/settings/leave-types/3c887083-f591-4764-a125-650d55edfb8d/delete/",
+       "href": "/hr/settings/leave-types/3093d0eb-fed2-4190-980c-24594f369d29/delete/",
        "label": "Delete Test annual leave",
        "icon": "trash",
        "danger": true

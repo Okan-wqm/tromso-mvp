@@ -22,6 +22,22 @@ def guarded(value):
     return formula_safe(value)
 
 
+class Echo:
+    """The 'file' a csv writer writes to: it hands each line back instead of keeping it."""
+
+    def write(self, line):
+        return line
+
+
+def csv_lines(rows, end='\r\n'):
+    """The lines of a long file, one at a time as they are sent (a table's export, an experiment's raw data), each ending in
+    `end`."""
+    writer = csv.writer(Echo(), lineterminator=end)
+    yield '\ufeff'   # the byte order mark Excel needs to read the UTF-8 (æ, ø, å)
+    for row in rows:
+        yield writer.writerow(row)
+
+
 class Name(str):
     """A cell that names something (an organisation number, a unit's number): never a figure, whatever its digits say."""
 

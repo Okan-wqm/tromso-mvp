@@ -1,0 +1,58 @@
+{% extends base_template %}
+{% load i18n readpage %}
+{% comment %} Production › Reports › A site's reports of a year (reports.views.year_page, reports/site_year.py): what is still to do, each
+   month of the weekly and monthly reports with where every period stands and the way into it, then the yearly reports, the
+   notices and the duties outside this system. Weeks of a month that stand alike with no way into them are one line. One
+   template for both looks ({% plate %}); a month is a card on a phone. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<div class="ui-toolbar">
+  <form method="get" class="ui-list-filters">
+    <label><span class="sr-only">{% trans "Site" %}</span><select name="site" data-autosubmit>
+      {% for each in sites %}<option value="{{ each.pk }}"{% if each.pk == site.pk %} selected{% endif %}>{{ each.name }}</option>{% endfor %}
+    </select></label>
+    <label><span class="sr-only">{% trans "Year" %}</span><select name="year" data-autosubmit>
+      {% for each in years %}<option value="{{ each|stringformat:"d" }}"{% if each == year %} selected{% endif %}>{{ each|stringformat:"d" }}</option>{% endfor %}
+    </select></label>
+    <noscript><button type="submit" class="ui-btn">{% trans "Filter" %}</button></noscript>
+  </form>
+  <a class="ui-btn" href="{{ list_url }}">{% trans "Regulatory reports" %}</a>
+  <button type="button" class="ui-btn" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
+</div>
+{% if not found %}<p class="panel-help">{% trans "No site or facility to report for." %}</p>{% else %}
+{% with said=year|stringformat:"d" %}<h2 class="section-title">{{ site.name }} · {{ said }}</h2>{% endwith %}
+{% if found.not_set_up %}{% with item=found.not_set_up %}{% notice "warning" as="p" %}<strong>{% trans "Not set up for reports" %}</strong>: {% if item.production_form %}{% trans "no production form" %}{% endif %}{% if item.production_form and item.reports_from %}, {% endif %}{% if item.reports_from %}{% trans "no reports-from date" %}{% endif %}{% for species in item.species %}{% if item.production_form or item.reports_from or not forloop.first %}, {% endif %}{% blocktrans trimmed %}no official code for {{ species }}{% endblocktrans %}{% endfor %}. {% if perms.farm.change_site %}<a href="{% url 'farm:site_edit' site.pk %}">{% trans "Set up the site" %}</a>{% endif %}{% endnotice %}{% endwith %}{% endif %}
+{% if UI_NEXT %}<div class="ui-plates">{% endif %}
+{% trans "Still to do" as to_do %}{% plate to_do span=12 %}
+  {% with missing=found.missing %}{% if missing %}<ul class="ui-list" role="list">{% for item in missing %}
+    <li class="ui-list-item"{% if item.tone == "critical" or item.tone == "warning" %} data-status="{{ item.tone }}"{% endif %}><span class="ui-list-main"><span>{% if item.url %}<a href="{{ item.url }}">{{ item.label }}</a>{% else %}{{ item.label }}{% endif %}</span>{% if item.note %}<span class="ui-cell-sub">{{ item.note }}</span>{% endif %}</span><span class="ui-list-meta">{% include "ui/_chip.html" with kind=item.tone text=item.words %}</span></li>{% endfor %}
+  </ul>{% else %}<p>{% if found.not_set_up %}{% trans "Nothing is known to be missing: the site is not set up for its reports." %}{% else %}{% trans "Nothing: every report owed for the year so far is filed or closed." %}{% endif %}</p>{% endif %}{% endwith %}
+{% endplate %}
+{% if found.months %}{% trans "Month by month" as by_month %}{% plate by_month span=12 %}
+  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=by_month %}{{ name }}, scrolls sideways{% endblocktrans %}">
+    <table class="ui-table" data-cards>
+      <thead><tr><th scope="col">{% trans "Month" %}</th>{% for name in found.headings %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for month in found.months %}
+        <tr><th scope="row" data-label="">{{ month.name }}</th>{% for name, items in month.cells %}<td data-label="{{ name }}" data-wide>{% regroup items by alike as runs %}{% for run in runs %}{% with item=run.list|first last=run.list|last %}
+          <div>{% if item.url %}<a href="{{ item.url }}">{{ item.period.label }}</a>{% else %}{{ item.period.label }}{% if last != item %} – {{ last.period.label }}{% endif %}{% endif %} {% include "ui/_chip.html" with kind=item.tone text=item.words %}{% if item.note %} <span class="ui-cell-sub">{{ item.note }}</span>{% endif %}</div>{% endwith %}{% endfor %}</td>{% endfor %}</tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endplate %}{% endif %}
+{% trans "The year and its notices" as others %}{% plate others span=6 %}
+  {% if found.others %}<ul class="ui-list" role="list">{% for item in found.others %}
+    <li class="ui-list-item"><span class="ui-list-main"><span>{% if item.url %}<a href="{{ item.url }}">{{ item.label }}</a>{% else %}{{ item.label }}{% endif %}</span>{% if item.note %}<span class="ui-cell-sub">{{ item.note }}</span>{% endif %}</span><span class="ui-list-meta">{% include "ui/_chip.html" with kind=item.tone text=item.words %}</span></li>{% endfor %}
+  </ul>{% else %}<p>{% trans "No yearly report and no notice this year." %}</p>{% endif %}
+  {% url 'reports:report_list' as reports_url %}<p class="panel-help">{% trans "The planned slaughter is reported for each slaughter facility, not for a site:" %} <a href="{{ reports_url }}?kind=slaughter_planned">{% trans "Planned slaughter" %}</a></p>
+{% endplate %}
+{% trans "Outside this system" as outside %}{% plate outside span=6 %}
+  {% if found.duties %}<ul class="ui-list" role="list">{% for line in found.duties %}
+    <li class="ui-list-item"><span class="ui-list-main"><span>{{ line.duty.title }} · {{ line.deadline|date:"DATE_FORMAT" }}</span>{% if line.done %}<span class="ui-cell-sub">{{ line.done.done_on|date:"DATE_FORMAT" }}{% if line.done.reference %} · {{ line.done.reference }}{% endif %} · {{ line.done.recorded_by }}</span>{% endif %}</span><span class="ui-list-meta">{% include "ui/_chip.html" with kind=line.tone text=line.words %}</span></li>{% endfor %}
+  </ul>{% else %}<p>{% trans "No annual duty outside this system this year." %}</p>{% endif %}
+  <p class="panel-help"><a href="{% url 'reports:outside_duties' %}">{% trans "Duties outside this system" %}</a></p>
+{% endplate %}
+{% if UI_NEXT %}</div>{% endif %}
+{% endif %}
+{% endblock %}

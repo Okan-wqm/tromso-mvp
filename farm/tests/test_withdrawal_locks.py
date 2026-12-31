@@ -10,7 +10,7 @@ orders, and by the lock statements each write sends. The second class is the sch
 the reach alone (verification V-9), with the two mutants that show the race when it is cut out."""
 import threading
 import time as clock
-from datetime import datetime, time
+from datetime import date, datetime, time
 from decimal import Decimal
 from unittest import mock
 
@@ -55,6 +55,7 @@ class TakeTurnsTests(TransactionTestCase):
     `test_the_pair_shares_no_lock_but_the_harvested_batch`). B is in T-02, a unit of the move, so the move locks it with
     or without `_reach`: TwoHopsTests is the schedule where only the reach brings the shared batch in."""
     serialized_rollback = True      # the rows migrations write come back for later tests
+    went_on = 500, 2                # the fish of B that went on to T-03, and how many days ago
 
     def setUp(self):
         self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
@@ -75,8 +76,9 @@ class TakeTurnsTests(TransactionTestCase):
             MedicineWithdrawal.objects.create(medicine=bath, species=None, days=7, safety_margin_pct=0, note='')
         health_services.record_treatment(self.user, units=[self.t1], method='bath', reason='sea_lice',
                                          start_date=self.day(6), end_date=self.day(6), medicine=bath, **brought())
-        stock_services.record_transfer(self.user, source=self.t2, batch=self.b, day=self.day(2),
-                                       legs=[(self.t3, 500)], reason='density')
+        count, days_ago = self.went_on
+        stock_services.record_transfer(self.user, source=self.t2, batch=self.b, day=self.day(days_ago),
+                                       legs=[(self.t3, count)], reason='density')
 
     def day(self, days_ago):
         from datetime import timedelta
@@ -232,10 +234,17 @@ class TakeTurnsTests(TransactionTestCase):
         return self.b
 
 
+class LeftThatDayTests(TakeTurnsTests):
+    """All of B went on to T-03 on the very day the move is dated: T-02 has had none of it since, and its last line there is of
+    that day. The move holds it all the same (a unit shared for a day), so the two still take turns: what a write reads of
+    its units begins with its day, that day counted (read.there_since)."""
+    went_on = 3000, 3
+
+
 class TwoHopsTests(TakeTurnsTests):
     """The verifier's schedule (V-9): as above, and C in T-04; 200 of the B fish of T-03 went on to T-04 yesterday and
     300 of C went on to T-05 today. The harvest: C out of T-05, today. C was never in a unit of the move (T-01, T-02)
-    nor in T-03, so the only lock the two writes have in common is the one `_reach` adds (read.downstream): with it
+    nor in T-03, so the only lock the two writes have in common is the one `_reach` adds (read.Spans.downstream): with it
     cut out, the tests of this class fail, and the last two show what happens then. T-05 is on the other site, as
     T-03 is (H2-8)."""
 
@@ -286,7 +295,7 @@ class TwoHopsTests(TakeTurnsTests):
         self.assertFalse(HandlingAcknowledgement.objects.filter(operation=done['first']).exists())
 
     def test_without_the_batches_downstream_neither(self):
-        done, inside = self.unseen(mock.patch.object(stock_read, 'downstream', lambda found, unit_ids, first=None: set()))
+        done, inside = self.unseen(mock.patch.object(stock_read.Spans, 'downstream', lambda spans, unit_ids, first=None: set()))
         self.assertEqual((outcome(done['first']), outcome(done['second'])), ('harvest', 'transfer'))
         self.assertEqual(inside, [done['first'].pk])
 
@@ -294,6 +303,7 @@ class TwoHopsTests(TakeTurnsTests):
 class WhatAWriteLocksTests(TestCase):
     """TakeTurnsTests' farm, in one transaction: the batches a write locks, read from the lock statements it sends (each
     write rolled back). Not the race itself (TakeTurnsTests): which batches are in the one statement taken first."""
+    went_on = TakeTurnsTests.went_on
     setUp = TakeTurnsTests.setUp
     day = TakeTurnsTests.day
     move = TakeTurnsTests.move
@@ -316,7 +326,7 @@ class WhatAWriteLocksTests(TestCase):
         """Verification V-9, `held_with`: after the move, A's withdrawal holds B in T-02 and in T-03; yesterday the
         500 A went on from T-02 to T-04, so no fish of A is beside B today. A water sample in T-01 today can change A's
         end (a degree-day medicine) and so B's: it must lock B, which a harvest of B locks. B was never in T-01 and the
-        fish of T-01 share no unit with B from today on (read.downstream), so only `held_with` brings B in: with it
+        fish of T-01 share no unit with B from today on (read.Spans.downstream), so only `held_with` brings B in: with it
         cut out, B is not locked, and the sample and a harvest of B no longer take turns."""
         going_on(self.move)
         t4 = make_unit('T-04', self.t1.production_department)
@@ -348,3 +358,29 @@ class WhatAWriteLocksTests(TestCase):
             self.assertIn(self.b.pk.hex, statement)
             self.assertIn('ORDER BY', statement)
             self.assertTrue(first)
+
+    def test_what_is_locked_is_what_the_whole_history_would_lock(self):
+        """What a write locks is found from its day on (read.there_since): for every day a record can have, and every unit,
+        the same fish as with every line there ever was read."""
+        c = stock_fish(self.user, self.t2, 100, '125', 0, species=self.a.species)
+        going_on(self.move)
+        t4 = make_unit('T-04', self.t1.production_department)
+        stock_services.record_transfer(self.user, source=self.t2, batch=self.b, day=self.day(1), legs=[(t4, 2500)],
+                                       reason='density')
+        there_since, names = stock_read.there_since, {self.a.pk: 'A', self.b.pk: 'B', c.pk: 'C'}
+
+        def locked(unit, day):
+            taken = []
+            with transaction.atomic(), mock.patch.object(
+                    stock_services, 'locked', lambda model, pks, no_key=False: taken.append((model.__name__, set(pks))) or {}):
+                _units, here = stock_services.lock_fish([unit.pk], day)
+            return [sorted(names[pk] for pk in pks) for model, pks in taken if model == 'Batch'], sorted(map(names.get, here))
+        seen = set()
+        for unit in (self.t1, self.t2, self.t3, t4):
+            for day in (None, *map(self.day, (12, 10, 9, 6, 3, 2, 1, 0))):
+                with self.subTest(unit=unit.code, day=day):
+                    found = locked(unit, day)
+                    with mock.patch.object(stock_read, 'there_since', lambda unit_ids, day: there_since(unit_ids, date.min)):
+                        self.assertEqual(found, locked(unit, day))
+                    seen.add(str(found))
+        self.assertGreater(len(seen), 3, seen)                       # they do differ from day to day

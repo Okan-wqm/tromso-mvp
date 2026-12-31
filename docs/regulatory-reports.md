@@ -797,6 +797,9 @@ What was built follows 5.1 to 5.12. Where it does not, or where a choice the des
 - **What the list compares** is the scope of a report (`compute.scope`, one function per kind that `compute` itself returns the
   result of): the rows it reads, never the figures, so "the records no longer give what was filed" never folds a ledger; the
   biomass report's scope includes every feeding to the month's end and the feeding protocol assignments its projection reads.
+  The database hashes those rows for all the reports compared in one statement (`compute.fingerprints`); a hash that differs is
+  taken again from the rows themselves before a report is listed. The report's page names the records that changed
+  (`reports/changed.py`), also where no figure moved.
 - **Times:** the time of a filing is Oslo's (the authority's clock); a notice's time found is typed on the site's clock (the water
   module's `SiteClockField`) and stored as the moment it was. A correction of a notice keeps its health event or escape.
 - **The planned slaughter is filed by the slaughterhouse's operator** (its nine-digit organisation number from the supplier

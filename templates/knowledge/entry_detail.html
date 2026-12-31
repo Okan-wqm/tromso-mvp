@@ -28,6 +28,7 @@
     {% endif %}
   </dl>
   {% if object.quote %}<blockquote class="quote">{{ object.quote|linebreaksbr }}</blockquote>{% endif %}
+  {% if quote_place %}<p class="muted">{% if quote_place.pages %}{% trans "The quote is in the text of the PDF:" %} {% for page in quote_place.pages %}{% if not forloop.first %}, {% endif %}{% if can_read_library %}<a href="{% url 'knowledge:document_text' object.document_id %}?page={{ page.screen }}#page-{{ page.number }}">{% endif %}{% blocktrans with page=page.shown_number %}p. {{ page }}{% endblocktrans %}{% if can_read_library %}</a>{% endif %}{% endfor %}{% else %}{{ quote_place.text }}{% endif %}</p>{% endif %}
 {% endplate %}
 
 {% trans "Review" as part %}{% plate part %}

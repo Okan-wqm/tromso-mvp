@@ -20,13 +20,14 @@ from datetime import date
 from decimal import Decimal
 
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from farm.models import HandlingAcknowledgement, HandlingPlanItem, HarvestRecord, SlaughterFacility, StockMovement
-from farm.models.harvest import NOT_FOR_FOOD, PlanKind
+from farm.models import HandlingAcknowledgement, HandlingPlanItem, HarvestRecord, Site, SlaughterFacility, StockMovement
+from farm.models.harvest import NOT_FOR_FOOD, OPEN_PLANS, PlanKind, PlanStatus
 from farm.models.stock import MovementKind
-from farm.stock.dates import shown_date
+from farm.stock.dates import shown_date, site_today
 from farm.stock.read import moved_grams
 
 HUNDRED = Decimal(100)
@@ -105,6 +106,32 @@ def day_loads(items):
             loads[facility.pk, day] = replace(load, kg=load.kg + (item.planned_kg or 0),
                                               without_kilos=load.without_kilos + (item.planned_kg is None))
     return {pk: loads[facility.pk, day] for pk, (facility, day) in asked.items()}
+
+
+@dataclass(frozen=True)
+class OverduePlans:
+    """The plans whose day passed with neither a harvest or transport recorded nor the plan cancelled: the first of them,
+    how many there are, and where they all are."""
+    first: tuple                   # HandlingPlanItem with its unit and batch, oldest first
+    count: int
+
+    @property
+    def url(self):
+        return f"{reverse('farm:handlingplanitem_list')}?status={PlanStatus.OVERDUE}"
+
+
+def overdue_plans(most=5):
+    """The OverduePlans the person looking may see, at most `most` of them read: a day has passed on the clock of the unit's
+    own site (HandlingPlanItem.status_on). Three statements whatever the farm's age; two while no more than `most` wait."""
+    here, passed = 'unit__production_department__site', {}
+    for site in Site.all_objects.all():
+        passed.setdefault(site_today(site), []).append(site.pk)
+    over = Q(**{f'{here}__isnull': True, 'date__lt': site_today(None)})
+    for today, sites in passed.items():
+        over |= Q(**{f'{here}__in': sites, 'date__lt': today})
+    plans = HandlingPlanItem.objects.filter(OPEN_PLANS, over)
+    first = tuple(plans.select_related('unit', 'batch').order_by('date', 'created_at')[:most])
+    return OverduePlans(first, len(first) if len(first) < most else plans.count())
 
 
 @dataclass(frozen=True)

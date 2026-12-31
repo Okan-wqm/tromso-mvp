@@ -1,5 +1,5 @@
 {% extends "crud/list.html" %}
-{% load i18n dates %}
+{% load i18n dates sensors_words %}
 {% comment %} Sensors › Setup › Channels (sensors.resources.ChannelResource): the values the devices send, with how each is
    stored. {% endcomment %}
 {% block search_placeholder %}{% trans "Search by code, name or device" %}{% endblock %}
@@ -11,6 +11,13 @@
     <option value="">{% trans "All devices" %}</option>
     {% for item in devices %}<option value="{{ item.pk }}"{% if item.pk|stringformat:"s" == device %} selected{% endif %}>{{ item }}</option>{% endfor %}
   </select>
+  {% if calibration_days or calibration %}
+  <label class="sr-only" for="calibration-filter">{% trans "Calibration" %}</label>
+  <select id="calibration-filter" name="calibration" data-autosubmit>
+    <option value="">{% trans "To calibrate or not" %}</option>
+    <option value="due"{% if calibration %} selected{% endif %}>{% trans "To calibrate" %}</option>
+  </select>
+  {% endif %}
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
@@ -25,7 +32,7 @@
         <td>{{ channel.device.code }}</td>
         <td>{{ channel.get_quantity_display }}{% if channel.ph_scale_said %}<span class="row-sub">{% trans "pH scale" %}: {{ channel.ph_scale_said }}{% if channel.ph_scale_from %} · {% blocktrans trimmed with moment=channel.ph_scale_from|site_clock:channel.device.site|date:"DATETIME_FORMAT" %}changed {{ moment }}{% endblocktrans %}{% endif %}</span>{% endif %}</td>
         <td>{% if channel.reduction == "all" %}{% trans "Every value" %}{% else %}{% blocktrans trimmed with deadband=channel.deadband|floatformat:"-4" %}Moves of {{ deadband }}{% endblocktrans %}{% endif %} · {% blocktrans trimmed with seconds=channel.heartbeat_s %}at least every {{ seconds }} s{% endblocktrans %}</td>
-        <td>{{ channel.get_state_display }}</td>
+        <td>{{ channel.get_state_display }}{% calibration_said calibration_days channel as calibrate %}{% if calibrate.0 %} {% include "ui/_chip.html" with kind=calibrate.0 text=calibrate.1 only %}{% elif calibrate.1 %}<span class="row-sub">{{ calibrate.1 }}</span>{% endif %}</td>
         <td class="row-actions">{% include "sensors/_row_actions.html" with model="channel" obj=channel label=channel.code %}</td>
       </tr>
       {% endfor %}

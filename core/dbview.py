@@ -1,7 +1,6 @@
 """The pages of Administration › Database: the tables (core.database) and one table's data and
 structure (core.dbgrid). Strictly read-only: only GET (and HEAD) is accepted, and nothing here writes but the read
 log's row of an export (core.AccessEvent, with the reason typed for it)."""
-import csv
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -14,6 +13,7 @@ from django.views.decorators.http import require_safe
 
 from . import database, listprops as L, sealing, ui
 from .crud import render_page
+from .csvfile import csv_lines
 from .models import AccessEvent
 from .dbgrid import DELETED_MODES, EXPORT_LIMIT, Grid
 
@@ -84,20 +84,6 @@ def browse(request, name):
         'grid': Grid(table, structure, request.GET),
         'deleted_modes': DELETED_MODES, 'export_limit': EXPORT_LIMIT,
     })
-
-
-class Echo:
-    """The 'file' a csv writer writes to: it hands each line back instead of keeping it."""
-
-    def write(self, line):
-        return line
-
-
-def csv_lines(rows):
-    writer = csv.writer(Echo())
-    yield '\ufeff'   # the byte order mark Excel needs to read the UTF-8 (æ, ø, å)
-    for row in rows:
-        yield writer.writerow(row)
 
 
 @platform_admin_only

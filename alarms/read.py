@@ -6,9 +6,12 @@ from dataclasses import dataclass
 
 from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
-from django.utils import timezone
+from django.utils import formats, timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
+from django.utils.translation import gettext as _, ngettext
 
-from core import elapsed
+from core import elapsed, sealing
+from core.templatetags.dates import site_clock
 
 from .models import (OPEN, RANK, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
                      DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
@@ -169,6 +172,35 @@ class EmptyShift:
     empty: list
     unplanned: list
 
+    @property
+    def where(self):
+        """The places, the severity and the level it is about: "Bergen · Critical · level 0"."""
+        return ' · '.join([', '.join(self.places), str(self.severity.label),
+                           *([_('level %(level)s') % {'level': self.level}] if self.level is not None else [])])
+
+    @property
+    def said(self):
+        """Its sentences, the same on every page that says it: when nobody is on shift, when the plan says nothing yet, and what
+        an alarm does then."""
+        if self.cannot:
+            found = [_('The alarm recipient rules tell only people on shift and name nobody who can be: no active person with an '
+                       'employee record.')]
+        else:
+            found = [*self._stretches(_('Nobody the alarm recipient rules name is on shift from %(start)s to %(end)s.'), self.empty),
+                     *self._stretches(_('The shift schedule has no plan yet for the people they name from %(start)s to %(end)s.'),
+                                      self.unplanned)]
+        return [*found, _('An alarm then reaches nobody by these rules.') if self.level is None else
+                _('An alarm then goes past this level at once, to the people of the others.')]
+
+    def _stretches(self, words, gaps):
+        """The first of them in words, on the site's clock, and how many more there are."""
+        def shown(moment):
+            return formats.date_format(site_clock(moment, self.site), 'DATETIME_FORMAT')
+        more = len(gaps) - 1
+        return [*(words % {'start': shown(gap.start), 'end': shown(gap.end)} for gap in gaps[:1]),
+                *([ngettext('And %(count)s more time in the next %(days)s days.', 'And %(count)s more times in the next %(days)s days.',
+                            more) % {'count': more, 'days': self.days}] if more > 0 else [])]
+
 
 def empty_shifts(now=None, planner=None):
     """[EmptyShift]: when nobody is on shift whom the recipient rules count on, so far ahead as each severity's rule says
@@ -212,6 +244,19 @@ def empty_shifts(now=None, planner=None):
             empty, unplanned = ([gap for gap in gaps if gap.no_plan is said] for said in (False, True))
             found.append(EmptyShift(severity, names, site, level, ahead.days, cannot, empty, unplanned))
     return [each for each in found if planner is None or not each.cannot]
+
+
+def empty_shifts_for(user, now=None):
+    """The `empty_shifts` a person is told of: all of them, who reads the alarm recipients; only what they can mend, who plans
+    shifts; none, anyone else."""
+    if user.has_perm('alarms.view_recipientrule'):
+        return empty_shifts(now)
+    return empty_shifts(now, planner=user) if plans_shifts(user) else []
+
+
+def plans_shifts(user):
+    """Whether they plan people on the Shift schedule."""
+    return any(user.has_perm(f'hr.{verb}_shiftassignment') for verb in ('add', 'change'))
 
 
 def may_acknowledge(user, alarm):
@@ -288,6 +333,62 @@ def listing(state='open', now=None):
     if state == 'open':
         alarms = alarms.filter(OPEN)
     return alarms.order_by('is_cleared', '-opened_at', '-id')
+
+
+# How far behind the newest alarm the ones counted once for good end: no alarm numbered that long ago is still unwritten.
+SETTLED = 1000
+# How much of the signature of what was counted the address carries.
+SIGNED = 16
+
+
+class Listed:
+    """The alarms of the page as django.core.paginator asks for them, `listing`'s rows in its order, read so that ten years
+    of them cost what a week does (the list asks for itself every 30 s): the open ones from their own queue, the cleared
+    ones newest first by the index of `opened_at`, and what `listing` adds to a row (its counts, its snooze) for the
+    page's alarms only. Every alarm there is (`state` 'all') is counted once: `counted` says up to which alarm and how
+    many, and the next look counts the ones after it. It is signed with what the person may read (core.sealing.reach_key):
+    a count made for another reach, or typed into the address, is made anew."""
+
+    def __init__(self, state='open', counted='', now=None):
+        self.state, self.counted, self.now = state, counted, now or timezone.now()
+        self.open = list(Alarm.objects.filter(OPEN).order_by('-opened_at', '-id').values_list('pk', flat=True))
+
+    def count(self):
+        if self.state == 'open':
+            return len(self.open)
+        upto, below = self._counted()
+        self.counted = self._signed(upto, below)
+        return below + Alarm.objects.filter(pk__gt=upto).count()
+
+    def _counted(self):
+        numbers = self.counted.split('.')[:2]
+        if len(numbers) == 2 and all(each.isdecimal() for each in numbers) \
+                and constant_time_compare(self.counted, self._signed(*numbers)):
+            return int(numbers[0]), int(numbers[1])
+        newest = Alarm.objects.order_by('-pk').values_list('pk', flat=True).first() or 0
+        upto = max(newest - SETTLED, 0)
+        return upto, Alarm.objects.filter(pk__lte=upto).count()
+
+    @staticmethod
+    def _signed(upto, below):
+        said = f'{upto}.{below}'
+        return f'{said}.{salted_hmac("alarms.read.Listed", f"{said}.{sealing.reach_key()}", algorithm="sha256").hexdigest()[:SIGNED]}'
+
+    def __getitem__(self, cut):
+        ids = self.open[cut]
+        missing = cut.stop - cut.start - len(ids)
+        if self.state != 'open' and missing > 0:
+            after = max(cut.start - len(self.open), 0)
+            ids += Alarm.objects.exclude(pk__in=self.open).order_by('-opened_at', '-id').values_list(
+                'pk', flat=True)[after:after + missing]
+        found = {alarm.pk: alarm for alarm in listing('all', self.now).filter(pk__in=ids)}
+        return [found[pk] for pk in ids if pk in found]
+
+
+def open_criticals():
+    """[(id, what it is about)] of the open critical alarms, the newest first, whatever the list on the screen shows: what a
+    screen reader is told of when one is new (templates/alarms/_criticals.html)."""
+    return list(Alarm.objects.filter(OPEN, severity='critical').order_by('-opened_at', '-id').values_list('pk', 'summary'))
 
 
 @dataclass(frozen=True)

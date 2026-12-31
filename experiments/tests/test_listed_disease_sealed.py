@@ -4,12 +4,13 @@ import uuid
 
 from django.urls import reverse
 
+from core.testing import NoMidnightInside
 from farm.models import HealthEvent, StockOperation
 
 from .test_withdrawal_words_stored import StoredWordsWorld
 
 
-class ListedDiseaseSealedTests(StoredWordsWorld):
+class ListedDiseaseSealedTests(NoMidnightInside, StoredWordsWorld):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()

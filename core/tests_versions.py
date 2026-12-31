@@ -9,12 +9,13 @@ from decimal import Decimal as D
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.operations import AddField, AlterField, RemoveField, RenameField
+from django.db.models import QuerySet
 from django.test import TestCase
 
 from core import rev, sealing
 from core.crud import Resource
 from core.models import KeptTable, RowVersion
-from farm.models import FeedingProtocol, ProtocolAssignment, Species, TemperatureProfile, TemperatureProfilePoint
+from farm.models import Batch, FeedingProtocol, ProtocolAssignment, Species, TemperatureProfile, TemperatureProfilePoint
 from farm.tests.helpers import make_species, recorded_at
 
 from . import checks, versions
@@ -328,3 +329,26 @@ class SealedVersionsTests(TestCase):
                 seen = set(RowVersion.objects.filter(table_name='protocol_assignments', row_id__in=ids)
                            .values_list('row_id', flat=True))
             self.assertEqual(seen, expected, user.username)
+
+    def test_a_version_whose_batch_is_gone_for_good_is_read_only_by_who_every_work_is_open_to(self):
+        """A version keeps the batch its row named then, and no constraint holds that batch: once it is gone nothing says
+        whether it was confidential, so the version stays hidden from everyone some work is hidden from. (A row's own link
+        is held by the database: its parent is always there to be asked.)"""
+        batch = Batch.objects.create(code='B-2026-901', species=self.salmon, input_stage='fry', origin='own_hatchery',
+                                     provenance='farmed', input_date=self.today)
+        row = ProtocolAssignment.objects.filter(pk=self.open.pk)
+        row.update(batch=batch)
+        recorded_at(database_clock() - timedelta(hours=8))
+        with_batch = database_clock() - timedelta(hours=7)
+        row.update(batch=None)
+        kept = RowVersion.objects.filter(table_name='protocol_assignments', row_id=str(self.open.pk))
+
+        def seen():
+            then = self.read(self.researcher, with_batch)
+            with sealing.as_viewer(self.researcher):
+                return self.open.pk in then, kept.exists()
+        self.assertEqual(seen(), (True, True))
+        QuerySet(Batch).filter(pk=batch.pk)._raw_delete('default')
+        self.assertEqual(seen(), (False, False))
+        with sealing.system('the test reads what was kept'):
+            self.assertTrue(kept.exists())

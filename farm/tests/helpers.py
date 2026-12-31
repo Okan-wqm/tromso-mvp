@@ -280,3 +280,14 @@ def recorded_at(moment):
     with connection.cursor() as cursor:
         cursor.execute('UPDATE core_row_versions SET valid_from = %s, '
                        'valid_to = CASE WHEN valid_to IS NULL THEN NULL ELSE %s END', [moment, moment])
+
+
+class ReadAnew:
+    """The rows of Water freshness are held by the process until a request starts (farm/water/freshness.py): read
+    anew in every test."""
+
+    def setUp(self):
+        from farm.water import freshness
+        super().setUp()
+        freshness.forget()
+        self.addCleanup(freshness.forget)

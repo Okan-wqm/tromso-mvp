@@ -199,12 +199,12 @@ def lock_fish(unit_ids, first=None, also=()):
 
 def _reach(unit_ids, batch_ids, first):
     """`batch_ids` (the fish in `unit_ids` from `first` on, and an operation's own) and every batch whose withdrawal a
-    write about them can change: the batches their fish can have reached since that day (read.downstream: a move
+    write about them can change: the batches their fish can have reached since that day (read.Spans.downstream: a move
     joins the fish of its units, and what joined them since), and the batches the withdrawals of these fish hold
     (farm.health.withdrawal.held_with: a course, a sample or a medicine's row changes the end of every lot its
     withdrawal holds, wherever those fish are)."""
-    found = read.spans()
-    return (set(batch_ids) | read.downstream(found, unit_ids, first)
+    found = read.Spans()
+    return (set(batch_ids) | found.downstream(unit_ids, first)
             | withdrawal.held_with(batch_ids, first, found))
 
 

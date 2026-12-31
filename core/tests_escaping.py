@@ -31,6 +31,8 @@ PLAIN_TEXT = {
 # beside it proves that with hostile text. A new entry needs the same: a reason and a test.
 MARKUP_BUILDERS = {
     'core/templatetags/assets.py': 'the import map: static file paths of this project only (core.tests_assets)',
+    'core/templatetags/folded.py': 'a page already drawn, and the button beside it, a template of its own that escapes the '
+                                   'filters’ words (core.tests_folded ...test_what_a_filter_says_is_escaped_in_the_button)',
     'core/formpanels.py': 'the words of a row list for a classic template: &, <, > and " escaped, between tags only '
                           '(core.tests_formpanels.TemplateWordsTests)',
     'knowledge/citation.py': 'a reference: every field escaped (CitationEscapingTests below)',

@@ -17,6 +17,7 @@ urlpatterns += [
     path('sensors/charts/data/', views.chart_data, name='chart_data'),
     path('sensors/charts/place/', views.target_charts, name='target_charts'),
     path('sensors/live/', views.live, name='live'),
+    path('sensors/live/part/', views.live_part, name='live_part'),
     path('sensors/dead-letters/', views.dead_letters, name='dead_letters'),
     path('sensors/alarm-events/', views.alarm_events, name='alarm_events'),
     path('sensors/alarm-events/<int:pk>/acknowledge/', views.alarm_event_acknowledge, name='alarm_event_acknowledge'),

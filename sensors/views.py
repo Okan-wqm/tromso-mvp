@@ -22,7 +22,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from alarms import read as alarms_read, services as alarm_services, sources as alarm_sources
-from core import dialogs, navigation, ui
+from core import dialogs, followed, navigation, ui
 from core.crud import DRAFT, Crossed, done, refusal_text, render_page
 from core.dates import read_moment
 from farm.models import Equipment, System, Tank
@@ -45,10 +45,10 @@ def _context(url_name, **extra):
     return {'title': place.entry.label, 'eyebrow': f'{place.workspace.label} · {place.entry.label}', **extra}
 
 
-def _next_list(request, url_name, props, above=''):
+def _next_list(request, url_name, props, above='', **extra):
     """A Sensors page drawn by the shared list page in the new look (sensors/pages.py, templates/crud/list_next.html),
     with `above` a template the server draws above it (a safety notice of the classic page)."""
-    context = _context(url_name, props=props)
+    context = _context(url_name, props=props, **extra)
     return render_page(request, 'crud/list_next.html', {**context, 'group': context['eyebrow'], 'list_above': above})
 
 
@@ -299,11 +299,11 @@ def target_charts(request):
     return render(request, 'sensors/_target_charts.html', {'target': target, 'charts': drawn, 'links': links})
 
 
-@permission_required(READ, raise_exception=True)
-def live(request):
-    """Sensors › Operations › Live values: every channel listened to, its last value, how old it is and whether it is
-    fresh, and where it is bound now. A value taken before the channel was bound there is not that place's: it is not
-    shown beside it (`read.State.taken_at`, the charts' and the water's rule)."""
+def _live(request, is_next):
+    """What Live values shows, on its page and each time it asks for itself again (core.followed): every channel listened
+    to, its last value, how old it is and whether it is fresh, and where it is bound now. A value taken before the channel
+    was bound there is not that place's: it is not shown beside it (`read.State.taken_at`, the charts' and the water's
+    rule)."""
     now = timezone.now()
     channels = list(Channel.objects.exclude(state=ChannelStatus.RETIRED).select_related('device__site')
                     .order_by('device__code', 'code'))
@@ -316,9 +316,25 @@ def live(request):
         here = state if binding is None else state.taken_at(binding)
         rows.append({'channel': channel, 'state': here, 'binding': binding,
                      'elsewhere': here.value is None and state.value is not None})
+    template = 'crud/_list_part_next.html' if is_next else 'sensors/_live.html'
+    return {'now': now, 'follow': followed.follow(request, 'sensors:live_part', template, is_next),
+            **({'follow_head': 'sensors/_live_as_of.html', 'props': pages.live_props(request, rows)} if is_next
+               else {'rows': rows})}
+
+
+@permission_required(READ, raise_exception=True)
+def live(request):
+    """Sensors › Operations › Live values (`_live`)."""
     if ui.is_next(request):
-        return _next_list(request, 'sensors:live', pages.live_props(request, rows))
-    return render_page(request, 'sensors/live.html', _context('sensors:live', rows=rows, now=now))
+        return _next_list(request, 'sensors:live', **_live(request, True))
+    return render_page(request, 'sensors/live.html', _context('sensors:live', **_live(request, False)))
+
+
+@permission_required(READ, raise_exception=True)
+def live_part(request):
+    """The values alone, as the page asks for them again (frontend/poll.ts, core.followed)."""
+    is_next, _counted = followed.asked(request)
+    return followed.answer(request, _live(request, is_next))
 
 
 @permission_required((READ, 'farm.view_watermeasurement'), raise_exception=True)
@@ -493,7 +509,8 @@ def kept_loss_ack(request):
 def state_tiles(user, now):
     """What the overview says of the sensors now, each for the right that may read it: whether the ingest works
     (sensors.read.ingest_state), how many devices are online, how many are not placed (out of the water), how many
-    active channels of active devices have no fresh value, and how many dead letters came in the last day."""
+    active channels of active devices have no fresh value, how many probes are to be calibrated (read.calibration_days: once
+    a channel has a calibration day), and how many dead letters came in the last day."""
     tiles = []
     if user.has_perm('sensors.view_connection'):
         ingest = read.ingest_state(now)
@@ -536,6 +553,12 @@ def state_tiles(user, now):
                     if not state.fresh)
         tiles.append({'key': 'stale', 'label': _('Channels without a fresh value'), 'count': stale,
                       'url': reverse('sensors:channel_list')})
+    if user.has_perm('sensors.change_channel'):            # who can record the calibration
+        days = read.calibration_days(now=now)
+        if days:                                           # nothing is said until a channel has a calibration day
+            tiles.append({'key': 'calibration', 'label': _('Probes to calibrate'),
+                          'url': f'{reverse("sensors:channel_list")}?calibration=due',
+                          'count': sum(1 for day in days.values() if day.state)})
     if user.has_perm('sensors.view_alarmevent'):
         open_events = AlarmEvent.objects.filter(closed_at__isnull=True)
         tiles.append({'key': 'alarms', 'label': _('Open alarms'), 'url': reverse('sensors:alarm_events'),

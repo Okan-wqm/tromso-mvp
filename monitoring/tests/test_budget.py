@@ -61,8 +61,10 @@ class BudgetTests(Counting, MonitoringCase):
         for mode in ('small', 'big', 'detailed'):
             with self.subTest(mode=mode):
                 self.count(units[:6], mode)                           # warm what the first call loads once
-                six, twenty_four = self.count(units[:6], mode), self.count(units, mode)
-                self.assertEqual(six, twenty_four)
+                six, eighteen, whole = (self.count(some, mode) for some in (units[:6], units[:18], units))
+                self.assertEqual(six, eighteen)
+                # The fish of all 24 are asked for the water, whatever the wall shows; a wall of all 24 asks that once.
+                self.assertEqual(whole, six - 1)
                 self.assertLessEqual(six, CEILINGS[mode], f'{mode} costs {six} queries')
 
     def test_the_occupancy_filter_spares_the_heavy_reads_for_units_it_leaves_out(self):
@@ -145,22 +147,27 @@ MOVED_QUERIES = 2           # whether a unit moved to another system since (FAC-
 DEGREE_DAY_SENSOR_QUERIES = 1  # measured 2026-11-27: the withdrawal's degree-days read the newest closing of each clock, the
                                # closed probe days and the rules (three), and the one resolver no longer reads the
                                # systems for a unit's tiers (two fewer), whatever the number of units
-NARROW_READS = 2            # 28.12.2026: the wall no longer reads every batch ever in its units. Where the fish were since a day
+NARROW_READS = 6            # 28.12.2026: the wall no longer reads every batch ever in its units. Where the fish were since a day
                             # is asked first (farm.stock.read.there_since, twice), the feed of the stays is summed by day and
-                            # the newest feed of a unit is found by its day: two reads more, whatever the number of units,
-                            # and none of them grows with the years (farm/tests/test_reads_of_the_days_asked.py)
+                            # the newest feed of a unit is found by its day: two reads more; and the withdrawal is read back
+                            # from the fish there (farm.stock.read.Spans): two more; and the species a sample's limits are
+                            # judged by (31.12.2026, farm.water.read.SpeciesBook): the batches there since its first day,
+                            # and their lines before it as one sum: two more. Whatever the number of units, and
+                            # none of them grows with the years (farm/tests/test_reads_of_the_days_asked.py)
 DEGREE_DAY_SENSOR_SAVEPOINTS = 0  # no source is asked: the readings are read when a day is closed, never by a page
 TASK_JOB_QUERIES = 2        # the task job behind (tasks.read.unplanned: the sites' clocks and the recurring tasks), read
                             # once for the wall when a card shows tasks, as the Tasks pages say it (landing review, m-3)
 SHOW_TASKS = ('detailed', 'mixed')      # the modes with a card that shows the tasks widget
 
 
-SMALL_READS = 43            # measured 2026-11-13 at 6, 24 and 200 units: 42, three more than a Simple card's 39 (the fish
+SMALL_READS = 45            # measured 2026-11-13 at 6, 24 and 200 units: 42, three more than a Simple card's 39 (the fish
                             # and their limits for the chart, once; no experiment chips); and since 2026-11-17 the pH
-                            # window's scales (owner decision 15: the farm's reference data, one read for the wall)
-BIG_READS = 43              # measured 2026-11-17 at 6, 24 and 200 units (build/d5-green.log: [43, 43, 43]): Small's 42
+                            # window's scales (owner decision 15: the farm's reference data, one read for the wall);
+                            # and since 31.12.2026 the chart's own species book asks two more, as NARROW_READS says
+BIG_READS = 45              # measured 2026-11-17 at 6, 24 and 200 units (build/d5-green.log: [43, 43, 43]): Small's 42
                             # (the same chart read, no pH window, so no scale read) and ONE more, every active
                             # point's water for the card's other points. Before, the test only held it under 48.
+                            # Since 31.12.2026 two more, as Small
 
 
 class RecordedCountsTests(Counting, MonitoringCase):

@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n assets dates durations %}
+{% load folded i18n assets dates durations %}
 {% comment %} Hours worked (hr.views.hours_worked, hr.read.hours_worked): the presence of the viewer's people by week, from Attendance. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% asset 'css/hr.css' %}">{% endblock %}
@@ -8,10 +8,10 @@
 {% block content %}
 <div class="ui-toolbar">
   <form method="get" role="search" aria-label="{% trans 'Search by name or number' %}">
-    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% trans "Search by name or number" %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans 'Search by name or number' %}"></div>
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% trans "Search by name or number" %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans 'Search by name or number' %}"></div>{% folded_filters %}
     <label for="from-filter"><span class="sr-only">{% trans "From" %}</span></label>{% day_input "from" first id="from-filter" data_autosubmit=True %}
     <label for="to-filter"><span class="sr-only">{% trans "To" %}</span></label>{% day_input "to" last id="to-filter" data_autosubmit=True %}
-    <noscript><button type="submit" class="ui-btn">{% trans "Filter" %}</button></noscript>
+    <noscript><button type="submit" class="ui-btn">{% trans "Filter" %}</button></noscript>{% endfolded_filters %}
   </form>
   <div class="toolbar-actions"><a class="ui-btn" href="{% querystring format='csv' page=None %}">{% trans "Export CSV" %}</a>
   <a class="ui-btn" href="{% querystring format='excel' page=None %}">{% trans "For Excel" %}</a></div>

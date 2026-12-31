@@ -130,6 +130,7 @@
             "monitoring/cards",
             "monitoring/widgets",
             "monitoring/widgets/next",
+            "sensors",
             "sensors-ingest/src",
             "templates"
           ],
@@ -147,6 +148,7 @@
             "monitoring/cards",
             "monitoring/widgets",
             "monitoring/widgets/next",
+            "sensors",
             "templates"
           ],
           "unread": "",
@@ -1951,22 +1953,26 @@
           "read_by": [
             "alarms",
             "core",
+            "experiments",
             "farm",
             "farm/harvest",
             "farm/health",
             "farm/stock",
             "farm/water",
             "hr",
+            "reports",
             "sensors-ingest/src"
           ],
           "shown_at": [
             "core",
+            "experiments",
             "farm",
             "farm/harvest",
             "farm/health",
             "farm/stock",
             "farm/water",
-            "hr"
+            "hr",
+            "reports"
           ],
           "unread": "",
           "unseen": ""
@@ -4335,6 +4341,7 @@
         "farm/tests/test_production_overview.py",
         "alarms/tests/test_clock_set_back.py",
         "alarms/tests/test_deadman.py",
+        "alarms/tests/test_followed.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_reached_nobody.py",
         "alarms/tests/test_review_fixes.py",
@@ -4763,12 +4770,14 @@
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
         "farm/tests/test_company_overview.py",
+        "farm/tests/test_overview_asks.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_site_structure.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water_history_page.py",
         "experiments/tests/test_change_token.py",
+        "experiments/tests/test_followed_sealed.py",
         "experiments/tests/test_review.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_silent_oxygen.py",
@@ -4788,6 +4797,7 @@
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_floods.py",
+        "alarms/tests/test_followed.py",
         "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_night_worker.py",
         "alarms/tests/test_open_alarms.py",
@@ -5224,10 +5234,12 @@
           "how": "system",
           "why": "written by core.audit when the change is saved",
           "read_by": [
-            "core"
+            "core",
+            "reports"
           ],
           "shown_at": [
-            "core"
+            "core",
+            "reports"
           ],
           "unread": "",
           "unseen": ""
@@ -5257,8 +5269,10 @@
             "crud",
             "experiments",
             "farm",
+            "farm/health",
             "farm/management/commands",
             "farm/models",
+            "farm/stock",
             "inventory",
             "monitoring",
             "reports",
@@ -5271,6 +5285,8 @@
             "crud",
             "experiments",
             "farm",
+            "farm/health",
+            "farm/stock",
             "inventory",
             "monitoring",
             "reports",
@@ -5300,6 +5316,7 @@
           "shown_at": [
             "core",
             "experiments",
+            "reports",
             "sensors"
           ],
           "unread": "",
@@ -5317,10 +5334,12 @@
           "why": "written by core.audit when the change is saved",
           "read_by": [
             "core",
-            "farm/management/commands"
+            "farm/management/commands",
+            "reports"
           ],
           "shown_at": [
-            "core"
+            "core",
+            "reports"
           ],
           "unread": "",
           "unseen": ""
@@ -5365,12 +5384,14 @@
             "farm/management/commands",
             "farm/models",
             "hr",
+            "reports",
             "sensors-ingest/src"
           ],
           "shown_at": [
             "config",
             "core",
-            "experiments"
+            "experiments",
+            "reports"
           ],
           "unread": "",
           "unseen": ""
@@ -5545,6 +5566,7 @@
         "farm/tests/test_permitted_biomass.py",
         "farm/tests/test_ph_scale.py",
         "farm/tests/test_phosphate_unit.py",
+        "farm/tests/test_plan_enough.py",
         "farm/tests/test_plan_time.py",
         "farm/tests/test_private_contacts.py",
         "farm/tests/test_production_departments.py",
@@ -5575,6 +5597,7 @@
         "farm/tests/test_water.py",
         "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_points.py",
+        "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -5617,9 +5640,11 @@
         "reports/tests/test_twice_at_once.py",
         "reports/tests/test_voided_events.py",
         "tasks/tests/test_erased_words.py",
+        "tasks/tests/test_finish_from_list.py",
         "tasks/tests/test_migration_touched.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_private_text.py",
+        "tasks/tests/test_record_of_a_task.py",
         "tasks/tests/test_reopen_keeps.py",
         "tasks/tests/test_series.py",
         "hr/tests/test_attendance.py",
@@ -5661,11 +5686,15 @@
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_migration_copied_words.py",
         "experiments/tests/test_moved_out.py",
+        "experiments/tests/test_one_clock.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_places.py",
+        "experiments/tests/test_plan_enough_sealed.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_sharing.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_tasks_out_of_sight.py",
         "monitoring/tests/test_boards.py",
@@ -5677,6 +5706,7 @@
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bench.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_calibration_history.py",
         "sensors/tests/test_closed_days_left.py",
         "sensors/tests/test_demo.py",
@@ -5884,9 +5914,12 @@
           "how": "system",
           "why": "written by core.sealing.log_access when the record is read",
           "read_by": [
+            "farm",
             "sensors-ingest/src"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "farm"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -6041,6 +6074,7 @@
           "how": "system",
           "why": "written by core.softdelete.execute when a delete clears the link",
           "read_by": [
+            "config",
             "core",
             "core/database",
             "crud",
@@ -6060,9 +6094,11 @@
             "monitoring",
             "sensors",
             "sensors-ingest/src",
-            "tasks"
+            "tasks",
+            "templates"
           ],
           "shown_at": [
+            "config",
             "core",
             "core/database",
             "crud",
@@ -6080,7 +6116,8 @@
             "mail",
             "monitoring",
             "sensors",
-            "tasks"
+            "tasks",
+            "templates"
           ],
           "unread": "",
           "unseen": ""
@@ -8066,6 +8103,30 @@
           "unseen": ""
         },
         {
+          "name": "share_ending_days",
+          "field": "share_ending_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Experiments"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "experiments"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "experiments"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "oxygen_tolerance_pct",
           "field": "oxygen_tolerance_pct",
           "type": "smallint",
@@ -8134,6 +8195,30 @@
         {
           "name": "device_offline_intervals",
           "field": "device_offline_intervals",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sensors"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "sensors"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "calibration_soon_days",
+          "field": "calibration_soon_days",
           "type": "smallint",
           "null": false,
           "choices": [],
@@ -8470,6 +8555,12 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_share_ending_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_oxygen_tolerance_pct",
           "kind": "check",
           "fields": [],
@@ -8489,6 +8580,12 @@
         },
         {
           "name": "chk_platform_settings_device_offline_intervals",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_calibration_soon_days",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -8618,10 +8715,12 @@
             "report_weighing_days": "Reports",
             "duty_soon_days": "Reports",
             "task_ahead_days": "Tasks",
+            "share_ending_days": "Experiments",
             "oxygen_tolerance_pct": "Water",
             "salted_window_days": "Water",
             "salted_spread_hours": "Water",
             "device_offline_intervals": "Sensors",
+            "calibration_soon_days": "Sensors",
             "server_silent_minutes": "Server",
             "sea_unit_max_fish": "Sites at sea",
             "cage_max_density": "Sites at sea",
@@ -8677,6 +8776,7 @@
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stale_temperature.py",
         "farm/tests/test_stock_unusual.py",
+        "farm/tests/test_tanks.py",
         "farm/tests/test_treatment_dose.py",
         "farm/tests/test_water.py",
         "farm/tests/test_withdrawal_ceiling.py",
@@ -8694,7 +8794,9 @@
         "hr/tests/test_copy_week.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
+        "experiments/tests/test_sharing.py",
         "experiments/tests/world.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_read.py",
         "alarms/tests/test_freshness.py",
         "alarms/tests/test_looks_salted.py",
@@ -10710,16 +10812,21 @@
         "experiments/tests/test_lice_waiting_sealed.py",
         "experiments/tests/test_migration_copied_words.py",
         "experiments/tests/test_one_clock.py",
+        "experiments/tests/test_overview_asks_sealed.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_places_sealed.py",
         "experiments/tests/test_preflight.py",
+        "experiments/tests/test_reports_changed_sealed.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_sealing_schema.py",
+        "experiments/tests/test_sharing.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_treatment_again_sealed.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_water_waiting_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_withdrawal_words_stored.py",
@@ -11530,11 +11637,14 @@
         "experiments/tests/test_end.py",
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_migration_copied_words.py",
+        "experiments/tests/test_one_clock.py",
         "experiments/tests/test_overview.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_placements.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_places_sealed.py",
+        "experiments/tests/test_plan_enough_sealed.py",
+        "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
@@ -11542,6 +11652,7 @@
         "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_water_waiting_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "alarms/tests/test_open_alarms.py"
@@ -14019,6 +14130,7 @@
         "core/tests_data_access.py",
         "core/tests_log_words.py",
         "core/tests_sealing.py",
+        "core/tests_versions.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_batch_survival.py",
@@ -14041,6 +14153,7 @@
         "farm/tests/test_stock.py",
         "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_stock_dialogs_next.py",
+        "farm/tests/test_water_sources.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -14990,6 +15103,7 @@
         "farm/tests/test_equipment.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_lock_order.py",
+        "farm/tests/test_overview_tiles.py",
         "farm/tests/test_setup_lists_next.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_water_points.py",
@@ -17876,6 +17990,7 @@
           ],
           "shown_at": [
             "experiments",
+            "farm",
             "farm/feeding",
             "farm/handling",
             "farm/health",
@@ -18397,6 +18512,7 @@
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_compute.py",
+        "tasks/tests/test_record_of_a_task.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
@@ -18407,6 +18523,7 @@
         "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_university.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
@@ -19450,6 +19567,7 @@
         "reports/tests/test_labels.py",
         "reports/tests/test_outside_to_the_reader.py",
         "tasks/tests/test_pages_only_read.py",
+        "tasks/tests/test_record_of_a_task.py",
         "tasks/tests/test_series.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_constraints.py",
@@ -20835,7 +20953,8 @@
             "vessel": "Plan",
             "notes": "Plan",
             "cancelled_reason": "Plan",
-            "version": ""
+            "version": "",
+            "expected_ack": ""
           }
         }
       ],
@@ -20867,6 +20986,7 @@
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_plan_days.py",
+        "farm/tests/test_plan_enough.py",
         "farm/tests/test_plan_form_notice.py",
         "farm/tests/test_plan_moved.py",
         "farm/tests/test_plan_time.py",
@@ -20879,6 +20999,7 @@
         "farm/tests/test_withdrawal_wording.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_plan_departures.py",
+        "reports/tests/test_changed.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_cross_review.py",
         "reports/tests/test_deadline.py",
@@ -20893,6 +21014,8 @@
         "reports/tests/test_tabs.py",
         "experiments/tests/test_crud_writes_sealed.py",
         "experiments/tests/test_moved_out.py",
+        "experiments/tests/test_overview_asks_sealed.py",
+        "experiments/tests/test_plan_enough_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "monitoring/tests/test_read.py"
       ]
@@ -23152,6 +23275,7 @@
         "reports/tests/test_due.py",
         "reports/tests/test_labels.py",
         "reports/tests/test_notices.py",
+        "reports/tests/test_site_year.py",
         "reports/tests/test_tabs.py",
         "reports/tests/test_told_diagnosis.py",
         "reports/tests/test_unexplained.py",
@@ -23679,6 +23803,7 @@
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_lice_waiting_sealed.py",
         "experiments/tests/test_oversee.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_golden.py"
@@ -24632,6 +24757,7 @@
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_minimum.py",
         "inventory/tests/test_draw_locks.py",
+        "experiments/tests/test_overview_asks_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py"
       ]
     },
@@ -24803,6 +24929,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "crud",
             "farm",
             "farm/handling",
@@ -24813,6 +24940,7 @@
           ],
           "shown_at": [
             "the read page of medicines",
+            "config",
             "crud",
             "farm",
             "farm/handling",
@@ -25342,6 +25470,7 @@
         "inventory/tests/test_services.py",
         "inventory/tests/test_words.py",
         "reports/tests/test_lice.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_read.py",
@@ -25781,7 +25910,8 @@
             "farm/resources",
             "farm/stock",
             "farm/water",
-            "sensors-ingest/src"
+            "sensors-ingest/src",
+            "tasks"
           ],
           "shown_at": [
             "alarms",
@@ -25790,7 +25920,8 @@
             "farm",
             "farm/health",
             "farm/resources",
-            "farm/water"
+            "farm/water",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -26439,14 +26570,16 @@
             "farm/water",
             "reports",
             "reports/compute",
-            "sensors-ingest/src"
+            "sensors-ingest/src",
+            "tasks"
           ],
           "shown_at": [
             "farm",
             "farm/stock",
             "farm/water",
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -27279,6 +27412,7 @@
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_treatment_source.py",
+        "farm/tests/test_overview_tiles.py",
         "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_departments.py",
         "farm/tests/test_production_plans_reads.py",
@@ -28252,6 +28386,7 @@
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_hidden_lineage.py",
+        "experiments/tests/test_one_clock.py",
         "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_withheld_assignments.py",
@@ -28999,6 +29134,7 @@
             "hr",
             "inventory",
             "reports",
+            "sensors",
             "tasks"
           ],
           "shown_at": [
@@ -29013,7 +29149,8 @@
             "farm/water",
             "hr",
             "inventory",
-            "reports"
+            "reports",
+            "sensors"
           ],
           "unread": "",
           "unseen": ""
@@ -29820,6 +29957,7 @@
         "core/tests_erasure.py",
         "core/tests_errors.py",
         "core/tests_find.py",
+        "core/tests_folded.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
         "core/tests_log_words.py",
@@ -29875,6 +30013,7 @@
         "farm/tests/test_migration_site_zone.py",
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_organisation_number.py",
+        "farm/tests/test_overview_tiles.py",
         "farm/tests/test_overview_truth.py",
         "farm/tests/test_partial_treatment.py",
         "farm/tests/test_permitted_biomass.py",
@@ -29897,6 +30036,7 @@
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_points.py",
+        "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_sign.py",
@@ -29922,6 +30062,7 @@
         "reports/tests/test_phoned.py",
         "reports/tests/test_research.py",
         "reports/tests/test_site_use.py",
+        "reports/tests/test_site_year.py",
         "reports/tests/test_tabs.py",
         "reports/tests/test_told_diagnosis.py",
         "reports/tests/test_wrong_number.py",
@@ -29950,6 +30091,7 @@
         "hr/tests/test_scheduling_settings.py",
         "hr/tests/test_who_names_managers.py",
         "experiments/tests/test_amend.py",
+        "experiments/tests/test_booked_system.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_guard_inputs_sealed.py",
@@ -29962,6 +30104,7 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_sharing.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_start.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_said.py",
@@ -31639,6 +31782,7 @@
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_lice_waiting_sealed.py",
         "experiments/tests/test_pages.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_golden.py",
         "monitoring/tests/test_templates_db.py"
@@ -32537,8 +32681,10 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_tanks.py",
         "farm/tests/test_typed_numbers.py",
         "farm/tests/test_unit_status_voided.py",
+        "farm/tests/test_water_sources.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_gate.py",
@@ -32552,6 +32698,7 @@
         "experiments/tests/test_overview.py",
         "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_released_tank_sealed.py",
+        "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_university.py",
         "experiments/tests/test_withdrawal_guard_sealed.py",
@@ -33514,6 +33661,7 @@
         "farm/tests/test_stock_entered_again.py",
         "farm/tests/test_stock_records.py",
         "farm/tests/test_stock_typed_wrong.py",
+        "farm/tests/test_water_sources.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery.py",
@@ -33524,6 +33672,7 @@
         "reports/tests/test_filing_race.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_tabs.py",
+        "tasks/tests/test_record_of_a_task.py",
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_guard_inputs_sealed.py",
@@ -35615,6 +35764,7 @@
         "farm/tests/test_loop_periods.py",
         "farm/tests/test_migration_loop_periods.py",
         "farm/tests/test_migration_points.py",
+        "farm/tests/test_overview_tiles.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_ph_scale_salt_added.py",
         "farm/tests/test_probe_day_command.py",
@@ -35918,7 +36068,9 @@
             "farm/water",
             "monitoring",
             "monitoring/cards",
-            "sensors"
+            "reports",
+            "sensors",
+            "tasks"
           ],
           "shown_at": [
             "the read page of units",
@@ -35932,7 +36084,9 @@
             "farm/water",
             "monitoring",
             "monitoring/cards",
-            "sensors"
+            "reports",
+            "sensors",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -36095,7 +36249,8 @@
             "monitoring/cards",
             "reports",
             "reports/compute",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "shown_at": [
             "the read page of units",
@@ -36115,7 +36270,8 @@
             "monitoring/cards",
             "reports",
             "reports/compute",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -36171,7 +36327,8 @@
             "inventory",
             "monitoring",
             "reports",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -36397,7 +36554,6 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "alarms",
             "core",
             "core/database",
             "core/widgets",
@@ -36419,7 +36575,6 @@
           ],
           "shown_at": [
             "the read page of units",
-            "alarms",
             "core",
             "core/database",
             "core/widgets",
@@ -36944,11 +37099,13 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm/resources"
+            "farm/resources",
+            "tasks"
           ],
           "shown_at": [
             "the read page of units",
-            "farm/resources"
+            "farm/resources",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -36974,7 +37131,8 @@
             "farm/resources",
             "farm/stock",
             "monitoring",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "shown_at": [
             "the read page of units",
@@ -36983,7 +37141,8 @@
             "farm/resources",
             "farm/stock",
             "monitoring",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -37407,6 +37566,7 @@
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_overview_tiles.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_permitted_biomass.py",
         "farm/tests/test_ph_scale.py",
@@ -37450,6 +37610,7 @@
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_slaughter_duty.py",
+        "tasks/tests/test_record_of_a_task.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_booked_system.py",
@@ -39045,6 +39206,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "core",
             "farm",
             "farm/feeding",
@@ -39063,6 +39225,7 @@
             "tasks"
           ],
           "shown_at": [
+            "config",
             "core",
             "farm",
             "farm/feeding",
@@ -39099,6 +39262,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "farm",
             "farm/handling",
             "farm/health",
@@ -39110,6 +39274,7 @@
             "reports/compute"
           ],
           "shown_at": [
+            "config",
             "farm",
             "farm/handling",
             "farm/health",
@@ -39205,6 +39370,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "farm",
             "farm/handling",
             "farm/health",
@@ -39215,6 +39381,7 @@
             "reports/compute"
           ],
           "shown_at": [
+            "config",
             "farm",
             "farm/handling",
             "farm/health",
@@ -40005,6 +40172,7 @@
         "farm/tests/test_loss_causes.py",
         "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_treatment_source.py",
+        "farm/tests/test_overview_asks.py",
         "farm/tests/test_partial_treatment.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock_dialog_questions.py",
@@ -40029,7 +40197,9 @@
         "experiments/tests/test_crud_writes_sealed.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_last_day_sealed.py",
+        "experiments/tests/test_overview_asks_sealed.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_treatment_again_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
@@ -40442,6 +40612,32 @@
           ],
           "unread": "",
           "unseen": ""
+        },
+        {
+          "name": "sample_days",
+          "field": "sample_days",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WaterFreshnessForm › Freshness"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/resources",
+            "farm/water"
+          ],
+          "shown_at": [
+            "the read page of water freshness",
+            "farm",
+            "farm/resources",
+            "farm/water"
+          ],
+          "unread": "",
+          "unseen": ""
         }
       ],
       "constraints": [
@@ -40455,6 +40651,12 @@
         },
         {
           "name": "chk_water_freshness_hours",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_water_freshness_sample_days",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -40519,6 +40721,7 @@
           "module": "farm.forms.water",
           "fields": {
             "fresh_hours": "Freshness",
+            "sample_days": "Freshness",
             "version": ""
           }
         }
@@ -40540,9 +40743,12 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/test_derived_fresh.py",
+        "farm/tests/test_migration_sample_days.py",
         "farm/tests/test_phosphate.py",
         "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_ionic_inputs.py",
+        "farm/tests/test_water_waiting.py",
+        "experiments/tests/test_water_waiting_sealed.py",
         "alarms/tests/test_freshness.py"
       ]
     },
@@ -42376,6 +42582,8 @@
         "farm/tests/test_water_points.py",
         "farm/tests/test_water_resolver.py",
         "farm/tests/test_water_review3.py",
+        "farm/tests/test_water_sources.py",
+        "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_guard.py",
@@ -42386,7 +42594,9 @@
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_water_waiting_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_pages.py",
@@ -43769,6 +43979,7 @@
           "how": "computed",
           "why": "what the withdrawal guard found and the person was shown, stored when they went on",
           "read_by": [
+            "config",
             "farm/handling",
             "farm/health",
             "farm/management/commands",
@@ -43777,6 +43988,7 @@
             "monitoring/templatetags"
           ],
           "shown_at": [
+            "config",
             "farm/handling",
             "farm/health",
             "farm/templatetags",
@@ -49530,6 +49742,7 @@
         "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
+        "farm/tests/test_overview_asks.py",
         "farm/tests/test_restore.py",
         "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
@@ -49898,6 +50111,7 @@
             "inventory",
             "monitoring/cards",
             "monitoring/widgets",
+            "reports",
             "ui"
           ],
           "shown_at": [
@@ -49910,6 +50124,7 @@
             "inventory",
             "monitoring/cards",
             "monitoring/widgets",
+            "reports",
             "ui"
           ],
           "unread": "",
@@ -54991,6 +55206,7 @@
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
         "knowledge/tests/test_reading_limits.py",
+        "knowledge/tests/test_scans_and_quotes.py",
         "knowledge/tests/test_search.py",
         "knowledge/tests/test_source_changes.py",
         "inventory/tests/test_words.py"
@@ -55724,6 +55940,7 @@
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
+        "knowledge/tests/test_scans_and_quotes.py",
         "knowledge/tests/test_search.py",
         "knowledge/tests/test_services.py",
         "knowledge/tests/test_source_changes.py"
@@ -59614,6 +59831,16 @@
                 "/reports/<uuid:pk>/view/",
                 "/reports/<uuid:pk>/"
               ]
+            },
+            {
+              "how": "view",
+              "label": "reports.views.year_page",
+              "url_names": [
+                "reports:year"
+              ],
+              "routes": [
+                "/reports/year/"
+              ]
             }
           ],
           "why": ""
@@ -59642,6 +59869,7 @@
       },
       "tests": [
         "reports/tests/test_pages_next.py",
+        "reports/tests/test_site_year.py",
         "reports/tests/test_slaughter_duty.py",
         "reports/tests/test_take_away_once.py",
         "reports/tests/test_twice_at_once.py"
@@ -59894,6 +60122,16 @@
               ],
               "routes": [
                 "/reports/duties/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "reports.views.year_page",
+              "url_names": [
+                "reports:year"
+              ],
+              "routes": [
+                "/reports/year/"
               ]
             }
           ],
@@ -61019,6 +61257,7 @@
             "hr",
             "inventory",
             "reports",
+            "sensors",
             "sensors-ingest/src"
           ],
           "shown_at": [
@@ -61033,7 +61272,8 @@
             "farm/water",
             "hr",
             "inventory",
-            "reports"
+            "reports",
+            "sensors"
           ],
           "unread": "",
           "unseen": ""
@@ -62121,6 +62361,7 @@
         "left_out": false
       },
       "tests": [
+        "reports/tests/test_changed.py",
         "reports/tests/test_due.py",
         "reports/tests/test_filed_settings.py",
         "reports/tests/test_migration_settings_in_force.py",
@@ -62128,7 +62369,9 @@
         "reports/tests/test_pages.py",
         "reports/tests/test_preview.py",
         "reports/tests/test_scope_version.py",
-        "reports/tests/test_told_diagnosis.py"
+        "reports/tests/test_site_year.py",
+        "reports/tests/test_told_diagnosis.py",
+        "experiments/tests/test_reports_changed_sealed.py"
       ]
     },
     {
@@ -63709,6 +63952,16 @@
               "routes": [
                 "/reports/<uuid:pk>/export.<str:fmt>"
               ]
+            },
+            {
+              "how": "view",
+              "label": "reports.views.year_page",
+              "url_names": [
+                "reports:year"
+              ],
+              "routes": [
+                "/reports/year/"
+              ]
             }
           ],
           "why": ""
@@ -63784,6 +64037,7 @@
         "reports/tests/test_api_call.py",
         "reports/tests/test_at_once.py",
         "reports/tests/test_capped_estimate.py",
+        "reports/tests/test_changed.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_correction_answers.py",
@@ -63818,13 +64072,15 @@
         "reports/tests/test_preview.py",
         "reports/tests/test_scope_version.py",
         "reports/tests/test_site_use.py",
+        "reports/tests/test_site_year.py",
         "reports/tests/test_slaughter_duty.py",
         "reports/tests/test_tabs.py",
         "reports/tests/test_told_diagnosis.py",
         "reports/tests/test_voided_events.py",
         "reports/tests/test_wrong_number.py",
         "tasks/tests/test_pages.py",
-        "experiments/tests/test_moved_out.py"
+        "experiments/tests/test_moved_out.py",
+        "experiments/tests/test_reports_changed_sealed.py"
       ]
     },
     {
@@ -65792,6 +66048,9 @@
         "left_out": false
       },
       "tests": [
+        "farm/tests/test_overview_asks.py",
+        "experiments/tests/test_calibration_sealed.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_calibration_history.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_pages.py",
@@ -66479,12 +66738,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "alarms/templatetags",
             "monitoring",
             "sensors"
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "alarms/templatetags",
             "monitoring",
             "sensors"
@@ -66512,6 +66773,28 @@
           "shown_at": [
             "the read page of channels",
             "monitoring",
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "calibrate_every_days",
+          "field": "calibrate_every_days",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "ChannelForm › Calibration"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "sensors"
+          ],
+          "shown_at": [
+            "the read page of channels",
             "sensors"
           ],
           "unread": "",
@@ -66668,6 +66951,12 @@
           "conditional": false
         },
         {
+          "name": "chk_sensors_channel_calibrate_every",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_sensors_channel_ph_scale",
           "kind": "check",
           "fields": [],
@@ -66768,6 +67057,7 @@
             "range_min": "Storing",
             "range_max": "Storing",
             "state": "Storing",
+            "calibrate_every_days": "Calibration",
             "version": ""
           }
         }
@@ -66790,18 +67080,23 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch12b.py",
+        "farm/tests/test_overview_asks.py",
         "farm/tests/test_sensor_ph_scale.py",
         "reports/tests/test_how_filed.py",
+        "experiments/tests/test_calibration_sealed.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_heard_sealed.py",
         "experiments/tests/test_moved_out.py",
         "experiments/tests/test_review.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
         "sensors/tests/test_freshness_asks.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_ph_scale.py",
@@ -66946,9 +67241,12 @@
           "how": "computed",
           "why": "the ingest service's memory of the channel, updated with every batch it writes",
           "read_by": [
+            "sensors",
             "sensors-ingest/src"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "sensors"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -66963,9 +67261,12 @@
           "how": "computed",
           "why": "the ingest service's memory of the channel, updated with every batch it writes",
           "read_by": [
+            "sensors",
             "sensors-ingest/src"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "sensors"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -66980,9 +67281,12 @@
           "how": "computed",
           "why": "the ingest service's memory of the channel, updated with every batch it writes",
           "read_by": [
+            "sensors",
             "sensors-ingest/src"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "sensors"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -67127,6 +67431,7 @@
       "tests": [
         "core/test_world.py",
         "farm/tests/test_unit_without_point.py",
+        "experiments/tests/test_heard_sealed.py",
         "monitoring/tests/test_stopped_probe.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bindings.py",
@@ -67134,7 +67439,9 @@
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_history.py",
+        "sensors/tests/test_live_followed.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_ph_scale.py",
         "sensors/tests/test_places.py",
@@ -67687,7 +67994,9 @@
         "core/tests_workspaces.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_broker_user_once.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_demo.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_ingest_state.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
@@ -68049,10 +68358,12 @@
           "why": "not editable: set by the code",
           "read_by": [
             "config",
+            "sensors",
             "sensors/management/commands"
           ],
           "shown_at": [
-            "config"
+            "config",
+            "sensors"
           ],
           "unread": "",
           "unseen": ""
@@ -68221,6 +68532,7 @@
         "sensors/tests/test_broker_user_once.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_schema.py",
@@ -68712,6 +69024,7 @@
         "core/tests_workspaces.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_counts_said.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_services.py",
         "sensors/tests/test_storage.py",
@@ -69418,13 +69731,16 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "experiments/tests/test_heard_sealed.py",
         "experiments/tests/test_moved_out.py",
         "monitoring/tests/test_tiles.py",
         "sensors/tests/__init__.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_chart_data.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_places.py",
@@ -69624,9 +69940,11 @@
         "left_out": false
       },
       "tests": [
+        "experiments/tests/test_heard_sealed.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_counts_said.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_read.py"
       ]
@@ -69931,7 +70249,9 @@
       },
       "tests": [
         "core/test_world.py",
+        "experiments/tests/test_heard_sealed.py",
         "sensors/tests/test_contract.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_ingest_state.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages_next.py",
@@ -71458,6 +71778,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "tasks/tests/test_finish_from_list.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_races.py",
@@ -71919,6 +72240,41 @@
           "unseen": ""
         },
         {
+          "name": "record_kind",
+          "field": "record_kind",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "feeding",
+            "water",
+            "mortality",
+            "weighing",
+            "lice",
+            "treatment",
+            "health_event",
+            "transfer",
+            "grading",
+            "cull",
+            "harvest",
+            "delivery"
+          ],
+          "link": null,
+          "on_form": [
+            "TaskSeriesForm › General"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "tasks"
+          ],
+          "shown_at": [
+            "the read page of recurring tasks",
+            "tasks"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "priority",
           "field": "priority",
           "type": "varchar(10)",
@@ -72305,6 +72661,12 @@
           "conditional": false
         },
         {
+          "name": "chk_task_series_record",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_task_series_priority",
           "kind": "check",
           "fields": [],
@@ -72424,6 +72786,7 @@
             "title": "General",
             "description": "General",
             "category": "General",
+            "record_kind": "General",
             "priority": "General",
             "frequency": "Repeats",
             "interval": "Repeats",
@@ -72465,6 +72828,7 @@
         "tasks/tests/test_pages_only_read.py",
         "tasks/tests/test_private_text.py",
         "tasks/tests/test_races.py",
+        "tasks/tests/test_record_of_a_task.py",
         "tasks/tests/test_series.py",
         "experiments/tests/test_tasks_out_of_sight.py",
         "monitoring/tests/test_render.py"
@@ -73059,6 +73423,41 @@
           "unseen": ""
         },
         {
+          "name": "record_kind",
+          "field": "record_kind",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "feeding",
+            "water",
+            "mortality",
+            "weighing",
+            "lice",
+            "treatment",
+            "health_event",
+            "transfer",
+            "grading",
+            "cull",
+            "harvest",
+            "delivery"
+          ],
+          "link": null,
+          "on_form": [
+            "TaskForm › General"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "tasks"
+          ],
+          "shown_at": [
+            "the read page of tasks",
+            "tasks"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "priority",
           "field": "priority",
           "type": "varchar(10)",
@@ -73103,12 +73502,14 @@
           "read_by": [
             "config",
             "experiments",
-            "tasks"
+            "tasks",
+            "tasks/templatetags"
           ],
           "shown_at": [
             "config",
             "experiments",
-            "tasks"
+            "tasks",
+            "tasks/templatetags"
           ],
           "unread": "",
           "unseen": ""
@@ -73148,11 +73549,13 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "tasks"
+            "tasks",
+            "tasks/templatetags"
           ],
           "shown_at": [
             "the read page of tasks",
-            "tasks"
+            "tasks",
+            "tasks/templatetags"
           ],
           "unread": "",
           "unseen": ""
@@ -73321,6 +73724,7 @@
           "why": "",
           "read_by": [
             "config",
+            "experiments",
             "monitoring",
             "tasks"
           ],
@@ -73577,6 +73981,12 @@
           "conditional": false
         },
         {
+          "name": "chk_tasks_record",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_tasks_priority",
           "kind": "check",
           "fields": [],
@@ -73751,6 +74161,7 @@
             "title": "General",
             "description": "General",
             "category": "General",
+            "record_kind": "General",
             "priority": "General",
             "batch": "Where",
             "due_date": "When and who",
@@ -73786,6 +74197,7 @@
         "farm/tests/story_ch12b.py",
         "tasks/tests/__init__.py",
         "tasks/tests/test_dialogs_next.py",
+        "tasks/tests/test_finish_from_list.py",
         "tasks/tests/test_migration_touched.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
@@ -73793,6 +74205,7 @@
         "tasks/tests/test_private_text.py",
         "tasks/tests/test_races.py",
         "tasks/tests/test_read.py",
+        "tasks/tests/test_record_of_a_task.py",
         "tasks/tests/test_series.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",

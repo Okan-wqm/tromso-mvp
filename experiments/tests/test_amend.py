@@ -88,9 +88,9 @@ class ReleaseTests(AmendTestCase):
                 with self.subTest(look=look, route=route):
                     page = self.client.get(reverse(f'experiments:{route}', args=[self.trial.pk]), {**tab, 'ui': look})
                     self.assertContains(page, said, 1)                                     # the others stay, and say nothing
-        file = self.client.get(reverse('experiments:experiment_raw_data', args=[self.trial.pk])).content.decode('utf-8-sig')
+        file = self.client.get(reverse('experiments:experiment_raw_data', args=[self.trial.pk])).getvalue().decode('utf-8-sig')
         self.assertEqual([line for line in file.splitlines() if ',left,' in line],
-                         [f"{self.day(1):%d.%m.%Y},,Control,R2,T-02,left,,reason,'=The pump failed"])
+                         [f"{self.day(1):%d.%m.%Y},,Control,R2,T-02,left,,reason,'=The pump failed,{self.day(1)}"])
 
     def test_the_figures_of_what_the_tank_gave_stay_bounded_by_its_last_day(self):
         stock_services.record_weighing(self.user, unit=self.tanks[1], batch=self.batches[1], day=self.day(1),
@@ -465,6 +465,14 @@ class AmendPageTests(AmendTestCase):
         self.assertEqual([tank.code for tank in replace.context['form'].fields['new_unit'].queryset][:3],
                          ['T-01', 'T-03', 'T-04'])                            # the one that leaves is not offered
         self.assertEqual(replace.context['form']['from_day'].value(), self.today)
+
+    def test_the_replacement_says_that_the_fish_are_to_be_weighed_and_why(self):
+        said = {}
+        for route in ('experiment_replace', 'experiment_release'):
+            url = reverse(f'experiments:{route}', args=[self.trial.pk, self.placed(self.tanks[0]).pk])
+            said[route] = ['Weigh the fish at the move' in self.client.get(f'{url}?ui={look}').content.decode()
+                           for look in ('classic', 'next')]
+        self.assertEqual(said, {'experiment_replace': [True, True], 'experiment_release': [False, False]})
 
     def test_a_release_and_a_replacement_through_the_dialogs(self):
         version = Experiment.objects.get(pk=self.trial.pk).version

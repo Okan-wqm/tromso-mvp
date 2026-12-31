@@ -134,7 +134,7 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
         classic list and no Edit, no Send invitation, no Add. It was a server error in both looks (run 47282840959:
         "missing FROM-clause entry for table W1"): each person's last password set is read from the activity log in a
         subquery of the users' query, and the log's seal, for a reader from whom an experiment is hidden, put its own
-        subqueries into it with their table names renamed wrongly (core.sealing.apart)."""
+        subqueries into it with their table names renamed wrongly (core.audit.Named)."""
         from farm.tests.helpers import role
         reader = get_user_model().objects.create_user('users.reader', 'reader@example.com', 'x')
         reader.groups.add(role('Users reader role', 'view_user'))

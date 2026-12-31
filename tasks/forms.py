@@ -17,6 +17,7 @@ from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.fields import LinesField
 from core.formsets import inlineformset_factory
 from core.widgets import DayInput, DependentSelect, NONE
+from farm import recording
 from farm.models import Batch, Site, Tank
 from farm.models.site import zone_of
 
@@ -27,6 +28,8 @@ from .models import (
     MAX_CHECKLIST, Frequency, Task, TaskChecklistItem, TaskNote, TaskSeries, TaskSeriesChecklistItem,
 )
 
+RECORD_HELP = _('The record the job ends in, at the unit under Location. The task leads to its form, and says whether it was '
+                'made.')
 DATE = DayInput()
 TIME = forms.TimeInput(attrs={'type': 'time'}, format='%H:%M')
 
@@ -73,6 +76,8 @@ class PlaceForm(TabbedForm):
         without = [(NONE, _('Without a site'))] if None in belongs.values() else []
         self.fields['site'].choices = [('', _('Select a site')), *sites, *without]
         self.fields['location'].choices = [('', _('Select a place')), *grouped]
+        self.fields['record_kind'].choices = [('', _('Nothing')), *recording.CHOICES]
+        self.fields['record_kind'].help_text = RECORD_HELP
         DependentSelect.apply(self.fields['location'], 'site', belongs)
 
         stored = None if self.instance._state.adding else self.instance.place
@@ -110,12 +115,15 @@ class PlaceForm(TabbedForm):
                 self.add_error('location', _('This place is not on the chosen site.'))
             else:
                 self.instance.set_place(place)
+            if cleaned.get('record_kind') and places.field_of(place) != 'unit':
+                self.add_error('record_kind', _('This is recorded at one unit: choose a unit under Location, or nothing '
+                                                'here.'))
         return cleaned
 
 
 # ---- a task ------------------------------------------------------------------------------------------------
 TASK_TABS = [
-    ('general', _('General'), ['title', 'description', 'category', 'priority']),
+    ('general', _('General'), ['title', 'description', 'category', 'record_kind', 'priority']),
     ('where', _('Where'), ['site', 'location', 'batch']),
     ('when', _('When and who'), ['due_date', 'due_time', 'assignees']),
 ]
@@ -153,7 +161,7 @@ class TaskForm(PlaceForm):
 
     class Meta:
         model = Task
-        fields = ['title', 'description', 'category', 'priority', 'batch', 'due_date', 'due_time', 'assignees']
+        fields = ['title', 'description', 'category', 'record_kind', 'priority', 'batch', 'due_date', 'due_time', 'assignees']
         help_texts = {
             'due_date': _('On the clock of the place’s site; a task not done by then is overdue.'),
             'due_time': _('Optional: from this time on the due day the task is overdue.'),
@@ -253,7 +261,7 @@ SeriesChecklistLines = checklist_formset(TaskSeries, TaskSeriesChecklistItem, Ch
 
 # ---- a recurring task ----------------------------------------------------------------------------------------
 SERIES_TABS = [
-    ('general', _('General'), ['title', 'description', 'category', 'priority']),
+    ('general', _('General'), ['title', 'description', 'category', 'record_kind', 'priority']),
     ('where', _('Where'), ['site', 'location']),
     ('rule', _('Repeats'), ['frequency', 'interval', 'weekdays', 'day_of_month', 'due_time', 'starts_on', 'ends_on',
                             'is_active']),

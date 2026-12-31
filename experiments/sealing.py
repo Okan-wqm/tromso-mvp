@@ -8,6 +8,7 @@ read when the statement is compiled (core.sealing.Viewing), so narrowing costs n
 earlier is never bound to anyone; Python's decisions on an experiment's own pages load them once per request (`load`)."""
 import hashlib
 import uuid
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db.models import BooleanField, ExpressionWrapper, IntegerField, Q, Value
@@ -44,6 +45,11 @@ def live():
     disagreed (run 47710881272), and a queryset built earlier never keeps an old moment."""
     now = Now()
     return (Q(valid_from__isnull=True) | Q(valid_from__lte=now)) & (Q(valid_until__isnull=True) | Q(valid_until__gt=now))
+
+
+def ending(days):
+    """The condition on a live share of ending within `days` days of the moment the query runs, on `live`'s clock."""
+    return Q(valid_until__lte=Now() + timedelta(days=days))
 
 
 def today(site):

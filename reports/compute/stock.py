@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
+from django.utils.functional import cached_property
+
 from farm.models import Batch, Site, Species, StockOperation, Tank
 from farm.stock import read
 from farm.stock.fold import fold
@@ -20,10 +22,19 @@ def held(unit_stock, batch_ids=None):
     return sum(share.count for share in shares), sum((share.grams for share in shares), ZERO)
 
 
+class Units(list):
+    """The units of a site, and once they are asked for the batches ever in them: read once for every report of the site
+    they are given to (due.no_longer_match)."""
+
+    @cached_property
+    def batch_ids(self):
+        return read.batches_ever_in([unit.pk for unit in self])
+
+
 def site_units(site):
     """Every unit of the site, deleted ones too (a deleted unit keeps its records)."""
-    return list(Tank.all_objects.filter(production_department__site=site)
-                .select_related('production_department__site').order_by('code'))
+    return Units(Tank.all_objects.filter(production_department__site=site)
+                 .select_related('production_department__site').order_by('code'))
 
 
 @dataclass
@@ -109,7 +120,8 @@ def scope_rows(units, last, batch_ids=None):
     is a new row), the batches, the units themselves (a unit moved to another site changes its version) and the master
     rows the figures name them by: the sites (their numbers) and the species (their codes)."""
     unit_ids = [unit.pk for unit in units]
-    batch_ids = read.batches_ever_in(unit_ids) if batch_ids is None else batch_ids
+    if batch_ids is None:
+        batch_ids = units.batch_ids if isinstance(units, Units) else read.batches_ever_in(unit_ids)
     sites = {unit.production_department.site_id for unit in units if unit.production_department.site_id}
     return [
         ('sites', Site.all_objects.filter(pk__in=sites)),

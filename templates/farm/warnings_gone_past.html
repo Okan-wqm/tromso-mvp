@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n dates farm_words %}
+{% load folded i18n dates farm_words %}
 {% comment %} Operations › Health › Warnings gone past (farm.handling.gone_past): one row per warning of a fast or a medicine
    withdrawal a person went on past, newest first, with the values they were shown; filters in the address. Evidence: nothing
    here is edited or deleted. New look: farm/handling/gone_past_next.py.{% endcomment %}
@@ -8,7 +8,7 @@
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}{% farm_words as fw %}
 <div class="ui-toolbar">
-  <form method="get" class="toolbar-filter feeding-filters" data-omit-empty>
+  {% folded_filters %}<form method="get" class="toolbar-filter feeding-filters" data-omit-empty>
     <label class="sr-only" for="batch-filter">{{ fw.batch }}</label>
     <select id="batch-filter" name="batch" data-autosubmit>
       <option value="">{{ fw.all_batches }}</option>
@@ -22,7 +22,7 @@
     <label class="date-filter">{{ fw.from }} {% day_input "from" params.from %}</label>
     <label class="date-filter">{{ fw.to }} {% day_input "to" params.to %}</label>
     <button type="submit" class="ui-btn">{% trans "Filter" %}</button>
-  </form>
+  </form>{% endfolded_filters %}
 </div>
 
 <p class="muted">{% trans "Fasts too short and medicine withdrawals. What else was accepted with a stock operation (more fish than allowed, sizes, water, fallow, a listed disease) is on Stock records." %}{% if records_url %} <a href="{{ records_url }}">{% trans "Stock records" %}</a>{% endif %}</p>

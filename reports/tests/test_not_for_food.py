@@ -164,3 +164,19 @@ class HarvestedListTests(ReportTestCase):
         page = self.client.get(reverse('farm:harvests'), {'ui': 'next', 'view': 'site'})
         self.assertContains(page, 'Not for food (destroyed or ensilage)')
         self.assertContains(page, 'not for food')
+
+    def test_the_list_and_its_totals_of_the_fish_for_food_or_of_the_others(self):
+        batch = self.stock(self.m1, 1000, '1000', day(10, 1))
+        harvest(self, self.m1, batch, day(10, 12), 300, kilos=310)
+        harvest(self, self.m1, batch, day(10, 13), 200, 'destruction', 'sick', kilos=190)
+        harvest(self, self.m1, batch, day(10, 14), 100, 'ensilage', 'sick', kilos=95)
+        self.client.force_login(get_user_model().objects.create_superuser('root', 'root@example.com', 'x'))
+        for look in ('classic', 'next'):
+            for chosen, fish in (('yes', [300]), ('no', [100, 200]), ('', [100, 200, 300]), ('elsewhere', [100, 200, 300])):
+                with self.subTest(look=look, food=chosen):
+                    shown = self.client.get(reverse('farm:harvests'), {'ui': look, 'food': chosen})
+                    self.assertEqual([row['harvest'].fish for row in shown.context['rows']], fish)
+                    self.assertEqual(sum(total.fish for total in shown.context['by_site']), sum(fish))
+                    self.assertEqual({total.for_food for total in shown.context['by_site']},
+                                     {'yes': {True}, 'no': {False}}.get(chosen, {True, False}))
+                    self.assertEqual(shown.context['filtered'], chosen in ('yes', 'no'))

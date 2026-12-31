@@ -295,6 +295,8 @@ class AuditLog(models.Model):
         ordering = ['-created_at', '-id']
         indexes = [
             models.Index(fields=['entity_type', 'entity_id']),
+            # A person's entries, newest first, and who has written any (core.audit.values_told), without reading the whole log.
+            models.Index(fields=['user_name', '-created_at'], name='audit_log_person_idx'),
             # The few critical entries, newest first, without reading the whole log.
             models.Index(fields=['-created_at'], condition=models.Q(severity=AuditSeverity.CRITICAL),
                          name='audit_log_critical_idx'),
@@ -482,14 +484,16 @@ UNUSUAL_DOSE_PERCENT = (10, 1000)    # the biomass a dose is worked out on is an
 # Limits the code held until 2026-12 (the cross check, XCK-10): a weighing counts for the monthly report (reports/compute/
 # biomass.py), a yearly duty is due soon (reports/duties.py), a repeating task's tasks are made ahead (tasks/services.py),
 # the oxygen's two units may differ (farm/water/read.py), a unit marked fresh water looks salted (alarms/sources.py), a
-# device is offline (sensors/read.py).
+# device is offline (sensors/read.py). And how long before it ends the lead hears of a share's end (experiments/read.py).
 REPORT_WEIGHING_DAYS = (1, 366)
 DUTY_SOON_DAYS = (1, 366)
 TASK_AHEAD_DAYS = (1, 366)
+SHARE_ENDING_DAYS = (1, 90)
 OXYGEN_TOLERANCE_PCT = (1, 100)
 SALTED_WINDOW_DAYS = (2, 31)         # today and the days before it
 SALTED_SPREAD_HOURS = (1, 720)       # and less than the window holds
 DEVICE_OFFLINE_INTERVALS = (1, 100)
+CALIBRATION_SOON_DAYS = (0, 90)      # 0: from the day itself
 SERVER_SILENT_MINUTES = (10, 1440)   # two runs of the server's heartbeat at least (it comes every five minutes), a day at most
 SEA_UNIT_MAX_FISH = (1, 10_000_000)
 CAGE_MAX_DENSITY = (1, 300)
@@ -544,7 +548,8 @@ class PlatformSettings(AuditedModel):
     - Water: by how much an oxygen typed in mg/L and in % may disagree before both are said to be unsure (10 %); and when a
       unit marked fresh water looks salted (the owner's decision of 2026-12-02): conductivities that prove salt within the
       last days (7), the first and the last more than some hours apart (24).
-    - Sensors: how many of its expected intervals a device may miss before it is offline (3).
+    - Sensors: how many of its expected intervals a device may miss before it is offline (3); and how many days before a
+      probe's calibration day it is said (7: a week, so that somebody can be planned and the buffers bought).
     - The server (core/server.py): how many minutes after its heartbeat's last word the Server page says that it is silent and
       no longer how it is (20: four runs missed in a row).
     The alarms' rules (delays, escalation, deadbands) are the alarms app's own reference data, per severity and per
@@ -650,6 +655,9 @@ class PlatformSettings(AuditedModel):
     task_ahead_days = models.PositiveSmallIntegerField(
         _('Recurring tasks are planned ahead (days)'), default=14,
         validators=[MinValueValidator(TASK_AHEAD_DAYS[0]), MaxValueValidator(TASK_AHEAD_DAYS[1])])
+    share_ending_days = models.PositiveSmallIntegerField(
+        _('The lead is told before a share ends (days)'), default=7,
+        validators=[MinValueValidator(SHARE_ENDING_DAYS[0]), MaxValueValidator(SHARE_ENDING_DAYS[1])])
     oxygen_tolerance_pct = models.PositiveSmallIntegerField(
         _('Oxygen in mg/L and in % may differ by (%)'), default=10,
         validators=[MinValueValidator(OXYGEN_TOLERANCE_PCT[0]), MaxValueValidator(OXYGEN_TOLERANCE_PCT[1])])
@@ -662,6 +670,9 @@ class PlatformSettings(AuditedModel):
     device_offline_intervals = models.PositiveSmallIntegerField(
         _('A device is offline after (missed intervals)'), default=3,
         validators=[MinValueValidator(DEVICE_OFFLINE_INTERVALS[0]), MaxValueValidator(DEVICE_OFFLINE_INTERVALS[1])])
+    calibration_soon_days = models.PositiveSmallIntegerField(
+        _('A probe’s calibration is said ahead (days)'), default=7,
+        validators=[MinValueValidator(CALIBRATION_SOON_DAYS[0]), MaxValueValidator(CALIBRATION_SOON_DAYS[1])])
     server_silent_minutes = models.PositiveSmallIntegerField(
         _('The server is silent after (minutes)'), default=20,
         validators=[MinValueValidator(SERVER_SILENT_MINUTES[0]), MaxValueValidator(SERVER_SILENT_MINUTES[1])])
@@ -750,10 +761,12 @@ class PlatformSettings(AuditedModel):
                                         ('unusual_dose_percent', UNUSUAL_DOSE_PERCENT),
                                         ('report_weighing_days', REPORT_WEIGHING_DAYS),
                                         ('duty_soon_days', DUTY_SOON_DAYS), ('task_ahead_days', TASK_AHEAD_DAYS),
+                                        ('share_ending_days', SHARE_ENDING_DAYS),
                                         ('oxygen_tolerance_pct', OXYGEN_TOLERANCE_PCT),
                                         ('salted_window_days', SALTED_WINDOW_DAYS),
                                         ('salted_spread_hours', SALTED_SPREAD_HOURS),
                                         ('device_offline_intervals', DEVICE_OFFLINE_INTERVALS),
+                                        ('calibration_soon_days', CALIBRATION_SOON_DAYS),
                                         ('server_silent_minutes', SERVER_SILENT_MINUTES),
                                         ('sea_unit_max_fish', SEA_UNIT_MAX_FISH), ('fallow_months', FALLOW_MONTHS),
                                         ('cage_max_density', CAGE_MAX_DENSITY), ('chitin_months', CHITIN_MONTHS))],

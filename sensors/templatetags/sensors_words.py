@@ -26,5 +26,11 @@ def letter_said(letter):
 
 
 @register.simple_tag
+def calibration_said(days, channel):
+    """(chip kind or '', its words) of the channel's calibration day among `days` (words.calibration_said), or None."""
+    return words.calibration_said(days[channel.pk]) if channel.pk in days else None
+
+
+@register.simple_tag
 def fresh_for(channel):
     return words.fresh_for(channel)

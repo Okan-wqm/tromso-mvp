@@ -2,13 +2,14 @@
 of their own, saved as wholes) and its team (a list of rows saved as a whole, core.crud.RowList)."""
 import secrets
 import uuid
+from collections import Counter
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils.formats import date_format
-from django.utils.translation import gettext_lazy as _, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
 from core.codes import next_code
 from core.crud import DRAFT, BoundedModelForm, RowFormSet, TabbedForm, tab_fields
@@ -21,6 +22,7 @@ from farm.models.stock import closed_site_ids, on_an_open_site
 from farm.stock.dates import site_today
 from farm.stock.services import STOCKABLE_SPECIES
 from core.widgets import DayInput, MomentInput
+from tasks import forms as tasks_forms
 
 from . import read, services
 from .design import load
@@ -543,18 +545,48 @@ def places_forms(experiment, data=None):
 
 # ---- starting -----------------------------------------------------------------------------------------------------
 class StartForm(forms.Form):
-    """The Start dialog: the experiment's version, and the box that goes on past the warnings shown, whose value is their
-    fingerprint (farm.forms.stock.AcknowledgeInput), so a start whose warnings changed meanwhile is asked again."""
+    """The Start dialog: the experiment's version, the box that goes on past the warnings shown, whose value is their
+    fingerprint (farm.forms.stock.AcknowledgeInput), so a start whose warnings changed meanwhile is asked again, and, for who
+    may create tasks, whether the weighings still to come (`weighings`: services.weighings) are made tasks and for whom
+    (`people`: services.weighers)."""
 
     version = forms.IntegerField(widget=forms.HiddenInput)
+    weigh = forms.BooleanField(label=_('Make tasks for the weighings'), required=False)
+    weighed_by = tasks_forms.PersonChoice(label=_('Who weighs'), queryset=get_user_model().objects.none(), required=False,
+                                          widget=forms.CheckboxSelectMultiple,
+                                          help_text=_('The people who can read Tasks and see the tanks of this experiment.'))
     start_ack = forms.CharField(
         label=_('Start despite these warnings'), required=False, widget=AcknowledgeInput,
         help_text=_('Starting fixes the design for ever. Going on is logged with the warnings shown here.'))
 
-    def __init__(self, *args, assessment=None, **kwargs):
+    def __init__(self, *args, assessment=None, weighings=(), people=(), **kwargs):
         super().__init__(*args, **kwargs)
-        self.assessment = assessment
+        self.assessment, self.weighings = assessment, weighings
         self.fields['start_ack'].widget.fingerprint = assessment.fingerprint if assessment else ''
+        if not weighings or not people:
+            del self.fields['weigh'], self.fields['weighed_by']
+            return
+        able = {user.pk for user in people}
+        self.fields['weighed_by'].queryset = get_user_model().objects.filter(pk__in=able).order_by(
+            'first_name', 'last_name', 'username')
+        self.fields['weighed_by'].eligible = able
+        counted = Counter(day for _tank, day in weighings)
+        self.fields['weigh'].help_text = gettext(
+            'One task a tank, “Weigh the fish”, on its first day in the experiment and on its last: %(days)s. The growth and the '
+            'feed conversion are read from the one weighing to the other.') % {'days': '; '.join(
+                ngettext('%(count)d tank on %(day)s', '%(count)d tanks on %(day)s', count) % {
+                    'count': count, 'day': date_format(day, 'DATE_FORMAT')} for day, count in sorted(counted.items()))}
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('weigh') and not cleaned.get('weighed_by') and 'weighed_by' not in self.errors:
+            self.add_error('weighed_by', _('Choose who weighs, or untick the tasks.'))
+        return cleaned
+
+    @property
+    def weighers(self):
+        """The people chosen for the weighings' tasks; none when they are not asked for."""
+        return list(self.cleaned_data.get('weighed_by') or ()) if self.cleaned_data.get('weigh') else []
 
 
 # ---- copying ------------------------------------------------------------------------------------------------------

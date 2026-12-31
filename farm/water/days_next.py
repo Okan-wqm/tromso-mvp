@@ -33,7 +33,8 @@ def days_props(request, context):
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
     ]
-    notices = [L.notice(f'closed-{at}', 'neutral', text, link=(context['history_url'], _('Water chemistry')) if at == 0 else None)
+    notices = [L.notice(f'closed-{at}', 'neutral', text, link=(context['history_url'], _('Water chemistry')) if at == 0 else None,
+                        whole=True)
                for at, text in enumerate(context['closed'])]
     if context['filtered']:
         empty = {'title': _('No temperature day matches these filters.'),

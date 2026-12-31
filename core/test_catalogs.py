@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 from importlib import import_module
@@ -219,6 +220,18 @@ class CatalogBuildTests(SimpleTestCase):
             catalogs.compile('nb')
         self.assertEqual(catalogs.mo_path('nb').read_bytes(), built)
         self.assertEqual(sorted(path.name for path in self.folder.iterdir()), ['django.mo', 'django.po'])
+
+    def test_a_built_catalog_can_be_read_by_another_user_than_its_maker(self):
+        """The image's are made by root and read by the program's own user: a Norwegian's sign-in page was a server error there
+        (CI's go-live stack, run 52438105294)."""
+        catalogs.compile('nb')
+        self.assertEqual(stat.S_IMODE(catalogs.mo_path('nb').stat().st_mode), 0o644)
+
+    def test_a_catalog_the_server_may_not_read_counts_as_not_built(self):
+        catalogs.compile('nb')
+        with mock.patch.object(catalogs.os, 'access', lambda path, mode: path != catalogs.mo_path('nb')):   # root reads all
+            self.assertFalse(catalogs.is_built('nb'))
+        self.assertTrue(catalogs.is_built('nb'))
 
     def test_an_unchanged_catalog_is_not_written_again(self):
         catalogs.compile('nb')

@@ -1444,16 +1444,30 @@ def holds(presence, unit_id, day):
 
 class SpeciesBook:
     """Which species were in which unit on which day, from the live stock lines: the species of the batches
-    present that day (farm.stock.read.Presence: fish stocked or harvested that day count)."""
+    present that day (farm.stock.read.Presence: fish stocked or harvested that day count).
 
-    def __init__(self, unit_ids):
-        self.presence = Presence.of_units(unit_ids)
+    `since`: the first moment it is asked about, so the lines before it are read summed, not one by one (a unit has ten years
+    of them behind it). Asked about an earlier day all the same, it reads them then, once: never an answer short of a batch."""
+
+    def __init__(self, unit_ids, since):
+        self.unit_ids = list(unit_ids)
+        # a unit's own day is at most one before the day in UTC
+        self._read(since.astimezone(UTC).date() - timedelta(days=1))
+
+    def _read(self, first):
+        self.first = first
+        self.presence = Presence.of_units(self.unit_ids, first)
         batch_ids = {batch_id for batches in self.presence.batches.values() for batch_id in batches}
         self.species = dict(Batch.all_objects.filter(pk__in=batch_ids).values_list('pk', 'species_id'))
 
     def on(self, unit_id, day):
         """The species ids in the unit on `day`."""
+        self._reach(day)
         return {self.species[batch_id] for batch_id in self.presence.batches_in(unit_id, day)}
+
+    def _reach(self, day):
+        if self.first is not None and day < self.first:
+            self._read(None)
 
     def holds(self, unit_id, day):
         """Whether the unit holds fish NOW, on `day` (its own day): after that day's operations (an operation has a day,
@@ -1461,6 +1475,7 @@ class SpeciesBook:
         THE rule of "a unit with fish" for its oxygen (owner decision of 2026-11-23; review 2 of the branch, R1): the
         card's and the water pages' judgement (`_silence`), the alarm system's oxygen alarm and the sensors' default
         rules (`with_fish`). The limits judge a day's values for every fish of that day (`on`), harvested ones too."""
+        self._reach(day)
         return holds(self.presence, unit_id, day)
 
 
@@ -1557,7 +1572,7 @@ class Context:
             self._systems = {**self._past.systems, **self._systems}
         self.book = SpeciesBook({unit.pk for units in (*self.served.values(), *self._waters.values(), units,
                                                        self._past.units if self._past is not None else ())
-                                 for unit in units})
+                                 for unit in units}, min(each for each in (since, at, timezone.now()) if each is not None))
         species = set(self.book.species.values())
         self.limits = Limits(WaterLimit.objects.filter(species_id__in=species, species__is_deleted=False))
         if since is None:
@@ -3920,7 +3935,7 @@ def _fished(places, now):
               **{(sources.SYSTEM, pk): units for pk, units in by_system.items()
                  if (sources.SYSTEM, pk) in places},
               **{(EQUIPMENT, pk): units for pk, units in by_equipment.items()}}
-    book = SpeciesBook({unit.pk for units in served.values() for unit in units})
+    book = SpeciesBook({unit.pk for units in served.values() for unit in units}, now)
     return {place: [unit for unit in units if book.holds(unit.pk, local_time(now, unit).date())]
             for place, units in served.items()}
 
@@ -4145,7 +4160,7 @@ def missing_limits():
     named is the mg/L). In the order of the species' name and the water type. Where this is empty every value of every
     stocked unit is judged; a card says the rest ("no limit", monitoring/read.py)."""
     units = list(Tank.objects.select_related('production_department__site'))
-    book = SpeciesBook({unit.pk for unit in units})
+    book = SpeciesBook({unit.pk for unit in units}, timezone.now())
     exposures = set()
     for unit in units:
         exposures |= {(species_id, unit.water_type) for species_id in book.on(unit.pk, local_today(unit))}

@@ -24,11 +24,12 @@ from django.urls import reverse
 from core.testing import reads
 
 from .. import withdrawal_gate
-from ..models import WaterMeasurement
+from ..models import Batch, StockMovement, StockOperation, WaterMeasurement
+from ..stock.read import Presence
 from ..water import calculation, read, sources
 from ..water.evaluate import Status, is_fresh
 from ..water.parameters import get
-from .helpers import point_of
+from .helpers import make_species, point_of
 from .test_water import WaterTestCase
 
 D = Decimal
@@ -451,3 +452,46 @@ class NewestOwnValueTests(SourcesCase):
         self.on(self.mid1, self.value('temperature_c', 9.7, seconds=600, fresh_for=3600))
         self.sample(hours=0, temperature_c='8.0')                          # newer than the sensor's
         self.assertEqual(temperature_for([self.t1], self.now)[self.t1.pk].value_c, D('8.0'))
+
+
+class SpeciesOfOldYearsTests(WaterTestCase):
+    """Which fish a value is judged for (read.SpeciesBook), on a unit with a batch of years ago behind it: the stock lines
+    before the first day asked about come summed, and a day before it is answered all the same. Rows, never time."""
+    DEATHS = 50
+
+    def setUp(self):
+        super().setUp()
+        self.today = self.now.date()
+        self.trout = make_species('RBT', 'Rainbow trout', 'Oncorhynchus mykiss')
+        self.came = self.today - timedelta(days=700)                    # a batch that lost ten fish a day until none was left
+        with withdrawal_gate.opened('test fixture: a batch of years ago written straight in the database'):
+            batch = Batch.objects.create(code='B-2020-900', species=self.trout, input_stage='fry', origin='own_hatchery',
+                                         provenance='farmed', input_date=self.came, medicine_before='none', created_by=self.user)
+            for n in range(self.DEATHS + 1):
+                operation = StockOperation.objects.create(kind='mortality' if n else 'input', created_by=self.user,
+                                                          date=self.came + timedelta(days=n))
+                StockMovement.objects.create(operation=operation, batch=batch, unit=self.t1, kind=operation.kind,
+                                             count_delta=-10 if n else 10 * self.DEATHS, avg_weight_g=None if n else D(50),
+                                             reason='disease' if n else '')
+        self.stock()                                                    # the salmon there since ten days
+
+    def test_the_lines_before_the_first_day_asked_come_summed(self):
+        with reads() as found:
+            book = read.SpeciesBook([self.t1.pk], self.now - timedelta(days=30))
+            self.assertEqual(book.on(self.t1.pk, self.today), {self.salmon.pk})
+            self.assertTrue(book.holds(self.t1.pk, self.today))
+        self.assertLessEqual(found.most_returned('stock_movements'), 2)
+
+    def test_a_day_before_the_first_one_asked_is_answered_as_by_the_whole_history(self):
+        book, whole = read.SpeciesBook([self.t1.pk], self.now), Presence.of_units([self.t1.pk])
+        last = self.came + timedelta(days=self.DEATHS)
+        for day, species in ((self.came - timedelta(days=1), set()), (self.came, {self.trout.pk}), (last, {self.trout.pk}),
+                             (last + timedelta(days=1), set()), (self.today, {self.salmon.pk})):
+            with self.subTest(day=day):
+                self.assertEqual(book.on(self.t1.pk, day), species)
+                self.assertEqual({book.species[batch_id] for batch_id in whole.batches_in(self.t1.pk, day)}, species)
+
+    def test_the_water_card_reads_no_line_of_the_years_before(self):
+        with reads() as found:
+            self.unit_water()
+        self.assertLessEqual(found.most_returned('stock_movements'), 2)

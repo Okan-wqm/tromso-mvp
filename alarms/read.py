@@ -293,6 +293,8 @@ def listing(state='open', now=None):
 
 # How far behind the newest alarm the ones counted once for good end: no alarm numbered that long ago is still unwritten.
 SETTLED = 1000
+# How much of the signature of what was counted the address carries.
+SIGNED = 16
 
 
 class Listed:
@@ -326,7 +328,7 @@ class Listed:
     @staticmethod
     def _signed(upto, below):
         said = f'{upto}.{below}'
-        return f'{said}.{salted_hmac("alarms.read.Listed", f"{said}.{sealing.reach_key()}", algorithm="sha256").hexdigest()[:16]}'
+        return f'{said}.{salted_hmac("alarms.read.Listed", f"{said}.{sealing.reach_key()}", algorithm="sha256").hexdigest()[:SIGNED]}'
 
     def __getitem__(self, cut):
         ids = self.open[cut]

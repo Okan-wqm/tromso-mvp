@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from core import sealing
 from farm.models import Tank, WaterMeasurement
-from farm.models.water_point import local_time
+from farm.models.water_point import local_time, owner_key
 from farm.stock import read as stock_read
 
 from . import freshness, parameters, read, sources
@@ -171,8 +171,8 @@ def waiting(sites, now=None):
         # its loop, where a sample can be taken; a system without one has its sensors alone, and their values are the unit's own here
         loop = next((tier for tier in tiers if tier.via != read.UNIT and tier.points), None)
         at_loop, fresh_at_loop = taken.at([loop] if loop else [])
-        if loop and loop.owner.pk not in loops:
-            loops.add(loop.owner.pk)
+        if loop and owner_key(loop.owner) not in loops:
+            loops.add(owner_key(loop.owner))
             if waits := owed(loop.owner, set(at_loop), at_loop, fresh_at_loop):
                 found.append(Waiting(loop.owner, loop.points[0], waits))
         last, fresh = taken.at([tier for tier in tiers if tier is not loop])

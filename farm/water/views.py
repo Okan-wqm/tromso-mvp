@@ -21,7 +21,7 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import NON_FIELD_ERRORS, BadRequest, ValidationError
+from django.core.exceptions import BadRequest, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404, JsonResponse
@@ -176,7 +176,7 @@ def water_page(request):
         days_url=days_url(place.owner) if place.owner is not None else reverse('farm:temperature_days'),
     )
     context.update(_history(request, site, place) if showing_history else _waiting(request, site, sites) if showing_waiting
-                   else _latest(site, ui.is_next(request)))
+                   else {**_latest(site, ui.is_next(request)), 'waiting_count': len(due.waiting([site] if site else sites).places)})
     if ui.is_next(request):
         # the new look: the same rows on the shared list page (farm/water/page_next.py)
         from .page_next import page_props
@@ -859,7 +859,7 @@ def record_round(request):
                     samples = services.record_round(
                         request.user, measured_at=header.cleaned_data['measured_at'],
                         source=header.cleaned_data['source'], token=header.cleaned_data['token'],
-                        withdrawal_ack=header.cleaned_data['withdrawal_ack'],
+                        withdrawal_ack=header.cleaned_data['withdrawal_ack'], unusual_ack=header.cleaned_data['unusual_ack'],
                         rows=[(row.point, row.entered(), row.cleaned_data['notes']) for row in entered],
                         require_basis=True, ph_scale=header.cleaned_data.get('ph_scale') or services.NBS,
                         phosphate_unit=header.cleaned_data.get('phosphate_unit') or services.AS_P)
@@ -878,15 +878,17 @@ def record_round(request):
 
 
 def _round_errors(error, header, entered):
-    """The service's reasons on the round: a cell's on its row and parameter, the time on the header. The withdrawal
-    guard's question goes on the header, with its box."""
-    header.withdrawal_change = getattr(error, 'change', None) or header.withdrawal_change
+    """The service's reasons on the round: a cell's on its row and parameter, the rest on the header, with
+    its questions' boxes (ServiceErrors)."""
+    rest = {}
     for key, messages_ in error.message_dict.items():
         index, _sep, code = key.partition('-')
         if code and index.isdigit():
             entered[int(index)].add_service_error(code, messages_)
         else:
-            header.add_error(key if key in header.fields and key != NON_FIELD_ERRORS else None, messages_)
+            rest[key] = messages_
+    error.error_dict = ValidationError(rest).error_dict
+    header.add_service_error(error)
 
 
 @permission_required(VOID, raise_exception=True)

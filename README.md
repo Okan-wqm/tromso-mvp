@@ -2958,9 +2958,19 @@ one per parameter, empty for "nobody is reminded of it"; seeded by farm 0093 wit
 else, for the farm to set with its fish-health service. A place is asked only for what is measured there (a value in the last year);
 a unit with none of them is asked for all, unless its loop is where its water is measured. A sensor's fresh value counts as a sample, and
 either oxygen unit is the oxygen. It is a list, never an alarm: a unit with fish and no fresh oxygen is critical by a rule of its own.
-Whether a unit was measured today, whatever the interval, is `due.measured_today(units, code)`, for the pages that ask it. Both take the newest value of each parameter by the point's index, never the
+**Latest** says how many places wait today, with a link to the list. Whether a unit was measured today, whatever the interval, is
+`due.measured_today(units, code)`, for the pages that ask it. Both take the newest value of each parameter by the point's index, never the
 samples of the year behind it; a parameter with an interval that a place never measures costs that place's samples of the year. Units whose
 fish the person may not see, and places with a sample of those days that they may not read, are left out.
+
+**A value far from the last one is asked about** (the owner's suggestions, A2: 8.0 typed as 28.0; `farm/water/unusual.py`), when a sample
+or a round is saved: further than **Ask about a change of more than** of Water freshness (per parameter, in its own unit; empty: never
+asked) from the last sample of that parameter at the same point, at most 30 days old, which the question gives with its time. It is asked, never
+refused: **The figures are right** answers the very questions shown, a changed value is asked about again, and going on is kept in the
+activity log as critical, with the words. Farm 0094 seeds it wide (5 °C, 4 mg/L or 40 % of oxygen, pH 1, 10 ‰, 2 mg/L of TAN, 1 of nitrite,
+100 of nitrate, 10 of CO₂, 100 of alkalinity): none of the 1,520 samples of the filled test farm's five weeks would have been asked about. A
+sensor's value is not compared, a command or an import is not asked, and the last sample is the last one the person may read; in
+the log the question tells neither its value nor its time to a reader who may not.
 
 **A unit's water** is read for its middle point (`read.middle_points`, the one definition; `read.unit_water`): what
 Production units, its drawer, the overview tile, the status dot and the calculator show of it. By owner rule A9 (below,

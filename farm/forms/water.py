@@ -32,7 +32,7 @@ from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, PointKind, owner_type_
 from ..templatetags.water import limit_text, source
 from ..water import calculation, chemistry, deffeyes, dosing, messages, parameters, read, services
 from ..water.parameters import GROUPS, MEASURED
-from .stock import DECIMAL, ServiceErrors, VoidForm
+from .stock import DECIMAL, Acknowledged, FiguresAsked, ServiceErrors, VoidForm
 
 NOTES = forms.Textarea(attrs={'rows': 2})
 # The scale a pH was measured on (farm/water/services.on_nbs; the core's codes and order, native.PH_SCALES): NBS unless
@@ -264,7 +264,14 @@ def sampled_at(wall, zone):
     return later if later <= timezone.now() else on_clock_or_earlier(wall, zone)
 
 
-class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
+class ValuesAsked(FiguresAsked, Acknowledged):
+    """A sample's or a round's dialog, asked about values far from the last ones (farm/water/unusual.py)."""
+
+    ack_fields = ('unusual_ack',)
+    figures_help = _('Check them against the meter. Going on is stored with what is shown here and logged as critical.')
+
+
+class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
     """One sample at one point. Opened from a unit, a loop or a piece of equipment (`owner`) it offers that owner's
     active points, with `point` (its middle one by default) chosen, so routine entry is not slower; one point is
     fixed. Opened from nothing it offers every active point, grouped by owner. The time defaults to now on the
@@ -331,7 +338,7 @@ class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
         data = self.cleaned_data
         return services.record(user, point=data['point'], measured_at=data['measured_at'], source=data['source'],
                                values=self.entered(), notes=data['notes'], token=data['token'],
-                               require_basis=True, withdrawal_ack=data['withdrawal_ack'],
+                               require_basis=True, withdrawal_ack=data['withdrawal_ack'], unusual_ack=data['unusual_ack'],
                                ph_scale=data.get('ph_scale') or services.NBS,
                                phosphate_unit=data.get('phosphate_unit') or services.AS_P)
 
@@ -408,7 +415,7 @@ class RoundScopeForm(forms.Form):
         return sorted((point for point in points if point.equipment_id or point.kind in kinds), key=point_order)
 
 
-class RoundForm(ServiceErrors, forms.Form):
+class RoundForm(ValuesAsked, ServiceErrors, forms.Form):
     """The round's shared time and source."""
 
     token = forms.UUIDField(widget=forms.HiddenInput)
@@ -902,7 +909,7 @@ class CalculatorForm(forms.Form):
         return data
 
 
-FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours', 'sample_days'])]
+FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours', 'sample_days', 'ask_change'])]
 
 
 class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
@@ -922,12 +929,16 @@ class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
                       'sample_days': _('Water chemistry › Waiting for a sample lists the units with fish, and their loops, where '
                                        'it is measured and has no value of the last so many days (1: none today); a sensor’s '
                                        'fresh value counts. Empty: nobody is reminded of it. The program starts with the '
-                                       'temperature and the oxygen every day: set your own, with your fish-health service.')}
+                                       'temperature and the oxygen every day: set your own, with your fish-health service.'),
+                      'ask_change': _('In the parameter’s own unit. A value typed further than this from the last one taken at '
+                                      'the point in the 30 days before it is asked about, never refused (8.0 typed as 28.0). '
+                                      'Empty: never asked. The program starts wide: set your own, with your fish-health '
+                                      'service.')}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if not parameters.get(self.instance.parameter).measured:        # worked out: nobody samples it
-            del self.fields['sample_days']
+        if not parameters.get(self.instance.parameter).measured:        # worked out: nobody samples it or types it
+            del self.fields['sample_days'], self.fields['ask_change']
 
     def clean(self):
         cleaned = super().clean()

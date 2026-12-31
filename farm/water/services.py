@@ -45,8 +45,9 @@ from farm.models.water import (BASIS_COLUMNS, NBS, PH_SCALE_COLUMNS, PHOSPHATE_U
 from farm.models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, site_of
 from farm.stock import dates
 from farm.stock.services import AlreadyRecorded, lock_fish
+from farm.stock.unusual import fingerprint
 
-from . import messages, parameters, sources
+from . import messages, parameters, sources, unusual
 from .degree_days import zone_key
 from .read import (POINT_RELATED, WINDOW, Context, counts_at, gives_value, late_results_of, middles_over, oxygen_basis,
                    ph_on_nbs, salted_in_waters, tiers, tiers_over)
@@ -223,14 +224,18 @@ def label(sample):
            f'{local_time(sample.measured_at, sample.point):%Y-%m-%d %H:%M}'
 
 
-def _log_create(user, sample, late=''):
+def _log_create(user, sample, late='', passed=()):
+    """`passed`: the questions about its values the person went past (`_ask`), kept as they were said: the entry is then critical."""
     with audit.source_language():
         changes = {str(_('Measured at')): [None, local_time(sample.measured_at, sample.point).isoformat()]}
         changes.update({label_: [None, value] for label_, value in audit.snapshot(sample, LOGGED).items()
                         if value is not None})
         if late:
             changes[str(_('Late result'))] = [None, late]
-        audit.record(user, AuditLog.Action.CREATE, sample, changes, label=label(sample))
+        if passed:
+            changes[str(_('Unusual figures confirmed'))] = [None, audit.sealed(lambda: ' '.join(say() for say in passed))]
+        audit.record(user, AuditLog.Action.CREATE, sample, changes, label=label(sample),
+                     severity=AuditLog.Severity.CRITICAL if passed else AuditLog.Severity.NORMAL)
 
 
 def _late_words(samples):
@@ -263,16 +268,29 @@ def _late_words(samples):
     return found
 
 
-def _write(user, samples, keys):
+def _write(user, samples, keys, passed=()):
     """Writes the samples, each logged (with its late result's words, one read for all), and each one's form key (None:
-    none) in the one table (core.models.EntryKey)."""
+    none) in the one table (core.models.EntryKey). `passed`: the questions about their values gone past (`_ask`)."""
     WaterMeasurement.objects.bulk_create(samples)
     late = _late_words(samples)
     for sample, key in zip(samples, keys):
-        _log_create(user, sample, late.get(sample.pk, ''))
+        _log_create(user, sample, late.get(sample.pk, ''), [far for far in passed if far.point.pk == sample.point_id])
         if key is not None:
             EntryKey.note(key, sample)
     return samples
+
+
+def _ask(rows, measured_at, ack):
+    """The questions about values far from the last ones (farm/water/unusual.py) that a person goes past, as they are said now; asked
+    (ValidationError on 'unusual_ack') while `ack` is not their fingerprint. None asked when no person is there to answer (`ack`
+    None: a command, an import)."""
+    asked = [] if ack is None else unusual.questions(rows, measured_at)
+    shown = fingerprint(asked)
+    if ack != shown and asked:
+        refusal = ValidationError({'unusual_ack': [say() for say in asked]})
+        refusal.unusual = shown
+        raise refusal
+    return asked
 
 
 def _values(values):
@@ -286,10 +304,10 @@ VIEW, RECORD, VOID = 'farm.view_watermeasurement', 'farm.add_watermeasurement', 
 
 
 def record(user, *, point, measured_at, source, values, notes='', token=None, require_basis=False,
-           withdrawal_ack=None, ph_scale=NBS, phosphate_unit=AS_P):
+           withdrawal_ack=None, ph_scale=NBS, phosphate_unit=AS_P, unusual_ack=None):
     """One sample at one sampling point (a place on a unit, a system's loop or a piece of equipment). Returns the
     sample. `ph_scale`: the scale its pH was measured on (`on_nbs`); NBS unless said. `phosphate_unit`: the unit its
-    phosphate was entered in (`as_p`); as P unless said."""
+    phosphate was entered in (`as_p`); as P unless said. `unusual_ack`: what the person says to `_ask`."""
     access.require(user, RECORD)
     values = _values(values)
     with transaction.atomic():
@@ -312,8 +330,9 @@ def record(user, *, point, measured_at, source, values, notes='', token=None, re
             raise ValidationError(errors)
         measured = {**measured, **entered}
         basis = _basis([(point, values)], measured_at, required=require_basis).get(0)
+        passed = _ask([(point, values)], measured_at, unusual_ack)
         return withdrawal.guarded(user, *fish, lambda: _write(
-            user, [_sample(user, point, measured_at, source, values, notes, basis, measured)], [token])[0],
+            user, [_sample(user, point, measured_at, source, values, notes, basis, measured)], [token], passed)[0],
             seen=withdrawal_ack)
 
 
@@ -324,11 +343,12 @@ def row_key(token, point):
 
 
 def record_round(user, *, measured_at, source, rows, token=None, require_basis=False, withdrawal_ack=None,
-                 ph_scale=NBS, phosphate_unit=AS_P):
+                 ph_scale=NBS, phosphate_unit=AS_P, unusual_ack=None):
     """The samples of a round, at one time and from one source: `rows` = [(point, values, notes)]. A row
     with no value is skipped; the rest are written together or not at all. Returns the samples. `ph_scale`: the scale
     the round's pHs were measured on (`on_nbs`, each row with its own temperature and salinity); NBS unless said.
-    `phosphate_unit`: the unit the round's phosphates were entered in (`as_p`); as P unless said."""
+    `phosphate_unit`: the unit the round's phosphates were entered in (`as_p`); as P unless said. `unusual_ack`: what the
+    person says to `_ask`, of all its rows."""
     access.require(user, RECORD)
     rows = [(point, _values(values), notes) for point, values, notes in rows]
     rows = [(point, values, notes) for point, values, notes in rows if values]
@@ -376,9 +396,10 @@ def record_round(user, *, measured_at, source, rows, token=None, require_basis=F
             raise ValidationError(errors)
         basis = _basis([(point, values) for point, (_point, values, _notes) in zip(points, rows)], measured_at,
                        by_row=True, required=require_basis)
+        passed = _ask([(point, values) for point, (_point, values, _notes) in zip(points, rows)], measured_at, unusual_ack)
         return withdrawal.guarded(user, *fish, lambda: _write(user, [
             _sample(user, point, measured_at, source, values, notes, basis.get(index), measured.get(index))
-            for index, (point, (_point, values, notes)) in enumerate(zip(points, rows))], keys),
+            for index, (point, (_point, values, notes)) in enumerate(zip(points, rows))], keys, passed),
             record_of=lambda samples: samples[0], seen=withdrawal_ack)
 
 

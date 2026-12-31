@@ -298,12 +298,14 @@ class WaterFreshness(AuditedModel):
 
     `sample_days`: how often the farm samples the parameter (farm/water/due.py: the places the water round lists as waiting); empty,
     nobody is reminded of it, and always so for a worked-out value. Seeded by migration 0093 for the temperature and the oxygen
-    alone, every day."""
+    alone, every day. `ask_change`: how far from the last value at its point a value typed is asked about, in the parameter's unit
+    (farm/water/unusual.py); empty, never. Seeded by migration 0094, wide."""
 
     parameter = models.CharField(_('Parameter'), max_length=30, choices=[(each.code, each.label)
                                                                          for each in parameters.BY_CODE.values()], editable=False)
     fresh_hours = models.PositiveIntegerField(_('Fresh for (hours)'))
     sample_days = models.PositiveSmallIntegerField(_('Sampled every (days)'), null=True, blank=True)
+    ask_change = models.DecimalField(_('Ask about a change of more than'), max_digits=8, decimal_places=2, null=True, blank=True)
 
     class Meta:
         db_table = 'water_freshness'
@@ -320,6 +322,8 @@ class WaterFreshness(AuditedModel):
                                                                              sample_days__lte=SAMPLE_DAYS_BOUNDS[1]),
                                    name='chk_water_freshness_sample_days',
                                    violation_error_message=_('From 1 day to a year (365 days).')),
+            models.CheckConstraint(condition=Q(ask_change__isnull=True) | Q(ask_change__gt=0), name='chk_water_freshness_ask_change',
+                                   violation_error_message=_('More than 0.')),
             models.CheckConstraint(condition=Q(is_deleted=False), name='chk_water_freshness_kept'),
         ]
 

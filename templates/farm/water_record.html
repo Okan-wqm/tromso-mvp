@@ -27,6 +27,7 @@
   </fieldset>
   {% endfor %}
   {% with field=form.notes %}{% include "registration/_field.html" %}{% endwith %}
+  {% for field in form.shown_acks %}<div class="notice notice-warning">{% include "registration/_field.html" %}</div>{% endfor %}
   <div class="form-actions">
     <a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
     <button type="submit" class="button button-inline">{% trans "Record sample" %}</button>

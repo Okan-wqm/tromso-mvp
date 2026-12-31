@@ -1,3 +1,4 @@
+from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import Resource
@@ -10,7 +11,8 @@ from ..models import WaterFreshness
 
 class WaterFreshnessResource(Resource):
     """Setup › Reference data › Water freshness: per water parameter, how long a value says something about the water now
-    (farm/water/freshness.py) and how often it is sampled (farm/water/due.py): one row each, seeded, changed only (cross review F10)."""
+    (farm/water/freshness.py) how often it is sampled (farm/water/due.py) and how far from the last one a value is asked about
+    (farm/water/unusual.py): one row each, seeded, changed only (cross review F10)."""
 
     model = WaterFreshness
     form_class = WaterFreshnessForm
@@ -36,10 +38,12 @@ class WaterFreshnessResource(Resource):
         from core import listprops as L
         return {
             'columns': [L.column('parameter', _('Parameter')), L.column('hours', _('Fresh for (hours)'), numeric=True),
-                        L.column('days', _('Sampled every (days)'), numeric=True)],
+                        L.column('days', _('Sampled every (days)'), numeric=True),
+                        L.column('change', _('Ask about a change of more than'), numeric=True)],
             'rows': [L.row(row.pk, {
                 'parameter': L.title(view, context, row, row.get_parameter_display()),
                 'hours': L.cell(str(row.fresh_hours)),
                 'days': L.cell('' if row.sample_days is None else str(row.sample_days)),
+                'change': L.cell('' if row.ask_change is None else number_format(row.ask_change.normalize())),
             }, L.edit_delete(view, context, row, str(row))) for row in objects],
         }

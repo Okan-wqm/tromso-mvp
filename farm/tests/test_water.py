@@ -1165,7 +1165,7 @@ class ProductionUnitsTests(WaterTestCase):
         self.sample(temperature_c='18')
         tiles = self.client.get(reverse('production_home')).context['water_tiles']
         self.assertEqual([(str(tile['label']), tile['count'], tile['url']) for tile in tiles],
-                         [('Sampling points with a critical water value', 1, reverse('farm:water'))])
+                         [('Sampling points with a critical water value', 1, f"{reverse('farm:water')}?status=critical")])
 
     def test_the_overview_counts_what_the_water_page_counts_critical(self):
         """One count: the overview's figure is the water page's (every point it lists, a side outlet too), not a second

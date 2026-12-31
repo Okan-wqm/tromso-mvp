@@ -69,9 +69,11 @@ class SystemResource(Resource):
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'site_id')
         objects, chosen_department = filter_by(
             request, objects, 'production_department', departments, 'production_department_id', allow_none=True)
+        objects, chosen_status = filter_by(request, objects, 'status', System.Status.choices, 'status')
         return System.in_tree_order(objects), {
             'sites': sites, 'chosen_site': chosen_site,
             'departments': departments, 'chosen_department': chosen_department, 'none_value': NONE,
+            'statuses': System.Status.choices, 'chosen_status': chosen_status,
             'without_department': System.objects.filter(production_department__isnull=True).count(),
             # a hatchery's, a nursery's or an "other" system's water flow not stated (System.water_flow_unstated)
             'flow_unstated': list(System.objects.filter(System.flow_unstated())),
@@ -92,6 +94,7 @@ class SystemResource(Resource):
             L.choice('production_department', _('Production department'), context['chosen_department'],
                      [('', _('All production departments')), (context['none_value'], _('Without a production department')),
                       *((department.pk, department.name) for department in context['departments'])]),
+            L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 
     @classmethod

@@ -6,10 +6,12 @@ from dataclasses import dataclass
 
 from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
+from django.utils.translation import gettext as _, ngettext
 
 from core import elapsed, sealing
+from core.templatetags.dates import site_clock
 
 from .models import (OPEN, RANK, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
                      DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
@@ -170,6 +172,35 @@ class EmptyShift:
     empty: list
     unplanned: list
 
+    @property
+    def where(self):
+        """The places, the severity and the level it is about: "Bergen · Critical · level 0"."""
+        return ' · '.join([', '.join(self.places), str(self.severity.label),
+                           *([_('level %(level)s') % {'level': self.level}] if self.level is not None else [])])
+
+    @property
+    def said(self):
+        """Its sentences, the same on every page that says it: when nobody is on shift, when the plan says nothing yet, and what
+        an alarm does then."""
+        if self.cannot:
+            found = [_('The alarm recipient rules tell only people on shift and name nobody who can be: no active person with an '
+                       'employee record.')]
+        else:
+            found = [*self._stretches(_('Nobody the alarm recipient rules name is on shift from %(start)s to %(end)s.'), self.empty),
+                     *self._stretches(_('The shift schedule has no plan yet for the people they name from %(start)s to %(end)s.'),
+                                      self.unplanned)]
+        return [*found, _('An alarm then reaches nobody by these rules.') if self.level is None else
+                _('An alarm then goes past this level at once, to the people of the others.')]
+
+    def _stretches(self, words, gaps):
+        """The first of them in words, on the site's clock, and how many more there are."""
+        def shown(moment):
+            return formats.date_format(site_clock(moment, self.site), 'DATETIME_FORMAT')
+        more = len(gaps) - 1
+        return [*(words % {'start': shown(gap.start), 'end': shown(gap.end)} for gap in gaps[:1]),
+                *([ngettext('And %(count)s more time in the next %(days)s days.', 'And %(count)s more times in the next %(days)s days.',
+                            more) % {'count': more, 'days': self.days}] if more > 0 else [])]
+
 
 def empty_shifts(now=None, planner=None):
     """[EmptyShift]: when nobody is on shift whom the recipient rules count on, so far ahead as each severity's rule says
@@ -213,6 +244,19 @@ def empty_shifts(now=None, planner=None):
             empty, unplanned = ([gap for gap in gaps if gap.no_plan is said] for said in (False, True))
             found.append(EmptyShift(severity, names, site, level, ahead.days, cannot, empty, unplanned))
     return [each for each in found if planner is None or not each.cannot]
+
+
+def empty_shifts_for(user, now=None):
+    """The `empty_shifts` a person is told of: all of them, who reads the alarm recipients; only what they can mend, who plans
+    shifts; none, anyone else."""
+    if user.has_perm('alarms.view_recipientrule'):
+        return empty_shifts(now)
+    return empty_shifts(now, planner=user) if plans_shifts(user) else []
+
+
+def plans_shifts(user):
+    """Whether they plan people on the Shift schedule."""
+    return any(user.has_perm(f'hr.{verb}_shiftassignment') for verb in ('add', 'change'))
 
 
 def may_acknowledge(user, alarm):
@@ -293,6 +337,8 @@ def listing(state='open', now=None):
 
 # How far behind the newest alarm the ones counted once for good end: no alarm numbered that long ago is still unwritten.
 SETTLED = 1000
+# How much of the signature of what was counted the address carries.
+SIGNED = 16
 
 
 class Listed:
@@ -326,7 +372,7 @@ class Listed:
     @staticmethod
     def _signed(upto, below):
         said = f'{upto}.{below}'
-        return f'{said}.{salted_hmac("alarms.read.Listed", f"{said}.{sealing.reach_key()}", algorithm="sha256").hexdigest()[:16]}'
+        return f'{said}.{salted_hmac("alarms.read.Listed", f"{said}.{sealing.reach_key()}", algorithm="sha256").hexdigest()[:SIGNED]}'
 
     def __getitem__(self, cut):
         ids = self.open[cut]

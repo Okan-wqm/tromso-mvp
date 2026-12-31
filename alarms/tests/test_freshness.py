@@ -144,6 +144,11 @@ NAMED = {
     ('farm/water/evaluate.py', 'MAX_AHEAD'): "the ingest contract's hour (sensors_contract.future_skew_s is at most "
                                              '3600 s): a protocol limit both sides of the contract hold, not a policy',
     ('farm/water/freshness.py', 'FRESH_HOURS_BOUNDS'): 'the refusal of nonsense of a freshness (1 h to a year)',
+    ('farm/water/freshness.py', 'SAMPLE_DAYS_BOUNDS'): 'the refusal of nonsense of a sampling interval (a day to a year), '
+                                                       'never the interval in force; it reminds and raises no alarm',
+    ('alarms/read.py', 'SETTLED'): "how far behind the newest alarm the list counts the older ones once: a bound on a "
+                                   "page's reading, not a farm rule",
+    ('alarms/read.py', 'SIGNED'): "the length of a signature in the list's address: an identity, not a threshold",
     ('alarms/sources.py', 'SALTED_PROBE_FOR'): "the day within which the probe's salt-free hours are counted as the "
                                                'evidence that a run ended (review 12, R12-2): a definition, not a farm '
                                                'rule',

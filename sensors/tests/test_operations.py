@@ -74,9 +74,10 @@ class BrokerSyncTests(SensorsCase):
 class IngestRoleTests(TransactionTestCase):
     """On a role of its own, so the shared `sensors_ingest` of the cluster is never touched by a test."""
     serialized_rollback = True
-    ROLE = 'test_sensors_role_probe'
 
     def setUp(self):
+        # a role is the server's, not the database's: each parallel worker's its own, as its database is (run 52438105294)
+        self.ROLE = f'probe_{connection.settings_dict["NAME"]}'[-63:].lower()
         with connection.cursor() as cursor:
             cursor.execute(f'DROP ROLE IF EXISTS {self.ROLE}')
             cursor.execute(f'CREATE ROLE {self.ROLE} NOLOGIN')

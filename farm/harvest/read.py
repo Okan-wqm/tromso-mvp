@@ -122,7 +122,7 @@ class OverduePlans:
 
 def overdue_plans(most=5):
     """The OverduePlans the person looking may see, at most `most` of them read: a day has passed on the clock of the unit's
-    own site (HandlingPlanItem.status_on). Three statements whatever the farm's age."""
+    own site (HandlingPlanItem.status_on). Three statements whatever the farm's age; two while no more than `most` wait."""
     here, passed = 'unit__production_department__site', {}
     for site in Site.all_objects.all():
         passed.setdefault(site_today(site), []).append(site.pk)
@@ -130,7 +130,8 @@ def overdue_plans(most=5):
     for today, sites in passed.items():
         over |= Q(**{f'{here}__in': sites, 'date__lt': today})
     plans = HandlingPlanItem.objects.filter(OPEN_PLANS, over)
-    return OverduePlans(tuple(plans.select_related('unit', 'batch').order_by('date', 'created_at')[:most]), plans.count())
+    first = tuple(plans.select_related('unit', 'batch').order_by('date', 'created_at')[:most])
+    return OverduePlans(first, len(first) if len(first) < most else plans.count())
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,7 @@ No rule of its own: what is owed, by when and why not is the due list's (due.due
 filed too (due.no_longer_match), the kinds are the site's by its type and production form (due.owed). The planned slaughter is
 reported per slaughter facility, not per site (kinds.BY_FACILITY), so it is not here."""
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import urlencode
 
 from django.db.models import Min, Q
@@ -172,7 +172,7 @@ def of(site, year, user, today=None):
 def _month_of(period):
     """The month a period stands in on the page: a week's by its Thursday, as the week is numbered."""
     if period.grain == periods.WEEK:
-        return periods.Period.of(periods.MONTH, date.fromisocalendar(*period.iso, 4))
+        return periods.Period.of(periods.MONTH, period.start + timedelta(days=3))
     return period
 
 

@@ -36,6 +36,10 @@ def _sites(context):
                     [('', _('All sites')), *((each.pk, each.name) for each in context['sites'])])
 
 
+def _status(context):
+    return L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']])
+
+
 def latest_props(request, context):
     """Latest: a row per point (a unit's middle point, a loop, another point sampled lately), its status and its latest
     values, each with its origin and age; its history (Tank › Water for a unit, the history page for the others)."""
@@ -61,13 +65,15 @@ def latest_props(request, context):
                           status=water.status if water.status in ALERT_ROWS else None))
     return {
         'csrfToken': '', 'tabs': None,
-        'toolbar': _toolbar(_('Water chemistry'), [_sites(context)]),
+        'toolbar': _toolbar(_('Water chemistry'), [_sites(context), _status(context)]),
         'notices': _sensors_failed(context), 'lines': [],
         'table': {'label': _('Latest water values, scrolls sideways'),
                   'columns': [L.column('point', _('Sampling point')), L.column('status', _('Status')),
                               *_columns(context['columns'])],
                   'rows': rows, 'actionsLabel': _('History')},
-        'empty': {'title': _('No units yet'), 'text': _(
+        'empty': {'title': _('No %(plural)s match these filters') % {'plural': _('sampling points')}, 'text': None,
+                  'link': {'href': context['latest_url'], 'label': _('Clear filters')}, 'add': None}
+        if context['chosen_status'] else {'title': _('No units yet'), 'text': _(
             'Water is sampled at the sampling points of the tanks, ponds and cages of Setup, of the loops of its systems '
             'and of its equipment.'), 'link': None, 'add': None},
         'pager': None,

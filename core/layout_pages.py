@@ -206,7 +206,7 @@ def _overview():
             'tasks': {'due_today': {'label': _('Tasks due today'), 'count': 3, 'url': '#'},
                       'overdue': {'label': _('Overdue tasks'), 'count': 18, 'url': '#'}},
             'water': {'points': 40, 'critical': 2, 'warning': 6, 'alerts': alerts, 'more': 4, 'url': '#',
-                      'sensors_failed': False, 'unmeasured': [], 'window_days': 30},
+                      'critical_url': '#', 'warning_url': '#', 'sensors_failed': False, 'unmeasured': [], 'window_days': 30},
             'at_once': 0, 'not_set_up': 0, 'unmeasured': 0,
             'upcoming': upcoming,
             'tiles': [{'key': 'productiondepartment', 'label': _('Production departments'), 'count': 6, 'url': '#'},

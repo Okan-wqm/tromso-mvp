@@ -25,15 +25,14 @@ def _columns(parameters):
     return [L.column(parameter.code, parameter.short, numeric=True) for parameter in parameters]
 
 
-def _toolbar(label, filters, keep=()):
-    return {'label': label, 'search': None, 'keep': [{'name': name, 'value': str(value)} for name, value in keep],
-            'filters': filters, 'submit': _('Filter'), 'add': None}
-
-
 def _sites(context):
     site = context['site']
     return L.choice('site', _('Site'), site.pk if site else '',
                     [('', _('All sites')), *((each.pk, each.name) for each in context['sites'])])
+
+
+def _status(context):
+    return L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']])
 
 
 def latest_props(request, context):
@@ -61,13 +60,15 @@ def latest_props(request, context):
                           status=water.status if water.status in ALERT_ROWS else None))
     return {
         'csrfToken': '', 'tabs': None,
-        'toolbar': _toolbar(_('Water chemistry'), [_sites(context)]),
+        'toolbar': L.bar(request, _('Water chemistry'), [_sites(context), _status(context)]),
         'notices': _sensors_failed(context), 'lines': [],
         'table': {'label': _('Latest water values, scrolls sideways'),
                   'columns': [L.column('point', _('Sampling point')), L.column('status', _('Status')),
                               *_columns(context['columns'])],
                   'rows': rows, 'actionsLabel': _('History')},
-        'empty': {'title': _('No units yet'), 'text': _(
+        'empty': {'title': _('No %(plural)s match these filters') % {'plural': _('sampling points')}, 'text': None,
+                  'link': {'href': context['latest_url'], 'label': _('Clear filters')}, 'add': None}
+        if context['chosen_status'] else {'title': _('No units yet'), 'text': _(
             'Water is sampled at the sampling points of the tanks, ponds and cages of Setup, of the loops of its systems '
             'and of its equipment.'), 'link': None, 'add': None},
         'pager': None,
@@ -88,7 +89,7 @@ def waiting_props(request, context):
         }, [L.link(row['record_url'], _('Record sample'), 'plus', labelled=True)] if row['record_url'] else []))
     return {
         'csrfToken': '', 'tabs': None,
-        'toolbar': _toolbar(_('Water chemistry'), [_sites(context)], keep=[('view', 'waiting')]),
+        'toolbar': L.bar(request, _('Water chemistry'), [_sites(context)], keep=[('view', 'waiting')]),
         'notices': _sensors_failed(context), 'lines': [str(context['sampled_every'])],
         'table': {'label': _('Waiting for a sample'),
                   'columns': [L.column('point', _('Sampling point')), L.column('waits', _('Waits for'))],
@@ -145,7 +146,7 @@ def history_props(request, context):
             'A page shows at most %(days)s days: the first day was moved.', context['span']) % {'days': context['span']}))
     return {
         'csrfToken': '', 'tabs': None,
-        'toolbar': _toolbar(_('Water chemistry'), filters, keep=[('view', 'history')]),
+        'toolbar': L.bar(request, _('Water chemistry'), filters, keep=[('view', 'history')]),
         'notices': notices, 'lines': [],
         'table': {'label': _('Water samples, scrolls sideways'),
                   'columns': [L.column('measured', _('Measured at')), L.column('point', _('Sampling point')),

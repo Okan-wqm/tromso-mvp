@@ -1,0 +1,139 @@
+"""What a list folds on a phone (under 640 px), in both looks: its filters behind one button, and a long introduction after its
+second line. From 640 px, and on paper, nothing is folded and neither button is there (static/css/ds.css, "On a phone").
+
+Each button is a `<details>` that holds nothing: it stands before the filters (after the introduction) and the style sheet
+hides what follows it (cuts what it follows) while it is closed. So it is a disclosure to the keyboard and to a screen reader,
+it needs no script, the page never jumps when a script arrives, and no box of the wide page is another box than before.
+
+The filters stand open when the address sets one, so a filtered list never looks like the whole list. The button's name says how
+many are in force, and while it is closed they stand beside it in words, one the page sets by itself (a period) among them.
+
+One rule for both looks: `filters` takes the filters as core.listprops names them (`choice`, `day`, `check`). An island's come
+from there; a form the server draws is read back from its own markup by `{% folded_filters %}` (core/templatetags/folded.py)."""
+from html.parser import HTMLParser
+from urllib.parse import parse_qsl, urlsplit
+
+from django.utils.translation import gettext as _
+
+# An introduction longer than this is cut on a phone: some six lines there, more than the two that stay and the button.
+LONG = 240
+
+
+def in_force(filters):
+    """[(name, words)] of the filters that change what the list shows: a box that is ticked, a day that is given, a choice that is not the
+    first one ("All sites")."""
+    said = []
+    for each in filters:
+        value, label = each['value'], str(each['label'])
+        if each['kind'] == 'select':
+            options = [*each['options'], *(option for group in each['groups'] for option in group['options'])]
+            chosen = next((option for option in options if option['value'] == value), None)
+            if chosen is not None and chosen is not options[0]:
+                said.append((each['name'], f'{label}: {chosen["label"]}'))
+        elif value:
+            said.append((each['name'], label if each['kind'] == 'check' else f'{label}: {value}'))
+    return said
+
+
+def filters(each, address):
+    """The button of the filters `each`: its name with their number, whether they stand open (`address`, the request's GET, sets
+    one that is in force) and those in force in words. None for a list without filters."""
+    if not each:
+        return None
+    said = in_force(each)
+    return {'label': _('Filters (%(count)s)') % {'count': len(said)} if said else _('Filters'),
+            'open': any(address.get(name) for name, _words in said), 'said': ' · '.join(words for _name, words in said)}
+
+
+def intro(text):
+    """The words of the button that shows the whole of a long introduction, None for one that is not cut."""
+    return {'more': _('Read it all'), 'less': _('Show less')} if len(text) > LONG else None
+
+
+class _Controls(HTMLParser):
+    """The filters of a form, from its own markup, as core.listprops would say them: a select, a day or a text, a check box, and a
+    row of links of which one is pressed (Production units): the filter is what their addresses differ in. A search is no filter."""
+
+    NOT_FILTERS = {'hidden', 'search', 'submit', 'button', 'reset'}
+
+    def __init__(self, html):
+        super().__init__(convert_charrefs=True)
+        self.found, self.named, self.ids = [], {}, {}
+        self.label = self.select = self.links = self.option = None
+        self.feed(html)
+        self.close()
+        for name, each in self.ids.items():
+            each['label'] = each['label'] or self.named.get(name, '')
+        for each in self.found:
+            each['label'] = ' '.join(each['label'].split())
+            for option in each['options']:
+                option['label'] = ' '.join(option['label'].split())
+            if each['name'] is None:
+                asked = [option['value'] for option in each['options']]
+                each['name'] = next((name for name in dict.fromkeys(name for query in asked for name in query)
+                                     if len({query.get(name) for query in asked}) > 1), '')
+                for option, query in zip(each['options'], asked, strict=True):
+                    option['value'] = query.get(each['name'], '')
+                each['value'] = (each['value'] or {}).get(each['name'], '')
+            if each['kind'] == 'select' and each['value'] is None:
+                each['value'] = each['options'][0]['value'] if each['options'] else ''
+
+    def add(self, kind, said, value):
+        each = {'kind': kind, 'name': said.get('name') or '', 'label': said.get('aria-label') or '', 'value': value,
+                'options': [], 'groups': []}
+        self.found.append(each)
+        if not each['label'] and self.label is not None:
+            self.label['of'] = each
+        elif said.get('id'):
+            self.ids[said['id']] = each
+        return each
+
+    def handle_starttag(self, tag, attrs):
+        said = dict(attrs)
+        if tag == 'label':
+            self.label = {'for': said.get('for'), 'text': '', 'of': None}
+        elif tag == 'select':
+            self.select = self.add('select', said, None)
+        elif tag == 'option' and self.select is not None:
+            self.option = {'value': said.get('value'), 'label': ''}
+            self.select['options'].append(self.option)
+            if 'selected' in said:
+                self.select['value'] = said.get('value')
+        elif tag == 'input' and said.get('type', 'text') not in self.NOT_FILTERS:
+            if said.get('type') == 'checkbox':
+                self.add('check', said, '1' if 'checked' in said else '')
+            else:
+                self.add('day', said, said.get('value') or '')
+        elif said.get('role') == 'group':
+            self.links = self.add('select', said, None)
+            self.links['name'] = None       # named once its links are read
+        elif tag == 'a' and self.links is not None:
+            self.option = {'value': dict(parse_qsl(urlsplit(said.get('href') or '').query)), 'label': ''}
+            self.links['options'].append(self.option)
+            if said.get('aria-pressed') == 'true':
+                self.links['value'] = self.option['value']
+
+    def handle_endtag(self, tag):
+        if tag == 'label' and self.label is not None:
+            if self.label['of'] is not None:
+                self.label['of']['label'] = self.label['text']
+            elif self.label['for']:
+                self.named[self.label['for']] = self.label['text']
+            self.label = None
+        elif tag in ('option', 'a'):
+            self.option = None
+        elif tag == 'select':
+            self.select = None
+        elif tag == 'div':
+            self.links = None
+
+    def handle_data(self, data):
+        if self.option is not None:
+            self.option['label'] += data
+        elif self.label is not None and self.select is None:
+            self.label['text'] += data
+
+
+def read(html):
+    """The filters of a form the server drew."""
+    return _Controls(html).found

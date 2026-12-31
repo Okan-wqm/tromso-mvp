@@ -34,10 +34,10 @@ readings (`parts_of`), so a bucket that holds a move is shared by the two places
 import math
 from bisect import bisect_right
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 
 from django.db import connection, transaction
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.utils import timezone
 
 from core import elapsed, platform
@@ -788,6 +788,49 @@ def device_status(devices, now=None):
         limit = timedelta(seconds=missed * intervals.get(device.pk, device.expected_interval_s))
         found[device.pk] = DeviceStatus(last is not None and now - last <= limit, last, state.last_seq if state else None)
     return found
+
+
+# ---- when a probe is to be calibrated ----------------------------------------------------------------------------
+SOON, LATE = 'soon', 'late'
+
+
+@dataclass(frozen=True)
+class CalibrationDay:
+    """When a channel's probe is to be calibrated again, on its site's clock (said by words.calibration_said)."""
+    channel: Channel
+    last: datetime | None        # its last calibration; None: never calibrated, and `day` counts from the day it was made
+    day: date
+    state: str                   # LATE: the day has passed; SOON: it is near, or today; '': later
+
+
+def calibration_days(channels=None, now=None):
+    """{channel id: CalibrationDay} of `channels` (None: every one) that have an interval (`calibrate_every_days`) and are
+    listened to: not of a retired channel, nor of one whose device or connection is switched off. A day is near as many
+    days before it as the platform owner says (core.platform.calibration_soon_days), and never before half the interval is
+    over: a probe calibrated every week would else be near its day all week."""
+    now = now or timezone.now()
+    found = Channel.objects.filter(calibrate_every_days__isnull=False, device__is_active=True, device__is_deleted=False,
+                                   device__connection__is_active=True)
+    if channels is not None:
+        found = found.filter(pk__in=[channel.pk for channel in channels])
+    last = Calibration.objects.filter(channel=OuterRef('pk'), valid_from__lte=now).order_by('-valid_from')
+    found = list(found.exclude(state=ChannelStatus.RETIRED).select_related('device__site')
+                 .annotate(calibrated_at=Subquery(last.values('valid_from')[:1])))
+    soon = platform.calibration_soon_days() if found else 0
+    days = {}
+    for channel in found:
+        zone, every = zone_of(channel.device.site), channel.calibrate_every_days
+        day = timezone.localdate(channel.calibrated_at or channel.created_at, zone) + timedelta(days=every)
+        left = (day - timezone.localdate(now, zone)).days
+        days[channel.pk] = CalibrationDay(channel, channel.calibrated_at, day,
+                                          LATE if left < 0 else SOON if left <= min(soon, every // 2) else '')
+    return days
+
+
+def calibrations_due(now=None):
+    """[CalibrationDay] of the probes to calibrate, the longest waiting first: the day has passed, is today or is near."""
+    return sorted((found for found in calibration_days(now=now).values() if found.state),
+                  key=lambda found: (found.day, str(found.channel)))
 
 
 # ---- the Deffeyes replay (owner amendments A6, A7, A8) ---------------------------------------------------------

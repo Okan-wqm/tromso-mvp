@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n tasks dates %}
+{% load folded i18n tasks dates %}
 {% comment %} Operations › Tasks in the new look (tasks.resources.TaskResource.list_template_next, behind ?ui=next): the classic
    page's views, filters, rows and drawer (tasks/task_list.html, the same context from TaskResource.filter_list), drawn by the
    server with the design system's classes. The search and the filters are one GET form that keeps the view; a row opens
@@ -20,7 +20,7 @@
 <div class="ui-toolbar">
   <form method="get" role="search" aria-label="{% trans "Search tasks" %}" class="ui-list-filters" data-omit-empty>
     {% if params.view %}<input type="hidden" name="view" value="{{ params.view }}">{% endif %}
-    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="task-search">{% trans "Search tasks" %}</label><input id="task-search" type="search" name="q" value="{{ query }}" placeholder="{% trans "Search tasks" %}"></div>
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="task-search">{% trans "Search tasks" %}</label><input id="task-search" type="search" name="q" value="{{ query }}" placeholder="{% trans "Search tasks" %}"></div>{% folded_filters %}
     <label><span class="sr-only">{% trans "Site" %}</span><select name="site">
       <option value="">{% trans "All sites" %}</option>
       {% for value, label in site_options %}<option value="{{ value }}"{% if params.site == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -42,9 +42,13 @@
       <option value="">{% trans "Any category" %}</option>
       {% for value, label in categories %}<option value="{{ value }}"{% if params.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
+    {% if dues %}<label><span class="sr-only">{% trans "Due" %}</span><select name="due">
+      <option value="">{% trans "Any time" %}</option>
+      {% for value, label in dues %}<option value="{{ value }}"{% if params.due == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>{% endif %}
     <label>{% trans "Due from" %} {% day_input "from" params.from %}</label>
     <label>{% trans "to" %} {% day_input "to" params.to %}</label>
-    <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
+    <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>{% endfolded_filters %}
   </form>
   {% if can_add %}<a class="ui-btn" data-variant="primary" href="{{ create_url }}">{% include "icons/_icon.html" with name="plus" %}{% trans "New task" %}</a>{% endif %}
 </div>

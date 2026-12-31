@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n dates durations %}
+{% load folded i18n dates durations %}
 {% comment %} Team overview in the new look (hr.views.team_overview behind ?ui=next): the classic page's figures and words
    (hr/overview.html, hr.read.overview), drawn by the server with the design system's classes. The search and the
    department are one GET form that keeps the week. {% endcomment %}
@@ -17,12 +17,12 @@
 <div class="ui-toolbar">
   <form method="get" role="search" aria-label="{% trans 'Search by name or number' %}">
     <input type="hidden" name="week" value="{{ week.start|date:'Y-m-d' }}">
-    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% trans "Search by name or number" %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans 'Search by name or number' %}"></div>
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% trans "Search by name or number" %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans 'Search by name or number' %}"></div>{% folded_filters %}
     <label><span class="sr-only">{% trans "Department" %}</span><select name="department">
       <option value="">{% trans "All departments" %}</option>
       {% for group, options in departments %}{% if options %}<optgroup label="{{ group }}">{% for value, label in options %}<option value="{{ value }}"{% if chosen_department == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
     </select></label>
-    <button type="submit" class="ui-btn" data-variant="ghost">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
+    <button type="submit" class="ui-btn" data-variant="ghost">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>{% endfolded_filters %}
   </form>
 </div>
 <p class="ui-cell-sub">{% blocktrans trimmed with shown=week.shown total=week.total hours=overview.standard_hours|floatformat:"-1" %}{{ shown }} of {{ total }} people · standard week {{ hours }} h{% endblocktrans %}{% if week.pages > 1 %} · {% trans "Page" %} {{ week.page }}/{{ week.pages }}{% if week.page > 1 %} <a href="{% querystring week=week.start|date:'Y-m-d' page=week.page|add:'-1' %}">{% trans "Previous" %}</a>{% endif %}{% if week.page < week.pages %} <a href="{% querystring week=week.start|date:'Y-m-d' page=week.page|add:'1' %}">{% trans "Next" %}</a>{% endif %}{% endif %}</p>

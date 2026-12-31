@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n stock feeding farm_words %}
+{% load folded i18n stock feeding farm_words %}
 {% comment %} Operations › Feeding › Meal board (farm.feeding.views.meal_board): today on the farm's clock, a row per unit
    with fish and a line per batch in it. The ration is computed on read from the estimated weight (the measured one
    plus the feed since, farm/feeding/projection.py), the unit's temperature and the protocol that applies; a unit whose
@@ -15,7 +15,7 @@
 </div>
 {% endblock %}
 {% block content %}{% farm_words as fw %}
-<form method="get" class="ui-toolbar toolbar-filter" data-omit-empty>
+{% folded_filters %}<form method="get" class="ui-toolbar toolbar-filter" data-omit-empty>
   {% if choices.site|length > 1 %}
   <label class="sr-only" for="site-filter">{{ fw.site }}</label>
   <select class="ui-select" id="site-filter" name="site" data-autosubmit>
@@ -36,7 +36,7 @@
   </select>
   {% endif %}
   <noscript><button type="submit" class="ui-btn">{% trans "Filter" %}</button></noscript>
-</form>
+</form>{% endfolded_filters %}
 
 <p class="ui-safety">{% include "icons/_icon.html" with name="alert" %}{{ fw.over_and_underfeeding_are_not_flagged_yet }}</p>
 <details class="ui-explain">

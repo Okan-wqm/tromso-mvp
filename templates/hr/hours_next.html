@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n dates durations %}
+{% load folded i18n dates durations %}
 {% comment %} Hours worked in the new look (hr.views.hours_worked behind ?ui=next): the classic page's figures and words (hr/hours.html),
    drawn by the server with the design system's classes. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
@@ -12,10 +12,10 @@
 {% block content %}
 <div class="ui-toolbar">
   <form method="get" role="search" aria-label="{% trans 'Search by name or number' %}">
-    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% trans "Search by name or number" %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans 'Search by name or number' %}"></div>
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% trans "Search by name or number" %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans 'Search by name or number' %}"></div>{% folded_filters %}
     <label for="from-filter"><span class="sr-only">{% trans "From" %}</span></label>{% day_input "from" first id="from-filter" %}
     <label for="to-filter"><span class="sr-only">{% trans "To" %}</span></label>{% day_input "to" last id="to-filter" %}
-    <button type="submit" class="ui-btn" data-variant="ghost">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
+    <button type="submit" class="ui-btn" data-variant="ghost">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>{% endfolded_filters %}
   </form>
 </div>
 <p class="ui-cell-sub">{% trans "The time between clock-in and clock-out; breaks are not taken off. A night counts on the day it began. A stretch still open or with a forgotten clock-out is not in the hours: it is marked, so the sum is incomplete." %}</p>

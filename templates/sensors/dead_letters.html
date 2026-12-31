@@ -1,12 +1,12 @@
 {% extends "app_base.html" %}
-{% load i18n dates sensors_words %}
+{% load folded i18n dates sensors_words %}
 {% comment %} Sensors › Operations › Dead letters (sensors.views.dead_letters): the messages the ingest could not store, kept as
    evidence and counted. The payload is whatever a device sent: it is shown escaped, as text and as hex, never as HTML. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}
-<form method="get" class="toolbar toolbar-filter">
+{% folded_filters %}<form method="get" class="toolbar toolbar-filter">
   <label class="sr-only" for="reason-filter">{% trans "Reason" %}</label>
   <select id="reason-filter" name="reason" data-autosubmit>
     <option value="">{% trans "Every reason" %}</option>
@@ -18,8 +18,8 @@
     <option value="all"{% if show == "all" %} selected{% endif %}>{% trans "Resolved ones too" %}</option>
   </select>
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
-</form>
-<p class="panel-help">{% trans "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones per connection and hour the rest are counted on one row, but never one refused as too old: it holds readings, keeps its whole message on a row of its own and is kept for ever. A value the broker had stored (a retained message) that comes without a time of its own is here too, on its own row, unless it is the channel’s newest value: nobody knows when it was measured, so it is not a reading. Readings are never refused for the dead letters’ sake. All but the ones refused as too old are deleted 90 days after they last came." %}</p>
+</form>{% endfolded_filters %}
+{% folded_intro %}<p class="panel-help">{% trans "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones per connection and hour the rest are counted on one row, but never one refused as too old: it holds readings, keeps its whole message on a row of its own and is kept for ever. A value the broker had stored (a retained message) that comes without a time of its own is here too, on its own row, unless it is the channel’s newest value: nobody knows when it was measured, so it is not a reading. Readings are never refused for the dead letters’ sake. All but the ones refused as too old are deleted 90 days after they last came." %}</p>{% endfolded_intro %}
 {% if rows %}
 <div class="table-wrap">
   <table class="data-table">

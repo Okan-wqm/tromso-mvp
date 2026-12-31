@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load alarm_watch i18n stock water dates %}
+{% load alarm_watch i18n stock water dates farm_words %}
 {% comment %} Operations › Water chemistry (farm.water.views.water_page): the latest water of every point (a unit's
    middle point, a loop, and the other points that were sampled) with its status, the places that wait for a sample today
    (?view=waiting, farm/water/due.py), or the history of the samples
@@ -22,7 +22,7 @@
   <a class="ui-btn" data-variant="primary" href="{{ record_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{% trans "Record sample" %}</a>
 </div>
 {% endif %}{% endblock %}
-{% block content %}
+{% block content %}{% farm_words as fw %}
 {% include "farm/_water_tabs.html" with current=tab %}
 
 <div class="ui-toolbar">
@@ -75,6 +75,7 @@
 {% if point %}<h2 class="water-point">{% blocktrans trimmed with point=point %}History of {{ point }}{% endblocktrans %}</h2>{% elif owner %}<h2 class="water-point">{% blocktrans trimmed with owner=owner.code %}History of {{ owner }}{% endblocktrans %}</h2>{% endif %}
 {% if days_url %}<p><a href="{{ days_url }}">{% trans "Temperature days used for withdrawal" %}</a></p>{% endif %}
 {% if history %}
+<p class="units-count"><span>{{ file_holds }}</span> <a href="{{ files.csv }}">{% trans "Download the samples (CSV)" %}</a> · <a href="{{ files.excel }}">{{ fw.for_excel }}</a></p>
 <div class="table-wrap ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Water samples, scrolls sideways" %}">
   <table class="ui-table water-table">
     <thead>

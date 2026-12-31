@@ -16,7 +16,7 @@ person cannot use are not shown, and the views refuse them too. The page judges 
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta, timezone as dt_timezone
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
 
 from django.contrib import messages
@@ -41,9 +41,10 @@ from ..forms.water import (CalculatorForm, RoundForm, RoundRowForm, RoundScopeFo
 from ..models import Equipment, SamplingPoint, Site, System, Tank, WaterMeasurement
 from ..models.site import zone_of
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, owner_type_of, site_of
+from ..stock.dates import shown_date
 from ..stock.read import unit_counts
 from ..stock.services import AlreadyRecorded
-from . import again, calculation, due, messages as words, parameters, read, services
+from . import again, calculation, due, export, messages as words, parameters, read, services
 from .evaluate import ALERTS, Status
 from .messages import rounded
 from .parameters import MEASURED, NH3_N
@@ -161,6 +162,8 @@ def water_page(request):
     site = _site_param(request, sites)
     place = _place(request)
     showing_history = place.owner is not None or request.GET.get('view') == HISTORY
+    if showing_history and request.GET.get('format') in export.FILES:
+        return _history_file(request, site, place)
     showing_waiting = not showing_history and request.GET.get('view') == WAITING
     context = _context(
         sites=sites, site=site, place=place, owner=place.owner, point=place.point, showing_history=showing_history,
@@ -256,10 +259,20 @@ def _day(request, name, default):
     return read_day(request.GET.get(name, ''), request) or default
 
 
-def _history(request, site, place):
-    """The history's context: the samples of the span (at most HISTORY_MAX_DAYS, the first day moved and said), paged
-    in the database and only the page's judged; with "alerts only" every sample of the span is judged first, as the
-    alert is worked out on read."""
+@dataclass
+class Span:
+    """What the history's filters choose, for its page and its file."""
+    samples: object         # the queryset, newest first
+    judged: list            # with "alerts only", the rows chosen, judged (every sample of the span is, as the alert is worked out on read)
+    start: date
+    end: date
+    clipped: bool
+    zone: object
+    alerts_only: bool
+
+
+def _span(request, site, place):
+    """The samples of the days asked (at most HISTORY_MAX_DAYS, the first day moved and said) at the place or the site asked."""
     zone = zone_of(site if place.owner is None else site_of(place.owner))
     today = timezone.localdate(timezone=zone)
     start, end = _day(request, 'from', today - timedelta(days=HISTORY_DAYS)), _day(request, 'to', today)
@@ -272,15 +285,27 @@ def _history(request, site, place):
         site=site if place.owner is None else None,
         since=timezone.make_aware(datetime.combine(start, time.min), zone),
         before=timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min), zone))
-    alerts_only = request.GET.get('alerts') == '1'
+    alerts_only, judged = request.GET.get('alerts') == '1', []
     if alerts_only:
         # A sample whose judged value cannot be evaluated is one of them (shown as a warning, never OK: the re-check of
         # 2026-11-18, RC-5, found it dropped here).
-        rows = [row for row in read.history(list(samples))
-                if not row.sample.is_deleted and row.status in (*ALERTS, Status.UNEVALUATED)]
-        page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get('page'))
-    else:
-        page = Paginator(samples, PAGE_SIZE).get_page(request.GET.get('page'))
+        judged = [row for row in read.history(list(samples))
+                  if not row.sample.is_deleted and row.status in (*ALERTS, Status.UNEVALUATED)]
+    return Span(samples, judged, start, end, clipped, zone, alerts_only)
+
+
+def _history_file(request, site, place):
+    """The history as a file: every sample the filters choose (farm/water/export.py)."""
+    span = _span(request, site, place)
+    chosen = [row.sample for row in span.judged] if span.alerts_only else span.samples.iterator(chunk_size=500)
+    return export.answer(chosen, span.start, span.end, request.GET['format'] == 'excel')
+
+
+def _history(request, site, place):
+    """The history's context: the samples `_span` chooses, paged in the database and only the page's judged."""
+    span = _span(request, site, place)
+    page = Paginator(span.judged if span.alerts_only else span.samples, PAGE_SIZE).get_page(request.GET.get('page'))
+    if not span.alerts_only:
         page.object_list = read.history(list(page.object_list))
     columns = _columns([row.readings for row in page.object_list])
     earliest, corrected = {}, again.entered_again([row.sample.pk for row in page.object_list if row.sample.is_deleted])
@@ -297,9 +322,13 @@ def _history(request, site, place):
             row.again_url = again.url(sample, request.get_full_path())
     kept = request.GET.copy()
     kept.pop('page', None)
+    kept.pop('format', None)
     return {'history': page.object_list, 'page': page, 'pager_query': kept.urlencode(), 'columns': columns,
-            'start': start, 'end': end, 'clipped': clipped, 'span': HISTORY_MAX_DAYS, 'alerts_only': alerts_only,
-            'zone': zone,
+            'start': span.start, 'end': span.end, 'clipped': span.clipped, 'span': HISTORY_MAX_DAYS,
+            'alerts_only': span.alerts_only, 'zone': span.zone,
+            'files': {form: f"{reverse('farm:water')}?{kept.urlencode()}&format={form}" for form in export.FILES},
+            'file_holds': _('Every sample chosen from %(start)s to %(end)s is in the file, as it was measured.') % {
+                'start': shown_date(span.start), 'end': shown_date(span.end)},
             'owner_groups': _owner_groups(site, place.owner),
             'point_choices': _owner_points(place.owner)}
 

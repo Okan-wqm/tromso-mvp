@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L
 
+from .. import words
 from ..models.water_point import owner_key
 from ..stock.units_next import POINT_CHIP, point_said, value_cell
 from ..templatetags.water import sample_clock
@@ -145,6 +146,9 @@ def history_props(request, context):
         notices.append(L.notice('clipped', 'warning', ngettext(
             'A page shows at most %(days)s day: the first day was moved.',
             'A page shows at most %(days)s days: the first day was moved.', context['span']) % {'days': context['span']}))
+    if rows:
+        notices.append(L.notice('file', 'neutral', context['file_holds'], link=(context['files']['csv'], _('Download the samples (CSV)')),
+                                more=[(context['files']['excel'], str(words.FOR_EXCEL))]))
     return {
         'csrfToken': '', 'tabs': None,
         'toolbar': _toolbar(_('Water chemistry'), filters, keep=[('view', 'history')]),

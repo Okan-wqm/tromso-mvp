@@ -2835,6 +2835,13 @@ history, opens the same form. Each is entered again once; the new one keeps the 
 hypertable), which the database lets nobody change, and the log says what it stands in place of. The only writer is `farm/water/services.py`, which also refuses a point that is inactive, deleted or on a
 deleted owner.
 
+**The samples as a file** (the owner's suggestions, D7; `farm/water/export.py`): the history's **CSV** and **for Excel** hold every sample
+its filters choose, not the page alone (`?view=history&format=csv`, `excel`), through the one CSV answer the other lists have
+(`core/csvfile.py`: a formula made harmless, a spreadsheet's file with its own signs). The column names are English and carry the unit; the
+time is on the site's clock with its offset, and in UTC; what was typed on another pH scale or as PO₄ stands beside what is kept. Voided
+samples are in it, with who, when and why. Nothing worked out and no status is: they are judged on read, by limits that change. There is no
+limit of rows; the page's longest span, 366 days, is the file's, and the page says from which day to which.
+
 **The hypertable.** `water_measurements` is a TimescaleDB hypertable on `measured_at` (90-day chunks),
 made by one `RunSQL` in migration `farm/0014_water`, which depends on `core/0001_timescaledb` (the
 migration that runs `CREATE EXTENSION IF NOT EXISTS timescaledb`). Its primary key in the database is

@@ -16,6 +16,8 @@ from reports import duties
 from reports.views import overview_upcoming
 from tasks.views import overview_tiles as task_tiles, unplanned_count
 
+from .attention import asks, heads
+
 
 def _counts(user, *tiles):
     """[{key, label, count, url}] for the records the person may see; tiles are (label, model, url name), the key is the
@@ -109,18 +111,21 @@ def production_home(request):
     (templates/production_home.html): the day's figures as metric cards (the stock now from the ledger, the feed given
     today and over 7 days, the water's critical and warning points, the tasks due today and overdue, the reports due), each
     with its source and the moment it was worked out; what needs attention (the water points with a critical or warning
-    value, the critical first; overdue tasks and reports); beside it the farm's structure (departments, systems and their
-    status, equipment, units and their kind) and the reports due. Each part only for a person who may read it, read by the
+    value, the critical first; what waits for the person's own act, config/attention.py; overdue tasks and reports); beside
+    it the farm's structure (departments, systems and their status, equipment, units and their kind) and the reports due. Each part only for a person who may read it, read by the
     areas' own functions; the one primary action, Record water sample, only for a person who may record one."""
     user = request.user
     look = is_next(request)
-    # The new look reads the stock once for its tiles and its withdrawal holds (farm.stock.views.overview).
-    stock_part = stock_overview(user) if look else None
-    stock = (stock_part or {}).get('tiles', []) if look else overview_tiles(user)
+    records_water = user.has_perm(WATER_RECORD)
+    # The stock read once for its tiles and its withdrawal holds (farm.stock.views.overview): the new look draws the holds, and
+    # either look tells who records water of those that wait for a temperature.
+    stock_part = stock_overview(user) if look or records_water else None
+    stock = stock_part['tiles'] if stock_part else overview_tiles(user)
     feeding, tasks = feeding_tiles(user), task_tiles(user)
     water = water_overview(user)
     upcoming = _upcoming(user)
     tasks_named = _named(tasks)
+    waiting = asks(user, stock_part['holds'] if stock_part else (), request.get_full_path())
     context = {
         **(_next_parts(user, stock_part) if look else {}),
         'stock_tiles': stock,
@@ -130,7 +135,7 @@ def production_home(request):
         'stock': _named(stock), 'feeding': _named(feeding), 'tasks': tasks_named, 'water': water,
         'upcoming': upcoming, 'now': timezone.now(),
         'record_url': f"{reverse('farm:water_record')}?{urlencode({'next': request.get_full_path()})}"
-        if user.has_perm(WATER_RECORD) else '',
+        if records_water else '',
         'late_tasks': tasks_named['overdue']['count'] if tasks_named else 0,
         # The task job behind: the task counts above miss today's tasks of these recurring tasks (tasks.read.unplanned).
         'tasks_unplanned': unplanned_count(user),
@@ -142,6 +147,8 @@ def production_home(request):
         'at_once': len(upcoming['at_once']) if upcoming else 0,
         'not_set_up': len(upcoming['not_set_up']) if upcoming else 0,
         'unmeasured': len(water.get('unmeasured', ())) if water else 0,
+        # what waits for this person's own act (config/attention.py), and what the head's chips say of it
+        'asks': waiting, 'ask_heads': heads(waiting),
         'tiles': _counts(request.user,
                          (_('Production departments'), ProductionDepartment, 'farm:productiondepartment_list'),
                          (_('Systems'), System, 'farm:system_list'),
@@ -149,7 +156,7 @@ def production_home(request):
                          (_('Tanks, ponds & cages'), Tank, 'farm:tank_list')),
         'systems_by_status': [
             {'value': value, 'label': label, 'count': System.objects.filter(status=value).count(),
-             'url': reverse('farm:system_list')}
+             'url': f"{reverse('farm:system_list')}?status={value}"}
             for value, label in System.Status.choices
         ] if request.user.has_perm('farm.view_system') else [],
         'units_by_kind': [

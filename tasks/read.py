@@ -42,6 +42,11 @@ def due_today(now):
         clock.on() & Q(due_date=clock.today) & (Q(due_time__isnull=True) | Q(due_time__gte=clock.now)) for clock in now)
 
 
+# What the Tasks page's filter on when a task is due offers (`?due=`), and the overview's two task tiles open.
+DUE_TODAY, OVERDUE = 'today', 'overdue'
+DUE = {DUE_TODAY: due_today, OVERDUE: overdue}
+
+
 def done_today(now):
     """Completed today on its site's clock."""
     return Q(status=Status.DONE) & _any(clock.on() & Q(completed_at__gte=clock.start) for clock in now)

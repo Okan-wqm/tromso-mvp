@@ -137,15 +137,15 @@ def cancel(request, pk):
 
 # ---- the production overview -------------------------------------------------------------------------------
 def overview_tiles(user):
-    """The overview's task tiles: open tasks due today, and overdue ones, each a link to the Tasks page. A read: the
+    """The overview's task tiles: open tasks due today, and overdue ones, each a link to those tasks (Tasks, `?due=`). A read: the
     planned tasks of the recurring ones are made by the task job, never here (`unplanned` says when it is behind)."""
     if not user.has_perm(VIEW):
         return []
     counts = read.counts(Task.objects.all())
     url = reverse('tasks:task_list')
     return [{'key': 'due_today', 'label': _('Tasks due today'), 'count': counts[read.TODAY] - counts['overdue'],
-             'url': url},
-            {'key': 'overdue', 'label': _('Overdue tasks'), 'count': counts['overdue'], 'url': url}]
+             'url': f'{url}?due={read.DUE_TODAY}'},
+            {'key': 'overdue', 'label': _('Overdue tasks'), 'count': counts['overdue'], 'url': f'{url}?due={read.OVERDUE}'}]
 
 
 def unplanned_count(user):

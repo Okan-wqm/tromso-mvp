@@ -7,6 +7,7 @@ only draws it, and core.pagesays holds the new page to the old one (farm/tests/t
 A water value is its figure in its status's chip, its parameter, what was measured, the unit's own older value and its
 origin and age, as on Production units (farm/stock/units_next.py); a stale value that was critical or a warning says so
 ("Stale, was critical"). The head (its status chips and Record water sample) stays the server's, as on the classic page."""
+from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
@@ -49,9 +50,9 @@ def _today(context, clock):
         said = _('Samples and sensors at %(clock)s') % {'clock': clock}
         points = ngettext('of %(total)s sampling point', 'of %(total)s sampling points', water['points']) % {
             'total': water['points']}
-        tiles += [_tile('water-critical', {'count': water['critical'], 'url': water['url']}, _('Critical water points'),
+        tiles += [_tile('water-critical', {'count': water['critical'], 'url': water['critical_url']}, _('Critical water points'),
                         points, said, 'critical' if water['critical'] else None),
-                  _tile('water-warning', {'count': water['warning'], 'url': water['url']}, _('Water points with a warning'),
+                  _tile('water-warning', {'count': water['warning'], 'url': water['warning_url']}, _('Water points with a warning'),
                         points, said, 'warning' if water['warning'] else None)]
     if tasks:
         said = _('Tasks at %(clock)s') % {'clock': clock}
@@ -101,7 +102,7 @@ def _row(key, kind, chip, title, sub, link, status='warning', values=()):
 
 def _attention(context, clock):
     water, tasks, upcoming = context['water'], context['tasks'], context['upcoming']
-    if not (water or tasks or upcoming):
+    if not (water or tasks or upcoming or context['asks']):
         return None
     rows = []
     for row in (water or {}).get('alerts', ()):
@@ -128,6 +129,9 @@ def _attention(context, clock):
         rows.append(_row(f'hold-{hold["unit"].pk}', 'withdrawal', {'kind': 'hold', 'text': _('Withdrawal')},
                          hold['unit'].code, ' · '.join(f'{block.batch.code}: {harvest_from(block)}' for block in hold['blocks']),
                          {'href': hold['url'], 'label': _('Production units')}, None))
+    for ask in context['asks']:
+        rows.append(_row(ask.key, ask.kind, {'kind': 'warning', 'text': ask.chip}, ask.title, ask.text,
+                         {'href': ask.url, 'label': ask.link}))
     if context['late_tasks']:
         count = context['late_tasks']
         rows.append(_row('tasks', 'tasks', {'kind': 'warning', 'text': _('Overdue')},
@@ -140,7 +144,7 @@ def _attention(context, clock):
                          ngettext('%(count)s recurring task not planned up to today',
                                   '%(count)s recurring tasks not planned up to today', count) % {'count': count},
                          _('Its tasks for today are missing from the counts until the task job runs.'),
-                         {'href': tasks['overdue']['url'], 'label': _('Tasks')}))
+                         {'href': reverse('tasks:task_list'), 'label': _('Tasks')}))
     reports = {'href': upcoming['url'], 'label': _('Regulatory reports')} if upcoming else None
     for index, row in enumerate((upcoming or {}).get('late', ())):
         rows.append(_row(f'late-{index}', 'report', {'kind': 'warning', 'text': _('Overdue')}, _report(row),
@@ -250,7 +254,7 @@ def _team(context):
 def production_props(context):
     """Everything the island draws, from production_home's context (the classic page's, with the new look's parts)."""
     clock = formats.time_format(company_clock(context['now']), 'TIME_FORMAT')
-    if not any(context[key] for key in ('stock', 'feeding', 'water', 'tasks', 'upcoming', 'tiles')):
+    if not any(context[key] for key in ('stock', 'feeding', 'water', 'tasks', 'upcoming', 'tiles', 'asks')):
         return {'empty': {'title': _('Your role opens none of the production figures yet.'),
                           'text': _('The pages your role opens are in the menu.')},
                 'today': None, 'attention': None, 'farm': None, 'reports': None, 'team': None}

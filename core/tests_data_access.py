@@ -252,6 +252,9 @@ BUILT_ELSEWHERE = {
     ('sensors/management/commands/sensors_housekeeping.py', 'DeadLetter'): (
         1, "the housekeeping command deletes the dead letters older than their keeping time; sensors.services marks "
            'one handled'),
+    ('sensors/management/commands/sensors_housekeeping.py', 'DeviceListening'): (
+        1, 'the housekeeping command deletes what was kept while somebody listened to a device, a day after; '
+           'sensors.services begins a listening'),
 }
 
 

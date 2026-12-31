@@ -14,7 +14,7 @@ from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from sensors import quality
-from sensors.models import (Calibration, Channel, ChannelState, Contract, DeadLetter, Device, DeviceState,
+from sensors.models import (Calibration, Channel, ChannelState, Contract, DeadLetter, Device, DeviceListening, DeviceState,
                             IngestStatus, QualityFlag)
 from sensors.models.runtime import LATE_LIMIT_DAYS, MAX_MESSAGE, MAX_PAYLOAD
 
@@ -25,11 +25,12 @@ VIEW_COLUMNS = [
     'device_id', 'device_code', 'topic', 'expected_interval_s',
     'encoding', 'shape', 'time_path', 'time_unit', 'seq_path', 'items_path', 'name_key', 'value_key',
     'channel_no', 'channel_code', 'quantity', 'value_path', 'item_name', 'reduction', 'deadband', 'heartbeat_s',
-    'range_min', 'range_max', 'channel_state', 'valid_from', 'valid_to', 'a', 'b', 'is_simulated',
+    'range_min', 'range_max', 'channel_state', 'valid_from', 'valid_to', 'a', 'b', 'is_simulated', 'listen_until',
 ]
 RUNTIME_TABLES = ('sensors_channel_state', 'sensors_device_state', 'sensors_ingest_status', 'sensors_dead_letter')
 CONFIG_TABLES = ('sensors_connection', 'sensors_payload_format', 'sensors_device', 'sensors_channel',
                  'sensors_calibration')
+LISTENING = 'sensors_device_listening'         # Django writes until when, the ingest the message
 ROLE = 'sensors_ingest'
 INGEST = Path(settings.BASE_DIR) / 'sensors-ingest'
 # The files of sensors-ingest/ that make a channel in SQL of their own (the fixture of its tests, the seeds of its
@@ -127,6 +128,15 @@ class ViewTests(SensorsCase):
         Device.objects.filter(pk=self.device.pk).update(is_simulated=True)
         self.assertEqual({row['is_simulated'] for row in view()}, {True})
 
+    def test_until_when_somebody_listens_to_a_device_reaches_the_ingest(self):
+        make_channel(self.device, 'ph')
+        other = make_device(self.connection, self.format, self.site, code='PROBE-2')
+        make_channel(other)
+        until = timezone.now()
+        DeviceListening.objects.create(device_id=self.device.pk, until=until)
+        self.assertEqual([(row['device_id'], row['listen_until']) for row in view()],
+                         [(self.device.pk, until), (self.device.pk, until), (other.pk, None)])
+
     def test_no_credential_reaches_the_view(self):
         self.assertFalse({'password_hash', 'credential_id', 'credential'} & set(VIEW_COLUMNS))
 
@@ -135,7 +145,7 @@ class ContractRowTests(TestCase):
     def test_one_row_with_the_version_and_the_defaults(self):
         contract = Contract.objects.get()
         self.assertEqual((contract.pk, contract.schema_version, contract.future_skew_s, contract.late_limit_days),
-                         (1, 3, 60, 60))       # 3: the ingest's kept messages in its status (sensors 0021)
+                         (1, 4, 60, 60))       # 4: the newest message while somebody listens (sensors 0031)
 
     def test_no_retention_is_promised_and_the_late_limit_stays_inside_the_refresh_window(self):
         # Nothing deletes readings by age (sensors 0017): the contract has no retention. The late limit is the owner's 60
@@ -292,10 +302,21 @@ class EpochTests(SensorsCase):
         ChannelState.objects.create(channel_no=self.channel.channel_no)
         self.assertEqual(self.epoch(), before)
 
+    def test_listening_to_a_device_moves_it_and_the_message_the_ingest_keeps_does_not(self):
+        before, now = self.epoch(), timezone.now()
+        listening = DeviceListening.objects.create(device_id=self.device.pk, until=now + timedelta(minutes=1))
+        self.assertEqual(self.epoch(), before + 1)
+        listening.until = now + timedelta(minutes=2)
+        listening.save()
+        self.assertEqual(self.epoch(), before + 2)
+        DeviceListening.objects.update(payload=b'{}', payload_len=2, received_at=now)
+        listening.delete()                                    # over long ago: nothing the ingest has to learn
+        self.assertEqual(self.epoch(), before + 2)
+
     def test_triggers_are_on_every_configuration_table(self):
         found = {name for name, in rows("SELECT event_object_table FROM information_schema.triggers "
                                        "WHERE trigger_name = 'trg_sensors_config_changed'")}
-        self.assertEqual(found, set(CONFIG_TABLES))
+        self.assertEqual(found, {*CONFIG_TABLES, LISTENING})
 
 
 class NotificationTests(TransactionTestCase):
@@ -363,6 +384,17 @@ class RuntimeTableTests(SensorsCase):
         self.assertIn('pub const DEFAULT_LIMITS: Limits = Limits { future_skew_s: '
                       f'{contract.future_skew_s}, late_limit_days: {LATE_LIMIT_DAYS} }};', timerule)
 
+    def test_the_message_kept_while_somebody_listens_is_whole_bounded_and_of_that_time(self):
+        now = timezone.now()
+        fields = dict(device_id=self.device.pk, until=now, payload=b'x' * MAX_PAYLOAD, payload_len=9000,
+                      received_at=now - timedelta(seconds=1))
+        for check, wrong in (('payload', {'payload': b'x' * (MAX_PAYLOAD + 1)}), ('len', {'payload_len': 4095}),
+                             ('message', {'received_at': now}), ('message', {'received_at': None}),
+                             ('message', {'payload_len': None})):
+            self.refused(f'chk_sensors_device_listening_{check}',
+                         lambda wrong=wrong: DeviceListening.objects.create(**{**fields, **wrong}))
+        DeviceListening.objects.create(**fields)
+
     def test_the_writer_gets_its_defaults_from_the_database(self):
         with connection.cursor() as cursor:
             cursor.execute('INSERT INTO sensors_channel_state (channel_no) VALUES (%s)', [self.channel.channel_no])
@@ -409,6 +441,15 @@ class RoleTests(TestCase):
             self.assertFalse(self.privilege(table, 'DELETE'), table)
         for table in (*CONFIG_TABLES, 'sensors_credential', 'auth_user', 'audit_log'):
             self.assertFalse(self.privilege(table, 'SELECT'), table)
+
+    def test_of_who_listens_it_reads_until_when_and_writes_the_message_alone(self):
+        held = {kind: {name for name, in rows(
+            'SELECT column_name FROM information_schema.columns WHERE table_name = %s AND '
+            'has_column_privilege(%s, table_name::regclass, column_name, %s)', [LISTENING, ROLE, kind])}
+            for kind in ('SELECT', 'INSERT', 'UPDATE')}
+        self.assertEqual(held, {'SELECT': {'device_id', 'until'}, 'INSERT': set(),
+                                'UPDATE': {'payload', 'payload_len', 'received_at'}})
+        self.assertFalse(self.privilege(LISTENING, 'DELETE'))
 
     def test_it_holds_no_right_on_any_other_relation(self):
         """Every table and view of the schema, not a list (the data-layering audit, L-14): the role holds exactly the

@@ -6,7 +6,7 @@
 --                   may not create roles or databases.
 --   balik_app       the web server and its jobs: reads and writes rows (SELECT, INSERT, UPDATE, DELETE) and nothing
 --                   else: no CREATE, ALTER, DROP or TRUNCATE, no REFERENCES or TRIGGER (deploy/scripts/check-roles.sh).
---   sensors_ingest  the MQTT ingest: what migrations sensors/0001, 0002 and 0006 grant it (reads its contract, writes
+--   sensors_ingest  the MQTT ingest: what migrations sensors/0001, 0002, 0006 and 0031 grant it (reads its contract, writes
 --                   the readings and its runtime tables), nothing more. Made here so that it can sign in; the
 --                   migration finds it and only grants.
 --   balik_backup    pg_dump and pg_basebackup (deploy/backup): reads every row (pg_read_all_data) and streams the WAL

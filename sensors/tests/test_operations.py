@@ -8,6 +8,7 @@ import tempfile
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
+from uuid import UUID
 
 import psycopg
 from django.contrib.auth import get_user_model
@@ -21,7 +22,7 @@ from core.models import AuditLog
 from farm.tests.helpers import role
 
 from sensors import credentials
-from sensors.models import ChannelState, Credential, DeadLetter, Device, DeviceState, IngestStatus
+from sensors.models import ChannelState, Credential, DeadLetter, Device, DeviceListening, DeviceState, IngestStatus
 
 from . import SensorsCase, make_connection, make_device
 
@@ -245,6 +246,15 @@ class DeadLetterTests(SensorsCase):
                                   payload_sha256='b' * 64, payload=b'x', payload_len=1, first_at=old, last_at=old)
         call_command('sensors_housekeeping', stdout=StringIO())
         self.assertEqual(list(DeadLetter.objects.values_list('topic', flat=True)), ['farm/x'])
+
+    def test_housekeeping_removes_the_message_listened_for_a_day_after(self):
+        now = timezone.now()
+        for hours in (1, 23, 25):
+            until = now - timedelta(hours=hours)
+            DeviceListening.objects.create(device_id=UUID(int=hours), until=until, payload=b'{}', payload_len=2,
+                                           received_at=until - timedelta(minutes=1))
+        call_command('sensors_housekeeping', stdout=StringIO())
+        self.assertEqual(sorted(row.device_id.int for row in DeviceListening.objects.all()), [1, 23])
 
     def test_housekeeping_keeps_every_message_refused_as_too_old_whatever_its_age(self):
         """A `too_old` dead letter holds a real reading (older than the late limit): sensor data is never deleted by age

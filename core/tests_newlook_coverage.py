@@ -119,6 +119,7 @@ UNREACHED = {
     'sensors:deffeyes_frames': FRAGMENT,
     'sensors:chart_data': FRAGMENT,
     'sensors:dead_letter_payload': FILE,
+    'sensors:device_listen': POST,
     'sensors:kept_loss_ack': POST,
     'sensors:live_part': FRAGMENT,
     'sensors:target_charts': FRAGMENT,

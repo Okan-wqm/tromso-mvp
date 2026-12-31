@@ -16,7 +16,9 @@ the record's tab it stands on, a site's contacts on Contact). Its blocks, in ord
     status      a record's state as a chip and what goes with it (an entry's Reviewed, by whom and when);
     checks      lines ticked or not, read only (a started checklist);
     post        a form of one button and its hidden fields (Replace the secret, Mark as reviewed);
-    link        a link drawn as a button (Move device)."""
+    link        a link drawn as a button (Move device);
+    live        a part the server draws and draws again while the page is open (frontend/poll.ts), the same as on the classic
+                page (the message a device sends while somebody listens)."""
 from django.utils.translation import gettext as _
 
 from .formpayload import plain
@@ -82,6 +84,12 @@ def post(action, label, fields=(), *, primary=False):
 
 def link(href, label, icon=None):
     return {'kind': 'link', 'href': href, 'label': str(label), 'icon': icon}
+
+
+def live(url, seconds, loading):
+    """A part the server draws (its view at `url`): asked for at once, then every `seconds` until an answer says it is over
+    (X-Poll-Next empty); `loading` stands there until the first one."""
+    return {'kind': 'live', 'url': url, 'seconds': seconds, 'loading': str(loading)}
 
 
 def notices(title, texts, tone='warning'):

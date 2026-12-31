@@ -59,6 +59,11 @@
       <option value="">{% trans "All sites" %}</option>
       {% for item in sites %}<option value="{{ item.pk }}"{% if site == item %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
     </select>
+    {% if statuses %}<label class="sr-only" for="status-filter">{% trans "Status" %}</label>
+    <select class="ui-select" id="status-filter" name="status" data-autosubmit>
+      <option value="">{% trans "All statuses" %}</option>
+      {% for value, label in statuses %}<option value="{{ value }}"{% if chosen_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>{% endif %}
     <noscript><button type="submit" class="ui-btn">{% trans "Filter" %}</button></noscript>
   </form>{% endfolded_filters %}
   {% endif %}
@@ -169,8 +174,13 @@
 {% else %}
 <div class="empty">
   {% include "icons/_icon.html" with name="droplet" %}
+  {% if chosen_status %}{% trans "sampling points" as plural %}
+  <h2>{% blocktrans trimmed %}No {{ plural }} match these filters{% endblocktrans %}</h2>
+  <p><a href="{{ latest_url }}">{% trans "Clear filters" %}</a></p>
+  {% else %}
   <h2>{% trans "No units yet" %}</h2>
   <p>{% trans "Water is sampled at the sampling points of the tanks, ponds and cages of Setup, of the loops of its systems and of its equipment." %}</p>
+  {% endif %}
 </div>
 {% endif %}
 {% endif %}

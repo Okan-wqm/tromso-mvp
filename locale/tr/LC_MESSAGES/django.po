@@ -900,6 +900,12 @@ msgid "%(count)s good readings"
 msgstr "%(count)s geçerli ölçüm"
 
 #, python-format
+msgid "%(count)s last day to confirm"
+msgid_plural "%(count)s last days to confirm"
+msgstr[0] "Onaylanacak %(count)s son gün"
+msgstr[1] "Onaylanacak %(count)s son gün"
+
+#, python-format
 msgid "%(count)s member"
 msgid_plural "%(count)s members"
 msgstr[0] "%(count)s üye"
@@ -953,6 +959,12 @@ msgid "%(count)s overdue"
 msgid_plural "%(count)s overdue"
 msgstr[0] "%(count)s tane gecikmiş"
 msgstr[1] "%(count)s tane gecikmiş"
+
+#, python-format
+msgid "%(count)s overdue plan"
+msgid_plural "%(count)s overdue plans"
+msgstr[0] "%(count)s gecikmiş plan"
+msgstr[1] "%(count)s gecikmiş plan"
 
 #, python-format
 msgid "%(count)s overdue report"
@@ -1113,6 +1125,14 @@ msgid "%(counter)s row"
 msgid_plural "%(counter)s rows"
 msgstr[0] "%(counter)s satır"
 msgstr[1] "%(counter)s satır"
+
+#, python-format
+msgid ""
+"%(courses)s. Say whether each was given until its planned last day: the withdrawal counts from "
+"that day."
+msgstr ""
+"%(courses)s. Her birinin planlanan son güne kadar verilip verilmediğini belirtin: arınma süresi o"
+" günden sayılır."
 
 #, python-format
 msgid "%(date)s (no time recorded: counted from the end of the day)"
@@ -2183,6 +2203,10 @@ msgstr "%(place)s: %(first)s - %(last)s (%(count)d gün)"
 #, python-format
 msgid "%(planned)s planned"
 msgstr "%(planned)s planlandı"
+
+#, python-format
+msgid "%(plans)s. Record what was done from its plan, move the plan to a new day, or cancel it."
+msgstr "%(plans)s. Yapılan işi planından kaydedin, planı yeni bir güne alın veya iptal edin."
 
 #, python-format
 msgid "%(point)s cannot be evaluated: none of its newest %(count)d samples gives an evaluable value."
@@ -15629,6 +15653,9 @@ msgstr ""
 "Bu zaman aralığında sensör değeri yok: bu parametrenin hiçbir kanalı buraya atanmamış ya da "
 "hiçbiri kullanılabilir bir değer göndermemiş."
 
+msgid "No shift plan yet for alarms"
+msgstr "Alarmlar için henüz vardiya planı yok"
+
 msgid "No shifts yet."
 msgstr "Henüz vardiya yok."
 
@@ -15713,6 +15740,9 @@ msgstr "Burada henüz sıcaklık kaydedilmedi: bir tane kaydedin."
 
 msgid "No temperature sensor’s day is closed yet."
 msgstr "Henüz hiçbir sıcaklık sensörünün günü kapatılmadı."
+
+msgid "No temperature today"
+msgstr "Bugün sıcaklık yok"
 
 msgid "No test. Use “Add test” to add a row."
 msgstr "Test yok. Satır eklemek için “Test ekle”yi kullanın."
@@ -15817,6 +15847,13 @@ msgstr "Ünitedeki balıklar için su sınırı tanımlanmamış."
 msgid "No water sample in the last 30 days."
 msgstr "Son 30 günde su numunesi yok."
 
+msgid ""
+"No water temperature measured today. Their medicine withdrawal counts degree-days: a day without "
+"one is counted at an assumed temperature, or as 0 °C."
+msgstr ""
+"Bugün su sıcaklığı ölçülmedi. İlaç arınma süreleri gün-derece olarak sayılır: ölçüm olmayan bir "
+"gün varsayılan bir sıcaklıkla veya 0 °C olarak sayılır."
+
 msgid "No water value in this time: nothing was measured or sampled here."
 msgstr "Bu sürede su değeri yok: burada hiçbir şey ölçülmedi veya numune alınmadı."
 
@@ -15886,6 +15923,9 @@ msgstr "Şu an planlı kimse de yok. Bu, burada kimse olmadığı anlamına gelm
 
 msgid "Nobody is planned today."
 msgstr "Bugün kimse planlanmadı."
+
+msgid "Nobody on shift for alarms"
+msgstr "Alarmlar için vardiyada kimse yok"
 
 #, python-format
 msgid "Nobody the alarm recipient rules name is on shift from %(start)s to %(end)s."

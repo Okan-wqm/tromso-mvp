@@ -331,13 +331,16 @@ def last_day_open(treatment):
     return recorded < treatment.end_date <= earliest_today(units)
 
 
-def last_days_open():
+def last_days_open(since=None):
     """The treatments the person looking may see whose last day is still to be confirmed (`last_day_open`), oldest first: what
-    waits for a person with Treatments: Edit. Hidden ones are neither listed nor counted (core.sealing)."""
+    waits for a person with Treatments: Edit. Hidden ones are neither listed nor counted (core.sealing). `since`: only those
+    whose last day is no older (a page that says how many wait never reads those of every year there was)."""
     asked = (Treatment.objects.filter(before_batch__isnull=True, end_confirmed_at__isnull=True,
                                       end_date__gte=F('created_at__date'), end_date__lte=local_today() + timedelta(days=1))
              .select_related('medicine').prefetch_related('units__production_department__site')
              .order_by('end_date', 'created_at'))              # a day to spare either way: a site's clock is not the company's
+    if since is not None:
+        asked = asked.filter(end_date__gte=since)
     return [treatment for treatment in asked if last_day_open(treatment)]
 
 

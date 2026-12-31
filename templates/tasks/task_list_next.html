@@ -42,6 +42,10 @@
       <option value="">{% trans "Any category" %}</option>
       {% for value, label in categories %}<option value="{{ value }}"{% if params.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
+    {% if dues %}<label><span class="sr-only">{% trans "Due" %}</span><select name="due">
+      <option value="">{% trans "Any time" %}</option>
+      {% for value, label in dues %}<option value="{{ value }}"{% if params.due == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>{% endif %}
     <label>{% trans "Due from" %} {% day_input "from" params.from %}</label>
     <label>{% trans "to" %} {% day_input "to" params.to %}</label>
     <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>{% endfolded_filters %}

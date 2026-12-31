@@ -25,7 +25,7 @@ from .forms import STARTED, SeriesChecklistLines, TaskChecklistLines, TaskForm, 
 from .models import Category, Priority, Status, Task, TaskSeries
 
 PRIORITY_CHIPS = {Priority.URGENT: 'critical', Priority.HIGH: 'warning'}   # the new look's marks of a priority
-FILTERS = ('view', 'q', 'site', 'location', 'assignee', 'priority', 'category', 'from', 'to')
+FILTERS = ('view', 'q', 'site', 'location', 'assignee', 'priority', 'category', 'due', 'from', 'to')
 ME = 'me'
 
 
@@ -180,6 +180,12 @@ class TaskResource(Resource):
                 objects = objects.filter(**{key: params[key]})
             else:
                 params[key] = ''
+        # due today or overdue, each on its site's clock, as the counts and the overview's tiles count them; a completed
+        # task is neither, so the Completed view does not ask
+        if params['due'] in read.DUE and chosen != read.COMPLETED:
+            objects = objects.filter(read.DUE[params['due']](clocks()))
+        else:
+            params['due'] = ''
         for key, lookup in (('from', 'due_date__gte'), ('to', 'due_date__lte')):
             day = read_day(params[key], request)
             if day is not None:
@@ -209,6 +215,7 @@ class TaskResource(Resource):
             'overdue_count': counts['overdue'],
             'site_options': site_options, 'location_choices': grouped,
             'people': people, 'priorities': Priority.choices, 'categories': Category.choices,
+            'dues': ((read.DUE_TODAY, _('Due today')), (read.OVERDUE, _('Overdue'))) if chosen != read.COMPLETED else (),
             'filtered': any(params[key] for key in FILTERS if key not in ('view',)),
             'clear_url': address(**{key: '' for key in FILTERS if key != 'view'}, task=''),
             'hidden_for_search': [(key, params[key]) for key in FILTERS if key != 'q' and params[key]],

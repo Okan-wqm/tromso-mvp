@@ -4065,7 +4065,8 @@ the kilos at the average the plan ahead gives the day. A box ("Plan it anyway") 
 words shown, and those words stay in the log's critical entry; an edit asks again only when the unit, the batch, the day, the fish
 or the kilos change. The kilos are not judged, and the page says so after the save, when the average was last measured longer ago
 than the farm says to weigh again, or when no protocol gives an expected weight for the day. The open plans whose day has passed
-are read for a page in one place (`farm.harvest.read.overdue_plans`: the oldest few, their number and the way to all of them).
+are read for a page in one place (`farm.harvest.read.overdue_plans`: the oldest few, their number and the way to all of them):
+Production › Overview says them in one row of Needs attention, to who may read the plans.
 A plan names fish that are in the
 unit, a day inside the backdating window at the earliest, and, for a harvest, an active facility that takes the
 species; a done item cannot be cancelled (void its operation first). Nothing requires a plan: a harvest is
@@ -4629,7 +4630,9 @@ recorded waits: the list marks it "Given as planned?" and its Last day dialog as
 the course is by then; another day is the change of the last day as always, the withdrawal guard with it. Who said so and when is
 kept (`treatments.end_confirmed_at`, `end_confirmed_by`), shown and logged; a day still to come takes the answer back. Until it is
 answered nothing is blocked and the withdrawal counts from the planned day. One reader, `farm.health.read.last_days_open`, only the
-treatments the person looking may see; `?show=last-day` lists them.
+treatments the person looking may see; `?show=last-day` lists them. Production › Overview says how many wait in one row of Needs
+attention, to who may change treatments: those whose last day can still be changed (the backdating window), so that courses of
+years ago never fill the page of today; the older ones wait on the list.
 **The list reads the fish on the day of the site they are on now** (the owner's decision of 12.11.2026: everything
 is read on the site's own day, by the site's own clock; the company's day plays no part in whether fish are held).
 `farm.health.withdrawal.of_treatments` reads each batch a treatment reached or holds on today of the site its held fish are on now,
@@ -5245,7 +5248,8 @@ recurring task, who started, completed or cancelled it, the checklist with a tic
 what the person may do: Start, Complete, Reopen, Edit, Cancel task, Delete. **New task** opens the dialog;
 `?place=unit:<id>` starts it at a place (for a "New task" button on a unit's drawer later). A form sent twice
 creates one task (its key, `core.crud.ENTRY_KEY`). The production overview has two tiles, the tasks due
-today and the overdue ones.
+today and the overdue ones; each opens the tasks it counted, by the list's filter on when a task is due (`?due=today`,
+`?due=overdue`: `tasks.read.DUE`, the conditions the counts count by; the Completed view does not ask).
 
 **Recurring tasks** plan a task at a place for its people: **daily** every N days, **weekly** every N weeks
 on chosen weekdays, or **monthly** every N months on a day of the month (the 29th to 31st fall on a shorter
@@ -7563,8 +7567,9 @@ from which device, how late) is logged. The server side is built; the push trans
   `routing.Router` (`path`), as the pass does, so it cannot say anything else than what then happens. Who is on shift is
   named only to who may read the schedule or the attendance of those people (`hr.scope.duty_known`), counted to everybody
   else; no phone number is shown. It says nothing of confidential experiments: the notices above it do.
-  And **when nobody is on shift whom the rules count on** is said days ahead (`alarms.read.empty_shifts`), above it and, to
-  who plans those people, on the Shift schedule: only where a rule tells people on shift only and none at its level tells
+  And **when nobody is on shift whom the rules count on** is said days ahead (`alarms.read.empty_shifts`), above it, to
+  who plans those people on the Shift schedule, and to both on Production › Overview (`empty_shifts_for`), in the same words
+  everywhere (`EmptyShift.where`, `said`): only where a rule tells people on shift only and none at its level tells
   somebody always. A time the plan leaves without any of them, a plan not made yet and rules that name nobody who can be
   on shift are three different sentences, each with what an alarm does then (it goes past that level at once, or reaches
   nobody by the rules). How far ahead is "Warn of an empty shift ahead" of the severity (Alarm severity rules: critical 7
@@ -9371,7 +9376,21 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   count and the late ones. What the design adds from real sources: the fish card's batch count
   (`farm.stock.views.overview`), the units under a medicine withdrawal today in Needs attention (hold chip, each batch's
   "harvest from", a link to the unit's drawer) and the team bar. The head (status chips, Record water sample) is the
-  classic page's. Held: `farm/tests/test_production_overview_next.py` (every word of the classic page in three
+  classic page's. **Every figure opens the rows it counted**: the water tiles the points of that status (Water chemistry
+  `?status=critical`, `?status=warning`, by what was measured at the point itself, `PointWater.point_status`, as the page
+  counts them), the task tiles `?due=`, a status of the systems the systems with it (`?status=`), a kind its units, the
+  sums the list that adds up to them. `farm/tests/test_overview_tiles.py` walks every tile of both looks and counts the
+  rows of the list it opens; a new tile whose list says another number is red. (On a farm whose sites are on different
+  days just then, a feed tile's list holds a day more of one site than the figure, as `farm.feeding.views` says.)
+  **What waits for the person's own act** is a row of Needs attention too, the same in both looks (`config/attention.py`:
+  each row from its area's one reader, its words finished there once, a chip of the head with it): the harvests and
+  transports whose planned day passed (`farm.harvest.read.overdue_plans`), the courses whose last day is still to be
+  confirmed (`farm.health.read.last_days_open`), the units whose fish wait out degree-days of a medicine withdrawal with no
+  water temperature of today (`farm.water.due.measured_today`, for who may record a sample; the withdrawals are the page's one
+  read of them, `farm.stock.views.overview`), and the times ahead when nobody is on shift whom the alarm recipient rules
+  count on (`alarms.read.empty_shifts_for`). Only for a person who may open the page where it is dealt with; no row, never a
+  0, when nothing waits. Held:
+  `farm/tests/test_overview_asks.py`, `farm/tests/test_production_overview_next.py` (every word of the classic page in three
   languages; a value's title said by its chip and origin line, never for a value that was critical or a warning).
 - **Production › Production units** (`farm.stock.views.production_units`): the table on the shared list page
   (`farm/stock/units_next.py`, from the rows the view read; the classic filter buttons are the toolbar's selects with the
@@ -10341,7 +10360,7 @@ runs the server:
 | `/production/` | Production overview |
 | `/sites/` | Facility › Sites |
 | `/production-departments/` | Production departments |
-| `/systems/` | Facility › Systems |
+| `/systems/` | Facility › Systems (`?status=` those with the status) |
 | `/equipment/` | Facility › Equipment; `<id>/calibrations/` saves a feeder's calibrations |
 | `/tanks/` | Facility › Tanks, ponds & cages |
 | `/species/` | Reference data › Species |
@@ -10365,7 +10384,7 @@ runs the server:
 | `/operations/feeding/assignments/` | Operations › Feeding › Assignments |
 | `/operations/feeding/void/<id>/` | Voids a feeding |
 | `/sampling-points/` | Setup › Facility structure › Sampling points: the points of the units, loops and equipment; `?unit=<id>`, `?system=<id>` or `?equipment=<id>` one owner's, filters by site, owner and kind |
-| `/operations/water/` | Operations › Water chemistry: the latest water per point; `?view=waiting` the places that wait for a sample today; `?view=history` the samples, `?unit=<id>`, `?system=<id>` or `?equipment=<id>` an owner's history (every point of it), `?point=<id>` one point's; `from`/`to` choose the days (a day that is no day is the default 30 days, a day is held to the last century up to today so 9999-12-31 is today; a span longer than 366 days starts later and says so; the samples are paged in the database and only the shown page is judged, F-019, F-176) |
+| `/operations/water/` | Operations › Water chemistry: the latest water per point (`?status=critical` or `warning` those points alone); `?view=waiting` the places that wait for a sample today; `?view=history` the samples, `?unit=<id>`, `?system=<id>` or `?equipment=<id>` an owner's history (every point of it), `?point=<id>` one point's; `from`/`to` choose the days (a day that is no day is the default 30 days, a day is held to the last century up to today so 9999-12-31 is today; a span longer than 366 days starts later and says so; the samples are paged in the database and only the shown page is judged, F-019, F-176) |
 | `/operations/water/calculator/` | Water chemistry › Calculator: the Water Quality Management Chart, the small charts, the results and the dosing of the water in the address (a GET form); `?point=tank:<id>` or `system:<id>` puts that unit's or loop's values in |
 | `/operations/water/calculator/results/` | The calculator's live parts for the values in the address (what the page's script asks for) |
 | `/operations/water/calculator/report/` | The calculator's printed report for the values in the address |
@@ -10399,7 +10418,7 @@ runs the server:
 | `/operations/storage/count/` | Count a location (`?location=<id>` chooses it) |
 | `/operations/storage/void/<id>/` | Voids an operation of the store |
 | `/operations/storage/items/<id>/`, `/operations/storage/lots/<id>/` | An item's day-by-day book (`?site=<id>`), a lot's trace |
-| `/operations/tasks/` | Operations › Tasks: `?view=open` or `completed`, the filters, `?task=<id>` opens a task's drawer |
+| `/operations/tasks/` | Operations › Tasks: `?view=open` or `completed`, the filters (`?due=today` or `overdue` among them), `?task=<id>` opens a task's drawer |
 | `/operations/tasks/new/`, `/operations/tasks/<id>/`, `<id>/delete/`, `<id>/checklist/` | A new task (`?place=unit:<id>` starts at a place), edit, delete, save its checklist |
 | `/operations/tasks/<id>/start/`, `complete/`, `cancel/`, `reopen/`, `checklist/<line>/`, `notes/` | Start, complete, cancel, reopen a task, tick a line, add a note (`?next=` goes back to the page) |
 | `/operations/tasks/recurring/` | Operations › Recurring tasks; `new/`, `<id>/`, `<id>/delete/`, `<id>/checklist/` |

@@ -2830,8 +2830,20 @@ future and at most the correction window back (Platform settings, `farm/stock/da
 record; the source is a meter or kit, or a laboratory; the person is the one signed in. A form sent twice
 records once (its key, stored with the time). Samples are never edited: **Void** (with a reason, logged as
 "Voided" like a stock operation) and a new entry correct one; a voided sample stays in the history, struck
-through. The only writer is `farm/water/services.py`, which also refuses a point that is inactive, deleted or on a
+through. The program makes the two for the person (the owner's suggestions, C5; `farm/water/again.py`, as a treatment's): **Correct**, in
+the Void dialog of a live sample, opens the sample's form with what was entered (a pH on the scale it was measured on, a phosphate in its own
+unit) and asks what was wrong; saving voids it and records the new one in one write, so the withdrawal guard weighs one change, and
+nothing of the new sample (an oxygen's basis, the last value it is compared with) comes from the old. **Enter again**, on a voided one in the
+history, opens the same form. Each is entered again once; the new one keeps the old one's id (`replaces`, no foreign key: the table is a
+hypertable), which the database lets nobody change, and the log says what it stands in place of. The only writer is `farm/water/services.py`, which also refuses a point that is inactive, deleted or on a
 deleted owner.
+
+**The samples as a file** (the owner's suggestions, D7; `farm/water/export.py`): the history's **CSV** and **for Excel** hold every sample
+its filters choose, not the page alone (`?view=history&format=csv`, `excel`), through the one CSV answer the other lists have
+(`core/csvfile.py`: a formula made harmless, a spreadsheet's file with its own signs). The column names are English and carry the unit; the
+time is on the site's clock with its offset, and in UTC; what was typed on another pH scale or as PO₄ stands beside what is kept. Voided
+samples are in it, with who, when and why. Nothing worked out and no status is: they are judged on read, by limits that change. There is no
+limit of rows; the page's longest span, 366 days, is the file's, and the page says from which day to which.
 
 **The hypertable.** `water_measurements` is a TimescaleDB hypertable on `measured_at` (90-day chunks),
 made by one `RunSQL` in migration `farm/0014_water`, which depends on `core/0001_timescaledb` (the
@@ -2848,6 +2860,12 @@ its parameter's range and precision, and there is one live row per species, para
 the database checks all of it, and the form says it on the field. The unit is the parameter's. **Nothing
 is seeded**: the owner enters the values a vet or a guideline gives (starting points for Atlantic salmon
 are in the bug document, not in the database).
+
+**What a limit would change now** (the owner's suggestions, A10; `farm/water/effect.py`) is said in its form as the bounds are typed: how many of the units that hold
+the species would be critical (five of them named), or have a warning, how many are until now, and apart, never as OK, how many have only
+an old value, one that cannot be evaluated, or none. The pages' own read and judge are asked twice, as the limits stand and with this one
+(`evaluate.trying`): there is no second judge, and nothing is written. A limit sent before that was seen, which would change
+a unit now, comes back once with the sentence; the next Save keeps it. It is told only to a person who may read the water, of the units whose fish they may see.
 
 **Judged on read** (`farm/water/evaluate.py`, `farm/water/read.py`); nothing about a status is stored:
 - Inside the warning bounds a value is ok, outside them a warning, outside the critical bounds critical;
@@ -2961,8 +2979,19 @@ one per parameter, empty for "nobody is reminded of it"; seeded by farm 0093 wit
 else, for the farm to set with its fish-health service. A place is asked only for what is measured there (a value in the last year);
 a unit with none of them is asked for all, unless its loop is where its water is measured. A sensor's fresh value counts as a sample, and
 either oxygen unit is the oxygen. It is a list, never an alarm: a unit with fish and no fresh oxygen is critical by a rule of its own.
-Whether a unit was measured today, whatever the interval, is `due.measured_today(units, code)`, for the pages that ask it. Units whose
+**Latest** says how many places wait today, with a link to the list. Whether a unit was measured today, whatever the interval, is
+`due.measured_today(units, code)`, for the pages that ask it. Both take the newest value of each parameter by the point's index, never the
+samples of the year behind it; a parameter with an interval that a place never measures costs that place's samples of the year. Units whose
 fish the person may not see, and places with a sample of those days that they may not read, are left out.
+
+**A value far from the last one is asked about** (the owner's suggestions, A2: 8.0 typed as 28.0; `farm/water/unusual.py`), when a sample
+or a round is saved: further than **Ask about a change of more than** of Water freshness (per parameter, in its own unit; empty: never
+asked) from the last sample of that parameter at the same point, at most 30 days old, which the question gives with its time. It is asked, never
+refused: **The figures are right** answers the very questions shown, a changed value is asked about again, and going on is kept in the
+activity log as critical, with the words. Farm 0094 seeds it wide (5 °C, 4 mg/L or 40 % of oxygen, pH 1, 10 ‰, 2 mg/L of TAN, 1 of nitrite,
+100 of nitrate, 10 of CO₂, 100 of alkalinity): none of the 1,520 samples of the filled test farm's five weeks would have been asked about. A
+sensor's value is not compared, a command or an import is not asked, and the last sample is the last one the person may read; in
+the log the question tells neither its value nor its time to a reader who may not.
 
 **A unit's water** is read for its middle point (`read.middle_points`, the one definition; `read.unit_water`): what
 Production units, its drawer, the overview tile, the status dot and the calculator show of it. By owner rule A9 (below,
@@ -3028,7 +3057,11 @@ without values it shows its defaults.
   before has no border and says so: `parameters.BORDERS`, WAT-5), and sends the address with them. They
   can be changed for this calculation (marked "changed here"); nothing is written back. A field the point has no
   value for keeps what was entered, and the bar says which, as it does for what no unit or loop gives (total sulfide,
-  calcium, the volume the doses are for: `calculation.UNGIVEN_FIELDS`, WAT-6); the pH bounds are the fish's all four, one they
+  calcium: `calculation.UNGIVEN_FIELDS`, WAT-6). **The volume the doses are for** (the owner's suggestions, C9;
+  `calculation.volume_of`) is the unit's water volume, from its size and its water depth (never what it holds full), or the total
+  volume stated for a system, with where it comes from; one nobody stated is emptied and said, so no water is dosed for the volume of the one before. **The strength
+  of the product on the shelf** (the Reagents tab, % by weight, from its label: the store keeps none) is typed; with it a recipe says
+  what to weigh of the product beside the pure amount, which stays the core's. Empty: the pure amount alone. The pH bounds are the fish's all four, one they
   have none of is emptied. The calculator has one limit per ammonia, CO₂ or sulfide (the critical one) and
   its own 0.2 pH alert band: a species' warning bound for NH₃-N is not used, so a value between the warning and
   the critical bound is ok here and a warning in the water module.

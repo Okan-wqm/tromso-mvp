@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n %}
+{% load i18n water %}
 {% comment %} Record water sample (farm.water.views.record_sample): one sample at a sampling point, its values
    grouped, each labelled with its unit and basis and, for a unit with fish, the limits of their species. From a
    unit, a loop or a piece of equipment the point chosen is its middle one, the others a choice away (one point
@@ -9,6 +9,7 @@
 {% block heading %}{{ heading }}{% endblock %}
 {% block content %}
 {% if owner %}<p class="op-context"><strong>{{ owner.code }}</strong> · {{ owner.name }}</p>{% endif %}
+{% if replaced %}<p class="op-context">{% if replaced.is_deleted %}{% blocktrans trimmed with point=replaced.point moment=replaced|sample_clock|date:"DATETIME_FORMAT" reason=replaced.void_reason %}Entered again in place of the sample of {{ point }} at {{ moment }} that was voided ({{ reason }}): put right what was wrong.{% endblocktrans %}{% else %}{% blocktrans trimmed with point=replaced.point moment=replaced|sample_clock|date:"DATETIME_FORMAT" %}The sample of {{ point }} at {{ moment }} is voided when you save, and this one stands in its place.{% endblocktrans %}{% endif %}</p>{% endif %}
 <form method="post" action="{{ request.get_full_path }}" class="record-form" novalidate>
   {% csrf_token %}
   {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
@@ -27,6 +28,8 @@
   </fieldset>
   {% endfor %}
   {% with field=form.notes %}{% include "registration/_field.html" %}{% endwith %}
+  {% if form.void_reason %}{% with field=form.void_reason %}{% include "registration/_field.html" %}{% endwith %}{% endif %}
+  {% for field in form.shown_acks %}<div class="notice notice-warning">{% include "registration/_field.html" %}</div>{% endfor %}
   <div class="form-actions">
     <a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
     <button type="submit" class="button button-inline">{% trans "Record sample" %}</button>

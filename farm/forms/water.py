@@ -12,9 +12,11 @@ import uuid
 from decimal import ROUND_CEILING, Decimal
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import QueryDict
 from django.utils import formats, timezone
+from django.utils.crypto import salted_hmac
 from django.utils.html import format_html_join
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
@@ -30,9 +32,10 @@ from ..models.site import ALTITUDE_HIGH, ALTITUDE_LOW, zone_of
 from ..models.water import BOUNDS, PH_SCALE_CHOICES, PhosphateUnit
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, PointKind, owner_type_of, site_of
 from ..templatetags.water import limit_text, source
-from ..water import calculation, chemistry, deffeyes, dosing, messages, parameters, read, services
+from ..water import (again, calculation, chemistry, deffeyes, dosing, effect as water_effect, messages, parameters, read,
+                     services)
 from ..water.parameters import GROUPS, MEASURED
-from .stock import DECIMAL, ServiceErrors, VoidForm
+from .stock import DECIMAL, Acknowledged, FiguresAsked, ServiceErrors, VoidForm
 
 NOTES = forms.Textarea(attrs={'rows': 2})
 # The scale a pH was measured on (farm/water/services.on_nbs; the core's codes and order, native.PH_SCALES): NBS unless
@@ -214,6 +217,7 @@ class OxygenInputs:
     round's cell): the point's latest fresh value with its origin and age, or fresh water's 0."""
 
     INPUTS = (parameters.TEMPERATURE, parameters.SALINITY)
+    replaced = None         # the sample a corrected one is entered again in place of: its own values are not used
 
     def _offer(self, point, water=None, assumed=NOT_READ):
         """Says in the temperature and salinity fields' help what an oxygen at `point` would be worked out with now;
@@ -226,7 +230,9 @@ class OxygenInputs:
             if code not in self.fields:
                 continue
             reading = water.get(code)
-            if reading is not None and reading.value is not None and reading.fresh(timezone.now()):
+            if self.replaced is not None and not self.replaced.is_deleted:
+                now = _('never the corrected sample’s own')
+            elif reading is not None and reading.value is not None and reading.fresh(timezone.now()):
                 now = _('now %(value)s, %(source)s') % {
                     'value': formats.number_format(reading.value, parameters.get(code).decimals),
                     'source': '{origin} · {age}'.format(**source(reading))}
@@ -264,11 +270,19 @@ def sampled_at(wall, zone):
     return later if later <= timezone.now() else on_clock_or_earlier(wall, zone)
 
 
-class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
+class ValuesAsked(FiguresAsked, Acknowledged):
+    """A sample's or a round's dialog, asked about values far from the last ones (farm/water/unusual.py)."""
+
+    ack_fields = ('unusual_ack',)
+    figures_help = _('Check them against the meter. Going on is stored with what is shown here and logged as critical.')
+
+
+class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
     """One sample at one point. Opened from a unit, a loop or a piece of equipment (`owner`) it offers that owner's
     active points, with `point` (its middle one by default) chosen, so routine entry is not slower; one point is
     fixed. Opened from nothing it offers every active point, grouped by owner. The time defaults to now on the
-    site's clock; each value's help shows the limits for the fish there."""
+    site's clock; each value's help shows the limits for the fish there. `replaced`: the sample it is entered again in place of,
+    corrected (farm/water/again.py): what was entered for that one is offered, its own point among them all."""
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     point = forms.ChoiceField(label=_('Sampling point'))
@@ -279,11 +293,13 @@ class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
     ph_scale = ph_scale_field(PH_SCALE_HELP)
     phosphate_unit = phosphate_unit_field(PHOSPHATE_UNIT_HELP)
     notes = forms.CharField(label=_('Notes'), max_length=500, required=False, widget=NOTES)
+    replaces = forms.UUIDField(required=False, widget=forms.HiddenInput)
 
     service_fields = {}
 
-    def __init__(self, *args, owner=None, point=None, limits=None, **kwargs):
+    def __init__(self, *args, owner=None, point=None, limits=None, replaced=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.replaced = replaced
         for parameter in MEASURED:
             rows = (limits or {}).get(parameter.code, [])
             # The form's help is shown as HTML (registration/_field.html): a species' name in a limit is a person's
@@ -306,6 +322,13 @@ class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
         self.fields['token'].initial = uuid.uuid4()
         self.fields['measured_at'].initial = now_on(clock(point or (points[0] if self.fixed else None)))
         self._offer(point or (points[0] if self.fixed else None))
+        if replaced is not None:
+            self.offered = again.entered(replaced)
+            self.initial = {**self.offered, 'replaces': replaced.pk, **self.initial}
+            if not replaced.is_deleted:
+                self.fields['void_reason'] = WaterMeasurement._meta.get_field('void_reason').formfield(
+                    required=True, label=_('What was wrong'),
+                    help_text=_('The sample recorded before is voided with this reason when you save.'))
         self.order_fields(['point', 'measured_at', 'source', *(parameter.code for parameter in MEASURED), 'ph_scale',
                            'phosphate_unit', 'notes'])
 
@@ -320,7 +343,9 @@ class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
         point, moment = cleaned.get('point'), cleaned.get('measured_at')
         if point is not None and moment is not None:
             try:
-                cleaned['measured_at'] = sampled_at(moment, zone_of(site_of(point)))
+                # a time left as it was is that sample's own moment, to the second and of the right one of an autumn night's two
+                cleaned['measured_at'] = (self.replaced.measured_at if self.replaced is not None and point.pk == self.replaced.point_id
+                                          and moment == self.offered['measured_at'] else sampled_at(moment, zone_of(site_of(point))))
             except forms.ValidationError as error:
                 self.add_error('measured_at', error)
         if not self.entered() and not any(parameter.code in self.errors for parameter in MEASURED):
@@ -331,7 +356,8 @@ class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
         data = self.cleaned_data
         return services.record(user, point=data['point'], measured_at=data['measured_at'], source=data['source'],
                                values=self.entered(), notes=data['notes'], token=data['token'],
-                               require_basis=True, withdrawal_ack=data['withdrawal_ack'],
+                               require_basis=True, withdrawal_ack=data['withdrawal_ack'], unusual_ack=data['unusual_ack'],
+                               replaces=data['replaces'], void_reason=data.get('void_reason', ''),
                                ph_scale=data.get('ph_scale') or services.NBS,
                                phosphate_unit=data.get('phosphate_unit') or services.AS_P)
 
@@ -408,7 +434,7 @@ class RoundScopeForm(forms.Form):
         return sorted((point for point in points if point.equipment_id or point.kind in kinds), key=point_order)
 
 
-class RoundForm(ServiceErrors, forms.Form):
+class RoundForm(ValuesAsked, ServiceErrors, forms.Form):
     """The round's shared time and source."""
 
     token = forms.UUIDField(widget=forms.HiddenInput)
@@ -478,12 +504,25 @@ WATER_LIMIT_TABS = [
 ]
 
 
+EFFECT_OF = ('species', 'parameter', 'water_type', *BOUNDS)     # what decides what a limit changes
+
+
+class ShownInput(forms.HiddenInput):
+    """The mark of what the form has just shown, whatever was sent: the next save says by it that it was seen."""
+
+    shown = ''
+
+    def get_context(self, name, value, attrs):
+        return super().get_context(name, self.shown, attrs)
+
+
 class WaterLimitForm(TabbedForm):
     """A species' limits for one parameter. The bounds are in the parameter's unit, shown once it is chosen
-    (the form is drawn again when the parameter changes, TabbedForm.refresh_on)."""
+    (the form is drawn again when the parameter changes, TabbedForm.refresh_on). What it would change now is said while it is
+    typed, and at the latest once at the save (the suggestions, A10): a statement, never a refusal of the limit."""
 
     tabs = WATER_LIMIT_TABS
-    refresh_on = ('parameter',)
+    refresh_on = ('parameter', 'species', 'water_type', *BOUNDS)        # what it would change now follows them (`_say_effect`)
 
     class Meta:
         model = WaterLimit
@@ -499,8 +538,10 @@ class WaterLimitForm(TabbedForm):
             'reference': forms.TextInput(attrs={'placeholder': _('e.g. the vet, November 2026')}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
+        self.fields['effect_shown'] = forms.CharField(widget=ShownInput, required=False)
         self.fields['species'].queryset = Species.objects.order_by('common_name')
         self.fields['species'].empty_label = _('Select a species')
         self.fields['parameter'].choices = [('', _('Select a parameter'))] + list(parameters.LIMIT_CHOICES)
@@ -511,6 +552,38 @@ class WaterLimitForm(TabbedForm):
                 '%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimal.',
                 '%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimals.', measure.decimals) % {
                 'parameter': measure.label, 'low': measure.low, 'high': measure.high, 'decimals': measure.decimals}
+        if self.draft is not None and (effect := self._effect({name: self.current(name) for name in EFFECT_OF})) and effect.said():
+            self.tabs = [(key, label, [*(item for item in names if item != 'reference'),
+                                       Fieldset(_('What it would change now'), ['reference'], effect.said())])
+                         for key, label, names in self.tabs]                                     # right under the bounds
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.errors or not {*self.changed_data} & {*EFFECT_OF} or cleaned.get('effect_shown') == self._mark(cleaned):
+            return cleaned
+        effect = self._effect(cleaned)
+        if effect and effect.changed:
+            # Typed and sent at once: no draft showed it. Said once, and the next Save of the same limit goes through.
+            raise ValidationError(_('Not saved yet. %(effect)s Save again to keep it.') % {'effect': effect.said()})
+        return cleaned
+
+    @staticmethod
+    def _mark(values):
+        """A limit as the hidden field names the one whose effect was shown: its fish and its bounds, never the counts, which move with
+        every value a sensor sends."""
+        return salted_hmac('farm.water_limit.effect', repr([
+            values['species'].pk, values['parameter'], values['water_type'],
+            *(None if values[bound] is None else values[bound].normalize() for bound in BOUNDS)]), algorithm='sha256').hexdigest()[:20]
+
+    def _effect(self, values):
+        """What the limit would change now (farm/water/effect.py), marked as shown; None for a limit that is not whole or not
+        possible, or a person who may not read the water."""
+        if self.user is None or not self.user.has_perm('farm.view_watermeasurement'):
+            return None
+        effect = water_effect.asked({name: values[name] for name in EFFECT_OF}, None if self.instance._state.adding else self.instance.pk)
+        if effect is not None:
+            self.fields['effect_shown'].widget.shown = self._mark(values)
+        return effect
 
 
 
@@ -538,6 +611,11 @@ def loaded_field(code):
 def dose_name(reagent):
     """A simulator field's name: the grams of a reagent."""
     return f'dose_{reagent.key}'
+
+
+def strength_name(reagent):
+    """The field of the strength of the product a reagent is weighed as."""
+    return f'strength_{reagent.key}'
 
 
 class CalculatorForm(forms.Form):
@@ -613,6 +691,7 @@ class CalculatorForm(forms.Form):
     layers = forms.MultipleChoiceField(label=_('Show on the chart'), choices=deffeyes.LAYERS, required=False,
                                        widget=forms.CheckboxSelectMultiple)
 
+    STRENGTHS = [strength_name(reagent) for reagent in dosing.WEIGHED]
     DOSES = [dose_name(reagent) for reagent in dosing.REAGENTS]
     TABS = [
         ('water', _('Water'), ['temperature_c', 'ph', 'ph_scale', 'salinity_ppt', 'alkalinity_mg_l', 'tan_mg_l',
@@ -621,7 +700,7 @@ class CalculatorForm(forms.Form):
         ('system', _('System'), ['volume_m3', 'calcium_mg_l', 'altitude_m']),
         ('target', _('Target'), ['target_ph', 'target_alkalinity_mg_l', 'alkalinity_low_mg_l', 'alkalinity_high_mg_l']),
         ('limits', _('Limits'), ['nh3_n_limit_mg_l', 'co2_limit_mg_l', 'h2s_limit_ug_l', *PH_FIELDS]),
-        ('reagents', _('Reagents'), ['reagents']),
+        ('reagents', _('Reagents'), ['reagents', *STRENGTHS]),
         ('simulator', _('Simulator'), DOSES),
     ]
     DEFAULTS = {
@@ -635,7 +714,7 @@ class CalculatorForm(forms.Form):
         'ph_critical_low': Decimal('6.5'), 'ph_warning_low': Decimal('7.0'), 'ph_warning_high': Decimal('8.0'),
         'ph_critical_high': Decimal('8.5'),
         'reagents': list(dosing.DEFAULT_REAGENTS),
-        **{name: None for name in DOSES},
+        **{name: None for name in (*STRENGTHS, *DOSES)},
         'layers': [key for key, _label in deffeyes.LAYERS],
     }
     # A submitted form carries this, so a chart with every layer unticked, or no reagent, stays so.
@@ -654,6 +733,10 @@ class CalculatorForm(forms.Form):
         for reagent in dosing.REAGENTS:
             self.fields[dose_name(reagent)] = number_field(
                 format_lazy('{} (g)', reagent.formula), 0, 10000000, 1, help_text=reagent.name)
+        for reagent in dosing.WEIGHED:
+            self.fields[strength_name(reagent)] = number_field(
+                format_lazy(_('{} in the product (% by weight)'), reagent.formula), Decimal('0.1'), 100, 1,
+                help_text=_('From the product’s label. Empty: not known, the amounts are of the pure substance only.'))
         self.fields['point'].widget.choices = [('', _('Entered here')), *owner_choices()]
 
     def tabs(self):
@@ -875,6 +958,8 @@ class CalculatorForm(forms.Form):
         return {**mapped,
                 'layers': frozenset(values['layers']), 'chosen': list(values['reagents']),
                 'volume': values['volume_m3'], 'amounts': amounts,
+                'strengths': {reagent.key: values[strength_name(reagent)] for reagent in dosing.WEIGHED
+                              if values[strength_name(reagent)] is not None},
                 'ph_bounds': calculation.PhBounds(*(values[name] for name in PH_FIELDS))}
 
     # -- a unit's or a loop's values --
@@ -902,7 +987,7 @@ class CalculatorForm(forms.Form):
         return data
 
 
-FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours', 'sample_days'])]
+FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours', 'sample_days', 'ask_change'])]
 
 
 class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
@@ -922,12 +1007,16 @@ class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
                       'sample_days': _('Water chemistry › Waiting for a sample lists the units with fish, and their loops, where '
                                        'it is measured and has no value of the last so many days (1: none today); a sensor’s '
                                        'fresh value counts. Empty: nobody is reminded of it. The program starts with the '
-                                       'temperature and the oxygen every day: set your own, with your fish-health service.')}
+                                       'temperature and the oxygen every day: set your own, with your fish-health service.'),
+                      'ask_change': _('In the parameter’s own unit. A value typed further than this from the last one taken at '
+                                      'the point in the 30 days before it is asked about, never refused (8.0 typed as 28.0). '
+                                      'Empty: never asked. The program starts wide: set your own, with your fish-health '
+                                      'service.')}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if not parameters.get(self.instance.parameter).measured:        # worked out: nobody samples it
-            del self.fields['sample_days']
+        if not parameters.get(self.instance.parameter).measured:        # worked out: nobody samples it or types it
+            del self.fields['sample_days'], self.fields['ask_change']
 
     def clean(self):
         cleaned = super().clean()

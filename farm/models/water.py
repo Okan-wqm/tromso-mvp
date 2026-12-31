@@ -165,7 +165,7 @@ class WaterMeasurement(AuditedModel):
     the sample's status is stored: it is judged on read against the limits as they are (WQ-21). The fish
     it concerns are not stored either: they are the stock ledger's on that day.
 
-    Never edited: a sample is voided (its soft delete, with a reason) and entered again, as a stock
+    Never edited: a sample is voided (its soft delete, with a reason) and entered again (`replaces`), as a stock
     operation is. created_by is who recorded it (never a value from the form, WQ-11). The only writer is
     farm/water/services.py.
 
@@ -241,6 +241,9 @@ class WaterMeasurement(AuditedModel):
         decimal_places=parameters.get('phosphate_p_mg_l').decimals, null=True, blank=True)
     notes = models.CharField(_('Notes'), max_length=500, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # Entered again in place of another sample, corrected (`services.record`'s `replaces`, once), as a stock operation and a
+    # treatment are; its id, since no foreign key points at a hypertable.
+    replaces = models.UUIDField(_('Entered again in place of'), null=True, blank=True, editable=False)
 
     objects = SampleManager()
     all_objects = SealedManager()
@@ -253,7 +256,8 @@ class WaterMeasurement(AuditedModel):
         constraints = [
             *_sample_checks(),
         ]
-        indexes = [models.Index(fields=['point', '-measured_at'], name='water_meas_point_time_idx')]
+        indexes = [models.Index(fields=['point', '-measured_at'], name='water_meas_point_time_idx'),
+                   models.Index(fields=['replaces'], condition=Q(replaces__isnull=False), name='water_meas_replaces_idx')]
 
     def __str__(self):
         return f'{self.point} · {moment_name(local_time(self.measured_at, self.point))}'
@@ -298,12 +302,14 @@ class WaterFreshness(AuditedModel):
 
     `sample_days`: how often the farm samples the parameter (farm/water/due.py: the places the water round lists as waiting); empty,
     nobody is reminded of it, and always so for a worked-out value. Seeded by migration 0093 for the temperature and the oxygen
-    alone, every day."""
+    alone, every day. `ask_change`: how far from the last value at its point a value typed is asked about, in the parameter's unit
+    (farm/water/unusual.py); empty, never. Seeded by migration 0094, wide."""
 
     parameter = models.CharField(_('Parameter'), max_length=30, choices=[(each.code, each.label)
                                                                          for each in parameters.BY_CODE.values()], editable=False)
     fresh_hours = models.PositiveIntegerField(_('Fresh for (hours)'))
     sample_days = models.PositiveSmallIntegerField(_('Sampled every (days)'), null=True, blank=True)
+    ask_change = models.DecimalField(_('Ask about a change of more than'), max_digits=8, decimal_places=2, null=True, blank=True)
 
     class Meta:
         db_table = 'water_freshness'
@@ -320,6 +326,8 @@ class WaterFreshness(AuditedModel):
                                                                              sample_days__lte=SAMPLE_DAYS_BOUNDS[1]),
                                    name='chk_water_freshness_sample_days',
                                    violation_error_message=_('From 1 day to a year (365 days).')),
+            models.CheckConstraint(condition=Q(ask_change__isnull=True) | Q(ask_change__gt=0), name='chk_water_freshness_ask_change',
+                                   violation_error_message=_('More than 0.')),
             models.CheckConstraint(condition=Q(is_deleted=False), name='chk_water_freshness_kept'),
         ]
 

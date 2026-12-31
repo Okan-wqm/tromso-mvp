@@ -83,6 +83,7 @@
         <ul class="calc-doses">
           {% for dose in recipe.doses %}
           <li><span class="calc-dose-formula">{{ dose.reagent.formula }}</span> <strong>{% if dose.grams is None %}{% blocktrans trimmed with dose=dose.mg_l|amount:1 %}{{ dose }} g/m³{% endblocktrans %}{% elif dose.grams < 1000 %}{% blocktrans trimmed with grams=dose.grams|amount:1 %}{{ grams }} g{% endblocktrans %}{% else %}{% blocktrans trimmed with kilos=dose.kilograms|amount:3 %}{{ kilos }} kg{% endblocktrans %}{% endif %}</strong>{% if dose.grams is not None %} <span class="calc-dose-rate">{% blocktrans trimmed with dose=dose.mg_l|amount:1 %}({{ dose }} g/m³){% endblocktrans %}</span>{% endif %}
+            {% if dose.product is not None %}<span class="calc-dose-rate">{% if dose.grams is None %}{% blocktrans trimmed with amount=dose.product|amount:1 strength=dose.strength|amount:1 %}as a {{ strength }} % product: {{ amount }} g/m³{% endblocktrans %}{% elif dose.product < 1000 %}{% blocktrans trimmed with amount=dose.product|amount:1 strength=dose.strength|amount:1 %}as a {{ strength }} % product: {{ amount }} g{% endblocktrans %}{% else %}{% blocktrans trimmed with amount=dose.product_kilograms|amount:3 strength=dose.strength|amount:1 %}as a {{ strength }} % product: {{ amount }} kg{% endblocktrans %}{% endif %}</span>{% endif %}
             <span class="calc-dose-move">{% blocktrans trimmed with alkalinity=dose.delta_alkalinity|signed_amount:3 dic=dose.delta_dic|signed_amount:3 %}Δalk {{ alkalinity }}, ΔDIC {{ dic }}{% endblocktrans %}</span></li>
           {% endfor %}
         </ul>
@@ -90,7 +91,7 @@
       </li>
       {% endfor %}
     </ol>
-    <p class="calc-card-help">{% trans "Amounts of the pure substance, for the volume (System tab); a solution or a technical grade weighs more (divide by its strength). Dose in parts and measure the pH again: a strong base or acid moves the pH fast where it goes in." %}</p>
+    <p class="calc-card-help">{% trans "Amounts of the pure substance, for the volume (System tab); a solution or a technical grade weighs more: give its strength (Reagents tab), and what to weigh of it is said beside. Dose in parts and measure the pH again: a strong base or acid moves the pH fast where it goes in." %}</p>
     {% else %}
     <p class="calc-note">{{ result.recipes_note }}</p>
     {% endif %}

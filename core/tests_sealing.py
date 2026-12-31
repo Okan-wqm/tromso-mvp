@@ -267,7 +267,7 @@ SYSTEM_CALLS = {
                                    '§ 15a binds the site, whoever treated); one hidden from the person is said without its '
                                    'medicine and day',
     'farm/health/partial.py:asked': 'the cages of a site with salmonids no lice were counted in, or left out of a treatment: a duty '
-                                    'of the site; a unit the person may not read is said as “units of confidential work”',
+                                    'of the site; a unit the person may not read is said as “units whose fish you may not see”',
     'farm/health/services.py:_carry_floors': 'the withdrawal’s facts: the floors of a treatment entered again in its place go on '
                                              'holding the fish, whoever may see them',
     'farm/health/lice_due.py:_hidden_counts': 'which units have a lice count hidden from the person: left out of the units that '

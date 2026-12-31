@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils.http import urlencode
 
 from core.models import AuditLog
+from core.testing import assert_reads_do_not_grow, reads
 from farm import withdrawal_gate
 from farm.models import Site, WaterFreshness, WaterMeasurement
 from farm.water import due, freshness, sources
@@ -159,6 +160,32 @@ class WaitingTests(ReadAnew, WaterTestCase):
         for number in range(10, 16):
             self.stock(make_unit(f'T-{number}', self.hall, system=self.ras))
         self.assertEqual((reads(), few <= 10), (few, True), few)
+
+    def test_the_rows_read_do_not_grow_with_the_year(self):
+        """Latest asks who waits, and the overview who was measured today, on every opening: the newest value of each, never the samples of
+        the year behind it."""
+        hours = iter((3, 5, 7, 9))
+
+        def grow():
+            hour = next(hours)
+            with withdrawal_gate.opened('test fixture: a sample a day for a year'):
+                WaterMeasurement.objects.bulk_create([
+                    WaterMeasurement(point=point, measured_at=self.noon.replace(hour=hour) - timedelta(days=days), source='manual',
+                                     temperature_c=D('8'), oxygen_mg_l=D('9'), tan_mg_l=D('0.5') if days % 7 == 3 else None)
+                    for point in (self.mid1, self.mid2) for days in range(1, 365)])
+            return 2 * 364
+
+        def asked(answer):
+            with reads() as found:
+                answer()
+            # the samples lie in the hypertable's chunks, each a table of its own to the counters
+            found.counted['public.water_measurements'] = sum(
+                rows for table, rows in found.counted.items() if table.split('.')[-1].startswith('_hyper_'))
+            return found
+        self.every(tan_mg_l=7)
+        for what, answer in (('the list', self.waits),
+                             ('today', lambda: due.measured_today([self.t1, self.t2], 'temperature_c', self.noon))):
+            assert_reads_do_not_grow(self, grow, lambda answer=answer: asked(answer), ['water_measurements'], what)
 
 
 class WaitingPageTests(ReadAnew, WaterTestCase):

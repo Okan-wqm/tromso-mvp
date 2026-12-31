@@ -2958,7 +2958,8 @@ one per parameter, empty for "nobody is reminded of it"; seeded by farm 0093 wit
 else, for the farm to set with its fish-health service. A place is asked only for what is measured there (a value in the last year);
 a unit with none of them is asked for all, unless its loop is where its water is measured. A sensor's fresh value counts as a sample, and
 either oxygen unit is the oxygen. It is a list, never an alarm: a unit with fish and no fresh oxygen is critical by a rule of its own.
-Whether a unit was measured today, whatever the interval, is `due.measured_today(units, code)`, for the pages that ask it. Units whose
+Whether a unit was measured today, whatever the interval, is `due.measured_today(units, code)`, for the pages that ask it. Both take the newest value of each parameter by the point's index, never the
+samples of the year behind it; a parameter with an interval that a place never measures costs that place's samples of the year. Units whose
 fish the person may not see, and places with a sample of those days that they may not read, are left out.
 
 **A unit's water** is read for its middle point (`read.middle_points`, the one definition; `read.unit_water`): what

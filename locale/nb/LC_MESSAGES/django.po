@@ -4281,6 +4281,9 @@ msgstr "En sondedag trenger målinger i (timer)"
 msgid "A probe reading stands for (seconds)"
 msgstr "En sondemåling gjelder i (sekunder)"
 
+msgid "A probe’s calibration is said ahead (days)"
+msgstr "En sondes kalibrering varsles på forhånd (dager)"
+
 msgid "A process value is bound to a piece of equipment or a system."
 msgstr "En prosessverdi knyttes til et utstyr eller et system."
 
@@ -6340,6 +6343,15 @@ msgstr ""
 "Slik måleren eller settet leser den. Med temperaturen regnes metningen ut når den ikke er lagt "
 "inn."
 
+msgid ""
+"As the probe’s maker says, or as you do it. The day counts from the last calibration below, and "
+"is said before it comes on Channels and on the overviews; a calibration that changed nothing is "
+"added too, with the same gain and offset. Empty: nothing is said."
+msgstr ""
+"Slik sondens produsent sier, eller slik dere gjør det. Dagen regnes fra den siste kalibreringen "
+"nedenfor og varsles før den kommer, under Kanaler og på oversiktene; en kalibrering som ikke "
+"endret noe, legges også til, med samme forsterkning og forskyvning. Tomt: ingenting varsles."
+
 msgid "As the records give it now"
 msgstr "Slik registreringene gir den nå"
 
@@ -7192,6 +7204,13 @@ msgstr "Beregnet fra pH, alkalitet, temperatur og saltholdighet."
 msgid "Calculator"
 msgstr "Kalkulator"
 
+#, python-format
+msgid "Calibrate by %(day)s"
+msgstr "Kalibreres innen %(day)s"
+
+msgid "Calibrate every (days)"
+msgstr "Kalibreres hver (dager)"
+
 msgid "Calibrated"
 msgstr "Kalibrert"
 
@@ -7200,6 +7219,10 @@ msgstr "Kalibrert av"
 
 msgid "Calibration"
 msgstr "Kalibrering"
+
+#, python-format
+msgid "Calibration was due %(day)s"
+msgstr "Kalibreringen skulle vært gjort %(day)s"
 
 msgid "Calibrations"
 msgstr "Kalibreringer"
@@ -12455,6 +12478,15 @@ msgstr ""
 " setter noe annet."
 
 msgid ""
+"How many days before its calibration day a probe is marked on Channels and on the overviews, and "
+"never earlier than halfway through its own interval. Which probes have a calibration day is set "
+"on each channel. 0 to 90; 7 until you set another."
+msgstr ""
+"Hvor mange dager før kalibreringsdagen en sonde merkes under Kanaler og på oversiktene, og aldri "
+"før halve intervallet dens er gått. Hvilke sonder som har en kalibreringsdag, settes på hver "
+"kanal. 0 til 90; 7 til du setter noe annet."
+
+msgid ""
 "How many days before its deadline a yearly duty outside this system is marked as due soon on "
 "Reports. 1 to 366; 60 until you set another."
 msgstr ""
@@ -14903,6 +14935,9 @@ msgstr "Notmateriale"
 
 msgid "Never"
 msgstr "Aldri"
+
+msgid "Never calibrated"
+msgstr "Aldri kalibrert"
 
 msgid "Never counted"
 msgstr "Aldri telt"
@@ -18072,6 +18107,9 @@ msgstr "Sondedager som teller"
 
 msgid "Probe days written"
 msgstr "Sondedager skrevet"
+
+msgid "Probes to calibrate"
+msgstr "Sonder å kalibrere"
 
 msgid "Process"
 msgstr "Prosess"
@@ -25578,6 +25616,12 @@ msgstr ""
 
 msgid "To Fiskeridirektoratet; the form is not saved"
 msgstr "Til Fiskeridirektoratet; skjemaet er ikke lagret"
+
+msgid "To calibrate"
+msgstr "Skal kalibreres"
+
+msgid "To calibrate or not"
+msgstr "Skal kalibreres eller ikke"
 
 msgid "To correct it, ask someone who may void records to void it; then record it again."
 msgstr ""

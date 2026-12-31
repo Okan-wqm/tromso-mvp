@@ -5694,6 +5694,7 @@
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bench.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_calibration_history.py",
         "sensors/tests/test_closed_days_left.py",
         "sensors/tests/test_demo.py",
@@ -8177,6 +8178,30 @@
           "unseen": ""
         },
         {
+          "name": "calibration_soon_days",
+          "field": "calibration_soon_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sensors"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "sensors"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "server_silent_minutes",
           "field": "server_silent_minutes",
           "type": "smallint",
@@ -8515,6 +8540,12 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_calibration_soon_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_server_silent_minutes",
           "kind": "check",
           "fields": [],
@@ -8643,6 +8674,7 @@
             "salted_window_days": "Water",
             "salted_spread_hours": "Water",
             "device_offline_intervals": "Sensors",
+            "calibration_soon_days": "Sensors",
             "server_silent_minutes": "Server",
             "sea_unit_max_fish": "Sites at sea",
             "cage_max_density": "Sites at sea",
@@ -8717,6 +8749,7 @@
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
         "experiments/tests/world.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_read.py",
         "alarms/tests/test_freshness.py",
         "alarms/tests/test_looks_salted.py",
@@ -65933,6 +65966,8 @@
         "left_out": false
       },
       "tests": [
+        "experiments/tests/test_calibration_sealed.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_calibration_history.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_pages.py",
@@ -66661,6 +66696,28 @@
           "unseen": ""
         },
         {
+          "name": "calibrate_every_days",
+          "field": "calibrate_every_days",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "ChannelForm › Calibration"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "sensors"
+          ],
+          "shown_at": [
+            "the read page of channels",
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "ph_scale",
           "field": "ph_scale",
           "type": "varchar(5)",
@@ -66811,6 +66868,12 @@
           "conditional": false
         },
         {
+          "name": "chk_sensors_channel_calibrate_every",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_sensors_channel_ph_scale",
           "kind": "check",
           "fields": [],
@@ -66911,6 +66974,7 @@
             "range_min": "Storing",
             "range_max": "Storing",
             "state": "Storing",
+            "calibrate_every_days": "Calibration",
             "version": ""
           }
         }
@@ -66935,12 +66999,14 @@
         "farm/tests/story_ch12b.py",
         "farm/tests/test_sensor_ph_scale.py",
         "reports/tests/test_how_filed.py",
+        "experiments/tests/test_calibration_sealed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_moved_out.py",
         "experiments/tests/test_review.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
@@ -67831,6 +67897,7 @@
         "core/tests_workspaces.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_broker_user_once.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_ingest_state.py",
         "sensors/tests/test_operations.py",
@@ -69565,6 +69632,7 @@
         "experiments/tests/test_moved_out.py",
         "monitoring/tests/test_tiles.py",
         "sensors/tests/__init__.py",
+        "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_chart_data.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",

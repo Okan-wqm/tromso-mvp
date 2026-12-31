@@ -4305,6 +4305,9 @@ msgstr "Bir sensör günü şu kadar saatte ölçüm ister (saat)"
 msgid "A probe reading stands for (seconds)"
 msgstr "Bir sensör ölçümünün geçerli olduğu süre (saniye)"
 
+msgid "A probe’s calibration is said ahead (days)"
+msgstr "Bir probun kalibrasyonu önceden bildirilir (gün)"
+
 msgid "A process value is bound to a piece of equipment or a system."
 msgstr "Proses değeri bir ekipman parçasına veya bir sisteme atanır."
 
@@ -6364,6 +6367,15 @@ msgid ""
 "entered."
 msgstr "Ölçerin veya kitin okuduğu gibi. Sıcaklıkla birlikte, girilmezse doygunluk hesaplanır."
 
+msgid ""
+"As the probe’s maker says, or as you do it. The day counts from the last calibration below, and "
+"is said before it comes on Channels and on the overviews; a calibration that changed nothing is "
+"added too, with the same gain and offset. Empty: nothing is said."
+msgstr ""
+"Probun üreticisinin söylediği ya da sizin uyguladığınız gibi. Gün, aşağıdaki son kalibrasyondan "
+"sayılır ve gelmeden önce Kanallar’da ve genel bakış sayfalarında bildirilir; hiçbir şeyi "
+"değiştirmeyen bir kalibrasyon da aynı kazanç ve ofsetle eklenir. Boş: hiçbir şey bildirilmez."
+
 msgid "As the records give it now"
 msgstr "Kayıtların şimdi verdiği gibi"
 
@@ -7220,6 +7232,13 @@ msgstr "pH, alkalinite, sıcaklık ve tuzluluktan hesaplandı."
 msgid "Calculator"
 msgstr "Hesaplayıcı"
 
+#, python-format
+msgid "Calibrate by %(day)s"
+msgstr "En geç %(day)s tarihinde kalibre edin"
+
+msgid "Calibrate every (days)"
+msgstr "Kalibrasyon aralığı (gün)"
+
 msgid "Calibrated"
 msgstr "Kalibre edildi"
 
@@ -7228,6 +7247,10 @@ msgstr "Kalibre eden"
 
 msgid "Calibration"
 msgstr "Kalibrasyon"
+
+#, python-format
+msgid "Calibration was due %(day)s"
+msgstr "Kalibrasyonun günü geçti: %(day)s"
 
 msgid "Calibrations"
 msgstr "Kalibrasyonlar"
@@ -12507,6 +12530,16 @@ msgstr ""
 " kadar 31."
 
 msgid ""
+"How many days before its calibration day a probe is marked on Channels and on the overviews, and "
+"never earlier than halfway through its own interval. Which probes have a calibration day is set "
+"on each channel. 0 to 90; 7 until you set another."
+msgstr ""
+"Bir probun kalibrasyon gününden kaç gün önce Kanallar’da ve genel bakış sayfalarında "
+"işaretleneceği; hiçbir zaman kendi aralığının yarısı dolmadan önce değil. Hangi probların "
+"kalibrasyon günü olduğu her kanalda ayarlanır. 0 ile 90 arası; siz başka bir değer verene kadar "
+"7."
+
+msgid ""
 "How many days before its deadline a yearly duty outside this system is marked as due soon on "
 "Reports. 1 to 366; 60 until you set another."
 msgstr ""
@@ -14965,6 +14998,9 @@ msgstr "Ağ malzemesi"
 
 msgid "Never"
 msgstr "Hiç"
+
+msgid "Never calibrated"
+msgstr "Hiç kalibre edilmedi"
 
 msgid "Never counted"
 msgstr "Hiç sayılmadı"
@@ -18129,6 +18165,9 @@ msgstr "Sayılan sensör günleri"
 
 msgid "Probe days written"
 msgstr "Yazılan sensör günleri"
+
+msgid "Probes to calibrate"
+msgstr "Kalibre edilecek problar"
 
 msgid "Process"
 msgstr "Süreç"
@@ -25650,6 +25689,12 @@ msgstr ""
 
 msgid "To Fiskeridirektoratet; the form is not saved"
 msgstr "Fiskeridirektoratet’e; form kaydedilmedi"
+
+msgid "To calibrate"
+msgstr "Kalibre edilecek"
+
+msgid "To calibrate or not"
+msgstr "Kalibre edilecek ya da değil"
 
 msgid "To correct it, ask someone who may void records to void it; then record it again."
 msgstr "Düzeltmek için kayıtları iptal edebilen birinden iptal etmesini isteyin; sonra yeniden kaydedin."

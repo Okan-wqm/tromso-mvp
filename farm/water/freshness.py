@@ -5,6 +5,8 @@ code's:
 - how far ahead of the server's clock a value may be stamped and still count as fresh (the platform settings' clock
   tolerance, `tolerance`): one moment for two clocks. A value further ahead, up to the ingest contract's hour
   (evaluate.MAX_AHEAD), still decides its unit's status and its alarm is never delayed (alarms/sources.py seen_at).
+- per parameter, how often the farm samples it (the same row, `sample_days`): what the water round lists as waiting
+  (farm/water/due.py). It judges no value.
 A live value's freshness is its channel's (sensors.Channel `fresh_s`: its heartbeat times its own `fresh_heartbeats`).
 A worked-out value (NH₃-N, NH₄-N: a parameter with declared `inputs`) is never fresher than its oldest input
 (`derived_until`): it stops being fresh when the first value it was worked out from does, never later than its own row.
@@ -24,6 +26,9 @@ from datetime import timedelta
 
 # How long a freshness may be, in hours: at least an hour, at most a year. The refusal of nonsense, never a value in force.
 FRESH_HOURS_BOUNDS = (1, 8760)
+
+# How long a sampling interval may be, in days.
+SAMPLE_DAYS_BOUNDS = (1, 365)
 
 _held = {}
 _lock = threading.Lock()
@@ -47,7 +52,9 @@ def forget(*args, **kwargs):
 def _load():
     from core import platform
     from farm.models import WaterFreshness
-    return {'hours': dict(WaterFreshness.objects.values_list('parameter', 'fresh_hours')),
+    rows = list(WaterFreshness.objects.values_list('parameter', 'fresh_hours', 'sample_days'))
+    return {'hours': {code: hours for code, hours, _days in rows},
+            'sample_days': {code: days for code, _hours, days in rows if days is not None},
             'tolerance': timedelta(seconds=platform.clock_tolerance_seconds())}
 
 
@@ -71,6 +78,11 @@ def hours(code):
 
 def fresh_for(code):
     return timedelta(hours=hours(code))
+
+
+def sample_days():
+    """{parameter: days} of the parameters the farm samples at an interval; one without is not reminded of."""
+    return dict(_rules()['sample_days'])
 
 
 def tolerance():

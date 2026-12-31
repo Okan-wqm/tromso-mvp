@@ -627,6 +627,11 @@ ESCALATION_BOUNDS = {Severity.CRITICAL: (1, 30), Severity.WARNING: (1, 1440)}
 REPEAT_BOUNDS = {Severity.CRITICAL: (1, 240), Severity.WARNING: (0, 1440)}
 # What a policy's row written without the column gets (an older server beside the new schema): told again, the safe side.
 REPEAT_DEFAULT = 15
+# Warn of an empty shift ahead (days): how far ahead the pages look for a time when a rule that tells only the people on
+# shift names nobody (alarms/read.py empty_shifts). 0: never. A critical is seeded with a week: a farm that plans its shifts
+# two weeks ahead never reads it, one that has not planned the coming week does. A warning is seeded with 0.
+SHIFT_AHEAD_BOUNDS = (0, 28)
+SHIFT_AHEAD_DEFAULT = 7
 ATTEMPTS_BOUNDS = (1, 20)
 # Retry after (seconds), per severity: a second to five minutes between two attempts of a critical notification (it is
 # tried again, the wait doubling up to the severity's escalation time, until its alarm is acknowledged or cleared:
@@ -689,6 +694,9 @@ class SeverityPolicy(AuditedModel):
     escalation_minutes = models.PositiveIntegerField(_('Escalate after (minutes)'))
     # A row written outside the form (a restore, a hand edit) without it is told again: the critical's seeded time.
     repeat_minutes = models.PositiveIntegerField(_('Tell again after (minutes)'), db_default=REPEAT_DEFAULT)
+    shift_ahead_days = models.PositiveSmallIntegerField(
+        _('Warn of an empty shift ahead (days)'), db_default=SHIFT_AHEAD_DEFAULT,
+        validators=[MinValueValidator(SHIFT_AHEAD_BOUNDS[0]), MaxValueValidator(SHIFT_AHEAD_BOUNDS[1])])
     delivery_attempts = models.PositiveIntegerField(
         _('Delivery attempts'), validators=[MinValueValidator(ATTEMPTS_BOUNDS[0]), MaxValueValidator(ATTEMPTS_BOUNDS[1])])
     retry_seconds = models.PositiveIntegerField(_('Retry after (seconds)'))
@@ -724,6 +732,9 @@ class SeverityPolicy(AuditedModel):
                                    name='chk_alarm_severity_policies_escalation'),
             models.CheckConstraint(condition=_per_severity('repeat_minutes', REPEAT_BOUNDS),
                                    name='chk_alarm_severity_policies_repeat'),
+            models.CheckConstraint(condition=Q(shift_ahead_days__gte=SHIFT_AHEAD_BOUNDS[0],
+                                               shift_ahead_days__lte=SHIFT_AHEAD_BOUNDS[1]),
+                                   name='chk_alarm_severity_policies_shift_ahead'),
             models.CheckConstraint(condition=Q(delivery_attempts__gte=ATTEMPTS_BOUNDS[0],
                                                delivery_attempts__lte=ATTEMPTS_BOUNDS[1]),
                                    name='chk_alarm_severity_policies_attempts'),

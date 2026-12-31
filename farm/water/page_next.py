@@ -1,4 +1,4 @@
-"""Operations › Water chemistry's Latest and History in the new look (farm.water.views.water_page behind `?ui=next`): the
+"""Operations › Water chemistry's Latest, Waiting for a sample and History in the new look (farm.water.views.water_page behind `?ui=next`): the
 table on the shared list page (island `list-page`, frontend/islands/ui/ListPage.tsx, words of core/listprops.py) from the
 context the view read for the classic page (templates/farm/water.html), in its words: the same rows, the same values
 judged on read (farm/water/read.py), the same filters as one GET form with the same names and values. The tabs, the
@@ -25,15 +25,14 @@ def _columns(parameters):
     return [L.column(parameter.code, parameter.short, numeric=True) for parameter in parameters]
 
 
-def _toolbar(label, filters, keep=()):
-    return {'label': label, 'search': None, 'keep': [{'name': name, 'value': str(value)} for name, value in keep],
-            'filters': filters, 'submit': _('Filter'), 'add': None}
-
-
 def _sites(context):
     site = context['site']
     return L.choice('site', _('Site'), site.pk if site else '',
                     [('', _('All sites')), *((each.pk, each.name) for each in context['sites'])])
+
+
+def _status(context):
+    return L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']])
 
 
 def latest_props(request, context):
@@ -59,23 +58,51 @@ def latest_props(request, context):
         rows.append(L.row(f'{at}-{key}', cells,
                           [L.link(row['history_url'], _('History'), 'history')],
                           status=water.status if water.status in ALERT_ROWS else None))
-    notices = []
-    if context['sensors_failed']:
-        notices.append(L.notice('sensors-failed', 'warning', _(
-            'The live sensor values could not be read: the values below come from the water samples only.')))
     return {
         'csrfToken': '', 'tabs': None,
-        'toolbar': _toolbar(_('Water chemistry'), [_sites(context)]),
-        'notices': notices, 'lines': [],
+        'toolbar': L.bar(request, _('Water chemistry'), [_sites(context), _status(context)]),
+        'notices': _sensors_failed(context), 'lines': [],
         'table': {'label': _('Latest water values, scrolls sideways'),
                   'columns': [L.column('point', _('Sampling point')), L.column('status', _('Status')),
                               *_columns(context['columns'])],
                   'rows': rows, 'actionsLabel': _('History')},
-        'empty': {'title': _('No units yet'), 'text': _(
+        'empty': {'title': _('No %(plural)s match these filters') % {'plural': _('sampling points')}, 'text': None,
+                  'link': {'href': context['latest_url'], 'label': _('Clear filters')}, 'add': None}
+        if context['chosen_status'] else {'title': _('No units yet'), 'text': _(
             'Water is sampled at the sampling points of the tanks, ponds and cages of Setup, of the loops of its systems '
             'and of its equipment.'), 'link': None, 'add': None},
         'pager': None,
     }
+
+
+def waiting_props(request, context):
+    """Waiting for a sample: a row per place that waits today (farm/water/due.py), what it waits for with when each was last
+    measured there, and its way into the sample form."""
+    rows = []
+    for row in context['rows']:
+        owner, point = row['owner'], row['point']
+        place = owner.site.name if row['loop'] else f'{owner.production_department.name}, {owner.production_department.site.name}'
+        rows.append(L.row('-'.join(map(str, owner_key(owner))), {
+            'point': L.cell(owner.code, href=row['history_url'], strong=True,
+                            sub=[f'{point.name} · {point.get_kind_display()}' if point else _('No sampling point'), place]),
+            'waits': L.cell(sub=row['waits']),
+        }, [L.link(row['record_url'], _('Record sample'), 'plus', labelled=True)] if row['record_url'] else []))
+    return {
+        'csrfToken': '', 'tabs': None,
+        'toolbar': L.bar(request, _('Water chemistry'), [_sites(context)], keep=[('view', 'waiting')]),
+        'notices': _sensors_failed(context), 'lines': [str(context['sampled_every'])],
+        'table': {'label': _('Waiting for a sample'),
+                  'columns': [L.column('point', _('Sampling point')), L.column('waits', _('Waits for'))],
+                  'rows': rows, 'actionsLabel': _('Actions')},
+        'empty': {'title': _('No unit waits for a sample today.'), 'text': None, 'link': None, 'add': None},
+        'pager': None,
+    }
+
+
+def _sensors_failed(context):
+    return [L.notice('sensors-failed', 'warning', _(
+        'The live sensor values could not be read: the values below come from the water samples only.'))] \
+        if context['sensors_failed'] else []
 
 
 def history_props(request, context):
@@ -119,7 +146,7 @@ def history_props(request, context):
             'A page shows at most %(days)s days: the first day was moved.', context['span']) % {'days': context['span']}))
     return {
         'csrfToken': '', 'tabs': None,
-        'toolbar': _toolbar(_('Water chemistry'), filters, keep=[('view', 'history')]),
+        'toolbar': L.bar(request, _('Water chemistry'), filters, keep=[('view', 'history')]),
         'notices': notices, 'lines': [],
         'table': {'label': _('Water samples, scrolls sideways'),
                   'columns': [L.column('measured', _('Measured at')), L.column('point', _('Sampling point')),
@@ -133,6 +160,7 @@ def history_props(request, context):
 
 
 def page_props(request, context):
-    """The list page's props of the tab the view drew (`showing_history`), from its context."""
-    return history_props(request, context) if context['showing_history'] else latest_props(request, context)
+    """The list page's props of the tab the view drew (`showing_history`, `showing_waiting`), from its context."""
+    props = history_props if context['showing_history'] else waiting_props if context['showing_waiting'] else latest_props
+    return props(request, context)
 

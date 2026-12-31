@@ -246,6 +246,11 @@ SYSTEM_CALLS = {
     'reports/compute/__init__.py:_notice_owed': 'from when a notice is owed at once, over the fish of every unit, as the notice '
                                                 'itself counts them',
     'reports/compute/common.py:fingerprint': 'the fingerprint of the rows a filed report read, as compute read them',
+    'reports/compute/common.py:fingerprints': 'the same fingerprints of several reports, worked out by the database',
+    'reports/changed.py:since_filed': 'which of the rows a filed report read changed since: one the person may not read is '
+                                      'counted, never named',
+    'reports/changed.py:_said': 'the same rows again: whether the log keeps an entry from the person, and the words of a change '
+                                'it has none of, of rows they may read',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
     'farm/health/withdrawal.py:_harvest_lines': 'the withdrawal’s facts: the harvests of every unit',
@@ -263,8 +268,12 @@ SYSTEM_CALLS = {
                                    'medicine and day',
     'farm/health/partial.py:asked': 'the cages of a site with salmonids no lice were counted in, or left out of a treatment: a duty '
                                     'of the site; a unit the person may not read is said as “units of confidential work”',
+    'farm/health/services.py:_carry_floors': 'the withdrawal’s facts: the floors of a treatment entered again in its place go on '
+                                             'holding the fish, whoever may see them',
     'farm/health/lice_due.py:_hidden_counts': 'which units have a lice count hidden from the person: left out of the units that '
                                               'are said to wait for one',
+    'farm/water/due.py:_hidden': 'which sampling points have a sample hidden from the person: left out of the places that are said to '
+                                 'wait for one',
     'farm/health/sign.py:of_sites': 'what holds the fish of a site, wherever they were treated; what is told of it is only what '
                                     'the person may read (`_readable`)',
     'inventory/ordered.py:order_of': 'the store’s deliveries of a lot (a delivery is never hidden): what it was ordered for',
@@ -306,6 +315,7 @@ SYSTEM_CALLS = {
                                      'person does not see still has its day (12b-G11); only the days are read',
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
+    'reports/due.py:due_of': 'the same due list for one site and a span of days (a site’s reports of a year)',
     'reports/due.py:no_longer_match': 'the due list’s duties that no longer match, over every unit',
     'alarms/sources.py:_unreached': 'the alarm system supervises itself: the critical alarms told to nobody (each an '
                                     'alarm of its own that names nothing of it)',
@@ -411,6 +421,11 @@ RAW_SQL = {
     'alarms/worker.py:Worker._holds': 'the worker’s backend pid, no rows',
     'alarms/worker.py:Worker._lead': 'the worker’s advisory lock and backend pid, no rows',
     'alarms/worker.py:Worker._session': 'the worker’s application name, no rows',
+    'core/audit.py:_written.read': 'the record types, or the people, the log has an entry of, from its index: they are only '
+                                   'looked for among the entries the person may read (`values_told`), or pick the seals '
+                                   'that say anything of the log',
+    'core/audit.py:values_told': 'which of those the entries the person may read have: the log’s own sealed read, compiled '
+                                 'into it',
     'core/checks.py:plain_private_values': 'a deployment check over the log’s private values, as the system',
     'core/checks.py:version_columns': 'a deployment check counting kept versions whose keys are not their table’s '
                                       'columns: counts per table, no row, as the system',
@@ -437,7 +452,10 @@ RAW_SQL = {
     'core/versions.py:resync': 'the repair bringing a kept table’s versions in step with its rows, as the system',
     'inventory/feed_plan.py:snapshot': 'the isolation of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
+    'knowledge/extraction.py:_place': 'the advisory locks that are the places of the PDFs being read, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
+    'reports/compute/common.py:fingerprints': 'a hash of the rows a filed report reads, worked out by the database: a hash '
+                                              'per report, no row, as the system (as `fingerprint` takes it)',
     'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
     'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
@@ -588,6 +606,8 @@ SEALED_PAST_THE_SEAL = {
     'core/versions.py:as_of': 'a kept row as it was, by its id: of a sealed model only the rows its sealed manager’s '
                               'own query returns, over the version then and over the row now',
     'experiments/sealing.py:holders': 'the people who hold Oversee (a user model, not a sealed one)',
+    'farm/health/read.py:entered_again': 'the ids of treatments the caller holds that are entered again already, once '
+                                         '(a column of the new one, nothing else of it)',
     'farm/health/withdrawal.py:blockers_while_live': 'the what-if of a record the caller holds, by its own id, rolled '
                                                      'back',
     'farm/health/withdrawal.py:weighed': 'the what-if of a record the caller holds, by its own id, rolled back',
@@ -603,6 +623,7 @@ SEALED_PAST_THE_SEAL = {
     'farm/withdrawal_gate.py:_weigh': 'the stored row being saved, by its own id',
     'alarms/place.py:places': 'the units and systems of the points of alarms about to open (ids), read as stored by the '
                               'alarm loop',
+    'experiments/read.py:led': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/sealing.py:_members': 'the provider: a person’s team places, what the seal reads grants from',
     'experiments/sealing.py:_shares': 'the provider: a person’s shares, what the seal reads grants from',
     'experiments/sealing.py:hidden_work': 'the provider: the experiments hidden from the person (the seal itself)',
@@ -613,7 +634,6 @@ SEALED_PAST_THE_SEAL = {
     'experiments/sealing.py:load': 'the provider: a person’s viewer (their teams, shares, the private experiments)',
     'experiments/sealing.py:note_reads': 'the provider: which experiments shown were sealed (the read log)',
     'experiments/sealing.py:reach': 'the provider: the person’s Reach, one statement over the experiments',
-    'experiments/services.py:is_lead': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/services.py:take_lead': 'the platform admin takes the lead of an experiment with none: its team as '
                                          'stored, written in one transaction',
     'farm/stock/again.py:_entered_again': 'which voided operations are entered again already, one hidden from the person too: '
@@ -776,8 +796,9 @@ SEALED_JOINS = {
     **_joins('experiments/resources.py:ShareForm.__init__', ('groups__isnull',), ROLES),
     **_joins('farm/forms/water.py:RoundScopeForm.points', ('system_links__system',), CHOSEN_SYSTEM),
     **_joins('farm/harvest/views.py:_filtered', ('batches__movements__in', 'harvests__operation__movements__in',
-                                                 'movements__in', 'production_departments__tanks__movements__in',
-                                                 'tanks__movements__in'), HARVESTED),
+                                                 'movements__in', 'operation__harvest_record__purpose__in',
+                                                 'production_departments__tanks__movements__in', 'tanks__movements__in'),
+             HARVESTED),
     # The tonnes planned for one slaughter day at a facility: the plans the reader may see, each with its own harvest.
     **_joins('farm/harvest/read.py:day_loads', ('operation__harvest_record__facility', 'operation__harvest_record__facility__in'),
              'the plans are read through their sealed manager; the harvest joined is the plan’s own, of the same unit and day'),

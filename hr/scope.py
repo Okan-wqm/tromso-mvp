@@ -26,6 +26,7 @@ from .names import by_name
 
 ALL = 'hr.all_employee'
 ALL_PRODUCTION = 'hr.all_production_employee'
+CREW = 'hr.crew_shiftassignment'
 PRODUCTION, OFFICE = 'production', 'office'
 
 # A placement in a live production department: what makes a person a production person on its days.
@@ -221,6 +222,14 @@ def team(user, day=None, realm=None):
         members = Posting.objects.filter(managed(user) & covering(day)).values('employee')
         people = Employee.objects.filter(Q(user=user) | Q(pk__in=members))
     return (people.filter(in_realm(realm, day)) if realm is not None else people).order_by(*by_name())
+
+
+def duty_known(user, accounts):
+    """Those of `accounts` (ids) of whom `user` may know whether they are on shift now: with the right to read the schedule
+    or the attendance, the people they reach today (`team`)."""
+    if not accounts or not (user.has_perm('hr.view_shiftassignment') or user.has_perm('hr.view_attendancerecord')):
+        return set()
+    return set(team(user).filter(user__in=accounts).values_list('user', flat=True))
 
 
 def can_reach(user, employee, day=None):

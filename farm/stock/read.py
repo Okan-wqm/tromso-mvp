@@ -318,7 +318,7 @@ def batches_ever_in(unit_ids):
     every line (`ledger`), and whether they were found hung on which other units were asked with this one."""
     unit_ids = list(unit_ids)
     with sealing.system('the batches that were in a unit, as stored'):
-        found = set(live_lines().filter(unit_id__in=unit_ids).values_list('batch_id', flat=True).distinct())
+        found = set(live_lines().filter(unit_id__in=unit_ids).order_by().values_list('batch_id', flat=True).distinct())
     return found - sealing.hidden_among(Batch, found)
 
 
@@ -529,11 +529,26 @@ class Presence:
         return cls(lines.values_list('unit_id', 'batch_id', 'operation__date', 'count_delta'))
 
     @classmethod
-    def of_units(cls, unit_ids, since=None):
+    def of_units(cls, unit_ids, first=None, last=None, since=None):
+        """`since`: only the batches with fish there on a day from it on (`there_since`): the same answers for those days,
+        and nothing of the batches that had left before it.
+        `first`, `last`: only the days between them are asked about. The lines before `first` are read summed, as fish
+        that came on the day before it, and those after `last` likewise on the day after it: the same answers for those
+        days, and the batches ever there (without `since`), without a row for each line of the years outside them."""
         lines = live_lines().filter(unit_id__in=unit_ids)
         if since is not None:
             lines = lines.filter(batch_id__in={batch_id for _unit_id, batch_id in there_since(unit_ids, since)})
-        return cls._of(lines)
+        if first is None and last is None:
+            return cls._of(lines)
+        within, summed = lines, []
+        if first is not None:
+            within, summed = within.filter(operation__date__gte=first), [(lines.filter(operation__date__lt=first), first - DAY)]
+        if last is not None:
+            within = within.filter(operation__date__lte=last)
+            summed.append((lines.filter(operation__date__gt=last), last + DAY))
+        rows = [(unit_id, batch_id, day, count) for outside, day in summed for unit_id, batch_id, count in
+                outside.order_by().values_list('unit_id', 'batch_id').annotate(Sum('count_delta'))]
+        return cls([*rows, *within.values_list('unit_id', 'batch_id', 'operation__date', 'count_delta')])
 
     @classmethod
     def of_batches(cls, batch_ids, moves=False):

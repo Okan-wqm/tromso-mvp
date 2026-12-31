@@ -280,6 +280,10 @@ class PlanStatus(models.TextChoices):
     CANCELLED = 'cancelled', _('Cancelled')
 
 
+# The plans neither recorded nor cancelled (HandlingPlanItem.is_open), as a condition of a query.
+OPEN_PLANS = Q(cancelled_reason='') & (Q(operation__isnull=True) | Q(operation__is_deleted=True))
+
+
 class LivePlanItems(LivePlans):
     """Live plan items of live units: a deleted unit hides its items, and they come back with it."""
 
@@ -332,6 +336,11 @@ class HandlingPlanItem(AuditedModel):
                                   related_name='plan_items', verbose_name=_('Recorded as'))
     cancelled_reason = models.CharField(_('Cancelled because'), max_length=500, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
+
+    # Whether the person saving it went on although it is for more than its unit is expected to hold (the plan's form,
+    # farm/harvest/enough.py), kept with its words in the activity log, and why its kilos were not checked: of the save
+    # under way, never stored here.
+    gone_past, unchecked = False, ''
 
     objects = LivePlanItems()
 

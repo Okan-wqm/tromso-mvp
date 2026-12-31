@@ -16,6 +16,7 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 | TimescaleDB's own jobs | `scripts/heartbeat.sh` | a job of the database's scheduler (the readings' and the rollups' compression, the rollups' refresh) failed its last run, was switched off, is more than `HEARTBEAT_JOB_LATE_MINUTES` (60) past its start (the scheduler is not running: out of background workers, [upgrade.md](upgrade.md)), or has been running for longer than that (a run that hangs, or one cut off without a word: the backup role cannot tell them apart, and a run of the last minutes is never called late). The disk budget depends on them |
 | Backups | `agent.sh health` (the backup service's health check) | a dump, base backup or ship failed last or is overdue; the weekly check or the retention failed; **the database's WAL archiver is failing** (`pg_stat_archiver`); a ship found a WAL segment shorter than 16 MiB; **the owner's monthly prune is overdue** (`prunecheck`) |
 | The backup's own proof | `agent.sh proof-health` (the health check of the service `proof`; the heartbeat says it as `backup proof`) | the last restore of the newest dump into a throwaway database failed, found a table's rows not as counted, was not started for want of room or memory, or is more than two days overdue (`BACKUP_PROOF_DAYS`, 7) |
+| An upgrade half done | `scripts/heartbeat.sh` (`scripts/upgrade.sh state`) | an upgrade or a way back that stopped in the middle, or that a restart of the server cut, and that nobody is running: the console may be down until somebody goes on ([upgrade.md](upgrade.md)); one under way is no failure of this line (its stopped services are, of theirs) |
 | The disk | `scripts/heartbeat.sh` | the disk Docker keeps the volumes on is over `HEARTBEAT_DISK_PERCENT` (80 %): the database and the WAL archive stop when it is full |
 | Certificates | `scripts/heartbeat.sh` | the console's or the broker's certificate ends within `HEARTBEAT_CERT_DAYS` (21) days |
 | Sensors | `scripts/heartbeat.sh` | no reading stored for `HEARTBEAT_SILENCE_MINUTES` (30; `0` before the farm has sensors) |
@@ -54,6 +55,14 @@ It has up to three checks there:
 - **the too-old readings' own check** (optional, recommended): readings refused as too old (a device whose clock went
   back) fail until a technician fixes the device, so they too may have a check of their own, `HEARTBEAT_TOO_OLD_URL`
   and `HEARTBEAT_TOO_OLD_FAIL_URL`, set up and checked as the kept loss's is (`too old check:`; none is an ok line).
+
+**The console shows it too.** Every run writes each check's name and state (in order, a warning, not in order, not yet), when
+the last dump, the last ship and the last proof were made, and how full the disk is, to the table behind the console's Server
+page (Company › Administration › Server; README, Server page): for the person at the farm who does not sign in here. The words of
+the lines stay on the server and at the monitor, they may name its folders and addresses. The page says itself when it has
+heard nothing for 20 minutes (Platform settings). It calls nobody: the monitor does. `--say` writes nothing. A write that fails is the line `server page:`, a
+failure of the main check: `check-roles.sh` tells whether the backup role has its right on the table (`grants.sql`, made again at
+every release).
 
 Each check of its own is pinged before the main check. A ping its monitor does not take (a check deleted or paused
 there answers 404) is a failure of the main check, `kept loss check: its monitor did not take the ping (...)`, so a
@@ -157,6 +166,8 @@ lower bound; `RESET=1` starts the count again, before a change whose effect is t
 with `$1` in place of each value (`pg_stat_statements`). It writes no slow statement to its log, and of a refused one the
 error alone, because the program's statements hold what people typed, and the log is kept for months outside the rules on
 privacy and erasure; the web server's, the jobs' and the alarm worker's logs leave the refused row out too (`core/logs.py`).
+The one-time link of an invitation or a reset mail opens an account while it lives: these logs keep its beginning only
+(`/accounts/reset/(not logged)`), whatever follows it, and the proxy's log leaves the key out of the link too.
 
 ## When the alarm worker is red
 

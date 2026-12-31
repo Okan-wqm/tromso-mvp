@@ -36,8 +36,8 @@ class TooSoon:
     def message(self):
         sealing.name(Treatment, [self.course.pk])        # words kept in the log are judged by the course they name
         if withdrawal.hidden_rows(Treatment, [self.course.pk]):
-            said = _('A chitin synthesis inhibitor was given in the feed at %(site)s in the same period, in confidential work '
-                     'that is not shared with you.') % {'site': self.site.name}
+            said = _('A chitin synthesis inhibitor was given in the feed at %(site)s in the same period. The days are not '
+                     'shown: you may not see the fish of all its units.') % {'site': self.site.name}
         elif self.later:
             said = _('%(medicine)s was given in the feed at %(site)s from %(date)s.') % {
                 'medicine': self.course.medicine, 'site': self.site.name, 'date': shown_date(self.course.start_date)}
@@ -68,9 +68,10 @@ class ShrimpFields:
             'site': self.site.name, 'medicine': self.medicine}
 
 
-def asked(units, first, last, medicine):
+def asked(units, first, last, medicine, without=None):
     """What a course of `medicine` in `units` from `first` to `last` asks: [ShrimpFields, TooSoon] of its site, or nothing when it
-    is no chitin synthesis inhibitor. Courses that share a day with it are the same round, given cage by cage."""
+    is no chitin synthesis inhibitor. Courses that share a day with it are the same round, given cage by cage.
+    `without`: the id of a treatment this one is entered in place of, which counts no more."""
     if medicine is None or medicine.lice_report_code not in SUBSTANCES or not units:
         return []
     site = units[0].production_department.site
@@ -84,7 +85,7 @@ def asked(units, first, last, medicine):
         rows = list(Treatment.objects.filter(
             method=TreatmentMethod.IN_FEED, medicine__lice_report_code__in=SUBSTANCES,
             units__production_department__site=site, end_date__gt=months_after(first, -months),
-            start_date__lt=months_after(last, months)).exclude(start_date__lte=last, end_date__gte=first)
+            start_date__lt=months_after(last, months)).exclude(start_date__lte=last, end_date__gte=first).exclude(pk=without)
             .select_related('medicine').order_by('end_date', 'pk').distinct())
     if not rows:
         return found

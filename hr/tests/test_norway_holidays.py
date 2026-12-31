@@ -92,7 +92,7 @@ class ShownFirstTests(NorwayCase):
         self.assertEqual(self.form().shown_year, 2027)
         page = self.client.post(reverse(URL), {'year': 2026, '_draft': 'year'})
         self.assertContains(page, 'Every public holiday of 2026 is in the list.')
-        self.assertContains(page, 'button-inline" disabled')
+        self.assertContains(page, 'data-variant="primary" disabled')
 
 
 class SavedTests(NorwayCase):

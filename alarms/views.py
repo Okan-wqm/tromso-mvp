@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from core import navigation
+from core import followed, navigation, ui
 from core.crud import render_page
 from core.dbgrid import PAGE_SIZE
 from core.numbers import read_whole
@@ -47,7 +47,6 @@ def units_note(user):
     (how many of them have critical or warning water and no open alarm of their own of that level: Attention.unalarmed;
     nothing is said of the rungs the engine never raises an alarm for)}; {'failed': True} when the reading fails
     (logged); None when no unit needs a look."""
-    from core import ui
     try:
         found = read.attention()
     except Exception:
@@ -60,25 +59,46 @@ def units_note(user):
             'url': reverse(ui.MONITORING) if ui.may_open(user, ui.MONITORING) else ''}
 
 
-@permission_required(READ, raise_exception=True)
-def alarm_list(request):
+def _listed(request, is_next, counted=''):
+    """What the list shows, on its page and each time it asks for itself again (core.followed): the alarms of the page and
+    the filter in the address, the floods, the alarm worker, and the open criticals for a screen reader."""
     state = request.GET.get('state', 'open')
     state = state if state in STATES else 'open'
-    page = Paginator(read.listing(state), PAGE_SIZE).get_page(request.GET.get('page'))
+    listed = read.Listed(state, counted)
+    page = Paginator(listed, PAGE_SIZE).get_page(request.GET.get('page'))
     # Acknowledge on the row of an open alarm nobody has acknowledged yet, for who may (the one rule): one alarm a press.
     can_acknowledge = read.acknowledgeable(request.user, [alarm for alarm in page.object_list if not (
         alarm.is_cleared or alarm.acknowledgements_count)])
     context = _context(page=page, alarms=page.object_list, state=state, pager_query=f'state={state}',
-                       can_acknowledge=can_acknowledge,
-                       units_note=units_note(request.user), floods=floods.open_floods(current_rules()),
-                       worker=watch.state(), timings=settings.ALARM_WORKER, as_of=timezone.now())
-    from core import ui
-    if ui.is_next(request):
-        # the shared list page (alarms/pages.py), its safety lines first and the server's (alarms/_list_above_next.html)
-        return render_page(request, 'crud/list_next.html', {
-            **context, 'group': context['eyebrow'], 'list_above': 'alarms/_list_above_next.html',
-            'props': pages.alarm_list_props(request, page, state, context['title'], can_acknowledge)})
+                       can_acknowledge=can_acknowledge, floods=floods.open_floods(current_rules()),
+                       criticals=read.open_criticals(),
+                       worker=watch.state(), timings=settings.ALARM_WORKER, as_of=listed.now)
+    shown = {'state': state, 'page': page.number, **({followed.COUNTED: listed.counted} if listed.counted else {})}
+    if is_next:
+        # the shared list page (alarms/pages.py), its safety lines first and the server's (alarms/_list_head_next.html)
+        context |= {'follow_head': 'alarms/_list_head_next.html',
+                    'props': pages.alarm_list_props(request, page, state, context['title'], can_acknowledge)}
+    template = 'crud/_list_part_next.html' if is_next else 'alarms/_alarm_list.html'
+    return {**context, 'follow': followed.follow(request, 'alarms:alarm_list_part', template, is_next, **shown)}
+
+
+@permission_required(READ, raise_exception=True)
+def alarm_list(request):
+    is_next = ui.is_next(request)
+    # The units that need a look are read for the page alone, and dated there: the strip asks for them every 30 s, and the
+    # list's own asking must stay cheap (`units_note` reads the water of every unit).
+    context = {**_listed(request, is_next), 'units_note': units_note(request.user)}
+    if is_next:
+        return render_page(request, 'crud/list_next.html', {**context, 'group': context['eyebrow'],
+                                                            'list_above': 'alarms/_list_above_next.html'})
     return render_page(request, 'alarms/alarm_list.html', context)
+
+
+@permission_required(READ, raise_exception=True)
+def alarm_list_part(request):
+    """The list alone, as the page asks for it again (frontend/poll.ts, core.followed): the filter and the page it stands on."""
+    is_next, counted = followed.asked(request)
+    return followed.answer(request, _listed(request, is_next, counted))
 
 
 def _alarm_of(request, pk):
@@ -132,7 +152,6 @@ def _water_around(request, alarm):
     person who may read the water; '' for an alarm at no unit (a loop's, a device's) and in the classic look."""
     from django.utils import formats, timezone
 
-    from core import ui
     from farm.models.site import zone_of
     from farm.models.water_point import site_of
 
@@ -216,7 +235,6 @@ def alarm_snoozes(request):
     rows = AlarmShelve.objects.select_related('alarm', 'alarm__site', 'user', 'end', 'end__user')
     page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get('page'))
     in_force = {row.pk for row in read.snoozes([row.alarm_id for row in page.object_list], timezone.now()).values()}
-    from core import ui
     if ui.is_next(request):
         # the shared list page (alarms/pages.py), under the classic page's {% alarm_watch %}, drawn by the server
         return render_page(request, 'crud/list_next.html', {

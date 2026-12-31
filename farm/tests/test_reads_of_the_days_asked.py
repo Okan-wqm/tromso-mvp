@@ -276,7 +276,6 @@ class ClosedYearsTests(MixedFarm):
     # The readers that still go back through the years, each with the page that shows it: what is left of the speed work, taken
     # from here as it is done. A new one is a page or a save that costs more every year: ask `batches_since`, not `batches_ever_in`.
     LATER = {
-        'farm/water/read.py:__init__ for ', 'farm/stock/read.py:__init__ for farm/water/read.py',  # the species a sample is of
         'reports/due.py:_site for ', 'farm/stock/read.py:__init__ for reports/due.py',                 # the reports due
         'farm/feeding/read.py:given_each for inventory/read.py',                                       # the store's feed
         'farm/feeding/pages.py:_batch_choices for ',                    # the list's filter names every batch there ever was

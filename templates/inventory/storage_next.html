@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n inventory feeding dates %}
+{% load folded i18n inventory feeding dates %}
 {% comment %} Operations › Storage in the new look (inventory.views.storage behind ?ui=next): the classic page's four tabs,
    their filters, warnings, tables and actions (inventory/storage.html and its parts, the same context and the same reads of
    inventory/read.py), drawn by the server with the design system's classes. Every action is the classic page's address,
@@ -106,7 +106,7 @@
 
 {% elif tab == "stock" %}
 <div class="ui-toolbar">
-  <form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
+  {% folded_filters %}<form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
     <input type="hidden" name="tab" value="stock">
     <label><span class="sr-only">{% trans "Site" %}</span><select name="site">
       <option value="">{% trans "All sites" %}</option>
@@ -122,7 +122,7 @@
     </select></label>
     <label class="ui-check"><input type="checkbox" name="empty" value="1"{% if params.empty %} checked{% endif %}> {% trans "Show empty" %}</label>
     <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
-  </form>
+  </form>{% endfolded_filters %}
 </div>
 {% if not rows %}
 <div class="ui-empty">
@@ -161,7 +161,7 @@
 
 {% elif tab == "movements" %}
 <div class="ui-toolbar">
-  <form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
+  {% folded_filters %}<form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
     <input type="hidden" name="tab" value="movements">
     <label><span class="sr-only">{% trans "Site" %}</span><select name="site">
       <option value="">{% trans "All sites" %}</option>
@@ -187,7 +187,7 @@
     <label>{% trans "To" %} {% day_input "to" params.to %}</label>
     <label class="ui-check"><input type="checkbox" name="voided" value="1"{% if params.voided %} checked{% endif %}> {% trans "Show voided" %}</label>
     <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
-  </form>
+  </form>{% endfolded_filters %}
 </div>
 {% if feeding_rows is not None %}
 {% for note in feeding_notes %}<p class="ui-cell-sub">{{ note }}</p>{% endfor %}

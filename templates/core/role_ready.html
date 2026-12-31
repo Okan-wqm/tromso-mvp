@@ -1,0 +1,22 @@
+{% extends base_template %}
+{% load i18n readpage %}
+{% comment %} The ready roles in words (core.resources.ReadyRolesView, core/roles.py), in both looks: what each is for, what it
+   leaves out and its rights as the Roles list says a role's. Start from this role opens the new-role form filled in;
+   nothing is made on this page. {% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block eyebrow %}{{ group }} · {{ title }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block content %}
+<p class="panel-help">{% trans "Starting points to choose from and change. None is on anybody until you save it as a role and give it to a person on the Users page. A person may hold more than one role; their rights add up." %}</p>
+<p class="panel-help">{% trans "A role holds for the whole company: it cannot be kept to one site." %}</p>
+<div class="{% if UI_NEXT %}ui-plates{% else %}detail{% endif %}">
+  {% for role in ready %}{% plate role.name span=6 %}
+  <p>{{ role.preset.can }}</p>
+  <p>{{ role.preset.cannot }}</p>
+  <p class="panel-help">{{ role.preset.allows }}</p>
+  {% if role.taken %}<p class="panel-help">{% blocktrans trimmed asvar said with name=role.taken.name %}There is a role named {{ name }} already. It is left as it is.{% endblocktrans %}{{ said }} <a href="{% url 'core:group_detail' role.taken.pk %}">{% trans "Look at it" %}</a></p>
+  {% else %}<p><a class="ui-btn" href="{{ role.start_url }}">{% trans "Start from this role" %}<span class="sr-only">: {{ role.name }}</span></a></p>{% endif %}
+  {% endplate %}{% endfor %}
+</div>
+<p class="panel-help">{% blocktrans trimmed with areas=left_out|join:", " %}No ready role opens these; tick them on a role yourself: {{ areas }}.{% endblocktrans %}</p>
+{% endblock %}

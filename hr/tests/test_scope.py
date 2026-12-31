@@ -221,6 +221,32 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                                          'reader': (reader, 403), 'keeper': (keeper, 200)}.items():
             self.assertEqual(self.status(actor, 'get', 'hr:holiday_norway'), expected, label)
 
+    def test_the_routes_of_copying_a_week(self):
+        stranger, reader = user('copystranger'), user('copyreader', 'view_shiftassignment', 'change_shiftassignment')
+        planner = user('copyplanner', 'view_shiftassignment', 'add_shiftassignment')
+        for name in ('hr:roster_copy', 'hr:production_roster_copy'):
+            for label, (actor, expected) in {'anonymous': (None, 302), 'stranger': (stranger, 403), 'reader': (reader, 403),
+                                             'planner': (planner, 200)}.items():
+                self.assertEqual(self.status(actor, 'get', name), expected, (name, label))
+
+    def test_the_routes_of_the_people_on_site(self):
+        stranger, attendance, plans = (user('sitestranger'), user('siteattendance', 'view_attendancerecord'),
+                                       user('siteplans', 'view_shiftassignment'))
+        for name in ('hr:on_site', 'hr:production_on_site'):
+            for label, (actor, expected) in {'anonymous': (None, 302), 'stranger': (stranger, 403),
+                                             'reads attendance': (attendance, 200), 'reads the schedule': (plans, 200)}.items():
+                self.assertEqual(self.status(actor, 'get', name), expected, (name, label))
+
+    def test_the_routes_of_a_forgotten_clock_outs_time(self):
+        """Who may use them on which stretch: hr/tests/test_clock_out_given.py."""
+        stranger, reader = user('leftstranger'), user('leftreader', 'view_attendancerecord')
+        stretch = AttendanceRecord.objects.create(employee=self.in_a, clock_in=datetime.now(timezone.utc) - timedelta(days=2), via='self')
+        for prefix in ('hr:', 'hr:production_'):
+            for label, (actor, give, confirm) in {'anonymous': (None, 302, 302), 'stranger': (stranger, 403, 403),
+                                                  'no person of their own': (reader, 403, 403)}.items():
+                self.assertEqual(self.status(actor, 'get', f'{prefix}clock_out_give'), give, (prefix, label))
+                self.assertEqual(self.status(actor, 'get', f'{prefix}clock_out_confirm', stretch.pk), confirm, (prefix, label))
+
     def test_every_route_of_the_hr_resources_has_an_expectation(self):
         from django.urls import get_resolver
         names = sorted(name for name in get_resolver().namespace_dict['hr'][1].reverse_dict if isinstance(name, str))
@@ -229,10 +255,10 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                  'officedepartment_delete', 'shift_list', 'shift_create', 'shift_edit', 'shift_delete', 'holiday_list',
                  'holiday_create', 'holiday_edit', 'holiday_delete', 'holiday_norway', 'schedulingsettings_list',
                  'schedulingsettings_edit', 'shiftassignment_list', 'shiftassignment_create', 'shiftassignment_edit',
-                 'shiftassignment_delete', 'roster_plan', 'leaverequest_list', 'leaverequest_create', 'leaverequest_edit',
+                 'shiftassignment_delete', 'roster_plan', 'roster_copy', 'leaverequest_list', 'leaverequest_create', 'leaverequest_edit',
                  'leaverequest_detail', 'leaverequest_approve', 'leaverequest_reject', 'leaverequest_cancel', 'leaverequest_shorten',
                  'leavetype_list', 'leavetype_create', 'leavetype_edit', 'leavetype_delete', 'attendancerecord_list',
-                 'attendancerecord_create', 'attendancerecord_edit', 'attendancerecord_delete', 'today', 'today_board', 'punch', 'orgchart', 'overview', 'hours',
+                 'attendancerecord_create', 'attendancerecord_edit', 'attendancerecord_delete', 'today', 'today_board', 'on_site', 'clock_out_give', 'clock_out_confirm', 'punch', 'orgchart', 'overview', 'hours',
                  'workingtimegroup_list', 'workingtimegroup_create', 'workingtimegroup_edit', 'workingtimegroup_delete',
                  'leaveallowance_list', 'leaveallowance_create', 'leaveallowance_edit', 'leaveallowance_delete',
                  # the read pages (test_the_read_pages_show_nobody_outside_the_readers_people; the company's own lists have no
@@ -242,11 +268,11 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                  'workingtimegroup_detail', 'leaveallowance_detail'}
         # Production › Team serves the people pages again (core.crud.Mount): the same routes named with its key
         mounted = {'employee_list', 'employee_create', 'employee_edit', 'employee_detail', 'shiftassignment_list',
-                   'shiftassignment_create', 'shiftassignment_edit', 'shiftassignment_delete', 'roster_plan', 'leaverequest_list',
+                   'shiftassignment_create', 'shiftassignment_edit', 'shiftassignment_delete', 'roster_plan', 'roster_copy', 'leaverequest_list',
                    'leaverequest_create', 'leaverequest_edit', 'leaverequest_detail', 'leaverequest_approve',
                    'leaverequest_reject', 'leaverequest_cancel', 'leaverequest_shorten', 'attendancerecord_list', 'attendancerecord_create',
                    'attendancerecord_edit', 'attendancerecord_delete', 'attendancerecord_detail', 'shiftassignment_detail',
-                   'today', 'today_board', 'punch', 'orgchart', 'overview', 'hours'}
+                   'today', 'today_board', 'on_site', 'clock_out_give', 'clock_out_confirm', 'punch', 'orgchart', 'overview', 'hours'}
         known |= {f'production_{name}' for name in mounted}
         self.assertEqual(set(names) - known, set(), 'give every new HR route a row in the URL matrix')
 

@@ -13,7 +13,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        WrittenOnce('sensors_binding', removable=True, may_change=(
+        WrittenOnce('sensors_binding', removable=True, people=('created_by_id',), may_change=(
             'valid_to', 'note', 'is_deleted', 'deleted_at', 'deleted_by_id', 'version', 'updated_at', 'updated_by_id')),
-        WrittenOnce('sensors_kept_loss_acks'),
+        WrittenOnce('sensors_kept_loss_acks', people=('acknowledged_by_id',)),
     ]

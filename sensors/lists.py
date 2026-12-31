@@ -102,6 +102,14 @@ def device_filters(view, context):
 
 
 def channels(view, objects, context):
+    from .words import calibration_said
+    days = context['calibration_days']
+
+    def state(row):
+        """Its state and, of a probe with a calibration day, that day: marked when it is near or has passed."""
+        kind, said = calibration_said(days[row.pk]) if row.pk in days else ('', '')
+        return L.cell(row.get_state_display(), chips=[L.chip(kind, said)] if kind else (), sub=[said] if said and not kind else ())
+
     def quantity(row):
         sub = []
         if row.ph_scale_said:
@@ -123,13 +131,17 @@ def channels(view, objects, context):
                 'device': L.cell(row.device.code),
                 'quantity': quantity(row),
                 'storing': L.cell(storing(row)),
-                'state': L.cell(row.get_state_display()),
+                'state': state(row),
             }, L.edit_delete(view, context, row, row.code)) for row in objects]}
 
 
 def channel_filters(view, context):
-    return [L.choice('device', _('Device'), context['device'],
-                     [('', _('All devices')), *((str(item.pk), str(item)) for item in context['devices'])])]
+    found = [L.choice('device', _('Device'), context['device'],
+                      [('', _('All devices')), *((str(item.pk), str(item)) for item in context['devices'])])]
+    if context['calibration_days'] or context['calibration']:
+        found.append(L.choice('calibration', _('Calibration'), context['calibration'],
+                              [('', _('To calibrate or not')), ('due', _('To calibrate'))]))
+    return found
 
 
 def credentials(view, objects, context):

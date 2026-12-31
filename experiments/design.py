@@ -4,7 +4,7 @@ by acknowledging the warnings they were shown (their fingerprint, as the handlin
 read from the stored design: nothing about them is stored.
 
 `CHECKS` is the list of checks, each a function of the loaded `Design` giving findings; the other areas of the plan
-(ethics, permits, welfare) append theirs, so a permit can block Start without this module knowing it."""
+(permits, welfare) append theirs, so a permit can block Start without this module knowing it."""
 import hashlib
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -379,8 +379,45 @@ def check_day_zero(design):
                               unit.code)
 
 
+NO_APPROVAL = 'no_approval'
+
+
+def approval(experiment):
+    """[Finding] of the approval to use the fish in research (its reference and last day, the Approval tab): none written, one
+    that has ended, one that ends before the experiment's last day, or one whose last day nobody wrote, which cannot be
+    judged. Warnings, never errors: not every experiment needs an approval, and only its people know which does. Read for the
+    Start dialog (`check_approval`) and, but for the missing one, which was answered there, for the read page of a running
+    experiment. An approval that holds to the experiment's last day is not held against it afterwards."""
+    reference, until = experiment.approval_ref, experiment.approval_valid_until
+    if not reference:
+        return [Finding(WARNING, NO_APPROVAL, _('No approval for research on the fish is written. Write it on the Approval tab, '
+                                                'or go on when this experiment needs none.'))]
+    if until is None:
+        return [Finding(WARNING, 'approval_without_end', _('The last day of the approval %(ref)s is not written, so it cannot '
+                                                           'be said whether it covers the experiment.') % {'ref': reference},
+                        reference)]
+    values = {'ref': reference, 'day': date_format(until, 'DATE_FORMAT')}
+    last = None if experiment.starts_on is None else experiment.starts_on + timedelta(days=experiment.duration_days)
+    if last is not None and until >= last:
+        return []
+    if until < sealing.today(experiment.site):
+        return [Finding(WARNING, 'approval_ended', _('The approval %(ref)s ended on %(day)s.') % values,
+                        f'{reference}/{until.isoformat()}')]
+    if last is None:
+        return []
+    return [Finding(WARNING, 'approval_short', _('The approval %(ref)s ends on %(day)s, before the last day of the experiment '
+                                                 '(%(last)s).') % {**values, 'last': date_format(last, 'DATE_FORMAT')},
+                    f'{reference}/{until.isoformat()}')]
+
+
+def check_approval(design):
+    """The approval of a draft that will be started (`approval`); a template is copied, never started."""
+    if design.experiment.status == Status.DRAFT and not design.experiment.is_template:
+        yield from approval(design.experiment)
+
+
 CHECKS = [check_experiment, check_groups, check_protocols, check_balance, check_places, check_deal, check_feeding,
-          check_day_zero]
+          check_day_zero, check_approval]
 # The checks whose errors stay errors once the experiment has started (`integrity`): the others ask about what can
 # still change, a protocol that may retire after its assignments ended, the stock of day 0.
 HOLDS_AFTER_START = [check_experiment, check_groups, check_places]

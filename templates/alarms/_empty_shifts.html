@@ -1,0 +1,5 @@
+{% comment %} When nobody is on shift whom the recipient rules count on (alarms.read.empty_shifts, `empty_shifts`), said days ahead on
+   Alarm recipients and, to who plans those people, on the Shift schedule. A plan not made yet and a time the plan leaves
+   empty are said apart; the words are EmptyShift's own (`where`, `said`), which Production › Overview says too. {% endcomment %}
+{% for shift in empty_shifts %}<p class="ui-safety" role="status" data-empty-shift>{% include "icons/_icon.html" with name="alert" %}<span><strong>{{ shift.where }}:</strong>
+{{ shift.said|join:" " }}</span></p>{% endfor %}

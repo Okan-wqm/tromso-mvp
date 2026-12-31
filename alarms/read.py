@@ -6,17 +6,21 @@ from dataclasses import dataclass
 
 from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
-from django.utils import timezone
+from django.utils import formats, timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
+from django.utils.translation import gettext as _, ngettext
 
-from core import elapsed
+from core import elapsed, sealing
+from core.templatetags.dates import site_clock
 
-from .models import (OPEN, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
+from .models import (OPEN, RANK, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
                      DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
 from .rules import current as current_rules
 from .transports import connected_channels
 
 ACKNOWLEDGE = 'alarms.change_alarm'
 SHELVE = 'alarms.add_alarmshelve'
+WORST_FIRST = sorted(RANK, key=RANK.get, reverse=True)
 QUEUED, SENT, FAILED = 'queued', 'sent', 'failed'
 logger = logging.getLogger(__name__)
 
@@ -88,6 +92,171 @@ def rules_naming_outsiders():
         members.setdefault(group, set()).add(user)
     return [rule for rule in rules
             if ({rule.user_id} if rule.user_id else members.get(rule.role_id, set())) - holders]
+
+
+@dataclass(frozen=True)
+class Step:
+    """One step of who would be told (`told_now`): how long after the alarm opens, its level, the names, and how many more
+    are on shift whom the reader may not know of."""
+    after: object
+    level: int
+    names: list
+    unnamed: int
+
+
+def _asked(router, severity):
+    """[(name, site, the ordinary alarm of `severity` there: routing.Asked)]: the places whose alarms the rules are asked
+    about: every site, and every department a rule names (its alarms reach others besides)."""
+    from farm.models import ProductionDepartment, Site
+
+    from .routing import Asked
+    departments = {}
+    for department in ProductionDepartment.objects.filter(
+            pk__in={rule.production_department_id for rule in router.rules}).order_by('name'):
+        departments.setdefault(department.site_id, []).append(department)
+    return [(f'{site} › {department.name}' if department else str(site), site,
+             Asked(severity, site.pk, department and department.pk))
+            for site in Site.objects.order_by('name') for department in (None, *departments.get(site.pk, []))]
+
+
+def told_now(user, now=None):
+    """[([places], [(severity, [Step])])]: whom the recipient rules name for an alarm opened at `now`, and after them while
+    nobody acknowledges it (no step at all: nobody, at any level), for every site and every department a rule names, the
+    places with the same answer together. The question of the outbox put before the alarm: `routing.Router` answers both.
+    It is about ordinary alarms: nothing sealed is read, and whom one on a confidential experiment reaches is another
+    question (`rules_naming_outsiders`).
+
+    Who is on shift is said by name only of the people whose being on duty `user` may know (hr.scope.duty_known); of the
+    others it is counted. Whoever a rule names always, on shift or not, is named: the rules are what the page shows."""
+    from core.people import person_name
+    from hr.scope import duty_known
+
+    from .routing import Router
+    now = now or timezone.now()
+    rules, router = current_rules(), Router(now, [])
+    asked = [(place, severity, router.path(alarm, rules.escalation_after(severity)))
+             for severity in WORST_FIRST for place, _site, alarm in _asked(router, severity)]
+    known = duty_known(user, {person.pk for _place, _severity, path in asked for _after, _level, people in path
+                              for person, rule in people if rule.on_shift_only})
+    answers = {}
+    for place, severity, path in asked:
+        steps = []
+        for after, level, people in path if any(people for _after, _level, people in path) else ():     # else: nobody
+            names = [person_name(person) for person, rule in people if not rule.on_shift_only or person.pk in known]
+            steps.append(Step(after, level, sorted(names), len(people) - len(names)))
+        answers.setdefault(place, []).append((severity, steps))
+    together = []
+    for place, answer in answers.items():
+        same = next((places for places, told in together if told == answer), None)
+        if same is None:
+            together.append(([place], answer))
+        else:
+            same.append(place)
+    return together
+
+
+@dataclass(frozen=True)
+class EmptyShift:
+    """Alarms of `severity` at `places` count on people on shift and none of them is, some time in the next `days`.
+
+    `level`: the one level that names nobody then while another names somebody always, or None: no rule names anybody then,
+    at any level. `cannot`: the rules name nobody who can ever be on shift (no active person with an employee record); else
+    `empty`, the stretches the plan leaves without any of them, and `unplanned`, those it says nothing about yet. `site`: the
+    clock the times are read on."""
+    severity: object
+    places: list
+    site: object
+    level: int | None
+    days: int
+    cannot: bool
+    empty: list
+    unplanned: list
+
+    @property
+    def where(self):
+        """The places, the severity and the level it is about: "Bergen · Critical · level 0"."""
+        return ' · '.join([', '.join(self.places), str(self.severity.label),
+                           *([_('level %(level)s') % {'level': self.level}] if self.level is not None else [])])
+
+    @property
+    def said(self):
+        """Its sentences, the same on every page that says it: when nobody is on shift, when the plan says nothing yet, and what
+        an alarm does then."""
+        if self.cannot:
+            found = [_('The alarm recipient rules tell only people on shift and name nobody who can be: no active person with an '
+                       'employee record.')]
+        else:
+            found = [*self._stretches(_('Nobody the alarm recipient rules name is on shift from %(start)s to %(end)s.'), self.empty),
+                     *self._stretches(_('The shift schedule has no plan yet for the people they name from %(start)s to %(end)s.'),
+                                      self.unplanned)]
+        return [*found, _('An alarm then reaches nobody by these rules.') if self.level is None else
+                _('An alarm then goes past this level at once, to the people of the others.')]
+
+    def _stretches(self, words, gaps):
+        """The first of them in words, on the site's clock, and how many more there are."""
+        def shown(moment):
+            return formats.date_format(site_clock(moment, self.site), 'DATETIME_FORMAT')
+        more = len(gaps) - 1
+        return [*(words % {'start': shown(gap.start), 'end': shown(gap.end)} for gap in gaps[:1]),
+                *([ngettext('And %(count)s more time in the next %(days)s days.', 'And %(count)s more times in the next %(days)s days.',
+                            more) % {'count': more, 'days': self.days}] if more > 0 else [])]
+
+
+def empty_shifts(now=None, planner=None):
+    """[EmptyShift]: when nobody is on shift whom the recipient rules count on, so far ahead as each severity's rule says
+    (Alarm severity rules; 0: never). Asked only where a rule tells people on shift only and none beside it tells somebody
+    always; the plan is read by hr.read.DutyRoster alone. `planner`: only what this person can mend on the Shift schedule,
+    the times without anybody of whom they reach one (hr.scope.team)."""
+    from hr.models import Employee
+    from hr.read import DutyRoster
+    from hr.scope import team
+
+    from .routing import Router
+    now = now or timezone.now()
+    router = Router(now, [])
+    if not any(rule.on_shift_only for rule in router.rules):
+        return []
+    rules, asked = current_rules(), {}
+    for severity in WORST_FIRST:
+        for place, site, alarm in _asked(router, severity) if rules.shift_ahead(severity) else ():
+            reaching = router.reaching(alarm)
+            always = {rule.level for rule in reaching if not rule.on_shift_only and router.people(rule)}
+            levels = sorted({rule.level for rule in reaching if rule.on_shift_only} - always)
+            for level in levels if always else [None] if levels else ():
+                accounts = {pk for each in (levels if level is None else [level])
+                            for pk in router.named(alarm, each, whoever=True)}
+                key = (level, frozenset(accounts), site.timezone)
+                if not any(other[1:] == key and place in found[0] for other, found in asked.items()):   # a worse one says it
+                    asked.setdefault((severity, *key), ([], site))[0].append(place)
+    everybody = {pk for _severity, _level, accounts, _zone in asked for pk in accounts}
+    if planner is not None:
+        reached = set(team(planner).filter(user__in=everybody).values_list('user', flat=True))
+        asked = {key: found for key, found in asked.items() if key[2] & reached}
+    rosters, found = {}, []
+    for (severity, level, accounts, _zone), (names, site) in asked.items():
+        ahead = rules.shift_ahead(severity)
+        if ahead not in rosters:
+            rosters[ahead] = DutyRoster(now, now + ahead, Employee.objects.filter(user__in=everybody))
+        roster = rosters[ahead]
+        cannot = not accounts & {person.user_id for person in roster.people}
+        gaps = [] if cannot else roster.gaps(accounts)
+        if cannot or gaps:
+            empty, unplanned = ([gap for gap in gaps if gap.no_plan is said] for said in (False, True))
+            found.append(EmptyShift(severity, names, site, level, ahead.days, cannot, empty, unplanned))
+    return [each for each in found if planner is None or not each.cannot]
+
+
+def empty_shifts_for(user, now=None):
+    """The `empty_shifts` a person is told of: all of them, who reads the alarm recipients; only what they can mend, who plans
+    shifts; none, anyone else."""
+    if user.has_perm('alarms.view_recipientrule'):
+        return empty_shifts(now)
+    return empty_shifts(now, planner=user) if plans_shifts(user) else []
+
+
+def plans_shifts(user):
+    """Whether they plan people on the Shift schedule."""
+    return any(user.has_perm(f'hr.{verb}_shiftassignment') for verb in ('add', 'change'))
 
 
 def may_acknowledge(user, alarm):
@@ -164,6 +333,62 @@ def listing(state='open', now=None):
     if state == 'open':
         alarms = alarms.filter(OPEN)
     return alarms.order_by('is_cleared', '-opened_at', '-id')
+
+
+# How far behind the newest alarm the ones counted once for good end: no alarm numbered that long ago is still unwritten.
+SETTLED = 1000
+# How much of the signature of what was counted the address carries.
+SIGNED = 16
+
+
+class Listed:
+    """The alarms of the page as django.core.paginator asks for them, `listing`'s rows in its order, read so that ten years
+    of them cost what a week does (the list asks for itself every 30 s): the open ones from their own queue, the cleared
+    ones newest first by the index of `opened_at`, and what `listing` adds to a row (its counts, its snooze) for the
+    page's alarms only. Every alarm there is (`state` 'all') is counted once: `counted` says up to which alarm and how
+    many, and the next look counts the ones after it. It is signed with what the person may read (core.sealing.reach_key):
+    a count made for another reach, or typed into the address, is made anew."""
+
+    def __init__(self, state='open', counted='', now=None):
+        self.state, self.counted, self.now = state, counted, now or timezone.now()
+        self.open = list(Alarm.objects.filter(OPEN).order_by('-opened_at', '-id').values_list('pk', flat=True))
+
+    def count(self):
+        if self.state == 'open':
+            return len(self.open)
+        upto, below = self._counted()
+        self.counted = self._signed(upto, below)
+        return below + Alarm.objects.filter(pk__gt=upto).count()
+
+    def _counted(self):
+        numbers = self.counted.split('.')[:2]
+        if len(numbers) == 2 and all(each.isdecimal() for each in numbers) \
+                and constant_time_compare(self.counted, self._signed(*numbers)):
+            return int(numbers[0]), int(numbers[1])
+        newest = Alarm.objects.order_by('-pk').values_list('pk', flat=True).first() or 0
+        upto = max(newest - SETTLED, 0)
+        return upto, Alarm.objects.filter(pk__lte=upto).count()
+
+    @staticmethod
+    def _signed(upto, below):
+        said = f'{upto}.{below}'
+        return f'{said}.{salted_hmac("alarms.read.Listed", f"{said}.{sealing.reach_key()}", algorithm="sha256").hexdigest()[:SIGNED]}'
+
+    def __getitem__(self, cut):
+        ids = self.open[cut]
+        missing = cut.stop - cut.start - len(ids)
+        if self.state != 'open' and missing > 0:
+            after = max(cut.start - len(self.open), 0)
+            ids += Alarm.objects.exclude(pk__in=self.open).order_by('-opened_at', '-id').values_list(
+                'pk', flat=True)[after:after + missing]
+        found = {alarm.pk: alarm for alarm in listing('all', self.now).filter(pk__in=ids)}
+        return [found[pk] for pk in ids if pk in found]
+
+
+def open_criticals():
+    """[(id, what it is about)] of the open critical alarms, the newest first, whatever the list on the screen shows: what a
+    screen reader is told of when one is new (templates/alarms/_criticals.html)."""
+    return list(Alarm.objects.filter(OPEN, severity='critical').order_by('-opened_at', '-id').values_list('pk', 'summary'))
 
 
 @dataclass(frozen=True)

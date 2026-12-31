@@ -4,14 +4,21 @@ from whom nothing is hidden or, for a farm fact, who holds Oversee. A sealed mod
 farm's pages never load the viewer (the query that reads a person's teams and shares), which only an experiment's own
 pages and the read log ask for. (A figure read as the system, a withdrawal or a stock fold, counts every unit, so its
 queries follow the farm's records, sealed or not: they are not the seal's cost.)"""
+from datetime import timedelta
 from unittest import mock
 
+from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
 
-from core import sealing
-from farm.models import Tank
+from core import audit, sealing
+from core.models import AuditLog
+from core.testing import reads
+from farm import withdrawal_gate
+from farm.models import FeedingRecord, StockMovement, Tank, WaterMeasurement
 
 from .. import sealing as provider
 from . import world
@@ -134,3 +141,100 @@ class ForgetTests(TestCase):
             except RuntimeError:
                 pass
             self.assertFalse(self.sees())
+
+
+class OldRecordsTests(TestCase):
+    """The seal asks of the rows a read finds (the ten-year speed work, cause 3): records of years ago, in the sealed trial's
+    tank and beside it, add no row to what the database reads for an outsider's look at the newest ones. Rows, never time.
+    Before, the hidden rows of the whole table were listed for each read: with ten years of samples and entries, over a
+    minute."""
+    ADDED = 200
+
+    @classmethod
+    def setUpTestData(cls):
+        world.build_open(cls)
+        world.build_sealed(cls)
+
+    def add_old_samples(self, days_ago=60):
+        """ADDED samples at each of the two tanks, a day apart, from `days_ago` back, and the entries of their making."""
+        now = timezone.now()
+        for point in (self.sample.point, world.point_of(self.open_tank)):
+            with withdrawal_gate.opened('test fixture: samples of years ago written straight in the database'):
+                samples = WaterMeasurement.objects.bulk_create(
+                    WaterMeasurement(point=point, measured_at=now - timedelta(days=days_ago + n), source='manual',
+                                     temperature_c=12)
+                    for n in range(self.ADDED))
+            with mock.patch('django.utils.timezone.now', return_value=now - timedelta(days=days_ago)):
+                AuditLog.objects.bulk_create(
+                    AuditLog(user_name='boss', action='create', entity_type=audit.entity_type_of(sample),
+                             entity_id=str(sample.pk), entity_label='Old sample') for sample in samples)
+        with connection.cursor() as cursor:
+            cursor.execute('ANALYZE water_measurements, audit_log')
+
+    def look(self, read):
+        """(the keys the outsider reads, the rows the database read of the samples (their chunks) and of the log)."""
+        with sealing.as_viewer(self.researcher), reads() as found:
+            keys = list(read().values_list('pk', flat=True))
+        chunks = sum(count for table, count in found.reads().items() if table.split('.')[-1].startswith('_hyper_'))
+        return keys, chunks, found.read('audit_log')
+
+    def assert_no_more_rows(self, read):
+        self.add_old_samples()
+        self.look(read)                     # the planner's first look at fresh indexes reads rows of its own
+        first, samples, entries = self.look(read)
+        self.assertTrue(first)
+        self.add_old_samples(60 + self.ADDED)
+        self.look(read)
+        then, more_samples, more_entries = self.look(read)
+        self.assertEqual(then, first)
+        self.assertLess(more_samples, samples + self.ADDED / 4)
+        self.assertLess(more_entries, entries + self.ADDED / 4)
+
+    def test_the_newest_samples(self):
+        since = timezone.now() - timedelta(days=30)
+        self.assert_no_more_rows(lambda: WaterMeasurement.objects.filter(measured_at__gte=since).order_by('-measured_at'))
+
+    def test_the_newest_entries_of_the_activity_log(self):
+        self.assert_no_more_rows(lambda: audit.readable(self.researcher)[:5])
+
+    def test_a_row_is_judged_by_its_own_columns_and_its_table_not_read_again(self):
+        """Joined to its table once more, the database chose to judge the whole table again for each batch of a list."""
+        for model in (WaterMeasurement, FeedingRecord, StockMovement, Tank):
+            with self.subTest(model=model._meta.label), sealing.as_viewer(self.researcher):
+                sql = str(sealing.narrow(sealing.unsealed(model)).values('pk').query)
+                self.assertIn('experiment_cells', sql)
+                self.assertEqual(sql.count(f'FROM "{model._meta.db_table}"'), 1)
+
+
+class LogPageTests(TestCase):
+    """The activity log's page counts the entries its reader may read and names their people and record types: many entries
+    about the sealed trial, by a person and of a type no other entry has, change nothing an outsider reads."""
+
+    @classmethod
+    def setUpTestData(cls):
+        world.build_open(cls)
+        world.build_sealed(cls)
+        for person in (cls.researcher, cls.lead):
+            person.user_permissions.add(Permission.objects.get(codename='view_auditlog'))
+
+    def page(self, person):
+        client = Client()
+        client.force_login(person)
+        return client.get(reverse('core:activity_log')).context
+
+    def test_neither_the_count_nor_the_lists_say_that_entries_are_hidden(self):
+        kind = audit.entity_type_of(self.sample)
+        with sealing.as_viewer(self.researcher):
+            shown = audit.readable(self.researcher).count()
+            self.assertFalse(audit.readable(self.researcher).filter(entity_type=kind).exists(), 'no other entry has the type')
+        with mock.patch('core.views.CountedPages.MOST', shown):
+            before = self.page(self.researcher)
+            AuditLog.objects.bulk_create(AuditLog(user_name='only.hidden', action='create', entity_type=kind, entity_label='XQZ',
+                                                  entity_id=str(self.sample.pk)) for _ in range(shown + 60))
+            after, lead = self.page(self.researcher), self.page(self.lead)
+            self.assertEqual((after['page'].paginator.count, after['page'].paginator.more), (shown, False))
+            self.assertTrue(lead['page'].paginator.more)
+        for name in ('users', 'types'):
+            self.assertEqual(list(after[name]), list(before[name]))
+        self.assertIn('only.hidden', lead['users'])
+        self.assertIn(kind, [name for name, _label in lead['types']])

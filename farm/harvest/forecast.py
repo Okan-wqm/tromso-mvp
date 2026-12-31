@@ -39,7 +39,6 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Q
 from django.utils.translation import gettext as _, ngettext
 
 from core import platform, versions
@@ -47,7 +46,7 @@ from farm.feeding import growth, ration, read as feeding_read
 from farm.feeding.fold import PointKind
 from farm.feeding.projection import outside_said as outside_words_of
 from farm.models import HandlingPlanItem, Tank
-from farm.models.harvest import PlanKind
+from farm.models.harvest import OPEN_PLANS, PlanKind
 from farm.stock.dates import day_of, end_of, local_today, shown_date
 from farm.templatetags.stock import fish as fish_text, number
 
@@ -88,14 +87,15 @@ class Arrival:
         return self.departure.unit
 
 
-def _not_counted(item, today):
-    """Why an open plan's fish stay counted where they are ('' when the plan is counted)."""
+def not_counted(item, today, numbered=True):
+    """Why an open plan's fish stay counted where they are ('' when the plan is counted). `numbered` False: its fish cannot be
+    known from its kilos either."""
     words = {'date': shown_date(item.date)}
     if item.date < today:
         return _('The plan for %(date)s is overdue: its fish are still counted here.') % words
     if item.kind == PlanKind.TRANSPORT and item.destination_unit_id is None:
         return _('The transport planned for %(date)s has no destination yet: its fish are still counted here.') % words
-    if item.planned_count is None and item.planned_kg is None:
+    if not numbered or (item.planned_count is None and item.planned_kg is None):
         return _('The plan for %(date)s gives no number of fish: they are all still counted here.') % words
     return ''
 
@@ -107,8 +107,7 @@ class _Leaving:
     def __init__(self, keys):
         self.items = {}
         for item in HandlingPlanItem.objects.filter(
-                Q(operation__isnull=True) | Q(operation__is_deleted=True), cancelled_reason='',
-                unit__in={unit_id for unit_id, _batch in keys}, batch__in={batch_id for _unit, batch_id in keys},
+                OPEN_PLANS, unit__in={unit_id for unit_id, _batch in keys}, batch__in={batch_id for _unit, batch_id in keys},
         ).order_by('date', 'created_at'):
             self.items.setdefault((item.unit_id, item.batch_id), []).append(item)
         going = {item.destination_unit_id for items in self.items.values() for item in items} - {None}
@@ -119,7 +118,7 @@ class _Leaving:
         """(growth.curve's `leaving`, the Departures it finds as it is walked, why other plans are not counted)."""
         counted, kept, found = {}, [], []
         for item in self.items.get((unit.pk, batch.pk), ()):
-            why = _not_counted(item, today)
+            why = not_counted(item, today)
             if why:
                 kept.append(why)
             else:
@@ -436,12 +435,13 @@ class Plan:
     segments: tuple = ()
 
 
-def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=False):
+def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=False, staying=False):
     """The Plan of a batch in stock in a unit (`share`: its stock.read BatchShare there), from today's estimate or,
     with `start_day`, from the measured point of that day as the plan stood then (a day that is none is today's
     estimate: a stale link shows the plan there is). `horizon_days`: the platform owner's when not given. Without a
     target the curve runs the whole horizon. `segments`: the plan re-anchored at each measured point too (the growth
-    plan's chart, Segment). None when the batch has no estimate (no fish in the unit today)."""
+    plan's chart, Segment). `staying`: with every fish left where it is, whatever the open plans take (their average on a
+    day, farm/harvest/enough.py). None when the batch has no estimate (no fish in the unit today)."""
     batch, today = share.batch, local_today(unit)
     # a start is a measured point of the stay: a day outside it is never read (an address is typed by anyone)
     within = start_day is not None and share.since <= start_day < today
@@ -458,8 +458,8 @@ def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=Fals
     policy = projection.projector.policy
     if chosen is None:
         forecast = replace(_ahead(policy, unit, batch, today, estimate.end_g, share.count, target_g, horizon_days, today,
-                                  estimate=estimate, leaving=leaving), outside_days=estimate.outside_days,
-                           outside_feedings=frozenset(estimate.counted_feedings))
+                                  estimate=estimate, leaving=None if staying else leaving),
+                           outside_days=estimate.outside_days, outside_feedings=frozenset(estimate.counted_feedings))
     else:
         recorded, history_from = _as_recorded(policy, unit, batch, chosen.day, horizon_days)
         forecast = replace(_ahead(recorded, unit, batch, chosen.day, chosen.avg_weight_g, chosen.fish, target_g,

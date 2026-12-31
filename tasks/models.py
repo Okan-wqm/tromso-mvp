@@ -33,6 +33,7 @@ from django.utils.translation import gettext_lazy as _, pgettext_lazy
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel, SealedManager
 from core.sealing import SealedMixin, sealed
+from farm import recording
 from farm.models import Batch, Equipment, ProductionDepartment, Site, System, Tank
 from farm.stock.dates import site_today
 
@@ -50,6 +51,17 @@ SITE_OF_PLACE = Coalesce('site_id', 'production_department__site_id', 'system__s
 def one_place():
     """The database check that exactly one of the five links is set."""
     return reduce(or_, (Q(**{f'{name}__isnull': name != chosen for name in PLACES}) for chosen in PLACES))
+
+
+def record_kind_field():
+    """Which record of the farm a task ends in (farm.recording.KINDS), '' for one that ends in none: chosen, since its
+    category cannot say it (cleaning a probe is Water quality, and ends in no sample)."""
+    return models.CharField(_('What is recorded'), max_length=20, blank=True, default='', choices=recording.CHOICES)
+
+
+def record_at_a_unit():
+    """The database check that a kind of record is a known one and has the one unit it is recorded at."""
+    return Q(record_kind='') | Q(record_kind__in=[key for key, _label in recording.CHOICES], unit__isnull=False)
 
 
 def place_link(model, label, related_name, on_delete):
@@ -169,6 +181,7 @@ class TaskSeries(AtPlace, AuditedModel):
     title = models.CharField(_('Title'), max_length=200)
     description = models.TextField(_('Description'), blank=True)
     category = models.CharField(_('Category'), max_length=20, choices=Category.choices, default=Category.OTHER)
+    record_kind = record_kind_field()
     priority = models.CharField(_('Priority'), max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
     site = place_link(Site, _('Site'), 'task_series', models.CASCADE)
     production_department = place_link(ProductionDepartment, _('Production department'), 'task_series',
@@ -202,6 +215,7 @@ class TaskSeries(AtPlace, AuditedModel):
                                    violation_error_message=ONE_PLACE),
             models.CheckConstraint(condition=Q(title__regex=TITLE), name='chk_task_series_title'),
             models.CheckConstraint(condition=Q(category__in=Category.values), name='chk_task_series_category'),
+            models.CheckConstraint(condition=record_at_a_unit(), name='chk_task_series_record'),
             models.CheckConstraint(condition=Q(priority__in=Priority.values), name='chk_task_series_priority'),
             models.CheckConstraint(condition=Q(frequency__in=Frequency.values), name='chk_task_series_frequency'),
             models.CheckConstraint(condition=Q(interval__gte=1, interval__lte=MAX_INTERVAL),
@@ -339,6 +353,7 @@ class Task(AtPlace, AuditedModel):
     title = models.CharField(_('Title'), max_length=200)
     description = models.TextField(_('Description'), blank=True)
     category = models.CharField(_('Category'), max_length=20, choices=Category.choices, default=Category.OTHER)
+    record_kind = record_kind_field()
     priority = models.CharField(_('Priority'), max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
     status = models.CharField(_('Status'), max_length=12, choices=Status.choices, default=Status.OPEN)
     due_date = models.DateField(_('Due date'))
@@ -385,6 +400,7 @@ class Task(AtPlace, AuditedModel):
             models.CheckConstraint(condition=one_place(), name='chk_tasks_one_place', violation_error_message=ONE_PLACE),
             models.CheckConstraint(condition=Q(title__regex=TITLE), name='chk_tasks_title'),
             models.CheckConstraint(condition=Q(category__in=Category.values), name='chk_tasks_category'),
+            models.CheckConstraint(condition=record_at_a_unit(), name='chk_tasks_record'),
             models.CheckConstraint(condition=Q(priority__in=Priority.values), name='chk_tasks_priority'),
             models.CheckConstraint(condition=Q(status__in=Status.values), name='chk_tasks_status'),
             # In progress says who started it and when; an open task was not started (or was reopened).

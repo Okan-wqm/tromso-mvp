@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n reports dates %}
+{% load folded i18n reports dates %}
 {% comment %} Production › Reports › Regulatory reports in the new look (reports.resources.ReportResource.list_template_next,
    behind ?ui=next): the classic page's kinds, notices, due list and reports (reports/report_list.html, the same context from
    ReportResource.filter_list: every one of the kinds, not a part of them), drawn by the server with the design system's
@@ -13,7 +13,7 @@
 <div class="ui-toolbar">
   <form method="get" role="search" aria-label="{% blocktrans trimmed %}Search {{ plural }}{% endblocktrans %}" class="ui-list-filters">
     {% if chosen_kind %}<input type="hidden" name="kind" value="{{ chosen_kind }}">{% endif %}
-    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% blocktrans trimmed %}Search {{ plural }}{% endblocktrans %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans "Search by site, facility or receipt" %}"></div>
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% blocktrans trimmed %}Search {{ plural }}{% endblocktrans %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans "Search by site, facility or receipt" %}"></div>{% folded_filters %}
     <label><span class="sr-only">{% trans "Site" %}</span><select name="site">
       <option value="">{% trans "All sites" %}</option>
       {% for site in sites %}<option value="{{ site.pk }}"{% if chosen_site == site.pk|stringformat:"s" %} selected{% endif %}>{{ site.name }}</option>{% endfor %}
@@ -22,8 +22,9 @@
       <option value="">{% trans "All statuses" %}</option>
       {% for value, label in statuses %}<option value="{{ value }}"{% if chosen_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
-    <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
+    <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>{% endfolded_filters %}
   </form>
+  <a class="ui-btn" href="{% url 'reports:year' %}{% if chosen_site %}?site={{ chosen_site }}{% endif %}">{% trans "A site’s reports of a year" %}</a>
   {% if can_add %}<a class="ui-btn" data-variant="primary" href="{{ create_url }}">{% include "icons/_icon.html" with name="plus" %}{% blocktrans trimmed %}Add {{ name }}{% endblocktrans %}</a>{% endif %}
 </div>
 

@@ -268,10 +268,23 @@ def _called(model):
     return {_snake(model.__name__), english(model._meta.verbose_name).replace(' ', '_')}
 
 
+def _short(model):
+    """The last words of the table's names (`note` of a task's note)."""
+    return {name.rpartition('_')[2] for name in _called(model)}
+
+
 @cache
-def _last_words():
-    """{the last word of a table's names: how many tables have it}."""
-    return Counter(short for model in _project() for short in {name.rpartition('_')[2] for name in _called(model)})
+def _last_words(app=None):
+    """{the last word of a table's names: how many tables have it}, of the project or of one app."""
+    return Counter(short for model in _project() if app in (None, model._meta.app_label) for short in _short(model))
+
+
+@cache
+def _at_home(model):
+    """(folder, {last words}): on the pages of its own app a last word leads to the table when no other table of the app
+    ends so (`note.body` in templates/tasks is a task's note, though an acknowledgement has a note as well)."""
+    app = model._meta.app_label
+    return f'templates/{app}/', {short for short in _short(model) if _last_words(app)[short] == 1}
 
 
 @cache
@@ -284,7 +297,7 @@ def _leads_to(model):
     words = {model.__name__, meta.db_table} | {tab.__name__ for tab in tabs} | {
         template for tab in tabs for template in (tab.list_template, tab.detail_template, tab.form_template) if template}
     roads = {meta.model_name, *_called(model),
-             *(short for short in {name.rpartition('_')[2] for name in _called(model)} if _last_words()[short] == 1)}
+             *(short for short in _short(model) if _last_words()[short] == 1)}
     roads |= {relation.field.name for relation in meta.related_objects}
     roads |= {field.remote_field.related_name for field in meta.get_fields()
               if isinstance(field, (models.ForeignKey, models.ManyToManyField)) and field.remote_field.related_name}
@@ -302,9 +315,11 @@ def of(model, column, sure=False):
     asks for more: the file names the table, or reads it off something called so (a stock movement's `voided_by`, worked
     out from its delete, is no reading of a probe day's)."""
     words, roads = _leads_to(model)
+    home, near = _at_home(model)
     alone = not sure and _owners()[column.name] <= 1
     return [path for path, reading in _by_name().get(column.name, ())
-            if alone or column.name in reading.names and (reading.said & words or reading.names[column.name] & roads)]
+            if alone or column.name in reading.names and (
+                reading.said & words or reading.names[column.name] & (roads | near if path.startswith(home) else roads))]
 
 
 def pages(paths):

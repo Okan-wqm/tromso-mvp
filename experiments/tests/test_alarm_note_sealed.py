@@ -29,7 +29,7 @@ class NoteSealedTests(TestCase):
                 self.assertContains(page, words)
             self.assertEqual(self.said(self.researcher, 'alarms:alarm_detail', self.alarm.pk, ui=look).status_code, 404)
             for name in ('alarms:alarm_list', 'core:activity_log'):
-                self.assertNotContains(self.said(self.researcher, name, ui=look, state='all'), 'XQZ')
+                self.assertNotIn('XQZ', world.page_text(self.said(self.researcher, name, ui=look, state='all')))
         posted = self.client.post(reverse('alarms:alarm_note', args=[self.alarm.pk]), {'note': 'x'})
         self.assertEqual(posted.status_code, 404)
         for user, seen in ((self.researcher, 0), (self.lead, 2)):

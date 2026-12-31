@@ -11,6 +11,10 @@ import json
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.core.exceptions import EmptyResultSet
+from django.db import connection, models
+from django.db.models import Case, Value, When
+from django.db.models.functions import Cast, Concat
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import sealing
@@ -173,6 +177,44 @@ def fingerprint(scope):
             for row in sorted(rows.values_list(*names), key=str):
                 digest.update(f'{label}:{row}\n'.encode())
     return digest.hexdigest()
+
+
+def fingerprints(scopes):
+    """[the `fingerprint` of each of the `scopes`], worked out by the database in one statement: a report reads its site's
+    whole ledger, and nothing of it is fetched to find that it is as it was. One with rows of a table without an id is
+    taken by `fingerprint`."""
+    found, parts = [], []
+    with sealing.system('the regulatory report'):
+        for index, scope in enumerate(scopes):
+            plain = all(_has(rows.model, 'id') for _label, rows in scope)
+            found.append(hashlib.sha256().hexdigest() if plain else fingerprint(scope))
+            parts += [_as_text(index, part, label, rows) for part, (label, rows) in enumerate(scope)] if plain else []
+        try:
+            sql, params = parts[0].union(*parts[1:], all=True).order_by().query.sql_with_params() if parts else ('', ())
+        except EmptyResultSet:                                 # none of them can have a row
+            sql = ''
+        if sql:
+            with connection.cursor() as cursor:
+                cursor.execute(f"""SELECT said.scope, encode(sha256(convert_to(
+                    string_agg(said.line, '' ORDER BY said.part, said.line COLLATE "C"), 'UTF8')), 'hex')
+                    FROM ({sql}) AS said(scope, part, line) GROUP BY said.scope""", params)
+                for index, digest in cursor.fetchall():
+                    found[index] = digest
+    return found
+
+
+def _as_text(index, part, label, rows):
+    """The rows as the lines `fingerprint` takes them in, written by the database: "units:(UUID('…'), 3, False)\\n"."""
+    uuid = isinstance(rows.model._meta.get_field('id'), models.UUIDField)
+    said = [Value(f"{label}:(UUID('" if uuid else f'{label}:('), Cast('id', models.TextField()), Value("')" if uuid else '')]
+    more = [Cast('version', models.TextField())] if _has(rows.model, 'version') else []
+    if _has(rows.model, 'is_deleted'):
+        more.append(Case(When(is_deleted=True, then=Value('True')), default=Value('False')))
+    for value in more:
+        said += [Value(', '), value]
+    said.append(Value(')\n' if more else ',)\n'))                                    # a tuple of one
+    return rows.order_by().annotate(_scope=Value(index), _part=Value(part), _line=Concat(
+        *said, output_field=models.TextField())).values_list('_scope', '_part', '_line')
 
 
 def _has(model, name):

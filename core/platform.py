@@ -14,9 +14,12 @@ read, so a rule that depends on one cannot read it its own way.
   does;
 - `clock_tolerance_seconds()`: how far ahead a water value may be stamped and still count as fresh;
 - `report_weighing_days()`, `duty_soon_days()`: the reports' (reports/compute/biomass.py, reports/duties.py);
-  `task_ahead_days()`: how far ahead a repeating task's tasks are made (tasks/services.py); `oxygen_tolerance()`: the
+  `task_ahead_days()`: how far ahead a repeating task's tasks are made (tasks/services.py); `share_ending_days()`: how long
+  before it ends the lead of an experiment is told of a share's end (experiments/read.py); `oxygen_tolerance()`: the
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
-  salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline (sensors/read.py);
+  salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline, and
+  `calibration_soon_days()`: how long before its day a probe's calibration is said (sensors/read.py);
+  `server_silent_minutes()`: when the farm's server counts as silent (core/server.py);
 - `sea_unit_max_fish()`, `cage_max_density()`, `fallow_months()`: the fish one unit at sea may hold, the density of salmon and
   rainbow trout in an open cage and the fallow of a site at sea, all the law's figures until the owner sets another
   (farm/stock/at_sea.py); `chitin_months()`: the months between two courses of a chitin synthesis inhibitor in the feed on a
@@ -125,6 +128,11 @@ def task_ahead_days():
     return current().task_ahead_days
 
 
+def share_ending_days():
+    """How many days before a share of an experiment ends its lead is told so (experiments/read.py, `shares_ending`)."""
+    return current().share_ending_days
+
+
 def oxygen_tolerance():
     """The share (0.10 for 10 %) an oxygen typed in mg/L and in % may differ by before neither is trusted
     (farm/water/read.py)."""
@@ -141,6 +149,16 @@ def salted_rules():
 def device_offline_intervals():
     """How many of its expected intervals a device may miss before it is offline (sensors/read.py)."""
     return current().device_offline_intervals
+
+
+def calibration_soon_days():
+    """How many days before its calibration day a probe is said to be due (sensors/read.py calibration_days)."""
+    return current().calibration_soon_days
+
+
+def server_silent_minutes():
+    """How many minutes after the server's heartbeat last spoke it counts as silent (core/server.py)."""
+    return current().server_silent_minutes
 
 
 def sea_unit_max_fish():

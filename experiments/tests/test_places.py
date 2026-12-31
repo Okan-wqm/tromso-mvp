@@ -493,6 +493,20 @@ class MoveSpanTests(PageTestCase):
         self.assertEqual(response.context['form'].errors['duration_days'], held)
         self.assertEqual(Experiment.objects.get(pk=self.trial.pk).starts_on, self.day(7))
 
+    def test_a_tank_booked_between_the_forms_look_and_the_save_is_said_on_the_form(self):
+        """The database's own refusal (the exclusion constraint) was a server error: the form had looked and found it free."""
+        self.start_places()
+        other = self.experiment('Other', starts_on=self.today)
+        late = services.Place(self.replicate(self.group(other, 'X'), 1), [self.tanks[0]],
+                              self.today + timedelta(days=50), self.today + timedelta(days=56))
+        services.save_places(self.user, other, [late], other.version, 'one tank')
+        before = self.cells()
+        with mock.patch('experiments.services.clashes_when_moved', return_value={}):         # booked a moment after the look
+            response = self.post(starts_on=self.today.isoformat())
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.context['form'].non_field_errors(), [str(services.BOOKED_MEANWHILE)])
+        self.assertEqual((Experiment.objects.get(pk=self.trial.pk).starts_on, self.cells()), (self.day(7), before))
+
     def test_day_0_is_not_taken_away_while_tanks_are_placed(self):
         """EXP-7: day 0 cleared and set again left the tanks on the old days, and nothing said so: the trial's last 44 days
         had no diet and no seal."""

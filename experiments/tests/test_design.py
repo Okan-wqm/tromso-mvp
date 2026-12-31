@@ -28,7 +28,7 @@ def density(name='Density', unit='kg/m³'):
 class DesignTestCase(ExperimentTestCase):
     def setUp(self):
         super().setUp()
-        self.trial = self.experiment()
+        self.trial = self.experiment(approval_ref='FOTS 1', approval_valid_until=self.today + timedelta(days=400))
         self.high, self.low = self.protocol('High protein'), self.protocol('Low protein')
 
     def save(self, factors, groups, trial=None, **kwargs):
@@ -332,6 +332,36 @@ class ProblemsTests(DesignTestCase):
         self.good()
         self.assertEqual(self.found(), [])
         self.assertEqual(design.assess(self.trial).fingerprint, '')
+
+    def test_the_approval_missing_ended_or_ending_before_the_last_day_is_a_warning(self):
+        self.good()
+        last = self.today + timedelta(days=self.trial.duration_days)
+        yesterday, before_last = self.day(1), last - timedelta(days=1)
+        for reference, until, code, said in (
+                ('', None, 'no_approval', 'No approval for research on the fish is written.'),
+                ('FOTS 2', None, 'approval_without_end', 'The last day of the approval FOTS 2 is not written'),
+                ('FOTS 2', yesterday, 'approval_ended', f'The approval FOTS 2 ended on {yesterday:%d.%m.%Y}.'),
+                ('FOTS 2', before_last, 'approval_short', f'The approval FOTS 2 ends on {before_last:%d.%m.%Y}, before the '
+                                                          f'last day of the experiment ({last:%d.%m.%Y}).'),
+                ('FOTS 2', last, None, '')):
+            with self.subTest(code=code):
+                Experiment.objects.filter(pk=self.trial.pk).update(approval_ref=reference, approval_valid_until=until)
+                self.assertEqual([(each.level, each.code) for each in self.found()], [('warning', code)] if code else [])
+                self.assertTrue(all(each.text.startswith(said) for each in self.found()))
+        # another end is another warning: what was acknowledged for one date is asked again for the next
+        prints = set()
+        for until in (before_last, before_last - timedelta(days=1)):
+            Experiment.objects.filter(pk=self.trial.pk).update(approval_valid_until=until)
+            prints.add(design.assess(Experiment.objects.get(pk=self.trial.pk)).fingerprint)
+        self.assertEqual(len(prints), 2)
+
+    def test_without_a_day_0_an_approval_is_judged_by_today_and_a_template_has_none_to_judge(self):
+        self.trial.starts_on, self.trial.approval_valid_until = None, self.day(1)
+        self.assertEqual([each.code for each in design.approval(self.trial)], ['approval_ended'])
+        self.trial.approval_valid_until = self.today
+        self.assertEqual(design.approval(self.trial), [])
+        template = self.experiment('Template', is_template=True)
+        self.assertNotIn('no_approval', [each.code for each in design.problems(template)])
 
     def test_what_the_experiment_says_of_itself(self):
         self.assertEqual(self.codes(), ['no_hypothesis', 'no_endpoint', 'no_start_day', 'no_lead', 'no_group',

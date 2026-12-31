@@ -87,6 +87,9 @@ SCREENS = {
         'fasting_unit': 'typed with the amount and stored as hours (min_fasting_hours)'}),
     'ProtocolAssignment': Screen(extra_fields={'units': 'a row is written for each unit chosen (the unit column)'}),
     'TemperatureProfileAssignment': Screen(extra_fields={'units': 'a row is written for each unit chosen (the unit column)'}),
+    'HandlingPlanItem': Screen(extra_fields={
+        'expected_ack': 'the box to go on with a plan for more than its unit is expected to hold: kept with its words in the '
+                        'activity log, as critical'}),
     'HealthEvent': Screen(
         delete=(health.void_event,),
         note='A health event is voided with a reason, not deleted.',
@@ -320,7 +323,8 @@ SCREENS = {
         edit=(health.change_last_day,),
         delete=(health.void_treatment,),
         read=(health.treatments, stock.production_units),
-        note='Only the last day of a course can be changed; anything else is a void and a new treatment.',
+        note='Only the last day of a course can be changed; anything else is a void and a new treatment in its place '
+             '(Correct in the Void dialog, Enter again of a voided one).',
         forms=(LastDayForm,),
         extra_fields={'token': TOKEN},
         columns={'void_reason': VOIDED,

@@ -57,10 +57,10 @@ class LiceWeeksTests(LiceWeeksTestCase):
         gone = self.stock(unit=self.t2, count=100, days_ago=25)
         self.stock(unit=self.t3, count=100, days_ago=25)
         for unit in (self.t2, self.t3):
-            self.counted(unit, 15)
+            self.counted(unit, 22)
         self.mortality(gone, 100, days_ago=3, unit=self.t2)
         [week] = self.weeks()
-        self.assertEqual((len(week.counts), week.stocked), (2, 2))     # T-01 was stocked 10 days ago: not that week
+        self.assertEqual((len(week.counts), week.stocked), (2, 2))     # T-01 was stocked 10 days ago: not that week, whatever day today is
         self.assertContains(self.page(ui='classic'), '2 of 2 units with fish that week')
         cell = props_of(self.page(ui='next').content.decode(), 'list-page')['sections'][0]['rows'][0]['cells']['units']
         self.assertIn('2 of 2 units with fish that week', str(cell))
@@ -68,7 +68,7 @@ class LiceWeeksTests(LiceWeeksTestCase):
     def test_a_cage_not_counted_is_seen(self):
         self.stock(unit=self.t2, count=100, days_ago=25)
         self.stock(unit=self.t3, count=100, days_ago=25)
-        self.counted(self.t2, 15)
+        self.counted(self.t2, 22)
         [week] = self.weeks()
         self.assertEqual((len(week.counts), week.stocked), (1, 2))
 
@@ -76,7 +76,7 @@ class LiceWeeksTests(LiceWeeksTestCase):
         self.stock(unit=self.t2, count=100, days_ago=25)
         type(self.t3).objects.filter(pk=self.t3.pk).update(water_type='saltwater')         # lumpfish are stocked in the sea
         self.stock(unit=self.t3, count=100, days_ago=25, species=self.cleaner_species())
-        self.counted(self.t2, 15)
+        self.counted(self.t2, 22)
         [week] = self.weeks()
         self.assertEqual(week.stocked, 1)
 

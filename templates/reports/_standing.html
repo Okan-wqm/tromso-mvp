@@ -37,4 +37,15 @@
 {% else %}
 <p class="panel-help">{% trans "The records still give what was filed." %}</p>
 {% endif %}
+{% if changes %}
+{% trans "What changed in its records since it was filed" as part %}{% plate part span=12 %}
+  <ul>
+    {% for line in changes.lines %}<li><strong>{{ line.how }}</strong> · {% if line.url %}<a href="{{ line.url }}">{{ line.what }}</a>{% else %}{{ line.what }}{% endif %}{% if line.in_place_of %} <span class="muted">({% blocktrans trimmed with before=line.in_place_of %}in place of {{ before }}{% endblocktrans %})</span>{% endif %}
+      <span class="muted">{{ line.when|site_clock:"Europe/Oslo"|date:"DATETIME_FORMAT" }} · {{ line.who }}</span></li>{% endfor %}
+    {% if changes.more %}<li>{% blocktrans trimmed count count=changes.more %}and {{ count }} earlier change{% plural %}and {{ count }} earlier changes{% endblocktrans %}</li>{% endif %}
+    {% if changes.unseen %}<li>{% blocktrans trimmed count count=changes.unseen %}{{ count }} record you may not see{% plural %}{{ count }} records you may not see{% endblocktrans %}</li>{% endif %}
+  </ul>
+  <p class="panel-help">{% trans "Every record the report read is listed, also one that moves none of its figures." %}</p>
+{% endplate %}
+{% endif %}
 {% endif %}

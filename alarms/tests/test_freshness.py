@@ -116,6 +116,10 @@ NAMED = {
                                            'every four hours), never the time in force',
     ('alarms/models.py', 'REPEAT_DEFAULT'): "what a row written without the column gets from the database; the rows' own "
                                             'value is the time in force (the rules page)',
+    ('alarms/models.py', 'SHIFT_AHEAD_BOUNDS'): 'the refusal of nonsense of the days an empty shift is looked for ahead '
+                                                '(never to four weeks), never the days in force',
+    ('alarms/models.py', 'SHIFT_AHEAD_DEFAULT'): "what a row written without the column gets from the database; the "
+                                                 "rows' own value is the days in force (the rules page)",
     ('alarms/models.py', 'ATTEMPTS_BOUNDS'): 'the refusal of nonsense of delivery attempts (§7c)',
     ('alarms/models.py', 'RETRY_BOUNDS'): 'the refusal of nonsense of a retry time (a second to an hour), never the '
                                           'time in force',
@@ -140,6 +144,11 @@ NAMED = {
     ('farm/water/evaluate.py', 'MAX_AHEAD'): "the ingest contract's hour (sensors_contract.future_skew_s is at most "
                                              '3600 s): a protocol limit both sides of the contract hold, not a policy',
     ('farm/water/freshness.py', 'FRESH_HOURS_BOUNDS'): 'the refusal of nonsense of a freshness (1 h to a year)',
+    ('farm/water/freshness.py', 'SAMPLE_DAYS_BOUNDS'): 'the refusal of nonsense of a sampling interval (a day to a year), '
+                                                       'never the interval in force; it reminds and raises no alarm',
+    ('alarms/read.py', 'SETTLED'): "how far behind the newest alarm the list counts the older ones once: a bound on a "
+                                   "page's reading, not a farm rule",
+    ('alarms/read.py', 'SIGNED'): "the length of a signature in the list's address: an identity, not a threshold",
     ('alarms/sources.py', 'SALTED_PROBE_FOR'): "the day within which the probe's salt-free hours are counted as the "
                                                'evidence that a run ended (review 12, R12-2): a definition, not a farm '
                                                'rule',

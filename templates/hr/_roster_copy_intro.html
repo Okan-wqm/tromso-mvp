@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %} What the dialog says before its fields, in both looks (hr/roster_copy.html, hr/dialogs.py). {% endcomment %}
+<p class="help">{% if department %}{% blocktrans trimmed with week=copied department=department.name %}The plan of {{ week }}, {{ department }}: the shifts and the days off.{% endblocktrans %}{% else %}{% blocktrans trimmed with week=copied %}The plan of {{ week }}: the shifts and the days off.{% endblocktrans %}{% endif %} {% trans "Only days without a plan are filled, and the notes are not copied. Everything ticked is copied, or nothing." %}</p>
+{% for line in form.left_out %}<p class="help">{{ line }}</p>{% endfor %}
+{% if not form.offered %}<p class="notice">{% trans "There is nothing to copy to this week. Choose another week." %}</p>{% endif %}

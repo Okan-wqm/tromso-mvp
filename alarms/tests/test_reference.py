@@ -94,7 +94,8 @@ class PageTests(AlarmsCase):
     def test_a_policy_is_edited_and_logged(self):
         policy = SeverityPolicy.objects.get(severity='warning')
         self.client.post(reverse('alarms:severitypolicy_edit', args=[policy.pk]), {
-            'on_delay_seconds': '60', 'off_delay_seconds': '45', 'escalation_minutes': '20', 'repeat_minutes': '0', 'delivery_attempts': '3',
+            'on_delay_seconds': '60', 'off_delay_seconds': '45', 'escalation_minutes': '20', 'repeat_minutes': '0',
+            'shift_ahead_days': '0', 'delivery_attempts': '3',
             'retry_seconds': '90', 'shelve_max_minutes': '120', 'flood_count': '4', 'flood_window_seconds': '60', 'follow_up_seconds': '0',
             'clock_skew_seconds': '90', 'clock_skew_deadband_seconds': '15', 'clock_behind_window_seconds': '600',
             'version': policy.version})

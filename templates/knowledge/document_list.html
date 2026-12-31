@@ -24,6 +24,9 @@
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
+{% block notice %}
+{% if unsearched %}<p class="notice" id="unsearched"><span>{{ unsearched.text }} {% for document in unsearched.named %}{% if not forloop.first %} · {% endif %}<a href="{% url 'knowledge:document_detail' document.pk %}">{{ document.short_title }}</a>{% endfor %}</span></p>{% endif %}
+{% endblock %}
 {% block empty_text %}{% trans "An article, report, book or regulation the company relies on: its reference, its abstract and its PDF, whose text is searched." %}{% endblock %}
 {% block items %}
 <div class="table-wrap">

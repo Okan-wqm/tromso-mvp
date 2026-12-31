@@ -8,7 +8,7 @@ Each farm has **its own server, its own installation and its own database**; not
 | [install.md](install.md) | A fresh server, from nothing to the sign-in page |
 | [per-farm.md](per-farm.md) | What is different for every farm, and the record kept per farm |
 | [first-admin.md](first-admin.md) | The first platform admin, the company's roles, the first invitations |
-| [upgrade.md](upgrade.md) | A new release, with its migrations |
+| [upgrade.md](upgrade.md) | A new release, with its migrations: one command to upgrade (`sh scripts/upgrade.sh to <release tag>`), one to go back |
 | [backup-and-restore.md](backup-and-restore.md) | What is backed up, where, how long; restore a dump, restore to a moment |
 | [rotate-secrets.md](rotate-secrets.md) | Every secret: where it lives, how it is changed |
 | [monitoring.md](monitoring.md) | The outside heartbeat: services, backups, disk, certificates, sensors |

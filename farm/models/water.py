@@ -17,7 +17,7 @@ from core.models import ActiveManager, AuditedModel, SealedManager
 
 from ..water import parameters
 from ..water.evaluate import ANY_WATER
-from ..water.freshness import FRESH_HOURS_BOUNDS
+from ..water.freshness import FRESH_HOURS_BOUNDS, SAMPLE_DAYS_BOUNDS
 from ..water.parameters import COLUMNS, LIMIT_CHOICES, LIMITED, MEASURED
 from .species import Species
 from .tank import WaterType
@@ -294,11 +294,16 @@ class WaterFreshness(AuditedModel):
     """How long a value of a water parameter says something about the water now (hours), one row per parameter: an older
     value is shown stale, never OK, and never clears an alarm. The user's reference data (alarm plan §7c, cross review
     F10), seeded by migration 0037 with the values the code held; changed, never added or deleted (the database refuses
-    both, farm 0051; a reader never makes one again: farm/water/freshness.py). Read once per page and per alarm pass."""
+    both, farm 0051; a reader never makes one again: farm/water/freshness.py). Read once per page and per alarm pass.
+
+    `sample_days`: how often the farm samples the parameter (farm/water/due.py: the places the water round lists as waiting); empty,
+    nobody is reminded of it, and always so for a worked-out value. Seeded by migration 0093 for the temperature and the oxygen
+    alone, every day."""
 
     parameter = models.CharField(_('Parameter'), max_length=30, choices=[(each.code, each.label)
                                                                          for each in parameters.BY_CODE.values()], editable=False)
     fresh_hours = models.PositiveIntegerField(_('Fresh for (hours)'))
+    sample_days = models.PositiveSmallIntegerField(_('Sampled every (days)'), null=True, blank=True)
 
     class Meta:
         db_table = 'water_freshness'
@@ -311,6 +316,10 @@ class WaterFreshness(AuditedModel):
                                                fresh_hours__lte=FRESH_HOURS_BOUNDS[1]),
                                    name='chk_water_freshness_hours',
                                    violation_error_message=_('From 1 hour to a year (8760 hours).')),
+            models.CheckConstraint(condition=Q(sample_days__isnull=True) | Q(sample_days__gte=SAMPLE_DAYS_BOUNDS[0],
+                                                                             sample_days__lte=SAMPLE_DAYS_BOUNDS[1]),
+                                   name='chk_water_freshness_sample_days',
+                                   violation_error_message=_('From 1 day to a year (365 days).')),
             models.CheckConstraint(condition=Q(is_deleted=False), name='chk_water_freshness_kept'),
         ]
 

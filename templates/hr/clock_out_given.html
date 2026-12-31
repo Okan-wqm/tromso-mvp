@@ -1,0 +1,20 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} A forgotten clock-out's time: given by the person (hr.views.give_clock_out), or confirmed by a lead, who closes the stretch
+   with it (hr.views.confirm_clock_out). {% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block content %}
+<form method="post" action="{{ request.get_full_path }}" class="record-form" novalidate>
+  {% csrf_token %}
+  {% include "hr/_clock_out_given.html" %}
+  {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+  {% for field in form.visible_fields %}{% include "registration/_field.html" %}{% endfor %}
+  <div class="form-actions">
+    <a class="ui-btn" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
+    <button type="submit" class="ui-btn" data-variant="primary">{{ heading }}</button>
+  </div>
+</form>
+{% endblock %}

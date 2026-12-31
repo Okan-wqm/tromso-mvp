@@ -76,7 +76,7 @@ from typing import NamedTuple
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
-from django.db.models import Count, F, Func, Q, UUIDField, Window
+from django.db.models import Count, F, Func, OuterRef, Q, Subquery, UUIDField, Window
 from django.db.models.functions import RowNumber
 from django.utils import timezone
 from django.utils.formats import number_format
@@ -1000,10 +1000,15 @@ class Series:
                 rows = rows.filter(measured_at__lte=until)
             found = list(rows.order_by('measured_at').values_list('point_id', 'measured_at', code))
             if carry:
-                before = (WaterMeasurement.objects.filter(point__in=chosen, measured_at__lt=since, **measured)
-                          .order_by('point_id', '-measured_at').distinct('point_id')
-                          .values_list('point_id', 'measured_at', code))
-                found = [*before, *found]
+                # Asked point by point, so the database takes the newest from its index and stops: as one list of every
+                # sample before `since`, ten years were read and sorted to keep one a point.
+                before = (WaterMeasurement.objects.filter(point=OuterRef('pk'), measured_at__lt=since, **measured)
+                          .order_by(*ORDER_BY))
+                newest = (sealing.unsealed(SamplingPoint).filter(pk__in=chosen)
+                          .annotate(newest_at=Subquery(before.values('measured_at')[:1]),
+                                    newest_value=Subquery(before.values(code)[:1]))
+                          .values_list('pk', 'newest_at', 'newest_value'))
+                found = [*(row for row in newest if row[1] is not None), *found]
             for point_id, moment, value in found:
                 self.moments[point_id].append(moment)
                 self.values[point_id].append(value)
@@ -1439,16 +1444,31 @@ def holds(presence, unit_id, day):
 
 class SpeciesBook:
     """Which species were in which unit on which day, from the live stock lines: the species of the batches
-    present that day (farm.stock.read.Presence: fish stocked or harvested that day count)."""
+    present that day (farm.stock.read.Presence: fish stocked or harvested that day count).
 
-    def __init__(self, unit_ids):
-        self.presence = Presence.of_units(unit_ids)
+    `since`: the first moment it is asked about, so the batches gone before it are not read and the lines before it are read
+    summed, not one by one (a unit has ten years of both behind it). Asked about an earlier day all the same, it reads them
+    then, once: never an answer short of a batch."""
+
+    def __init__(self, unit_ids, since):
+        self.unit_ids = list(unit_ids)
+        # a unit's own day is at most one before the day in UTC
+        self._read(since.astimezone(UTC).date() - timedelta(days=1))
+
+    def _read(self, first):
+        self.first = first
+        self.presence = Presence.of_units(self.unit_ids, first, since=first)
         batch_ids = {batch_id for batches in self.presence.batches.values() for batch_id in batches}
         self.species = dict(Batch.all_objects.filter(pk__in=batch_ids).values_list('pk', 'species_id'))
 
     def on(self, unit_id, day):
         """The species ids in the unit on `day`."""
+        self._reach(day)
         return {self.species[batch_id] for batch_id in self.presence.batches_in(unit_id, day)}
+
+    def _reach(self, day):
+        if self.first is not None and day < self.first:
+            self._read(None)
 
     def holds(self, unit_id, day):
         """Whether the unit holds fish NOW, on `day` (its own day): after that day's operations (an operation has a day,
@@ -1456,6 +1476,7 @@ class SpeciesBook:
         THE rule of "a unit with fish" for its oxygen (owner decision of 2026-11-23; review 2 of the branch, R1): the
         card's and the water pages' judgement (`_silence`), the alarm system's oxygen alarm and the sensors' default
         rules (`with_fish`). The limits judge a day's values for every fish of that day (`on`), harvested ones too."""
+        self._reach(day)
         return holds(self.presence, unit_id, day)
 
 
@@ -1552,7 +1573,7 @@ class Context:
             self._systems = {**self._past.systems, **self._systems}
         self.book = SpeciesBook({unit.pk for units in (*self.served.values(), *self._waters.values(), units,
                                                        self._past.units if self._past is not None else ())
-                                 for unit in units})
+                                 for unit in units}, min(each for each in (since, at, timezone.now()) if each is not None))
         species = set(self.book.species.values())
         self.limits = Limits(WaterLimit.objects.filter(species_id__in=species, species__is_deleted=False))
         if since is None:
@@ -2708,7 +2729,8 @@ def newest_manuals(points, since, until, context):
     shares its minute with another). THE one source of a read's samples, for `latest` and for `late_results_of` (review
     13, R13-1)."""
     ids = _newest_ids(points, since, until=until)
-    samples = WaterMeasurement.objects.select_related(*POINT_RELATED).in_bulk(
+    # their time is within the window too, so only its chunks are asked for them, not every chunk of ten years
+    samples = WaterMeasurement.objects.filter(measured_at__gte=since).select_related(*POINT_RELATED).in_bulk(
         {sample_id for slots in ids.values() for newest_two in slots.values() for sample_id in newest_two})
     shared = {(point_id, judge.minute(samples[newest_two[0]].measured_at))
               for point_id, slots in ids.items() for newest_two in slots.values()
@@ -3914,7 +3936,7 @@ def _fished(places, now):
               **{(sources.SYSTEM, pk): units for pk, units in by_system.items()
                  if (sources.SYSTEM, pk) in places},
               **{(EQUIPMENT, pk): units for pk, units in by_equipment.items()}}
-    book = SpeciesBook({unit.pk for units in served.values() for unit in units})
+    book = SpeciesBook({unit.pk for units in served.values() for unit in units}, now)
     return {place: [unit for unit in units if book.holds(unit.pk, local_time(now, unit).date())]
             for place, units in served.items()}
 
@@ -4139,7 +4161,7 @@ def missing_limits():
     named is the mg/L). In the order of the species' name and the water type. Where this is empty every value of every
     stocked unit is judged; a card says the rest ("no limit", monitoring/read.py)."""
     units = list(Tank.objects.select_related('production_department__site'))
-    book = SpeciesBook({unit.pk for unit in units})
+    book = SpeciesBook({unit.pk for unit in units}, timezone.now())
     exposures = set()
     for unit in units:
         exposures |= {(species_id, unit.water_type) for species_id in book.on(unit.pk, local_today(unit))}

@@ -49,6 +49,8 @@ SAVE_AS_A_TEMPLATE = _('Save as a template')
 TANK = _('Tank')
 NO_TANK_IS_PLACED = _('No tank is placed.')
 CONTROL = _('Control')
+SHARES_THAT_END_SOON = _('Shares that end soon')
+THEY_END_BY_THEMSELVES = _('They end by themselves. Renew on Sharing the ones that are still needed.')
 NO_GROUP = _('No group.')
 
 # For a template: {name in lower case: the words}, said as the template's trans tag said them (a msgid's per cent signs are
@@ -73,6 +75,31 @@ def left(cell):
     from django.utils.translation import gettext
     return gettext('Left %(date)s: %(reason)s') % {
         'date': formats.date_format(cell.last, 'DATE_FORMAT'), 'reason': cell.left} if cell.left else ''
+
+
+def share_ending(share):
+    """A share that ends soon, a line of the lead's notice: who reads which part until which day, on the experiment's site's
+    clock."""
+    from django.utils import formats
+    from django.utils.translation import gettext
+
+    from core.people import person_name
+    from core.sealing import day_on
+    from farm.models.site import zone_of
+    return gettext('%(who)s: %(part)s until %(day)s') % {
+        'who': person_name(share.user) if share.user_id else share.group.name, 'part': share.get_part_display(),
+        'day': formats.date_format(day_on(share.valid_until, zone_of(share.experiment.site)), 'DATE_FORMAT')}
+
+
+def shares_ending(shares):
+    """[{experiment, lines, url}] of the shares that end soon (`read.shares_ending`), an experiment once."""
+    from django.urls import reverse
+    found = {}
+    for share in shares:
+        found.setdefault(share.experiment_id, {
+            'experiment': share.experiment, 'lines': [],
+            'url': reverse('experiments:experiment_sharing', args=[share.experiment_id])})['lines'].append(share_ending(share))
+    return list(found.values())
 
 
 def booked_for(span, error_df):

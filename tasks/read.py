@@ -6,16 +6,24 @@ date or completing a task needs no second write.
 
 The page's views (Today, Open, Completed) are each a query of their own, filtered and paged on the server
 (the source filtered the first 50 tasks in the browser, TSK-04)."""
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from functools import reduce
 from operator import or_
 
-from django.db.models import BooleanField, Case, Count, Exists, F, IntegerField, OuterRef, Q, Value, When
+from django.contrib.auth import get_user_model
+from django.db.models import (
+    BooleanField, Case, Count, Exists, ExpressionWrapper, F, IntegerField, OuterRef, Q, Value, When,
+)
 from django.db.models.functions import Coalesce
+from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from core import people, sealing
+from farm import recording
 from farm.clocks import clocks
+from farm.models.site import zone_of
+from farm.stock.dates import shown_date
 
 from .models import CLOSED_STATUSES, OPEN_STATUSES, PRIORITY_RANK, Status, Task, TaskChecklistItem, TaskSeries
 
@@ -42,9 +50,22 @@ def due_today(now):
         clock.on() & Q(due_date=clock.today) & (Q(due_time__isnull=True) | Q(due_time__gte=clock.now)) for clock in now)
 
 
+# What the Tasks page's filter on when a task is due offers (`?due=`), and the overview's two task tiles open.
+DUE_TODAY, OVERDUE = 'today', 'overdue'
+DUE = {DUE_TODAY: due_today, OVERDUE: overdue}
+
+
 def done_today(now):
     """Completed today on its site's clock."""
     return Q(status=Status.DONE) & _any(clock.on() & Q(completed_at__gte=clock.start) for clock in now)
+
+
+def to_nobody():
+    """Given to nobody: a task without people, or an open one none of whose people can read Tasks any more, whom no page
+    tells that it is theirs (a person who left; the recurring tasks' list calls it the same, `reaching`). A finished task
+    was theirs, whoever they are today."""
+    given = Task.assignees.through.objects.filter(task=OuterRef('pk'))
+    return ~Exists(given) | Q(status__in=OPEN_STATUSES) & ~Exists(given.filter(user__in=readers()))
 
 
 def priority_rank():
@@ -53,13 +74,14 @@ def priority_rank():
 
 
 def annotated(tasks, now):
-    """Tasks with `site_key`, `overdue` (a flag worked out in the query), their checklist's `lines` and
+    """Tasks with `site_key`, `overdue` and `to_nobody` (flags worked out in the query), their checklist's `lines` and
     `lines_done`, their place and their people."""
     ticked = TaskChecklistItem.objects.filter(task=OuterRef('pk'), done_at__isnull=False)
     every = TaskChecklistItem.objects.filter(task=OuterRef('pk'))
     return (tasks.with_site()
             .annotate(overdue=Case(When(overdue(now), then=Value(True)), default=Value(False),
                                    output_field=BooleanField()),
+                      to_nobody=ExpressionWrapper(to_nobody(), output_field=BooleanField()),
                       lines=sealing.count_of(every, 'task'), lines_done=sealing.count_of(ticked, 'task'))
             .select_related('site', 'production_department__site', 'system__site', 'unit__production_department__site',
                             'equipment__production_department__site', 'batch', 'series', 'started_by',
@@ -115,6 +137,95 @@ def per_unit(unit_ids, moment=None):
             .annotate(total=Count('pk'), late=Count('pk', filter=overdue(now)),
                       today=Count('pk', filter=due_today(now))))
     return {row['unit_id']: UnitTasks(row['total'], row['late'], row['today']) for row in rows}
+
+
+# ---- the record a task ends in (Task.record_kind) -------------------------------------------------------------
+def record_days(task):
+    """The first and the last day a task's record is looked for on, on the clock of its unit's site. A task made by hand:
+    from the day it was given (or was due, when that is sooner) to the day it was finished, today while it is open. A
+    recurring task's: from its own day to the day before the next one is planned for, so that a day's record never answers
+    for another day's task; from the day it was finished, when somebody did it before its day."""
+    zone = zone_of(task.place_site)
+    closed = task.completed_at or task.cancelled_at
+    end = timezone.localdate(closed, zone) if closed else timezone.localdate(timezone=zone)
+    if task.series is None:
+        first = min(timezone.localdate(task.created_at, zone), task.due_date)
+        return first, max(first, end)
+    first = min(task.occurrence_date, task.due_date, *([end] if closed else []))
+    following = task.series.next_date(task.occurrence_date)
+    if following is not None:
+        end = min(end, max(following - timedelta(days=1), task.due_date))
+    return first, max(first, end)
+
+
+@dataclass(frozen=True)
+class Recorded:
+    """Whether the record a task ends in is there, as the person looking may see it: how many of its kind at its unit on its
+    days, the last one's day and person. Worked out on read, never kept: a record made without the task counts, and one that
+    is voided does not. What the person may not see is not counted and not told apart (core.sealing): the sentence says
+    "as far as you may see" to everyone."""
+    kind: object
+    unit: object
+    first: date
+    last: date
+    may_read: bool
+    count: int = 0
+    day: date = None
+    by: str = ''
+
+    @property
+    def missing(self):
+        return self.may_read and not self.count
+
+    @property
+    def said(self):
+        if not self.may_read:
+            return _('You may not read records of this kind, so it cannot be said here whether one was made.')
+        if not self.count:
+            return (_('Not recorded at %(unit)s on %(first)s, as far as you may see.') if self.first == self.last else
+                    _('Not recorded at %(unit)s from %(first)s to %(last)s, as far as you may see.')) % {
+                        'unit': self.unit.code, 'first': shown_date(self.first), 'last': shown_date(self.last)}
+        return (_('Recorded at %(unit)s on %(day)s by %(person)s.') if self.count == 1 else
+                _('%(count)s recorded at %(unit)s, the last on %(day)s by %(person)s.')) % {
+                    'count': self.count, 'unit': self.unit.code, 'day': shown_date(self.day), 'person': self.by or '—'}
+
+    @property
+    def line(self):
+        """The same where the task's page does not name the kind beside it (its Complete dialog)."""
+        return f'{self.kind.label} · {self.said}'
+
+
+def records(user, tasks):
+    """{task id: Recorded} of those of `tasks` that end in a record, asked once for each kind among them."""
+    by_kind, found, last = {}, {}, {}
+    for task in tasks:
+        if task.record_kind:
+            by_kind.setdefault(task.record_kind, []).append((task, *record_days(task)))
+    for key, asked in by_kind.items():
+        kind = recording.KINDS[key]
+        may_read = user.has_perm(kind.read_right)
+        there = recording.made(kind, [task.unit for task, _first, _last in asked], min(first for _task, first, _last in asked),
+                               max(last for _task, _first, last in asked)) if may_read else []
+        for task, first, until in asked:
+            mine = [each for each in there if each.unit_id == task.unit_id and first <= each.day <= until]
+            found[task.pk] = Recorded(kind, task.unit, first, until, may_read, len(mine), mine[0].day if mine else None)
+            if mine:
+                last[task.pk] = mine[0].by
+    makers = get_user_model().objects.in_bulk(set(last.values()) - {None})
+    return {pk: replace(each, by=person(makers[last[pk]])) if last.get(pk) in makers else each for pk, each in found.items()}
+
+
+def record_of(user, task):
+    """The Recorded of one task, None when it ends in no record: a row's own when the list looked them all up at once
+    (`look_up_records`)."""
+    return task.recorded if hasattr(task, 'recorded') else records(user, [task]).get(task.pk)
+
+
+def look_up_records(user, tasks):
+    """Puts on every row of a list its Recorded (`task.recorded`), in a query for each kind among them and not one a row."""
+    found = records(user, tasks)
+    for task in tasks:
+        task.recorded = found.get(task.pk)
 
 
 # The places a recurring task's site is read through (TaskSeries.place_site), joined in one query.

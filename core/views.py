@@ -3,12 +3,15 @@ from datetime import datetime, time
 from django.conf import settings
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required, permission_required
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 from django.urls import Resolver404, resolve
 from django.utils import timezone, translation
+from django.utils.formats import number_format
+from django.utils.functional import cached_property
 from django.utils.translation import gettext
 from django.views import i18n
 
@@ -82,10 +85,38 @@ def _day(request, value, end=False):
     return timezone.make_aware(datetime.combine(day, time.max if end else time.min), company_zone())
 
 
+class CountedPages(Paginator):
+    """Pages of a list that may be millions of rows long: it asks for at most MOST and one more, so the page costs the same
+    after ten years as after one. `more` says there are more; the pages then end at MOST."""
+    MOST = 10_000
+
+    @cached_property
+    def found(self):
+        return self.object_list.order_by()[:self.MOST + 1].count()
+
+    @property
+    def count(self):
+        return min(self.found, self.MOST)
+
+    @property
+    def more(self):
+        return self.found > self.MOST
+
+
+def _entry_named(readable, pk):
+    """The entry `?before=` names, when the person may read it; None else (as for an id that is none)."""
+    try:
+        return readable.filter(pk=pk).first() if pk else None
+    except ValidationError:
+        return None
+
+
 @permission_required('core.view_auditlog', raise_exception=True)
 def activity_log(request):
     """Every recorded change, newest first, filterable by person, record type, action and dates; `?record=<type>:<id>` is
-    one record's, whatever it was called then (the History of its form leads here, COR-6)."""
+    one record's, whatever it was called then (the History of its form leads here, COR-6). More than 10,000 entries are not
+    counted (the owner's program is kept for years): the pages end there, and Older goes on from the last entry shown,
+    `?before=<its id>`, so every entry is still reached."""
     readable = audit.readable(request.user)
     entries = readable
     filters = {key: request.GET.get(key, '').strip()
@@ -114,22 +145,37 @@ def activity_log(request):
     if end := _day(request, filters['to'], end=True):
         entries = entries.filter(created_at__lte=end)
 
-    page = Paginator(entries, 50).get_page(request.GET.get('page'))
+    before = _entry_named(readable, request.GET.get('before', ''))
+    if before is not None:
+        entries = entries.filter(created_at__lte=before.created_at).exclude(created_at=before.created_at, id__gte=before.pk)
+
+    page = CountedPages(entries, 50).get_page(request.GET.get('page'))
     # An entry about confidential work outside the person's team is a read of it (core.sealing, review F8).
     sealing.note_reads([entry.entity_id for entry in page], 'core:activity_log')
     query = request.GET.copy()
     query.pop('page', None)
     from . import ui
     query.pop(ui.PARAM, None)       # the look is the cookie's: a page link keeps the filters, not a look asked once
+    newest = query.copy()
+    newest.pop('before', None)
+    if before is None:
+        query = newest
+    older = newest.copy()
+    if page.paginator.more and not page.has_next():
+        older['before'] = page.object_list[len(page) - 1].pk
     # the new look's page draws the same entries, filters and pager (core/activity_log_next.html)
     return render(request, 'core/activity_log_next.html' if ui.is_next(request) else 'core/activity_log.html', {
         'page': page,
         'filters': filters,
         'record': record,        # what the one record is called now, as the log's newest entry names it
         'query': query.urlencode(),
-        'users': readable.order_by('user_name').values_list('user_name', flat=True).distinct(),
-        'types': [(name, gettext(name)) for name in
-                  readable.order_by('entity_type').values_list('entity_type', flat=True).distinct()],
+        'before': before,
+        'newest': newest.urlencode(),
+        'older': older.urlencode() if 'before' in older else '',
+        'most': number_format(CountedPages.MOST, use_l10n=True, force_grouping=True),
+        # the people and the record types of the entries this person may read, never one that only hidden entries hold
+        'users': audit.values_told(request.user, 'user_name'),
+        'types': [(name, gettext(name)) for name in audit.values_told(request.user, 'entity_type')],
         'actions': AuditLog.Action.choices,
         'severities': AuditLog.Severity.choices,
     })

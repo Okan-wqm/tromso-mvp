@@ -29,7 +29,7 @@ from django.utils import translation
 
 from core.crud import ENTRY_KEY, Resource, tab_fields
 from core.recorded_fixtures import _first_record
-from core.test_world import MOMENT, world
+from core.test_world import MOMENT, harvest_ops_world, health_ops_world, world
 from core.testing import FrozenClock
 
 NOTHING, COLUMNS, LABEL = 'writes nothing', 'turned into columns', 'logged under its label'
@@ -227,6 +227,8 @@ class LoggedFieldsTests(FrozenClock, TestCase):
         cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
         with translation.override('en'):
             world(cls.admin, Client())
+            health_ops_world(cls.admin)
+            harvest_ops_world(cls.admin)
 
     def request(self):
         made = RequestFactory().get('/')
@@ -353,7 +355,7 @@ class LoggedFieldsTests(FrozenClock, TestCase):
         """What the row list's log keeps of `record` (its `summary`, one value of the record's entry) with `members` as its
         rows."""
         with mock.patch.object(rows, 'rows', staticmethod(lambda obj: members)):
-            return rows.summary(record)
+            return rows.summary(record, members)
 
     def row_changes_the_log(self, rows, record, column):
         """Whether the row list's log shows `column` of the first row changed alone; Unchangeable when it cannot be

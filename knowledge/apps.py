@@ -8,4 +8,4 @@ class KnowledgeConfig(AppConfig):
     name = 'knowledge'
 
     def ready(self):
-        from . import resources  # noqa: F401  declares the tabs on Resource.registry
+        from . import checks, resources  # noqa: F401  registers the check; declares the tabs on Resource.registry

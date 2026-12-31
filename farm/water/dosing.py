@@ -84,17 +84,7 @@ class Dose:
     grams: float | None             # in the volume; None without a volume
     delta_dic: float                # mmol/L
     delta_alkalinity: float         # meq/L
-    strength: float | None = None   # the % by weight of the reagent in the product it is weighed as; None: not said, the pure one
-
-    @property
-    def product(self):
-        """How much of that product holds the dose: grams for the volume, or g per m³ without one; None without a strength."""
-        pure = self.mg_l if self.grams is None else self.grams
-        return None if self.strength is None else pure * 100 / self.strength
-
-    @property
-    def product_kilograms(self):
-        return None if self.product is None else self.product / 1000
+    product = None                  # what to weigh of the product on the shelf: said of a ShelfDose alone
 
     @property
     def mg_l(self):
@@ -104,6 +94,22 @@ class Dose:
     @property
     def kilograms(self):
         return None if self.grams is None else self.grams / 1000
+
+
+@dataclass(frozen=True)
+class ShelfDose(Dose):
+    """A dose weighed as a product whose label says its strength. A kind of its own: the core's dose knows no product, and is
+    what the golden reference holds (chemcore/golden)."""
+    strength: float                 # the % by weight of the reagent in the product
+
+    @property
+    def product(self):
+        """How much of the product holds the dose: grams for the volume, or g per m³ without one."""
+        return (self.mg_l if self.grams is None else self.grams) * 100 / self.strength
+
+    @property
+    def product_kilograms(self):
+        return self.product / 1000
 
 
 @dataclass(frozen=True)
@@ -135,9 +141,11 @@ def recipes(start, end, chosen, volume=None, air=None, strengths=None):
     MAX_RECIPES; none when the water is at the target. `air`: (the water's Equilibria, the air's CO₂ in mg/L) to flag
     a recipe whose stripping would end below the air's CO₂ whichever of its doses goes first. `strengths`: {key: % by weight} of the
     products on the shelf: how much of one to weigh is said beside the pure amount, which stays the core's."""
-    strengths = strengths or {}
-    return [Recipe([Dose(BY_KEY[key], concentration, grams, delta_dic, delta_alkalinity, strengths.get(key))
-                    for key, concentration, grams, delta_dic, delta_alkalinity in made['doses']],
+    def dose(key, *amounts):
+        strength = (strengths or {}).get(key)
+        return Dose(BY_KEY[key], *amounts) if strength is None else ShelfDose(BY_KEY[key], *amounts, strength)
+
+    return [Recipe([dose(*amounts) for amounts in made['doses']],
                    made['waypoint'], made['below_air'], made['counter_productive'], made['priority'])
             for made in native.recipes(tuple(start), tuple(end), list(chosen), volume, air)]
 

@@ -14,7 +14,8 @@ Where the inputs come from:
 **Where the story stands in.** The walk harvests 55 g salmon from a freshwater RAS tank on a land site, because those are
 the fish the story has; nothing asks about a harvest far under a harvest weight when none is set (11-G3). The harvest
 inside the bath's withdrawal is **refused for food** and recorded as **destroyed** (11-G4, fixed in core-fixes-6): the
-facility it names stands in for the place the fish are destroyed. The withdrawal's end, 29.12, rests on
+facility it names is the one its plan gave (since farm 0096 fish destroyed at the site name none; the walk keeps it). The
+withdrawal's end, 29.12, rests on
 the salmon's assumed water temperature of 30 °C left from chapter 10's 4-G7 walk (at 4 °C it would be 30.12). **The plans
 ahead are walked**, their numbers re-checked at core-fixes-5's landing: the feeding projection they read (the
 production plans, the growth plan, the batch plan and the feed plan, 11.3b) gives way to the temperature profile once a
@@ -65,14 +66,18 @@ logistics (config/navigation.py:215-218).
 - **Recorded from a plan**, the dialog starts from it: on the planned day, or today when it is done before it; the
   plan's fish, facility, transport and vessel; the leg to the destination unit (farm/forms/stock.py:612-628, 735-739;
   farm/stock/views.py:550-551). A harvest recorded on another day or at another facility than planned is said, never
-  refused: the planned-slaughter notice counts it as it was recorded (farm/forms/stock.py, `handling`).
+  refused: the planned-slaughter notice counts it as it was recorded (farm/forms/stock.py, `handling`); of fish that do not
+  go to food the dialog says that the notice does not hold them.
 
 ### The harvest
 - **Count and kilos**: at most the fish the book holds; the fish leave the book at the batch's average in the unit, and
   the last fish take whatever it holds, so a harvest is never refused for weighing more than the book; "everything"
   turns the book's remainder into an unaccounted loss of the same operation (farm/stock/services.py:1153-1180).
 - Cleaner fish are not harvested: their cull says so (farm/stock/services.py:1164-1166).
-- **Where they went**: the facility is required (active, taking the species); the transport supplier and the wellboat
+- **Where they went**: the facility is required of fish for food and of fish sorted out at the slaughterhouse (active, taking
+  the species); for other fish destroyed or sent to ensilage it is kept when given and said as "No facility" when not, and
+  the dialog says so once that is chosen, before the save (HRV-LATE-1; farm/models/harvest.py `needs_facility`, farm 0096;
+  farm/tests/test_harvest_without_facility.py). The transport supplier and the wellboat
   are optional; and whether the fish go to food: For food (the default), Destroyed or Ensilage, not for food
   (HarvestRecord.purpose, farm 0065; farm/forms/stock.py HarvestForm). Not for food, the dialog requires **why** (sorted
   out at the slaughterhouse, or a cull reason; `loss_reason`, farm 0068): from January 2027 they are reported as a loss
@@ -102,7 +107,7 @@ logistics (config/navigation.py:215-218).
   book; voided harvests stay in the history and count in no total (farm/harvest/read.py:1-12, 24-36, 126-140).
 
 ### Slaughter facilities
-- Every harvest names its facility, so a report can be filed per facility; a facility harvests went to is set inactive,
+- Every harvest for food names its facility, so a report can be filed per facility; a facility harvests went to is set inactive,
   never deleted, and new harvests offer only active ones that take the species or list none
   (farm/models/harvest.py:51-60, 125-130).
 - The approval number is 1 to 6 letters or digits, stored in capitals (farm/models/harvest.py:26-29, 63-64;

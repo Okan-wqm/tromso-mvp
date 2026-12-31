@@ -72,7 +72,7 @@ def _planned(facility, period):
 
 
 def _is_in(place, facility, period):
-    return place[0].pk == facility.pk and period.start <= place[1] <= period.end
+    return place[0] is not None and place[0].pk == facility.pk and period.start <= place[1] <= period.end
 
 
 def wasted_of(items):

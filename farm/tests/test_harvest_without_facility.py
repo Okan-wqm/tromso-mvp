@@ -1,0 +1,213 @@
+"""HRV-LATE-1: a harvest whose fish were destroyed at the site or taken to an ensilage tank was refused without a slaughter
+facility, so the person recorded a place the fish never went to (and the refusal of food inside a medicine withdrawal sends
+people exactly this way). The facility stays required of fish for food and of fish sorted out at the slaughterhouse: by the
+dialog, the service and the database. Of the others it is kept when given, and said as "No facility" when not: in the
+dialog before the save, on every page and file that says where a harvest went, and in the activity log."""
+import csv
+import io
+import json
+import uuid
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from django.urls import reverse
+
+from core.island_props import props_of
+from core.models import AuditLog
+
+from ..harvest import read as harvest_read
+from ..health.withdrawal import WithdrawalChanged
+from ..models import HandlingPlanItem, HarvestRecord, StockOperation
+from ..stock import integrity, services
+from .helpers import figures_right, logged, make_facility
+from .test_harvest import HarvestTestCase
+from .test_health import HealthTestCase
+
+LOOKS = ('classic', 'next')
+NOT_REQUIRED = 'Choose “No facility” when the fish went to no slaughterhouse: destroyed at the site, or taken to an ensilage tank.'
+
+
+def shown(text, page):
+    """Whether a page of either look says `text` (the new look's islands hold it as JSON)."""
+    html = page.content.decode()
+    return text in html or json.dumps(text)[1:-1] in html
+
+
+def fields_of(page):
+    """{name: field} of the new look's dialog page."""
+    return {field['name']: field for tab in props_of(page.content.decode(), 'record-form')['form']['tabs']
+            for fieldset in tab['fieldsets'] for field in fieldset['fields']}
+
+
+class WithoutFacilityTests(HarvestTestCase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('farm:stock_harvest', args=[self.t1.pk])
+
+    def data(self, **fields):
+        return {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(), 'count': '100',
+                'measured_weight_kg': '5.5', 'facility': '', 'transport': '', 'vessel': '', 'notes': '',
+                'purpose': 'ensilage', 'loss_reason': 'sick', **fields}
+
+    def test_the_dialog_says_it_before_the_save_and_saves_it(self):
+        for look in LOOKS:
+            with self.subTest(look=look):
+                url, before = f'{self.url}?ui={look}', StockOperation.objects.count()
+                opened = self.client.get(url)
+                self.assertTrue(opened.context['form'].fields['facility'].required)
+                self.assertFalse(shown(NOT_REQUIRED, opened))
+                self.assertEqual(opened.context['form'].fields['purpose'].widget.attrs['data-refresh'], '_draft')
+                data = self.data(count='101', notes='typed so far')
+                drafted = self.client.post(url, {**data, '_draft': 'purpose'})
+                self.assertEqual(drafted.status_code, 200)
+                self.assertTrue(shown(NOT_REQUIRED, drafted))
+                form = drafted.context['form']
+                self.assertEqual([str(form[name].value()) for name in ('count', 'notes', 'purpose', 'token')],
+                                 ['101', 'typed so far', 'ensilage', data['token']])
+                self.assertEqual((form.fields['facility'].required, str(list(form.fields['facility'].choices)[0][1])),
+                                 (False, 'No facility'))
+                if look == 'next':
+                    self.assertFalse(fields_of(drafted)['facility']['required'])
+                    self.assertTrue(fields_of(opened)['facility']['required'])
+                # food after all: the facility is asked for again
+                food = self.client.post(url, {**data, 'purpose': 'food', '_draft': 'purpose'})
+                self.assertTrue(food.context['form'].fields['facility'].required)
+                self.assertFalse(shown(NOT_REQUIRED, food))
+                self.assertEqual(StockOperation.objects.count(), before)                         # a draft saves nothing
+                saved = figures_right(self.client, url, data)
+                self.assertEqual(saved.status_code, 302)
+                record = HarvestRecord.objects.latest('operation__created_at')
+                self.assertEqual((record.facility, record.purpose, record.loss_reason), (None, 'ensilage', 'sick'))
+        self.assertEqual(integrity.problems(), [])
+
+    def test_a_facility_chosen_is_kept_on_the_draft_and_in_the_record(self):
+        data = self.data(purpose='destruction', facility=str(self.facility.pk))
+        drafted = self.client.post(self.url, {**data, '_draft': 'purpose'})
+        self.assertEqual(str(drafted.context['form']['facility'].value()), str(self.facility.pk))
+        self.assertEqual(figures_right(self.client, self.url, data).status_code, 302)
+        self.assertEqual(HarvestRecord.objects.get().facility, self.facility)
+
+    def test_fish_for_food_name_their_facility_in_the_dialog_the_service_and_the_database(self):
+        for look in LOOKS:
+            refused = self.client.post(f'{self.url}?ui={look}', self.data(purpose='food', loss_reason=''))
+            self.assertEqual(refused.status_code, 422)
+            self.assertEqual(refused.context['form'].errors['facility'], ['This field is required.'])
+        self.assertEqual(self.refused(self.harvest, facility=None), {
+            'facility': ['Choose the slaughter facility the fish go to: fish for food always have one.']})
+        self.assertFalse(StockOperation.objects.filter(kind='harvest').exists())
+        operation = services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.today,
+                                             avg_weight_g=Decimal(50))
+        for fields in ({}, {'purpose': 'destruction', 'loss_reason': 'slaughter_reject'}):
+            with self.subTest(fields=fields), self.assertRaisesMessage(IntegrityError, 'chk_harvest_records_facility'), \
+                    transaction.atomic():
+                HarvestRecord.objects.create(operation=operation, **fields)
+
+    def test_fish_sorted_out_at_the_slaughterhouse_name_it(self):
+        data = self.data(purpose='destruction', loss_reason='slaughter_reject')
+        for look in LOOKS:
+            refused = figures_right(self.client, f'{self.url}?ui={look}', data)
+            self.assertEqual(refused.status_code, 422)
+            self.assertEqual(refused.context['form'].errors, {
+                'facility': ['Choose the slaughterhouse the fish were sorted out at.']})
+        saved = figures_right(self.client, self.url, {**data, 'facility': str(self.facility.pk)})
+        self.assertEqual(saved.status_code, 302)
+
+    def test_every_page_the_file_and_the_log_say_no_facility(self):
+        went = self.harvest(count=300, kilos='15', facility=self.facility)
+        none = self.harvest(count=200, kilos='10', facility=None, purpose='destruction', loss_reason='sick', vessel='Lastebil')
+        listed = self.client.get(reverse('farm:harvests'), {'ui': 'classic'})
+        self.assertContains(listed, '<td>No facility<span class="row-sub warn-text">Destroyed, not for food</span>'
+                                    '<span class="row-sub">', html=False)
+        props = props_of(self.client.get(reverse('farm:harvests'), {'ui': 'next'}).content.decode(), 'list-page')
+        cells = {row['key']: row['cells']['facility'] for row in props['table']['rows']}
+        self.assertEqual((cells[str(none.pk)]['text'], cells[str(none.pk)]['sub'][0]), ('No facility', 'Destroyed, not for food'))
+        self.assertEqual(cells[str(went.pk)]['text'], 'Fjord Slakteri')
+        # the facility's own list holds its harvest alone, and nothing is offered for "no facility"
+        page = self.client.get(reverse('farm:harvests'), {'ui': 'classic', 'facility': str(self.facility.pk)})
+        self.assertEqual([row['harvest'].operation for row in page.context['rows']], [went])
+        self.assertEqual(page.context['choices']['facility'], [self.facility])
+        said = 'No facility · Destroyed, not for food · Lastebil'
+        for look in LOOKS:
+            for url, query in ((reverse('farm:production_units'), {'unit': str(self.t1.pk)}), (reverse('farm:stock_records'), {})):
+                page = self.client.get(url, {**query, 'ui': look})
+                self.assertTrue(shown(said, page), (look, url))
+                self.assertNotContains(page, 'To None')
+        file = self.client.get(reverse('farm:stock_records'), {'format': 'csv'})
+        rows = {row['record']: row['to'] for row in csv.DictReader(io.StringIO(file.content.decode('utf-8-sig')))
+                if row['operation'] == 'harvest'}
+        self.assertEqual(rows, {str(went.pk): 'Fjord Slakteri', str(none.pk): 'no facility (destruction)'})
+        entry = AuditLog.objects.get(entity_id=str(none.pk))
+        self.assertEqual(logged(entry, 'Slaughter facility'), 'No facility')
+        self.assertTrue(str(HarvestRecord.objects.get(operation=none)).endswith('→ No facility'))
+
+    def test_a_planned_harvest_whose_fish_were_destroyed_at_the_site(self):
+        self.facility.capacity_tonnes_per_day = Decimal(1)
+        self.facility.save()
+        plan, later = (HandlingPlanItem.objects.create(
+            kind='harvest', date=self.today, unit=self.t1, batch=self.batch, planned_count=9000, planned_kg=Decimal(kilos),
+            facility=self.facility, transport=self.boat, vessel='MS Ronja') for kilos in (450, 700))
+        self.assertEqual(harvest_read.day_loads([later])[later.pk].kg, 1150)
+        for look in LOOKS:
+            url = f'{self.url}?plan={plan.pk}&ui={look}'
+            opened = self.client.get(url).context['form']
+            typed = self.data(count='8000', plan_item=str(plan.pk), facility=str(opened['facility'].value()), vessel='')
+            drafted = self.client.post(url, {**typed, '_draft': 'purpose'})
+            form = drafted.context['form']
+            # what was typed stands before what the plan offers, and the plan is still the one recorded
+            self.assertEqual([str(form[name].value()) for name in ('count', 'facility', 'vessel', 'plan_item')],
+                             ['8000', str(self.facility.pk), '', str(plan.pk)])
+            self.assertTrue([note for note in form.handling.notes if note.endswith(
+                'fish that do not go to food are not in the planned-slaughter notice; correct the notice if it was filed.')])
+            self.assertFalse([note for note in form.handling.notes if 'reports this harvest' in note])
+            food = self.client.post(url, {**typed, 'purpose': 'food', '_draft': 'purpose'}).context['form']
+            self.assertFalse([note for note in food.handling.notes if 'planned-slaughter notice' in note])
+        saved = figures_right(self.client, url, {**typed, 'facility': '', 'measured_weight_kg': '400'})
+        self.assertEqual(saved.status_code, 302)
+        plan.refresh_from_db()
+        self.assertEqual((plan.operation.harvest_record.facility, harvest_read.placed(plan)), (None, (None, self.today)))
+        self.assertEqual(harvest_read.day_loads([later])[later.pk].kg, 700)              # it is slaughtered nowhere
+        for look in LOOKS:
+            self.assertContains(self.client.get(reverse('farm:handlingplanitem_list'), {'ui': look}), 'Fjord Slakteri')
+
+    def test_entered_again_it_says_what_the_voided_one_said_not_what_its_plan_offers(self):
+        plan = HandlingPlanItem.objects.create(
+            kind='harvest', date=self.today, unit=self.t1, batch=self.batch, planned_count=9000, facility=self.facility,
+            transport=self.boat, vessel='MS Ronja')
+        none = self.harvest(count=200, kilos='10', facility=None, purpose='ensilage', loss_reason='sick', plan_item=plan)
+        services.void(self.user, none, 'Wrong count')
+        [row] = [row for row in self.client.get(reverse('farm:stock_records'), {'ui': 'classic', 'voided': '1'}).context['rows']
+                 if row['operation'].pk == none.pk]
+        form = self.client.get(row['again_url']).context['form']
+        self.assertEqual([form[name].value() for name in ('purpose', 'facility', 'transport', 'vessel')],
+                         ['ensilage', None, None, ''])
+        self.assertFalse(form.fields['facility'].required)
+        answer = figures_right(self.client, row['again_url'], self.data(
+            count='190', measured_weight_kg='9.5', plan_item=str(plan.pk), replaces=str(none.pk)))
+        self.assertEqual(answer.status_code, 302)
+        record = HarvestRecord.objects.get()
+        self.assertEqual((record.facility, record.operation.replaces_id), (None, none.pk))
+        # one that named its facility, as every harvest before: voided and entered again with it
+        services.void(self.user, record.operation, 'It went to Nord after all')
+        other = make_facility('Nord Slakteri', 'N9')
+        named = self.harvest(count=50, kilos='2.5', facility=other, purpose='destruction', loss_reason='sick')
+        services.void(self.user, named, 'Wrong count')
+        [row] = [row for row in self.client.get(reverse('farm:stock_records'), {'ui': 'classic', 'voided': '1'}).context['rows']
+                 if row['operation'].pk == named.pk]
+        self.assertEqual(self.client.get(row['again_url']).context['form']['facility'].value(), other.pk)
+
+    def test_a_facility_no_harvest_went_to_is_not_held_by_one_without(self):
+        self.harvest(count=200, kilos='10', facility=None, purpose='ensilage', loss_reason='sick')
+        self.assertEqual(self.facility.delete_blockers(), [])
+
+
+class GuardWordsTests(HealthTestCase):
+    def test_the_withdrawal_guard_says_that_they_went_to_no_facility(self):
+        """A bath of ten days ago entered after fish of the unit were destroyed at the site today."""
+        services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.today, count=10,
+                                measured_weight_kg=Decimal('1.25'), purpose='destruction', loss_reason='sick')
+        medicine = self.medicine(days=30)
+        with self.assertRaises(WithdrawalChanged) as asked:
+            self.treat(medicine, 5, 5)
+        said = ' '.join(warning.message() for warning in asked.exception.change.warnings)
+        self.assertIn('10 fish to no slaughter facility)', said)
+        self.assertNotIn('unknown', said)

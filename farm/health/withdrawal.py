@@ -1124,7 +1124,8 @@ class HarvestInside:
 
     @property
     def facility(self):
-        """The slaughter facility a harvest went to (None for a live delivery: `destination`)."""
+        """The slaughter facility a harvest went to (None for a live delivery: `destination`; and for fish destroyed or sent
+        to ensilage that went to none)."""
         record = getattr(self.line.operation, 'harvest_record', None)
         return record.facility if record is not None else None
 
@@ -1139,7 +1140,10 @@ class HarvestInside:
         """Where the fish went, as the messages name it: the facility, or the delivery's receiver."""
         if self.delivery:
             return self.destination or _('an unknown receiver')
-        return self.facility.name if self.facility is not None else _('an unknown facility')
+        if self.facility is not None:
+            return self.facility.name
+        # a harvest recorded before the record existed does not say; fish destroyed or ensiled may have gone to none
+        return _('no slaughter facility') if hasattr(self.line.operation, 'harvest_record') else _('an unknown facility')
 
     @property
     def batch(self):

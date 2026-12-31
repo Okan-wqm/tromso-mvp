@@ -4052,8 +4052,9 @@ What was harvested, where it went, what is planned, and what must be known befor
 
 **One ledger, no second stock.** A harvest is still the stock operation of Production units (`record_harvest`
 through `_commit`): its fish, its round kilos and its date stay on its line and the operation. What a harvest
-adds is its `HarvestRecord`, 1:1 with the operation (its primary key): the **slaughter facility**, required,
-the **transport** supplier (a supplier of wellboat and transport) and the **wellboat or vehicle**. It is written
+adds is its `HarvestRecord`, 1:1 with the operation (its primary key): the **slaughter facility** (required of fish
+for food; below), the **transport** supplier (a supplier of wellboat and transport) and the **wellboat or vehicle**, both
+optional. It is written
 in the same transaction and never edited: voiding the harvest voids it with it (every read goes through the
 live operation). `check_stock` reports a live harvest without its record and a record on another kind of
 operation. Harvests recorded before the record existed have none: check_stock lists them as data from
@@ -4066,6 +4067,18 @@ list no species; a deleted species is still one it lists, said as "(deleted)", n
 the vessel, and shows the handling check (below). After saving, the drawer
 shows the harvest as "520 kg weighed · book 500 kg · +20 kg (+4.0 %)" and "To Fjord Slakteri (M123) ·
 Brønnbåt AS · MS Ronja".
+
+**Fish that went to no slaughterhouse** (HRV-LATE-1): fish destroyed at the site or taken to an ensilage tank went to no
+facility, and a harvest that named one all the same was a false record. One rule, `farm.models.harvest.needs_facility`,
+held by the dialog, the stock service and the database (`chk_harvest_records_facility`, farm 0096): fish for food name their
+facility, and so do fish "Sorted out at the slaughterhouse"; for the other fish destroyed or sent to ensilage it is kept
+when given. Choosing where the fish go draws the dialog again (`HarvestForm.refresh_on`, what was entered kept, nothing
+saved): the facility then offers "No facility" and says when to choose it. A facility the plan gave stays chosen until the
+person changes it. Where it is said that fish went to none: "No facility" with where they went instead, on Harvested, in the
+drawer, on Stock records and in the activity log, and `no facility (destruction)` or `no facility (ensilage)` in the file
+of the stock records. A plan recorded so counts at no facility (`farm.harvest.read.placed`), and its dialog says that the
+planned-slaughter notice does not hold it. No row recorded before is changed; voided and entered again, a harvest says what
+it said, its facility or none.
 
 **Harvested** (`/operations/harvests/`): one row per harvest, newest first: date, unit with its production
 department and site, batch and species, fish, round weight, average weight (round kilos × 1000 ÷ fish), the
@@ -4236,7 +4249,7 @@ to 6 letters or digits, stored in capitals, unique among live facilities; the fo
 verified with Mattilsynet), the operator (a supplier of the new category **Slaughter and processing**, which
 keeps that category while it operates a facility), address, municipality, coordinates (both or neither), the
 species it takes (none: every species), capacity in tonnes a day (round weight; the harvest plan warns of a day with more), active or inactive, notes. There is no
-"default" facility (HRV-09): every harvest names its own (HRV-08). A facility harvests went to is not deleted
+"default" facility (HRV-09): every harvest for food names its own (HRV-08). A facility harvests went to is not deleted
 ("1 harvest record still belongs to it. Set it inactive instead."), and a supplier named as a harvest's transport
 keeps its category and is not deleted either (`Supplier.delete_blockers` asks every SupplierLink, and a link from
 a record the delete plan does not follow says it blocks, `SupplierLink.blocker`).
@@ -4538,7 +4551,7 @@ Differences from the source (details in the bug document, HRV-01 to HRV-23):
 
 - A harvest is the stock operation, so a harvest empties its unit on every path (the web's "Complete Harvest"
   never moved a fish, HRV-06), and a void is the only undo (edit could cancel without moving stock, HRV-07).
-- Every harvest names its slaughter facility; there is no default facility to lose (HRV-08, HRV-09). Round weight
+- Every harvest for food names its slaughter facility; there is no default facility to lose (HRV-08, HRV-09). Round weight
   is labelled as round; gutted kilos and the quality-class split come with the slaughter result, never as a
   default class (HRV-03, HRV-04).
 - The withdrawal is a provider's computed end, never an episode's status (HRV-01), read inside the save's

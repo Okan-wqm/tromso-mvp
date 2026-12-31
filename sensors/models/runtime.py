@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from core.dates import moment_name
 
 
-MAX_PAYLOAD = 4096                 # the bytes of a dead message kept, but for one refused as too old
+MAX_PAYLOAD = 4096                 # the bytes of a message kept: a dead one (but one refused as too old), one listened for
 # The largest message the ingest takes (sensors-ingest decode::MAX_PAYLOAD): a dead letter refused as too old holds
 # readings and keeps its whole message (the owner's rule: no reading is ever lost).
 MAX_MESSAGE = 65536
@@ -22,6 +22,10 @@ REFRESH_WINDOW_DAYS = 75
 LATE_LIMIT_DAYS = 60
 # The longest late limit: every reading the ingest takes must arrive inside the refresh window, a day to spare (L + 1 < W).
 LATE_LIMIT_MAX = REFRESH_WINDOW_DAYS - 2
+
+
+def _octets():
+    return Func(F('payload'), function='octet_length', output_field=IntegerField())
 
 
 class Contract(models.Model):
@@ -128,6 +132,39 @@ class DeviceState(models.Model):
         return str(self.device_id)
 
 
+class DeviceListening(models.Model):
+    """Until when somebody listens to a device ("Listen for ten minutes" on its form, sensors.services.listen) and the
+    newest message that came before then: its first 4096 bytes, its whole size and when it came. Django writes `until`, the
+    ingest the message and only while the listening lasts: a message kept for every device at every moment would be
+    gigabytes of log a day. A row of its own, so that the device's state, written with every batch, does not carry the
+    message with it. Deleted a day after the listening ended (`manage.py sensors_housekeeping`)."""
+
+    device_id = models.UUIDField(_('Device'), primary_key=True)
+    until = models.DateTimeField(_('Listened to until'))
+    payload = models.BinaryField(_('Payload'), null=True)
+    payload_len = models.IntegerField(_('Payload size (bytes)'), null=True)
+    received_at = models.DateTimeField(_('Received at'), null=True)
+
+    class Meta:
+        db_table = 'sensors_device_listening'
+        verbose_name = _('listening to a device')
+        verbose_name_plural = _('listening to devices')
+        default_permissions = ()             # written by its service only, under Devices: Edit
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(payload__isnull=True, payload_len__isnull=True, received_at__isnull=True)
+                | Q(payload__isnull=False, payload_len__isnull=False, received_at__isnull=False,
+                    received_at__lt=F('until')), name='chk_sensors_device_listening_message'),
+            models.CheckConstraint(condition=LessThanOrEqual(_octets(), MAX_PAYLOAD),
+                                   name='chk_sensors_device_listening_payload'),
+            models.CheckConstraint(condition=GreaterThanOrEqual(F('payload_len'), _octets()),
+                                   name='chk_sensors_device_listening_len'),
+        ]
+
+    def __str__(self):
+        return str(self.device_id)
+
+
 class IngestStatus(models.Model):
     """The ingest service's heartbeat per connection: whether it is connected to the broker, how many messages wait,
     when it last committed, what it could not keep. The Sensors overview says from it whether the ingest is alive."""
@@ -200,10 +237,6 @@ class DeadReason(models.TextChoices):
 
 
 OVERFLOW = 'overflow'
-
-
-def _octets():
-    return Func(F('payload'), function='octet_length', output_field=IntegerField())
 
 
 class DeadLetter(models.Model):

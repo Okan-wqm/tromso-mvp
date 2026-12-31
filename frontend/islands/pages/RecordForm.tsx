@@ -90,6 +90,8 @@ export interface Question {
   title: string; messages: string[]; secondPerson: string | null;
   box: { name: string; value: string; label: string; help: string } | null;
 }
+/** A part the server draws and draws again while the page is open (core.formpanels.live). */
+export interface LiveBlock { kind: 'live'; url: string; seconds: number; loading: string }
 /** A list of rows saved as a whole (core.crud.RowList), its own form posted to its own address. */
 export interface RowsBlock { kind: 'rows'; action: string; version: Value; save: string; question: Question | null; grid: GridPart }
 export type Block =
@@ -101,6 +103,7 @@ export type Block =
   | { kind: 'checks'; label: string; lines: { text: string; done: boolean; sub: string }[] }
   | { kind: 'post'; action: string; label: string; primary: boolean; fields: { name: string; value: string }[] }
   | { kind: 'link'; href: string; label: string; icon: IconName | null }
+  | LiveBlock
   | { kind: 'notices'; title: string; tone: 'warning' | 'critical'; texts: string[] }
   | ({ kind: 'charts' } & ChartsProps)
   | FormBlock
@@ -405,6 +408,18 @@ function OwnForm({ block: given, csrfToken, optional }: { block: FormBlock; csrf
   );
 }
 
+/** A part of the panel the server draws: frontend/poll.ts asks for it at once and then every so often, and puts the answer in
+ * the place of the words that stand here. The island tells it that the part is there (`poll:watch`). */
+function LivePart({ block }: { block: LiveBlock }) {
+  const part = useRef<HTMLDivElement>(null);
+  useEffect(() => { part.current?.dispatchEvent(new CustomEvent('poll:watch', { bubbles: true })); }, []);
+  return (
+    <div ref={part} data-poll={block.url} data-poll-every={block.seconds} data-poll-state="loading" data-poll-skip-same="">
+      <p className="help">{block.loading}</p>
+    </div>
+  );
+}
+
 /** One block of a panel, drawn with the library. */
 function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: string; csrfToken: string; optional: string }) {
   switch (block.kind) {
@@ -449,6 +464,8 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
       );
     case 'link':
       return <p><LinkButton href={block.href} {...(block.icon ? { icon: block.icon } : {})}>{block.label}</LinkButton></p>;
+    case 'live':
+      return <LivePart block={block} />;
     case 'rows':
       return <RowsForm block={block} label={label} csrfToken={csrfToken} optional={optional} />;
     case 'notices':

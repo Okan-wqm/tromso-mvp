@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import BinaryField, F
@@ -30,7 +30,7 @@ from farm.models.site import zone_of
 from farm.water import deffeyes
 from core.widgets import EXAMPLE, MomentInput
 
-from . import bindings, chart, credentials, pages, quantities, read, services, trail
+from . import bindings, chart, credentials, heard, pages, quantities, read, services, trail
 from .forms import DeviceMoveForm, on_site_clock, place_choices, place_of
 from .models import (AlarmEvent, Binding, Channel, ChannelStatus, Connection, Credential, DeadLetter, DeadReason,
                      Device, IngestStatus)
@@ -83,6 +83,29 @@ def credential_rotate(request, pk):
                                   'their version; make your changes again.') % {'name': CredentialResource.name})
         return done(request, reverse(CredentialResource.url_name('edit'), args=[pk]))
     return secret_page(request, CredentialResource, credential, secret, rotated=True)
+
+
+@require_POST
+@permission_required(services.LISTEN, raise_exception=True)
+def device_listen(request, pk):
+    """Listen for ten minutes, on a device's Last message tab (sensors.services.listen: logged; refused as without the right
+    when a channel of it is hidden from the person), and back to the tab."""
+    services.listen(request.user, get_object_or_404(DeviceResource.queryset(), pk=pk))
+    return redirect(f"{reverse(DeviceResource.url_name('edit'), args=[pk])}?tab={heard.TAB}")
+
+
+@permission_required(services.LISTEN, raise_exception=True)
+def device_listening_part(request, pk):
+    """The message a device sent while somebody listens (sensors/heard.py `listening`), as its tab asks for it, in both looks:
+    again and again while the listening is on, no more once it is over."""
+    shown = heard.listening(get_object_or_404(DeviceResource.queryset(), pk=pk), request.user)
+    if shown is None:
+        raise PermissionDenied
+    response = render(request, 'sensors/_listening.html', {'listening': shown})
+    response['Cache-Control'] = 'no-store'
+    if not shown['on']:
+        response['X-Poll-Next'] = ''
+    return response
 
 
 # ---- charts and live values (the right to read sensor readings) --------------------------------------------------

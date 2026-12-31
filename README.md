@@ -2827,7 +2827,12 @@ future and at most the correction window back (Platform settings, `farm/stock/da
 record; the source is a meter or kit, or a laboratory; the person is the one signed in. A form sent twice
 records once (its key, stored with the time). Samples are never edited: **Void** (with a reason, logged as
 "Voided" like a stock operation) and a new entry correct one; a voided sample stays in the history, struck
-through. The only writer is `farm/water/services.py`, which also refuses a point that is inactive, deleted or on a
+through. The program makes the two for the person (the owner's suggestions, C5; `farm/water/again.py`, as a treatment's): **Correct**, in
+the Void dialog of a live sample, opens the sample's form with what was entered (a pH on the scale it was measured on, a phosphate in its own
+unit) and asks what was wrong; saving voids it and records the new one in one write, so the withdrawal guard weighs one change, and
+nothing of the new sample (an oxygen's basis, the last value it is compared with) comes from the old. **Enter again**, on a voided one in the
+history, opens the same form. Each is entered again once; the new one keeps the old one's id (`replaces`, no foreign key: the table is a
+hypertable), which the database lets nobody change, and the log says what it stands in place of. The only writer is `farm/water/services.py`, which also refuses a point that is inactive, deleted or on a
 deleted owner.
 
 **The hypertable.** `water_measurements` is a TimescaleDB hypertable on `measured_at` (90-day chunks),

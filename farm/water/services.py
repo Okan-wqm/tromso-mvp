@@ -11,7 +11,7 @@ every void: the forms call these functions and the views show what they refuse o
 - A value: inside its parameter's plausible range and at its precision (farm/water/parameters.py); the
   database checks both again. At least one value per sample; nothing is required beyond that (WQ-08).
 - `void` is the undo, as for a stock operation: the sample stops counting and stays in the history with
-  its reason; a correction is a void and a new entry. Samples are never edited (WQ-12), with one exception: after a
+  its reason; a correction is a void and a new entry, in one write (`record`'s `replaces`). Samples are never edited (WQ-12), with one exception: after a
   formula change the NBS pH of a pH measured on another scale is converted again from what was measured
   (farm/water/rederive.py, `manage.py rederive_ph`), each rewrite logged with its old value.
 
@@ -126,12 +126,12 @@ def _locked_points(points):
     return found
 
 
-def _sample(user, point, measured_at, source, values, notes, basis=None, measured=None):
+def _sample(user, point, measured_at, source, values, notes, basis=None, measured=None, replaces=None):
     provenance = {}
     for code, found in (basis or {}).items():
         provenance.update(found.fields(code))
     return WaterMeasurement(point=point, measured_at=measured_at, source=source, notes=notes.strip(), created_by=user,
-                            updated_by=user, **values, **provenance, **(measured or {}))
+                            updated_by=user, replaces=replaces, **values, **provenance, **(measured or {}))
 
 
 def on_nbs(point, values, scale, measured_at=None):
@@ -224,7 +224,7 @@ def label(sample):
            f'{local_time(sample.measured_at, sample.point):%Y-%m-%d %H:%M}'
 
 
-def _log_create(user, sample, late='', passed=()):
+def _log_create(user, sample, late='', passed=(), replaced=None):
     """`passed`: the questions about its values the person went past (`_ask`), kept as they were said: the entry is then critical."""
     with audit.source_language():
         changes = {str(_('Measured at')): [None, local_time(sample.measured_at, sample.point).isoformat()]}
@@ -234,6 +234,8 @@ def _log_create(user, sample, late='', passed=()):
             changes[str(_('Late result'))] = [None, late]
         if passed:
             changes[str(_('Unusual figures confirmed'))] = [None, audit.sealed(lambda: ' '.join(say() for say in passed))]
+        if replaced is not None:
+            changes[str(_('Entered again in place of'))] = [None, str(replaced)]
         audit.record(user, AuditLog.Action.CREATE, sample, changes, label=label(sample),
                      severity=AuditLog.Severity.CRITICAL if passed else AuditLog.Severity.NORMAL)
 
@@ -268,13 +270,15 @@ def _late_words(samples):
     return found
 
 
-def _write(user, samples, keys, passed=()):
+def _write(user, samples, keys, passed=(), replaced=None):
     """Writes the samples, each logged (with its late result's words, one read for all), and each one's form key (None:
-    none) in the one table (core.models.EntryKey). `passed`: the questions about their values gone past (`_ask`)."""
+    none) in the one table (core.models.EntryKey). `passed`: the questions about their values gone past (`_ask`). `replaced`: the one the
+    sample is entered again in place of."""
     WaterMeasurement.objects.bulk_create(samples)
     late = _late_words(samples)
     for sample, key in zip(samples, keys):
-        _log_create(user, sample, late.get(sample.pk, ''), [far for far in passed if far.point.pk == sample.point_id])
+        _log_create(user, sample, late.get(sample.pk, ''), [far for far in passed if far.point.pk == sample.point_id],
+                    replaced)
         if key is not None:
             EntryKey.note(key, sample)
     return samples
@@ -304,19 +308,30 @@ VIEW, RECORD, VOID = 'farm.view_watermeasurement', 'farm.add_watermeasurement', 
 
 
 def record(user, *, point, measured_at, source, values, notes='', token=None, require_basis=False,
-           withdrawal_ack=None, ph_scale=NBS, phosphate_unit=AS_P, unusual_ack=None):
+           withdrawal_ack=None, ph_scale=NBS, phosphate_unit=AS_P, unusual_ack=None, replaces=None, void_reason=''):
     """One sample at one sampling point (a place on a unit, a system's loop or a piece of equipment). Returns the
     sample. `ph_scale`: the scale its pH was measured on (`on_nbs`); NBS unless said. `phosphate_unit`: the unit its
-    phosphate was entered in (`as_p`); as P unless said. `unusual_ack`: what the person says to `_ask`."""
+    phosphate was entered in (`as_p`); as P unless said. `unusual_ack`: what the person says to `_ask`.
+    `replaces`: the id of the sample it is entered again in place of, corrected, once (the suggestions, C5). One not voided yet is voided
+    in the same write, with `void_reason`, by the rules of a void of its own: the withdrawal guard reads the two as one change, and
+    nothing of the new one (the oxygen's basis, the last value it is compared with) is worked out from the old."""
     access.require(user, RECORD)
     values = _values(values)
     with transaction.atomic():
-        fish = _fish_of([point], measured_at)
+        replaced = None if replaces is None else _in_place_of(replaces)
+        fish = _fish_of([point], measured_at, replaced)
         (point,) = _locked_points([point])
         if token is not None:
             done = EntryKey.record_of(token, WaterMeasurement)
             if done is not None:
                 raise AlreadyRecorded(done)
+        if replaced is not None:
+            replaced = _in_place_of(replaces, lock=True)
+            if not replaced.is_deleted:
+                access.require(user, VOID)
+                if not void_reason.strip():
+                    raise ValidationError({'void_reason': _('Say what was wrong: the sample recorded before is voided with it.')})
+                _voidable(replaced)
         _check_time(measured_at, [point])
         if not values:
             raise ValidationError({NON_FIELD_ERRORS: _('Enter at least one value.')})
@@ -324,16 +339,33 @@ def record(user, *, point, measured_at, source, values, notes='', token=None, re
         errors = value_errors(values)
         if errors:
             raise ValidationError(errors)
-        values, measured = on_nbs(point, values, ph_scale, measured_at)
-        errors = value_errors({parameters.PH: values[parameters.PH]}) if measured else {}
-        if errors:
-            raise ValidationError(errors)
-        measured = {**measured, **entered}
-        basis = _basis([(point, values)], measured_at, required=require_basis).get(0)
-        passed = _ask([(point, values)], measured_at, unusual_ack)
-        return withdrawal.guarded(user, *fish, lambda: _write(
-            user, [_sample(user, point, measured_at, source, values, notes, basis, measured)], [token], passed)[0],
-            seen=withdrawal_ack)
+
+        def write():
+            if replaced is not None and not replaced.is_deleted:
+                _voided(user, replaced, void_reason.strip())
+            stored, measured = on_nbs(point, values, ph_scale, measured_at)
+            errors = value_errors({parameters.PH: stored[parameters.PH]}) if measured else {}
+            if errors:
+                raise ValidationError(errors)
+            basis = _basis([(point, stored)], measured_at, required=require_basis).get(0)
+            passed = _ask([(point, stored)], measured_at, unusual_ack)
+            return _write(user, [_sample(user, point, measured_at, source, stored, notes, basis, {**measured, **entered},
+                                         replaced.pk if replaced is not None else None)], [token], passed, replaced)[0]
+
+        return withdrawal.guarded(user, *fish, write, seen=withdrawal_ack)
+
+
+ENTERED_ONCE = gettext_lazy('A sample is entered again in place of one recorded here, once.')
+
+
+def _in_place_of(pk, lock=False):
+    """The sample a corrected one is entered again in place of, as the person may read it; refused when there is none or it is entered
+    again already. `lock`: locked until the end, so two people cannot both correct it."""
+    rows = WaterMeasurement.all_objects.select_related(*POINT_RELATED)
+    sample = (rows.select_for_update(of=('self',)) if lock else rows).filter(pk=pk).first()
+    if sample is None or (lock and WaterMeasurement._base_manager.filter(replaces=sample.pk).exists()):
+        raise ValidationError({NON_FIELD_ERRORS: ENTERED_ONCE})
+    return sample
 
 
 def row_key(token, point):
@@ -415,31 +447,38 @@ def void(user, sample, reason, withdrawal_ack=None):
         fish = _fish_of([stored.point], stored.measured_at)
         sample = (WaterMeasurement.all_objects.select_for_update(of=('self',)).select_related(*POINT_RELATED)
                   .get(pk=sample.pk))
-        if sample.is_deleted:
-            raise ValidationError({NON_FIELD_ERRORS: _('This sample is already voided.')})
-        if local_time(sample.measured_at, sample.point).date() < earliest(sample.point):
-            raise ValidationError({NON_FIELD_ERRORS: dates.too_old(_('Samples older than %(days)d days cannot be '
-                                                                     'voided.'))})
-
-        def write():
-            sample.void_reason = reason
-            sample.soft_delete(user)
-            with audit.source_language():
-                audit.record(user, AuditLog.Action.VOID, sample, {str(_('Reason for voiding')): [None, reason]},
-                             label=label(sample))
-            return sample
-
-        return withdrawal.guarded(user, *fish, write, seen=withdrawal_ack)
+        _voidable(sample)
+        return withdrawal.guarded(user, *fish, lambda: _voided(user, sample, reason), seen=withdrawal_ack)
 
 
-def _fish_of(points, measured_at):
+def _voidable(sample):
+    if sample.is_deleted:
+        raise ValidationError({NON_FIELD_ERRORS: _('This sample is already voided.')})
+    if local_time(sample.measured_at, sample.point).date() < earliest(sample.point):
+        raise ValidationError({NON_FIELD_ERRORS: dates.too_old(_('Samples older than %(days)d days cannot be '
+                                                                 'voided.'))})
+
+
+def _voided(user, sample, reason):
+    sample.void_reason = reason
+    sample.soft_delete(user)
+    with audit.source_language():
+        audit.record(user, AuditLog.Action.VOID, sample, {str(_('Reason for voiding')): [None, reason]}, label=label(sample))
+    return sample
+
+
+def _fish_of(points, measured_at, replaced=None):
     """(batch ids, the farm's today) of a sample's write for the withdrawal guard (farm.health.withdrawal.guarded): a
     temperature counts in the degree-days of the withdrawals of the fish of the point's unit, or of the units of its
     system on its day, from that day on, so a backdated or voided one can bring a harvest inside a withdrawal or free fish held today.
     Their batches and units are locked first, as a stock operation locks them (farm.stock.services.lock_fish); a point of
-    equipment holds no fish."""
+    equipment holds no fish. `replaced`: the sample voided in the same write, whose fish are locked together with these."""
     day = local_time(measured_at, points[0]).date()
-    units, batch_ids = lock_fish(units_reached(((point, None) for point in points), day), day)
+    reached = units_reached(((point, None) for point in points), day)
+    if replaced is not None:
+        was = local_time(replaced.measured_at, replaced.point).date()
+        reached, day = reached | units_reached([(replaced.point, None)], was), min(day, was)
+    units, batch_ids = lock_fish(reached, day)
     return batch_ids, dates.earliest_today(units.values())
 
 

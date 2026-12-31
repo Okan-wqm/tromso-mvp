@@ -604,6 +604,11 @@ SEALED_PAST_THE_SEAL = {
     'farm/health/withdrawal.py:blockers_while_live': 'the what-if of a record the caller holds, by its own id, rolled '
                                                      'back',
     'farm/health/withdrawal.py:weighed': 'the what-if of a record the caller holds, by its own id, rolled back',
+    'farm/water/again.py:entered_again': 'the ids of samples the caller holds that are entered again already (a column of the new '
+                                         'one, nothing else of it)',
+    'farm/water/again.py:open_ones': 'which samples are entered again already, taken out of a query under the seal: a column of the '
+                                     'new ones, nothing of them read',
+    'farm/water/services.py:_in_place_of': 'whether the sample the caller holds, locked, is entered again already: yes or no',
     'farm/loops.py:put_back': 'the unit a system’s restore puts back into it, by its own id: the restore refuses one hidden from '
                               'the person before it comes here (core.softdelete)',
     'farm/models/species.py:SpeciesLinked.linked_species': 'the link rows of a document or an entry the caller holds, by its own '

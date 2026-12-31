@@ -136,6 +136,8 @@ def history_props(request, context):
             'by': L.cell(sample.created_by.get_username() if sample.created_by else 'system'),
         }
         actions = [L.link(row.void_url, _('Void'), 'x', danger=True, labelled=True)] if getattr(row, 'void_url', '') else []
+        if getattr(row, 'again_url', ''):
+            actions.append(L.link(row.again_url, _('Enter again'), 'repeat', labelled=True))
         rows.append(L.row(sample.pk, cells, actions, voided=sample.is_deleted,
                           status=None if sample.is_deleted or row.status not in ALERT_ROWS else row.status))
     notices = []

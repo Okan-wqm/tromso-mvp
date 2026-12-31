@@ -153,7 +153,8 @@ class WaterPageNextTests(FrozenClock, TestCase):
         voided = rows[str(self.voided.pk)]
         self.assertTrue(voided['voided'])
         self.assertIsNone(voided['status'])
-        self.assertEqual(voided['actions'], [])
+        # entered again in its place (the owner's suggestions, C5), and nothing else
+        self.assertEqual([action['label'] for action in voided['actions']], ['Enter again'])
         self.assertEqual(voided['cells']['measured']['sub'], ['voided by test.admin: Test sample of another unit'])
         self.assertEqual(voided['cells']['source']['sub'], ['Test entered on the wrong unit'])
         others = [row for row in props['table']['rows'] if not row['voided']]

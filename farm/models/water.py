@@ -165,7 +165,7 @@ class WaterMeasurement(AuditedModel):
     the sample's status is stored: it is judged on read against the limits as they are (WQ-21). The fish
     it concerns are not stored either: they are the stock ledger's on that day.
 
-    Never edited: a sample is voided (its soft delete, with a reason) and entered again, as a stock
+    Never edited: a sample is voided (its soft delete, with a reason) and entered again (`replaces`), as a stock
     operation is. created_by is who recorded it (never a value from the form, WQ-11). The only writer is
     farm/water/services.py.
 
@@ -241,6 +241,9 @@ class WaterMeasurement(AuditedModel):
         decimal_places=parameters.get('phosphate_p_mg_l').decimals, null=True, blank=True)
     notes = models.CharField(_('Notes'), max_length=500, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # Entered again in place of another sample, corrected (`services.record`'s `replaces`, once), as a stock operation and a
+    # treatment are; its id, since no foreign key points at a hypertable.
+    replaces = models.UUIDField(_('Entered again in place of'), null=True, blank=True, editable=False)
 
     objects = SampleManager()
     all_objects = SealedManager()
@@ -253,7 +256,8 @@ class WaterMeasurement(AuditedModel):
         constraints = [
             *_sample_checks(),
         ]
-        indexes = [models.Index(fields=['point', '-measured_at'], name='water_meas_point_time_idx')]
+        indexes = [models.Index(fields=['point', '-measured_at'], name='water_meas_point_time_idx'),
+                   models.Index(fields=['replaces'], condition=Q(replaces__isnull=False), name='water_meas_replaces_idx')]
 
     def __str__(self):
         return f'{self.point} · {moment_name(local_time(self.measured_at, self.point))}'

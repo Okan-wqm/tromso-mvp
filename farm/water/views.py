@@ -43,7 +43,7 @@ from ..models.site import zone_of
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, owner_type_of, site_of
 from ..stock.read import unit_counts
 from ..stock.services import AlreadyRecorded
-from . import calculation, due, messages as words, parameters, read, services
+from . import again, calculation, due, messages as words, parameters, read, services
 from .evaluate import ALERTS, Status
 from .messages import rounded
 from .parameters import MEASURED, NH3_N
@@ -283,7 +283,7 @@ def _history(request, site, place):
         page = Paginator(samples, PAGE_SIZE).get_page(request.GET.get('page'))
         page.object_list = read.history(list(page.object_list))
     columns = _columns([row.readings for row in page.object_list])
-    earliest = {}
+    earliest, corrected = {}, again.entered_again([row.sample.pk for row in page.object_list if row.sample.is_deleted])
     for row in page.object_list:
         sample = row.sample
         row.cells = [row.readings.get(parameter.code) for parameter in columns]
@@ -293,6 +293,8 @@ def _history(request, site, place):
                 earliest[sample.point_id] = services.earliest(sample.point)
             if local_time(sample.measured_at, sample.point).date() >= earliest[sample.point_id]:
                 row.void_url = _dialog_url('farm:water_void', request, args=[sample.pk])
+        elif sample.is_deleted and request.user.has_perm(RECORD) and sample.pk not in corrected:
+            row.again_url = again.url(sample, request.get_full_path())
     kept = request.GET.copy()
     kept.pop('page', None)
     return {'history': page.object_list, 'page': page, 'pager_query': kept.urlencode(), 'columns': columns,
@@ -788,16 +790,19 @@ def system_chart(request, pk):
 def record_sample(request):
     """Record water sample: at the point named in the address, or at the middle point of the unit, loop or piece
     of equipment named (from the unit drawer or a history), the others of the owner one choice away; else at the
-    point chosen."""
+    point chosen. Or one entered again in place of another, corrected (`?replaces=`; farm/water/again.py)."""
     place = _place(request)
-    point = place.point
+    replaced = again.asked(request)
+    point = replaced.point if replaced is not None else place.point
     if point is None and place.owner is not None:
         point = read.middle_points([place.owner]).get(owner_key(place.owner))
-    back = _next(request, history_url(place.target) if place.owner is not None else page_url())
+    back = _next(request, history_url(point if replaced is not None else place.target)
+                 if replaced is not None or place.owner is not None else page_url())
     limits = read.limits_now(point) if point is not None else {}
-    context = _context(heading=_('Record water sample'), owner=place.owner, point=point, back_url=back)
+    context = _context(heading=_('Correct the water sample') if replaced is not None and not replaced.is_deleted
+                       else _('Record water sample'), owner=place.owner, point=point, back_url=back, replaced=replaced)
     if request.method == 'POST':
-        form = WaterSampleForm(request.POST, owner=place.owner, point=point, limits=limits)
+        form = WaterSampleForm(request.POST, owner=place.owner, point=point, limits=limits, replaced=replaced)
         if form.is_valid():
             try:
                 with already.sending(form):
@@ -812,7 +817,7 @@ def record_sample(request):
                     words.pass_taken(sample.measured_at, zone_of(site_of(sample.point)))])))
                 return done(request, back)
         return _refused(request, 'farm/water_record.html', {**context, 'form': form})
-    form = WaterSampleForm(owner=place.owner, point=point, limits=limits)
+    form = WaterSampleForm(owner=place.owner, point=point, limits=limits, replaced=replaced)
     return render_page(request, 'farm/water_record.html', {**context, 'form': form})
 
 
@@ -898,7 +903,8 @@ def void_sample(request, pk):
     back = _next(request, history_url(sample.point))
     context = _context(heading=_('Void water sample'), sample=sample, back_url=back,
                        values=[(parameters.get(code), value) for code, value in sample.values().items()],
-                       oxygens=read.oxygens_worked_from(sample))
+                       oxygens=read.oxygens_worked_from(sample),
+                       again_url=again.url(sample, back) if request.user.has_perm(RECORD) else '')
     if request.method == 'POST':
         form = SampleVoidForm(request.POST)
         if form.is_valid():

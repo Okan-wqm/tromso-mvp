@@ -30,7 +30,7 @@ from ..models.site import ALTITUDE_HIGH, ALTITUDE_LOW, zone_of
 from ..models.water import BOUNDS, PH_SCALE_CHOICES, PhosphateUnit
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, PointKind, owner_type_of, site_of
 from ..templatetags.water import limit_text, source
-from ..water import calculation, chemistry, deffeyes, dosing, messages, parameters, read, services
+from ..water import again, calculation, chemistry, deffeyes, dosing, messages, parameters, read, services
 from ..water.parameters import GROUPS, MEASURED
 from .stock import DECIMAL, Acknowledged, FiguresAsked, ServiceErrors, VoidForm
 
@@ -214,6 +214,7 @@ class OxygenInputs:
     round's cell): the point's latest fresh value with its origin and age, or fresh water's 0."""
 
     INPUTS = (parameters.TEMPERATURE, parameters.SALINITY)
+    replaced = None         # the sample a corrected one is entered again in place of: its own values are not used
 
     def _offer(self, point, water=None, assumed=NOT_READ):
         """Says in the temperature and salinity fields' help what an oxygen at `point` would be worked out with now;
@@ -226,7 +227,9 @@ class OxygenInputs:
             if code not in self.fields:
                 continue
             reading = water.get(code)
-            if reading is not None and reading.value is not None and reading.fresh(timezone.now()):
+            if self.replaced is not None and not self.replaced.is_deleted:
+                now = _('never the corrected sample’s own')
+            elif reading is not None and reading.value is not None and reading.fresh(timezone.now()):
                 now = _('now %(value)s, %(source)s') % {
                     'value': formats.number_format(reading.value, parameters.get(code).decimals),
                     'source': '{origin} · {age}'.format(**source(reading))}
@@ -275,7 +278,8 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
     """One sample at one point. Opened from a unit, a loop or a piece of equipment (`owner`) it offers that owner's
     active points, with `point` (its middle one by default) chosen, so routine entry is not slower; one point is
     fixed. Opened from nothing it offers every active point, grouped by owner. The time defaults to now on the
-    site's clock; each value's help shows the limits for the fish there."""
+    site's clock; each value's help shows the limits for the fish there. `replaced`: the sample it is entered again in place of,
+    corrected (farm/water/again.py): what was entered for that one is offered, its own point among them all."""
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     point = forms.ChoiceField(label=_('Sampling point'))
@@ -286,11 +290,13 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
     ph_scale = ph_scale_field(PH_SCALE_HELP)
     phosphate_unit = phosphate_unit_field(PHOSPHATE_UNIT_HELP)
     notes = forms.CharField(label=_('Notes'), max_length=500, required=False, widget=NOTES)
+    replaces = forms.UUIDField(required=False, widget=forms.HiddenInput)
 
     service_fields = {}
 
-    def __init__(self, *args, owner=None, point=None, limits=None, **kwargs):
+    def __init__(self, *args, owner=None, point=None, limits=None, replaced=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.replaced = replaced
         for parameter in MEASURED:
             rows = (limits or {}).get(parameter.code, [])
             # The form's help is shown as HTML (registration/_field.html): a species' name in a limit is a person's
@@ -313,6 +319,13 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
         self.fields['token'].initial = uuid.uuid4()
         self.fields['measured_at'].initial = now_on(clock(point or (points[0] if self.fixed else None)))
         self._offer(point or (points[0] if self.fixed else None))
+        if replaced is not None:
+            self.offered = again.entered(replaced)
+            self.initial = {**self.offered, 'replaces': replaced.pk, **self.initial}
+            if not replaced.is_deleted:
+                self.fields['void_reason'] = WaterMeasurement._meta.get_field('void_reason').formfield(
+                    required=True, label=_('What was wrong'),
+                    help_text=_('The sample recorded before is voided with this reason when you save.'))
         self.order_fields(['point', 'measured_at', 'source', *(parameter.code for parameter in MEASURED), 'ph_scale',
                            'phosphate_unit', 'notes'])
 
@@ -327,7 +340,9 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
         point, moment = cleaned.get('point'), cleaned.get('measured_at')
         if point is not None and moment is not None:
             try:
-                cleaned['measured_at'] = sampled_at(moment, zone_of(site_of(point)))
+                # a time left as it was is that sample's own moment, to the second and of the right one of an autumn night's two
+                cleaned['measured_at'] = (self.replaced.measured_at if self.replaced is not None and point.pk == self.replaced.point_id
+                                          and moment == self.offered['measured_at'] else sampled_at(moment, zone_of(site_of(point))))
             except forms.ValidationError as error:
                 self.add_error('measured_at', error)
         if not self.entered() and not any(parameter.code in self.errors for parameter in MEASURED):
@@ -339,6 +354,7 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
         return services.record(user, point=data['point'], measured_at=data['measured_at'], source=data['source'],
                                values=self.entered(), notes=data['notes'], token=data['token'],
                                require_basis=True, withdrawal_ack=data['withdrawal_ack'], unusual_ack=data['unusual_ack'],
+                               replaces=data['replaces'], void_reason=data.get('void_reason', ''),
                                ph_scale=data.get('ph_scale') or services.NBS,
                                phosphate_unit=data.get('phosphate_unit') or services.AS_P)
 

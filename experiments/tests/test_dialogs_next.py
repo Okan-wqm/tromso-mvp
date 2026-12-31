@@ -4,6 +4,8 @@ classic dialog (core/dialogs.py, experiments/dialogs.py); Sharing drawn as plate
 (experiments/experiment_sharing_next.html). Each says everything its classic page says in three languages
 (core.pagesays) and opens no classic dialog; Start says what is wrong with the design as the edit page does; a copy and a
 share made through the new pages are made."""
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import Client, TestCase, override_settings
@@ -12,7 +14,7 @@ from django.urls import reverse
 from core.island_props import keep
 from core.pagesays import unsaid
 from core.test_world import MOMENT, world
-from core.testing import DialogPages, FrozenClock
+from core.testing import DialogPages, FrozenClock, database_now
 
 from ..models import Experiment, ExperimentShare
 
@@ -58,7 +60,9 @@ class ExperimentDialogsNextTests(DialogPages, FrozenClock, TestCase):
                     keep(f'dialog-experiment-sharing-{language}',
                          {'html': f'<main class="content" id="content">{main.split(">", 1)[1]}</main>'})
         role = Group.objects.get(name='Test role')
-        shared = self.client.post(f'{url}?ui=next', {'role': role.pk, 'parts': ['design'], 'until': '31.12.2026',
+        # a share's end is judged by the database's clock, which the world's held clock does not move
+        until = (database_now().date() + timedelta(days=30)).strftime('%d.%m.%Y')
+        shared = self.client.post(f'{url}?ui=next', {'role': role.pk, 'parts': ['design'], 'until': until,
                                                      'reason': 'Test review'})
         self.assertRedirects(shared, url, fetch_redirect_response=False)
         self.assertTrue(ExperimentShare.objects.filter(experiment=self.trial, group=role).exists())

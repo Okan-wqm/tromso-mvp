@@ -265,7 +265,7 @@ class ExperimentResource(Resource):
             'sharing_url': reverse('experiments:experiment_sharing', args=[experiment.pk]),
             'team': TeamList.rows(experiment),
             'start_url': reverse('experiments:experiment_start', args=[experiment.pk]),
-            'copy_url': reverse('experiments:experiment_copy', args=[experiment.pk]),
+            'copy_as_url': reverse('experiments:experiment_copy', args=[experiment.pk]),
             'can_start': request.user.has_perm(cls.perm('change')) and experiment.status == Status.DRAFT
             and not experiment.is_template and sealing.in_team(experiment),
             'can_end': can_amend, 'end_url': reverse('experiments:experiment_end', args=[experiment.pk]),
@@ -316,11 +316,11 @@ class ExperimentResource(Resource):
                 'allocation': allocation_banner(experiment), 'error_df': read.error_df(experiment),
                 'places_url': reverse('experiments:experiment_places', args=[experiment.pk]),
                 'start_url': reverse('experiments:experiment_start', args=[experiment.pk]),
-                'copy_url': reverse('experiments:experiment_copy', args=[experiment.pk])}
+                'copy_as_url': reverse('experiments:experiment_copy', args=[experiment.pk])}
 
     next_extras = frozenset({'design_form', 'factors', 'groups', 'frozen', 'findings', 'table', 'add_factor', 'design_url',
                              'places_form', 'places', 'span', 'cells', 'kept', 'allocation', 'error_df', 'places_url', 'start_url',
-                             'copy_url'})
+                             'copy_as_url'})
 
     @classmethod
     def next_panels(cls, view, form, experiment, extra):
@@ -332,8 +332,8 @@ class ExperimentResource(Resource):
         if experiment is None:
             return team
         can_add = view.request.user.has_perm(cls.perm('add'))
-        copies = [formpanels.link(extra['copy_url'], words.COPY_AS_A_NEW_EXPERIMENT),
-                  formpanels.link(f"{extra['copy_url']}?as=template", words.SAVE_AS_A_TEMPLATE)] if can_add else []
+        copies = [formpanels.link(extra['copy_as_url'], words.COPY_AS_A_NEW_EXPERIMENT),
+                  formpanels.link(f"{extra['copy_as_url']}?as=template", words.SAVE_AS_A_TEMPLATE)] if can_add else []
         return [design_panel(experiment, extra, copies),
                 *([] if experiment.is_template else [places_panel(experiment, extra)]), *team]
 

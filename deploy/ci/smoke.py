@@ -4,7 +4,8 @@
 1. plain HTTP is sent to https;
 2. the sign-in page answers over TLS with HSTS, the Content-Security-Policy (style-src 'self'), nosniff, DENY framing and
    a Secure CSRF cookie;
-3. a static file under its hashed name is kept for a year (immutable), the same file under its plain name is not;
+3. a static file under its hashed name is kept for a year (immutable), the same file under its plain name is not; the
+   sign-in page answers in every language of the program, as the first page does once signed in (5);
 4. a TLS handshake for another host name is refused;
 5. the first admin signs in (CSRF over https, a Secure HttpOnly session cookie), and every page linked from the home
    page and from those pages answers without a server error, in one look (a link between the looks is not followed);
@@ -32,6 +33,7 @@ import urllib.request
 
 failures = []
 LEFT_OUT = 'smoke-words-no-log-keeps'
+LANGUAGES = ('en', 'nb', 'tr')
 
 
 def check(condition, what):
@@ -186,6 +188,11 @@ def main():
     status, _, _ = get(f'{base}/media/anything.pdf')
     check(status == 404, f'/media/ is never served by the proxy ({status})')
 
+    for language in LANGUAGES:              # its catalog is read by the program's own user, which did not make it
+        stranger = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), Keep())
+        status, _, said = get(f'{base}/accounts/login/', None, {'Accept-Language': language}, stranger)
+        check(status == 200 and f'<html lang="{language}"' in said, f'the sign-in page answers in {language} ({status})')
+
     print('== 4. another host name')
     try:
         with socket.create_connection(('127.0.0.1', 443), timeout=10) as raw:
@@ -235,6 +242,10 @@ def main():
     check(len(seen) >= 20, f'the crawl reached at least 20 pages ({len(seen)})')
     check(not errors, 'no page answered with a server error' + (f': {errors}' if errors else ''))
     check(statuses.get(200, 0) >= 20, f'at least 20 pages answered 200 ({statuses.get(200, 0)})')
+
+    for language in LANGUAGES:
+        status, _, said = get(f'{base}/', None, {'Accept-Language': language})
+        check(status == 200 and f'<html lang="{language}"' in said, f'the first page answers in {language} ({status})')
 
     print("== 6. Django's admin and the rate limits")
     status, _, _ = get(f'{base}/admin/')

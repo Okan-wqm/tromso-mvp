@@ -40611,6 +40611,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/test_derived_fresh.py",
+        "farm/tests/test_migration_sample_days.py",
         "farm/tests/test_phosphate.py",
         "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_ionic_inputs.py",

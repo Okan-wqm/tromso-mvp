@@ -1044,7 +1044,11 @@ Differences from the source (details in the bug document, STK-01 to STK-73):
 - Days stocked, survival and losses per unit over its current stay; survival is of the fish that came in as every
   recount since corrected them, fewer as well as more, in the unit and in the batch alike (audit STK-9: a recount of +80
   and one of -80 moved it, and a batch's could read below zero); it counts deaths only, losses
-  deaths and culls (owner decision Q2). Capacity and density computed on every read.
+  deaths and culls (owner decision Q2). **Fish taken as samples** (a cull of the reason `CullReason.SAMPLING`) are no loss
+  in a survival, the unit's, the batch's or a trial's: one rule, `farm/stock/survival.py`. They are among the fish there until
+  the end of the day they are taken and not after it, so taking them moves no figure and a later death is one among the
+  fish left (100 fish, 10 taken, then 9 dead: 9 of 90, 90 %). They stay in every figure that means loss, whose help
+  says so: the losses, the economic feed conversion and the authority's loss report ("avliving"). Capacity and density computed on every read.
 - **Batch survival** (7-G2, `read.BatchLife`): the batch since it was stocked, in every unit it was in, 100 × (1 − its
   deaths ÷ its fish stocked), deaths only; for fish taken over by an opening balance since the takeover (their earlier
   deaths are not known, and the page says "since the takeover on …"); the drawer, the list, the monitoring card of a unit
@@ -2326,7 +2330,7 @@ notes, and **Void** while allowed.
   before the day's feeding); biological gain = biomass at the weighing − biomass at the start + biomass
   removed meanwhile (dead fish at their weighed kilos when weighed, a harvest at its weighed kilos, the
   rest at the book's average) − biomass added; economic gain leaves out the fish lost (dead, culled,
-  escaped, unaccounted, and those of a harvest that was destroyed or sent to ensilage). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
+  escaped, unaccounted, fish taken as samples too, and those of a harvest that was destroyed or sent to ensilage). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
   dash when the fish were not weighed since they came in, were weighed once since (that weighing starts the window), no feed
   was recorded or there was no growth (the dash's title says which). Fish moved in by a plain transfer arrive at book weight, so they start a
   window only at their first weighing. Known bias, said in the drawer: dead fish leave at the last
@@ -5553,7 +5557,7 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   4 days ago"), lists what is wrong with a draft (the errors and warnings of `design.problems`), and gives a row a replicate, by
   group with a control badge: its tanks and their days, the batches of the species that were in them on those days (cleaner fish
   never count), the fish and biomass now while it runs, the survival with what became of the fish (died, culled, missing, came
-  in, left alive), the biomass gain, and bFCR and eFCR. **Every figure is the farm's own number for the
+  in, left alive, taken as samples), the biomass gain, and bFCR and eFCR. **Every figure is the farm's own number for the
   same stay and the same days** (`experiments/read.overview`): the conversion is `Conversion` of `feeding.read.windows_in`
   bounded by the placement's days (from the baseline weighing on day 0 to the latest weighing, or to the weighing of the
   placement's last day once it has come), summed over the replicate's tanks as a ratio of sums, the fish and biomass come from
@@ -5568,7 +5572,8 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   multiplied over the days. Lost is dead, culled (a fish culled at its humane endpoint is lost to the trial) or missing (an
   adjustment down); the row says how many of each. Fish that come in count from the day they came, fish that leave alive
   (moved out, harvested, delivered, or gone with a tank that left) until the day they left: they are neither dead nor known to
-  have lived to the end. A move between two tanks of the replicate changes nothing, and count corrections of a batch in a tank
+  have lived to the end. Fish taken as samples (culled for that reason) leave the same way, said beside the others, and
+  are not among the culled; the raw data's source names them `cull sampling` (`farm/stock/survival.py`, the stock's rule). A move between two tanks of the replicate changes nothing, and count corrections of a batch in a tank
   that take each other back leave nothing lost. While no fish move it is the plain share of the first day's fish still
   alive. It answers another question than the farm unit's "Survival here" (deaths only, of every fish since it came into
   the unit, before day 0 too), so the two may differ for one tank. Before the first day there is none, and the dash says so.
@@ -5894,7 +5899,7 @@ of its days for them, and the page does not yet mark that estimate incomplete.
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
-feeding fed to its fish, stock lines, sea-lice counts and the water of the tanks' own sampling points and their systems',
+feeding fed to its fish, stock lines (`cull sampling`: fish taken as samples), sea-lice counts and the water of the tanks' own sampling points and their systems',
 one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value, and the date again as
 yyyy-mm-dd, `date_iso`, last so a script that reads by place reads what it did), voided records out,
 and a row (`left`, `reason`) on the last day of a tank that left before its last booked day, with the reason typed when it

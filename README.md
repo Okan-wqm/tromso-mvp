@@ -9921,6 +9921,12 @@ stays in the lists, showing its place as deleted). Records that point at it thro
 only a plan go with it all the same: their model says which (`AuditedModel.deleted_with`, a recurring task's
 planned tasks nobody touched).
 
+A plan costs what is on the farm now, not its years (the ten-year speed work: 10 to 46 seconds for a system, a species, a
+department, a site). What stays or holds is counted by the database, not read; a question a site's plan would ask for each
+of its systems and units (which fish a medicine withdrawal holds now) is asked once a plan (`softdelete.once`), of the fish
+on the farm now (`farm.health.withdrawal.held_reached`); and what the page names one by one is read with what its name
+needs (`AuditedModel.named_by`).
+
 **Lock order** (`core.softdelete`, LOCK ORDER): every write takes its locks on the farm's structure in one order, the
 fish first (batches, then units: the stock operations and the withdrawal guard's `lock_fish`) and then the place going
 up (production departments, then sites: a unit's save, `Tank._lock_place`). A delete locks what it takes along the

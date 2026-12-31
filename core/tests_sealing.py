@@ -228,6 +228,8 @@ class AccessLogTests(TestCase):
 SYSTEM_CALLS = {
     'core/softdelete.py:plan_delete': 'the delete plan reaches every record its links reach; what the person may not '
                                       'see is counted, never named, and a delete that reaches it is refused to them',
+    'core/softdelete.py:_count_kept': 'how many records keep their link, beside how many of them the person may see: only the '
+                                      'second is said, and that some are hidden',
     'core/softdelete.py:restore': 'the links the delete kept (DetachedLink): their records are found whoever restores, '
                                   'and a restore that would change one the person may not see is refused to them, '
                                   'never named',
@@ -255,6 +257,8 @@ SYSTEM_CALLS = {
                                         '(reads_as_system on its reader); what is printed is read as the person',
     'farm/health/withdrawal.py:_harvest_lines': 'the withdrawal’s facts: the harvests of every unit',
     'farm/health/withdrawal.py:_reached': 'the withdrawal’s facts: where the treated fish went',
+    'farm/health/withdrawal.py:_of_the_fish_now': 'the withdrawal’s facts: every fish on the farm now, for what holds a delete or a '
+                                                  'restore (`held_reached`)',
     'farm/health/withdrawal.py:guarded_ceiling': 'the withdrawal guard’s ceiling over every unit',
     'farm/health/withdrawal.py:_lots': 'the withdrawal guard: the lots its warnings are about, as stored (a lot in a tank '
                                       'hidden today raised KeyError read as the person, REVIEW-1 of core-fixes-6a M3); '
@@ -347,6 +351,8 @@ SYSTEM_CALLS = {
     'farm/water/read.py:has_records': 'whether a unit or a piece of equipment has water records: it stays on its site whoever '
                                       'moves it',
     'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
+    'farm/stock/read.py:units_ever_of': 'the units fish were ever in: the day the withdrawal guard reads them on',
+    'farm/stock/read.py:clocks_ever_of': 'the clocks fish were ever read on: the same day, no unit and no batch is named',
     'farm/stock/read.py:there_since': 'the batches in a unit from a day on: batches_since leaves out those hidden from the person, '
                                       'a Presence reads their lines through the person\'s own manager',
     'farm/stock/read.py:stored_codes': 'whether a code the person may not see is a hidden batch’s or no batch’s at all (the one '

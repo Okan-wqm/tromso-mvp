@@ -322,6 +322,23 @@ def batches_ever_in(unit_ids):
     return found - sealing.hidden_among(Batch, found)
 
 
+def units_ever_of(batch_ids):
+    """The ids of every unit these batches ever had a live line in, as stored."""
+    with sealing.system('the units a batch was in, as stored'):
+        return set(live_lines().filter(batch_id__in=list(batch_ids)).order_by().values_list('unit_id', flat=True).distinct())
+
+
+def clocks_ever_of(unit_ids, species=None):
+    """The names of the clocks (Site.timezone; None: a unit without a site) of every unit that the batches ever in these
+    units, and those of `species`, were ever in, as stored: a name or two, however many batches."""
+    with sealing.system('the units a batch was in, as stored'):
+        asked = Q(batch__in=live_lines().filter(unit_id__in=list(unit_ids)).values('batch'))
+        if species is not None:
+            asked |= Q(batch__species=species)
+        return set(live_lines().filter(asked).order_by().values_list(
+            'unit__production_department__site__timezone', flat=True).distinct())
+
+
 def there_since(unit_ids, day):
     """{(unit id, batch id)} of the batches with fish in these units (None: in any) at any moment of a day from `day` on, as
     stored. Their fish are there now, or they have a live line there dated `day` or later: fish leave by a line, so a

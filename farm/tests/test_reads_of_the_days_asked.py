@@ -18,7 +18,7 @@ from .. import withdrawal_gate
 from ..feeding import read as feeding_read, services as feeding_services
 from ..handling import check
 from ..health import services as health_services, withdrawal
-from ..models import FeedingRecord, Medicine, MedicineWithdrawal, Treatment
+from ..models import Batch, FeedingRecord, Medicine, MedicineWithdrawal, Treatment
 from ..models.feeding import FeedTarget
 from ..stock import read, services as stock_services, views as stock_views
 from ..water import services as water_services
@@ -100,6 +100,13 @@ class MixedFarm(ProtocolTestCase):
                     FeedingRecord.objects.create(unit=unit, date=self.day(days_ago), feed=self.feed, amount_kg=D(kilos),
                                                  meals=1)
 
+    def a_bath(self):
+        with withdrawal_gate.opened('test fixture: a medicine straight in the database'):
+            bath = Medicine.objects.create(name='Salmosan vet.', kind='lice', administration='bath',
+                                           active_substance='azamethiphos', lice_report_code='AZAMETHIPHOS')
+            MedicineWithdrawal.objects.create(medicine=bath, species=None, days=30, safety_margin_pct=0, note='')
+        return bath
+
     def move(self, source, into, batch, count, days_ago):
         day = self.day(days_ago)
         return stock_services.record_transfer(
@@ -135,6 +142,25 @@ class TheSameFiguresTests(MixedFarm):
                             there = {share.batch_id for each in found.days.values() for share in each.shares}
                             for batch_id in there:
                                 self.assertEqual(found.corrections(unit.pk, batch_id), whole.corrections(unit.pk, batch_id))
+
+    def test_what_holds_a_unit_or_a_species_is_said_as_from_every_batch_there_ever_was(self):
+        """`held_reached` asks the withdrawals of the fish on the farm now; the batches gone since hold nothing it could name."""
+        bath = self.a_bath()
+        for unit, days_ago in ((self.t1, 12), (self.t2, 11), (self.t2, 4)):
+            course = Treatment(method='bath', medicine=bath, reason='sea_lice', start_date=self.day(days_ago), end_date=self.day(days_ago))
+            with withdrawal_gate.opened('test fixture: a course straight in the database'):
+                course.save()
+                course.units.set([unit])
+        every = set(Batch.objects.values_list('pk', flat=True))
+        said = 0
+        for asked in (*({'unit_ids': [unit.pk]} for unit in self.units), {'species': self.salmon},
+                      {'unit_ids': [self.t3.pk], 'left': {self.t1.pk: [(self.day(14), self.day(10))]}}):
+            with self.subTest(asked=asked):
+                found = withdrawal.held_reached(**asked)
+                with mock.patch.object(withdrawal, '_of_the_fish_now', lambda today: withdrawal.Reader(every, today)):
+                    self.assertEqual(found, withdrawal.held_reached(**asked))
+                said += bool(found)
+        self.assertGreater(said, 2)
 
     def test_a_batch_that_is_only_beside_the_fish_asked_about_says_no_correction(self):
         """B was in T-02 with A and weighed in T-03 since: T-02 today is A's, and what B's weighing corrected is said by
@@ -303,9 +329,9 @@ class ClosedYearsTests(MixedFarm):
             amount=given['amount_value'], amount_unit=given['amount_unit'], prescribed_by=given['prescribed_by'],
             prescription_ref=given['prescription_ref']).fingerprint
 
-    def assertReadsNoMore(self, works):
+    def assertReadsNoMore(self, works, but=()):
         """`works`: {name: a callable}. Each is done twice (what is kept from one to the next is there), then its rows are
-        counted, before and after the older years are added."""
+        counted, before and after the older years are added; `but`: the readers of what the page is asked to name one by one."""
         def count():
             found = {}
             for name, work in works.items():
@@ -318,7 +344,7 @@ class ClosedYearsTests(MixedFarm):
         self.close(years=(3, 4, 5))
         more = {}
         for name, rows in count().items():
-            grown = {reader: count for reader, count in (rows - before[name]).items() if not reader.startswith(tuple(self.LATER))}
+            grown = {reader: count for reader, count in (rows - before[name]).items() if not reader.startswith((*self.LATER, *but))}
             if grown:
                 more[name] = grown
         self.assertFalse(more, 'read more rows because of batches closed years ago:\n' + '\n'.join(
@@ -365,6 +391,20 @@ class ClosedYearsTests(MixedFarm):
             'a water sample': saved(water_services.record, point=point_of(self.t4), source='manual', measured_at=timezone.now(),
                                     values={'temperature_c': D(12)}),
         })
+
+    def test_the_questions_before_a_delete(self):
+        """What holds the record is asked of the fish there now, once for all that would go with it, and the years of
+        feedings, counts and samples that stay are counted, not read. The treatments are named one by one, so they are read."""
+        def asked(name, record, said):
+            def work():
+                self.assertContains(self.client.get(reverse(f'farm:{name}_delete', args=[record.pk])), said)
+            return work
+        self.assertReadsNoMore({
+            'a unit': asked('tank', self.t4, 'Feeding records'),
+            'a department': asked('productiondepartment', self.hall, 'Feeding records'),
+            'a site': asked('site', self.hall.site, self.hall.site.name),
+            'a species': asked('species', self.salmon, self.salmon.common_name)},
+            but=('core/softdelete.py:_collect', 'core/softdelete.py:_hide'))
 
     def test_what_holds_the_fish_there_now(self):
         """The withdrawals of the units, of a course of today and of the fish harvested, with a course that holds some."""

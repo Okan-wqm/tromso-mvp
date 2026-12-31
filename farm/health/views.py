@@ -297,10 +297,13 @@ def record_treatment(request):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _('Treatment recorded: %(what)s in %(units)s from %(start)s to %(end)s.') % {
-                    'what': treatment.medicine or treatment.get_method_display(),
-                    'units': ', '.join(each.code for each in treatment.units.order_by('code')),
-                    'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)})
+                treated = list(treatment.units.select_related('production_department__site').order_by('code'))
+                messages.success(request, ' '.join(filter(None, [
+                    _('Treatment recorded: %(what)s in %(units)s from %(start)s to %(end)s.') % {
+                        'what': treatment.medicine or treatment.get_method_display(),
+                        'units': ', '.join(each.code for each in treated),
+                        'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)},
+                    stock_views.state_now(request.user, *treated) if len(treated) == 1 else ''])))
                 _say_dose(request, treatment)
                 _say_sign(request, treatment)
                 if treatment.medicine_source == MedicineSource.STORE and store.provider().may_take(request.user):

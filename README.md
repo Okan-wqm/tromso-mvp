@@ -758,6 +758,13 @@ balances), by the platform owner."): a stock operation and its void, a feeding, 
 treatment, a lice count, a health event, a movement of the store, a harvest plan, a protocol assignment and an
 experiment's day 0 (`farm/tests/test_window_refusals.py`). A form sent twice records once (the form's key, stored with it in `entry_keys`).
 
+**After a save** the message says what was recorded and, in a sentence of its own, what the unit holds now
+(`stock.views.state_now`, called by the stock operations, a feeding, a treatment of one unit and a water sample of a unit's
+point): "C-01 now: 2,000 fish, mean weight 125 g (weighed 02.12.2026), last fed today (08:30); 9,960 cleaner fish, …". The weight
+is the last measured one with its day, never today's estimate; an emptied unit says "no fish". Fish that all went to one
+unit are said at both ends. The last feeding is said to who may read the feedings, the rest to who may read the stock; of
+a unit whose fish data is withheld from the person nothing more is said.
+
 **The opening balance** (F-197; Company › Administration › Opening balances, `/administration/opening-balances/`): the fish
 a farm already has on the day it starts using the platform. The platform owner (Platform settings: Edit; nobody else, checked
 in the view and in the service) registers each batch with the stocking dialog's form and unit rows plus the takeover day,

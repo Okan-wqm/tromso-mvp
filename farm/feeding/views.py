@@ -402,9 +402,11 @@ def record_feeding(request, pk):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _('Feeding recorded: %(kilos)s kg of %(feed)s in %(unit)s on %(date)s.') % {
-                    'kilos': amount(record.amount_kg), 'feed': feed_label(record.feed), 'unit': unit.code,
-                    'date': shown_date(record.date)})
+                messages.success(request, ' '.join(filter(None, [
+                    _('Feeding recorded: %(kilos)s kg of %(feed)s in %(unit)s on %(date)s.') % {
+                        'kilos': amount(record.amount_kg), 'feed': feed_label(record.feed), 'unit': unit.code,
+                        'date': shown_date(record.date)},
+                    stock_views.state_now(request.user, unit)])))
                 suiting = form.suiting_for.get(record.target)
                 if suiting and record.feed.pk not in suiting:
                     # A feed among "Other active feeds" while some suit these fish: a notice, not a refusal.

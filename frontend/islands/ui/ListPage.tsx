@@ -104,6 +104,8 @@ export interface ListNotice {
   title?: string;
   /** what the notice is about, a line each ("Atlantic salmon (Any water): Oxygen, pH") */
   items?: string[];
+  /** a long introduction, cut after its second line on a phone: the words of the button that shows the whole of it */
+  fold?: { more: string; less: string } | null;
 }
 
 /** The rows drawn as cards: the column whose cell is the card's chip, and the columns drawn in its foot. */
@@ -134,6 +136,9 @@ export interface ListPageProps {
     /** what the address holds that the form has no control for (a view, a tab): sent again, so a search keeps it */
     keep: { name: string; value: string }[];
     filters: ListFilter[];
+    /** the button the filters stand behind on a phone (core/folded.py): its name with their number, whether they stand
+     *  open, and those in force in words, beside it while it is closed */
+    fold?: { label: string; open: boolean; said: string } | null;
     submit: string;
     add: ListLink | null;
   };
@@ -201,9 +206,11 @@ function tidied(input: EventTarget | null) {
   if (input instanceof HTMLInputElement && input.dataset.dateInput) input.value = tidy(input.value, input.dataset.dateInput === 'moment');
 }
 
-/** The list's toolbar: the search and the filters as one GET form, and the Add link (also the Shift schedule's). */
+/** The list's toolbar: the search and the filters as one GET form, and the Add link (also the Shift schedule's). On a phone
+ *  the filters stand behind one button, the same markup as the server's (templates/ui/_folded_filters.html): the browser
+ *  keeps it as the person left it when the list is drawn again with what an answer brought. */
 export function ListToolbar({ toolbar }: { toolbar: ListPageProps['toolbar'] }) {
-  const { search, filters, keep } = toolbar;
+  const { search, filters, keep, fold } = toolbar;
   const searchId = useId();
   if (!search && !filters.length) return toolbar.add ? <div className="ui-toolbar"><LinkButton href={toolbar.add.href} variant="primary" icon="plus">{toolbar.add.label}</LinkButton></div> : null;
   return (
@@ -220,6 +227,12 @@ export function ListToolbar({ toolbar }: { toolbar: ListPageProps['toolbar'] }) 
             <label className="sr-only" htmlFor={searchId}>{search.label}</label>
             <input id={searchId} type="search" name={search.name} defaultValue={search.value} placeholder={search.placeholder} />
           </div>
+        ) : null}
+        {fold ? (
+          <>
+            <details className="ui-filters" open={fold.open}><summary className="ui-btn">{fold.label}<Icon name="chevron-down" /></summary></details>
+            {fold.said ? <p className="ui-filters-said">{fold.said}</p> : null}
+          </>
         ) : null}
         {filters.map((filter) => (
           filter.kind === 'check' ? (
@@ -290,7 +303,7 @@ function Groups({ groups, table, csrfToken }: { groups: ListGroup[]; table: List
 
 /** A notice of the list: its title, its sentence, its links (" · " between them) and the items it is about. */
 function ListNoticeView({ notice }: { notice: ListNotice }) {
-  return (
+  const said = (
     <Notice tone={notice.tone} {...(notice.title ? { title: notice.title } : {})}>
       {notice.text}
       {notice.link ? <> <a href={notice.link.href}>{notice.link.label}</a></> : null}
@@ -303,6 +316,15 @@ function ListNoticeView({ notice }: { notice: ListNotice }) {
         </ul>
       ) : null}
     </Notice>
+  );
+  if (!notice.fold) return said;
+  return (
+    <>
+      {said}
+      <details className="ui-more">
+        <summary><span className="ui-more-closed">{notice.fold.more}</span><span className="ui-more-open">{notice.fold.less}</span></summary>
+      </details>
+    </>
   );
 }
 

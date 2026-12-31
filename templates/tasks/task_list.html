@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n tasks assets dates %}
+{% load folded i18n tasks assets dates %}
 {% block extra_head %}<link rel="stylesheet" href="{% asset 'css/tasks.css' %}">{% endblock %}
 {% comment %} Operations › Tasks (tasks.resources.TaskResource): three views, each a query of its own paged on the
    server (Today: overdue, then due today, then done today; Open; Completed), the filters and the open drawer
@@ -28,7 +28,7 @@
     {% if can_add %}<a class="button button-inline" href="{{ create_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{% trans "New task" %}</a>{% endif %}
   </div>
 
-  <form method="get" class="toolbar-filter task-filters" data-omit-empty>
+  {% folded_filters %}<form method="get" class="toolbar-filter task-filters" data-omit-empty>
     {% if params.view %}<input type="hidden" name="view" value="{{ params.view }}">{% endif %}
     {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
     <label class="sr-only" for="site-filter">{% trans "Site" %}</label>
@@ -65,7 +65,7 @@
     <label class="date-filter">{% trans "Due from" %} {% day_input "from" params.from %}</label>
     <label class="date-filter">{% trans "to" %} {% day_input "to" params.to %}</label>
     <button type="submit" class="button button-ghost">{% trans "Filter" %}</button>
-  </form>
+  </form>{% endfolded_filters %}
 
   {% if overdue_count %}<p class="units-count"><strong class="over-text">{% blocktrans trimmed count count=overdue_count %}{{ count }} overdue task{% plural %}{{ count }} overdue tasks{% endblocktrans %}</strong></p>{% endif %}
 

@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n %}
+{% load folded i18n %}
 {% comment %} The list page of a tab (core.crud.ListView). A tab's own template extends this and fills `items`
    (and `above` the toolbar, e.g. the tabs of a group of pages).
    `below` comes after the list or its empty state, whichever shows (the Shift schedule's Crew block).
@@ -17,13 +17,13 @@
     <label class="sr-only" for="list-search">{% blocktrans trimmed %}Search {{ plural }}{% endblocktrans %}</label>
     <input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% block search_placeholder %}{% blocktrans trimmed %}Search {{ plural }}{% endblocktrans %}{% endblock %}">
   </form>
-  {% block filters %}{% endblock %}
+  {% folded_filters %}{% block filters %}{% endblock %}{% endfolded_filters %}
   {% if can_add %}
   <a class="button button-inline" href="{{ create_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{% blocktrans trimmed %}Add {{ name }}{% endblocktrans %}</a>
   {% endif %}
 </div>
 
-{% block notice %}{% endblock %}
+{% folded_intro %}{% block notice %}{% endblock %}{% endfolded_intro %}
 
 {% if objects %}
 {% block items %}{% endblock %}

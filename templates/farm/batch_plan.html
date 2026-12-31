@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n assets feeding farm_words %}
+{% load folded i18n assets feeding farm_words %}
 {% comment %} Operations › Harvest › Production plans › Batch plan (farm.harvest.views.batch_plan): a batch chosen, every
    unit it is in with its plan ahead by its own protocol, the day each reaches the target and the feed each will consume by
    feed product, the batch's feed by feed product, and the plan drawn (the charts island, the same charts the new look's
@@ -11,13 +11,13 @@
 {% block content %}
 {% include "farm/_harvest_tabs.html" %}
 {% with filter=props.toolbar.filters.0 %}
-<form method="get" class="toolbar-filter" role="search" aria-label="{{ props.toolbar.label }}">
+{% folded_filters %}<form method="get" class="toolbar-filter" role="search" aria-label="{{ props.toolbar.label }}">
   <label for="batch-filter">{{ filter.label }}</label>
   <select id="batch-filter" name="{{ filter.name }}" data-autosubmit>
     {% for option in filter.options %}<option value="{{ option.value }}"{% if option.value == filter.value %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
   </select>
   <noscript><button type="submit" class="ui-btn" data-variant="ghost">{{ props.toolbar.submit }}</button></noscript>
-</form>
+</form>{% endfolded_filters %}
 {% endwith %}
 {% for notice in props.notices %}<p class="{% if notice.tone == "warning" %}notice notice-warning{% else %}panel-help{% endif %}">{{ notice.text }}{% if notice.link %} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a>{% endif %}</p>{% endfor %}
 {% if props.charts %}{% island "charts" props.charts %}{% endif %}

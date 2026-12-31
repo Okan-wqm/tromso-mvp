@@ -7,6 +7,7 @@ Read with view on the stock operations, sealed as the drawer: an operation is li
 read, and one of a unit whose fish data is withheld from them offers no link. A record is put right as everywhere: void
 it, and enter it again."""
 from datetime import timezone
+from itertools import chain
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import permission_required
@@ -185,7 +186,7 @@ def stock_records(request):
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
     operations, choices = _filtered(params, request)
     if request.GET.get('format') in FILES:
-        return csvfile.answer([COLUMNS, *_file(operations)], 'stock-records', request.GET['format'] == 'excel')
+        return csvfile.answer(chain([COLUMNS], _file(operations, params)), 'stock-records', request.GET['format'] == 'excel', long=True)
     page = Paginator(with_related(operations), PAGE_SIZE).get_page(request.GET.get('page'))
     kept = {key: value for key, value in params.items() if value}
     url = reverse('farm:stock_records')
@@ -211,6 +212,19 @@ COLUMNS = ('record', 'date', 'operation', 'line', 'site', 'unit', 'batch', 'spec
            'accepted', 'recorded_by', 'recorded_at_utc', 'voided_by', 'voided_at_utc', 'void_reason', 'replaces')
 
 
+# What a line of the file is read from, in one statement: a farm of ten years has 290,000 lines, and each of them read as
+# the objects a page's row is made of took 2.7 ms (the ten-year speed work).
+FILE_FIELDS = (
+    'operation_id', 'operation__date', 'operation__kind', 'operation__opening_balance', 'operation__escape_record', 'kind',
+    'unit__production_department__site__name', 'unit__code', 'batch__code', 'batch__species__common_name',
+    'batch__supplier__name', 'batch__supplier_batch_ref', 'batch__strain', 'count_delta', 'avg_weight_g',
+    'measured_weight_kg', 'sample_count', 'sample_weight_kg', 'size_class', 'reason',
+    'operation__delivery_record__destination', 'operation__harvest_record__facility__name', 'operation__notes',
+    'operation__created_by__username', 'operation__created_at', 'operation__is_deleted', 'operation__deleted_by__username',
+    'operation__deleted_at', 'operation__void_reason', 'operation__replaces_id',
+    *(f'operation__{name}' for name in said.ACCEPTED))
+
+
 def _moment(value):
     return value.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if value else ''
 
@@ -219,27 +233,24 @@ def _plain(value):
     return '' if value is None else value
 
 
-def _kind_key(operation):
-    return 'opening' if operation.opening is not None else 'escape' if operation.escape is not None else operation.kind
-
-
-def _file(operations):
+def _file(operations, params):
+    """The file's rows: every line the person may read of `operations`, in the page's order, the lines of one as entered.
+    The days and the voided of `params` are said of the lines' operation too: the database then begins at those days, not at
+    every line there is."""
     names = csvfile.Name
-    for operation in with_related(operations).iterator(chunk_size=500):
-        delivery, harvest = getattr(operation, 'delivery_record', None), getattr(operation, 'harvest_record', None)
-        to = delivery.destination if delivery else harvest.facility.name if harvest else ''
-        for line in said.lines_of(operation):
-            site, batch = line.unit.production_department.site, line.batch
-            yield (str(operation.pk), operation.date.isoformat(), _kind_key(operation), line.kind,
-                   names(site.name if site else ''), names(line.unit.code), names(batch.code),
-                   names(batch.species.common_name), names(batch.supplier.name if batch.supplier else ''),
-                   names(batch.supplier_batch_ref), names(batch.strain),
-                   '' if line.kind == MovementKind.WEIGHING else line.count_delta, _plain(line.avg_weight_g),
-                   _plain(line.measured_weight_kg), _plain(line.sample_count), _plain(line.sample_weight_kg),
-                   names(line.size_class), line.reason, names(to), names(operation.notes),
-                   ' '.join(name for name in said.ACCEPTED if getattr(operation, name)),
-                   names(operation.created_by.get_username() if operation.created_by else 'system'),
-                   _moment(operation.created_at),
-                   names(operation.deleted_by.get_username() if operation.deleted_by else 'system')
-                   if operation.is_deleted else '', _moment(operation.deleted_at) if operation.is_deleted else '',
-                   names(operation.void_reason), str(operation.replaces_id or ''))
+    said_of = {'operation__date__gte': params['from'], 'operation__date__lte': params['to'],
+               'operation__is_deleted': None if params['voided'] else False}
+    lines = (StockMovement.objects.filter(operation__in=operations.order_by())
+             .filter(**{lookup: value for lookup, value in said_of.items() if value not in ('', None)})
+             .order_by('-operation__date', '-operation__created_at', '-operation__pk', 'pk'))
+    for (operation, day, kind, opening, escape, line, site, unit, batch, species, supplier, supplier_batch, strain, fish,
+         average, weighed, sample_fish, sample_kilos, size, reason, destination, facility, notes, recorder, recorded, voided,
+         voider, voided_at, void_reason, replaces, *accepted) in lines.values_list(*FILE_FIELDS).iterator(chunk_size=csvfile.PART):
+        yield (str(operation), day.isoformat(), 'opening' if opening else 'escape' if escape else kind, line,
+               names(site or ''), names(unit), names(batch), names(species), names(supplier or ''), names(supplier_batch),
+               names(strain), '' if line == MovementKind.WEIGHING else fish, _plain(average), _plain(weighed),
+               _plain(sample_fish), _plain(sample_kilos), names(size), reason,
+               names(destination if destination is not None else facility or ''), names(notes),
+               ' '.join(name for name, ticked in zip(said.ACCEPTED, accepted) if ticked), names(recorder or 'system'),
+               _moment(recorded), names(voider or 'system') if voided else '', _moment(voided_at) if voided else '',
+               names(void_reason), str(replaces or ''))

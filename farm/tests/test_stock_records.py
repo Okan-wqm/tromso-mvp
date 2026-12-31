@@ -5,6 +5,7 @@ import csv
 import io
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -12,6 +13,7 @@ from django.test import Client, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core import csvfile
 from core.island_props import props_of
 from core.pagesays import unsaid
 from core.test_world import MOMENT, harvest_ops_world, health_ops_world, world
@@ -104,7 +106,7 @@ class StockRecordsTests(StockTestCase):
                                  reason='density')
         answer = self.client.get(self.url, {'format': 'csv'})
         self.assertIn('stock-records.csv', answer.headers['Content-Disposition'])
-        header, *lines = csv.reader(io.StringIO(answer.content.decode()))
+        header, *lines = csv.reader(io.StringIO(answer.getvalue().decode()))
         self.assertEqual(tuple(header), records.COLUMNS)
         said = [dict(zip(header, line)) for line in lines]
         self.assertEqual([(line['unit'], line['line'], line['fish']) for line in said],
@@ -113,8 +115,33 @@ class StockRecordsTests(StockTestCase):
         self.assertEqual((said[2]['notes'][0], Decimal(said[2]['weighed_kg'])), ("'", Decimal('0.25')))
         self.assertEqual((said[3]['supplier'], said[3]['supplier_batch_number'], said[3]['strain']),
                          ('Smolt AS', '2026-117', 'Mowi'))
-        self.assertEqual(len(self.client.get(self.url, {'format': 'csv', 'kind': 'mortality'}).content.splitlines()), 2)
-        self.assertTrue(self.client.get(self.url, {'format': 'excel'}).content.startswith('\ufeff'.encode()))
+        self.assertEqual(len(self.client.get(self.url, {'format': 'csv', 'kind': 'mortality'}).getvalue().splitlines()), 2)
+        self.assertTrue(self.client.get(self.url, {'format': 'excel'}).getvalue().startswith('\ufeff'.encode()))
+
+    def test_the_file_is_one_reading_sent_in_parts(self):
+        """The ten-year speed work: a farm of 290,000 lines never got its file (over 180 s of building objects): one statement,
+        sent as it is read, whatever the lines; the days asked, the voided ones and their order as the page has them."""
+        for days_ago in range(12, 4, -1):
+            self.mortality(self.batch, 1, days_ago=days_ago)
+        services.void(self.user, StockOperation.objects.filter(date=self.day(7)).get(), 'typed twice')
+
+        def lines(**query):
+            with CaptureQueriesContext(connection) as asked, mock.patch.object(csvfile, 'PART', 3):
+                answer = self.client.get(self.url, {'format': 'csv', **query})
+                self.assertTrue(answer.streaming)
+                parts = [part.decode() for part in answer.streaming_content]
+            header, *found = csv.reader(io.StringIO(''.join(parts)))
+            reads = [query for query in asked if 'FROM "stock_movements"' in query['sql'] and 'batch__code' in query['sql']]
+            return [dict(zip(header, line)) for line in found], len(parts), len(reads)
+        listed, parts, reads = lines()
+        self.assertEqual([line['date'] for line in listed],
+                         [self.day(ago).isoformat() for ago in (5, 6, 8, 9, 10, 11, 12, 30)])
+        self.assertEqual((parts, reads), (4, 1))
+        voided, _parts, _reads = lines(voided='1')
+        self.assertEqual([(line['date'], line['voided_by'], line['void_reason']) for line in voided if line['voided_by']],
+                         [(self.day(7).isoformat(), 'ali', 'typed twice')])
+        some, _parts, _reads = lines(voided='1', **{'from': self.day(9).isoformat(), 'to': self.day(6).isoformat()})
+        self.assertEqual([line['date'] for line in some], [self.day(ago).isoformat() for ago in (6, 7, 8, 9)])
 
     def test_who_may_read_it_and_who_may_change_it(self):
         facility = make_facility()

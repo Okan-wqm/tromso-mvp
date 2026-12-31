@@ -709,7 +709,8 @@ batches (with the supplier, its batch number and the strain), kind, fish, averag
 record (an escape's, a delivery's, a harvest's, an opening balance's), what was accepted, the notes and who. Filters: site,
 unit, batch, supplier, strain, kind (an escape and an opening balance are kinds of their own), days, voided too; all in the
 address. **Void** and **Enter again** are the drawer's own. Download gives every line of the records shown, a row each (CSV,
-or for Excel). Read with view on the stock operations; an operation is listed through the lines the person may read, and a
+or for Excel), read in one statement and sent as it is read, so ten years of them (290,000 lines) are a file, not a page
+that never opens (`core.csvfile.answer`, `long`). Read with view on the stock operations; an operation is listed through the lines the person may read, and a
 unit whose fish data is withheld offers no link. The words of an operation come from one place, `farm/stock/said.py`, and
 its reading from `farm/stock/records.py`: the drawer and the page say the same.
 

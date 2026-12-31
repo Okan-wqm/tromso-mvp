@@ -130,6 +130,7 @@
             "monitoring/cards",
             "monitoring/widgets",
             "monitoring/widgets/next",
+            "sensors",
             "sensors-ingest/src",
             "templates"
           ],
@@ -147,6 +148,7 @@
             "monitoring/cards",
             "monitoring/widgets",
             "monitoring/widgets/next",
+            "sensors",
             "templates"
           ],
           "unread": "",
@@ -29073,6 +29075,7 @@
             "hr",
             "inventory",
             "reports",
+            "sensors",
             "tasks"
           ],
           "shown_at": [
@@ -29087,7 +29090,8 @@
             "farm/water",
             "hr",
             "inventory",
-            "reports"
+            "reports",
+            "sensors"
           ],
           "unread": "",
           "unseen": ""
@@ -67004,6 +67008,7 @@
         "reports/tests/test_how_filed.py",
         "experiments/tests/test_calibration_sealed.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_heard_sealed.py",
         "experiments/tests/test_moved_out.py",
         "experiments/tests/test_review.py",
         "sensors/tests/__init__.py",
@@ -67014,6 +67019,7 @@
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
         "sensors/tests/test_freshness_asks.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_ph_scale.py",
@@ -67158,9 +67164,12 @@
           "how": "computed",
           "why": "the ingest service's memory of the channel, updated with every batch it writes",
           "read_by": [
+            "sensors",
             "sensors-ingest/src"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "sensors"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -67175,9 +67184,12 @@
           "how": "computed",
           "why": "the ingest service's memory of the channel, updated with every batch it writes",
           "read_by": [
+            "sensors",
             "sensors-ingest/src"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "sensors"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -67192,9 +67204,12 @@
           "how": "computed",
           "why": "the ingest service's memory of the channel, updated with every batch it writes",
           "read_by": [
+            "sensors",
             "sensors-ingest/src"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "sensors"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -67339,6 +67354,7 @@
       "tests": [
         "core/test_world.py",
         "farm/tests/test_unit_without_point.py",
+        "experiments/tests/test_heard_sealed.py",
         "monitoring/tests/test_stopped_probe.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bindings.py",
@@ -67346,6 +67362,7 @@
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_history.py",
         "sensors/tests/test_live_followed.py",
         "sensors/tests/test_operations.py",
@@ -67902,6 +67919,7 @@
         "sensors/tests/test_broker_user_once.py",
         "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_demo.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_ingest_state.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
@@ -68263,10 +68281,12 @@
           "why": "not editable: set by the code",
           "read_by": [
             "config",
+            "sensors",
             "sensors/management/commands"
           ],
           "shown_at": [
-            "config"
+            "config",
+            "sensors"
           ],
           "unread": "",
           "unseen": ""
@@ -68435,6 +68455,7 @@
         "sensors/tests/test_broker_user_once.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_schema.py",
@@ -68926,6 +68947,7 @@
         "core/tests_workspaces.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_counts_said.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_services.py",
         "sensors/tests/test_storage.py",
@@ -69632,6 +69654,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "experiments/tests/test_heard_sealed.py",
         "experiments/tests/test_moved_out.py",
         "monitoring/tests/test_tiles.py",
         "sensors/tests/__init__.py",
@@ -69640,6 +69663,7 @@
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_places.py",
@@ -69839,9 +69863,11 @@
         "left_out": false
       },
       "tests": [
+        "experiments/tests/test_heard_sealed.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_counts_said.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_read.py"
       ]
@@ -70146,7 +70172,9 @@
       },
       "tests": [
         "core/test_world.py",
+        "experiments/tests/test_heard_sealed.py",
         "sensors/tests/test_contract.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_ingest_state.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages_next.py",

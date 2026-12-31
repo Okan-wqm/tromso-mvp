@@ -4066,6 +4066,10 @@ msgstr ""
 "bekreft det: hjerteslaget fra gårdens server og oversikten er røde til da, og blir røde igjen når"
 " innhentingstjenesten taper flere."
 
+#, python-format
+msgid "A message on the topic %(topic)s is taken as one of %(code)s, not of this device."
+msgstr "En melding på emnet %(topic)s regnes som en fra %(code)s, ikke fra dette apparatet."
+
 msgid ""
 "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones "
 "per connection and hour the rest are counted on one row, but never one refused as too old: it "
@@ -4082,6 +4086,18 @@ msgstr ""
 "en egen rad, med mindre den er kanalens nyeste verdi: ingen vet når den ble målt, så den er ikke "
 "en avlesning. Avlesninger avvises aldri for de ulagrede meldingenes skyld. Alle unntatt de som "
 "avvises som for gamle, slettes 90 dager etter at de sist kom."
+
+#, python-format
+msgid ""
+"A message was refused at %(when)s, all of it or a part. Why is under Dead letters, for who may "
+"read them."
+msgstr ""
+"En melding ble avvist %(when)s, hele eller en del av den. Hvorfor står under Ulagrede meldinger, "
+"for den som kan lese dem."
+
+#, python-format
+msgid "A message was refused at %(when)s, all of it or a part: %(reason)s."
+msgstr "En melding ble avvist %(when)s, hele eller en del av den: %(reason)s."
 
 msgid "A monthly task repeats on a day of the month; the others on none."
 msgstr "En månedlig oppgave gjentas på en dag i måneden; de andre på ingen."
@@ -6307,6 +6323,10 @@ msgstr "Som gitt, på grammet (0,035 for 35 g)."
 #, python-format
 msgid "As it was at %(at)s."
 msgstr "Slik det var %(at)s."
+
+#, python-format
+msgid "As it was at %(at)s. Load the page again to see what has come since."
+msgstr "Slik det var %(at)s. Last inn siden på nytt for å se hva som har kommet siden."
 
 #, python-format
 msgid "As it was at %(moment)s (%(zone)s)"
@@ -13053,6 +13073,12 @@ msgstr ""
 "Den har fôrkalibreringer, som bare en fôrautomat har: fjern dem på fanen Fôrkalibrering før du "
 "velger en annen type."
 
+msgid "It has no channel in use: the ingest takes no message from it until it has one."
+msgstr "Det har ingen kanal i bruk: innhentingen tar ikke imot meldinger fra det før det har en."
+
+msgid "It has no credential: the farm’s own broker refuses what it sends."
+msgstr "Det har ingen legitimasjon: anleggets egen broker avviser det det sender."
+
 msgid "It has started: it is kept as a record. Close it instead."
 msgstr "Det er startet: det beholdes som dokumentasjon. Avslutt det i stedet."
 
@@ -13182,6 +13208,14 @@ msgstr[1] "Den driver %(count)d slakterier: la «%(category)s» stå avkrysset."
 msgid "It reaches records you may not see: ask the experiment’s lead, who may see them."
 msgstr "Den når poster du ikke kan se: spør forsøkets leder, som kan se dem."
 
+#, python-format
+msgid ""
+"It sends every %(seconds)s seconds, and nothing has arrived since its last message. Look at its "
+"power and its network, and whether its topic or its sign-in was changed."
+msgstr ""
+"Det sender hvert %(seconds)s. sekund, og ingenting har kommet siden den siste meldingen. Se på "
+"strømmen og nettverket, og om emnet eller innloggingen er endret."
+
 msgid ""
 "It stops counting and stays in the history with its reason. An event that was right but is over "
 "is closed on its form instead."
@@ -13244,6 +13278,18 @@ msgstr "Elementsti"
 
 msgid "Its company registration or VAT number, e.g. 987654325 in Norway; spaces are left out."
 msgstr "Organisasjonsnummer eller MVA-nummer, f.eks. 987654325 i Norge; mellomrom fjernes."
+
+#, python-format
+msgid "Its connection %(connection)s is switched off: the ingest takes no message from it."
+msgstr "Tilkoblingen %(connection)s er slått av: innhentingen tar ikke imot meldinger fra den."
+
+#, python-format
+msgid ""
+"Its credential %(name)s is switched off or has no secret: the farm’s own broker refuses what it "
+"sends."
+msgstr ""
+"Legitimasjonen %(name)s er slått av eller har ingen hemmelighet: anleggets egen broker avviser "
+"det apparatet sender."
 
 msgid ""
 "Its current status and the ones it can move to. Active and harvesting need fish in the unit; "
@@ -13614,6 +13660,10 @@ msgid "Last heartbeat %(when)s"
 msgstr "Siste livstegn %(when)s"
 
 #, python-format
+msgid "Last held by the message of %(when)s."
+msgstr "Sist med i meldingen fra %(when)s."
+
+#, python-format
 msgid "Last known position · old: %(values)s"
 msgstr "Siste kjente posisjon · gammelt: %(values)s"
 
@@ -13622,6 +13672,9 @@ msgstr "Siste kjente posisjon."
 
 msgid "Last loss"
 msgstr "Siste tap"
+
+msgid "Last message"
+msgstr "Siste melding"
 
 msgid "Last message at"
 msgstr "Siste melding"
@@ -15479,6 +15532,10 @@ msgstr ""
 "før den ble tatt inn (%(batches)s): spør den som leverte fisken, og svar på det i fiskegruppens "
 "detaljer (Produksjonsenheter)."
 
+#, python-format
+msgid "No message has held it. Looked for at %(where)s."
+msgstr "Ingen melding har inneholdt den. Letes etter ved %(where)s."
+
 msgid "No message stored yet"
 msgstr "Ingen melding lagret ennå"
 
@@ -16101,6 +16158,9 @@ msgstr "Ikke i et system"
 msgid "Not in order"
 msgstr "Ikke i orden"
 
+msgid "Not in the last message"
+msgstr "Ikke i den siste meldingen"
+
 msgid "Not in the text of the PDF: the words are in the reference or the abstract."
 msgstr "Ikke i PDF-ens tekst: ordene står i referansen eller sammendraget."
 
@@ -16139,6 +16199,9 @@ msgstr "Ikke knyttet til noe system"
 
 msgid "Not listed"
 msgstr "Ikke listeført"
+
+msgid "Not listened to."
+msgstr "Lyttes ikke til."
 
 msgid "Not measured"
 msgstr "Ikke målt"
@@ -16349,6 +16412,16 @@ msgstr "Ingenting har frist i dag"
 
 msgid "Nothing found"
 msgstr "Ingenting funnet"
+
+#, python-format
+msgid ""
+"Nothing has arrived on its topic yet: %(topic)s. Look at its power and its network, and that it "
+"sends on exactly this topic, capital letters too: the broker drops a message on another one "
+"without a word."
+msgstr ""
+"Ingenting har kommet på emnet ennå: %(topic)s. Se på strømmen og nettverket, og at det sender på "
+"nøyaktig dette emnet, også store og små bokstaver: brokeren forkaster en melding på et annet emne"
+" uten et ord."
 
 #, python-format
 msgid "Nothing has been heard from the server for %(age)s."
@@ -18448,6 +18521,9 @@ msgstr "Les alt"
 msgid "Read the text, page by page"
 msgstr "Les teksten side for side"
 
+msgid "Read, not used"
+msgstr "Lest, ikke brukt"
+
 msgid "Reading order"
 msgstr "Lesestrekkefølge"
 
@@ -19883,6 +19959,9 @@ msgstr "Send invitasjonen på nytt"
 msgid "Send reset link"
 msgstr "Send tilbakestillingslenke"
 
+msgid "Sending"
+msgstr "Sender"
+
 msgid "Sends every (seconds)"
 msgstr "Sender hvert (sekunder)"
 
@@ -20199,6 +20278,9 @@ msgstr "Logget ut: øktens tid var ute"
 
 msgid "Signs"
 msgstr "Symptomer"
+
+msgid "Silent"
+msgstr "Stille"
 
 msgid "Silo"
 msgstr "Silo"
@@ -22558,6 +22640,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The ingest is not connected to the broker of %(connection)s: nothing that is sent there comes in "
+"now, from any device. See Connections."
+msgstr ""
+"Innhentingen er ikke koblet til brokeren for %(connection)s: ingenting som sendes dit kommer inn "
+"nå, fra noe apparat. Se Tilkoblinger."
+
+#, python-format
+msgid ""
 "The ingest replaces a device time further ahead than %(seconds)d s (its contract’s future skew) "
 "by the time it received the value: the values stay right, and a device clock ahead tops out at "
 "the warning “more than %(seconds)d s ahead”. %(levels)s is reached only by a clock behind."
@@ -22565,6 +22655,14 @@ msgstr ""
 "Mottaket erstatter en enhetstid som ligger mer enn %(seconds)d s fram (kontraktens fremtidsavvik)"
 " med tiden verdien ble mottatt: verdiene forblir riktige, og en enhetsklokke som går foran når "
 "høyst advarselen «mer enn %(seconds)d s foran». %(levels)s nås bare av en klokke som går etter."
+
+#, python-format
+msgid ""
+"The ingest service does not answer: no message of %(connection)s comes in now, from any device. "
+"See Connections."
+msgstr ""
+"Innhentingstjenesten svarer ikke: ingen meldinger fra %(connection)s kommer inn nå, fra noe "
+"apparat. Se Tilkoblinger."
 
 msgid ""
 "The ingest service signs in to the broker with this name (a connection has it): the broker would "
@@ -25053,6 +25151,9 @@ msgstr "Slettingen ble ikke bekreftet: åpne slettingen av denne %(name)s igjen 
 msgid "This department already has a department with this name."
 msgstr "Denne avdelingen har allerede en avdeling med dette navnet."
 
+msgid "This device is switched off (Active, on General): the ingest takes no message from it."
+msgstr "Dette apparatet er slått av (Aktiv, under Generelt): innhentingen tar ikke imot meldinger fra det."
+
 msgid "This duty does not bind this site."
 msgstr "Denne plikten gjelder ikke denne lokaliteten."
 
@@ -26710,6 +26811,9 @@ msgstr "Hva som forårsaket det, eller hva som antas å ha gjort det."
 
 msgid "What changed in its records since it was filed"
 msgstr "Hva som er endret i registreringene siden den ble sendt inn"
+
+msgid "What each channel read"
+msgstr "Hva hver kanal leste"
 
 msgid ""
 "What everyone who works its tanks must do: protective equipment, disinfection, the order the "

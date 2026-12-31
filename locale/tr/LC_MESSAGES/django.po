@@ -4090,6 +4090,10 @@ msgstr ""
 "sonra onu onaylayın: çiftlik sunucusunun kalp atışı ve genel bakış o zamana kadar kırmızı kalır "
 "ve veri alım servisi yeni mesajlar kaybettiğinde yeniden kırmızıya döner."
 
+#, python-format
+msgid "A message on the topic %(topic)s is taken as one of %(code)s, not of this device."
+msgstr "%(topic)s konusundaki bir mesaj bu cihazın değil, %(code)s cihazının sayılır."
+
 msgid ""
 "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones "
 "per connection and hour the rest are counted on one row, but never one refused as too old: it "
@@ -4106,6 +4110,18 @@ msgstr ""
 "değeri değilse, kendi satırında buradadır: ne zaman ölçüldüğünü kimse bilmez, bu yüzden bir okuma"
 " değildir. Okumalar, kaydedilemeyen mesajlar yüzünden asla reddedilmez. Fazla eski diye "
 "reddedilenler dışında hepsi, son gelişlerinden 90 gün sonra silinir."
+
+#, python-format
+msgid ""
+"A message was refused at %(when)s, all of it or a part. Why is under Dead letters, for who may "
+"read them."
+msgstr ""
+"%(when)s tarihinde bir mesajın tamamı ya da bir kısmı reddedildi. Nedeni Kaydedilemeyen mesajlar "
+"altında, okuma yetkisi olana görünür."
+
+#, python-format
+msgid "A message was refused at %(when)s, all of it or a part: %(reason)s."
+msgstr "%(when)s tarihinde bir mesajın tamamı ya da bir kısmı reddedildi: %(reason)s."
 
 msgid "A monthly task repeats on a day of the month; the others on none."
 msgstr "Aylık bir görev ayın bir gününde yinelenir; diğerleri hiçbirinde."
@@ -6333,6 +6349,10 @@ msgstr "Verildiği gibi, gram hassasiyetinde (35 g için 0,035)."
 #, python-format
 msgid "As it was at %(at)s."
 msgstr "%(at)s tarihindeki durum."
+
+#, python-format
+msgid "As it was at %(at)s. Load the page again to see what has come since."
+msgstr "%(at)s itibarıyla durum. O zamandan beri ne geldiğini görmek için sayfayı yeniden yükleyin."
 
 #, python-format
 msgid "As it was at %(moment)s (%(zone)s)"
@@ -13113,6 +13133,12 @@ msgstr ""
 "Yalnızca yemleme makinelerinde olan yem kalibrasyonları var: başka türde bir tür seçmeden önce "
 "bunları Yem kalibrasyonu sekmesinde kaldırın."
 
+msgid "It has no channel in use: the ingest takes no message from it until it has one."
+msgstr "Kullanımda kanalı yok: bir kanalı olana kadar veri alımı ondan mesaj almaz."
+
+msgid "It has no credential: the farm’s own broker refuses what it sends."
+msgstr "Kimlik bilgisi yok: tesisin kendi broker’ı gönderdiklerini reddeder."
+
 msgid "It has started: it is kept as a record. Close it instead."
 msgstr "Başladı: kayıt olarak saklanır. Bunun yerine kapatın."
 
@@ -13246,6 +13272,14 @@ msgstr[1] "%(count)d kesimhaneyi işletiyor: “%(category)s” işaretli kalsı
 msgid "It reaches records you may not see: ask the experiment’s lead, who may see them."
 msgstr "Göremediğiniz kayıtlara ulaşıyor: onları görebilen deney yürütücüsüne sorun."
 
+#, python-format
+msgid ""
+"It sends every %(seconds)s seconds, and nothing has arrived since its last message. Look at its "
+"power and its network, and whether its topic or its sign-in was changed."
+msgstr ""
+"%(seconds)s saniyede bir gönderir ve son mesajından beri hiçbir şey gelmedi. Elektriğine ve "
+"ağına, bir de konusunun ya da oturum açma bilgisinin değişip değişmediğine bakın."
+
 msgid ""
 "It stops counting and stays in the history with its reason. An event that was right but is over "
 "is closed on its form instead."
@@ -13308,6 +13342,18 @@ msgstr "Öğe yolu"
 
 msgid "Its company registration or VAT number, e.g. 987654325 in Norway; spaces are left out."
 msgstr "Şirket sicil ya da vergi numarası, örn. Norveç’te 987654325; boşluklar atılır."
+
+#, python-format
+msgid "Its connection %(connection)s is switched off: the ingest takes no message from it."
+msgstr "Bağlantısı %(connection)s kapalı: veri alımı ondan mesaj almıyor."
+
+#, python-format
+msgid ""
+"Its credential %(name)s is switched off or has no secret: the farm’s own broker refuses what it "
+"sends."
+msgstr ""
+"Kimlik bilgisi %(name)s kapalı ya da gizli anahtarı yok: tesisin kendi broker’ı gönderdiklerini "
+"reddeder."
 
 msgid ""
 "Its current status and the ones it can move to. Active and harvesting need fish in the unit; "
@@ -13677,6 +13723,10 @@ msgid "Last heartbeat %(when)s"
 msgstr "Son sinyal %(when)s"
 
 #, python-format
+msgid "Last held by the message of %(when)s."
+msgstr "En son %(when)s tarihli mesajda vardı."
+
+#, python-format
 msgid "Last known position · old: %(values)s"
 msgstr "Son bilinen konum · eski: %(values)s"
 
@@ -13685,6 +13735,9 @@ msgstr "Son bilinen konum."
 
 msgid "Last loss"
 msgstr "Son kayıp"
+
+msgid "Last message"
+msgstr "Son mesaj"
 
 msgid "Last message at"
 msgstr "Son mesaj zamanı"
@@ -15538,6 +15591,10 @@ msgstr ""
 "(%(batches)s): balıkları teslim edene sorun ve partinin ayrıntılarında yanıtlayın (Üretim "
 "birimleri)."
 
+#, python-format
+msgid "No message has held it. Looked for at %(where)s."
+msgstr "Hiçbir mesajda bulunmadı. Aranan yer: %(where)s."
+
 msgid "No message stored yet"
 msgstr "Henüz kaydedilen mesaj yok"
 
@@ -16158,6 +16215,9 @@ msgstr "Bir sistemde değil"
 msgid "Not in order"
 msgstr "Sorun var"
 
+msgid "Not in the last message"
+msgstr "Son mesajda yok"
+
 msgid "Not in the text of the PDF: the words are in the reference or the abstract."
 msgstr "PDF’in metninde yok: sözcükler künyede ya da özette geçiyor."
 
@@ -16194,6 +16254,9 @@ msgstr "Hiçbir sisteme bağlı değil"
 
 msgid "Not listed"
 msgstr "Listede değil"
+
+msgid "Not listened to."
+msgstr "Dinlenmiyor."
 
 msgid "Not measured"
 msgstr "Ölçülmedi"
@@ -16401,6 +16464,16 @@ msgstr "Bugün süresi dolan bir şey yok"
 
 msgid "Nothing found"
 msgstr "Hiçbir şey bulunmadı"
+
+#, python-format
+msgid ""
+"Nothing has arrived on its topic yet: %(topic)s. Look at its power and its network, and that it "
+"sends on exactly this topic, capital letters too: the broker drops a message on another one "
+"without a word."
+msgstr ""
+"Konusunda henüz hiçbir şey gelmedi: %(topic)s. Elektriğine ve ağına, bir de büyük küçük harfine "
+"kadar tam bu konuda gönderdiğine bakın: broker başka konudaki bir mesajı hiçbir şey söylemeden "
+"atar."
 
 #, python-format
 msgid "Nothing has been heard from the server for %(age)s."
@@ -18506,6 +18579,9 @@ msgstr "Tamamını oku"
 msgid "Read the text, page by page"
 msgstr "Metni sayfa sayfa oku"
 
+msgid "Read, not used"
+msgstr "Okundu, kullanılmadı"
+
 msgid "Reading order"
 msgstr "Okuma sırası"
 
@@ -19940,6 +20016,9 @@ msgstr "Daveti yeniden gönder"
 msgid "Send reset link"
 msgstr "Sıfırlama bağlantısı gönder"
 
+msgid "Sending"
+msgstr "Gönderiyor"
+
 msgid "Sends every (seconds)"
 msgstr "Gönderim aralığı (saniye)"
 
@@ -20254,6 +20333,9 @@ msgstr "Oturum kapandı: oturum süresi doldu"
 
 msgid "Signs"
 msgstr "Belirtiler"
+
+msgid "Silent"
+msgstr "Sessiz"
 
 msgid "Silo"
 msgstr "Silo"
@@ -22626,6 +22708,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The ingest is not connected to the broker of %(connection)s: nothing that is sent there comes in "
+"now, from any device. See Connections."
+msgstr ""
+"Veri alımı %(connection)s bağlantısının broker’ına bağlı değil: oraya gönderilen hiçbir şey, "
+"hiçbir cihazdan, şu anda gelmiyor. Bağlantılar’a bakın."
+
+#, python-format
+msgid ""
 "The ingest replaces a device time further ahead than %(seconds)d s (its contract’s future skew) "
 "by the time it received the value: the values stay right, and a device clock ahead tops out at "
 "the warning “more than %(seconds)d s ahead”. %(levels)s is reached only by a clock behind."
@@ -22634,6 +22724,14 @@ msgstr ""
 "alındığı zamanla değiştirir: değerler doğru kalır ve ileri giden bir cihaz saati en fazla "
 "\"%(seconds)d sn'den fazla ileri\" uyarısına ulaşır. %(levels)s yalnızca geride olan bir saatle "
 "ulaşılır."
+
+#, python-format
+msgid ""
+"The ingest service does not answer: no message of %(connection)s comes in now, from any device. "
+"See Connections."
+msgstr ""
+"Veri alım servisi yanıt vermiyor: %(connection)s bağlantısından hiçbir mesaj, hiçbir cihazdan, şu"
+" anda gelmiyor. Bağlantılar’a bakın."
 
 msgid ""
 "The ingest service signs in to the broker with this name (a connection has it): the broker would "
@@ -25129,6 +25227,9 @@ msgstr "Bu silme onaylanmadı: bu %(name)s silme sayfasını yeniden açıp orad
 msgid "This department already has a department with this name."
 msgstr "Bu departmanın altında aynı adlı bir departman zaten var."
 
+msgid "This device is switched off (Active, on General): the ingest takes no message from it."
+msgstr "Bu cihaz kapalı (Genel sekmesindeki Aktif): veri alımı ondan mesaj almıyor."
+
 msgid "This duty does not bind this site."
 msgstr "Bu yükümlülük bu sahayı bağlamıyor."
 
@@ -26784,6 +26885,9 @@ msgstr "Nedeni veya neden olduğu düşünülen şey."
 
 msgid "What changed in its records since it was filed"
 msgstr "Sunulduktan sonra kayıtlarında ne değişti"
+
+msgid "What each channel read"
+msgstr "Her kanalın okuduğu"
 
 msgid ""
 "What everyone who works its tanks must do: protective equipment, disinfection, the order the "

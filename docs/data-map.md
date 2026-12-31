@@ -44,7 +44,7 @@ What a person wrote about the alarm they acknowledged (what they found or did), 
 | note | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | written_at | timestamp with time zone |  |  | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | replaces_id | bigint | yes | alarm_acknowledgement_notes (PROTECT) | system: the words of the person who acknowledged, and the moment | alarms | alarms |
-| why | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, sensors-ingest/src, templates | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates |
+| why | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, sensors, sensors-ingest/src, templates | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, sensors, templates |
 
 <a id="alarmsacknowledgement"></a>
 ### alarms.Acknowledgement (`alarm_acknowledgements`)
@@ -2126,7 +2126,7 @@ A physical facility (locality).
 | production_form | varchar(10) |  |  | SiteForm › Reports | farm/health, farm/models, farm/stock, reports, reports/compute | the read page of sites, farm/health, farm/stock, reports, reports/compute |
 | reports_from | date | yes |  | SiteForm › Reports | reports | the read page of sites, reports |
 | type | varchar(20) |  |  | SiteForm › Basic info | config, farm, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, monitoring, reports | the read page of sites, config, farm, farm/health, farm/resources, farm/stock, monitoring, reports |
-| status | varchar(20) |  |  | SiteForm › Basic info | alarms, config, experiments, farm, farm/feeding, farm/models, farm/resources, farm/stock, farm/water, hr, inventory, reports, tasks | the read page of sites, alarms, config, experiments, farm, farm/feeding, farm/resources, farm/stock, farm/water, hr, inventory, reports |
+| status | varchar(20) |  |  | SiteForm › Basic info | alarms, config, experiments, farm, farm/feeding, farm/models, farm/resources, farm/stock, farm/water, hr, inventory, reports, sensors, tasks | the read page of sites, alarms, config, experiments, farm, farm/feeding, farm/resources, farm/stock, farm/water, hr, inventory, reports, sensors |
 | closed_on | date | yes |  | SiteForm › Basic info | experiments, farm, farm/health, farm/models, farm/resources, reports | the read page of sites, farm, farm/health, farm/resources, reports |
 | is_active | boolean |  |  | system: yes for every site: its Status says whether it is in use. What came with the source is kept | alarms, experiments, farm/management/commands, farm/resources, farm/water, hr, sensors | alarms, experiments, farm/resources, farm/water, hr, sensors |
 | description | text |  |  | SiteForm › Basic info | farm/resources | the read page of sites, farm/resources |
@@ -4508,7 +4508,7 @@ One value a device sends: what it measures (a quantity of sensors/quantities.py)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_channel
 - **forms**: `ChannelForm`
 - **constraints**: uq_sensors_channel_code_live (unique: device, code); chk_sensors_channel_code (check); chk_sensors_channel_name (check); chk_sensors_channel_quantity (check); chk_sensors_channel_unit_factor (check); chk_sensors_channel_unit_offset (check); chk_sensors_channel_fresh_heartbeats (check); chk_sensors_channel_source (check); chk_sensors_channel_value_path (check); chk_sensors_channel_protocol (check); chk_sensors_channel_address (check); chk_sensors_channel_reduction (check); chk_sensors_channel_deadband (check); chk_sensors_channel_heartbeat (check); chk_sensors_channel_range (check); chk_sensors_channel_state (check); chk_sensors_channel_calibrate_every (check); chk_sensors_channel_ph_scale (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_rev.py` and 28 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_rev.py` and 30 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4558,7 +4558,7 @@ What the ingest service remembers of each sensor channel: its last value, the la
 - **read**: none, by design: read by the latest values (sensors/read.py)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_channel_state
 - **constraints**: chk_sensors_channel_state_run_n (check)
-- **tests that mention it**: `core/test_world.py`, `farm/tests/test_unit_without_point.py`, `monitoring/tests/test_stopped_probe.py` and 18 more
+- **tests that mention it**: `core/test_world.py`, `farm/tests/test_unit_without_point.py`, `experiments/tests/test_heard_sealed.py` and 20 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4568,9 +4568,9 @@ What the ingest service remembers of each sensor channel: its last value, the la
 | last_value | double precision | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
 | last_value_ts | timestamp with time zone | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
 | last_quality | smallint | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
-| anchor_ts | timestamp with time zone | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors-ingest/src |  |
-| anchor_value | double precision | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors-ingest/src |  |
-| anchor_quality | smallint | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors-ingest/src |  |
+| anchor_ts | timestamp with time zone | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
+| anchor_value | double precision | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
+| anchor_quality | smallint | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
 | run_n | integer |  |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors-ingest/src |  |
 | run_sum | double precision | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
 | run_min | double precision | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
@@ -4589,7 +4589,7 @@ An MQTT broker the ingest service listens to: where it is, how the service signs
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_connection (never shown: secret_file)
 - **forms**: `ConnectionForm`
 - **constraints**: uq_sensors_connection_name_live (unique: name); uq_sensors_connection_client_live (unique: client_id); chk_sensors_connection_name (check); chk_sensors_connection_host (check); chk_sensors_connection_client_id (check); chk_sensors_connection_port (check); chk_sensors_connection_keepalive (check); chk_sensors_connection_secret_file (check); chk_sensors_connection_secret_dots (check); chk_sensors_connection_username (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/__init__.py` and 11 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/__init__.py` and 12 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4646,7 +4646,7 @@ A publisher's sign-in at the broker: a user name and the hash of its secret (Mos
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_credential (never shown: password_hash)
 - **forms**: `CredentialForm`
 - **constraints**: uq_sensors_credential_username_live (unique: username); chk_sensors_credential_username (check); chk_sensors_credential_hash (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/test_broker_user_once.py` and 7 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/test_broker_user_once.py` and 8 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4660,7 +4660,7 @@ A publisher's sign-in at the broker: a user name and the hash of its secret (Mos
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | username | varchar(100) |  |  | CredentialForm › General | sensors, sensors/management/commands, sensors/models | the read page of sensor credentials, sensors |
-| password_hash | varchar(255) |  |  | system: not editable: set by the code | config, sensors/management/commands | config |
+| password_hash | varchar(255) |  |  | system: not editable: set by the code | config, sensors, sensors/management/commands | config, sensors |
 | rotated_at | timestamp with time zone | yes |  | system: not editable: set by the code | sensors | sensors |
 | is_enabled | boolean |  |  | CredentialForm › General | sensors, sensors/management/commands | the read page of sensor credentials, sensors |
 
@@ -4676,7 +4676,7 @@ Messages the ingest service could not store, kept as evidence and counted.
 - **how it works**: The message is evidence: only its resolution is set, by a person (logged).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_dead_letter (never shown: payload)
 - **constraints**: uq_sensors_dead_letter_message (unique: connection_id, topic, reason, payload_sha256); chk_sensors_dead_letter_reason (check); chk_sensors_dead_letter_hash (check); chk_sensors_dead_letter_payload (check); chk_sensors_dead_letter_len (check); chk_sensors_dead_letter_count (check); chk_sensors_dead_letter_times (check); chk_sensors_dead_letter_resolved (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 6 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4707,7 +4707,7 @@ A field device that publishes on one topic of a connection: a probe, a PLC, a ga
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_device
 - **forms**: `DeviceForm`
 - **constraints**: uq_sensors_device_code_live (unique: connection, code); uq_sensors_device_topic_live (unique: connection, topic); chk_sensors_device_code (check); chk_sensors_device_name (check); chk_sensors_device_interval (check); chk_sensors_device_topic_given (check); chk_sensors_device_topic_hash (check); chk_sensors_device_topic_system (check); chk_sensors_device_topic_plus (check); chk_sensors_device_topic_level (check); chk_sensors_device_topic_plain (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `experiments/tests/test_moved_out.py` and 16 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `experiments/tests/test_heard_sealed.py` and 18 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4746,7 +4746,7 @@ What the ingest service has seen of each sensor device: its last message and how
 - **read**: sensors.views.home (`/sensors/`); sensors:device_list (`/sensors/devices/`)
 - **how it works**: `last_seq` is shown in the database viewer only: it helps whoever looks for lost messages, and no rule reads it.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_device_state
-- **tests that mention it**: `sensors/tests/test_alarms.py`, `sensors/tests/test_contract.py`, `sensors/tests/test_counts_said.py` and 2 more
+- **tests that mention it**: `experiments/tests/test_heard_sealed.py`, `sensors/tests/test_alarms.py`, `sensors/tests/test_contract.py` and 4 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4770,7 +4770,7 @@ The ingest service’s heartbeat per broker connection: connected or not, messag
 - **how it works**: Whether the ingest works is one function's answer (sensors/read.py ingest_state), the alarm worker's dead man's too; what it holds and lost is the overview's.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_ingest_status
 - **constraints**: chk_sensors_ingest_status_queue (check); chk_sensors_ingest_status_kept (check)
-- **tests that mention it**: `core/test_world.py`, `sensors/tests/test_contract.py`, `sensors/tests/test_ingest_state.py` and 5 more
+- **tests that mention it**: `core/test_world.py`, `experiments/tests/test_heard_sealed.py`, `sensors/tests/test_contract.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

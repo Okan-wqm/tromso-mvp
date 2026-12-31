@@ -902,7 +902,7 @@ class CalculatorForm(forms.Form):
         return data
 
 
-FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours'])]
+FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours', 'sample_days'])]
 
 
 class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
@@ -918,7 +918,16 @@ class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
         help_texts = {'fresh_hours': _('An older value is shown stale with its age, never OK, and never clears an alarm. '
                                        '1 to 8760 hours (a year). A worked-out value (NH₃-N, NH₄-N) is never fresher '
                                        'than the oldest value it is worked out from (TAN, pH, temperature, salinity), '
-                                       'whatever its own hours.')}
+                                       'whatever its own hours.'),
+                      'sample_days': _('Water chemistry › Waiting for a sample lists the units with fish, and their loops, where '
+                                       'it is measured and has no value of the last so many days (1: none today); a sensor’s '
+                                       'fresh value counts. Empty: nobody is reminded of it. The program starts with the '
+                                       'temperature and the oxygen every day: set your own, with your fish-health service.')}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not parameters.get(self.instance.parameter).measured:        # worked out: nobody samples it
+            del self.fields['sample_days']
 
     def clean(self):
         cleaned = super().clean()

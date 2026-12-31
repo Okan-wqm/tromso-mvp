@@ -758,8 +758,8 @@ msgstr[1] "%(count)d birim kritik"
 #, python-format
 msgid "%(count)d unit with a warning"
 msgid_plural "%(count)d units with a warning"
-msgstr[0] "%(count)d birimde uyarı"
-msgstr[1] "%(count)d birimde uyarı"
+msgstr[0] "%(count)d birim uyarıda"
+msgstr[1] "%(count)d birim uyarıda"
 
 #, python-format
 msgid "%(count)d unit with no limit"
@@ -1693,6 +1693,12 @@ msgid "%(label)s deleted with it"
 msgstr "%(label)s da birlikte silinir"
 
 #, python-format
+msgid "%(label)s every day"
+msgid_plural "%(label)s every %(days)d days"
+msgstr[0] "%(label)s her gün"
+msgstr[1] "%(label)s %(days)d günde bir"
+
+#, python-format
 msgid "%(label)s kept with it"
 msgstr "Onunla korunan: %(label)s"
 
@@ -1703,6 +1709,10 @@ msgstr "Buna bağlı: %(label)s"
 #, python-format
 msgid "%(label)s that lose their %(link)s"
 msgstr "%(label)s: “%(link)s” bağlantısı kalkar"
+
+#, python-format
+msgid "%(label)s: last %(time)s"
+msgstr "%(label)s: son %(time)s"
 
 #, python-format
 msgid "%(label)s: measured %(moment)s"
@@ -1719,6 +1729,10 @@ msgstr "%(label)s: güncel veri yok"
 #, python-format
 msgid "%(label)s: no recent data, %(age)s old"
 msgstr "%(label)s: güncel veri yok, %(age)s önceki"
+
+#, python-format
+msgid "%(label)s: none in the last year"
+msgstr "%(label)s: son bir yılda yok"
 
 #, python-format
 msgid "%(label)s: the stored value %(value)s is not in the form it is saved in."
@@ -3498,11 +3512,11 @@ msgstr[1] ""
 
 #, python-format
 msgid ""
-"A chitin synthesis inhibitor was given in the feed at %(site)s in the same period, in "
-"confidential work that is not shared with you."
+"A chitin synthesis inhibitor was given in the feed at %(site)s in the same period. The days are "
+"not shown: you may not see the fish of all its units."
 msgstr ""
-"%(site)s sahasında aynı dönemde, sizinle paylaşılmayan gizli bir çalışmada yemle bir kitin "
-"sentezi inhibitörü verildi."
+"%(site)s sahasında aynı dönemde yemle bir kitin sentezi inhibitörü verildi. Günler gösterilmiyor:"
+" tüm birimlerinin balıklarını görme yetkiniz yok."
 
 msgid "A clock-in counts as forgotten after"
 msgstr "Girişin unutulmuş sayılacağı süre"
@@ -11378,6 +11392,9 @@ msgstr "Alt sınır (g)"
 msgid "From 0 to 100. The shares of the owner’s outlets add up to at most 100."
 msgstr "0 ile 100 arası. Sahibinin çıkışlarının payları en çok 100 eder."
 
+msgid "From 1 day to a year (365 days)."
+msgstr "1 günden bir yıla (365 gün)."
+
 msgid "From 1 hour to a year (8760 hours)."
 msgstr "1 saatten bir yıla (8760 saat)."
 
@@ -15514,6 +15531,13 @@ msgstr ""
 "Bu kanalın hiçbir sahibi artık Mesajlar'ı kullanamıyor. En uzun süredir üye olan siz olduğunuz "
 "için kanalı artık siz yönetiyorsunuz."
 
+msgid ""
+"No parameter has a sampling interval (Reference data › Water freshness), so no unit is said to "
+"wait."
+msgstr ""
+"Hiçbir parametrenin numune aralığı yok (Referans verileri › Su tazeliği); bu yüzden hiçbir birim "
+"bekliyor görünmez."
+
 msgid "No parent (top level)"
 msgstr "Üst departman yok (en üst düzey)"
 
@@ -15574,6 +15598,9 @@ msgstr ""
 
 msgid "No samples match these filters."
 msgstr "Bu filtrelere uyan numune yok."
+
+msgid "No sampling point"
+msgstr "Numune noktası yok"
 
 msgid "No sampling points here."
 msgstr "Burada numune noktası yok."
@@ -15747,6 +15774,9 @@ msgstr "Sahadaki hiçbir birimde ay içinde balık yoktu: rapor sunulacak bir ş
 
 msgid "No unit of the site held salmonids in the week: the report has nothing to file."
 msgstr "Sahadaki hiçbir birimde hafta içinde salmonid yoktu: rapor sunulacak bir şey içermiyor."
+
+msgid "No unit waits for a sample today."
+msgstr "Bugün numune bekleyen birim yok."
 
 msgid "No unit with fish matches these filters."
 msgstr "Bu filtrelere uyan balıklı birim yok."
@@ -19156,6 +19186,9 @@ msgstr "Oksijenin sıcaklığının alındığı numune"
 
 msgid "Sample: fish examined in each cage"
 msgstr "Örnek: her kafeste incelenen balık"
+
+msgid "Sampled every (days)"
+msgstr "Numune aralığı (gün)"
 
 msgid "Samples"
 msgstr "Numuneler"
@@ -26020,6 +26053,14 @@ msgstr ""
 msgid "Units stocked"
 msgstr "Balıklı birimler"
 
+#, python-format
+msgid ""
+"Units with fish and their loops, by the farm’s own intervals (Reference data › Water freshness): "
+"%(rules)s."
+msgstr ""
+"Balık bulunan birimler ve devreleri, çiftliğin kendi aralıklarına göre (Referans verileri › Su "
+"tazeliği): %(rules)s."
+
 msgid "Unknown"
 msgstr "Bilinmiyor"
 
@@ -26323,11 +26364,17 @@ msgstr "Hacim (m³)"
 msgid "Volunteer"
 msgstr "Gönüllü"
 
+msgid "Waiting for a sample"
+msgstr "Numune bekleyenler"
+
 msgid "Waiting for their medicine from the store"
 msgstr "Depodan ilaçlarını bekleyenler"
 
 msgid "Waiting for this week’s count"
 msgstr "Bu haftanın sayımını bekleyenler"
+
+msgid "Waits for"
+msgstr "Beklenen"
 
 msgid "Wall"
 msgstr "Duvar ekranı"
@@ -26397,6 +26444,17 @@ msgstr "Su kimyası"
 
 msgid "Water chemistry report"
 msgstr "Su kimyası raporu"
+
+msgid ""
+"Water chemistry › Waiting for a sample lists the units with fish, and their loops, where it is "
+"measured and has no value of the last so many days (1: none today); a sensor’s fresh value "
+"counts. Empty: nobody is reminded of it. The program starts with the temperature and the oxygen "
+"every day: set your own, with your fish-health service."
+msgstr ""
+"Su kimyası › Numune bekleyenler, bu değerin ölçüldüğü ve son bu kadar günde değeri olmayan (1: "
+"bugün yok) balıklı birimleri ve devrelerini listeler; sensörün taze değeri sayılır. Boş: kimseye "
+"hatırlatılmaz. Program sıcaklık ve oksijenle her gün olarak başlar: kendi aralıklarınızı balık "
+"sağlığı hizmetinizle birlikte belirleyin."
 
 msgid "Water depth (m)"
 msgstr "Su derinliği (m)"
@@ -30439,8 +30497,8 @@ msgctxt "quantity"
 msgid "units"
 msgstr "birim"
 
-msgid "units of confidential work"
-msgstr "gizli çalışma birimleri"
+msgid "units whose fish you may not see"
+msgstr "balıklarını görme yetkinizin olmadığı birimler"
 
 msgid "unknown"
 msgstr "bilinmiyor"

@@ -2933,10 +2933,10 @@ published values):
   from a conductivity cannot be found so and stays). The void page names the oxygens it touches
   (`read.oxygens_worked_from`).
 
-**The page** has three tabs: **Latest** (one row per point: the middle point of every unit (a unit without one
+**The page** has four tabs: **Latest** (one row per point: the middle point of every unit (a unit without one
 has a row that says so) and every other point, of a loop, a unit or a piece of equipment, that has a sample in the
 last 30 days; its status and the latest value of each parameter, coloured by status, its time and age on hover;
-a filter by site), **History** (the samples, newest first, 50 a page, filtered by site, by unit, loop or
+a filter by site), **Waiting for a sample** (`?view=waiting`, below), **History** (the samples, newest first, 50 a page, filtered by site, by unit, loop or
 equipment and then by one of its points, dates, and "only warnings and criticals"; each value says which point
 it was taken at, coloured as judged now, worked-out values in italics; Void while the sample is in the window)
 and **Calculator** (below). **Record sample** opens the dialog (a sampling point chosen from the points grouped
@@ -2951,7 +2951,18 @@ department or a system, the columns to fill (temperature and oxygen by default),
 point (a unit that is not inactive) and per loop, and, when asked ("Also list": inlets, outlets, side outlets,
 bottom drains, depth points, the points of equipment), the other points of them, one time and one source; empty
 rows are skipped, a value out of range is shown in its cell and nothing is recorded until every cell is right
-(at most 200 rows).
+(at most 200 rows). Each row says what it waits for.
+
+**Waiting for a sample** (the owner's suggestions, C7 and A2; `farm/water/due.py`, the one reader of it) is the list to walk with: the
+units that hold fish, and the loops of their systems, without a sample inside the interval the farm set for the parameter, on the
+site's clock ("every day": none today), each with when the parameter was last measured there and **Record sample**, which opens the
+form at that point and comes back to the list. The interval is **Sampled every (days)** of Setup › Reference data › Water freshness,
+one per parameter, empty for "nobody is reminded of it"; seeded by farm 0093 with the temperature and the oxygen every day and nothing
+else, for the farm to set with its fish-health service. A place is asked only for what is measured there (a value in the last year);
+a unit with none of them is asked for all, unless its loop is where its water is measured. A sensor's fresh value counts as a sample, and
+either oxygen unit is the oxygen. It is a list, never an alarm: a unit with fish and no fresh oxygen is critical by a rule of its own.
+Whether a unit was measured today, whatever the interval, is `due.measured_today(units, code)`, for the pages that ask it. Units whose
+fish the person may not see, and places with a sample of those days that they may not read, are left out.
 
 **A unit's water** is read for its middle point (`read.middle_points`, the one definition; `read.unit_water`): what
 Production units, its drawer, the overview tile, the status dot and the calculator show of it. By owner rule A9 (below,
@@ -4967,8 +4978,12 @@ in the log with what was said, and a course too soon makes the entry critical.
 
 **Sea lice treated in some of a site's cages** (LAW-15; lakselusforskriften, Vedlegg 1 point 7 and § 9; `farm/health/partial.py`): the
 dialog names the cages with salmonids that have no count of the last 7 days, and, of a medicine, those left out while **Why
-not every unit of the site** is empty (a cage treated for lice in the last 14 days is of the same round). Asked, never refused; the
-reason is stored with the treatment (`partial_reason`) and shown on the list. Cages of confidential work count and are not named.
+not every unit of the site** is empty (a cage treated for lice in the 14 days before or after is of the same round). Asked, never refused; the
+reason is stored with the treatment (`partial_reason`) and shown on the list.
+
+Both are judged as stored, whoever records, since the law and the fish are the site's: a trial's cage counts, and one the trial has
+counted or treated is not asked about. What comes from work the person may not see is said without its cage, day or medicine ("units
+whose fish you may not see"; "The days are not shown: you may not see the fish of all its units"), in the dialog and in the activity log.
 
 **The withdrawal sign** (LAW-12; akvakulturdriftsforskriften § 15; `farm/health/sign.py`): Facility › Sites says of each site
 whether the sign must stand beside the site number, until when and for which units, and for 14 days after the last withdrawal ended
@@ -10351,7 +10366,7 @@ runs the server:
 | `/operations/feeding/assignments/` | Operations › Feeding › Assignments |
 | `/operations/feeding/void/<id>/` | Voids a feeding |
 | `/sampling-points/` | Setup › Facility structure › Sampling points: the points of the units, loops and equipment; `?unit=<id>`, `?system=<id>` or `?equipment=<id>` one owner's, filters by site, owner and kind |
-| `/operations/water/` | Operations › Water chemistry: the latest water per point; `?view=history` the samples, `?unit=<id>`, `?system=<id>` or `?equipment=<id>` an owner's history (every point of it), `?point=<id>` one point's; `from`/`to` choose the days (a day that is no day is the default 30 days, a day is held to the last century up to today so 9999-12-31 is today; a span longer than 366 days starts later and says so; the samples are paged in the database and only the shown page is judged, F-019, F-176) |
+| `/operations/water/` | Operations › Water chemistry: the latest water per point; `?view=waiting` the places that wait for a sample today; `?view=history` the samples, `?unit=<id>`, `?system=<id>` or `?equipment=<id>` an owner's history (every point of it), `?point=<id>` one point's; `from`/`to` choose the days (a day that is no day is the default 30 days, a day is held to the last century up to today so 9999-12-31 is today; a span longer than 366 days starts later and says so; the samples are paged in the database and only the shown page is judged, F-019, F-176) |
 | `/operations/water/calculator/` | Water chemistry › Calculator: the Water Quality Management Chart, the small charts, the results and the dosing of the water in the address (a GET form); `?point=tank:<id>` or `system:<id>` puts that unit's or loop's values in |
 | `/operations/water/calculator/results/` | The calculator's live parts for the values in the address (what the page's script asks for) |
 | `/operations/water/calculator/report/` | The calculator's printed report for the values in the address |

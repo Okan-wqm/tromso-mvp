@@ -10,7 +10,7 @@ from ..models import WaterFreshness
 
 class WaterFreshnessResource(Resource):
     """Setup › Reference data › Water freshness: per water parameter, how long a value says something about the water now
-    (farm/water/freshness.py): one row each, seeded, changed only (cross review F10)."""
+    (farm/water/freshness.py) and how often it is sampled (farm/water/due.py): one row each, seeded, changed only (cross review F10)."""
 
     model = WaterFreshness
     form_class = WaterFreshnessForm
@@ -35,9 +35,11 @@ class WaterFreshnessResource(Resource):
     def list_rows(cls, view, objects, context):
         from core import listprops as L
         return {
-            'columns': [L.column('parameter', _('Parameter')), L.column('hours', _('Fresh for (hours)'), numeric=True)],
+            'columns': [L.column('parameter', _('Parameter')), L.column('hours', _('Fresh for (hours)'), numeric=True),
+                        L.column('days', _('Sampled every (days)'), numeric=True)],
             'rows': [L.row(row.pk, {
                 'parameter': L.title(view, context, row, row.get_parameter_display()),
                 'hours': L.cell(str(row.fresh_hours)),
+                'days': L.cell('' if row.sample_days is None else str(row.sample_days)),
             }, L.edit_delete(view, context, row, str(row))) for row in objects],
         }

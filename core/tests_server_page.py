@@ -17,7 +17,7 @@ from django.utils import timezone, translation
 
 from core import access, navigation, server
 from core.models import PlatformSettings, ServerLine
-from core.testing import LookPages
+from core.testing import LookPages, NoMidnightInside
 from core.tests_backup_agent import AgentCase
 from core.tests_heartbeat import INGEST_HEALTHY, KEPT, KEPT_FAIL, LOSS, MAIN, MAIN_FAIL, STAND_IN, TOO_OLD_FOUND, HeartbeatCase
 
@@ -224,7 +224,7 @@ class TableTests(TestCase):
         ServerLine.objects.create(name='disk used', amount=40)
 
 
-class PageTests(LookPages, TestCase):
+class PageTests(NoMidnightInside, LookPages, TestCase):
     CHECKS = {'service web': 'ok', 'disk': 'ok', 'jobs': 'ok', 'backup': 'ok', 'backup proof': 'ok', 'alarms worker': 'ok',
               'upgrade': 'ok', 'sensors silence': 'ok'}
 

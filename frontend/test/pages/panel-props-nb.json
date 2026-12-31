@@ -58,6 +58,11 @@
      "groups": []
     }
    ],
+   "fold": {
+    "label": "Filtre",
+    "open": false,
+    "said": ""
+   },
    "submit": "Filtrer",
    "add": {
     "href": "/operations/tasks/recurring/new/",
@@ -108,13 +113,13 @@
    ],
    "rows": [
     {
-     "key": "1ee6a416-fac6-4a1e-8421-0ff825acf4a4",
+     "key": "2a639ea9-8fc1-4bff-94ea-6cee6f8aac5c",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test filter wash",
-       "href": "/operations/tasks/recurring/1ee6a416-fac6-4a1e-8421-0ff825acf4a4/",
+       "href": "/operations/tasks/recurring/2a639ea9-8fc1-4bff-94ea-6cee6f8aac5c/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -177,7 +182,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/1ee6a416-fac6-4a1e-8421-0ff825acf4a4/delete/",
+       "href": "/operations/tasks/recurring/2a639ea9-8fc1-4bff-94ea-6cee6f8aac5c/delete/",
        "label": "Slett Test filter wash",
        "icon": "trash",
        "danger": true
@@ -185,13 +190,13 @@
      ]
     },
     {
-     "key": "a02efe33-480c-4200-940c-4bc0218889b8",
+     "key": "5e04e1c3-a284-40fd-bbae-52230a2a1cf1",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test oxygen round",
-       "href": "/operations/tasks/recurring/a02efe33-480c-4200-940c-4bc0218889b8/",
+       "href": "/operations/tasks/recurring/5e04e1c3-a284-40fd-bbae-52230a2a1cf1/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -255,7 +260,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/a02efe33-480c-4200-940c-4bc0218889b8/delete/",
+       "href": "/operations/tasks/recurring/5e04e1c3-a284-40fd-bbae-52230a2a1cf1/delete/",
        "label": "Slett Test oxygen round",
        "icon": "trash",
        "danger": true
@@ -263,13 +268,13 @@
      ]
     },
     {
-     "key": "f157a929-6db7-4dac-8d3c-9a2ecfc58d3e",
+     "key": "f8b9c047-78cd-449c-9a8a-e531e479a87a",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test round",
-       "href": "/operations/tasks/recurring/f157a929-6db7-4dac-8d3c-9a2ecfc58d3e/",
+       "href": "/operations/tasks/recurring/f8b9c047-78cd-449c-9a8a-e531e479a87a/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -332,7 +337,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/f157a929-6db7-4dac-8d3c-9a2ecfc58d3e/delete/",
+       "href": "/operations/tasks/recurring/f8b9c047-78cd-449c-9a8a-e531e479a87a/delete/",
        "label": "Slett Test round",
        "icon": "trash",
        "danger": true
@@ -393,6 +398,11 @@
      "groups": []
     }
    ],
+   "fold": {
+    "label": "Filtre",
+    "open": false,
+    "said": ""
+   },
    "submit": "Filtrer",
    "add": {
     "href": "/authority-questions/new/",
@@ -448,13 +458,13 @@
    ],
    "rows": [
     {
-     "key": "c40de306-359b-4a15-9efc-562b021e6e55",
+     "key": "f28c957a-2e0d-4f26-9ad6-53a265e2fbdb",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q1",
-       "href": "/authority-questions/c40de306-359b-4a15-9efc-562b021e6e55/",
+       "href": "/authority-questions/f28c957a-2e0d-4f26-9ad6-53a265e2fbdb/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -515,14 +525,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/c40de306-359b-4a15-9efc-562b021e6e55/",
+       "href": "/authority-questions/f28c957a-2e0d-4f26-9ad6-53a265e2fbdb/",
        "label": "Rediger Q1",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/c40de306-359b-4a15-9efc-562b021e6e55/delete/",
+       "href": "/authority-questions/f28c957a-2e0d-4f26-9ad6-53a265e2fbdb/delete/",
        "label": "Slett Q1",
        "icon": "trash",
        "danger": true
@@ -530,13 +540,13 @@
      ]
     },
     {
-     "key": "121cb17c-adb1-4b24-9b15-717876b78543",
+     "key": "80cf8dc7-0cfe-407a-8560-f7c2f92f7f60",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q10",
-       "href": "/authority-questions/121cb17c-adb1-4b24-9b15-717876b78543/",
+       "href": "/authority-questions/80cf8dc7-0cfe-407a-8560-f7c2f92f7f60/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -597,14 +607,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/121cb17c-adb1-4b24-9b15-717876b78543/",
+       "href": "/authority-questions/80cf8dc7-0cfe-407a-8560-f7c2f92f7f60/",
        "label": "Rediger Q10",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/121cb17c-adb1-4b24-9b15-717876b78543/delete/",
+       "href": "/authority-questions/80cf8dc7-0cfe-407a-8560-f7c2f92f7f60/delete/",
        "label": "Slett Q10",
        "icon": "trash",
        "danger": true
@@ -612,13 +622,13 @@
      ]
     },
     {
-     "key": "1fc4015c-70b1-44b3-ac46-241ce5d33351",
+     "key": "24370e6a-708c-47a4-80f1-32d6802e9a3e",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q11",
-       "href": "/authority-questions/1fc4015c-70b1-44b3-ac46-241ce5d33351/",
+       "href": "/authority-questions/24370e6a-708c-47a4-80f1-32d6802e9a3e/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -679,14 +689,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1fc4015c-70b1-44b3-ac46-241ce5d33351/",
+       "href": "/authority-questions/24370e6a-708c-47a4-80f1-32d6802e9a3e/",
        "label": "Rediger Q11",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1fc4015c-70b1-44b3-ac46-241ce5d33351/delete/",
+       "href": "/authority-questions/24370e6a-708c-47a4-80f1-32d6802e9a3e/delete/",
        "label": "Slett Q11",
        "icon": "trash",
        "danger": true
@@ -694,13 +704,13 @@
      ]
     },
     {
-     "key": "e7c6b986-871d-4820-bfaf-271b8d9327fb",
+     "key": "b4ebf4af-b1dc-4243-845f-7429c1805bba",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q12",
-       "href": "/authority-questions/e7c6b986-871d-4820-bfaf-271b8d9327fb/",
+       "href": "/authority-questions/b4ebf4af-b1dc-4243-845f-7429c1805bba/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -761,14 +771,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/e7c6b986-871d-4820-bfaf-271b8d9327fb/",
+       "href": "/authority-questions/b4ebf4af-b1dc-4243-845f-7429c1805bba/",
        "label": "Rediger Q12",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/e7c6b986-871d-4820-bfaf-271b8d9327fb/delete/",
+       "href": "/authority-questions/b4ebf4af-b1dc-4243-845f-7429c1805bba/delete/",
        "label": "Slett Q12",
        "icon": "trash",
        "danger": true
@@ -776,13 +786,13 @@
      ]
     },
     {
-     "key": "87da8de5-ad53-4e38-a5bd-7f0b1a1b2bdd",
+     "key": "bb42af79-57c1-4296-9266-57a55b925040",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q2",
-       "href": "/authority-questions/87da8de5-ad53-4e38-a5bd-7f0b1a1b2bdd/",
+       "href": "/authority-questions/bb42af79-57c1-4296-9266-57a55b925040/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -843,14 +853,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/87da8de5-ad53-4e38-a5bd-7f0b1a1b2bdd/",
+       "href": "/authority-questions/bb42af79-57c1-4296-9266-57a55b925040/",
        "label": "Rediger Q2",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/87da8de5-ad53-4e38-a5bd-7f0b1a1b2bdd/delete/",
+       "href": "/authority-questions/bb42af79-57c1-4296-9266-57a55b925040/delete/",
        "label": "Slett Q2",
        "icon": "trash",
        "danger": true
@@ -858,13 +868,13 @@
      ]
     },
     {
-     "key": "5e8e4038-9512-4574-a024-ac2cc3437c96",
+     "key": "30bf11a7-5db3-4092-a501-efdbbb99d42f",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q3",
-       "href": "/authority-questions/5e8e4038-9512-4574-a024-ac2cc3437c96/",
+       "href": "/authority-questions/30bf11a7-5db3-4092-a501-efdbbb99d42f/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -925,14 +935,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/5e8e4038-9512-4574-a024-ac2cc3437c96/",
+       "href": "/authority-questions/30bf11a7-5db3-4092-a501-efdbbb99d42f/",
        "label": "Rediger Q3",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/5e8e4038-9512-4574-a024-ac2cc3437c96/delete/",
+       "href": "/authority-questions/30bf11a7-5db3-4092-a501-efdbbb99d42f/delete/",
        "label": "Slett Q3",
        "icon": "trash",
        "danger": true
@@ -940,13 +950,13 @@
      ]
     },
     {
-     "key": "538fda14-9472-4190-93ec-abb52ebfe58a",
+     "key": "936f2f0e-fa6d-45eb-a197-2d82be75d5d7",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q4",
-       "href": "/authority-questions/538fda14-9472-4190-93ec-abb52ebfe58a/",
+       "href": "/authority-questions/936f2f0e-fa6d-45eb-a197-2d82be75d5d7/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1007,14 +1017,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/538fda14-9472-4190-93ec-abb52ebfe58a/",
+       "href": "/authority-questions/936f2f0e-fa6d-45eb-a197-2d82be75d5d7/",
        "label": "Rediger Q4",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/538fda14-9472-4190-93ec-abb52ebfe58a/delete/",
+       "href": "/authority-questions/936f2f0e-fa6d-45eb-a197-2d82be75d5d7/delete/",
        "label": "Slett Q4",
        "icon": "trash",
        "danger": true
@@ -1022,13 +1032,13 @@
      ]
     },
     {
-     "key": "9de65e56-1efb-4497-96b0-3c974be49b0b",
+     "key": "356ce173-2a02-4ae3-a144-c42c9c602200",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q5",
-       "href": "/authority-questions/9de65e56-1efb-4497-96b0-3c974be49b0b/",
+       "href": "/authority-questions/356ce173-2a02-4ae3-a144-c42c9c602200/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1089,14 +1099,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/9de65e56-1efb-4497-96b0-3c974be49b0b/",
+       "href": "/authority-questions/356ce173-2a02-4ae3-a144-c42c9c602200/",
        "label": "Rediger Q5",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/9de65e56-1efb-4497-96b0-3c974be49b0b/delete/",
+       "href": "/authority-questions/356ce173-2a02-4ae3-a144-c42c9c602200/delete/",
        "label": "Slett Q5",
        "icon": "trash",
        "danger": true
@@ -1104,13 +1114,13 @@
      ]
     },
     {
-     "key": "1239bbcb-8195-4648-9c42-5c57fa02962f",
+     "key": "e5f0d5b8-1297-46de-b3da-ed329e650a0d",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q6",
-       "href": "/authority-questions/1239bbcb-8195-4648-9c42-5c57fa02962f/",
+       "href": "/authority-questions/e5f0d5b8-1297-46de-b3da-ed329e650a0d/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1171,14 +1181,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1239bbcb-8195-4648-9c42-5c57fa02962f/",
+       "href": "/authority-questions/e5f0d5b8-1297-46de-b3da-ed329e650a0d/",
        "label": "Rediger Q6",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1239bbcb-8195-4648-9c42-5c57fa02962f/delete/",
+       "href": "/authority-questions/e5f0d5b8-1297-46de-b3da-ed329e650a0d/delete/",
        "label": "Slett Q6",
        "icon": "trash",
        "danger": true
@@ -1186,13 +1196,13 @@
      ]
     },
     {
-     "key": "926be667-37bb-4b02-949e-8b5c620be4b4",
+     "key": "f77a792c-6a3d-4e9f-8050-f342f8b650b9",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q7",
-       "href": "/authority-questions/926be667-37bb-4b02-949e-8b5c620be4b4/",
+       "href": "/authority-questions/f77a792c-6a3d-4e9f-8050-f342f8b650b9/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1253,14 +1263,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/926be667-37bb-4b02-949e-8b5c620be4b4/",
+       "href": "/authority-questions/f77a792c-6a3d-4e9f-8050-f342f8b650b9/",
        "label": "Rediger Q7",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/926be667-37bb-4b02-949e-8b5c620be4b4/delete/",
+       "href": "/authority-questions/f77a792c-6a3d-4e9f-8050-f342f8b650b9/delete/",
        "label": "Slett Q7",
        "icon": "trash",
        "danger": true
@@ -1268,13 +1278,13 @@
      ]
     },
     {
-     "key": "830c1a64-a72c-458e-8949-bda265ebc2bd",
+     "key": "393ec0bf-3fe8-49c4-bbf7-19db82c528e9",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q8",
-       "href": "/authority-questions/830c1a64-a72c-458e-8949-bda265ebc2bd/",
+       "href": "/authority-questions/393ec0bf-3fe8-49c4-bbf7-19db82c528e9/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1335,14 +1345,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/830c1a64-a72c-458e-8949-bda265ebc2bd/",
+       "href": "/authority-questions/393ec0bf-3fe8-49c4-bbf7-19db82c528e9/",
        "label": "Rediger Q8",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/830c1a64-a72c-458e-8949-bda265ebc2bd/delete/",
+       "href": "/authority-questions/393ec0bf-3fe8-49c4-bbf7-19db82c528e9/delete/",
        "label": "Slett Q8",
        "icon": "trash",
        "danger": true
@@ -1350,13 +1360,13 @@
      ]
     },
     {
-     "key": "b47ac180-5c36-4631-8d4d-cf57a6cb29ae",
+     "key": "15d77871-c0cf-4b00-94bc-064b7002d776",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q9",
-       "href": "/authority-questions/b47ac180-5c36-4631-8d4d-cf57a6cb29ae/",
+       "href": "/authority-questions/15d77871-c0cf-4b00-94bc-064b7002d776/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1417,14 +1427,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/b47ac180-5c36-4631-8d4d-cf57a6cb29ae/",
+       "href": "/authority-questions/15d77871-c0cf-4b00-94bc-064b7002d776/",
        "label": "Rediger Q9",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/b47ac180-5c36-4631-8d4d-cf57a6cb29ae/delete/",
+       "href": "/authority-questions/15d77871-c0cf-4b00-94bc-064b7002d776/delete/",
        "label": "Slett Q9",
        "icon": "trash",
        "danger": true
@@ -1432,13 +1442,13 @@
      ]
     },
     {
-     "key": "35f4cb34-4b2f-4260-9f6a-e2de8e09e7f1",
+     "key": "b7121876-d1af-41d9-b11f-462006d2b437",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T1",
-       "href": "/authority-questions/35f4cb34-4b2f-4260-9f6a-e2de8e09e7f1/",
+       "href": "/authority-questions/b7121876-d1af-41d9-b11f-462006d2b437/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1499,14 +1509,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/35f4cb34-4b2f-4260-9f6a-e2de8e09e7f1/",
+       "href": "/authority-questions/b7121876-d1af-41d9-b11f-462006d2b437/",
        "label": "Rediger T1",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/35f4cb34-4b2f-4260-9f6a-e2de8e09e7f1/delete/",
+       "href": "/authority-questions/b7121876-d1af-41d9-b11f-462006d2b437/delete/",
        "label": "Slett T1",
        "icon": "trash",
        "danger": true
@@ -1514,13 +1524,13 @@
      ]
     },
     {
-     "key": "775b8dd4-a0d9-4fcf-9c60-5400bef5fb0c",
+     "key": "5e3ccea9-15ef-4cc2-8bd1-303defaa14b4",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T2",
-       "href": "/authority-questions/775b8dd4-a0d9-4fcf-9c60-5400bef5fb0c/",
+       "href": "/authority-questions/5e3ccea9-15ef-4cc2-8bd1-303defaa14b4/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1581,14 +1591,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/775b8dd4-a0d9-4fcf-9c60-5400bef5fb0c/",
+       "href": "/authority-questions/5e3ccea9-15ef-4cc2-8bd1-303defaa14b4/",
        "label": "Rediger T2",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/775b8dd4-a0d9-4fcf-9c60-5400bef5fb0c/delete/",
+       "href": "/authority-questions/5e3ccea9-15ef-4cc2-8bd1-303defaa14b4/delete/",
        "label": "Slett T2",
        "icon": "trash",
        "danger": true
@@ -1596,13 +1606,13 @@
      ]
     },
     {
-     "key": "addd2758-58bc-4e42-aafc-95392faca758",
+     "key": "f9758ab8-95fa-4d40-ba0c-8e23bb9b5b3e",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T3",
-       "href": "/authority-questions/addd2758-58bc-4e42-aafc-95392faca758/",
+       "href": "/authority-questions/f9758ab8-95fa-4d40-ba0c-8e23bb9b5b3e/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1663,14 +1673,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/addd2758-58bc-4e42-aafc-95392faca758/",
+       "href": "/authority-questions/f9758ab8-95fa-4d40-ba0c-8e23bb9b5b3e/",
        "label": "Rediger T3",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/addd2758-58bc-4e42-aafc-95392faca758/delete/",
+       "href": "/authority-questions/f9758ab8-95fa-4d40-ba0c-8e23bb9b5b3e/delete/",
        "label": "Slett T3",
        "icon": "trash",
        "danger": true
@@ -1678,13 +1688,13 @@
      ]
     },
     {
-     "key": "7729bf3f-3c20-4f49-9767-ecb3c8d9461e",
+     "key": "533cab56-0ab3-4e26-b56f-0341a073eec8",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T4",
-       "href": "/authority-questions/7729bf3f-3c20-4f49-9767-ecb3c8d9461e/",
+       "href": "/authority-questions/533cab56-0ab3-4e26-b56f-0341a073eec8/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1745,14 +1755,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/7729bf3f-3c20-4f49-9767-ecb3c8d9461e/",
+       "href": "/authority-questions/533cab56-0ab3-4e26-b56f-0341a073eec8/",
        "label": "Rediger T4",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/7729bf3f-3c20-4f49-9767-ecb3c8d9461e/delete/",
+       "href": "/authority-questions/533cab56-0ab3-4e26-b56f-0341a073eec8/delete/",
        "label": "Slett T4",
        "icon": "trash",
        "danger": true
@@ -1760,13 +1770,13 @@
      ]
     },
     {
-     "key": "7b916557-9e21-4357-bab4-598796ea17b6",
+     "key": "e6cda398-4229-4c7e-8d84-ab70f2c8c5c3",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T5",
-       "href": "/authority-questions/7b916557-9e21-4357-bab4-598796ea17b6/",
+       "href": "/authority-questions/e6cda398-4229-4c7e-8d84-ab70f2c8c5c3/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1827,14 +1837,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/7b916557-9e21-4357-bab4-598796ea17b6/",
+       "href": "/authority-questions/e6cda398-4229-4c7e-8d84-ab70f2c8c5c3/",
        "label": "Rediger T5",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/7b916557-9e21-4357-bab4-598796ea17b6/delete/",
+       "href": "/authority-questions/e6cda398-4229-4c7e-8d84-ab70f2c8c5c3/delete/",
        "label": "Slett T5",
        "icon": "trash",
        "danger": true
@@ -1842,13 +1852,13 @@
      ]
     },
     {
-     "key": "ce6dbfcd-acd2-4d31-8899-e9001e06c3d0",
+     "key": "c77bec18-db5c-4c61-b0da-0e2b9ebcfde9",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T6",
-       "href": "/authority-questions/ce6dbfcd-acd2-4d31-8899-e9001e06c3d0/",
+       "href": "/authority-questions/c77bec18-db5c-4c61-b0da-0e2b9ebcfde9/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1909,14 +1919,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/ce6dbfcd-acd2-4d31-8899-e9001e06c3d0/",
+       "href": "/authority-questions/c77bec18-db5c-4c61-b0da-0e2b9ebcfde9/",
        "label": "Rediger T6",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/ce6dbfcd-acd2-4d31-8899-e9001e06c3d0/delete/",
+       "href": "/authority-questions/c77bec18-db5c-4c61-b0da-0e2b9ebcfde9/delete/",
        "label": "Slett T6",
        "icon": "trash",
        "danger": true
@@ -1924,13 +1934,13 @@
      ]
     },
     {
-     "key": "4232579a-717e-4386-96a7-d6d1baf61b79",
+     "key": "938f6b41-7473-49f4-8661-3366ae9e605a",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ1",
-       "href": "/authority-questions/4232579a-717e-4386-96a7-d6d1baf61b79/",
+       "href": "/authority-questions/938f6b41-7473-49f4-8661-3366ae9e605a/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1991,14 +2001,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/4232579a-717e-4386-96a7-d6d1baf61b79/",
+       "href": "/authority-questions/938f6b41-7473-49f4-8661-3366ae9e605a/",
        "label": "Rediger TQ1",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/4232579a-717e-4386-96a7-d6d1baf61b79/delete/",
+       "href": "/authority-questions/938f6b41-7473-49f4-8661-3366ae9e605a/delete/",
        "label": "Slett TQ1",
        "icon": "trash",
        "danger": true
@@ -2006,13 +2016,13 @@
      ]
     },
     {
-     "key": "32faa733-2a76-4df1-8fe6-f2b6bd0061f4",
+     "key": "56c48fcd-1c6d-47a8-947c-e5754fca2519",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ2",
-       "href": "/authority-questions/32faa733-2a76-4df1-8fe6-f2b6bd0061f4/",
+       "href": "/authority-questions/56c48fcd-1c6d-47a8-947c-e5754fca2519/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2077,14 +2087,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/32faa733-2a76-4df1-8fe6-f2b6bd0061f4/",
+       "href": "/authority-questions/56c48fcd-1c6d-47a8-947c-e5754fca2519/",
        "label": "Rediger TQ2",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/32faa733-2a76-4df1-8fe6-f2b6bd0061f4/delete/",
+       "href": "/authority-questions/56c48fcd-1c6d-47a8-947c-e5754fca2519/delete/",
        "label": "Slett TQ2",
        "icon": "trash",
        "danger": true
@@ -2174,7 +2184,7 @@
        "label": "Alle lokaliteter"
       },
       {
-       "value": "855a97db-8f87-47d8-ac2c-83d62265eac4",
+       "value": "b20471bc-2622-4959-920e-840e84792965",
        "label": "Test Site North"
       }
      ],
@@ -2191,17 +2201,22 @@
        "label": "Alle arter"
       },
       {
-       "value": "8b7b9db0-4d94-4867-b11c-cbede19c1a5f",
+       "value": "e3f890c3-8938-429b-8d96-92e78932bdfa",
        "label": "Atlantic salmon"
       },
       {
-       "value": "314aebfa-7bb9-45b3-95b3-68648506b8c5",
+       "value": "06b9b49d-08dd-49bb-9e5c-c98a4b238512",
        "label": "Test rainbow trout"
       }
      ],
      "groups": []
     }
    ],
+   "fold": {
+    "label": "Filtre",
+    "open": false,
+    "said": ""
+   },
    "submit": "Filtrer",
    "add": {
     "href": "/research/experiments/new/",
@@ -2262,13 +2277,13 @@
    ],
    "rows": [
     {
-     "key": "ff9d3df0-6601-496a-86fc-0917f781fed2",
+     "key": "bb4d7ad2-9cce-4e24-8713-749d173a9427",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test started trial",
-       "href": "/research/experiments/ff9d3df0-6601-496a-86fc-0917f781fed2/view/",
+       "href": "/research/experiments/bb4d7ad2-9cce-4e24-8713-749d173a9427/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2339,7 +2354,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/ff9d3df0-6601-496a-86fc-0917f781fed2/",
+       "href": "/research/experiments/bb4d7ad2-9cce-4e24-8713-749d173a9427/",
        "label": "Rediger Test started trial",
        "icon": "pencil",
        "danger": false
@@ -2347,13 +2362,13 @@
      ]
     },
     {
-     "key": "f0a70eb8-7677-44ef-8224-a4304a22ddeb",
+     "key": "4c7be17a-d692-4c7d-a3a5-2b0f86565007",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/f0a70eb8-7677-44ef-8224-a4304a22ddeb/view/",
+       "href": "/research/experiments/4c7be17a-d692-4c7d-a3a5-2b0f86565007/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2424,14 +2439,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/f0a70eb8-7677-44ef-8224-a4304a22ddeb/",
+       "href": "/research/experiments/4c7be17a-d692-4c7d-a3a5-2b0f86565007/",
        "label": "Rediger Test trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/f0a70eb8-7677-44ef-8224-a4304a22ddeb/delete/",
+       "href": "/research/experiments/4c7be17a-d692-4c7d-a3a5-2b0f86565007/delete/",
        "label": "Slett Test trial",
        "icon": "trash",
        "danger": true
@@ -2439,13 +2454,13 @@
      ]
     },
     {
-     "key": "11c3461e-aeb8-4a17-ae8b-cb5236ac1527",
+     "key": "923f5e0f-07d5-4607-9c61-517bef225f7e",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test light trial",
-       "href": "/research/experiments/11c3461e-aeb8-4a17-ae8b-cb5236ac1527/view/",
+       "href": "/research/experiments/923f5e0f-07d5-4607-9c61-517bef225f7e/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2516,14 +2531,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/11c3461e-aeb8-4a17-ae8b-cb5236ac1527/",
+       "href": "/research/experiments/923f5e0f-07d5-4607-9c61-517bef225f7e/",
        "label": "Rediger Test light trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/11c3461e-aeb8-4a17-ae8b-cb5236ac1527/delete/",
+       "href": "/research/experiments/923f5e0f-07d5-4607-9c61-517bef225f7e/delete/",
        "label": "Slett Test light trial",
        "icon": "trash",
        "danger": true
@@ -2531,13 +2546,13 @@
      ]
     },
     {
-     "key": "529ca4d4-471b-428b-af8d-2ecacafb3499",
+     "key": "ec4edf1d-0112-4080-ba33-837780ec9218",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/529ca4d4-471b-428b-af8d-2ecacafb3499/view/",
+       "href": "/research/experiments/ec4edf1d-0112-4080-ba33-837780ec9218/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2608,14 +2623,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/529ca4d4-471b-428b-af8d-2ecacafb3499/",
+       "href": "/research/experiments/ec4edf1d-0112-4080-ba33-837780ec9218/",
        "label": "Rediger Test diet trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/529ca4d4-471b-428b-af8d-2ecacafb3499/delete/",
+       "href": "/research/experiments/ec4edf1d-0112-4080-ba33-837780ec9218/delete/",
        "label": "Slett Test diet trial",
        "icon": "trash",
        "danger": true
@@ -2710,7 +2725,7 @@
        "label": "Alle lokaliteter"
       },
       {
-       "value": "855a97db-8f87-47d8-ac2c-83d62265eac4",
+       "value": "b20471bc-2622-4959-920e-840e84792965",
        "label": "Test Site North"
       }
      ],
@@ -2727,17 +2742,22 @@
        "label": "Alle arter"
       },
       {
-       "value": "8b7b9db0-4d94-4867-b11c-cbede19c1a5f",
+       "value": "e3f890c3-8938-429b-8d96-92e78932bdfa",
        "label": "Atlantic salmon"
       },
       {
-       "value": "314aebfa-7bb9-45b3-95b3-68648506b8c5",
+       "value": "06b9b49d-08dd-49bb-9e5c-c98a4b238512",
        "label": "Test rainbow trout"
       }
      ],
      "groups": []
     }
    ],
+   "fold": {
+    "label": "Filtre",
+    "open": false,
+    "said": ""
+   },
    "submit": "Filtrer",
    "add": {
     "href": "/research/experiments/new/",
@@ -2798,13 +2818,13 @@
    ],
    "rows": [
     {
-     "key": "f0a70eb8-7677-44ef-8224-a4304a22ddeb",
+     "key": "4c7be17a-d692-4c7d-a3a5-2b0f86565007",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/f0a70eb8-7677-44ef-8224-a4304a22ddeb/view/",
+       "href": "/research/experiments/4c7be17a-d692-4c7d-a3a5-2b0f86565007/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2875,14 +2895,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/f0a70eb8-7677-44ef-8224-a4304a22ddeb/",
+       "href": "/research/experiments/4c7be17a-d692-4c7d-a3a5-2b0f86565007/",
        "label": "Rediger Test trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/f0a70eb8-7677-44ef-8224-a4304a22ddeb/delete/",
+       "href": "/research/experiments/4c7be17a-d692-4c7d-a3a5-2b0f86565007/delete/",
        "label": "Slett Test trial",
        "icon": "trash",
        "danger": true
@@ -2890,13 +2910,13 @@
      ]
     },
     {
-     "key": "529ca4d4-471b-428b-af8d-2ecacafb3499",
+     "key": "ec4edf1d-0112-4080-ba33-837780ec9218",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/529ca4d4-471b-428b-af8d-2ecacafb3499/view/",
+       "href": "/research/experiments/ec4edf1d-0112-4080-ba33-837780ec9218/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2967,14 +2987,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/529ca4d4-471b-428b-af8d-2ecacafb3499/",
+       "href": "/research/experiments/ec4edf1d-0112-4080-ba33-837780ec9218/",
        "label": "Rediger Test diet trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/529ca4d4-471b-428b-af8d-2ecacafb3499/delete/",
+       "href": "/research/experiments/ec4edf1d-0112-4080-ba33-837780ec9218/delete/",
        "label": "Slett Test diet trial",
        "icon": "trash",
        "danger": true
@@ -3069,7 +3089,7 @@
        "label": "Alle lokaliteter"
       },
       {
-       "value": "855a97db-8f87-47d8-ac2c-83d62265eac4",
+       "value": "b20471bc-2622-4959-920e-840e84792965",
        "label": "Test Site North"
       }
      ],
@@ -3086,17 +3106,22 @@
        "label": "Alle arter"
       },
       {
-       "value": "8b7b9db0-4d94-4867-b11c-cbede19c1a5f",
+       "value": "e3f890c3-8938-429b-8d96-92e78932bdfa",
        "label": "Atlantic salmon"
       },
       {
-       "value": "314aebfa-7bb9-45b3-95b3-68648506b8c5",
+       "value": "06b9b49d-08dd-49bb-9e5c-c98a4b238512",
        "label": "Test rainbow trout"
       }
      ],
      "groups": []
     }
    ],
+   "fold": {
+    "label": "Filtre",
+    "open": false,
+    "said": ""
+   },
    "submit": "Filtrer",
    "add": {
     "href": "/research/experiments/new/",
@@ -3157,13 +3182,13 @@
    ],
    "rows": [
     {
-     "key": "32a9424b-7bb4-4514-ae4f-eb8ea1d9c75b",
+     "key": "40a1bad2-3392-457c-a939-ae0b6139ac28",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test design kept",
-       "href": "/research/experiments/32a9424b-7bb4-4514-ae4f-eb8ea1d9c75b/view/",
+       "href": "/research/experiments/40a1bad2-3392-457c-a939-ae0b6139ac28/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -3239,14 +3264,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/32a9424b-7bb4-4514-ae4f-eb8ea1d9c75b/",
+       "href": "/research/experiments/40a1bad2-3392-457c-a939-ae0b6139ac28/",
        "label": "Rediger Test design kept",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/32a9424b-7bb4-4514-ae4f-eb8ea1d9c75b/delete/",
+       "href": "/research/experiments/40a1bad2-3392-457c-a939-ae0b6139ac28/delete/",
        "label": "Slett Test design kept",
        "icon": "trash",
        "danger": true

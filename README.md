@@ -758,6 +758,13 @@ balances), by the platform owner."): a stock operation and its void, a feeding, 
 treatment, a lice count, a health event, a movement of the store, a harvest plan, a protocol assignment and an
 experiment's day 0 (`farm/tests/test_window_refusals.py`). A form sent twice records once (the form's key, stored with it in `entry_keys`).
 
+**After a save** the message says what was recorded and, in a sentence of its own, what the unit holds now
+(`stock.views.state_now`, called by the stock operations, a feeding, a treatment of one unit and a water sample of a unit's
+point): "C-01 now: 2,000 fish, mean weight 125 g (weighed 02.12.2026), last fed today (08:30); 9,960 cleaner fish, …". The weight
+is the last measured one with its day, never today's estimate; an emptied unit says "no fish". Fish that all went to one
+unit are said at both ends. The last feeding is said to who may read the feedings, the rest to who may read the stock; of
+a unit whose fish data is withheld from the person nothing more is said.
+
 **The opening balance** (F-197; Company › Administration › Opening balances, `/administration/opening-balances/`): the fish
 a farm already has on the day it starts using the platform. The platform owner (Platform settings: Edit; nobody else, checked
 in the view and in the service) registers each batch with the stocking dialog's form and unit rows plus the takeover day,
@@ -2212,7 +2219,9 @@ changes; the drawer shows it next to the weighing in its operations, and Records
 system), a line per batch: fish and estimated biomass, the estimated and the measured average (weighed when, drift
 mark), the temperature with its age and whether it is the unit's or a loop's (Record water sample), the protocol and
 which row applied ("via unit T-01", "via batch B-2026-001", "via B-2026-001 in T-01"), the band, feed and pellet,
-the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg, fed today, what is left and the
+the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg, fed today
+with when the fish were last fed ("last fed today (08:30)", else the day and the hour; "no time recorded" for a feeding
+entered without one: `handling.check.last_fed_said` over the one reader, `feeding.read.last_fed_in`), what is left and the
 next meal (the one rule above); a unit without a ration says why in the row. Cleaner fish beside production fish without a feeding table
 of their own (no protocol row applies to them: they eat what the salmon leave, their own feed block and the lice) are
 no fault (cleaner fish alone in a unit, a hatchery's tank of lumpfish, are its production fish: no table is a gap, said
@@ -2279,7 +2288,9 @@ or a gram of the book (only measured weights enter it).
 units, or **Record feeding** on the list (it lists the units with fish). The dialog has the date (the
 farm's today), the feed (the active feeds; those whose suitability rows suit the fish's species and
 average weight first, the others under "Other active feeds": choosing one of those is allowed and
-noticed), the kilos (`0.035` for 35 g), meals, time, feeder (a feeder of the unit's site) and notes; in a unit
+noticed, at the field as soon as it is chosen and again after the save, `FeedingForm.unlisted_said`; the dialog is drawn
+again, nothing saved, when the day, the feed or whom it is for changes, so the feeds, the split and a fast follow the
+day), the kilos (`0.035` for 35 g), meals, time, feeder (a feeder of the unit's site) and notes; in a unit
 that holds cleaner fish, or held them on a day that may still be dated, also **Fed to** (production fish, cleaner fish, or
 "as the feed suits": the only fish there on the feeding's day, else the cleaner fish's when the feed suits only them). Whose
 feed it is, which feeds suit and how it is split are asked of the fish of the feeding's own day, never of those there now

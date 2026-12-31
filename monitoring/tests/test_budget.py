@@ -160,12 +160,14 @@ TASK_JOB_QUERIES = 2        # the task job behind (tasks.read.unplanned: the sit
 SHOW_TASKS = ('detailed', 'mixed')      # the modes with a card that shows the tasks widget
 
 
-SMALL_READS = 43            # measured 2026-11-13 at 6, 24 and 200 units: 42, three more than a Simple card's 39 (the fish
+SMALL_READS = 45            # measured 2026-11-13 at 6, 24 and 200 units: 42, three more than a Simple card's 39 (the fish
                             # and their limits for the chart, once; no experiment chips); and since 2026-11-17 the pH
-                            # window's scales (owner decision 15: the farm's reference data, one read for the wall)
-BIG_READS = 43              # measured 2026-11-17 at 6, 24 and 200 units (build/d5-green.log: [43, 43, 43]): Small's 42
+                            # window's scales (owner decision 15: the farm's reference data, one read for the wall);
+                            # and since 31.12.2026 the chart's own species book asks two more, as NARROW_READS says
+BIG_READS = 45              # measured 2026-11-17 at 6, 24 and 200 units (build/d5-green.log: [43, 43, 43]): Small's 42
                             # (the same chart read, no pH window, so no scale read) and ONE more, every active
                             # point's water for the card's other points. Before, the test only held it under 48.
+                            # Since 31.12.2026 two more, as Small
 
 
 class RecordedCountsTests(Counting, MonitoringCase):

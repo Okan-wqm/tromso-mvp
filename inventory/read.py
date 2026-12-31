@@ -557,6 +557,8 @@ class Overview:
     leftover: list = field(default_factory=list)       # Bucket rows: a medicine left after its treatments (ordered.py)
     stranded: list = field(default_factory=list)       # Bucket rows: stock the book has in a deleted location
     values: dict = field(default_factory=dict)         # site -> {currency: value}
+    # (location, item, the day of the last draw): emptied by feeding, not counted since (`Folded.emptied`)
+    emptied: list = field(default_factory=list)
 
 
 @sealing.reads_as_system('the store')    # feed drawn from the store is a stock figure: every feeding counts (review F5)
@@ -606,6 +608,10 @@ def overview():
         for draw in fold.draws:
             if draw.expired and draw.day >= earliest[draw.site]:
                 entry(site_rows[draw.site], items[item_id]).expired_used += draw.kg
+    places = StorageLocation.all_objects.select_related('site').in_bulk(
+        {location for fold in folded.values() for location, _day in fold.emptied()})
+    found.emptied = sorted(((places[location], items[item_id], day) for item_id, fold in folded.items()
+                            for location, day in fold.emptied()), key=lambda row: (row[0].code, str(row[1])))
     for feed, fold in undelivered(earliest).items():
         short = {}
         for site_id, day, kilos in fold.uncovered:

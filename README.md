@@ -3846,8 +3846,9 @@ an earlier one is taken. A farm that counts one silo at a time, or never, is rea
 item's own page and a lot's trace always are; there a day's feeding of a site comes from the database as one sum,
 except on the days with a count, where each feeding has its place before or after it. **A silo emptied by feeding and
 never counted again holds the feed it kept to that at its site** (only its book, drawn, says that it is empty): count
-it, at 0, before it is taken out of use. `read.folds` is the plain reading, every line and every feeding from the
-first day: `check_inventory` uses it, and every store test ends by holding the one against the other
+it, at 0, before it is taken out of use; the Overview names one that its site's last count passed over, with the day
+of its last draw and Count a location (`Folded.emptied`). `read.folds` is the plain reading, every line and every
+feeding from the first day: `check_inventory` uses it, and every store test ends by holding the one against the other
 (`inventory/tests/whole.py`; random stores in `test_read_from_counts.py`).
 
 **The page** has four tabs in the address (`?tab=`) and the actions Receive delivery, Transfer, Issue, Write

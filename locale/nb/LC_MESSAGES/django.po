@@ -7093,12 +7093,34 @@ msgstr "Manuelt"
 
 #, python-format
 msgid ""
+"By the book %(location)s (%(site)s) has held no %(item)s since %(date)s: feeding emptied it, and "
+"nobody counted it. Count it at 0: until then every feeding of the time before is read again, and "
+"the pages of the store open slower."
+msgstr ""
+"Ifølge registeret har %(location)s (%(site)s) ikke hatt %(item)s siden %(date)s: fôringen tømte "
+"den, og ingen har talt den. Tell den til 0: til det er gjort, leses hver fôring fra tiden før på "
+"nytt, og lagersidene åpnes langsommere."
+
+#, python-format
+msgid ""
 "By the book %(location)s (%(site)s) holds %(held)s of %(item)s, lot %(lot)s, and %(location)s is "
 "deleted. Ask the platform admin to restore it, then count, move or write off what is there."
 msgstr ""
 "Ifølge registeret har %(location)s (%(site)s) %(held)s %(item)s, parti %(lot)s, og %(location)s "
 "er slettet. Be plattformadministratoren om å gjenopprette den, og tell, flytt eller kasser det "
 "som er der."
+
+#, python-format
+msgid ""
+"By the book %(location)s (%(site)s), deleted since, has held no %(item)s since %(date)s: feeding "
+"emptied it, and nobody counted it. Ask the platform admin to restore it, count it at 0 and delete"
+" it again: until then every feeding of the time before is read again, and the pages of the store "
+"open slower."
+msgstr ""
+"Ifølge registeret har %(location)s (%(site)s), senere slettet, ikke hatt %(item)s siden %(date)s:"
+" fôringen tømte den, og ingen har talt den. Be plattformadministratoren om å gjenopprette den, "
+"tell den til 0 og slett den igjen: til det er gjort, leses hver fôring fra tiden før på nytt, og "
+"lagersidene åpnes langsommere."
 
 msgid ""
 "By the records here no count fell due in the week: it is filed with the temperature and without "

@@ -7122,12 +7122,34 @@ msgstr "Elle"
 
 #, python-format
 msgid ""
+"By the book %(location)s (%(site)s) has held no %(item)s since %(date)s: feeding emptied it, and "
+"nobody counted it. Count it at 0: until then every feeding of the time before is read again, and "
+"the pages of the store open slower."
+msgstr ""
+"Kayda göre %(location)s (%(site)s) içinde %(date)s tarihinden beri %(item)s yok: yemleme "
+"boşalttı, kimse saymadı. 0 olarak sayın: o zamana kadar önceki her yemleme yeniden okunur ve depo"
+" sayfaları daha yavaş açılır."
+
+#, python-format
+msgid ""
 "By the book %(location)s (%(site)s) holds %(held)s of %(item)s, lot %(lot)s, and %(location)s is "
 "deleted. Ask the platform admin to restore it, then count, move or write off what is there."
 msgstr ""
 "Kayda göre %(location)s (%(site)s) içinde %(held)s %(item)s, lot %(lot)s var ve %(location)s "
 "silinmiş. Platform yöneticisinden geri yüklemesini isteyin, sonra oradakini sayın, taşıyın ya da "
 "zayi yazın."
+
+#, python-format
+msgid ""
+"By the book %(location)s (%(site)s), deleted since, has held no %(item)s since %(date)s: feeding "
+"emptied it, and nobody counted it. Ask the platform admin to restore it, count it at 0 and delete"
+" it again: until then every feeding of the time before is read again, and the pages of the store "
+"open slower."
+msgstr ""
+"Kayda göre %(location)s (%(site)s) içinde %(date)s tarihinden beri %(item)s yok; yer sonradan "
+"silinmiş: yemleme boşalttı, kimse saymadı. Platform yöneticisinden geri yüklemesini isteyin, 0 "
+"olarak sayın ve yeniden silin: o zamana kadar önceki her yemleme yeniden okunur ve depo sayfaları"
+" daha yavaş açılır."
 
 msgid ""
 "By the records here no count fell due in the week: it is filed with the temperature and without "

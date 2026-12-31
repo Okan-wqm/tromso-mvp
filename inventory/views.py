@@ -105,8 +105,11 @@ def _overview(request, context):
     left = [{'row': row, 'url': f'{reverse("inventory:write_off")}?' + urlencode(
         {'location': row.location.pk, 'lot': row.lot.pk, 'next': here}) if request.user.has_perm(RECORD) else ''}
         for row in found.leftover]
+    emptied = [{'location': location, 'item': item, 'day': day,
+                'url': f'{reverse("inventory:count")}?{urlencode({"location": location.pk, "next": here})}'
+                if context['can_record'] and not location.is_deleted else ''} for location, item, day in found.emptied]
     return {'summary': found, 'feeding_url': ui.url_open(request.user, FEEDINGS), 'waiting': _waiting(request),
-            'leftover': left}
+            'leftover': left, 'emptied': emptied}
 
 
 def _waiting(request):

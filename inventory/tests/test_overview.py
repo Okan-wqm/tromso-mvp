@@ -10,9 +10,10 @@ from django.urls import reverse
 
 from farm import withdrawal_gate
 from farm.models import Feed, FeedingRecord, Tank
+from farm.tests.helpers import correction_window
 
 from .. import integrity, read, services
-from ..models import InventoryItem, InventoryOperation, ReorderLevel
+from ..models import InventoryItem, InventoryOperation, ReorderLevel, StorageLocation
 from .helpers import D, StoreTestCase
 
 
@@ -109,6 +110,51 @@ class DeletedLocationTests(FedStoreTestCase):
     def test_nothing_is_said_of_a_deleted_location_that_is_empty(self):
         self.silo.soft_delete(self.user)
         self.assertEqual(read.overview().stranded, [])
+
+
+class EmptiedByFeedingTests(FedStoreTestCase):
+    """A silo feeding emptied and nobody counted since keeps the store's pages reading all the feeding since its last count
+    (`Folded.emptied`): the overview says so, and a count at 0 ends it."""
+
+    def setUp(self):
+        super().setUp()
+        with correction_window(60):
+            self.receive(100, days_ago=30, location=self.silo)
+            self.receive(900, days_ago=30, number='L2', expiry_in=90)
+            for ago in range(28, 8, -1):
+                self.feed_fish(10, ago)
+            services.count(self.user, location=self.store, day=self.day(10), lines=[(self.lot('L2'), D(810))], at=time(7, 0))
+        self.enterContext(correction_window(5))
+        self.item = InventoryItem.objects.get(feed=self.feed)
+
+    def test_it_is_said_until_it_is_counted(self):
+        self.assertEqual(self.on_hand(self.silo), 0)
+        self.assertEqual(read.overview().emptied, [(self.silo, self.item, self.day(19))])
+        for page in self.looks():
+            self.assertContains(page, f'By the book SI-1 (Bergen) has held no {self.item} since')
+            self.assertContains(page, f'{reverse("inventory:count")}?location={self.silo.pk}')
+        services.count(self.user, location=self.silo, day=self.day(1), lines=[(self.lot(), D(0))], at=time(7, 0))
+        self.assertEqual(read.overview().emptied, [])
+
+    def test_not_where_another_silo_was_not_counted_either(self):
+        """The site is read from its first line whatever is done with the empty one: a farm that counts a silo at a time."""
+        other = StorageLocation.objects.create(site=self.bergen, name='Silo 2', code='SI-2', kind='silo')
+        with correction_window(60):
+            self.receive(50, days_ago=30, number='L3', expiry_in=400, location=other)
+        self.assertEqual((self.on_hand(self.silo), read.overview().emptied), (0, []))
+
+    def test_a_deleted_one_is_restored_first(self):
+        self.silo.soft_delete(self.user)
+        for page in self.looks():
+            self.assertContains(page, 'Ask the platform admin to restore it, count it at 0')
+            self.assertNotContains(page, f'{reverse("inventory:count")}?location={self.silo.pk}')
+
+    def test_one_emptied_since_the_last_count_is_an_ordinary_day(self):
+        with correction_window(60):
+            services.count(self.user, location=self.silo, day=self.day(25), lines=[(self.lot(), D(70))], at=time(7, 0))
+            services.count(self.user, location=self.store, day=self.day(24), lines=[(self.lot('L2'), D(900))], at=time(7, 0))
+            services.void(self.user, InventoryOperation.objects.get(kind='count', date=self.day(10)), 'typed twice')
+        self.assertEqual((self.on_hand(self.silo), read.overview().emptied), (0, []))
 
 
 class RanOutTests(FedStoreTestCase):

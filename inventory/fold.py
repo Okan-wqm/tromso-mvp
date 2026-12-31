@@ -368,6 +368,30 @@ class Folded:
         if not any(self.places[location].site == site for location in self.openings):
             yield min(chain[0].days[0] for bucket, chain in self.segments.items() if self.places[bucket[0]].site == site)
 
+    def emptied(self):
+        """[(location, the day of its last draw)]: the locations feeding emptied before their site's last count and nobody
+        counted since. Only the drawing says that they hold nothing, so the site's feeding cannot begin at that count
+        (`begins`): it is read from an earlier one, or from the first line, until they are counted at 0. None where another
+        location holds the feed and was not counted that day either: counting the empty one would change nothing."""
+        found = []
+        for site, first in self.since.items():
+            here = {bucket[0] for bucket in self.segments if self.places[bucket[0]].site == site}
+            days_counted = [op.day for op in self.counts if op.day < first and op.location in here]
+            if not days_counted:
+                continue
+            last, eve = max(days_counted), first - timedelta(days=1)
+            left = {location: [bucket for bucket in self.segments if bucket[0] == location]
+                    for location in here - {op.location for op in self.counts if op.day >= last}}
+            if any(self.balance(bucket, eve) for buckets in left.values() for bucket in buckets):
+                continue
+            for location, buckets in left.items():
+                drawn = [days[-1] for bucket in buckets for days, _totals in self.drawn[bucket].values() if days]
+                if drawn and max(drawn) < last and any(
+                        segment.values[segment.index(eve)] > 0 for segment in (
+                            self._segment(bucket, eve, counted=True)[1] for bucket in buckets) if segment.index(eve) is not None):
+                    found.append((location, max(drawn)))
+        return found
+
     def begun(self, site, day, fed):
         """The feedings among `fed` (the site's, of `day` on) the book is drawn from when its feeding begins on `day`
         (`begins`), or None when it may not: one given between two of the day's first counts drew from a location not

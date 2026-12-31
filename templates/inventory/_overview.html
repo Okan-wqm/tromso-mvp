@@ -9,6 +9,9 @@
 {% for row in s.stranded %}
 <p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% blocktrans trimmed with held=row.quantity|quantity:row.item.get_unit_display item=row.item lot=row.lot location=row.location.code site=row.site.name %}By the book {{ location }} ({{ site }}) holds {{ held }} of {{ item }}, lot {{ lot }}, and {{ location }} is deleted. Ask the platform admin to restore it, then count, move or write off what is there.{% endblocktrans %}</p>
 {% endfor %}
+{% for row in emptied %}
+<p class="notice">{% include "icons/_icon.html" with name="info" %}{% if row.location.is_deleted %}{% blocktrans trimmed with location=row.location.code site=row.location.site.name item=row.item date=row.day|date:"DATE_FORMAT" %}By the book {{ location }} ({{ site }}), deleted since, has held no {{ item }} since {{ date }}: feeding emptied it, and nobody counted it. Ask the platform admin to restore it, count it at 0 and delete it again: until then every feeding of the time before is read again, and the pages of the store open slower.{% endblocktrans %}{% else %}{% blocktrans trimmed with location=row.location.code site=row.location.site.name item=row.item date=row.day|date:"DATE_FORMAT" %}By the book {{ location }} ({{ site }}) has held no {{ item }} since {{ date }}: feeding emptied it, and nobody counted it. Count it at 0: until then every feeding of the time before is read again, and the pages of the store open slower.{% endblocktrans %}{% endif %}{% if row.url %} <a href="{{ row.url }}" data-modal>{% trans "Count a location" %}</a>{% endif %}</p>
+{% endfor %}
 {% if not s.site_items and not s.low %}
 <div class="empty">
   {% include "icons/_icon.html" with name="package" %}

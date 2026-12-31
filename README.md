@@ -2858,6 +2858,12 @@ the database checks all of it, and the form says it on the field. The unit is th
 is seeded**: the owner enters the values a vet or a guideline gives (starting points for Atlantic salmon
 are in the bug document, not in the database).
 
+**What a limit would change now** (the owner's suggestions, A10; `farm/water/effect.py`) is said in its form as the bounds are typed: how many of the units that hold
+the species would be critical (five of them named), or have a warning, how many are until now, and apart, never as OK, how many have only
+an old value, one that cannot be evaluated, or none. The pages' own read and judge are asked twice, as the limits stand and with this one
+(`evaluate.trying`): there is no second judge, and nothing is written. A limit sent before that was seen, which would change
+a unit now, comes back once with the sentence; the next Save keeps it. It is told only to a person who may read the water, of the units whose fish they may see.
+
 **Judged on read** (`farm/water/evaluate.py`, `farm/water/read.py`); nothing about a status is stored:
 - Inside the warning bounds a value is ok, outside them a warning, outside the critical bounds critical;
   a value on a bound is in the inner band.

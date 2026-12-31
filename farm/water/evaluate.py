@@ -14,6 +14,8 @@ a limit changed today re-judges every sample at once (the source froze it at wri
 - A value older than its parameter's freshness is "stale" (shown with its age), never ok. The freshness and the clock
   tolerance are the user's reference data (farm/water/freshness.py), read once per page and per alarm pass.
 - A unit's status is the worst status of its fresh values; stale when nothing is fresh."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import timedelta
 from decimal import Decimal
 
@@ -96,10 +98,27 @@ def crossed(value, limit):
     return None
 
 
+_tried = ContextVar('a water limit tried before it is saved', default=None)
+
+
+@contextmanager
+def trying(limit, instead_of=None):
+    """Inside it every value is judged as if `limit` were saved, in the place of the row whose id is `instead_of`: what it would change
+    now (farm/water/effect.py) is asked of the pages' own read and judge, never of a second one."""
+    token = _tried.set((limit, instead_of))
+    try:
+        yield
+    finally:
+        _tried.reset(token)
+
+
 class Limits:
-    """The live limit rows, found by species, parameter and water type."""
+    """The live limit rows, found by species, parameter and water type; with the one that is tried (`trying`)."""
 
     def __init__(self, rows):
+        limit, instead_of = _tried.get() or (None, None)
+        if limit is not None:
+            rows = [*(row for row in rows if row.pk != instead_of), limit]
         self.rows = {(row.species_id, row.parameter, row.water_type): row for row in rows}
 
     def applying(self, species_id, parameter, water_type):

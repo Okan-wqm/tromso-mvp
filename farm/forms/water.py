@@ -12,9 +12,11 @@ import uuid
 from decimal import ROUND_CEILING, Decimal
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import QueryDict
 from django.utils import formats, timezone
+from django.utils.crypto import salted_hmac
 from django.utils.html import format_html_join
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
@@ -30,7 +32,8 @@ from ..models.site import ALTITUDE_HIGH, ALTITUDE_LOW, zone_of
 from ..models.water import BOUNDS, PH_SCALE_CHOICES, PhosphateUnit
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, PointKind, owner_type_of, site_of
 from ..templatetags.water import limit_text, source
-from ..water import again, calculation, chemistry, deffeyes, dosing, messages, parameters, read, services
+from ..water import (again, calculation, chemistry, deffeyes, dosing, effect as water_effect, messages, parameters, read,
+                     services)
 from ..water.parameters import GROUPS, MEASURED
 from .stock import DECIMAL, Acknowledged, FiguresAsked, ServiceErrors, VoidForm
 
@@ -501,12 +504,25 @@ WATER_LIMIT_TABS = [
 ]
 
 
+EFFECT_OF = ('species', 'parameter', 'water_type', *BOUNDS)     # what decides what a limit changes
+
+
+class ShownInput(forms.HiddenInput):
+    """The mark of what the form has just shown, whatever was sent: the next save says by it that it was seen."""
+
+    shown = ''
+
+    def get_context(self, name, value, attrs):
+        return super().get_context(name, self.shown, attrs)
+
+
 class WaterLimitForm(TabbedForm):
     """A species' limits for one parameter. The bounds are in the parameter's unit, shown once it is chosen
-    (the form is drawn again when the parameter changes, TabbedForm.refresh_on)."""
+    (the form is drawn again when the parameter changes, TabbedForm.refresh_on). What it would change now is said while it is
+    typed, and at the latest once at the save (the suggestions, A10): a statement, never a refusal of the limit."""
 
     tabs = WATER_LIMIT_TABS
-    refresh_on = ('parameter',)
+    refresh_on = ('parameter', 'species', 'water_type', *BOUNDS)        # what it would change now follows them (`_say_effect`)
 
     class Meta:
         model = WaterLimit
@@ -522,8 +538,10 @@ class WaterLimitForm(TabbedForm):
             'reference': forms.TextInput(attrs={'placeholder': _('e.g. the vet, November 2026')}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
+        self.fields['effect_shown'] = forms.CharField(widget=ShownInput, required=False)
         self.fields['species'].queryset = Species.objects.order_by('common_name')
         self.fields['species'].empty_label = _('Select a species')
         self.fields['parameter'].choices = [('', _('Select a parameter'))] + list(parameters.LIMIT_CHOICES)
@@ -534,6 +552,38 @@ class WaterLimitForm(TabbedForm):
                 '%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimal.',
                 '%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimals.', measure.decimals) % {
                 'parameter': measure.label, 'low': measure.low, 'high': measure.high, 'decimals': measure.decimals}
+        if self.draft is not None and (effect := self._effect({name: self.current(name) for name in EFFECT_OF})) and effect.said():
+            self.tabs = [(key, label, [*(item for item in names if item != 'reference'),
+                                       Fieldset(_('What it would change now'), ['reference'], effect.said())])
+                         for key, label, names in self.tabs]                                     # right under the bounds
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.errors or not {*self.changed_data} & {*EFFECT_OF} or cleaned.get('effect_shown') == self._mark(cleaned):
+            return cleaned
+        effect = self._effect(cleaned)
+        if effect and effect.changed:
+            # Typed and sent at once: no draft showed it. Said once, and the next Save of the same limit goes through.
+            raise ValidationError(_('Not saved yet. %(effect)s Save again to keep it.') % {'effect': effect.said()})
+        return cleaned
+
+    @staticmethod
+    def _mark(values):
+        """A limit as the hidden field names the one whose effect was shown: its fish and its bounds, never the counts, which move with
+        every value a sensor sends."""
+        return salted_hmac('farm.water_limit.effect', repr([
+            values['species'].pk, values['parameter'], values['water_type'],
+            *(None if values[bound] is None else values[bound].normalize() for bound in BOUNDS)]), algorithm='sha256').hexdigest()[:20]
+
+    def _effect(self, values):
+        """What the limit would change now (farm/water/effect.py), marked as shown; None for a limit that is not whole or not
+        possible, or a person who may not read the water."""
+        if self.user is None or not self.user.has_perm('farm.view_watermeasurement'):
+            return None
+        effect = water_effect.asked({name: values[name] for name in EFFECT_OF}, None if self.instance._state.adding else self.instance.pk)
+        if effect is not None:
+            self.fields['effect_shown'].widget.shown = self._mark(values)
+        return effect
 
 
 

@@ -726,6 +726,18 @@ msgstr[0] "henüz kapatılmamış %(count)d sensör günü"
 msgstr[1] "henüz kapatılmamış %(count)d sensör günü"
 
 #, python-format
+msgid "%(count)d tank on %(day)s"
+msgid_plural "%(count)d tanks on %(day)s"
+msgstr[0] "%(day)s tarihinde %(count)d tank"
+msgstr[1] "%(day)s tarihinde %(count)d tank"
+
+#, python-format
+msgid "%(count)d task made for the weighings: it is on Tasks."
+msgid_plural "%(count)d tasks made for the weighings: they are on Tasks."
+msgstr[0] "Tartımlar için %(count)d görev oluşturuldu: Görevler sayfasında."
+msgstr[1] "Tartımlar için %(count)d görev oluşturuldu: Görevler sayfasında."
+
+#, python-format
 msgid "%(count)d treatment"
 msgid_plural "%(count)d treatments"
 msgstr[0] "%(count)d tedavi"
@@ -3159,6 +3171,10 @@ msgstr "%(when)s, %(address)s adresine: %(reason)s"
 #, python-format
 msgid "%(when)s, to an address that was erased on request: %(reason)s"
 msgstr "%(when)s, talep üzerine silinmiş bir adrese: %(reason)s"
+
+#, python-format
+msgid "%(who)s: %(part)s until %(day)s"
+msgstr "%(who)s: %(part)s, %(day)s tarihine kadar"
 
 #, python-format
 msgid "%(withdrawal)s, from the product text"
@@ -7902,6 +7918,12 @@ msgstr "Birimler, bir parti ya da bir parti ve birimler seçin."
 
 msgid "Choose who may read it."
 msgstr "Kimin okuyabileceğini seçin."
+
+msgid "Choose who the tasks are for: someone who can read Tasks."
+msgstr "Görevlerin kimin için olduğunu seçin: Görevler’i okuyabilen biri."
+
+msgid "Choose who weighs, or untick the tasks."
+msgstr "Kimin tartacağını seçin ya da görevlerin işaretini kaldırın."
 
 msgid "Christmas Day"
 msgstr "Noel"
@@ -14317,6 +14339,9 @@ msgstr "Üye yap"
 msgid "Make owner"
 msgstr "Sahip yap"
 
+msgid "Make tasks for the weighings"
+msgstr "Tartımlar için görev oluştur"
+
 msgid "Manage holidays"
 msgstr "Tatilleri yönet"
 
@@ -15221,6 +15246,13 @@ msgid ""
 msgstr ""
 "Sunucudan yanıt gelmedi; bu nedenle bunun kaydedildiği kesin değil. Girdikleriniz hâlâ burada. "
 "Yeniden kaydedin: yalnızca bir kez kaydedilir."
+
+msgid ""
+"No approval for research on the fish is written. Write it on the Approval tab, or go on when this"
+" experiment needs none."
+msgstr ""
+"Balıklar üzerinde araştırma için bir onay yazılmamış. Onay sekmesine yazın ya da bu deney onay "
+"gerektirmiyorsa devam edin."
 
 #, python-format
 msgid ""
@@ -17003,6 +17035,14 @@ msgid ""
 msgstr ""
 "Bir kişinin bir süre boyunca bulunması: girişten çıkışa, kişinin kendisi ya da elle girilmiş; "
 "notu gizlenir."
+
+#, python-format
+msgid ""
+"One task a tank, “Weigh the fish”, on its first day in the experiment and on its last: %(days)s. "
+"The growth and the feed conversion are read from the one weighing to the other."
+msgstr ""
+"Tank başına, deneydeki ilk günü ve son günü için birer “Balıkları tartın” görevi: %(days)s. "
+"Büyüme ve yem dönüşümü bir tartımdan ötekine okunur."
 
 #, python-format
 msgid "Only %(available)s %(unit)s of %(item)s, lot %(lot)s, are in %(location)s on %(date)s."
@@ -20241,8 +20281,15 @@ msgstr "Paylaşımlar"
 msgid "Shares of the total sulfide; give the total sulfide for the H₂S and its border."
 msgstr "Toplam sülfürün payları; H₂S ve sınırı için toplam sülfürü girin."
 
+msgid "Shares that end soon"
+msgstr "Yakında bitecek paylaşımlar"
+
 msgid "Sharing"
 msgstr "Paylaşım"
+
+#, python-format
+msgid "Sharing of %(code)s"
+msgstr "%(code)s paylaşımı"
 
 msgid "Shift"
 msgstr "Vardiya"
@@ -20575,6 +20622,9 @@ msgstr ""
 
 msgid "Someone changed this entry while you were reading it. Read it again before you review it."
 msgstr "Siz okurken biri bu kaydı değiştirdi. İncelemeden önce yeniden okuyun."
+
+msgid "Someone chosen for the weighings does not see the tanks of this experiment: choose again."
+msgstr "Tartımlar için seçilenlerden biri bu deneyin tanklarını görmüyor: yeniden seçin."
 
 #. Translators: %(name)s is the kind of record in lower case (e.g. site).
 #, python-format
@@ -21729,6 +21779,14 @@ msgstr ""
 msgid "The annual duties of each site"
 msgstr "Her sahanın yıllık yükümlülükleri"
 
+#, python-format
+msgid "The approval %(ref)s ended on %(day)s."
+msgstr "%(ref)s onayı %(day)s tarihinde bitti."
+
+#, python-format
+msgid "The approval %(ref)s ends on %(day)s, before the last day of the experiment (%(last)s)."
+msgstr "%(ref)s onayı %(day)s tarihinde, deneyin son gününden (%(last)s) önce bitiyor."
+
 msgid "The areas’ rules"
 msgstr "Bölgelerin kuralları"
 
@@ -22071,6 +22129,11 @@ msgstr ""
 
 msgid "The day cannot be in the future."
 msgstr "Gün gelecekte olamaz."
+
+msgid "The day changed while you were saving, so nothing was saved: look again and save once more."
+msgstr ""
+"Siz kaydederken gün değişti, bu yüzden hiçbir şey kaydedilmedi: yeniden bakıp bir kez daha "
+"kaydedin."
 
 msgid ""
 "The day it happened (for a site taken into use or emptied: the day its first fish came in or its "
@@ -22907,6 +22970,12 @@ msgstr ""
 msgid "The last day of employment; the placement then ends with it. Empty while they work here."
 msgstr "İstihdamın son günü; yerleştirme de onunla biter. Burada çalıştığı sürece boş."
 
+#, python-format
+msgid ""
+"The last day of the approval %(ref)s is not written, so it cannot be said whether it covers the "
+"experiment."
+msgstr "%(ref)s onayının son günü yazılmamış, bu yüzden deneyi kapsayıp kapsamadığı söylenemez."
+
 msgid "The last day of the course, planned up to 28 days ahead. The withdrawal counts from it."
 msgstr "Kürün son günü, en fazla 28 gün ileriye planlanabilir. Arınma süresi ondan sayılır."
 
@@ -22974,6 +23043,18 @@ msgstr "Sayıların dayandığı yasa ya da tarihiyle birlikte anlaşma."
 
 msgid "The layout as text"
 msgstr "Metin olarak yerleşim"
+
+msgid "The lead is told before a share ends (days)"
+msgstr "Bir paylaşım bitmeden önce yürütücüye söylenir (gün)"
+
+msgid ""
+"The lead of an experiment is told that a share of it ends this many days before it does, on the "
+"experiment’s page and on the list of experiments, so that who still needs the data keeps reading "
+"it. Nobody else is told. 1 to 90; 7 until you set another."
+msgstr ""
+"Bir deneyin yürütücüsüne, bir paylaşımının biteceği bu kadar gün önceden deneyin sayfasında ve "
+"deney listesinde söylenir; böylece verilere hâlâ ihtiyacı olan okumaya devam edebilir. Başka "
+"kimseye söylenmez. 1 ile 90; siz değiştirene kadar 7."
 
 msgid "The leave was shortened."
 msgstr "İzin kısaltıldı."
@@ -23456,6 +23537,9 @@ msgid ""
 msgstr ""
 "Tedarikçide ulaşılacak kişiler: satış, sipariş, teknik destek, nöbetçi veteriner. En fazla biri "
 "birincil kişi olabilir. Kişiler, tedarikçi bilgilerinden ayrı kaydedilir."
+
+msgid "The people who can read Tasks and see the tanks of this experiment."
+msgstr "Görevler’i okuyabilen ve bu deneyin tanklarını gören kişiler."
 
 msgid ""
 "The people whose role holds Regulatory reports read these tanks too, by their code, with the "
@@ -25188,6 +25272,9 @@ msgstr ""
 msgid "These warnings name confidential work that is not shared with you."
 msgstr "Bu uyarılar sizinle paylaşılmayan gizli bir çalışmayı anıyor."
 
+msgid "They end by themselves. Renew on Sharing the ones that are still needed."
+msgstr "Kendiliğinden biterler. Hâlâ gerekenleri Paylaşım sayfasında yenileyin."
+
 msgid ""
 "They keep the link, but it does not count while this is deleted; restoring it brings the link "
 "back."
@@ -26868,6 +26955,13 @@ msgstr "Haftalık ortalamalar"
 msgid "Weeks"
 msgstr "Haftalar"
 
+msgid ""
+"Weigh a sample of the fish of this unit on this day and record the weighing: the growth and the "
+"feed conversion are read from one weighing to the next."
+msgstr ""
+"Bu gün bu birimdeki balıklardan bir örnek tartın ve tartımı kaydedin: büyüme ve yem dönüşümü bir "
+"tartımdan ötekine okunur."
+
 #, python-format
 msgid "Weigh now: the estimate is %(days)s day old"
 msgid_plural "Weigh now: the estimate is %(days)s days old"
@@ -26885,6 +26979,17 @@ msgid "Weigh soon: %(days)s day since the last measured weight"
 msgid_plural "Weigh soon: %(days)s days since the last measured weight"
 msgstr[0] "Yakında tartın: son ölçülen ağırlıktan bu yana %(days)s gün"
 msgstr[1] "Yakında tartın: son ölçülen ağırlıktan bu yana %(days)s gün"
+
+msgid "Weigh the fish"
+msgstr "Balıkları tartın"
+
+msgid ""
+"Weigh the fish at the move: in the old tank on its last day, in the new tank on its first. The "
+"feed conversion is read from one weighing to the next, so a tank without them is left out of the "
+"replicate’s."
+msgstr ""
+"Balıkları taşırken tartın: eski tankta son gününde, yeni tankta ilk gününde. Yem dönüşümü bir "
+"tartımdan ötekine okunur, bu yüzden tartımı olmayan tank tekrarın yem dönüşümüne katılmaz."
 
 msgid "Weighed"
 msgstr "Tartıldı"
@@ -27564,6 +27669,9 @@ msgstr "Balığı kim sattı?"
 
 msgid "Who supplied it is not said: the treatment is saved and marked until it is completed."
 msgstr "Kimin tedarik ettiği belirtilmedi: tedavi kaydedilir ve tamamlanana kadar işaretli kalır."
+
+msgid "Who weighs"
+msgstr "Kim tartacak"
 
 msgid "Who would be told now"
 msgstr "Şimdi kime haber giderdi"

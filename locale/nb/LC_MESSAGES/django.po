@@ -717,6 +717,18 @@ msgstr[0] "%(count)d sensordag ikke lukket ennå"
 msgstr[1] "%(count)d sensordager ikke lukket ennå"
 
 #, python-format
+msgid "%(count)d tank on %(day)s"
+msgid_plural "%(count)d tanks on %(day)s"
+msgstr[0] "%(count)d kar %(day)s"
+msgstr[1] "%(count)d kar %(day)s"
+
+#, python-format
+msgid "%(count)d task made for the weighings: it is on Tasks."
+msgid_plural "%(count)d tasks made for the weighings: they are on Tasks."
+msgstr[0] "%(count)d oppgave er laget for veiingene: den ligger under Oppgaver."
+msgstr[1] "%(count)d oppgaver er laget for veiingene: de ligger under Oppgaver."
+
+#, python-format
 msgid "%(count)d treatment"
 msgid_plural "%(count)d treatments"
 msgstr[0] "%(count)d behandling"
@@ -3137,6 +3149,10 @@ msgstr "%(when)s, til %(address)s: %(reason)s"
 #, python-format
 msgid "%(when)s, to an address that was erased on request: %(reason)s"
 msgstr "%(when)s, til en adresse som er slettet på forespørsel: %(reason)s"
+
+#, python-format
+msgid "%(who)s: %(part)s until %(day)s"
+msgstr "%(who)s: %(part)s til %(day)s"
 
 #, python-format
 msgid "%(withdrawal)s, from the product text"
@@ -7873,6 +7889,12 @@ msgstr "Velg enheter, en fiskegruppe, eller en fiskegruppe og enheter."
 
 msgid "Choose who may read it."
 msgstr "Velg hvem som kan lese det."
+
+msgid "Choose who the tasks are for: someone who can read Tasks."
+msgstr "Velg hvem oppgavene er for: noen som kan lese Oppgaver."
+
+msgid "Choose who weighs, or untick the tasks."
+msgstr "Velg hvem som veier, eller fjern krysset for oppgavene."
 
 msgid "Christmas Day"
 msgstr "Første juledag"
@@ -14252,6 +14274,9 @@ msgstr "Gjør til medlem"
 msgid "Make owner"
 msgstr "Gjør til eier"
 
+msgid "Make tasks for the weighings"
+msgstr "Lag oppgaver for veiingene"
+
 msgid "Manage holidays"
 msgstr "Administrer helligdager"
 
@@ -15158,6 +15183,13 @@ msgid ""
 msgstr ""
 "Det kom ikke noe svar fra serveren, så det er ikke sikkert at dette ble lagret. Det du skrev inn,"
 " står her fortsatt. Lagre på nytt: det blir registrert bare én gang."
+
+msgid ""
+"No approval for research on the fish is written. Write it on the Approval tab, or go on when this"
+" experiment needs none."
+msgstr ""
+"Ingen godkjenning for forsøk på fisken er skrevet inn. Skriv den på fanen Godkjenning, eller gå "
+"videre når forsøket ikke trenger noen."
 
 #, python-format
 msgid ""
@@ -16946,6 +16978,14 @@ msgid ""
 msgstr ""
 "Én periode med en persons tilstedeværelse: fra en innstempling til en utstempling, av personen "
 "selv eller lagt inn for hånd; merknaden er maskert."
+
+#, python-format
+msgid ""
+"One task a tank, “Weigh the fish”, on its first day in the experiment and on its last: %(days)s. "
+"The growth and the feed conversion are read from the one weighing to the other."
+msgstr ""
+"Én oppgave per kar, «Vei fisken», på karets første dag i forsøket og på dets siste: %(days)s. "
+"Veksten og fôrfaktoren leses fra den ene veiingen til den andre."
 
 #, python-format
 msgid "Only %(available)s %(unit)s of %(item)s, lot %(lot)s, are in %(location)s on %(date)s."
@@ -20186,8 +20226,15 @@ msgstr "Delinger"
 msgid "Shares of the total sulfide; give the total sulfide for the H₂S and its border."
 msgstr "Andeler av totalt sulfid; oppgi totalt sulfid for H₂S og grensen."
 
+msgid "Shares that end soon"
+msgstr "Delinger som snart utløper"
+
 msgid "Sharing"
 msgstr "Deling"
+
+#, python-format
+msgid "Sharing of %(code)s"
+msgstr "Deling av %(code)s"
 
 msgid "Shift"
 msgstr "Skift"
@@ -20520,6 +20567,9 @@ msgstr ""
 
 msgid "Someone changed this entry while you were reading it. Read it again before you review it."
 msgstr "Noen endret denne oppføringen mens du leste den. Les den igjen før du gjennomgår den."
+
+msgid "Someone chosen for the weighings does not see the tanks of this experiment: choose again."
+msgstr "Noen som er valgt til veiingene, ser ikke karene i dette forsøket: velg på nytt."
 
 #. Translators: %(name)s is the kind of record in lower case (e.g. site).
 #, python-format
@@ -21662,6 +21712,14 @@ msgstr ""
 msgid "The annual duties of each site"
 msgstr "Hver lokalitets årlige plikter"
 
+#, python-format
+msgid "The approval %(ref)s ended on %(day)s."
+msgstr "Godkjenningen %(ref)s gikk ut %(day)s."
+
+#, python-format
+msgid "The approval %(ref)s ends on %(day)s, before the last day of the experiment (%(last)s)."
+msgstr "Godkjenningen %(ref)s går ut %(day)s, før den siste dagen av forsøket (%(last)s)."
+
 msgid "The areas’ rules"
 msgstr "Områdenes regler"
 
@@ -22002,6 +22060,9 @@ msgstr ""
 
 msgid "The day cannot be in the future."
 msgstr "Dagen kan ikke være i fremtiden."
+
+msgid "The day changed while you were saving, so nothing was saved: look again and save once more."
+msgstr "Døgnet skiftet mens du lagret, så ingenting ble lagret: se over og lagre en gang til."
 
 msgid ""
 "The day it happened (for a site taken into use or emptied: the day its first fish came in or its "
@@ -22840,6 +22901,14 @@ msgstr ""
 msgid "The last day of employment; the placement then ends with it. Empty while they work here."
 msgstr "Siste dag i ansettelsen; plasseringen slutter da også. Tom så lenge de jobber her."
 
+#, python-format
+msgid ""
+"The last day of the approval %(ref)s is not written, so it cannot be said whether it covers the "
+"experiment."
+msgstr ""
+"Den siste dagen for godkjenningen %(ref)s er ikke skrevet inn, så det kan ikke sies om den dekker"
+" forsøket."
+
 msgid "The last day of the course, planned up to 28 days ahead. The withdrawal counts from it."
 msgstr "Siste dag i behandlingen, planlagt inntil 28 dager frem. Tilbakeholdelsestiden regnes fra den."
 
@@ -22907,6 +22976,18 @@ msgstr "Loven, eller avtalen med dato, som tallene kommer fra."
 
 msgid "The layout as text"
 msgstr "Oppsettet som tekst"
+
+msgid "The lead is told before a share ends (days)"
+msgstr "Lederen får beskjed før en deling utløper (dager)"
+
+msgid ""
+"The lead of an experiment is told that a share of it ends this many days before it does, on the "
+"experiment’s page and on the list of experiments, so that who still needs the data keeps reading "
+"it. Nobody else is told. 1 to 90; 7 until you set another."
+msgstr ""
+"Lederen for et forsøk får beskjed om at en deling av det utløper så mange dager før den gjør det,"
+" på forsøkets side og på listen over forsøk, slik at den som fortsatt trenger dataene, kan lese "
+"dem videre. Ingen andre får beskjed. 1 til 90; 7 til du setter noe annet."
 
 msgid "The leave was shortened."
 msgstr "Permisjonen ble forkortet."
@@ -23381,6 +23462,9 @@ msgid ""
 msgstr ""
 "Personene å kontakte hos leverandøren: salg, bestillinger, teknisk støtte, vakthavende veterinær."
 " Høyst én kan være hovedkontakt. Kontaktpersonene lagres separat fra leverandøropplysningene."
+
+msgid "The people who can read Tasks and see the tanks of this experiment."
+msgstr "De som kan lese Oppgaver og ser karene i dette forsøket."
 
 msgid ""
 "The people whose role holds Regulatory reports read these tanks too, by their code, with the "
@@ -25112,6 +25196,9 @@ msgstr ""
 msgid "These warnings name confidential work that is not shared with you."
 msgstr "Disse advarslene nevner konfidensielt arbeid som ikke er delt med deg."
 
+msgid "They end by themselves. Renew on Sharing the ones that are still needed."
+msgstr "De utløper av seg selv. Forny på Deling dem som fortsatt trengs."
+
 msgid ""
 "They keep the link, but it does not count while this is deleted; restoring it brings the link "
 "back."
@@ -26794,6 +26881,13 @@ msgstr "Ukesnitt"
 msgid "Weeks"
 msgstr "Uker"
 
+msgid ""
+"Weigh a sample of the fish of this unit on this day and record the weighing: the growth and the "
+"feed conversion are read from one weighing to the next."
+msgstr ""
+"Vei et utvalg av fisken i denne enheten denne dagen og registrer veiingen: veksten og fôrfaktoren"
+" leses fra én veiing til den neste."
+
 #, python-format
 msgid "Weigh now: the estimate is %(days)s day old"
 msgid_plural "Weigh now: the estimate is %(days)s days old"
@@ -26811,6 +26905,18 @@ msgid "Weigh soon: %(days)s day since the last measured weight"
 msgid_plural "Weigh soon: %(days)s days since the last measured weight"
 msgstr[0] "Vei snart: %(days)s dag siden siste målte vekt"
 msgstr[1] "Vei snart: %(days)s dager siden siste målte vekt"
+
+msgid "Weigh the fish"
+msgstr "Vei fisken"
+
+msgid ""
+"Weigh the fish at the move: in the old tank on its last day, in the new tank on its first. The "
+"feed conversion is read from one weighing to the next, so a tank without them is left out of the "
+"replicate’s."
+msgstr ""
+"Vei fisken ved flyttingen: i det gamle karet på dets siste dag, i det nye på dets første. "
+"Fôrfaktoren leses fra én veiing til den neste, så et kar uten dem holdes utenfor replikatets "
+"fôrfaktor."
 
 msgid "Weighed"
 msgstr "Veid"
@@ -27491,6 +27597,9 @@ msgstr "Hvem solgte fisken?"
 
 msgid "Who supplied it is not said: the treatment is saved and marked until it is completed."
 msgstr "Hvem som leverte det er ikke oppgitt: behandlingen lagres og merkes til det er fullført."
+
+msgid "Who weighs"
+msgstr "Hvem veier"
 
 msgid "Who would be told now"
 msgstr "Hvem som ville fått varsel nå"

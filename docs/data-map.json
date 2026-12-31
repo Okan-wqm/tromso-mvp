@@ -1953,6 +1953,7 @@
           "read_by": [
             "alarms",
             "core",
+            "experiments",
             "farm",
             "farm/harvest",
             "farm/health",
@@ -1964,6 +1965,7 @@
           ],
           "shown_at": [
             "core",
+            "experiments",
             "farm",
             "farm/harvest",
             "farm/health",
@@ -5684,6 +5686,7 @@
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_migration_copied_words.py",
         "experiments/tests/test_moved_out.py",
+        "experiments/tests/test_one_clock.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_plan_enough_sealed.py",
@@ -8100,6 +8103,30 @@
           "unseen": ""
         },
         {
+          "name": "share_ending_days",
+          "field": "share_ending_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Experiments"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "experiments"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "experiments"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "oxygen_tolerance_pct",
           "field": "oxygen_tolerance_pct",
           "type": "smallint",
@@ -8528,6 +8555,12 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_share_ending_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_oxygen_tolerance_pct",
           "kind": "check",
           "fields": [],
@@ -8682,6 +8715,7 @@
             "report_weighing_days": "Reports",
             "duty_soon_days": "Reports",
             "task_ahead_days": "Tasks",
+            "share_ending_days": "Experiments",
             "oxygen_tolerance_pct": "Water",
             "salted_window_days": "Water",
             "salted_spread_hours": "Water",
@@ -8760,6 +8794,7 @@
         "hr/tests/test_copy_week.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
+        "experiments/tests/test_sharing.py",
         "experiments/tests/world.py",
         "sensors/tests/test_calibration_days.py",
         "sensors/tests/test_read.py",
@@ -10785,6 +10820,7 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_sealing_schema.py",
+        "experiments/tests/test_sharing.py",
         "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_tasks_out_of_sight.py",
@@ -11601,12 +11637,14 @@
         "experiments/tests/test_end.py",
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_migration_copied_words.py",
+        "experiments/tests/test_one_clock.py",
         "experiments/tests/test_overview.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_placements.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_places_sealed.py",
         "experiments/tests/test_plan_enough_sealed.py",
+        "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
@@ -28348,6 +28386,7 @@
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_hidden_lineage.py",
+        "experiments/tests/test_one_clock.py",
         "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_withheld_assignments.py",
@@ -73685,6 +73724,7 @@
           "why": "",
           "read_by": [
             "config",
+            "experiments",
             "monitoring",
             "tasks"
           ],

@@ -10,6 +10,7 @@ the same seed and steps are the same farm again."""
 import os
 import random
 from collections import defaultdict
+from contextlib import nullcontext
 from datetime import timedelta
 from decimal import Context, Decimal
 from time import perf_counter
@@ -154,12 +155,35 @@ class Comparison:
                 self.found.same(f'who was there at any moment of {day}, by the {whose}',
                                 {(unit, batch) for unit in ids for batch in each.batches_during(unit, day)},
                                 {*start, *((unit, batch) for unit in ids for batch in self.books.came.get((unit, day), ()))})
+        # the same, asked from a day on
+        since, some = self.rng.choice(self.past), self.rng.sample(ids, 3)
+        want = {key for key in self.books.at_end(since - DAY) if key[0] in some} | {
+            (unit, batch) for (unit, day), batches in self.books.came.items() if unit in some and day >= since for batch in batches}
+        self.found.same(f'who was there from {since} on', read.there_since(some, since), want)
+        self.found.same(f'whose lines a write of {since} folds', read.batches_since(some, since), {batch for _unit, batch in want})
+        later = read.Presence.of_units(some, since=since)
+        for day in (since, self.rng.choice([day for day in self.past if day >= since]), max(self.today.values())):
+            self.found.same(f'who was there at any moment of {day}, read from {since} on',
+                            {(unit, batch) for unit in some for batch in later.batches_during(unit, day)}, {
+                                *(key for key in self.books.at_end(day - DAY) if key[0] in some),
+                                *((unit, batch) for unit in some for batch in self.books.came.get((unit, day), ()))})
+        # and asked of the days of a window only, the lines outside it summed
+        first, last = sorted(self.rng.sample(self.past, 2))
+        for more in ({}, {'since': first}):
+            window = read.Presence.of_units(some, first, last, **more)
+            for day in {first, last, first + DAY * self.rng.randint(0, (last - first).days)}:
+                self.found.same(f'who was there at any moment of {day}, read from {first} to {last} {more}',
+                                {(unit, batch) for unit in some for batch in window.batches_during(unit, day)}, {
+                                    *(key for key in self.books.at_end(day - DAY) if key[0] in some),
+                                    *((unit, batch) for unit in some for batch in self.books.came.get((unit, day), ()))})
         days = defaultdict(list)
         for op in self.books.rows.operations:
             for line in op.lines:
                 days[(line.unit, line.batch)].append(op.day)
         there = self.books.at_end(max(self.today.values()) + DAY)
-        self.found.table('the spans', read.spans(), {
+        spans = read.Spans()
+        spans.batches(self.books.rows.batches)
+        self.found.table('the spans', {(unit, batch): span for batch, units in spans.of_batch.items() for unit, span in units.items()}, {
             key: (min(every), None if key in there else max(every)) for key, every in days.items()})
 
     # ---- the feed ---------------------------------------------------------------------------------------------------
@@ -227,11 +251,23 @@ class Comparison:
                 self.found.same(f'the batches {what} in {self.name(unit)} on {day}', set(shares), set(plain))
                 for batch in shares.keys() & plain.keys():
                     self.found.table(f'{what} {self.name(unit, batch)} on {day}', shares[batch], plain[batch])
-        corrections = feeding_read.project([unit.pk for unit in self.units]).projector.corrections
+        ids = [unit.pk for unit in self.units]
+        lives = feeding_read.project(ids, [(unit, self.today[unit]) for unit in ids], since=min(self.books.days))
+        corrections = defaultdict(list)
+        for unit in ids:
+            for each in lives.corrections(unit):
+                corrections[(unit, each.batch_id)].append(each)
         self.found.table('the corrections of the weighings', {
             self.name(*key): [(each.day, each.estimated_g) for each in found] for key, found in corrections.items() if found},
             {self.name(*key): [(day, average) for day, average, *_rest in found] for key, found in self.books.corrections.items()
              if found and key[0] in {unit.pk for unit in self.units}})
+        # one unit on one day, read no further back than it needs: every unit today, and some days before
+        for unit, day in [*today, *self.rng.sample(past, 3)]:
+            for more in ({}, {'measured_from': True}):
+                found = feeding_read.project([unit], [(unit, day)], **more)
+                shares = {share.batch_id: self.day_of(share) for share in getattr(found.days.get((unit, day)), 'shares', ())}
+                self.found.table(f'projected alone {self.name(unit)} on {day} {more}', shares, {
+                    batch: self.day_plainly(each) for (where, on, batch), each in self.books.figures.items() if (where, on) == (unit, day)})
         for unit, stock in feeding_read.with_estimates(read.stock_of(self.units)).items():
             kilos, book = ZERO, ZERO
             for share in stock.shares:
@@ -256,6 +292,34 @@ class Comparison:
                     figures = self.books.figures.get((unit, day, batch))
                     want += grams / 1000 if figures is None else figures.start[1] * figures.given_to / 1000
                 self.found.same(f'what a feeding of {day} in {self.name(unit)} is measured against', limit, want)
+
+        self.drawer()
+
+    def drawer(self):
+        """What a unit's drawer asks: its ration today, its week, and what the weighings it lists corrected; and every unit's
+        ration as the alarms ask it."""
+        stock = read.stock_of(self.units)
+        for unit, day in feeding_read.rations_today(stock).items():
+            self.found.table(f'the ration today in {self.name(unit)}', {share.batch_id: self.day_of(share) for share in day.shares}, {
+                batch: self.day_plainly(each) for (where, on, batch), each in self.books.figures.items() if (where, on) == (unit, self.today[unit])})
+        if not stock:
+            return
+        unit = self.rng.choice([each for each in self.units if each.pk in stock])
+        since = self.today[unit.pk] - DAY * self.rng.choice([0, 1, 5, 20, 90, 400])
+        item = feeding_read.figures({unit.pk: stock[unit.pk]}, details=[unit], ration=True, corrected_from=since)[unit.pk]
+        self.found.table(f'the ration in the drawer of {unit.code}', {share.batch_id: self.day_of(share) for share in item.ration.shares}, {
+            batch: self.day_plainly(each) for (where, on, batch), each in self.books.figures.items() if (where, on) == (unit.pk, self.today[unit.pk])})
+        self.found.same(f'the corrections in {unit.code} since {since}', sorted(
+            (each.day, self.name(each.batch_id), each.estimated_g) for each in item.corrections if each.day >= since), sorted(
+            (day, self.name(batch), average) for (where, batch), found in self.books.corrections.items() if where == unit.pk
+            for day, average, *_rest in found if day >= since))
+        production, kilos = any(not share.cleaner for share in stock[unit.pk].shares), ZERO
+        for back in range(7):
+            day = self.today[unit.pk] - DAY * back
+            kilos += next((sum(found, ZERO) for state in (self.books.at_end(day - DAY), self.books.at_end(day)) if (found := [
+                grams / 1000 for (where, batch), (_fish, grams, _stay) in state.items()
+                if where == unit.pk and (batch in self.books.rows.cleaner) != production])), ZERO)
+        self.found.same(f'the fish of a week in {unit.code}', rounded((item.week.biomass_days_kg,)), rounded((kilos,)))
 
     # ---- the feed conversion ----------------------------------------------------------------------------------------
     def conversion(self):
@@ -436,7 +500,9 @@ class RandomFarms:
                 found = Differences(f'farm {seed}, step {number}')
                 self.a_step(farm, found)
                 if number % EVERY == 0 or number == STEPS:
-                    Comparison(farm, found).everything()
+                    # as a page reads, its stock lines once (farm/stock/middleware.py), and as a write reads, each time anew
+                    with read.read_once() if number // EVERY % 2 else nullcontext():
+                        Comparison(farm, found).everything()
                 compared += found.compared
                 if found:
                     self.fail(f'Farm {seed} (RANDOM_FARMS={seed} RANDOM_FARM_STEPS={STEPS}): {len(found)} differences\n'

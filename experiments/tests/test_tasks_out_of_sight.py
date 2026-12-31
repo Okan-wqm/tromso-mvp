@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from core import audit, sealing
 from core.models import AuditLog
-from core.testing import one_moment
+from core.testing import NoMidnightInside, one_moment
 from farm.tests.helpers import role
 from tasks import places, read
 from tasks.models import Task, TaskSeries
@@ -24,7 +24,7 @@ from . import world
 LIST = reverse('tasks:taskseries_list')
 
 
-class SealedPlaceTestCase(TestCase):
+class SealedPlaceTestCase(NoMidnightInside, TestCase):
     @classmethod
     def setUpTestData(cls):
         world.build_open(cls)
@@ -437,7 +437,9 @@ class WeighingTaskTests(BookedTestCase):
                      for view in ('', 'open', 'done')]
             asked += [f'{reverse("farm:production_units")}?ui={look}&unit={self.open_tank.pk}' for look in ('classic', 'next')]
             asked += [f'{reverse("core:activity_log")}?ui=classic', f'{reverse("production_home")}?ui=next']
-            return {url: world.page_text(self.client.get(url)) for url in asked}
+            pages = {url: self.client.get(url) for url in asked}
+            self.assertEqual({page.status_code for page in pages.values()}, {200})
+            return {url: world.page_text(page) for url, page in pages.items()}
         with one_moment():
             before = reads()
             self.assertTrue(all(self.open_tank.code in page for url, page in before.items() if 'unit=' in url))

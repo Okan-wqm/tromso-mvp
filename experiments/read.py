@@ -53,6 +53,10 @@ from .models import (
 )
 
 ONE_DAY = timedelta(days=1)
+# How many tanks `daily` asks the feeding's walk for at once. Memory, not a rule of the farm: a tank's days are dropped before
+# the next tanks are read (24 tanks over two years at once took a server's worker half a gigabyte).
+TANKS_AT_ONCE = 4
+NO_FISH = (0, Decimal(0))       # TankDay's figures of a day without fish of the experiment's species
 
 
 @dataclass(frozen=True)
@@ -530,31 +534,35 @@ class TankDay:
 
 def daily(experiment, today=None):
     """[TankDay] of an experiment: every tank on every day of its placements that is over, in the order of its design; none
-    for a draft (nothing has begun). One walk of the feeding for all of them: the estimate of a day is the one the unit's
-    drawer and the meal board show on it, never a second calculation."""
+    for a draft (nothing has begun). The estimate of a day is the one the unit's drawer and the meal board show on it, never a
+    second calculation."""
     if experiment.status == Status.DRAFT:
         return []
     yesterday = (today or experiments_sealing.today(experiment.site)) - ONE_DAY
     asked = [(cell, day) for cell in cells(experiment) for day in _days(cell.first, _until(cell, yesterday))]
     if not asked:
         return []
-    found = feeding_read.project(sorted({cell.unit.pk for cell, _day in asked}),
-                                 [(cell.unit.pk, day) for cell, day in asked]).days
-    held = {share.batch_id for unit_day in found.values() for share in unit_day.shares}
-    mine = set(Batch.all_objects.filter(pk__in=held, species=experiment.species_id).values_list('pk', flat=True))
-    return [_tank_day(cell, day, found.get((cell.unit.pk, day)), mine) for cell, day in asked]
+    units = sorted({cell.unit.pk for cell, _day in asked})
+    days = {}
+    for some in (units[at:at + TANKS_AT_ONCE] for at in range(0, len(units), TANKS_AT_ONCE)):
+        found = feeding_read.project(some, [(cell.unit.pk, day) for cell, day in asked if cell.unit.pk in some]).days
+        batches = stock_read.batches_of({share.batch_id for unit_day in found.values() for share in unit_day.shares})
+        mine = {pk for pk, batch in batches.items() if batch.species_id == experiment.species_id}
+        days.update({key: _tank_day(unit_day, mine) for key, unit_day in found.items()})
+    return [TankDay(cell, day, *days.get((cell.unit.pk, day), NO_FISH)) for cell, day in asked]
 
 
-def _tank_day(cell, day, unit_day, mine):
-    shares = [share for share in unit_day.shares if share.batch_id in mine] if unit_day is not None else []
+def _tank_day(unit_day, mine):
+    """The figures of a TankDay, from its fish on."""
+    shares = [share for share in unit_day.shares if share.batch_id in mine]
     if not shares:
-        return TankDay(cell, day, 0, Decimal(0))
+        return NO_FISH
     grown = all(share.measured_on is not None and not share.end.cleaner_fish and (share.fed_since_kg or not share.blind_days)
                 for share in shares)
-    return TankDay(cell, day, sum(share.fish for share in shares),
-                   sum((share.biomass_kg for share in shares), Decimal(0)) if grown else None,
-                   min((share.measured_on for share in shares if share.measured_on), default=None),
-                   max(share.blind_days for share in shares), max(share.outside_days for share in shares))
+    return (sum(share.fish for share in shares),
+            sum((share.biomass_kg for share in shares), Decimal(0)) if grown else None,
+            min((share.measured_on for share in shares if share.measured_on), default=None),
+            max(share.blind_days for share in shares), max(share.outside_days for share in shares))
 
 
 def led(user):

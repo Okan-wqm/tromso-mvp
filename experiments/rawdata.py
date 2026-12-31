@@ -6,8 +6,9 @@ fed to the experiment's fish (read.feed_target), the stock lines (counts and wei
 moved), the sea-lice counts and the water measured at the tank's own sampling points or its system's; and a row for a tank
 that left before its last booked day, with the reason typed. Beside what was recorded, each tank has two rows `daily` for
 every day that is over (read.daily): `count`, its fish at the end of the day, and `biomass_kg_estimated`, their biomass at
-the weight the pages estimate, never a measured one: the source says the day of the weighing it runs from and what it
-lacks, and the value is empty on a day without an estimate, the source saying why. Long format, so
+the weight the pages estimate, named so on every day (on a weighing's own it is the weight measured): the source says the
+day of the weighing it runs from and what it lacks, and the value is empty on a day without an estimate, the source saying
+why. Long format, so
 every kind of record fits the same columns: date (dd.mm.yyyy), time (HH:MM on the site's clock, or empty), group,
 replicate, tank, record, source (the feed, the operation, the sampling point), variable (the column's code, its unit in
 its name), value (a dot for decimals, as analysis tools read it) and date_iso (the date again, yyyy-mm-dd: last, so a script

@@ -616,6 +616,7 @@ SEALED_PAST_THE_SEAL = {
     'farm/withdrawal_gate.py:_weigh': 'the stored row being saved, by its own id',
     'alarms/place.py:places': 'the units and systems of the points of alarms about to open (ids), read as stored by the '
                               'alarm loop',
+    'experiments/read.py:led': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/sealing.py:_members': 'the provider: a person’s team places, what the seal reads grants from',
     'experiments/sealing.py:_shares': 'the provider: a person’s shares, what the seal reads grants from',
     'experiments/sealing.py:hidden_work': 'the provider: the experiments hidden from the person (the seal itself)',
@@ -626,7 +627,6 @@ SEALED_PAST_THE_SEAL = {
     'experiments/sealing.py:load': 'the provider: a person’s viewer (their teams, shares, the private experiments)',
     'experiments/sealing.py:note_reads': 'the provider: which experiments shown were sealed (the read log)',
     'experiments/sealing.py:reach': 'the provider: the person’s Reach, one statement over the experiments',
-    'experiments/services.py:is_lead': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/services.py:take_lead': 'the platform admin takes the lead of an experiment with none: its team as '
                                          'stored, written in one transaction',
     'farm/stock/again.py:_entered_again': 'which voided operations are entered again already, one hidden from the person too: '

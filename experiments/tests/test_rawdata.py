@@ -6,6 +6,7 @@ import io
 import uuid
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -15,11 +16,15 @@ from core import sealing
 from core.models import AccessEvent
 from farm import withdrawal_gate
 from farm.feeding import read as feeding_read, services as feeding_services
+from farm.handling import check
 from farm.models import Feed, FeedingRecord, SamplingPoint, Tank, WaterMeasurement
+from farm.models.handling import KIND_OF_OPERATION
+from farm.models.stock import OperationKind
+from farm.stock import services as stock_services
 
 from farm.tests.helpers import always_in
 
-from .. import rawdata
+from .. import rawdata, read
 from ..models import ExperimentShare, ReplicateUnit
 from . import world
 from .test_overview import RanTrialCase, design_replicate
@@ -159,6 +164,24 @@ class DailyRowsTests(RanTrialCase):
         shown = feeding_read.project([tank.pk], [(tank.pk, day)]).days[(tank.pk, day)].shares[0].biomass_kg
         self.assertGreater(shown, 60)
         self.assertEqual(kilos[day.isoformat()], (stocked, f'{shown:.3f}'))
+
+    def test_the_days_are_the_same_however_many_tanks_are_read_at_once(self):
+        """The feeding is read a few tanks at a time (memory), each with what its fish ate before they came: fish moved from
+        one of the trial's tanks to another keep their estimate."""
+        source, destination, day = self.tanks[2], self.tanks[3], self.day(8)
+        seen = check.assess(KIND_OF_OPERATION[OperationKind.TRANSFER], source, day, self.batches[2],
+                            with_earliest=False).fingerprint
+        stock_services.record_transfer(self.user, source=source, batch=self.batches[2], day=day, legs=[(destination, 400)],
+                                       reason='split', handling_ack=seen)
+        with patch.object(read, 'TANKS_AT_ONCE', 100):
+            whole = read.daily(self.trial)
+        moved = {(row.cell.unit.pk, row.day): row for row in whole}
+        self.assertEqual([moved[tank.pk, day].fish for tank in (source, destination)], [600, 1400])
+        self.assertGreater(moved[destination.pk, day].biomass_kg, 70)            # 1,400 of 50 g, and what they grew
+        with patch.object(read, 'TANKS_AT_ONCE', 1), \
+                patch.object(read.feeding_read, 'project', wraps=feeding_read.project) as walk:
+            self.assertEqual(read.daily(self.trial), whole)
+        self.assertEqual([len(call.args[0]) for call in walk.call_args_list], [1] * len({row.cell.unit.pk for row in whole}))
 
     def test_a_day_without_an_estimate_says_so_and_an_empty_tank_has_no_fish(self):
         replicate, fed, empty = design_replicate(self.trial, 'Control', 1), self.tanks[4], self.tanks[5]

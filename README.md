@@ -5482,7 +5482,9 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
 - **The team** is a list saved as a whole (`RowList`, logged on the experiment as "Team"): a person and their part,
   exactly one lead; only people who can read Experiments are offered, and one kept from before stays in the list.
 - **The read page** (`<id>/view/`, for everyone who may read the tab) shows the details and, in the address's `?tab=`, **Overview**,
-  **Data** or **Team**. The **Overview** says where the experiment is ("Day 23 of 56", "Day 0 is in 5 days", "The final weighing was
+  **Data** or **Team**. Its lead reads above them which **shares end soon** (`read.shares_ending`: within the platform's
+  `share_ending_days`, live and not renewed), as above the list of experiments, with a link to Sharing; nobody else is told.
+  The **Overview** says where the experiment is ("Day 23 of 56", "Day 0 is in 5 days", "The final weighing was
   4 days ago"), lists what is wrong with a draft (the errors and warnings of `design.problems`), and gives a row a replicate, by
   group with a control badge: its tanks and their days, the batches of the species that were in them on those days (cleaner fish
   never count), the fish and biomass now while it runs, the survival with what became of the fish (died, culled, missing, came

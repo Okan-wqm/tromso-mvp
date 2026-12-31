@@ -1,9 +1,9 @@
 """The one write path of the tasks besides creating, editing and deleting them on their pages (core.crud):
 starting, completing, cancelling and reopening a task, ticking a line of its checklist, adding a note, the
-recurring tasks' planned tasks, and the tasks another part of the program makes for the person who asks (`make`). The pages call these functions; later the API and the assistants call the same
-ones. Each runs in one transaction with the task (or the recurring task) locked, and logs what it changed in
-English (core.audit), so a status changes only here, with who and when (the source's update could set a task
-done without either, TSK-10).
+recurring tasks' planned tasks, and the tasks another part of the program makes for the person who asks (`make`). The
+pages call these functions; later the API and the assistants call the same ones. Each runs in one transaction with the
+task (or the recurring task) locked, and logs what it changed in English (core.audit), so a status changes only here,
+with who and when (the source's update could set a task done without either, TSK-10).
 
 Who may do what (owner decision 8: whoever created a task has no rights of their own):
 - start, complete, tick: a person the task is for, or whoever may edit tasks;

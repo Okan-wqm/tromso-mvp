@@ -14147,6 +14147,15 @@ msgstr "Lenke sendt til"
 msgid "List what was delivered."
 msgstr "List opp det som ble levert."
 
+msgid "Listen for ten minutes"
+msgstr "Lytt i ti minutter"
+
+msgid "Listened to until"
+msgstr "Lytting varer til"
+
+msgid "Listening"
+msgstr "Lytter"
+
 msgid "Live"
 msgstr "Gjeldende"
 
@@ -14254,6 +14263,9 @@ msgstr "Lengdegrad er påkrevd for en merd."
 
 msgid "Look at it"
 msgstr "Se på den"
+
+msgid "Looked for at"
+msgstr "Letes etter ved"
 
 msgid "Looks salted: proofs of salt within the last (days)"
 msgstr "Ser ut til å være saltet: målt salt innenfor de siste (dager)"
@@ -16173,6 +16185,16 @@ msgstr "Ingen er planlagt nå heller. Det betyr ikke at ingen er her."
 msgid "Nobody is planned today."
 msgstr "Ingen er planlagt i dag."
 
+msgid ""
+"Nobody listens now. A message is kept only while somebody listens: then the newest one is shown "
+"here as it comes."
+msgstr ""
+"Ingen lytter nå. En melding beholdes bare mens noen lytter: da vises den nyeste her etter hvert "
+"som den kommer."
+
+msgid "Nobody listens now. This is the last message of the time somebody did; it is removed a day after."
+msgstr "Ingen lytter nå. Dette er den siste meldingen fra da noen gjorde det; den fjernes et døgn etterpå."
+
 msgid "Nobody on shift for alarms"
 msgstr "Ingen på vakt for alarmer"
 
@@ -16200,6 +16222,9 @@ msgstr "Ingen (bar jord)"
 
 msgid "None given"
 msgstr "Ingen oppgitt"
+
+msgid "None has come yet since the listening began."
+msgstr "Ingen har kommet ennå siden lyttingen begynte."
 
 msgid ""
 "None of the records this report read has changed since it was filed: the figures differ because a"
@@ -17285,6 +17310,10 @@ msgstr "Bare endringene av %(record)s."
 
 msgid "Only the cleaner-fish report says that no feed was given."
 msgstr "Bare rensefiskrapporten sier at det ikke ble gitt fôr."
+
+#, python-format
+msgid "Only the first %(shown)s are kept and shown."
+msgstr "Bare de første %(shown)s beholdes og vises."
 
 #, python-format
 msgid "Only the last %(most)s weeks of these days are shown."
@@ -18825,6 +18854,13 @@ msgstr "Kvittering eller referanse"
 
 msgid "Receive delivery"
 msgstr "Ta imot varer"
+
+#, python-format
+msgid "Received %(at)s. Its size in bytes: %(size)s."
+msgstr "Mottatt %(at)s. Størrelse i byte: %(size)s."
+
+msgid "Received at"
+msgstr "Mottatt"
 
 msgid "Receiving site’s lokalitetsnummer"
 msgstr "Mottakslokalitetens lokalitetsnummer"
@@ -23280,6 +23316,9 @@ msgstr "Meldingen hadde ingen apparattid: tiden er når den ble mottatt."
 msgid "The message is too large"
 msgstr "Meldingen er for stor"
 
+msgid "The message itself"
+msgstr "Selve meldingen"
+
 #, python-format
 msgid ""
 "The mg/L and the %% disagree by more than %(limit)s %% at this temperature and salinity: check "
@@ -26580,6 +26619,13 @@ msgstr ""
 msgid "Until this is answered the withdrawal counts from the planned day."
 msgstr "Til dette er besvart, regnes tilbakeholdelsestiden fra den planlagte dagen."
 
+msgid ""
+"Until when somebody listens to a sensor device, and its newest message meanwhile; removed a day "
+"after."
+msgstr ""
+"Hvor lenge noen lytter til et sensorapparat, og den nyeste meldingen imens; fjernes et døgn "
+"etterpå."
+
 msgid "Unusual figures confirmed"
 msgstr "Uvanlige tall bekreftet"
 
@@ -29767,6 +29813,12 @@ msgstr "linje fra serveren"
 msgid "lines of the server"
 msgstr "linjer fra serveren"
 
+msgid "listening to a device"
+msgstr "lytting til et apparat"
+
+msgid "listening to devices"
+msgstr "lytting til apparater"
+
 #, python-format
 msgid ""
 "looks every %(tick)s s, passes at least every %(sweep)s s, unchecked after %(stale)s s, a send "
@@ -31038,6 +31090,10 @@ msgstr "ukjent"
 
 msgid "unread"
 msgstr "ulest"
+
+#, python-format
+msgid "until %(at)s. The newest message is shown here as it comes."
+msgstr "til %(at)s. Den nyeste meldingen vises her etter hvert som den kommer."
 
 #, python-format
 msgid "until %(last)s"

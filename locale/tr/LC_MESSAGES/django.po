@@ -14214,6 +14214,15 @@ msgstr "Bağlantının gönderildiği adres"
 msgid "List what was delivered."
 msgstr "Teslim edileni listeleyin."
 
+msgid "Listen for ten minutes"
+msgstr "On dakika dinle"
+
+msgid "Listened to until"
+msgstr "Dinleme bitişi"
+
+msgid "Listening"
+msgstr "Dinleniyor"
+
 msgid "Live"
 msgstr "Geçerli"
 
@@ -14321,6 +14330,9 @@ msgstr "Deniz kafesi için boylam zorunludur."
 
 msgid "Look at it"
 msgstr "Role bak"
+
+msgid "Looked for at"
+msgstr "Aranan yer"
 
 msgid "Looks salted: proofs of salt within the last (days)"
 msgstr "Tuzlanıyor görünüyor: son (gün) içinde tuz kanıtı"
@@ -16232,6 +16244,16 @@ msgstr "Şu an planlı kimse de yok. Bu, burada kimse olmadığı anlamına gelm
 msgid "Nobody is planned today."
 msgstr "Bugün kimse planlanmadı."
 
+msgid ""
+"Nobody listens now. A message is kept only while somebody listens: then the newest one is shown "
+"here as it comes."
+msgstr ""
+"Şu anda dinleyen yok. Mesaj yalnızca biri dinlerken saklanır: o zaman en yenisi geldikçe burada "
+"gösterilir."
+
+msgid "Nobody listens now. This is the last message of the time somebody did; it is removed a day after."
+msgstr "Şu anda dinleyen yok. Bu, son dinleme sırasında gelen en son mesajdır; bir gün sonra silinir."
+
 msgid "Nobody on shift for alarms"
 msgstr "Alarmlar için vardiyada kimse yok"
 
@@ -16263,6 +16285,9 @@ msgstr "Yok (çıplak toprak)"
 
 msgid "None given"
 msgstr "Verilmedi"
+
+msgid "None has come yet since the listening began."
+msgstr "Dinleme başladığından beri henüz mesaj gelmedi."
 
 msgid ""
 "None of the records this report read has changed since it was filed: the figures differ because a"
@@ -17342,6 +17367,10 @@ msgstr "Yalnızca şu kaydın değişiklikleri: %(record)s."
 
 msgid "Only the cleaner-fish report says that no feed was given."
 msgstr "Yalnızca temizleyici balık raporu yem verilmediğini söyler."
+
+#, python-format
+msgid "Only the first %(shown)s are kept and shown."
+msgstr "Yalnızca ilk %(shown)s baytı saklanır ve gösterilir."
 
 #, python-format
 msgid "Only the last %(most)s weeks of these days are shown."
@@ -18885,6 +18914,13 @@ msgstr "Makbuz veya referans"
 
 msgid "Receive delivery"
 msgstr "Teslimat al"
+
+#, python-format
+msgid "Received %(at)s. Its size in bytes: %(size)s."
+msgstr "Alındı: %(at)s. Bayt olarak boyutu: %(size)s."
+
+msgid "Received at"
+msgstr "Alındığı zaman"
 
 msgid "Receiving site’s lokalitetsnummer"
 msgstr "Alıcı sahanın lokalitetsnummer’ı"
@@ -23351,6 +23387,9 @@ msgstr "Mesajda cihaz zamanı yoktu: zaman, mesajın alındığı andır."
 msgid "The message is too large"
 msgstr "Mesaj çok büyük"
 
+msgid "The message itself"
+msgstr "Mesajın kendisi"
+
 #, python-format
 msgid ""
 "The mg/L and the %% disagree by more than %(limit)s %% at this temperature and salinity: check "
@@ -26658,6 +26697,13 @@ msgstr ""
 msgid "Until this is answered the withdrawal counts from the planned day."
 msgstr "Bu yanıtlanana kadar arınma süresi planlanan günden sayılır."
 
+msgid ""
+"Until when somebody listens to a sensor device, and its newest message meanwhile; removed a day "
+"after."
+msgstr ""
+"Bir sensör cihazının ne zamana kadar dinlendiği ve bu sırada gelen en yeni mesajı; bir gün sonra "
+"silinir."
+
 msgid "Unusual figures confirmed"
 msgstr "Olağandışı rakamlar onaylandı"
 
@@ -29846,6 +29892,12 @@ msgstr "sunucu satırı"
 msgid "lines of the server"
 msgstr "sunucu satırları"
 
+msgid "listening to a device"
+msgstr "bir cihazı dinleme"
+
+msgid "listening to devices"
+msgstr "cihazları dinleme"
+
 #, python-format
 msgid ""
 "looks every %(tick)s s, passes at least every %(sweep)s s, unchecked after %(stale)s s, a send "
@@ -31118,6 +31170,10 @@ msgstr "bilinmiyor"
 
 msgid "unread"
 msgstr "okunmamış"
+
+#, python-format
+msgid "until %(at)s. The newest message is shown here as it comes."
+msgstr "bitiş %(at)s. En yeni mesaj geldikçe burada gösterilir."
 
 #, python-format
 msgid "until %(last)s"

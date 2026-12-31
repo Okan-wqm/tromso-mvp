@@ -30,7 +30,9 @@ class NumbersPastTheSealTests(TestCase):
             return set(model.all_objects.values_list('code', flat=True))
 
     def test_the_next_number_is_one_nobody_has_whoever_asks(self):
-        for model, prefix in ((Batch, f'B-{self.today.year}-'), (Experiment, f'E-{self.today.year}-')):
+        for model in (Batch, Experiment):
+            # (of the year they are numbered by: in January the world's fish came in last year's December)
+            prefix = max(self.stored(model)).rpartition('-')[0] + '-'
             taken = {code for code in self.stored(model) if code.startswith(prefix)}
             expected = f'{prefix}{max(int(code[len(prefix):]) for code in taken) + 1:03d}'
             for user in (self.worker, self.overseer, self.lead, self.boss):

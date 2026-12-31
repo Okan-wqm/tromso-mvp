@@ -113,11 +113,13 @@ def as_of(model, moment, deleted=False, **any_of):
         where.append('NOT r.is_deleted')
     seal = sealing.seal_of(model)
     if seal is not None and seal.filters:
-        visible, visible_params = model.all_objects.values('pk').query.sql_with_params()
         # the version as it was: inside the WITH, the table's name stands for the versions valid at the moment
+        with sealing.over_versions():
+            visible, visible_params = model.all_objects.values('pk').query.sql_with_params()
         then = f' WHERE {quote(table)}.{quote(key.column)} IN ({visible})'
         then_params = list(visible_params)
         # and the row as it is now: outside it, the table itself
+        visible, visible_params = model.all_objects.values('pk').query.sql_with_params()
         where.append(f'r.{quote(key.column)} IN ({visible})')
         params += list(visible_params)
     columns = ', '.join(f'r.{quote(field.column)}' for field in fields)
@@ -164,6 +166,12 @@ def sealed_out(rows):
     return rows.exclude(models.Q(HiddenVersions()))
 
 
+def _hidden_keys(model, part):
+    """(sql, params) of the keys of the rows of `model` hidden from whoever is looking; None when its seal hides none."""
+    rows = sealing.hidden(sealing.seal_of(model), part, depth=sealing.seal_depth(model))
+    return None if rows is None else sealing.unsealed(model).filter(rows).order_by().values('pk').query.sql_with_params()
+
+
 class HiddenVersions(models.Expression):
     """The versions of a row hidden from whoever is looking, now or in any version: FALSE for the system and for a
     person from whom nothing is hidden; else, per sealed kept model, its hidden rows now (the seal's condition over the
@@ -193,11 +201,13 @@ class HiddenVersions(models.Expression):
                 continue
             table = model._meta.db_table
             for part in dict.fromkeys((seal.part, *seal.log_parts)):
-                rows = sealing.hidden(seal, part, depth=sealing.seal_depth(model))
+                rows = _hidden_keys(model, part)
                 if rows is None:
                     continue
-                sql, params = sealing.unsealed(model).filter(rows).order_by().values('pk').query.sql_with_params()
+                sql, params = rows
                 now = RawSQL(f'SELECT h.id::text FROM ({sql}) h(id)', params)
+                with sealing.over_versions():
+                    sql, params = _hidden_keys(model, part)
                 ever = RawSQL(f'SELECT h.id::text FROM (WITH {_over_versions(table)} {sql}) h(id)', [table, *params])
                 each = models.Q(table_name=table) & (models.Q(row_id__in=now) | models.Q(row_id__in=ever))
                 condition = each if condition is None else condition | each

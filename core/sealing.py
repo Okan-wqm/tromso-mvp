@@ -892,11 +892,15 @@ def hidden(seal, part=None, depth=None):
                     conditions.append(Q(**{f'{ref.name}__isnull': False}) & Q(_one_of(ref.name, places))
                                       & Q(Exists(cells.filter(days, **{lookup: ref}))))
     for link in seal.via:
-        # Its parent is one of the hidden ones. (The parent is there: a link a seal follows is held by the database.)
+        # Its parent is one of the hidden ones. A row's parent is always there: the database holds its link. A kept version's
+        # link is what the row said then, held by nothing (`over_versions`): with its parent gone for good, nobody can say
+        # any more whether that was confidential, and the version is hidden.
         parent = seal.model._meta.get_field(link).related_model
         parent_hidden = _condition_of(parent, depth)
         if parent_hidden is not None:
             conditions.append(Q(Exists(unsealed(parent).filter(parent_hidden, pk=OuterRef(link)))))
+            if _of_versions.get():
+                conditions.append(Q(**{f'{link}__isnull': False}) & ~Q(Exists(unsealed(parent).filter(pk=OuterRef(link)))))
     if seal.any_of:
         # It has children and none is shown: one of them is hidden, and only then is a shown one looked for (CASE keeps the
         # order, and a value read keeps it a look-up a row: as a join the database read every shown child first).
@@ -1197,6 +1201,21 @@ def narrow(queryset, part=None):
 _building = contextvars.ContextVar('sealing_building', default=False)
 
 
+# While a statement is built that reads the kept versions of a table under the table's own name (core.versions).
+_of_versions = contextvars.ContextVar('sealing_of_versions', default=False)
+
+
+@contextmanager
+def over_versions():
+    """The seal's conditions built (and the reads compiled) inside are asked of kept versions, not of the rows as they stand:
+    what a version names may be gone (`hidden`, its links)."""
+    token = _of_versions.set(True)
+    try:
+        yield
+    finally:
+        _of_versions.reset(token)
+
+
 class HiddenRows(models.Expression):
     """The rows of a sealed model hidden from whoever is looking, as a condition on the row a read has found, built when the
     SQL is compiled and only then: for the system, for a person from whom nothing is hidden and, for a farm fact, for a
@@ -1276,7 +1295,7 @@ def _hidden_rows(seal, part=None):
     if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
         return None
     # Built once for the reads of a request: it knows nothing of the person, and a page asks the same table many times.
-    return memo(('hidden rows', seal.model, part, this_minute()), lambda: _built(seal, part))
+    return memo(('hidden rows', seal.model, part, _of_versions.get(), this_minute()), lambda: _built(seal, part))
 
 
 def _built(seal, part):

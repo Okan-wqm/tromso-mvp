@@ -10835,11 +10835,12 @@ reads migration files that name `django.utils.timezone.now` as a value, under th
 The stock, the feeding, the withdrawals and the store are read by readers that ask only what the days shown need. What such a
 reader may get wrong is a case nobody thought of, so two tests make farms nobody thought of and read each twice:
 
-- `farm/tests/test_random_farms.py`: seven units of two sites (one on Oslo's clock, one on Santiago's), several batches that stand
-  together for years, everything the program lets a farm do (stockings, opening balances, moves, splits, gradings, deaths, culls,
-  escapes, harvests, deliveries, weighings, feedings, water, tables, treatments in days and in degree-days, floors, voids, records
-  dated back and entered again, a confidential trial), all of it through the program's own services: what is refused is refused, and
-  asserted to be. `random_farm.py` makes the farm; `plain_farm.py` and `plain_holds.py` read it plainly, everything from the first
+- `farm/tests/test_random_farms.py`: nine units of two sites (one on Oslo's clock, one on Santiago's), several batches that stand
+  together for years, everything the program lets a farm do (stockings, opening balances, moves, splits, gradings, fish sent on
+  through up to nine units and back, deaths, culls, escapes, harvests, deliveries, weighings, feedings, water, tables, treatments in
+  days and in degree-days, corrected in their place, floors, a medicine's rows and the platform's ceiling changed, units deleted and
+  restored, voids, records dated back and entered again, a confidential trial), all of it through the program's own services: what is
+  refused is refused, and asserted to be. `random_farm.py` makes the farm; `plain_farm.py` and `plain_holds.py` read it plainly, everything from the first
   day by the shortest path, written from the rules and using none of the product's folds. Compared to the last digit: the stock,
   presence, estimates, rations, the last meal, the feed conversion (to twenty digits), who is held until when and
   why, and what a write asks before it is saved.

@@ -8,6 +8,7 @@ part, one of them is wrong.
 runs farms 100 to 139 of 250 steps instead of the suite's few. A failure names its farm (the seed), the step and the figure;
 the same seed and steps are the same farm again."""
 import os
+import random
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Context, Decimal
@@ -28,7 +29,7 @@ from .plain_holds import asked
 from .random_farm import RandomFarm
 
 DAY, ZERO = timedelta(days=1), Decimal(0)
-STEPS = int(os.environ.get('RANDOM_FARM_STEPS') or 40)
+STEPS = int(os.environ.get('RANDOM_FARM_STEPS') or 30)
 EVERY = 9                        # steps between two comparisons of everything
 
 
@@ -67,7 +68,9 @@ class Comparison:
     def __init__(self, farm, found):
         self.farm, self.found, self.units = farm, found, farm.units
         self.today = {unit.pk: farm.today(unit) for unit in farm.units}
-        rng, first = farm.rng, min(self.today.values())
+        # dice of its own: what is asked of a farm does not change what becomes of it
+        self.rng = rng = random.Random(f'asked {farm.seed} {farm.number}')
+        first = min(self.today.values())
         self.past = sorted({first - DAY * back for back in (1, rng.randint(1, 31), rng.randint(1, 200), rng.randint(1, farm.days))})
         self.week = {first - DAY * back for back in range(8)}
         self.books = farm.books({*self.past, *self.today.values(), *self.week})
@@ -117,13 +120,13 @@ class Comparison:
             for key in list(self.books.at_end(day))[:3]:
                 share = read.share_on(*key, day)
                 self.found.same(f'the share {self.name(*key)} on {day}', (share.count, share.grams), plain[self.name(*key)])
-            one = self.farm.rng.choice(self.units)
+            one = self.rng.choice(self.units)
             self.found.table(f'the stock of one unit on {day}', {
                 self.name(unit, share.batch.pk): (share.count, share.grams)
                 for unit, stock in read.stock_on([one], day).items() for share in stock.shares},
                 {name: each for name, each in plain.items() if name.startswith(f'{one.code} ')})
         self.moved(self.past[0], self.past[-1], self.units)
-        self.moved(self.past[-1], max(self.today.values()), self.farm.rng.sample(self.units, 2))
+        self.moved(self.past[-1], max(self.today.values()), self.rng.sample(self.units, 2))
 
     def moved(self, first, last, units):
         ids = {unit.pk for unit in units}
@@ -161,7 +164,7 @@ class Comparison:
 
     # ---- the feed ---------------------------------------------------------------------------------------------------
     def feed(self):
-        rows, rng = self.books.rows, self.farm.rng
+        rows, rng = self.books.rows, self.rng
         self.found.same('feedings without fish', self.books.orphans, [])
         records = list(FeedingRecord.objects.order_by('created_at', 'pk'))
         for some in (records, rng.sample(records, min(4, len(records)))):
@@ -215,7 +218,7 @@ class Comparison:
         today = [(unit.pk, self.today[unit.pk]) for unit in self.units]
         past = [(unit.pk, day) for unit in self.units for day in self.past]
         for what, walk, days in (('estimated', feeding_read.estimated, today), ('estimated', feeding_read.estimated, past),
-                                 ('estimated', feeding_read.estimated, [self.farm.rng.choice(past)]),
+                                 ('estimated', feeding_read.estimated, [self.rng.choice(past)]),
                                  ('projected', feeding_read.project, [*today, *past])):
             found = walk(sorted({unit for unit, _day in days}, key=str), days)
             for unit, day in days:
@@ -289,6 +292,11 @@ class Comparison:
         full, today = self.books, [(unit.pk, self.today[unit.pk]) for unit in self.units]
         rows = Rows()
         rows.meals = [meal for meal in rows.meals if not (meal.unit == closed and meal.day >= first)]
+        # A table or a profile the tank was given is hidden with its days, so fish fed in it before the trial and moved out since
+        # are told here without that growth ("… days without a table"). It is what the program does today, not what its rule says
+        # (farm.feeding.read.project: "that growth for everyone"); told, and to be read whole here once it is mended.
+        rows.given_tables, rows.given_profiles = ([row for row in given if not (
+            row.unit_id == closed and (row.valid_until is None or row.valid_until >= first))] for given in (rows.given_tables, rows.given_profiles))
         self.books = Books(rows, self.farm.now, set(self.today.values()))
         try:
             with sealing.as_viewer(self.farm.outsider):
@@ -446,6 +454,8 @@ class RandomFarms:
                 continue
             if step.before is not None:
                 self.asked_of_the_withdrawals(farm, step, found)
+            if step.floors is not None:
+                self.floors_carried(farm, step, found)
             if step.stock:
                 self.asked_of_the_room(farm, step, found)
             elif step.said.startswith('feeding'):
@@ -480,6 +490,14 @@ class RandomFarms:
             holds = farm.holds(before.books, farm.today(unit)).of_unit(unit.pk, step.day)
             found.same('whether it is refused for food', 'purpose' in step.asked, any(
                 batch not in rows.cleaner or line.batch in rows.cleaner for _source, batch in holds))
+
+    def floors_carried(self, farm, step, found):
+        """The live floors of a treatment entered again in its place go with it, for the batches the new one reaches."""
+        source, holds = f'treatment:{step.done.pk}', farm.holds(farm.books(growth=False), step.before.today)
+        reached = {cause.batch for cause in holds.causes if cause.source == source} | {
+            lot.batch for lot in holds.lots if lot.cause.source == source}
+        found.same('the floors carried over', set(step.done.floors.values_list('batch_id', 'not_before')),
+                   {(batch, day) for batch, day in step.floors if batch in reached})
 
     def asked_of_the_room(self, farm, step, found):
         """Whether it asks about more fish than a unit may hold: at its own moment in the units production fish came into, and

@@ -42,7 +42,7 @@ WINDOW = 31
 class RandomStore:
     def __init__(self, seed, steps):
         self.rng, self.seed, self.steps, self.tally = random.Random(seed), seed, steps, Counter()
-        self.now, self.gone = datetime(2025, 3, 3, 9, 30, tzinfo=UTC), []
+        self.now, self.gone, self.counted = datetime(2025, 3, 3, 9, 30, tzinfo=UTC), [], []
 
     def build(self):
         self.user = get_user_model().objects.create_superuser('store', 'store@example.com', 'x')
@@ -112,6 +112,7 @@ class RandomStore:
         together = rng.random() < .4
         places = places or ([each for each in self.places if each.site_id == first.site_id and each != self.never] if together else [first])
         day, at = day_at or self.moment(places[0].site_id)
+        self.counted.append((places[0].site_id, day))
         for place in places:
             zone, moment = self.zone[place.site_id], None
             if at is None:
@@ -151,10 +152,13 @@ class RandomStore:
             self.user, location=place, lot=lot, day=day, quantity=kilos, reason='expired', at=at, **again))
 
     def feed(self):
-        """A run of days fed, several meals a day."""
+        """A run of days fed, several meals a day; often about a day counted, before and after the count."""
         rng, unit = self.rng, self.rng.choice(self.units)
         site = unit.production_department.site_id
         day, _at = self.moment(site)
+        counted = [each for where, each in self.counted[-6:] if where == site and self.today(site) - each < DAY * (WINDOW - 4)]
+        if counted and rng.random() < .5:
+            day = rng.choice(counted)
         feed = rng.choice([*self.feeds, *self.feeds[:2]])
         for back in reversed(range(rng.randint(1, 4))):
             for _meal in range(rng.choice([1, 1, 2, 3])):

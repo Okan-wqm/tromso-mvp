@@ -17,18 +17,21 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
 from core import softdelete
+from core.models import PlatformSettings
 from core.testing import CLOCK
 from experiments.models import Experiment, ExperimentGroup, Member, Replicate, ReplicateUnit
 from experiments.tests.world import area_perms, person
 from farm import withdrawal_gate as gate
 from farm.feeding import assignments, services as feeding_services
 from farm.handling import check
-from farm.health import services as health_services
-from farm.health.withdrawal import WithdrawalChanged
+from farm.health import read as health_read, services as health_services, withdrawal
 from farm.models import (Batch, Feed, FeedingProtocol, FeedingRecord, Medicine, MedicineWithdrawal, ProductionDepartment,
                          ProtocolAssignment, ProtocolBand, ProtocolRate, Site, StockOperation, System, TemperatureProfile,
                          TemperatureProfileAssignment, TemperatureProfilePoint, Treatment, WaterMeasurement, WithdrawalFloor)
 from farm.models.handling import KIND_OF_OPERATION
+from farm.resources.feed import FeedResource
+from farm.resources.medicine import MedicineWithdrawalList
+from farm.resources.species import SpeciesResource
 from farm.stock import services
 from farm.water import services as water_services
 
@@ -61,10 +64,15 @@ class Step:
     units: tuple = ()                                # where it was done
     record: object = None                            # the feeding, or the operation voided
     before: object = None                            # the withdrawals read plainly before it (Holds), when it can change one
+    floors: object = None                            # a treatment entered again: the floors of the one before, {(batch, day)}
 
 
 class RandomFarm:
     """`steps` of a farm that begins on `begins` and goes on for about `days` days."""
+    # what a step does, and how often of a hundred
+    DOES = {'stocking': 7, 'operation': 15, 'tour': 9, 'void': 9, 'again': 5, 'feedings': 18, 'water': 10, 'assignment': 4,
+            'treatment': 9, 'corrected': 3, 'floor': 2, 'reference': 2.5, 'rule': 3.5, 'gone_or_back': 3}
+    MEDICATED = .07                                   # the share of the runs of feedings that are of medicated feed
 
     def __init__(self, seed, steps=60, days=700, begins=date(2024, 9, 16)):
         self.rng, self.seed, self.steps, self.days = random.Random(seed), seed, steps, days
@@ -72,6 +80,8 @@ class RandomFarm:
         self.tally = Counter()
         self.trial = None                             # (the unit, the first day) of a running confidential trial
         self.number = 0
+        self.busy = []                               # (unit, day) of what was done
+        self.out = {}                                 # the units deleted now: {id: the unit}
         self.gone, self.ended = [], []                # voided and not entered again yet: (what enters it again, its record)
 
     @contextmanager
@@ -94,10 +104,12 @@ class RandomFarm:
         self.loops = [System.objects.create(site=self.land, production_department=hall, name=f'Loop {n}', code=f'LO-{n}')
                       for n in (1, 2)]
         some = {'max_density_kg_m3': D(12)}
-        self.units = [make_unit('H-1', hall, system=self.loops[0], **some), make_unit('H-2', hall, system=self.loops[0], **some),
-                      make_unit('H-3', hall, system=self.loops[1], **some), make_unit('H-4', hall, **some),
-                      *(make_unit(f'C-{n}', cages, **some) for n in (1, 2, 3))]
-        self.at_sea = {unit.pk for unit in self.units[4:]}
+        self.halls = [make_unit('H-1', hall, system=self.loops[0], **some), make_unit('H-2', hall, system=self.loops[0], **some),
+                      make_unit('H-3', hall, system=self.loops[1], **some), *(make_unit(f'H-{n}', hall, **some) for n in (4, 5))]
+        self.cages = [make_unit(f'C-{n}', cages, **some) for n in (1, 2, 3, 4)]
+        self.units = [*self.halls, *self.cages]
+        self.at_sea = {unit.pk for unit in self.cages}
+        self.dry = {each.pk for each in [*self.units, *self.loops] if rng.random() < .25}      # nobody ever takes a sample there
         self.zone = {unit.pk: ZoneInfo((self.sea if unit.pk in self.at_sea else self.land).timezone) for unit in self.units}
         self.salmon = make_species(optimum_temperature_c=D('13.0'), withdrawal_temperature_c=rng.choice([None, D('3.0'), D('6.0')]),
                                    max_weight_ratio=None)
@@ -111,7 +123,8 @@ class RandomFarm:
         self.medicines = [self._medicine('Days', days=9), self._medicine('Long', days=70, margin='15.0'),
                           self._medicine('Degrees', degree_days=D(150), margin='20.0'),
                           self._medicine('Both', days=20, degree_days=D(90), administration='in_feed'), self._medicine('Vet', days=5, basis='vet'),
-                          self._medicine('Unknown')]
+                          self._medicine('Unknown'), self._medicine('Salmon only', days=25, species=self.salmon),
+                          self._medicine('One of its own', days=6, more=[{'species': self.lump, 'degree_days': D(120)}])]
         self.protocols = [self._protocol('Smooth', 'smooth', 1), self._protocol('Steps', 'step', 0)]
         self.wrasse = self._protocol('Cleaner', 'step', 0, species=self.lump)
         self.profile = TemperatureProfile.objects.create(name='Budget', species=self.salmon, status='active')
@@ -119,13 +132,15 @@ class RandomFarm:
             TemperatureProfilePoint.objects.create(profile=self.profile, weight_g=weight, temperature_c=D(degrees))
         return self
 
-    def _medicine(self, name, days=None, degree_days=None, margin='0', basis='', administration='bath'):
+    def _medicine(self, name, days=None, degree_days=None, margin='0', basis='', administration='bath', species=None, more=()):
         medicine = Medicine.objects.create(name=name, kind='lice', administration=administration, active_substance='azamethiphos',
                                            lice_report_code='AZAMETHIPHOS')
         if days is not None or degree_days is not None:
             with gate.opened('test fixture: a medicine’s withdrawal'):
                 MedicineWithdrawal.objects.create(medicine=medicine, days=days, degree_days=degree_days, safety_margin_pct=D(margin),
-                                                  basis=basis)
+                                                  basis=basis, species=species)
+                for row in more:
+                    MedicineWithdrawal.objects.create(medicine=medicine, basis=basis, **row)
         return medicine
 
     def _protocol(self, name, between, uneaten, species=None):
@@ -145,6 +160,10 @@ class RandomFarm:
     # ---- what stands -----------------------------------------------------------------------------------------------------
     def today(self, unit):
         return self.now.astimezone(self.zone[unit.pk]).date()
+
+    def near(self, unit):
+        """The other units of its place."""
+        return [each for each in (self.cages if unit.pk in self.at_sea else self.halls) if each != unit and each.pk not in self.out]
 
     def books(self, asked=(), growth=True, **changed):
         return Books(Rows(**changed), self.now, asked, growth=growth)
@@ -194,18 +213,13 @@ class RandomFarm:
             self.now = midnight(local.date() + DAY, zone).astimezone(UTC) + timedelta(minutes=rng.randint(-50, 50))
         self.stocked = [(key, fish) for key, (fish, _grams, _stay) in sorted(
             self.books(growth=False).at_end(date.max - DAY).items(), key=lambda item: self._name(item[0]))]
-        chance = rng.random()
-        if len(self.stocked) < 2 or chance < .06:
-            return [self.stocking()]
-        for most, what in ((.30, self.feedings), (.42, self.water), (.50, self.treatment), (.55, self.assignment), (.57, self.floor),
-                           (.60, self.reference), (.70, self.void), (.76, self.again)):
-            if chance < most:
-                return (each for each in what() if each is not None)
-        return (each for each in (self.operation(),) if each is not None)
+        what = rng.choices(list(self.DOES), list(self.DOES.values()))[0]
+        done = getattr(self, 'stocking' if len(self.stocked) < 3 else what)()
+        return (each for each in ([done] if done is None or isinstance(done, Step) else done) if each is not None)
 
     def begin_trial(self):
         """A confidential trial in one of the tanks on land, whatever swims in it, for longer than the farm goes on."""
-        unit = self.rng.choice(self.units[:4])
+        unit = self.rng.choice(self.halls)
         self.trial = unit.pk, first = unit.pk, self.today(unit) + DAY
         experiment = Experiment.objects.create(code='E-2025-001', name='Diet trial', site=self.land, species=self.salmon, duration_days=900,
                                                starts_on=first, hypothesis='x', primary_endpoint='bfcr')
@@ -219,19 +233,25 @@ class RandomFarm:
         return next(unit.code for unit in self.units if unit.pk == key[0]), Batch.all_objects.get(pk=key[1]).code
 
     def back(self, unit):
-        """A day a record of `unit` is dated on: often today, at most the window back, now and then a day beyond it."""
-        rng = self.rng
+        """A day a record of `unit` is dated on: often today, often a day something else was done there or the day after it, at
+        most the window back."""
+        rng, today = self.rng, self.today(unit)
+        busy = [day for where, day in self.busy[-60:] if where == unit.pk and today - day < DAY * WINDOW]
+        if busy and rng.random() < .4:
+            return min(today, rng.choice(busy) + DAY * rng.choice([0, 0, 0, 1]))
         return self.today(unit) - DAY * rng.choice([0, 0, 1, rng.randint(0, 6), rng.randint(0, WINDOW), rng.randint(0, WINDOW)])
 
     def go(self, step, call, handling=None, **given):
         """Calls the service, going past what it asks, until it answers; what it asked is kept in `step`."""
+        if any(unit.pk in self.out for unit in step.units):
+            step.refusal = 'maybe'                              # a unit deleted meanwhile: what is refused then is not ruled here
         step.before = self.holds(self.books(growth=False), min(self.today(unit) for unit in step.units)) if step.units else None
         for _round in range(12):
             try:
                 with transaction.atomic():
                     step.done = call(**given) or True
                 break
-            except WithdrawalChanged as refused:
+            except withdrawal.WithdrawalChanged as refused:
                 given['withdrawal_ack'] = refused.change.fingerprint
                 step.changed.append(refused.change)
             except (ValidationError, IntegrityError) as refused:
@@ -250,6 +270,7 @@ class RandomFarm:
             raise AssertionError(f'{step.said}: asked without end: {step.error}')
         if step.done is not None:
             step.error = None
+            self.busy += [(unit.pk, step.day) for unit in step.units if step.day is not None]
         self.now += timedelta(milliseconds=1)                   # no two records are entered at the same moment
         self.tally[f'{step.said.split(" ")[0]} {"done" if step.done is not None else "refused"}'] += 1
         return step
@@ -280,14 +301,14 @@ class RandomFarm:
     def stocking(self, replaces=None):
         rng, user = self.rng, self.user
         lump = rng.random() < .22
-        chosen = rng.sample(self.units[4:] if lump else self.units, rng.choice([1, 1, 2]))
+        chosen = rng.sample([unit for unit in (self.cages if lump else self.units) if unit.pk not in self.out], rng.choice([1, 1, 2]))
         day, species = min(self.back(unit) for unit in chosen), self.lump if lump else self.salmon
         lines = [(unit, rng.randint(150, 9000), D(rng.randint(20000, 4000000)) / 10000) for unit in chosen]
         told = [(unit, None, 'input', fish, weight, None, '') for unit, fish, weight in lines]
         given = {'species': species, 'input_stage': 'fry', 'origin': 'own_hatchery', 'day': day, 'lines': lines,
                  'medicine_before': rng.choice(['none', 'none', 'unknown', 'given'])}
         if given['medicine_before'] == 'given':
-            given.update(medicine_given=rng.choice(self.medicines[:4]), medicine_last_day=day - DAY * rng.randint(0, 20))
+            given.update(medicine_given=rng.choice(self.medicines), medicine_last_day=day - DAY * rng.randint(0, 20))
         if lump:
             given['provenance'] = 'farmed'
         if rng.random() < .35:
@@ -355,8 +376,7 @@ class RandomFarm:
                 call = lambda **more: services.record_weighing(user, avg_weight_g=average, **place, **more)
             lines = [(unit, batch, 'weighing', 0, average, None, '')]
         else:
-            near = self.units[4:] if unit.pk in self.at_sea else self.units[:4]
-            others = [each for each in (near if rng.random() < .85 else self.units) if each != unit]
+            others = self.near(unit) if rng.random() < .85 else [each for each in self.units if each != unit and each.pk not in self.out]
             targets, rest, legs = rng.sample(others, rng.choice([1, 1, 2])), some, []
             for index, target in enumerate(targets):
                 part = rest if index == len(targets) - 1 else rng.randint(0, rest)
@@ -365,20 +385,72 @@ class RandomFarm:
                     legs.append((target, part))
             said = f'{kind} {unit.code} {batch.code} {[(target.code, fish) for target, fish in legs]}'
             if kind == 'transfer':
-                lines = [line for pair, (target, fish) in enumerate(legs, 1) for line in (
-                    (unit, batch, 'transfer_out', -fish, None, pair, ''), (target, batch, 'transfer_in', fish, None, pair, ''))]
-                call = lambda **more: services.record_transfer(user, source=unit, batch=batch, day=day, legs=legs, reason='density', **more)
+                return self.transfer(unit, batch, day, legs, handling, replaces)
             else:
                 outputs = [(target, fish, weight(), '') for target, fish in legs]
                 left = weight() if that_day > some or rng.random() < .05 else None
                 lines = [line for pair, (target, fish, average, _size) in enumerate(outputs, 1) for line in (
                     (unit, batch, 'transfer_out', -fish, average, pair, ''), (target, batch, 'transfer_in', fish, average, pair, ''))]
-                if left is not None:
+                if left is not None and that_day > some:                # with none left, what they weigh is not recorded
                     lines.append((unit, batch, 'weighing', 0, left, None, ''))
                 call = lambda **more: services.record_grading(user, source=unit, batch=batch, day=day, outputs=outputs,
                                                               remainder_avg_weight_g=left, **more)
         of = lines[0][2] if kind == 'escape' else 'adjustment' if kind == 'count' else kind
         return self._operation(said, of, day, lines, call, handling, replaces, **about)
+
+    def transfer(self, unit, batch, day, legs, handling, replaces=None):
+        lines = [line for pair, (target, fish) in enumerate(legs, 1) for line in (
+            (unit, batch, 'transfer_out', -fish, None, pair, ''), (target, batch, 'transfer_in', fish, None, pair, ''))]
+        return self._operation(
+            f'transfer {unit.code} {batch.code} {[(target.code, fish) for target, fish in legs]}', 'transfer', day, lines,
+            lambda **more: services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=legs, reason='density', **more),
+            handling, replaces)
+
+    def tour(self):
+        """Fish of a batch sent on from unit to unit, all or some, within a day or over several: among the fish there, back
+        to where they came from, into a unit just emptied; now and then entered in another order than they went."""
+        rng = self.rng
+        key, _have = rng.choice(self.stocked)
+        batch = Batch.all_objects.select_related('species').get(pk=key[1])
+        path = [next(unit for unit in self.units if unit.pk == key[0])]
+        day, every, hops = self.back(path[0]), rng.random() < .5, []
+        for _hop in range(rng.choice([2, 2, 3, 4, 6, 8])):
+            near = self.near(path[-1])
+            if len(path) > 1 and rng.random() < .35 and path[-2].pk not in self.out:
+                near = [path[-2]]
+            if not near:
+                break
+            path.append(rng.choice(near))
+            hops.append((path[-2], path[-1], day))
+            day = min(self.today(path[0]), day + DAY * rng.choice([0, 0, 0, 1, 1, 3]))
+        if rng.random() < .25:
+            rng.shuffle(hops)
+        for source, target, day in hops:
+            have = self.books(growth=False).at_end(day).get((source.pk, batch.pk), (0,))[0]
+            if have:
+                yield self.transfer(source, batch, day, [(target, have if every else rng.randint(1, have))], lambda source=source, day=day: check.assess(
+                    KIND_OF_OPERATION['transfer'], source, day, batch, with_earliest=False, operation='transfer').fingerprint)
+
+    def gone_or_back(self):
+        """An empty unit deleted, or one restored."""
+        rng, held = self.rng, {unit for (unit, _batch), _have in self.stocked}
+        if self.out and rng.random() < .6:
+            unit = self.out[pk := rng.choice(sorted(self.out, key=str))]
+            step = self.go(Step(f'restored {unit.code}', 'maybe'), lambda: softdelete.restore(type(unit).all_objects.get(pk=pk), self.user) or True)
+            if step.done is not None:
+                del self.out[pk]
+            return [step]
+        empty = [unit for unit in self.units if unit.pk not in held and unit.pk not in self.out and unit.pk != (self.trial or [None])[0]]
+        if not empty:
+            return []
+        plan = softdelete.plan_delete(unit := rng.choice(empty))
+        if plan.blockers:
+            self.tally['unit kept'] += 1
+            return []
+        step = self.go(Step(f'deleted {unit.code}', 'maybe'), lambda: softdelete.execute(plan, self.user) or True)
+        if step.done is not None:
+            self.out[unit.pk] = unit
+        return [step]
 
     # ---- the feed, the water, the tables ------------------------------------------------------------------------------
     def feedings(self):
@@ -388,7 +460,7 @@ class RandomFarm:
         unit = next(unit for unit in self.units if unit.pk == key[0]) if rng.random() < .95 else rng.choice(self.units)
         last, state = self.back(unit), self.books(growth=False)
         target = 'cleaner_fish' if key[1] in state.rows.cleaner and rng.random() < .9 else 'production'
-        medicated, rate = rng.random() < .07, D(rng.randint(2, 60)) / 1000
+        medicated, rate = rng.random() < self.MEDICATED, D(rng.randint(2, 60)) / 1000
         for back in reversed(range(rng.randint(1, 5))):
             day = last - DAY * back
             grams = sum((held[1] for where, held in state.at_end(day).items()
@@ -410,8 +482,10 @@ class RandomFarm:
             if not any(where == unit.pk and (batch in books.rows.cleaner) == (target == 'cleaner_fish')
                        for state in (books.at_end(day - DAY), books.at_end(day)) for where, batch in state):
                 refusal = 'no fish of its target'
+        if unit.pk in self.out:
+            refusal = 'maybe'
         step = Step(f'feeding {unit.code} {day:%d.%m.%Y} {at} {kilos} kg {target} {feed.code}', refusal, day=day,
-                    units=(unit,) if feed == self.medicated else ())
+                    units=(unit,) if type(feed).objects.get(pk=feed.pk).feed_type == 'medicated' else ())
         return self.go(step, lambda **more: feeding_services.record_feeding(
             self.user, unit=unit, day=day, feed=feed, amount_kg=kilos, time=at, meals=meals, target=target,
             **({'replaces': replaces} if replaces is not None else {}), **more))
@@ -419,7 +493,7 @@ class RandomFarm:
     def water(self):
         """Samples at a unit or a loop: some now, some entered long after."""
         rng = self.rng
-        where = rng.choice([*self.units, *self.loops, *self.loops])
+        where = rng.choice([each for each in [*self.units, *self.loops, *self.loops] if each.pk not in self.dry and each.pk not in self.out] or self.loops)
         for _sample in range(rng.choice([1, 1, 2, 5])):
             at = self.now - timedelta(hours=rng.choice([rng.uniform(0, 30), rng.uniform(0, 24 * 30)]))
             season = 8 + 6 * (abs((at.timetuple().tm_yday + 160) % 365 - 182) / 91 - 1)       # coldest in winter
@@ -458,9 +532,10 @@ class RandomFarm:
     def treatment(self):
         rng = self.rng
         key, _have = rng.choice(self.stocked)
-        unit = next(unit for unit in self.units if unit.pk == key[0]) if rng.random() < .95 else rng.choice(self.units)
-        near = [each for each in (self.units[4:] if unit.pk in self.at_sea else self.units[:4]) if each != unit]
-        chosen = [unit, *rng.sample(near, rng.choice([0, 0, 1]))]
+        unit = next(unit for unit in self.units if unit.pk == key[0]) if rng.random() < .8 else rng.choice(self.units)
+        if unit.pk in self.out:
+            return []
+        chosen = [unit, *rng.sample(near := self.near(unit), min(len(near), rng.choice([0, 0, 1])))]
         medicine, start = rng.choice(self.medicines), min(self.back(each) for each in chosen)
         end, method = start + DAY * rng.choice([0, 0, rng.randint(1, 8)]), medicine.administration
         if end > min(self.today(each) for each in chosen):
@@ -473,6 +548,35 @@ class RandomFarm:
         return [self.go(step, lambda **more: health_services.record_treatment(
             self.user, units=chosen, method=method, reason='sea_lice', medicine=medicine, start_date=start, end_date=end, **more),
             lambda: health_services.handling(chosen, start, method, medicine, 'sea_lice', last_day=end).fingerprint)]
+
+    def corrected(self):
+        """A treatment entered again in its place: the same one with another medicine, other units or other days, in one write."""
+        rng, begins = self.rng, min(self.today(unit) for unit in self.units) - DAY * (WINDOW - 4)
+        courses = [each for each in Treatment.objects.filter(before_batch=None, start_date__gte=begins).select_related('medicine')
+                   .order_by('created_at', 'pk') if not health_read.entered_again([each.pk]).exists()]
+        if not courses:
+            return []
+        course = rng.choice(courses)
+        chosen = [unit for unit in self._units(course) if unit.pk not in self.out]
+        if not chosen or rng.random() < .3:
+            chosen = [unit for unit in [next(unit for unit in self.units if unit.pk == rng.choice(self.stocked)[0][0])] if unit.pk not in self.out]
+        if not chosen:
+            return []
+        today = min(self.today(each) for each in chosen)
+        medicine = course.medicine if rng.random() < .5 else rng.choice(self.medicines)
+        start = min(today, course.start_date + DAY * rng.choice([0, 0, 0, -2, -1, 1, 2, 4]))
+        end, method = min(today, max(start, course.end_date + DAY * rng.choice([0, 0, -2, 1, 5]))), medicine.administration
+        refusal = self.refusal(course=([each.pk for each in chosen], start), without=[course.pk])
+        if any((self.today(each) - start).days > WINDOW for each in chosen):
+            refusal = 'too old'
+        floors = {(floor.batch_id, floor.not_before) for floor in WithdrawalFloor.objects.filter(treatment=course, lifted_at__isnull=True)
+                  if floor.not_before is None or floor.not_before > today}
+        step = Step(f'corrected {[each.code for each in chosen]} {medicine.name} {method} {start:%d.%m.%Y}-{end:%d.%m.%Y}', refusal,
+                    day=start, units=tuple({unit.pk: unit for unit in [*chosen, *self._units(course)]}.values()), floors=floors)
+        return [self.go(step, lambda **more: health_services.record_treatment(
+            self.user, units=chosen, method=method, reason='sea_lice', medicine=medicine, start_date=start, end_date=end, replaces=course,
+            void_reason='x', **more), lambda: health_services.handling(chosen, start, method, medicine, 'sea_lice', last_day=end,
+                                                                       without=course.pk).fingerprint)]
 
     def floor(self):
         """A day a withdrawal does not end before, or one lifted."""
@@ -509,6 +613,47 @@ class RandomFarm:
         return [self.go(Step(f'last day {end:%d.%m.%Y}', 'maybe', day=end, units=self._units(course)),
                         lambda **more: health_services.change_last_day(self.user, course, end, **more))]
 
+    def rule(self):
+        """A rule the withdrawals are worked out from, changed: a medicine's rows, how long an end not known holds, a feed that is
+        medicated, the temperature a species is assumed to have swum in."""
+        rng, user, what = self.rng, self.user, self.rng.choice(['rows', 'rows', 'ceiling', 'ceiling', 'feed', 'species'])
+        if what == 'rows':
+            medicine = rng.choice(self.medicines)
+            rows = [{'species': species, 'days': days, 'degree_days': degrees, 'safety_margin_pct': D(rng.choice(['0', '20.0'])),
+                     'basis': rng.choice(['vet', 'label']), 'note': ''}
+                    for species in rng.choice([(), (None,), (None,), (self.salmon,), (None, self.lump), (self.salmon, self.lump)])
+                    for days, degrees in [rng.choice([(rng.randint(1, 90), None), (None, D(rng.randint(20, 400))), (rng.randint(1, 40), D(rng.randint(20, 300)))])]]
+
+            def call(**more):
+                MedicineWithdrawalList.save(user, medicine, rows, 'Medicine', seen=more.get('withdrawal_ack'))
+                return medicine
+            return [self.go(Step(f'rows of {medicine.name} {[(str(row["species"]), row["days"], row["degree_days"]) for row in rows]}', 'maybe'), call)]
+        if what == 'ceiling':
+            days, degrees = rng.choice([1, 20, 60, 180, 180, 300]), rng.choice([0, 0, 100, 500, 500, 900])
+
+            def write():
+                row = PlatformSettings.get()
+                row.unknown_withdrawal_days, row.minimum_withdrawal_degree_days = days, degrees
+                row.save()
+                return row
+            return [self.go(Step(f'ceiling {days} days {degrees} degree-days', 'maybe'),
+                            lambda withdrawal_ack=None: withdrawal.guarded_ceiling(user, write, withdrawal_ack))]
+        if what == 'feed':
+            record, resource, field = rng.choice([self.feeds[0], self.medicated]), FeedResource, 'feed_type'
+            value = 'grower' if type(record).objects.get(pk=record.pk).feed_type == 'medicated' else 'medicated'
+        else:
+            record, resource, field = rng.choice([self.salmon, self.lump]), SpeciesResource, 'withdrawal_temperature_c'
+            value = rng.choice([None, D('2.0'), D('5.0'), D('9.0')])
+
+        def save():
+            row = type(record).objects.get(pk=record.pk)
+            setattr(row, field, value)
+            row.save()
+            return row
+        unit_ids, first = resource.reached(None, record)
+        return [self.go(Step(f'{field} of {record} {value}', 'maybe'),
+                        lambda withdrawal_ack=None: withdrawal.guarded_units(user, unit_ids, first, save, withdrawal_ack))]
+
     def _units(self, treatment):
         given = set(treatment.units.values_list('pk', flat=True))
         return tuple(unit for unit in self.units if unit.pk in given)
@@ -531,7 +676,7 @@ class RandomFarm:
         step = Step(f'void {what}', self.refusal(without=[record.pk]) if what != 'WaterMeasurement' else None)
         if what == 'Treatment':
             step.units = self._units(record)
-        elif what == 'FeedingRecord' and record.feed_id == self.medicated.pk:
+        elif what == 'FeedingRecord' and Feed.objects.get(pk=record.feed_id).feed_type == 'medicated':
             step.units = (next(unit for unit in self.units if unit.pk == record.unit_id),)
         elif what == 'WaterMeasurement':
             owner = record.point.unit_id or record.point.system_id

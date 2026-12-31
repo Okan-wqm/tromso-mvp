@@ -11,7 +11,10 @@ What works today:
   link that sets their password (see Email).
 - An activity log (`/activity/`): who created, changed or deleted which record, when, with the old
   and new value of every changed field. Rows are written in the same transaction as the change and a
-  database trigger refuses to update or delete them. Each record's form has a History tab, and its read page the
+  database trigger refuses to update or delete them. The page counts at most 10,000 of the entries the reader may see and says
+  "More than 10,000 entries" above that (a log of ten years is millions); *Older* on the last counted page goes on from the
+  entry it ended with, so every entry is still reached (`core.views.CountedPages`). Its lists of people and record types name
+  only what those entries hold (`core.audit.values_told`). Each record's form has a History tab, and its read page the
   same History (see Adding a tab: The read page). An entry where
   someone went on past a handling warning is marked critical.
 - Every page needs a signed-in user (`core.middleware.SignInRequiredMiddleware`: Django's `LoginRequiredMiddleware`, and a form sent after the session ended is said not saved) unless its view opts out.
@@ -4098,7 +4101,8 @@ the kilos at the average the plan ahead gives the day. A box ("Plan it anyway") 
 words shown, and those words stay in the log's critical entry; an edit asks again only when the unit, the batch, the day, the fish
 or the kilos change. The kilos are not judged, and the page says so after the save, when the average was last measured longer ago
 than the farm says to weigh again, or when no protocol gives an expected weight for the day. The open plans whose day has passed
-are read for a page in one place (`farm.harvest.read.overdue_plans`: the oldest few, their number and the way to all of them).
+are read for a page in one place (`farm.harvest.read.overdue_plans`: the oldest few, their number and the way to all of them):
+Production › Overview says them in one row of Needs attention, to who may read the plans.
 A plan names fish that are in the
 unit, a day inside the backdating window at the earliest, and, for a harvest, an active facility that takes the
 species; a done item cannot be cancelled (void its operation first). Nothing requires a plan: a harvest is
@@ -4662,7 +4666,9 @@ recorded waits: the list marks it "Given as planned?" and its Last day dialog as
 the course is by then; another day is the change of the last day as always, the withdrawal guard with it. Who said so and when is
 kept (`treatments.end_confirmed_at`, `end_confirmed_by`), shown and logged; a day still to come takes the answer back. Until it is
 answered nothing is blocked and the withdrawal counts from the planned day. One reader, `farm.health.read.last_days_open`, only the
-treatments the person looking may see; `?show=last-day` lists them.
+treatments the person looking may see; `?show=last-day` lists them. Production › Overview says how many wait in one row of Needs
+attention, to who may change treatments: those whose last day can still be changed (the backdating window), so that courses of
+years ago never fill the page of today; the older ones wait on the list.
 **The list reads the fish on the day of the site they are on now** (the owner's decision of 12.11.2026: everything
 is read on the site's own day, by the site's own clock; the company's day plays no part in whether fish are held).
 `farm.health.withdrawal.of_treatments` reads each batch a treatment reached or holds on today of the site its held fish are on now,
@@ -5243,6 +5249,11 @@ optionally a due time, and:
 - **its people**: one or more user accounts, offered as the active users who can read Tasks (the platform
   admin among them). Each of them sees it under My tasks and any of them can start and complete it. Someone
   who can no longer be chosen (deactivated, or the role taken away) stays on the tasks they had, marked so.
+- optionally **what is recorded** (`record_kind`, General): the record of the farm the job ends in, at the task's unit: a feeding,
+  a water sample, a mortality, a weighing, a sea-lice count, a treatment, a health event, a transfer, a grading, a cull, a
+  harvest or a delivery (`farm.recording.KINDS`, the same list the unit's own drawer offers its forms from). It is chosen, since
+  the category cannot say it (cleaning a probe is Water quality and ends in no sample), and needs a unit under Location (a
+  database check). A recurring task gives it to each of its tasks.
 - a **checklist**, once the task exists: its lines, at most 30, edited as a list on the dialog's Checklist
   tab until the first line is ticked; then each tick is the only change, with who and when.
 - **notes**: anyone who can read Tasks adds one in the drawer; the same form sent again (a network cut before the answer)
@@ -5263,6 +5274,20 @@ Each change is one call of `tasks/services.py`, in one transaction with the task
 the database holds the rule (done exactly with who and when, cancelled exactly with a reason, in progress
 exactly with who started it).
 
+**The record a task ends in** (`tasks.read.records`, worked out on read, never stored). The drawer names it, says whether one was
+made and leads to the farm's own form with the unit filled in, for whoever may record there; nothing is recorded in the tasks.
+A record counts when it is of that kind, at that unit, not voided, and dated on the task's days on the site's clock: from the
+day the task was given (its due date when that is sooner) to the day it was finished, today while it is open; a recurring task's,
+from its own day to the day before the next one, so Tuesday's record never answers for Monday's task. So a record made without
+the task counts, and one that is voided no longer does. **A task done without its record says so**: "No record" on its row and
+in its drawer, where the way to the form still stands. An open one without it asks before it is finished (`tasks.services.asks`),
+and is finished all the same when the person says so: a round may find nothing to record. What the person looking may not see is
+not counted and not told apart: the sentence says "as far as you may see" to everyone, and whoever may not read that kind of
+record is told that, never that there is none. **Opening the form finishes nothing.** Its way back (`tasks:task_recorded`, which
+only reads) asks whether that finishes the task, by the task's Complete dialog, when one more record is there than when the form
+was opened; a form that was left leads back to the task. A health event's form stays on the new event (it is a tab's form), so
+its task is finished from the task.
+
 **Overdue is worked out on read**, never stored: a task that is open or in progress is overdue once its due
 date has passed, or on its due date once its due time has passed, each on the clock of its place's site
 (`farm.models.site.zone_of`; the company's for a production department without a site). A task due 3 Nov at
@@ -5271,14 +5296,21 @@ date has passed, or on its due date once its due time has passed, each on the cl
 **The page** has three views, each a query of its own, filtered and paged on the server (50 a page):
 **Today** (the overdue first, then the ones due today by time and priority, then the ones done today),
 **Open** (every open one and in progress, by due date), each with its number, and **Completed** (done and cancelled,
-latest first; no number: it only grows), a search, filters (site or "without a site", place, assignee or **My tasks**,
-priority, category, due from and to) and the overdue count. A row is one link: it opens **the drawer**
+latest first; no number: it only grows), a search, filters (site or "without a site", place, assignee, **My tasks** or
+**Nobody**, priority, category, due from and to) and the overdue count. **Nobody** is a task without people, or an open one
+none of whose people can read Tasks any more (`tasks.read.to_nobody`): its row says so and names who left. **Complete** stands
+on the row of an open task, for whoever may work on it: one press finishes it by the service its dialog calls, with the same
+right and the same log, comes back to the same list and says so with a link to the task, where whoever may edit tasks reopens
+it. A task that asks something first (`tasks.services.asks`: a line of its checklist not ticked, a record that is not there) opens
+its dialog instead, which says it and still finishes it; the service asks again with the task locked, so a list drawn earlier never
+finishes one silently. A row is one link otherwise: it opens **the drawer**
 (`?task=`) with the place (shown "Place deleted" once its place is deleted), batch, due date, people,
 recurring task, who started, completed or cancelled it, the checklist with a tick per line, the notes, and
 what the person may do: Start, Complete, Reopen, Edit, Cancel task, Delete. **New task** opens the dialog;
 `?place=unit:<id>` starts it at a place (for a "New task" button on a unit's drawer later). A form sent twice
 creates one task (its key, `core.crud.ENTRY_KEY`). The production overview has two tiles, the tasks due
-today and the overdue ones.
+today and the overdue ones; each opens the tasks it counted, by the list's filter on when a task is due (`?due=today`,
+`?due=overdue`: `tasks.read.DUE`, the conditions the counts count by; the Completed view does not ask).
 
 **Recurring tasks** plan a task at a place for its people: **daily** every N days, **weekly** every N weeks
 on chosen weekdays, or **monthly** every N months on a day of the month (the 29th to 31st fall on a shorter
@@ -5438,7 +5470,9 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   the farm's 31 days; no group; a group without a replicate or without a level of some factor; two groups with the same
   levels; a diet protocol that is not active or is of another species), warnings are acknowledged at Start (one group;
   fewer than two replicates in a group; no control; unequal replicates; a protocol not yet assigned, so its table can change
-  until Start; feeding tables that differ in more than the feed). It is derived on read: nothing about it is stored. `CHECKS`
+  until Start; feeding tables that differ in more than the feed; **the approval** (the Approval tab) missing, ended, ending before the
+  experiment's last day or without a last day, `design.approval`: never an error, since not every experiment needs one, and the team
+  of a running experiment, of an open one everyone, reads on its Overview when the approval it has ends too early). It is derived on read: nothing about it is stored. `CHECKS`
   is a list other areas append to, so a permit can block Start without this module knowing it. The warnings carry a
   fingerprint, as the handling check's, so a start whose warnings changed meanwhile is asked again.
 - **The Places tab** (`ExperimentPlacesView`, `<id>/places/`; `services.save_places` and `randomise`) gives the replicates their
@@ -5488,7 +5522,14 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   dialog would write, so the meal board and the rations follow the diet; they are found later by (unit, protocol, first day),
   with no link column on a farm table. The status goes draft to running through `TRANSITIONS`, and one row on the experiment
   says "Status: Draft → Running" with the warnings acknowledged, in English. A feeding recorded while it starts waits for the tank
-  (a test races the two), and two starts at once give one winner and one assignment row each.
+  (a test races the two), and two starts at once give one winner and one assignment row each. **The weighings as tasks**: for
+  whoever may create tasks the dialog offers, unticked, a task a tank on each weighing still to come (`services.weighings`: its
+  first day in the experiment and its last, the two the feed conversion is read between; a tank weighed today has had
+  today's), for the people chosen among those who read Tasks and will see the tanks (`services.weighers`). They are made in
+  the start's own transaction through `tasks.services.make`, ordinary tasks from then on, sealed by the tank and their day like
+  every task there; their words name no experiment, since who holds Oversee reads them too. Nothing keeps them in step with the
+  experiment afterwards: a tank released or replaced keeps its open one, and the dialog that lets it go names it
+  (`tasks.read.leaving`), and a replacement's weighings are asked for in the Replace dialog in words, not made.
 - **Copy and templates** (the dialog `<id>/copy/`, **Copy as a new experiment** and **Save as a template** on the read page and the
   Design tab; the add permission: Create creates and copies; `services.copy`). A copy is a new draft with the design of an
   experiment of any status, or of a template: the factors, their levels (the same feeding-protocol rows, so a repeat of a started
@@ -5506,7 +5547,9 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
 - **The team** is a list saved as a whole (`RowList`, logged on the experiment as "Team"): a person and their part,
   exactly one lead; only people who can read Experiments are offered, and one kept from before stays in the list.
 - **The read page** (`<id>/view/`, for everyone who may read the tab) shows the details and, in the address's `?tab=`, **Overview**,
-  **Data** or **Team**. The **Overview** says where the experiment is ("Day 23 of 56", "Day 0 is in 5 days", "The final weighing was
+  **Data** or **Team**. Its lead reads above them which **shares end soon** (`read.shares_ending`: within the platform's
+  `share_ending_days`, live and not renewed), as above the list of experiments, with a link to Sharing; nobody else is told.
+  The **Overview** says where the experiment is ("Day 23 of 56", "Day 0 is in 5 days", "The final weighing was
   4 days ago"), lists what is wrong with a draft (the errors and warnings of `design.problems`), and gives a row a replicate, by
   group with a control badge: its tanks and their days, the batches of the species that were in them on those days (cleaner fish
   never count), the fish and biomass now while it runs, the survival with what became of the fish (died, culled, missing, came
@@ -5550,7 +5593,11 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   edit of the assignment), the new tank gets its row for the group's protocol. The days the old tank was in stay as they are and what it
   gave up to its last day stays in the figures (the figures are bounded by the placement's days, so a replacement without a
   weighing at the move leaves a gap that the Overview names). One row "Places" and one "Reason it left" go on the experiment's log; the
-  tanks and batches are locked before the experiment, and a form older than the stored version is refused.
+  tanks and batches are locked before the experiment, and a form older than the stored version is refused. **What the database
+  refuses because something changed between the check and the write is said on the form, with nothing saved**
+  (`services._or_refused`): a tank booked or a protocol assigned meanwhile, and the site's midnight, which makes a placement
+  that was still ahead one that has begun, so that a replacement or an end may no longer take it back ("The day changed while
+  you were saving"). Everything else a trigger holds is checked under the experiment's lock: a refusal of it is a fault and stays one.
 - **What a tank that leaves leaves behind** (`read.leaving`, said in the Release, Replace and End dialogs before they are
   confirmed): the fish that stay in it, by batch; of a confidential experiment also that people outside it who do not hold
   Oversee read the tank as being in confidential work, and cannot record a death in it, until something of those fish is
@@ -5718,11 +5765,23 @@ person from whom no work is hidden reads with no seal in the statement, a holder
 none, and anyone else's statement carries the hidden experiments' ids written in (`core.sealing.Sealed`, `HiddenWork`).
 What the seal writes into a statement when it is compiled (a sealed model's hidden rows, `HiddenRows`; the rows about
 a hidden record, `core.audit.HiddenEntries` and `core.versions.HiddenVersions`) is each a statement of its own
-(`core.sealing.apart`), never resolved against the query it goes into: resolved into the activity log read inside the
+(`core.audit.Named`), never resolved against the query it goes into: resolved into the activity log read inside the
 users' query (each person's last password set), Django renamed the seal's own subqueries' tables for the outer query
 and the Users list failed for a reader from whom an experiment is hidden ("missing FROM-clause entry for table W1",
 run 47282840959). `core/tests_sealed_subqueries.py` reads every sealed model as a subquery, one and two levels deep,
 inside an unsealed and a sealed query, for such a reader.
+
+**The seal is asked of the rows a read finds, never as a list of every hidden row** (the ten-year speed work): on a farm
+with ten years of records one confidential trial made the database judge 151,062 water samples to show 288, and a page of
+the activity log list the hidden rows of every sealed model first, over a minute each. A manager's condition is `EXISTS
+(this row, hidden)`, asked of the found row's own columns (`core.sealing.FoundRow`): the table is not read again for it,
+so no plan can judge it whole; a hidden parent or child is looked for, not the lack of a shown one (a kept version alone,
+whose link nothing in the database holds, is hidden also when its parent is gone for good: `core.sealing.over_versions`);
+the hidden cells are read once a statement (`WITH … AS MATERIALIZED`), and the place a row lies on is compared before its
+day; and an entry of the activity log has its own record looked up by its key (`core.audit.Named`), among the record types
+the log has entries of. What is hidden is the same as before. Two orders of the conditions matter, and the comments beside
+them say why. `experiments/tests/test_seal_budget.py` (`OldRecordsTests`) counts the rows the database looks at: years of
+old samples and entries add none to a read of the newest.
 
 **A viewer with no id** (an anonymous visitor, `as_viewer(AnonymousUser())`: the alarm router reads as one to know which
 alarms lie on a sealed cell) holds no team place and no share: every experiment of a barred audience is hidden from
@@ -5836,10 +5895,15 @@ of its days for them, and the page does not yet mark that estimate incomplete.
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
 feeding fed to its fish, stock lines, sea-lice counts and the water of the tanks' own sampling points and their systems',
-one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out,
+one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value, and the date again as
+yyyy-mm-dd, `date_iso`, last so a script that reads by place reads what it did), voided records out,
 and a row (`left`, `reason`) on the last day of a tank that left before its last booked day, with the reason typed when it
 was released or replaced or the experiment ended; the Data and Places tabs say it under the tank's last day
-(`experiments/rawdata.py`). Every download is in the read log, the team's too; anyone else who may open the experiment
+(`experiments/rawdata.py`). For every day that is over each tank has two rows `daily` (`experiments.read.daily`): `count`, its
+fish at the end of the day, and `biomass_kg_estimated`, their biomass at the weight the unit's drawer estimates
+(`farm.feeding.read.project`, one walk for the whole file): the source names the weighing it runs from and what it lacks
+("incomplete: 3 feeding days without an expected FCR"), and where nothing can be estimated the value is empty and the source
+says why. Every download is in the read log, the team's too; anyone else who may open the experiment
 is refused, and the refusal is logged.
 
 A booking held by an experiment the person may not read is said with its days only ("booked by another experiment
@@ -5906,8 +5970,7 @@ cell's site's clock (`core.sealing._cell_day` and `day_on`). The attention count
 - A sensor event with no binding (older rows) mirrors as a farm-wide alarm naming its channel; an alarm opened the day
   before its tank's cell starts stays unsealed for its whole life, by its opening day; a subject's state row with no
   open alarm is not sealed (only the platform admin's database viewer shows it); `from core.sealing import system as
-  s` would escape the call-site guard; the activity log's exclusion has not been measured on production-size data
-  (review 3, S10).
+  s` would escape the call-site guard (review 3, S10).
 
 ## Regulatory reports (Production › Reports, `/reports/`)
 
@@ -6395,7 +6458,10 @@ pages ("Olsen nephrocalcinosis" finds Olsen's article that speaks of it on page 
 words or those of the document it cites. Results are ranked by `ts_rank` (a title hit above an abstract hit
 above a hit in the text), the best page's passage shown with the words marked (one written otherwise than typed, "m³" for
 "m3", is found but not marked). What is typed is turned into
-quoted lexemes, never read as query syntax.
+quoted lexemes, never read as query syntax. **What it could not look into is said**: above the results, and above an empty
+one, how many of the documents the filters leave have a PDF no text was read from (a scan, a file that could not be read),
+with the first five by title, each a link (`knowledge.search.not_searched`). A document known by its reference alone is not
+one of them, nor is a file read in part: its own page says on how many of its pages text was found.
 
 **Knowledge entries.** An entry is a statement in the person's own words (at most 2000 characters), its topics
 (at least one: water quality, feeding, health, growth, welfare, harvest, procurement and logistics, equipment,
@@ -6429,7 +6495,11 @@ will act on reviewed entries only.
 **The page and the quote are compared with the PDF** when an entry is saved (`knowledge/checking.py`), and what is not
 found there is said, never refused: a page is known by its place in the file, by the PDF's own label or by the pages of the
 reference; a quote by its letters, whatever its line breaks, hyphens and quotation marks, in parts where it says "…".
-Nothing is said of a document without text. An observation cannot be dated after today (the latest day of the sites' clocks).
+Nothing is said of a document without text. **The entry's page says where its quote stands** in the PDF ("p. 237", each page of
+one that runs over a page's end; of several places the one on a page the entry cites), a link to that page's text for who may
+read the library; or that it was not found, or that no text was read to look for it in (`checking.quote_place`). It is looked
+for on read and never kept, so a PDF put in its place is looked into at once (0.6 to 0.9 s in the largest book the library
+takes, 2,000 full pages). An observation cannot be dated after today (the latest day of the sites' clocks).
 
 **Who may do what:** the areas Library and Knowledge entries (Company · Knowledge) with read, create, edit and
 delete; for entries, Edit also reviews. Reading the PDF and its text needs the Library's read.
@@ -6516,10 +6586,32 @@ What works:
   message; the unit conversion; how it is stored: every value, or a value that moves past the deadband and at least once
   per heartbeat; fresh for its own number of heartbeats (`fresh_heartbeats`, 3 by default, 1 to 20); a range outside which a value is stored but flagged and used nowhere;
   maintenance and retired states; calibrations on the site's clock, any number of them (the newest to correct, all read on the channel's page), applied by the ingest at the device time,
-  never rewriting stored values), Bindings (where a channel's values belong over time: a sampling point or a system for a
+  never rewriting stored values; and, once the farm gives a channel an interval, its calibration day, below), Bindings (where a channel's values belong over time: a sampling point or a system for a
   water value, a piece of equipment or a system for a process value; one primary and one backup per place and quantity;
   a move ends one binding and starts the next, so a sensor's earlier values stay with the tank they were taken in; a
   whole device moves at once, between sites too, or is taken out of the water: see Portable sensors).
+- **A probe's calibration day** (`sensors.read.calibration_days`): a channel may say how often its probe is calibrated (Calibrate
+  every (days), 1 to 3650, on its Calibration tab over the calibrations). Empty, as every channel starts, nothing is said of
+  it anywhere: how often is the maker's word and the farm's, so the platform guesses none. The day counts from the last
+  calibration, on the site's clock; a channel never calibrated counts from the day it was made and says "Never calibrated",
+  never a day nobody entered. It is said on Channels (with a filter, To calibrate) and on the channel's form; marked
+  from the days before it that Platform settings › Sensors says (7), and never before half the interval is over, or a
+  weekly probe would be marked all week; and counted on the Sensors overview (Probes to calibrate), named in one row of Production › Overview (config/attention.py), for whoever may edit
+  channels, who is the one that records a calibration. A retired channel and one whose device or connection is switched off say nothing.
+  It is a mark: no alarm and no task is made of it, and no value is held back.
+- **Last message, and why a device is silent** (`sensors/heard.py`, on a device's form in both looks): for whoever sets a probe
+  up and wants to know that it is heard before trusting it. When its last message came and whether that is in time; what
+  each channel read: its newest value and when it was measured, a value kept but not used with the reason (outside its
+  range, maintenance, simulated), a channel the last message did not hold, one no message has held yet with where it is
+  looked for; and in plain words what is wrong. What stops everything is said alone, in this order: the device switched
+  off, its connection switched off, the ingest not answering, the ingest not connected to its broker. Else, for a device
+  not heard in time: no channel in use, no credential the farm's own broker takes, a topic whose messages are taken as
+  another device's (the ingest's own rule, `config.rs` `route`), nothing ever arrived on its topic, nothing since; then
+  the messages refused as late as its last ones, with the reason, and a clock far off (`alarms/clock.py`). It works out
+  nothing of its own: device status, ingest state, dead letters and channel state are read where they are kept. The
+  values need Sensor readings: Read, the reasons of a refusal Dead letters: Read; a channel of a hidden trial leaves no
+  sign. The message itself is not shown: the ingest keeps none that it took (a second step, with a change of the
+  contract). The page does not follow by itself: it says as of when it is.
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly
   the drawn buckets; `sensors:chart_data` gives the same chart as data for the redesigned page behind `?ui=next`:
   `sensors/chart.py` `data`, exactly what the SVG draws, each manual sample with its source, meter or lab, the fish's
@@ -7596,8 +7688,9 @@ from which device, how late) is logged. The server side is built; the push trans
   `routing.Router` (`path`), as the pass does, so it cannot say anything else than what then happens. Who is on shift is
   named only to who may read the schedule or the attendance of those people (`hr.scope.duty_known`), counted to everybody
   else; no phone number is shown. It says nothing of confidential experiments: the notices above it do.
-  And **when nobody is on shift whom the rules count on** is said days ahead (`alarms.read.empty_shifts`), above it and, to
-  who plans those people, on the Shift schedule: only where a rule tells people on shift only and none at its level tells
+  And **when nobody is on shift whom the rules count on** is said days ahead (`alarms.read.empty_shifts`), above it, to
+  who plans those people on the Shift schedule, and to both on Production › Overview (`empty_shifts_for`), in the same words
+  everywhere (`EmptyShift.where`, `said`): only where a rule tells people on shift only and none at its level tells
   somebody always. A time the plan leaves without any of them, a plan not made yet and rules that name nobody who can be
   on shift are three different sentences, each with what an alarm does then (it goes past that level at once, or reaches
   nobody by the rules). How far ahead is "Warn of an empty shift ahead" of the severity (Alarm severity rules: critical 7
@@ -7923,6 +8016,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a
     yearly duty is due soon (1 to 366, 60; `duty_soon_days`, `reports/duties.py`).
+  - **Experiments**: how many days before a share of an experiment ends its lead is told so (1 to 90, 7;
+    `share_ending_days`, `experiments.read.shares_ending`; new, no value the code held).
   - **Tasks**: how many days ahead a recurring task's tasks are made (1 to 366, 14; `task_ahead_days`,
     `tasks/services.py`). A shorter plan removes no task that is made.
   - **Water**: by how much an oxygen typed in mg/L and in % may disagree before the page says to check the meter and judges
@@ -7932,6 +8027,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
     would turn the warning off without a word).
   - **Sensors**: how many of its expected intervals a device may miss before it is offline (1 to 100, 3;
     `device_offline_intervals`, `sensors/read.py`).
+- **A probe's calibration is said ahead (days)**, 0 to 90, 7 until the owner sets another (`calibration_soon_days`, on the
+  Sensors tab; `sensors/read.py`): a week is a choice, not a source, so that somebody can be planned and the buffers bought.
 - **The server is silent after (minutes)**, 10 to 1440, 20 until the owner sets another (`server_silent_minutes`,
   `core/server.py`): Server page.
 
@@ -9404,7 +9501,21 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   count and the late ones. What the design adds from real sources: the fish card's batch count
   (`farm.stock.views.overview`), the units under a medicine withdrawal today in Needs attention (hold chip, each batch's
   "harvest from", a link to the unit's drawer) and the team bar. The head (status chips, Record water sample) is the
-  classic page's. Held: `farm/tests/test_production_overview_next.py` (every word of the classic page in three
+  classic page's. **Every figure opens the rows it counted**: the water tiles the points of that status (Water chemistry
+  `?status=critical`, `?status=warning`, by what was measured at the point itself, `PointWater.point_status`, as the page
+  counts them), the task tiles `?due=`, a status of the systems the systems with it (`?status=`), a kind its units, the
+  sums the list that adds up to them. `farm/tests/test_overview_tiles.py` walks every tile of both looks and counts the
+  rows of the list it opens; a new tile whose list says another number is red. (On a farm whose sites are on different
+  days just then, a feed tile's list holds a day more of one site than the figure, as `farm.feeding.views` says.)
+  **What waits for the person's own act** is a row of Needs attention too, the same in both looks (`config/attention.py`:
+  each row from its area's one reader, its words finished there once, a chip of the head with it): the harvests and
+  transports whose planned day passed (`farm.harvest.read.overdue_plans`), the courses whose last day is still to be
+  confirmed (`farm.health.read.last_days_open`), the units whose fish wait out degree-days of a medicine withdrawal with no
+  water temperature of today (`farm.water.due.measured_today`, for who may record a sample; the withdrawals are the page's one
+  read of them, `farm.stock.views.overview`), and the times ahead when nobody is on shift whom the alarm recipient rules
+  count on (`alarms.read.empty_shifts_for`). Only for a person who may open the page where it is dealt with; no row, never a
+  0, when nothing waits. Held:
+  `farm/tests/test_overview_asks.py`, `farm/tests/test_production_overview_next.py` (every word of the classic page in three
   languages; a value's title said by its chip and origin line, never for a value that was critical or a warning).
 - **Production › Production units** (`farm.stock.views.production_units`): the table on the shared list page
   (`farm/stock/units_next.py`, from the rows the view read; the classic filter buttons are the toolbar's selects with the
@@ -9964,6 +10075,18 @@ shows the current tab, the charts' text size):
   a trial's replicates, a growth plan) says `data-across` (`across` in `ui/Table.tsx` and `core/listprops.page_props`) and stays a
   table; so do the role matrix, the shift plan, a report's figures and the database viewer's rows. On paper nothing changes.
   `frontend/test/cards.browser.test.ts` holds it.
+- **On a phone a list's filters stand behind one button** (under 640 px, both looks), and a long introduction shows two lines
+  with "Read it all": Tasks' first row stood under seven filters, more than a screen down. The button says how many filters
+  are in force (`Filters (2)`); it stands open when the address sets one, so a filtered list never looks like the whole list,
+  and while it is closed those in force stand beside it in words, a period the page sets by itself among them. The search and
+  the Add link stay outside. One rule for both looks, `core/folded.py`: an island's toolbar is made by `core/listprops.bar`,
+  a form the server draws stands in `{% folded_filters %}`, which reads the filters back from the form's own markup (a new
+  form without it fails `core/tests_folded.py`; `templates/crud/list.html` has it around every tab's block `filters`).
+  The button is a `<details>` that holds nothing: ds.css hides what follows it while it is closed, so it needs no script, the
+  keyboard and a screen reader know it, and from 640 px and on paper no box is another than before. An introduction is cut
+  from 240 characters (`info` and `neutral` notices of words alone, a tab's block `notice` or `{% folded_intro %}`); a
+  warning never is, nor what says a state of today (`whole` in `listprops.notice`). `frontend/test/filters.browser.test.ts`
+  holds both.
 - **On paper a page says what the screen says** (A4 across, both looks; ds.css, app.css and components.css `@media print`).
   What can only be pressed is not printed (buttons, a row's actions: pinned at the edge, they lay over the row's last
   values), nor the example in an empty box. A status keeps its fill, which its words need to be read. An open panel or
@@ -10362,7 +10485,7 @@ runs the server:
 | `/production/` | Production overview |
 | `/sites/` | Facility › Sites |
 | `/production-departments/` | Production departments |
-| `/systems/` | Facility › Systems |
+| `/systems/` | Facility › Systems (`?status=` those with the status) |
 | `/equipment/` | Facility › Equipment; `<id>/calibrations/` saves a feeder's calibrations |
 | `/tanks/` | Facility › Tanks, ponds & cages |
 | `/species/` | Reference data › Species |
@@ -10386,7 +10509,7 @@ runs the server:
 | `/operations/feeding/assignments/` | Operations › Feeding › Assignments |
 | `/operations/feeding/void/<id>/` | Voids a feeding |
 | `/sampling-points/` | Setup › Facility structure › Sampling points: the points of the units, loops and equipment; `?unit=<id>`, `?system=<id>` or `?equipment=<id>` one owner's, filters by site, owner and kind |
-| `/operations/water/` | Operations › Water chemistry: the latest water per point; `?view=waiting` the places that wait for a sample today; `?view=history` the samples, `?unit=<id>`, `?system=<id>` or `?equipment=<id>` an owner's history (every point of it), `?point=<id>` one point's; `from`/`to` choose the days (a day that is no day is the default 30 days, a day is held to the last century up to today so 9999-12-31 is today; a span longer than 366 days starts later and says so; the samples are paged in the database and only the shown page is judged, F-019, F-176) |
+| `/operations/water/` | Operations › Water chemistry: the latest water per point (`?status=critical` or `warning` those points alone); `?view=waiting` the places that wait for a sample today; `?view=history` the samples, `?unit=<id>`, `?system=<id>` or `?equipment=<id>` an owner's history (every point of it), `?point=<id>` one point's; `from`/`to` choose the days (a day that is no day is the default 30 days, a day is held to the last century up to today so 9999-12-31 is today; a span longer than 366 days starts later and says so; the samples are paged in the database and only the shown page is judged, F-019, F-176) |
 | `/operations/water/calculator/` | Water chemistry › Calculator: the Water Quality Management Chart, the small charts, the results and the dosing of the water in the address (a GET form); `?point=tank:<id>` or `system:<id>` puts that unit's or loop's values in |
 | `/operations/water/calculator/results/` | The calculator's live parts for the values in the address (what the page's script asks for) |
 | `/operations/water/calculator/report/` | The calculator's printed report for the values in the address |
@@ -10420,7 +10543,7 @@ runs the server:
 | `/operations/storage/count/` | Count a location (`?location=<id>` chooses it) |
 | `/operations/storage/void/<id>/` | Voids an operation of the store |
 | `/operations/storage/items/<id>/`, `/operations/storage/lots/<id>/` | An item's day-by-day book (`?site=<id>`), a lot's trace |
-| `/operations/tasks/` | Operations › Tasks: `?view=open` or `completed`, the filters, `?task=<id>` opens a task's drawer |
+| `/operations/tasks/` | Operations › Tasks: `?view=open` or `completed`, the filters (`?due=today` or `overdue` among them), `?task=<id>` opens a task's drawer |
 | `/operations/tasks/new/`, `/operations/tasks/<id>/`, `<id>/delete/`, `<id>/checklist/` | A new task (`?place=unit:<id>` starts at a place), edit, delete, save its checklist |
 | `/operations/tasks/<id>/start/`, `complete/`, `cancel/`, `reopen/`, `checklist/<line>/`, `notes/` | Start, complete, cancel, reopen a task, tick a line, add a note (`?next=` goes back to the page) |
 | `/operations/tasks/recurring/` | Operations › Recurring tasks; `new/`, `<id>/`, `<id>/delete/`, `<id>/checklist/` |
@@ -10489,6 +10612,7 @@ runs the server:
 | `chemcore/`, `farm/water/native.py`, `docker/testrunner.Dockerfile` | The water-chemistry core in Rust (server only): the chemistry crate, the PyO3 module, the gates (`chemcore/scripts/test.sh`), the handshake file `chemcore/EXPECTED`; the one door Django calls it through; the image that builds it |
 | `farm/models/harvest.py`, `farm/harvest/` | Harvest: slaughter facilities, a harvest's record, production plans and plan items; the Harvested list and its totals (`read.py`, `views.py`), the drawer's harvest part; the plan pages (`farm/resources/harvest_plan.py`, `farm/forms/harvest.py`) |
 | `farm/models/handling.py`, `farm/handling/` | The handling check: the withdrawal registry (`withdrawal.py`), fasting, the purging in degree-days, when feeding must stop and the fasts plans ask for (`fasting.py`, `start_of_fast`, `fasting_on`), the check, the earliest suitable harvest date and the acknowledgement (`check.py`); the handling rules tab (`farm/forms/handling.py`, `farm/resources/handling_rule.py`) |
+| `farm/recording.py` | What can be recorded at one unit, a kind at a time: its form with the unit filled in, its rights, and the live records of it between two days as the person looking may see them; read by the unit's drawer and by the tasks |
 | `farm/placements.py` | The placement registry: the chip an app puts beside a unit (the experiments', on Production units, its drawer and the meal board); fails open |
 | `farm/water/degree_days.py` | The batch's daily water temperature (the lowest of a tier's closed probe days and water samples; a day a probe is still expected for projected; else the species' assumed temperature under its cap, else 0 °C; 0 °C or below adds nothing) and the one accrual (`BatchWater.walk`) the medicine withdrawal and the purging fast share, with the days of each source (`accrual_text`); the probe days are closed, backfilled and corrected by `farm/water/services.py`, the floors set and lifted by `farm/health/services.py`, the landing's ends by `farm/management/commands/withdrawal_ends.py` |
 | `inventory/` | The store (its own app): storage locations, items, lots and the ledger (`models.py`), the fold (`fold.py`), reading it for the pages (`read.py`), the one write path (`services.py`), the integrity check (`integrity.py`, `manage.py check_inventory`), the location tab (`resources.py`), the page and dialogs (`views.py`, `forms.py`, `templatetags/inventory.py`, `templates/inventory/`) |

@@ -59,9 +59,10 @@ def compiled_scripts_deployed(app_configs, **kwargs):
 @register()
 def catalogs_are_built(app_configs, **kwargs):
     """The .mo files are built, not committed, so a missing or outdated one would silently leave a
-    language in English: say so when the server starts."""
+    language in English, and one the server's user may not read makes every page in that language a server
+    error: say so when the server starts (the release stops on it: deploy/web/release.sh)."""
     return [
-        Warning(f'The {catalogs.language_name(language)} catalog is not built or is older than its .po file.',
+        Warning(f'The {catalogs.language_name(language)} catalog is not built, is older than its .po file or cannot be read.',
                 hint='Run `manage.py compile_catalogs`.', id='core.W002')
         for language in catalogs.languages() if not catalogs.is_built(language)
     ]

@@ -27,3 +27,4 @@
 .drawer-actions form { display: contents; }
 .button-danger-text { color: var(--crit-text); }
 .checklist-row { grid-template-columns: minmax(0, 1fr) 5.5rem; }
+.task-table .row-actions > * { position: relative; }     /* Complete stands above the row's one link (.row-link) */

@@ -13,6 +13,7 @@ nothing is written.
 - `release_unit`, `replace_unit`: a tank leaves a running experiment, or is replaced by another, with its reason."""
 import itertools
 import uuid
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
@@ -27,14 +28,16 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from core import access, atomic, audit, sealing as core_sealing, softdelete
 from core.codes import next_code
 from core.models import AuditLog, EntryKey
-from farm.feeding import assignments
+from farm.feeding import assignments, read as feeding_read
 from farm.handling import check
 from farm.models import Batch, FeedingProtocol, ProtocolAssignment, Site, System, Tank
 from farm.models.feeding_protocol import ProtocolStatus
 from farm.models.site import zone_of
-from farm.models.stock import on_a_closed_site
+from farm.models.stock import OperationKind, on_a_closed_site
 from farm.stock.read import batches_ever_in
 from farm.stock.services import locked as stock_locked
+from tasks import read as tasks_read, services as tasks_services
+from tasks.models import Category, Task
 
 from . import allocation, read, sealing
 from . import design as design_module
@@ -81,6 +84,20 @@ class GroupRow:
 
 def _refused(*messages):
     return ValidationError({NON_FIELD_ERRORS: list(messages)})
+
+
+@contextmanager
+def _or_refused(refusal):
+    """What the database refuses inside (a constraint's or a trigger's IntegrityError) is said to the person as `refusal`,
+    and nothing of it is kept: THE way a write here says what became true between its checks and the row. Only a write
+    that something outside its locks can turn stands in it, with the words for that: another experiment's booking, a row
+    of the farm's assignments, the midnight of the site (`DAY_CHANGED`). Everything else a trigger holds is judged under the
+    experiment's lock before the write, so a refusal of it is a fault of the program and stays one."""
+    try:
+        with transaction.atomic():
+            yield
+    except IntegrityError as error:
+        raise _refused(refusal) from error
 
 
 def locked_draft(experiment, version):
@@ -532,13 +549,10 @@ def _write_places(user, experiment, wanted, systems=()):
     new_bookings = [ReplicateSystem(replicate=replicate, system=system, from_on=first, until_on=last, created_by=user,
                                     updated_by=user)
                     for replicate, system, first, last in systems if (replicate.pk, system.pk, first, last) not in stored]
-    try:
-        with transaction.atomic():
-            ReplicateSystem.objects.bulk_create(new_bookings)
-            ReplicateUnit.objects.bulk_create(fresh)
-            _tag(experiment)
-    except IntegrityError:
-        raise _refused(BOOKED_MEANWHILE)
+    with _or_refused(BOOKED_MEANWHILE):
+        ReplicateSystem.objects.bulk_create(new_bookings)
+        ReplicateUnit.objects.bulk_create(fresh)
+        _tag(experiment)
 
 
 def _tag(experiment):
@@ -695,7 +709,8 @@ def move_span(user, experiment, old_span):
     """After a draft's day 0 or duration changed (inside the saving transaction): the windows that equalled the old span
     move to the new one, the others stay (a window of its own days is the person's; the design says when it is outside the
     span). Logged on the experiment as "Places". `old_span` is (first, last) before the change, or None. Taking day 0 away
-    while tanks are placed is refused (`days_taken_away`)."""
+    while tanks are placed is refused (`days_taken_away`), and so are days another experiment booked since the form
+    looked (`clashes_when_moved`)."""
     access.require(user, CHANGE)
     atomic.required('experiments.services.move_span')
     new = span(experiment)
@@ -710,12 +725,13 @@ def move_span(user, experiment, old_span):
     with audit.source_language():
         before = describe_places(experiment)
         ReplicateUnit.objects.filter(replicate__group__experiment=experiment).update(booking=None)
-        ReplicateSystem.objects.filter(replicate__group__experiment=experiment, from_on=old_span[0],
-                                       until_on=old_span[1]).update(from_on=new[0], until_on=new[1], updated_by=user,
-                                                                    updated_at=timezone.now())
-        ReplicateUnit.objects.filter(pk__in=[row.pk for row in rows]).update(
-            from_on=new[0], until_on=new[1], updated_by=user, updated_at=timezone.now())
-        _tag(experiment)
+        with _or_refused(BOOKED_MEANWHILE):
+            ReplicateSystem.objects.filter(replicate__group__experiment=experiment, from_on=old_span[0],
+                                           until_on=old_span[1]).update(from_on=new[0], until_on=new[1], updated_by=user,
+                                                                        updated_at=timezone.now())
+            ReplicateUnit.objects.filter(pk__in=[row.pk for row in rows]).update(
+                from_on=new[0], until_on=new[1], updated_by=user, updated_at=timezone.now())
+            _tag(experiment)
         audit.record(user, AuditLog.Action.UPDATE, experiment, _logged(experiment, PLACES, before, describe_places(experiment)))
 
 
@@ -778,7 +794,40 @@ def _diet_rows(experiment):
     return made
 
 
-def start(user, experiment, seen, version):
+def weighings(experiment):
+    """[(tank, day)] of the weighings the experiment's figures are read from, those still to come, by day: the fish of each
+    tank on its first day in the experiment and on its last (the feed conversion runs from the one to the other), from today
+    on. A tank whose fish are weighed today already has had that one (`feeding.read.measured_on`)."""
+    today = sealing.today(experiment.site)
+    placed = list(ReplicateUnit.objects.filter(replicate__group__experiment=experiment).select_related('unit'))
+    weighed = {unit_id for unit_id, _batch_id in feeding_read.measured_on([row.unit_id for row in placed], today)}
+    days = {(row.unit, day) for row in placed for day in (row.from_on, row.until_on)
+            if day > today or (day == today and row.unit_id not in weighed)}
+    return sorted(days, key=lambda each: (each[1], each[0].code))
+
+
+def weighers(experiment):
+    """The people who can be given the weighings' tasks: who reads tasks, and will see the experiment's tanks once it has
+    started (`sealing.kept_out`): a task nobody sees is a weighing nobody makes."""
+    able = list(tasks_read.readers())
+    out = {user.pk for user in sealing.kept_out(experiment, Task, able)}
+    return [user for user in able if user.pk not in out]
+
+
+def _make_weighing_tasks(user, experiment, people):
+    """A task at each tank for each weighing to come (`weighings`), for `people`, asked for with the start. Its words are any
+    farm's, never the experiment's: who keeps the fish (Oversee) reads the tank's tasks and not whose trial it is in, and a
+    task that leaves the days of a confidential experiment (the tank released, the task moved) is read by everyone."""
+    may = {each.pk for each in weighers(experiment)}
+    if any(each.pk not in may for each in people):
+        raise _refused(_('Someone chosen for the weighings does not see the tanks of this experiment: choose again.'))
+    return tasks_services.make(user, weighings(experiment), people, title=_('Weigh the fish'), category=Category.OTHER,
+                               record_kind=OperationKind.WEIGHING,
+                               description=_('Weigh a sample of the fish of this unit on this day and record the weighing: the '
+                                             'growth and the feed conversion are read from one weighing to the next.'))
+
+
+def start(user, experiment, seen, version, weighed_by=()):
     """Starts a draft: its design is fixed from now on (the triggers hold it for any writer), and the diet is applied.
     The experiment must have no error (`design.problems`, which includes a unit's own assignment that stands in the way:
     starting never ends another record), and the person must have acknowledged the warnings they were shown (`seen`, their
@@ -786,7 +835,9 @@ def start(user, experiment, seen, version):
     a diet level the farm's own assignment rows are written (unit scope, from the first to the last day of each placement,
     through `farm.feeding.assignments`, each logged as the dialog logs them), so the meal board follows the diet; they
     are found later by (unit, protocol, first day), with no link column. The batches the tanks held, the tanks and then
-    the experiment are locked, in that order. Logged on the experiment as "Status", with the warnings acknowledged."""
+    the experiment are locked, in that order. Logged on the experiment as "Status", with the warnings acknowledged. With
+    `weighed_by` (people) the weighings still to come are made tasks for them, in the same transaction
+    (`_make_weighing_tasks`)."""
     access.require(user, CHANGE)
     with transaction.atomic():
         unit_ids = set(ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
@@ -808,11 +859,9 @@ def start(user, experiment, seen, version):
             with audit.source_language():                          # the log is English at rest
                 warned = [finding.text for finding in design_module.assess(locked).warnings]
         rows = _diet_rows(locked)
-        try:
+        with _or_refused(_('Another protocol was assigned to these tanks meanwhile: look at the assignments and try '
+                           'again.')):
             assignments.write(user, rows)
-        except IntegrityError:
-            raise _refused(_('Another protocol was assigned to these tanks meanwhile: look at the assignments and try '
-                             'again.'))
         locked.status = Status.RUNNING
         locked.version += 1
         locked.updated_by = user
@@ -822,6 +871,8 @@ def start(user, experiment, seen, version):
             if warned:
                 changes[str(ACKNOWLEDGED)] = [None, '\n'.join(warned)]
             audit.record(user, AuditLog.Action.UPDATE, locked, changes)
+        if weighed_by:
+            _make_weighing_tasks(user, locked, weighed_by)
         return locked
 
 
@@ -1012,14 +1063,20 @@ def _end_bookings(user, row, reason):
         ReplicateSystem.objects.filter(pk=booking.pk).update(**left, **said, version=booking.version + 1)
 
 
+DAY_CHANGED = gettext_lazy('The day changed while you were saving, so nothing was saved: look again and save once more.')
+
+
 def _leave(user, row, protocol, last_day, reason):
     """The placement ends on `last_day` with its reason, or, when its first day is still ahead, is taken back (kept as
-    deleted: migration 0012); its whole-system booking and its diet with it (`_end_bookings`, `_end_diet`)."""
-    left = ({'until_on': last_day} if last_day >= row.from_on
-            else {'is_deleted': True, 'deleted_at': timezone.now(), 'deleted_by': user})
-    ReplicateUnit.objects.filter(pk=row.pk).update(
-        **left, left_reason=reason, version=row.version + 1, updated_by=user, updated_at=timezone.now())
-    _end_bookings(user, row, reason)
+    deleted: migration 0012); its whole-system booking and its diet with it (`_end_bookings`, `_end_diet`). Whether the
+    first day is ahead is asked again by the trigger at the write, on the database's clock: a midnight of the site passed
+    since the check makes it a day the tank was in the experiment, and the person is told (`DAY_CHANGED`)."""
+    ahead = last_day < row.from_on
+    left = {'is_deleted': True, 'deleted_at': timezone.now(), 'deleted_by': user} if ahead else {'until_on': last_day}
+    with _or_refused(DAY_CHANGED) if ahead else nullcontext():
+        ReplicateUnit.objects.filter(pk=row.pk).update(
+            **left, left_reason=reason, version=row.version + 1, updated_by=user, updated_at=timezone.now())
+        _end_bookings(user, row, reason)
     _end_diet(user, row, protocol, last_day)
 
 
@@ -1126,13 +1183,10 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
         with audit.source_language():
             before = describe_places(locked)
             _leave(user, row, protocol, from_day - timedelta(days=1), reason)
-            try:
-                with transaction.atomic():
-                    ReplicateUnit.objects.create(replicate=row.replicate, unit=new_unit, from_on=from_day,
-                                                 until_on=row.until_on, created_by=user, updated_by=user)
-                    assignments.write(user, rows)
-            except IntegrityError:
-                raise _refused(BOOKED_MEANWHILE)
+            with _or_refused(BOOKED_MEANWHILE):
+                ReplicateUnit.objects.create(replicate=row.replicate, unit=new_unit, from_on=from_day,
+                                             until_on=row.until_on, created_by=user, updated_by=user)
+                assignments.write(user, rows)
             _log_amendment(user, locked, before, reason, row.unit)
         return locked
 
@@ -1213,8 +1267,7 @@ AUDIENCE = gettext_lazy('Who may read it')
 
 def is_lead(user, experiment):
     """Whether `user` is the experiment's lead now (its window open)."""
-    from .sealing import live
-    return Member._base_manager.filter(live(), experiment=experiment, user=user, role=Member.Role.LEAD).exists()
+    return read.led(user).filter(experiment=experiment).exists()
 
 
 def _lead_only(user, experiment):
@@ -1260,12 +1313,9 @@ def share(user, experiment, grantee, parts, until, reason, group=None):
         for part in dict.fromkeys(parts):
             ExperimentShare.objects.filter(experiment=experiment, part=part, revoked_at__isnull=True, **target).update(
                 revoked_at=now, revoked_by=user)
-            try:
-                with transaction.atomic():
-                    made.append(ExperimentShare.objects.create(experiment=experiment, part=part, valid_until=until,
-                                                               reason=reason, created_by=user, **target))
-            except IntegrityError:
-                raise _refused(_('A share lasts at most two years and ends after it begins.'))
+            with _or_refused(_('A share lasts at most two years and ends after it begins.')):
+                made.append(ExperimentShare.objects.create(experiment=experiment, part=part, valid_until=until,
+                                                           reason=reason, created_by=user, **target))
         with audit.source_language():
             audit.record(user, AuditLog.Action.UPDATE, experiment,
                          {str(SHARES): [None, '; '.join(describe_share(row) for row in made)]})

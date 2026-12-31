@@ -4,6 +4,10 @@ from here. Each is the msgid the template said itself."""
 from django.utils.functional import lazy
 from django.utils.translation import gettext_lazy as _
 
+LAST_MESSAGE = _('Last message')
+WHAT_EACH_CHANNEL_READ = _('What each channel read')
+MEASURED = _('Measured')
+DEAD_LETTERS = _('Dead letters')
 CHANNELS = _('Channels')
 PLACEMENT = _('Placement')
 CHANNEL = _('Channel')
@@ -53,6 +57,21 @@ def fresh_for(channel):
     return gettext('Channel number %(number)s. A value is fresh for %(heartbeats)s heartbeats: %(seconds)s seconds.') % {
         'number': formats.localize(channel.channel_no), 'heartbeats': formats.localize(channel.fresh_heartbeats),
         'seconds': formats.localize(channel.heartbeat_s * channel.fresh_heartbeats)}     # of the form's own two values
+
+
+def calibration_said(found):
+    """(chip kind or '', its words) of a sensors.read.CalibrationDay: by which day the probe is to be calibrated, that the
+    day has passed, or that it never was: no day is named then, since nobody entered one."""
+    from django.utils import formats
+    from django.utils.translation import gettext
+
+    from .read import LATE
+    if found.last is None:
+        said = gettext('Never calibrated')
+    else:
+        said = (gettext('Calibration was due %(day)s') if found.state == LATE else gettext('Calibrate by %(day)s')) % {
+            'day': formats.date_format(found.day, 'DATE_FORMAT')}
+    return ('warning' if found.state else ''), said
 
 
 def ingest_said(connections, now=None):

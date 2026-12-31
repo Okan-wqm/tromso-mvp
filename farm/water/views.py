@@ -179,7 +179,8 @@ def water_page(request):
         days_url=days_url(place.owner) if place.owner is not None else reverse('farm:temperature_days'),
     )
     context.update(_history(request, site, place) if showing_history else _waiting(request, site, sites) if showing_waiting
-                   else {**_latest(site, ui.is_next(request)), 'waiting_count': len(due.waiting([site] if site else sites).places)})
+                   else {**_of_status(_latest(site, ui.is_next(request)), request.GET.get('status', '')),
+                         'waiting_count': len(due.waiting([site] if site else sites).places)})
     if ui.is_next(request):
         # the new look: the same rows on the shared list page (farm/water/page_next.py)
         from .page_next import page_props
@@ -253,6 +254,15 @@ def _latest(site, next_look=False):
     return {'rows': rows, 'columns': columns, 'point_count': sum(1 for row in rows if row['point'] is not None),
             'critical_count': counts[Status.CRITICAL], 'warning_count': counts[Status.WARNING],
             'sensors_failed': any(point_water.sensors_failed for point_water in water.values()), 'now': timezone.now()}
+
+
+def _of_status(latest, chosen):
+    """The latest rows of one status, critical or warning (`?status=`, what the overview's tiles open), by what was measured
+    at the point itself (`point_status`): the rows `_latest` counted, no more and no fewer. The counts stay the whole
+    page's, and any other value shows every row."""
+    chosen = chosen if chosen in ALERTS else ''
+    return {**latest, 'rows': [row for row in latest['rows'] if not chosen or row['water'].point_status == chosen],
+            'statuses': [(status.value, status.label) for status in ALERTS], 'chosen_status': chosen}
 
 
 def _day(request, name, default):
@@ -1025,5 +1035,7 @@ def overview(user):
             'unevaluated': [row for row in latest['rows'] if row['point'] is not None and row['water'].unevaluated],
             'alerts': alerting[:OVERVIEW_ALERTS], 'more': max(len(alerting) - OVERVIEW_ALERTS, 0),
             'sensors_failed': latest['sensors_failed'], 'url': page_url(),
+            # the rows each of the two counts counted (`_of_status`)
+            'critical_url': page_url(status=Status.CRITICAL.value), 'warning_url': page_url(status=Status.WARNING.value),
             'tiles': [{'label': _('Sampling points with a critical water value'), 'count': latest['critical_count'],
-                       'url': page_url()}]}
+                       'url': page_url(status=Status.CRITICAL.value)}]}

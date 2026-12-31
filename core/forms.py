@@ -185,8 +185,9 @@ PLATFORM_TABS = [
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
     ('reports', _('Reports'), ['report_weighing_days', 'duty_soon_days']),
     ('tasks', _('Tasks'), ['task_ahead_days']),
+    ('experiments', _('Experiments'), ['share_ending_days']),
     ('water', _('Water'), ['oxygen_tolerance_pct', 'salted_window_days', 'salted_spread_hours']),
-    ('sensors', _('Sensors'), ['device_offline_intervals']),
+    ('sensors', _('Sensors'), ['device_offline_intervals', 'calibration_soon_days']),
     ('server', _('Server'), ['server_silent_minutes']),
     ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
@@ -274,6 +275,9 @@ class PlatformSettingsForm(TabbedForm):
                                       'filed. 1 to 366; 30 until you set another.'),
             'duty_soon_days': _('How many days before its deadline a yearly duty outside this system is marked as due '
                                 'soon on Reports. 1 to 366; 60 until you set another.'),
+            'share_ending_days': _('The lead of an experiment is told that a share of it ends this many days before it does, on '
+                                   'the experiment’s page and on the list of experiments, so that who still needs the data '
+                                   'keeps reading it. Nobody else is told. 1 to 90; 7 until you set another.'),
             'task_ahead_days': _('How many days ahead the tasks of a recurring task are made. Fewer days: the tasks '
                                  'already made stay. 1 to 366; 14 until you set another.'),
             'oxygen_tolerance_pct': _('When an oxygen is typed in mg/L and in % and the two disagree by more than this at '
@@ -287,6 +291,9 @@ class PlatformSettingsForm(TabbedForm):
                                      '24 until you set another.'),
             'device_offline_intervals': _('A sensor device is offline when nothing came from it for this many of its '
                                           'expected intervals. 1 to 100; 3 until you set another.'),
+            'calibration_soon_days': _('How many days before its calibration day a probe is marked on Channels and on the '
+                                       'overviews, and never earlier than halfway through its own interval. Which probes '
+                                       'have a calibration day is set on each channel. 0 to 90; 7 until you set another.'),
             'server_silent_minutes': _('The Server page says that the server is silent, and no longer how it is, when its own '
                                        'check has said nothing for this many minutes. The check comes every five minutes: 20 is '
                                        'four missed in a row. 10 to 1440; 20 until you set another.'),

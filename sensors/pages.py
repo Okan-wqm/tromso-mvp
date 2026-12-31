@@ -179,7 +179,7 @@ def alarm_events_props(request, events, *, page, connected, acknowledgeable):
 
 
 # The design's order of the state tiles (the ingest, then what needs a look, then what the ingest could not keep).
-STATE_ORDER = ('ingest', 'online', 'stale', 'alarms', 'dead', 'qos0', 'refused', 'kept_lost', 'unplaced')
+STATE_ORDER = ('ingest', 'online', 'stale', 'calibration', 'alarms', 'dead', 'qos0', 'refused', 'kept_lost', 'unplaced')
 
 
 def _state_tile(each, now):
@@ -206,7 +206,7 @@ def _state_tile(each, now):
         # check (or, without one, the heartbeat) fails until then (REVIEW-followups-2 F2-1, REVIEW-followups-4 F4-4);
         # never cleared by the clock
         status = 'critical' if each.get('unacknowledged') else None
-    elif key in ('stale', 'dead', 'qos0', 'refused', 'unplaced'):
+    elif key in ('stale', 'calibration', 'dead', 'qos0', 'refused', 'unplaced'):
         status = 'warning' if count and key != 'unplaced' else None
     return {'key': key, 'label': str(each['label']), 'figure': str(count), 'href': each['url'], 'sub': sub,
             'status': status, 'statusLabel': {'critical': _('Critical'), 'warning': _('Warning')}.get(status)}

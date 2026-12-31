@@ -6,8 +6,8 @@ its whole time from then."""
 from datetime import timedelta
 
 from django.test import override_settings
-from django.utils import timezone
 
+from core.testing import database_now
 from farm.tests.helpers import may_record
 
 from .. import outbox, read, services, sources, watch
@@ -98,7 +98,7 @@ class SetBackTests(AlarmsCase):
 
 class WatchTests(AlarmsCase):
     def row(self, **minutes):
-        now = timezone.now()
+        now = database_now()                                         # the clock the watch reads the row by
         AlarmWorkerStatus.objects.update_or_create(name='alarms', defaults={
             'state': WorkerState.RUNNING, 'stale_after_seconds': 60,
             **{field: now + timedelta(minutes=minutes.get(field, 0))

@@ -31,5 +31,4 @@ def alarm_watch(promise=False, sent_note=False, live=False):
 @register.inclusion_tag('alarms/_empty_shifts.html', takes_context=True)
 def empty_shifts(context):
     user = context['request'].user
-    plans = any(user.has_perm(f'hr.{verb}_shiftassignment') for verb in ('add', 'change'))
-    return {'empty_shifts': read.empty_shifts(planner=user) if plans else []}
+    return {'empty_shifts': read.empty_shifts(planner=user) if read.plans_shifts(user) else []}

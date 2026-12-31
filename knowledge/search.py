@@ -40,7 +40,7 @@ from django.utils.safestring import mark_safe
 
 from core.find import fold
 
-from .models import DocumentPage
+from .models import DocumentPage, TextStatus
 from .models.common import SEARCH_CONFIG
 
 QUERY_CONFIGS = ('english', 'norwegian', 'turkish', 'simple')
@@ -176,6 +176,12 @@ def search_documents(documents, text):
         hit_label=Subquery(best.values('label')[:1]),
         hit_text=Subquery(best.annotate(passage=Headline(F('text'), query.shown)).values('passage')[:1]),
     ).order_by('-rank', *documents.model._meta.ordering)
+
+
+def not_searched(documents):
+    """Those of `documents` whose PDF holds text the search never saw, because reading the file gave none (a scan, a file that
+    could not be read), by title. A document known by its reference alone has no text to look into and is not one of them."""
+    return documents.filter(text_status__in=[TextStatus.NO_TEXT, TextStatus.FAILED]).order_by('title', 'pk')
 
 
 def matching_pages(document, text, limit=10):

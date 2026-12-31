@@ -170,6 +170,25 @@
 .ui-search .icon { width: var(--icon-inline); height: var(--icon-inline); stroke-width: 2; }
 :is(.ui-search, .ui-toolbar .ui-search, .toolbar .ui-search) input:not([type="hidden"]) { flex: 1; width: auto; min-width: 0; min-height: calc(var(--control-h) - 3px); padding: 0; border: 0; background: none; box-shadow: none; }
 
+/* On a phone (core/folded.py) a list's filters stand behind one button, and a long introduction is cut after its second line.
+   Each button is a <details> that holds nothing: the filters after it are hidden, the text before it is cut, while it is
+   closed; the filters in force stand beside it in words then. From 640 px, and on paper, neither is there. */
+.ui-filters, .ui-filters-said, .ui-more { display: none; }
+@media screen and (max-width: 639px) {
+  .ui-filters { display: block; flex: none; }
+  .ui-filters > .ui-btn { margin: 0; padding-block: 0; list-style: none; }
+  .ui-filters > .ui-btn::-webkit-details-marker { display: none; }
+  .ui-filters[open] > .ui-btn .icon { transform: rotate(180deg); }
+  .ui-filters:not([open]) ~ :not(.ui-filters-said) { display: none !important; }     /* whatever draws a control: a grid, a flex row, the page's own */
+  .ui-filters:not([open]) ~ .ui-filters-said { display: block; flex: 0 1 auto; align-self: center; min-width: 0; margin: 0; color: var(--text-1); font-size: var(--fs-small); font-weight: 600; overflow-wrap: anywhere; }
+  .filters:has(> .ui-filters:not([open])) { padding-bottom: 1.25rem; }     /* a card's foot was its last field's margin */
+  .filters > .ui-filters[open] { margin-bottom: var(--space-3); }
+  .ui-more { display: block; margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
+  .ui-more > summary { width: fit-content; list-style: none; color: var(--action); font-size: var(--fs-small); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .ui-more > summary::-webkit-details-marker, .ui-more[open] .ui-more-closed, .ui-more:not([open]) .ui-more-open { display: none; }
+  .panel-help:has(+ .ui-more:not([open])), .ui-notice:has(+ .ui-more:not([open])) .ui-notice-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}
+
 /* ====================================================================================================== Table ===
    A real <table class="ui-table"> in a ui-table-wrap that scrolls inside itself and shades the edge it goes on past.
    Old names: data-table in a table-wrap. */

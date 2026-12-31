@@ -3,8 +3,8 @@ from django import template
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from .. import places, read
-from ..models import Frequency, Weekday
+from .. import places, read, services
+from ..models import OPEN_STATUSES, Frequency, Weekday
 
 register = template.Library()
 
@@ -33,6 +33,23 @@ def person(user):
 def people(users):
     """The people a task is for, by name, in one line."""
     return read.names(users)
+
+
+@register.simple_tag(takes_context=True)
+def look_up_records(context, tasks):
+    """Before a list's rows are drawn: the records its tasks end in, asked for all of them at once."""
+    read.look_up_records(context['request'].user, tasks)
+    return ''
+
+
+@register.simple_tag(takes_context=True)
+def finishing(context, task):
+    """How the person looking may finish the task from its row: 'press' (one press does it), 'dialog' (it asks something
+    first), '' for a task that is closed or that they may not work on."""
+    user = context['request'].user
+    if task.status not in OPEN_STATUSES or not services.may_work_on(user, task):
+        return ''
+    return 'dialog' if services.asks(user, task) else 'press'
 
 
 @register.filter

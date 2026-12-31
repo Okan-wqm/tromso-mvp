@@ -1,8 +1,10 @@
-{% load i18n stock feeding %}{% comment %} The Overview of an experiment (experiments.read.overview): what is wrong with a draft, then a replicate a row, by
+{% load i18n stock feeding %}{% comment %} The Overview of an experiment (experiments.read.overview): what is wrong with a draft, for the team of a running one what
+   is wrong with its approval (experiments.design.approval), then a replicate a row, by
    group, each with its tanks, the batches of the species that were in them on their days, the fish and the biomass now (while it
    runs), the survival over the days with what became of the fish, the biomass gain and the feed conversion over the days, read from the farm's own records. No figure of a
    group is made here: a mean over replicates is a statistic, which the statistics come with. A dash says why: hover it. {% endcomment %}
 {% if findings %}{% include "experiments/_findings.html" %}{% endif %}
+{% for found in approval %}<div class="notice notice-warning"><strong>{% trans "Approval" %}</strong><p>{{ found.text }}</p></div>{% endfor %}
 <div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Replicates, scrolls sideways" %}">
   <table class="data-table" data-across>
     <thead>

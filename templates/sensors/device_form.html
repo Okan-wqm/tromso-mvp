@@ -1,11 +1,33 @@
 {% extends "crud/form.html" %}
 {% load i18n dates sensors_words %}
-{% comment %} A device's form adds its channels on a tab of their own, read-only: each channel is edited on its own form;
+{% comment %} A device's form adds its last message and why it is silent (sensors/heard.py); its channels on a tab of their own,
+   read-only: each channel is edited on its own form;
    and where it is placed now and was before (sensors/bindings.py `placement_history`), with the Move device dialog for
    a person who may bind. {% endcomment %}
-{% block extra_tabs %}{% sensor_words as sw %}{% if object %}<button type="button" role="tab" class="ui-tab" data-tab="channels">{{ sw.channels }}</button><button type="button" role="tab" class="ui-tab" data-tab="placement">{{ sw.placement }}</button>{% endif %}{% endblock %}
+{% block extra_tabs %}{% sensor_words as sw %}{% if object %}<button type="button" role="tab" class="ui-tab" data-tab="heard">{{ sw.last_message }}</button><button type="button" role="tab" class="ui-tab" data-tab="channels">{{ sw.channels }}</button><button type="button" role="tab" class="ui-tab" data-tab="placement">{{ sw.placement }}</button>{% endif %}{% endblock %}
 {% block extra_panels %}{% sensor_words as sw %}
 {% if object %}
+<section class="tab-panel" role="tabpanel" data-panel="heard">
+  <h3 class="panel-title">{{ sw.last_message }}</h3>
+  <p>{% include "ui/_chip.html" with kind=heard.status.0 text=heard.status.1 only %} {{ heard.when }}</p>
+  {% for line in heard.counts %}<p class="panel-help">{{ line }}</p>{% endfor %}
+  {% for why in heard.why %}<div class="ui-notice" data-tone="warning">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{{ why }}</div></div>{% endfor %}
+  {% if heard.rows %}
+  <h4 class="ui-form-group">{{ sw.what_each_channel_read }}</h4>
+  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ sw.what_each_channel_read }}">
+    <table class="ui-table">
+      <thead><tr><th scope="col">{{ sw.channel }}</th>{% if heard.values %}<th scope="col" class="num">{{ sw.value }}</th><th scope="col">{{ sw.measured }}</th>{% endif %}<th scope="col">{{ sw.state }}</th></tr></thead>
+      <tbody>
+        {% for row in heard.rows %}
+        <tr><td><span class="row-title">{{ row.channel.code }}</span><span class="row-sub">{{ row.channel.get_quantity_display }}</span></td>{% if heard.values %}<td class="num">{{ row.value }}</td><td>{{ row.at|default:"—" }}{% if row.age %}<span class="row-sub">{{ row.age }}</span>{% endif %}</td>{% endif %}<td>{% include "ui/_chip.html" with kind=row.state.0 text=row.state.1 only %}{% for line in row.sub %}<span class="row-sub">{{ line }}</span>{% endfor %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="panel-help">{{ sw.no_channels_yet_add_them_on }}</p>{% endif %}
+  {% if heard.letters %}<p><a class="ui-btn" href="{{ heard.letters }}">{{ sw.dead_letters }}</a></p>{% endif %}
+  <p class="panel-help">{{ heard.as_of }}</p>
+</section>
 <section class="tab-panel" role="tabpanel" data-panel="channels">
   <h3 class="panel-title">{{ sw.channels }}</h3>
   {% if channels %}

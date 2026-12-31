@@ -25,7 +25,7 @@ from farm.models.water import NBS
 from farm.water.parameters import PH
 from core.widgets import MomentInput
 
-from . import bindings, quantities, words
+from . import bindings, quantities, read, words
 from .models import (AlarmRule, Binding, Calibration, Channel, ChannelStatus, Connection, Credential, Device,
                      PayloadFormat, Shape, TimeUnit)
 from .models.alarm import DEFAULT_FIXED
@@ -191,6 +191,7 @@ CHANNEL_TABS = [
     ('address', gettext_lazy('Address'), ['address_protocol', 'address']),
     ('reduction', gettext_lazy('Storing'), ['reduction', 'deadband', 'heartbeat_s', 'fresh_heartbeats', 'range_min',
                                             'range_max', 'state']),
+    ('calibration', gettext_lazy('Calibration'), ['calibrate_every_days']),    # and its calibrations (ChannelCalibrations)
 ]
 # Said of the address: the ingest reads MQTT alone, and nothing reads a PLC by it.
 GATEWAY = gettext_lazy('Information only, for whoever sets up the gateway: messages are read over MQTT alone.')
@@ -256,6 +257,10 @@ class ChannelForm(AsksLongerFresh, CodedFormMixin, TabbedForm):
                                   'not listened to.'),
             'fresh_heartbeats': gettext_lazy('How many heartbeats a value stays fresh without a new one; then the place '
                                              'shows no recent data. 1 to 20. Empty: as it is (3 for a new channel).'),
+            'calibrate_every_days': gettext_lazy('As the probe’s maker says, or as you do it. The day counts from the last '
+                                                 'calibration below, and is said before it comes on Channels and on the '
+                                                 'overviews; a calibration that changed nothing is added too, with the '
+                                                 'same gain and offset. Empty: nothing is said.'),
         }
         widgets = {
             'note': forms.Textarea(attrs={'rows': 2}),
@@ -285,6 +290,8 @@ class ChannelForm(AsksLongerFresh, CodedFormMixin, TabbedForm):
             self.fields['ph_scale'].required = False
         if not adding:
             self.tab_help['reduction'] = words.fresh_short(self.instance)
+            day = read.calibration_days([self.instance]).get(self.instance.pk)
+            self.tab_help['calibration'] = f'{words.calibration_said(day)[1]}.' if day else ''
         if 'ph_scale' in self.fields and not adding and self.instance.ph_scale_from is not None:
             self.tab_help['quantity'] = _('The pH scale was changed on %(time)s: what the probe measured before is used '
                                           'nowhere (its scale is not known).') % {

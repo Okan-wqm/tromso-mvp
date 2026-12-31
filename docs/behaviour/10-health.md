@@ -23,7 +23,7 @@ All under Operations › Health (config/navigation.py:128-132).
 |---|---|---|---|
 | Treatments (`/operations/health/treatments/`) | Every treatment, newest first, with the batches it reached and the withdrawal it puts on each ("until about 28.12.2026 (harvest from about 29.12.2026)"); filters by site, unit, batch, method, medicine, dates, "under withdrawal today", vaccinations, voided; the courses whose unknown end has stopped holding fish (rule 8). | Treatments: Read | farm/health/views.py:98-173; farm/handling/withdrawal.py:53-64 |
 | Record treatment | The units (those with fish, of one site), method, medicine, reason, first and last day, dose and amount with their units, bath time, prescription, vet, the health event it answers, notes; the fast before it and its box; the withdrawal guard's question and its box. From a unit's drawer, that unit ticked. | Treatments: Create | farm/health/views.py:176-202; farm/forms/health.py:228-314 |
-| Change last day | The course ended on another day: the withdrawal counts from the new last day. | Treatments: Edit | farm/health/views.py:205-223; farm/health/services.py:305-338 |
+| Change last day | The course ended on another day: the withdrawal counts from the new last day. A course planned ahead is asked about from its last day on, here, on Treatments and on Production › Overview. | Treatments: Edit | farm/health/views.py:205-223; farm/health/services.py:305-338 |
 | Void treatment | With a reason; its withdrawal goes with it, through the guard. | Treatments: Delete | farm/health/views.py:226-245; farm/health/services.py:341-356 |
 | Health events (`/operations/health/events/`) | Observations, vet or fish-health visits, lab results, rises in mortality: a site, some of its units or the whole site, the signs, the diagnosis and its confirmation, the examination, the closing. Edited on their form; voided with a reason. A listed disease suspected or confirmed and not yet notified raises "Notify Mattilsynet". | Health events: all four | farm/resources/health_event.py:16-45; farm/forms/health.py:156-214; farm/health/lists.py:1-8 |
 | Sea-lice counts (`/operations/health/lice/`) | The weekly averages per stage of each site at sea against the statutory limit (the latest 12 weeks of counts of each), then every count; Record count; Void. | Sea-lice counts: Read, Create, Delete | farm/health/views.py:296-364; config/access.py:70-71 |
@@ -86,7 +86,8 @@ All under Operations › Health (config/navigation.py:128-132).
   the assumed temperature under its cap, or at 0 °C. Days not reached yet (today included, until something is measured of
   it) are projected at the mean of what the batch's last 7
   **measured** days within 30 days counted (a day measured in none of its units is not one), shown as "about" (farm/health/withdrawal.py:37-40, 43-50, 58-61; chapter 9's
-  degree-days).
+  degree-days). While the count runs, Production › Overview names the units with no temperature of today to who may record a
+  sample (config/attention.py `_temperatures`).
 - **An end never moves earlier without a question** (farm/health/withdrawal.py:51-55).
 - **Days and degree-days both**: the later end wins; several treatments: the latest end shows
   (farm/health/withdrawal.py:56-57).

@@ -15,12 +15,13 @@ from core.testing import NoMidnightInside
 from farm.feeding import read as feeding_read
 from farm.models import ProtocolAssignment, Tank
 from farm.stock import integrity, services as stock_services
+from farm.tests.helpers import role
 
 from .. import design, integrity as experiments_integrity, services
 from ..models import Experiment, Member, Replicate, ReplicateUnit
 from . import D
 from .test_design import DesignTestCase, diet
-from .test_pages import PageTestCase, person
+from .test_pages import RESEARCHER, PageTestCase, person
 
 
 class StartTestCase(DesignTestCase):
@@ -204,6 +205,39 @@ class StartTests(StartTestCase):
         self.assertEqual((started.status, ProtocolAssignment.objects.count()), ('running', before))
 
 
+class ApprovalTests(StartTestCase):
+    """E1: an experiment started without its approval, and nothing said so. A warning, answered once."""
+
+    def test_a_start_without_an_approval_is_asked_once_and_logged_and_never_refused(self):
+        self.user.groups.add(role('Researcher', *RESEARCHER))
+        Experiment.objects.filter(pk=self.trial.pk).update(approval_ref='', approval_valid_until=None)
+        url = reverse('experiments:experiment_start', args=[self.trial.pk])
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(f'{url}?ui={look}'), 'No approval for research on the fish is written.')
+        self.trial.refresh_from_db()
+        self.assertEqual(self.client.post(url, {'version': self.trial.version}).status_code, 422)
+        self.assertEqual(Experiment.objects.get(pk=self.trial.pk).status, 'draft')
+        self.start()
+        entry = AuditLog.objects.get(entity_id=str(self.trial.pk), changes__has_key='Warnings acknowledged')
+        self.assertIn('No approval for research on the fish is written.', entry.changes['Warnings acknowledged'][1])
+        detail = reverse('experiments:experiment_detail', args=[self.trial.pk])
+        for look in ('classic', 'next'):                                        # answered: not said again every day
+            self.assertNotContains(self.client.get(f'{detail}?ui={look}'), 'No approval for research')
+
+
+class WeighingDaysTests(StartTestCase):
+    def test_the_weighings_to_come_are_each_tanks_first_and_last_day_less_those_already_made(self):
+        # stocked, so weighed, today, which is day 0: only the last day is to come
+        self.assertEqual([(tank.code, day) for tank, day in services.weighings(self.trial)],
+                         [(tank.code, self.end) for tank in self.tanks[:4]])
+        first, second = ReplicateUnit.objects.order_by('unit__code')[:2]
+        ReplicateUnit.objects.filter(pk=first.pk).update(unit=self.tanks[5])                       # no fish yet
+        ReplicateUnit.objects.filter(pk=second.pk).update(from_on=self.today + timedelta(days=3))
+        self.assertEqual([(tank.code, day) for tank, day in services.weighings(self.trial)],
+                         [('T-06', self.today), ('T-02', self.today + timedelta(days=3)),
+                          *((code, self.end) for code in ('T-02', 'T-03', 'T-04', 'T-06'))])
+
+
 class RefusalTests(StartTestCase):
     def codes(self):
         return [(finding.level, finding.code) for finding in self.assess().findings]
@@ -369,6 +403,8 @@ class StartPageTests(PageTestCase):
         return low, high
 
     def test_the_dialog_lists_what_blocks_and_disables_start(self):
+        Experiment.objects.filter(pk=self.trial.pk).update(approval_ref='FOTS 1',         # nothing to read: only errors
+                                                           approval_valid_until=self.day(-400))
         page = self.client.get(self.url, headers={'X-Modal': '1'})
         self.assertContains(page, 'To fix before it can start')
         self.assertContains(page, 'The design has no group.')

@@ -565,6 +565,12 @@ msgstr[0] "%(count)d helligdag lagt til."
 msgstr[1] "%(count)d helligdager lagt til."
 
 #, python-format
+msgid "%(count)d line of the checklist is not ticked: %(lines)s"
+msgid_plural "%(count)d lines of the checklist are not ticked: %(lines)s"
+msgstr[0] "%(count)d linje i sjekklisten er ikke krysset av: %(lines)s"
+msgstr[1] "%(count)d linjer i sjekklisten er ikke krysset av: %(lines)s"
+
+#, python-format
 msgid "%(count)d line saved."
 msgid_plural "%(count)d lines saved."
 msgstr[0] "%(count)d linje lagret."
@@ -891,6 +897,12 @@ msgid "%(count)s good readings"
 msgstr "%(count)s gode målinger"
 
 #, python-format
+msgid "%(count)s last day to confirm"
+msgid_plural "%(count)s last days to confirm"
+msgstr[0] "%(count)s siste dag å bekrefte"
+msgstr[1] "%(count)s siste dager å bekrefte"
+
+#, python-format
 msgid "%(count)s member"
 msgid_plural "%(count)s members"
 msgstr[0] "%(count)s medlem"
@@ -945,6 +957,12 @@ msgstr[0] "%(count)s forfalt"
 msgstr[1] "%(count)s forfalt"
 
 #, python-format
+msgid "%(count)s overdue plan"
+msgid_plural "%(count)s overdue plans"
+msgstr[0] "%(count)s forfalt plan"
+msgstr[1] "%(count)s forfalte planer"
+
+#, python-format
 msgid "%(count)s overdue report"
 msgid_plural "%(count)s overdue reports"
 msgstr[0] "%(count)s forfalt rapport"
@@ -981,6 +999,12 @@ msgstr[0] "%(count)s utstyrsenhet er ikke knyttet til noe system."
 msgstr[1] "%(count)s utstyrsenheter er ikke knyttet til noe system."
 
 #, python-format
+msgid "%(count)s probe to calibrate"
+msgid_plural "%(count)s probes to calibrate"
+msgstr[0] "%(count)s sonde å kalibrere"
+msgstr[1] "%(count)s sonder å kalibrere"
+
+#, python-format
 msgid "%(count)s production department is not on any site."
 msgid_plural "%(count)s production departments are not on any site."
 msgstr[0] "%(count)s produksjonsavdeling tilhører ingen lokalitet."
@@ -991,6 +1015,10 @@ msgid "%(count)s record you may not see"
 msgid_plural "%(count)s records you may not see"
 msgstr[0] "%(count)s registrering du ikke har tilgang til"
 msgstr[1] "%(count)s registreringer du ikke har tilgang til"
+
+#, python-format
+msgid "%(count)s recorded at %(unit)s, the last on %(day)s by %(person)s."
+msgstr "%(count)s registrert på %(unit)s, den siste %(day)s av %(person)s."
 
 #, python-format
 msgid ""
@@ -1103,6 +1131,14 @@ msgid "%(counter)s row"
 msgid_plural "%(counter)s rows"
 msgstr[0] "%(counter)s rad"
 msgstr[1] "%(counter)s rader"
+
+#, python-format
+msgid ""
+"%(courses)s. Say whether each was given until its planned last day: the withdrawal counts from "
+"that day."
+msgstr ""
+"%(courses)s. Si om hver av dem ble gitt til den planlagte siste dagen: tilbakeholdelsestiden "
+"regnes fra den dagen."
 
 #, python-format
 msgid "%(date)s (no time recorded: counted from the end of the day)"
@@ -2169,6 +2205,10 @@ msgid "%(planned)s planned"
 msgstr "%(planned)s planlagt"
 
 #, python-format
+msgid "%(plans)s. Record what was done from its plan, move the plan to a new day, or cancel it."
+msgstr "%(plans)s. Registrer det som ble gjort, fra planen, flytt planen til en ny dag, eller avlys den."
+
+#, python-format
 msgid "%(point)s cannot be evaluated: none of its newest %(count)d samples gives an evaluable value."
 msgstr "%(point)s kan ikke vurderes: ingen av de %(count)d nyeste prøvene gir en verdi som kan vurderes."
 
@@ -2187,6 +2227,10 @@ msgid ""
 msgstr ""
 "%(probe)s: oksygensonden er stille; oksygenet måles på annen måte (for hånd eller med en annen "
 "sonde)."
+
+#, python-format
+msgid "%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed."
+msgstr "%(probes)s. Kalibrer hver av dem og registrer det på kanalen, også når ingenting måtte endres."
 
 #, python-format
 msgid "%(product)s (retired, %(unit)s)"
@@ -4032,6 +4076,10 @@ msgstr ""
 "bekreft det: hjerteslaget fra gårdens server og oversikten er røde til da, og blir røde igjen når"
 " innhentingstjenesten taper flere."
 
+#, python-format
+msgid "A message on the topic %(topic)s is taken as one of %(code)s, not of this device."
+msgstr "En melding på emnet %(topic)s regnes som en fra %(code)s, ikke fra dette apparatet."
+
 msgid ""
 "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones "
 "per connection and hour the rest are counted on one row, but never one refused as too old: it "
@@ -4048,6 +4096,18 @@ msgstr ""
 "en egen rad, med mindre den er kanalens nyeste verdi: ingen vet når den ble målt, så den er ikke "
 "en avlesning. Avlesninger avvises aldri for de ulagrede meldingenes skyld. Alle unntatt de som "
 "avvises som for gamle, slettes 90 dager etter at de sist kom."
+
+#, python-format
+msgid ""
+"A message was refused at %(when)s, all of it or a part. Why is under Dead letters, for who may "
+"read them."
+msgstr ""
+"En melding ble avvist %(when)s, hele eller en del av den. Hvorfor står under Ulagrede meldinger, "
+"for den som kan lese dem."
+
+#, python-format
+msgid "A message was refused at %(when)s, all of it or a part: %(reason)s."
+msgstr "En melding ble avvist %(when)s, hele eller en del av den: %(reason)s."
 
 msgid "A monthly task repeats on a day of the month; the others on none."
 msgstr "En månedlig oppgave gjentas på en dag i måneden; de andre på ingen."
@@ -4256,6 +4316,9 @@ msgstr "En sondedag trenger målinger i (timer)"
 
 msgid "A probe reading stands for (seconds)"
 msgstr "En sondemåling gjelder i (sekunder)"
+
+msgid "A probe’s calibration is said ahead (days)"
+msgstr "En sondes kalibrering varsles på forhånd (dager)"
 
 msgid "A process value is bound to a piece of equipment or a system."
 msgstr "En prosessverdi knyttes til et utstyr eller et system."
@@ -6272,6 +6335,10 @@ msgid "As it was at %(at)s."
 msgstr "Slik det var %(at)s."
 
 #, python-format
+msgid "As it was at %(at)s. Load the page again to see what has come since."
+msgstr "Slik det var %(at)s. Last inn siden på nytt for å se hva som har kommet siden."
+
+#, python-format
 msgid "As it was at %(moment)s (%(zone)s)"
 msgstr "Slik det var %(moment)s (%(zone)s)"
 
@@ -6315,6 +6382,15 @@ msgid ""
 msgstr ""
 "Slik måleren eller settet leser den. Med temperaturen regnes metningen ut når den ikke er lagt "
 "inn."
+
+msgid ""
+"As the probe’s maker says, or as you do it. The day counts from the last calibration below, and "
+"is said before it comes on Channels and on the overviews; a calibration that changed nothing is "
+"added too, with the same gain and offset. Empty: nothing is said."
+msgstr ""
+"Slik sondens produsent sier, eller slik dere gjør det. Dagen regnes fra den siste kalibreringen "
+"nedenfor og varsles før den kommer, under Kanaler og på oversiktene; en kalibrering som ikke "
+"endret noe, legges også til, med samme forsterkning og forskyvning. Tomt: ingenting varsles."
 
 msgid "As the records give it now"
 msgstr "Slik registreringene gir den nå"
@@ -7168,6 +7244,13 @@ msgstr "Beregnet fra pH, alkalitet, temperatur og saltholdighet."
 msgid "Calculator"
 msgstr "Kalkulator"
 
+#, python-format
+msgid "Calibrate by %(day)s"
+msgstr "Kalibreres innen %(day)s"
+
+msgid "Calibrate every (days)"
+msgstr "Kalibreres hver (dager)"
+
 msgid "Calibrated"
 msgstr "Kalibrert"
 
@@ -7176,6 +7259,10 @@ msgstr "Kalibrert av"
 
 msgid "Calibration"
 msgstr "Kalibrering"
+
+#, python-format
+msgid "Calibration was due %(day)s"
+msgstr "Kalibreringen skulle vært gjort %(day)s"
 
 msgid "Calibrations"
 msgstr "Kalibreringer"
@@ -9767,6 +9854,10 @@ msgstr "Oppføringer"
 msgid "Entries converted"
 msgstr "Oppføringer konvertert"
 
+#, python-format
+msgid "Entries older than %(moment)s."
+msgstr "Oppføringer eldre enn %(moment)s."
+
 msgid "Entries whose contact list was made private whole"
 msgstr "Oppføringer der kontaktlisten ble gjort privat i sin helhet"
 
@@ -10712,6 +10803,13 @@ msgstr "Filtrer %(name)s"
 
 msgid "Filter medium"
 msgstr "Filtermedium"
+
+msgid "Filters"
+msgstr "Filtre"
+
+#, python-format
+msgid "Filters (%(count)s)"
+msgstr "Filtre (%(count)s)"
 
 msgid "Filtration"
 msgstr "Filtrering"
@@ -12431,6 +12529,15 @@ msgstr ""
 " setter noe annet."
 
 msgid ""
+"How many days before its calibration day a probe is marked on Channels and on the overviews, and "
+"never earlier than halfway through its own interval. Which probes have a calibration day is set "
+"on each channel. 0 to 90; 7 until you set another."
+msgstr ""
+"Hvor mange dager før kalibreringsdagen en sonde merkes under Kanaler og på oversiktene, og aldri "
+"før halve intervallet dens er gått. Hvilke sonder som har en kalibreringsdag, settes på hver "
+"kanal. 0 til 90; 7 til du setter noe annet."
+
+msgid ""
 "How many days before its deadline a yearly duty outside this system is marked as due soon on "
 "Reports. 1 to 366; 60 until you set another."
 msgstr ""
@@ -12980,6 +13087,12 @@ msgstr ""
 "Den har fôrkalibreringer, som bare en fôrautomat har: fjern dem på fanen Fôrkalibrering før du "
 "velger en annen type."
 
+msgid "It has no channel in use: the ingest takes no message from it until it has one."
+msgstr "Det har ingen kanal i bruk: innhentingen tar ikke imot meldinger fra det før det har en."
+
+msgid "It has no credential: the farm’s own broker refuses what it sends."
+msgstr "Det har ingen legitimasjon: anleggets egen broker avviser det det sender."
+
 msgid "It has started: it is kept as a record. Close it instead."
 msgstr "Det er startet: det beholdes som dokumentasjon. Avslutt det i stedet."
 
@@ -13109,6 +13222,14 @@ msgstr[1] "Den driver %(count)d slakterier: la «%(category)s» stå avkrysset."
 msgid "It reaches records you may not see: ask the experiment’s lead, who may see them."
 msgstr "Den når poster du ikke kan se: spør forsøkets leder, som kan se dem."
 
+#, python-format
+msgid ""
+"It sends every %(seconds)s seconds, and nothing has arrived since its last message. Look at its "
+"power and its network, and whether its topic or its sign-in was changed."
+msgstr ""
+"Det sender hvert %(seconds)s. sekund, og ingenting har kommet siden den siste meldingen. Se på "
+"strømmen og nettverket, og om emnet eller innloggingen er endret."
+
 msgid ""
 "It stops counting and stays in the history with its reason. An event that was right but is over "
 "is closed on its form instead."
@@ -13171,6 +13292,18 @@ msgstr "Elementsti"
 
 msgid "Its company registration or VAT number, e.g. 987654325 in Norway; spaces are left out."
 msgstr "Organisasjonsnummer eller MVA-nummer, f.eks. 987654325 i Norge; mellomrom fjernes."
+
+#, python-format
+msgid "Its connection %(connection)s is switched off: the ingest takes no message from it."
+msgstr "Tilkoblingen %(connection)s er slått av: innhentingen tar ikke imot meldinger fra den."
+
+#, python-format
+msgid ""
+"Its credential %(name)s is switched off or has no secret: the farm’s own broker refuses what it "
+"sends."
+msgstr ""
+"Legitimasjonen %(name)s er slått av eller har ingen hemmelighet: anleggets egen broker avviser "
+"det apparatet sender."
 
 msgid ""
 "Its current status and the ones it can move to. Active and harvesting need fish in the unit; "
@@ -13541,6 +13674,10 @@ msgid "Last heartbeat %(when)s"
 msgstr "Siste livstegn %(when)s"
 
 #, python-format
+msgid "Last held by the message of %(when)s."
+msgstr "Sist med i meldingen fra %(when)s."
+
+#, python-format
 msgid "Last known position · old: %(values)s"
 msgstr "Siste kjente posisjon · gammelt: %(values)s"
 
@@ -13549,6 +13686,9 @@ msgstr "Siste kjente posisjon."
 
 msgid "Last loss"
 msgstr "Siste tap"
+
+msgid "Last message"
+msgstr "Siste melding"
 
 msgid "Last message at"
 msgstr "Siste melding"
@@ -14880,6 +15020,9 @@ msgstr "Notmateriale"
 msgid "Never"
 msgstr "Aldri"
 
+msgid "Never calibrated"
+msgstr "Aldri kalibrert"
+
 msgid "Never counted"
 msgstr "Aldri telt"
 
@@ -14938,6 +15081,9 @@ msgstr "Ny mal"
 
 msgid "Newer"
 msgstr "Nyere"
+
+msgid "Newest"
+msgstr "Nyeste"
 
 msgid "Newest time processed"
 msgstr "Nyeste behandlede tidspunkt"
@@ -15403,6 +15549,10 @@ msgstr ""
 "før den ble tatt inn (%(batches)s): spør den som leverte fisken, og svar på det i fiskegruppens "
 "detaljer (Produksjonsenheter)."
 
+#, python-format
+msgid "No message has held it. Looked for at %(where)s."
+msgstr "Ingen melding har inneholdt den. Letes etter ved %(where)s."
+
 msgid "No message stored yet"
 msgstr "Ingen melding lagret ennå"
 
@@ -15514,6 +15664,9 @@ msgstr "Ingen ferdig rolle åpner disse; kryss dem av på en rolle selv: %(areas
 msgid "No recent data"
 msgstr "Ingen ferske data"
 
+msgid "No record"
+msgstr "Ingen registrering"
+
 msgid "No removed limit row found: the fish have no limit row for it."
 msgstr "Ingen fjernet grenserad funnet: fisken har ingen grenserad for den."
 
@@ -15568,6 +15721,9 @@ msgid ""
 msgstr ""
 "Ingen sensorverdier i dette tidsrommet: ingen kanal for denne parameteren var knyttet hit, eller "
 "ingen sendte en brukbar verdi."
+
+msgid "No shift plan yet for alarms"
+msgstr "Ingen vaktplan ennå for alarmer"
 
 msgid "No shifts yet."
 msgstr "Ingen skift ennå."
@@ -15658,6 +15814,9 @@ msgstr "Ingen temperatur er registrert her ennå: registrer en."
 msgid "No temperature sensor’s day is closed yet."
 msgstr "Ingen dag fra en temperatursensor er lukket ennå."
 
+msgid "No temperature today"
+msgstr "Ingen temperatur i dag"
+
 msgid "No test. Use “Add test” to add a row."
 msgstr "Ingen test. Bruk «Legg til test» for å legge til en rad."
 
@@ -15673,6 +15832,9 @@ msgstr ""
 
 msgid "No text on this page."
 msgstr "Ingen tekst på denne siden."
+
+msgid "No text was read from the PDF, so the quote could not be looked for in it."
+msgstr "Ingen tekst ble lest fra PDF-en, så sitatet kunne ikke søkes etter i den."
 
 msgid "No treatment in this unit in the last 90 days."
 msgstr "Ingen behandling i denne enheten de siste 90 dagene."
@@ -15761,6 +15923,13 @@ msgstr "Ingen vanngrense er satt for fisken i enheten."
 msgid "No water sample in the last 30 days."
 msgstr "Ingen vannprøve de siste 30 dagene."
 
+msgid ""
+"No water temperature measured today. Their medicine withdrawal counts degree-days: a day without "
+"one is counted at an assumed temperature, or as 0 °C."
+msgstr ""
+"Ingen vanntemperatur målt i dag. Tilbakeholdelsestiden deres regnes i døgngrader: en dag uten "
+"måling regnes med en antatt temperatur, eller som 0 °C."
+
 msgid "No water value in this time: nothing was measured or sampled here."
 msgstr "Ingen vannverdi i denne tiden: ingenting ble målt eller prøvetatt her."
 
@@ -15830,6 +15999,9 @@ msgstr "Ingen er planlagt nå heller. Det betyr ikke at ingen er her."
 
 msgid "Nobody is planned today."
 msgstr "Ingen er planlagt i dag."
+
+msgid "Nobody on shift for alarms"
+msgstr "Ingen på vakt for alarmer"
 
 #, python-format
 msgid "Nobody the alarm recipient rules name is on shift from %(start)s to %(end)s."
@@ -16009,6 +16181,9 @@ msgstr "Ikke i et system"
 msgid "Not in order"
 msgstr "Ikke i orden"
 
+msgid "Not in the last message"
+msgstr "Ikke i den siste meldingen"
+
 msgid "Not in the text of the PDF: the words are in the reference or the abstract."
 msgstr "Ikke i PDF-ens tekst: ordene står i referansen eller sammendraget."
 
@@ -16047,6 +16222,9 @@ msgstr "Ikke knyttet til noe system"
 
 msgid "Not listed"
 msgstr "Ikke listeført"
+
+msgid "Not listened to."
+msgstr "Lyttes ikke til."
 
 msgid "Not measured"
 msgstr "Ikke målt"
@@ -16095,6 +16273,14 @@ msgstr "Ikke klar da den ble sendt inn"
 
 msgid "Not recorded"
 msgstr "Ikke registrert"
+
+#, python-format
+msgid "Not recorded at %(unit)s from %(first)s to %(last)s, as far as you may see."
+msgstr "Ikke registrert på %(unit)s fra %(first)s til %(last)s, så langt du har tilgang til å se."
+
+#, python-format
+msgid "Not recorded at %(unit)s on %(first)s, as far as you may see."
+msgstr "Ikke registrert på %(unit)s %(first)s, så langt du har tilgang til å se."
 
 msgid "Not reviewed yet. AI agents will act on reviewed entries only."
 msgstr "Ikke gjennomgått ennå. KI-agentene vil bare handle på gjennomgåtte oppføringer."
@@ -16242,6 +16428,9 @@ msgstr "Notater"
 msgid "Notes (kept here, not sent to the authority)"
 msgstr "Notater (lagres her, sendes ikke til myndigheten)"
 
+msgid "Nothing"
+msgstr "Ingenting"
+
 #, python-format
 msgid ""
 "Nothing checks the assumed water temperature of %(assumed)s °C for withdrawal: %(species)s has no"
@@ -16257,6 +16446,16 @@ msgstr "Ingenting har frist i dag"
 
 msgid "Nothing found"
 msgstr "Ingenting funnet"
+
+#, python-format
+msgid ""
+"Nothing has arrived on its topic yet: %(topic)s. Look at its power and its network, and that it "
+"sends on exactly this topic, capital letters too: the broker drops a message on another one "
+"without a word."
+msgstr ""
+"Ingenting har kommet på emnet ennå: %(topic)s. Se på strømmen og nettverket, og at det sender på "
+"nøyaktig dette emnet, også store og små bokstaver: brokeren forkaster en melding på et annet emne"
+" uten et ord."
 
 #, python-format
 msgid "Nothing has been heard from the server for %(age)s."
@@ -17463,6 +17662,10 @@ msgid "Page %(number)s of %(total)s"
 msgstr "Side %(number)s av %(total)s"
 
 #, python-format
+msgid "Page %(number)s. More than %(most)s entries: choose the days to see fewer."
+msgstr "Side %(number)s. Mer enn %(most)s oppføringer: velg dager for å se færre."
+
+#, python-format
 msgid "Page %(page)s"
 msgstr "Side %(page)s"
 
@@ -18033,6 +18236,9 @@ msgstr "Sondedager som teller"
 msgid "Probe days written"
 msgstr "Sondedager skrevet"
 
+msgid "Probes to calibrate"
+msgstr "Sonder å kalibrere"
+
 msgid "Process"
 msgstr "Prosess"
 
@@ -18347,8 +18553,14 @@ msgstr ""
 msgid "Read it again"
 msgstr "Les på nytt"
 
+msgid "Read it all"
+msgstr "Les alt"
+
 msgid "Read the text, page by page"
 msgstr "Les teksten side for side"
+
+msgid "Read, not used"
+msgstr "Lest, ikke brukt"
 
 msgid "Reading order"
 msgstr "Lesestrekkefølge"
@@ -18536,6 +18748,10 @@ msgstr "Registrert som innsendt. Det som ble sendt inn, beholdes slik det er."
 
 msgid "Recorded at"
 msgstr "Registrert"
+
+#, python-format
+msgid "Recorded at %(unit)s on %(day)s by %(person)s."
+msgstr "Registrert på %(unit)s %(day)s av %(person)s."
 
 msgid "Recorded by"
 msgstr "Registrert av"
@@ -19643,6 +19859,9 @@ msgstr "Se registeret dag for dag"
 msgid "See the feedings"
 msgstr "Se fôringene"
 
+msgid "See the task"
+msgstr "Se oppgaven"
+
 msgid "See them on Monitoring"
 msgstr "Se dem under Overvåking"
 
@@ -19784,6 +20003,9 @@ msgstr "Send invitasjonen på nytt"
 
 msgid "Send reset link"
 msgstr "Send tilbakestillingslenke"
+
+msgid "Sending"
+msgstr "Sender"
 
 msgid "Sends every (seconds)"
 msgstr "Sender hvert (sekunder)"
@@ -20026,6 +20248,9 @@ msgstr "Vis tomme"
 msgid "Show every binding"
 msgstr "Vis alle tilknytninger"
 
+msgid "Show less"
+msgstr "Vis mindre"
+
 msgid "Show on the chart"
 msgstr "Vis i diagrammet"
 
@@ -20098,6 +20323,9 @@ msgstr "Logget ut: øktens tid var ute"
 
 msgid "Signs"
 msgstr "Symptomer"
+
+msgid "Silent"
+msgstr "Stille"
 
 msgid "Silo"
 msgstr "Silo"
@@ -22229,6 +22457,10 @@ msgid_plural "The final weighing was %(days)s days ago"
 msgstr[0] "Sluttveiingen var for %(days)s dag siden"
 msgstr[1] "Sluttveiingen var for %(days)s dager siden"
 
+#, python-format
+msgid "The first %(count)d by title:"
+msgstr "De første %(count)d etter tittel:"
+
 msgid "The first and last proof of salt must fit in the window: fewer hours apart than its days hold."
 msgstr "Første og siste måling av salt må få plass i vinduet: færre timer imellom enn dagene rommer."
 
@@ -22457,6 +22689,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The ingest is not connected to the broker of %(connection)s: nothing that is sent there comes in "
+"now, from any device. See Connections."
+msgstr ""
+"Innhentingen er ikke koblet til brokeren for %(connection)s: ingenting som sendes dit kommer inn "
+"nå, fra noe apparat. Se Tilkoblinger."
+
+#, python-format
+msgid ""
 "The ingest replaces a device time further ahead than %(seconds)d s (its contract’s future skew) "
 "by the time it received the value: the values stay right, and a device clock ahead tops out at "
 "the warning “more than %(seconds)d s ahead”. %(levels)s is reached only by a clock behind."
@@ -22464,6 +22704,14 @@ msgstr ""
 "Mottaket erstatter en enhetstid som ligger mer enn %(seconds)d s fram (kontraktens fremtidsavvik)"
 " med tiden verdien ble mottatt: verdiene forblir riktige, og en enhetsklokke som går foran når "
 "høyst advarselen «mer enn %(seconds)d s foran». %(levels)s nås bare av en klokke som går etter."
+
+#, python-format
+msgid ""
+"The ingest service does not answer: no message of %(connection)s comes in now, from any device. "
+"See Connections."
+msgstr ""
+"Innhentingstjenesten svarer ikke: ingen meldinger fra %(connection)s kommer inn nå, fra noe "
+"apparat. Se Tilkoblinger."
 
 msgid ""
 "The ingest service signs in to the broker with this name (a connection has it): the broker would "
@@ -23386,6 +23634,9 @@ msgstr ""
 "Spørsmålet står i registeret over spørsmål til myndighetene. Registreringen avvises til du "
 "bekrefter, og bekreftelsen loggføres."
 
+msgid "The quote is in the text of the PDF:"
+msgstr "Sitatet står i teksten i PDF-en:"
+
 msgid ""
 "The quote was not found in the text of the PDF: check that it is copied exactly, and from this "
 "document."
@@ -23450,6 +23701,13 @@ msgstr ""
 
 msgid "The record is removed: the duty is owed again."
 msgstr "Registreringen er fjernet: plikten gjelder igjen."
+
+msgid ""
+"The record the job ends in, at the unit under Location. The task leads to its form, and says "
+"whether it was made."
+msgstr ""
+"Registreringen jobben ender i, på enheten under Plassering. Oppgaven fører til skjemaet og sier "
+"om den er gjort."
 
 msgid "The records changed after you looked at the report: review it again before you record the filing."
 msgstr ""
@@ -24142,6 +24400,18 @@ msgstr ""
 #, python-format
 msgid "The text could not be read: %(reason)s"
 msgstr "Teksten kunne ikke leses: %(reason)s"
+
+#, python-format
+msgid "The text of %(count)d document could not be searched: none was read from its PDF, as with a scan."
+msgid_plural ""
+"The text of %(count)d documents could not be searched: none was read from their PDFs, as with "
+"scans."
+msgstr[0] ""
+"Teksten i %(count)d dokument kunne ikke søkes i: ingen tekst ble lest fra PDF-en, som ved en "
+"skannet fil."
+msgstr[1] ""
+"Teksten i %(count)d dokumenter kunne ikke søkes i: ingen tekst ble lest fra PDF-ene, som ved "
+"skannede filer."
 
 msgid ""
 "The time between clock-in and clock-out; breaks are not taken off. A night counts on the day it "
@@ -24952,6 +25222,9 @@ msgstr "Slettingen ble ikke bekreftet: åpne slettingen av denne %(name)s igjen 
 msgid "This department already has a department with this name."
 msgstr "Denne avdelingen har allerede en avdeling med dette navnet."
 
+msgid "This device is switched off (Active, on General): the ingest takes no message from it."
+msgstr "Dette apparatet er slått av (Aktiv, under Generelt): innhentingen tar ikke imot meldinger fra det."
+
 msgid "This duty does not bind this site."
 msgstr "Denne plikten gjelder ikke denne lokaliteten."
 
@@ -25010,6 +25283,9 @@ msgstr "Denne helsehendelsen har allerede et varsel: åpne det fra listen."
 #, python-format
 msgid "This is %(days)s days of %(kind)s in %(year)s and %(left)s are left."
 msgstr "Dette er %(days)s dager %(kind)s i %(year)s, og %(left)s er igjen."
+
+msgid "This is recorded at one unit: choose a unit under Location, or nothing here."
+msgstr "Dette registreres på én enhet: velg en enhet under Plassering, eller ingenting her."
 
 msgid ""
 "This is the server’s own check of itself, as it was when it was last heard. What exactly is wrong"
@@ -25538,6 +25814,12 @@ msgstr ""
 
 msgid "To Fiskeridirektoratet; the form is not saved"
 msgstr "Til Fiskeridirektoratet; skjemaet er ikke lagret"
+
+msgid "To calibrate"
+msgstr "Skal kalibreres"
+
+msgid "To calibrate or not"
+msgstr "Skal kalibreres eller ikke"
 
 msgid "To correct it, ask someone who may void records to void it; then record it again."
 msgstr ""
@@ -26604,6 +26886,9 @@ msgstr "Hva som forårsaket det, eller hva som antas å ha gjort det."
 msgid "What changed in its records since it was filed"
 msgstr "Hva som er endret i registreringene siden den ble sendt inn"
 
+msgid "What each channel read"
+msgstr "Hva hver kanal leste"
+
 msgid ""
 "What everyone who works its tanks must do: protective equipment, disinfection, the order the "
 "tanks are handled in. Shown beside its tanks to everyone who works them, outside the team too; "
@@ -26653,6 +26938,9 @@ msgid ""
 msgstr ""
 "Det som er igjen av parti %(lot)s av %(medicine)s etter behandlingen som sluttet %(date)s, "
 "beholdes ikke til senere bruk: det returneres til apoteket eller leveres til destruksjon."
+
+msgid "What is recorded"
+msgstr "Hva som registreres"
 
 msgid "What it had counted"
 msgstr "Det den hadde talt"
@@ -27669,6 +27957,9 @@ msgstr "Du har forlatt %(channel)s."
 
 msgid "You may not open this page"
 msgstr "Du kan ikke åpne denne siden"
+
+msgid "You may not read records of this kind, so it cannot be said here whether one was made."
+msgstr "Du har ikke tilgang til å lese slike registreringer, så det kan ikke sies her om en er gjort."
 
 msgid ""
 "You see the names of the people whose attendance or shifts you may read. The others are counted, "

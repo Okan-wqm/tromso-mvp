@@ -13,8 +13,10 @@ farm/feeding/read.py) over the days a placement gives, never copied, and the que
   biomass now, survival over the days and the feed conversion over the days: every figure through the farm's own reads,
   bounded by the placement's days, with no "since stocking" figure beside them;
 - `data(experiment)`: per tank its days and the feeding records of them, for the Data tab;
+- `daily(experiment)`: per tank and day the fish and their estimated biomass, for the raw data;
 - `chips(units, user)`: the placement registry's provider (farm/placements.py): each unit's experiment, group and replicate
   on its site's today, for those who may read experiments;
+- `shares_ending(user)`: the shares of the experiments a person leads that end soon, for that lead alone;
 - `withdrawal_sign(experiment)`: what its team is told of the withdrawal sign at the site, which nobody else is told of;
 - `deviations(experiment)`: what happened on the days of the placements that the design did not say (a batch that came in,
   fish moved between replicates or out of the trial, a feed on no band of the diet, a ration that does not follow the diet):
@@ -32,7 +34,7 @@ from django.utils.formats import date_format, number_format
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _, ngettext
 
-from core import sealing
+from core import platform, sealing
 from core.people import person_name
 from farm import placements as farm_placements
 from farm.feeding import read as feeding_read
@@ -46,9 +48,15 @@ from farm.stock.dates import start_of
 from farm.templatetags.feeding import amount
 
 from . import sealing as experiments_sealing
-from .models import ExperimentGroup, FactorKind, GroupLevel, Member, Replicate, ReplicateSystem, ReplicateUnit, Status
+from .models import (
+    ExperimentGroup, ExperimentShare, FactorKind, GroupLevel, Member, Replicate, ReplicateSystem, ReplicateUnit, Status,
+)
 
 ONE_DAY = timedelta(days=1)
+# How many tanks `daily` asks the feeding's walk for at once. Memory, not a rule of the farm: a tank's days are dropped before
+# the next tanks are read (24 tanks over two years at once took a server's worker half a gigabyte).
+TANKS_AT_ONCE = 4
+NO_FISH = (0, Decimal(0))       # TankDay's figures of a day without fish of the experiment's species
 
 
 @dataclass(frozen=True)
@@ -505,6 +513,73 @@ def _diet_protocols(experiment):
     rows = (GroupLevel.objects.filter(experiment=experiment, factor__kind=FactorKind.DIET, level__protocol__isnull=False)
             .select_related('level__protocol'))
     return {row.group_id: row.level.protocol for row in rows}
+
+
+@dataclass(frozen=True)
+class TankDay:
+    """A tank of the experiment at the end of a day of its placement: its fish of the experiment's species, and their biomass
+    at the weight the pages estimate (farm.feeding.read.project: the weight last measured, `measured_on`, and what the feed
+    since then grew). `blind_days`: the feeding days since then that gave no growth to read, for want of an expected FCR
+    (the estimate is incomplete); `outside_days`: those fed outside the feeding table; `biomass_kg` None: no estimate, the
+    feed since the weighing grew nothing anyone can say (`blind_days`), or they are cleaner fish beside other fish, which
+    are not modelled."""
+    cell: Cell
+    day: date
+    fish: int
+    biomass_kg: Decimal = None
+    measured_on: date = None
+    blind_days: int = 0
+    outside_days: int = 0
+
+
+def daily(experiment, today=None):
+    """[TankDay] of an experiment: every tank on every day of its placements that is over, in the order of its design; none
+    for a draft (nothing has begun). The estimate of a day is the one the unit's drawer and the meal board show on it, never a
+    second calculation."""
+    if experiment.status == Status.DRAFT:
+        return []
+    yesterday = (today or experiments_sealing.today(experiment.site)) - ONE_DAY
+    asked = [(cell, day) for cell in cells(experiment) for day in _days(cell.first, _until(cell, yesterday))]
+    if not asked:
+        return []
+    units = sorted({cell.unit.pk for cell, _day in asked})
+    days = {}
+    for some in (units[at:at + TANKS_AT_ONCE] for at in range(0, len(units), TANKS_AT_ONCE)):
+        found = feeding_read.project(some, [(cell.unit.pk, day) for cell, day in asked if cell.unit.pk in some]).days
+        batches = stock_read.batches_of({share.batch_id for unit_day in found.values() for share in unit_day.shares})
+        mine = {pk for pk, batch in batches.items() if batch.species_id == experiment.species_id}
+        days.update({key: _tank_day(unit_day, mine) for key, unit_day in found.items()})
+    return [TankDay(cell, day, *days.get((cell.unit.pk, day), NO_FISH)) for cell, day in asked]
+
+
+def _tank_day(unit_day, mine):
+    """The figures of a TankDay, from its fish on."""
+    shares = [share for share in unit_day.shares if share.batch_id in mine]
+    if not shares:
+        return NO_FISH
+    grown = all(share.measured_on is not None and not share.end.cleaner_fish and (share.fed_since_kg or not share.blind_days)
+                for share in shares)
+    return (sum(share.fish for share in shares),
+            sum((share.biomass_kg for share in shares), Decimal(0)) if grown else None,
+            min((share.measured_on for share in shares if share.measured_on), default=None),
+            max(share.blind_days for share in shares), max(share.outside_days for share in shares))
+
+
+def led(user):
+    """The team rows that make `user` the lead of an experiment now (their window open): one an experiment."""
+    return Member._base_manager.filter(experiments_sealing.live(), user=user, role=Member.Role.LEAD)
+
+
+def shares_ending(user, experiment=None):
+    """[ExperimentShare] `user` is told of as the lead: the live shares of the experiments they lead (or of `experiment`) that
+    end within the days the platform owner set (core.platform.share_ending_days), the first to end first. A share renewed
+    is a new row and the old one revoked, so it is said no more; nobody but the lead is told."""
+    shares = ExperimentShare.objects.filter(
+        experiments_sealing.live(), experiments_sealing.ending(platform.share_ending_days()), revoked_at__isnull=True,
+        experiment__in=led(user).values('experiment'), experiment__is_deleted=False)
+    if experiment is not None:
+        shares = shares.filter(experiment=experiment)
+    return list(shares.select_related('user', 'group', 'experiment__site').order_by('valid_until', 'pk'))
 
 
 def withdrawal_sign(experiment):

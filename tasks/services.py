@@ -1,14 +1,15 @@
 """The one write path of the tasks besides creating, editing and deleting them on their pages (core.crud):
-starting, completing, cancelling and reopening a task, ticking a line of its checklist, adding a note, and the
-recurring tasks' planned tasks. The pages call these functions; later the API and the assistants call the same
-ones. Each runs in one transaction with the task (or the recurring task) locked, and logs what it changed in
-English (core.audit), so a status changes only here, with who and when (the source's update could set a task
-done without either, TSK-10).
+starting, completing, cancelling and reopening a task, ticking a line of its checklist, adding a note, the
+recurring tasks' planned tasks, and the tasks another part of the program makes for the person who asks (`make`). The
+pages call these functions; later the API and the assistants call the same ones. Each runs in one transaction with the
+task (or the recurring task) locked, and logs what it changed in English (core.audit), so a status changes only here,
+with who and when (the source's update could set a task done without either, TSK-10).
 
 Who may do what (owner decision 8: whoever created a task has no rights of their own):
 - start, complete, tick: a person the task is for, or whoever may edit tasks;
 - cancel, reopen: whoever may edit tasks;
-- add a note: whoever may read tasks (the view checks it).
+- add a note: whoever may read tasks (the view checks it);
+- make tasks from another page: whoever may create tasks.
 
 A refusal raises ValidationError (a dict: 'note', 'reason', 'body' or NON_FIELD_ERRORS) or PermissionDenied;
 nothing is written."""
@@ -18,7 +19,7 @@ from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import access, atomic, audit, platform, sealing
 from core.models import AuditLog, EntryKey
@@ -30,14 +31,14 @@ from .models import OPEN_STATUSES, Status, Task, TaskChecklistItem, TaskNote, Ta
 
 # Who may read tasks (every action on a task needs it, as its page does) and edit them; the recurring tasks' rights. Each
 # writer below asks itself (core.access.require; the data-layering audit, L-6).
-VIEW, EDIT = 'tasks.view_task', 'tasks.change_task'
+VIEW, ADD, EDIT = 'tasks.view_task', 'tasks.add_task', 'tasks.change_task'
 ADD_SERIES, EDIT_SERIES = 'tasks.add_taskseries', 'tasks.change_taskseries'
 LOCATION = gettext_lazy('Location')
 CHECKLIST = gettext_lazy('Checklist')
 NOTE = gettext_lazy('Note')
 OUT_OF_SIGHT = gettext_lazy('Do not see it')
 # What the activity log keeps of a task, besides its place.
-LOGGED = ['title', 'description', 'category', 'priority', 'status', 'due_date', 'due_time']
+LOGGED = ['title', 'description', 'category', 'record_kind', 'priority', 'status', 'due_date', 'due_time']
 LOGGED_AFTER = ['batch', 'assignees', 'started_by', 'completed_by', 'completion_note', 'cancelled_by', 'cancel_reason']
 # A person's free text on a task: the log says that it was given, replaced or cleared, never its words (it may name a
 # person, and nobody can erase from the log; owner decision F-061, 2026-11-10). A task's note (`add_note`) is kept the
@@ -45,7 +46,7 @@ LOGGED_AFTER = ['batch', 'assignees', 'started_by', 'completed_by', 'completion_
 # the reason on the task and keeps each as a note (`reopen`).
 PRIVATE = ('description', 'completion_note', 'cancel_reason')
 SERIES_PRIVATE = ('description',)     # a recurring task's description is the same free text
-SERIES_LOGGED = ['title', 'description', 'category', 'priority']
+SERIES_LOGGED = ['title', 'description', 'category', 'record_kind', 'priority']
 SERIES_LOGGED_AFTER = ['assignees', 'frequency', 'interval', 'weekdays', 'day_of_month', 'due_time', 'starts_on',
                        'ends_on', 'is_active']
 
@@ -81,7 +82,7 @@ def checklist_text(item):
 
 # ---- who may do what ---------------------------------------------------------------------------------
 def is_for(user, task):
-    return task.assignees.filter(pk=user.pk).exists()
+    return any(person.pk == user.pk for person in task.assignees.all())     # (a list's rows have theirs loaded)
 
 
 def may_work_on(user, task):
@@ -125,7 +126,52 @@ def _before(task):
         return snapshot(task)
 
 
+# ---- a new task ----------------------------------------------------------------------------------------
+def _made(user, place, people, lines=(), **fields):
+    """One new task at `place` for `people`, with its checklist, made and logged by `user` (None: the system). Inside its
+    caller's transaction."""
+    task = Task(created_by=user, updated_by=user, **fields)
+    task.set_place(place)
+    task.save()
+    task.assignees.set(people)
+    TaskChecklistItem.objects.bulk_create([TaskChecklistItem(task=task, text=text) for text in lines])
+    with audit.source_language():
+        audit.record_create(user, task, snapshot(task))
+    return task
+
+
+def make(user, days, people, **fields):
+    """The tasks another page offers with its own save (an experiment's start: its weighings): one at each (place, day) of
+    `days`, for `people`, who can read tasks, with the same `fields` (title, description, category, record_kind). Ordinary
+    tasks from then on: edited, moved, cancelled and deleted on their pages. Returns them. Inside its caller's
+    transaction."""
+    atomic.required('tasks.services.make')
+    access.require(user, ADD)
+    people = list(read.readers().filter(pk__in=[each.pk for each in people]))
+    if not people:
+        raise ValidationError({NON_FIELD_ERRORS: _('Choose who the tasks are for: someone who can read Tasks.')})
+    return [_made(user, place, people, due_date=day, **fields) for place, day in days]
+
+
 # ---- a task's status ---------------------------------------------------------------------------------
+class Asks(Exception):
+    """One press would have finished a task that asks something first (`asks`): nothing was written, its dialog asks it."""
+
+
+def asks(user, task):
+    """What a task asks `user` before it is finished, a sentence each: the lines of its checklist nobody ticked, and its
+    record (Task.record_kind) when none is there. Its dialog says them (tasks/_action_intro.html) and still finishes it, for
+    a job may be done without one; only the one press from the list does not, since nobody would have read them."""
+    record = read.record_of(user, task)
+    missing = [record.line] if record is not None and not record.count else []
+    left = [line.text for line in task.checklist.all() if line.done_at is None]
+    if not left:
+        return missing
+    return [*missing, ngettext('%(count)d line of the checklist is not ticked: %(lines)s',
+                     '%(count)d lines of the checklist are not ticked: %(lines)s', len(left)) % {
+                         'count': len(left), 'lines': '; '.join(left)}]
+
+
 def start(user, task):
     """Open → in progress, with who and when."""
     access.require(user, VIEW)
@@ -140,8 +186,9 @@ def start(user, task):
         return _changed(user, task, before)
 
 
-def complete(user, task, note=''):
-    """Open or in progress → done, with who, when and an optional note."""
+def complete(user, task, note='', at_once=False):
+    """Open or in progress → done, with who, when and an optional note. `at_once`: one press in the list, with no dialog
+    read before it; a task that asks something as it is now is not finished so (Asks)."""
     access.require(user, VIEW)
     note = note.strip()
     with transaction.atomic():
@@ -151,6 +198,8 @@ def complete(user, task, note=''):
         if task.status not in OPEN_STATUSES:
             raise ValidationError({NON_FIELD_ERRORS: _('This task is already %(status)s.') % {
                 'status': str(task.get_status_display()).lower()}})
+        if at_once and asks(user, task):
+            raise Asks
         before = _before(task)
         task.status, task.completed_at, task.completed_by, task.completion_note = (
             Status.DONE, timezone.now(), user, note)
@@ -299,16 +348,9 @@ def materialise(series):
         for day in days:
             if day in taken:
                 continue
-            task = Task(title=series.title, description=series.description, category=series.category,
-                        priority=series.priority, due_date=day, due_time=series.due_time, series=series,
-                        occurrence_date=day)
-            task.set_place(series.place)
-            task.save()
-            task.assignees.set(people)
-            TaskChecklistItem.objects.bulk_create([TaskChecklistItem(task=task, text=text) for text in lines])
-            with audit.source_language():
-                audit.record_create(None, task, snapshot(task))
-            made.append(task)
+            made.append(_made(None, series.place, people, lines, title=series.title, description=series.description,
+                              category=series.category, record_kind=series.record_kind, priority=series.priority,
+                              due_date=day, due_time=series.due_time, series=series, occurrence_date=day))
         series.generated_until = last
         series.save(update_fields=['generated_until'])
         return made

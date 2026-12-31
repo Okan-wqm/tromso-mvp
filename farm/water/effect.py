@@ -7,6 +7,7 @@ say nothing of today: those units are counted apart, never as OK."""
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
 
 from farm.models import Tank, WaterLimit
@@ -116,7 +117,7 @@ def of(limit, stored=None, now=None):
     if evaluate.ANY_WATER not in types:
         units = units.filter(water_type__in=types)
     units = list(units)
-    book = read.SpeciesBook({unit.pk for unit in units})
+    book = read.SpeciesBook({unit.pk for unit in units}, now or timezone.now())
     units = stock_read.data_shown([unit for unit in units if species & set(book.on(unit.pk, local_today(unit)))])
     if not units:
         return Effect()

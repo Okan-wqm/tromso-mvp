@@ -5,7 +5,7 @@ from django.db.migrations.executor import MigrationExecutor
 
 from core import softdelete
 from core.models import AuditLog
-from core.testing import MigrationTestCase, NoMidnightInside
+from core.testing import MigrationTestCase, NoMidnightInside, restore_schema
 from farm.models import ProductionDepartment, Site
 from farm.stock.dates import site_today
 from farm.tests.test_stock import make_unit
@@ -51,6 +51,7 @@ class TouchedMigrationTests(NoMidnightInside, MigrationTestCase):
 
         self.assertEqual(list(Task.all_objects.order_by('pk').values_list('pk', 'version', 'updated_at', 'due_date',
                                                                           'is_deleted')), before)
+        restore_schema()                                                       # today's models read the rest: every column there
         unlogged.refresh_from_db()
         self.assertEqual(dict(Task.all_objects.filter(touched_at__isnull=False).values_list('pk', 'touched_at')),
                          {reopened.pk: first.created_at, unlogged.pk: unlogged.updated_at})

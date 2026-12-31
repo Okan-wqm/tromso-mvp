@@ -13,7 +13,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, Validatio
 from django.db import transaction
 from django.db.models import BooleanField, ExpressionWrapper, OuterRef, Q
 from django.db.models.functions import Now
-from django.http import HttpResponse
+from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils import formats, timezone
@@ -43,6 +43,7 @@ from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentSh
 EXPERIMENTS, MINE, TEMPLATES = '', 'mine', 'templates'
 VIEWS = (EXPERIMENTS, MINE, TEMPLATES)
 READS_TASKS = ['tasks.view_task', 'tasks.view_taskseries']
+MAKES_TASKS = ['tasks.view_task', 'tasks.add_task']
 SHOWN_TASKS = 5                    # the tasks named in one notice; the others are counted
 ADD_FACTOR = 'add_factor'          # the marker of the button that adds a factor row to the design grid
 READ_TABS = {'overview': _('Overview'), 'data': _('Data'), 'team': _('Team'), 'looked': _('Who looked')}
@@ -175,9 +176,10 @@ class ExperimentResource(Resource):
             group_count=core_sealing.count_of(ExperimentGroup.objects.filter(experiment=OuterRef('pk')), 'experiment'),
             replicate_count=core_sealing.count_of(Replicate.objects.filter(group__experiment=OuterRef('pk'), group__is_deleted=False),
                                     'group__experiment'))
+        ending = [] if view == TEMPLATES else words.shares_ending(read.shares_ending(request.user))
         # The list shows the experiments it finds: a sealed one outside the person's team is a read (review F8).
         sealing.note_reads(list(objects.values_list('pk', flat=True)[:cls.page_size]), 'experiments:experiment_list')
-        return objects, {'view': view, 'views': [(EXPERIMENTS, _('Experiments')), (MINE, _('Mine')),
+        return objects, {'view': view, 'ending': ending, 'views': [(EXPERIMENTS, _('Experiments')), (MINE, _('Mine')),
                                                   (TEMPLATES, _('Templates'))],
                          'sites': sites, 'chosen_site': chosen_site, 'species_list': species,
                          'chosen_species': chosen_species, 'statuses': Status.choices, 'chosen_status': chosen_status}
@@ -230,12 +232,22 @@ class ExperimentResource(Resource):
             'notices': [L.notice('trial', 'neutral', _(
                 'A trial of one species on one site: its groups, their replicates and the tanks and days each is booked '
                 'to. A draft reserves its tanks; starting it fixes its design, and the figures are read from the farm’s '
-                'own records.'))],
+                'own records.')), *cls.ending_notice(context['ending'])],
             'columns': [L.column('experiment', _('Experiment')), L.column('status', _('Status')), L.column('site', _('Site')),
                         L.column('species', pgettext_lazy('singular', 'Species')), L.column('day0', _('Day 0')),
                         L.column('days', _('Days'), numeric=True), L.column('groups', _('Groups'), numeric=True),
                         L.column('replicates', _('Replicates'), numeric=True)],
             'rows': rows}
+
+    @staticmethod
+    def ending_notice(ending):
+        """[the lead's notice of the shares that end soon], or [] without one (experiments/_shares_ending.html's words)."""
+        if not ending:
+            return []
+        links = [(each['url'], gettext('Sharing of %(code)s') % {'code': each['experiment'].code}) for each in ending]
+        return [L.notice('ending', 'warning', words.THEY_END_BY_THEMSELVES, links[0], links[1:],
+                         title=words.SHARES_THAT_END_SOON,
+                         items=[f"{each['experiment'].code} · {line}" for each in ending for line in each['lines']])]
 
     @classmethod
     def recorded(cls, obj):
@@ -262,10 +274,11 @@ class ExperimentResource(Resource):
         extras = {
             'tab': tab, 'tabs': [(key, READ_TABS[key], f'?tab={key}') for key in offered],
             'parts': parts, 'is_lead': lead, 'in_team': sealing.in_team(experiment),
+            'ending': words.shares_ending(read.shares_ending(request.user, experiment)) if lead else [],
             'sharing_url': reverse('experiments:experiment_sharing', args=[experiment.pk]),
             'team': TeamList.rows(experiment),
             'start_url': reverse('experiments:experiment_start', args=[experiment.pk]),
-            'copy_url': reverse('experiments:experiment_copy', args=[experiment.pk]),
+            'copy_as_url': reverse('experiments:experiment_copy', args=[experiment.pk]),
             'can_start': request.user.has_perm(cls.perm('change')) and experiment.status == Status.DRAFT
             and not experiment.is_template and sealing.in_team(experiment),
             'can_end': can_amend, 'end_url': reverse('experiments:experiment_end', args=[experiment.pk]),
@@ -280,6 +293,10 @@ class ExperimentResource(Resource):
                 extras['findings'] = design_module.assess(experiment)
             elif experiment.status != Status.DRAFT:
                 extras['deviations'] = read.deviations(experiment, today)
+            if experiment.status == Status.RUNNING and extras['in_team']:
+                # a missing approval was answered at the start; one that ends while the fish are in the experiment is news
+                extras['approval'] = [found for found in design_module.approval(experiment)
+                                      if found.code != design_module.NO_APPROVAL]
         elif tab == 'looked':
             extras['looked'] = AccessEvent.objects.filter(entity_type=cls.entity_type(),
                                                           entity_id=str(experiment.pk))[:200]
@@ -316,11 +333,11 @@ class ExperimentResource(Resource):
                 'allocation': allocation_banner(experiment), 'error_df': read.error_df(experiment),
                 'places_url': reverse('experiments:experiment_places', args=[experiment.pk]),
                 'start_url': reverse('experiments:experiment_start', args=[experiment.pk]),
-                'copy_url': reverse('experiments:experiment_copy', args=[experiment.pk])}
+                'copy_as_url': reverse('experiments:experiment_copy', args=[experiment.pk])}
 
     next_extras = frozenset({'design_form', 'factors', 'groups', 'frozen', 'findings', 'table', 'add_factor', 'design_url',
                              'places_form', 'places', 'span', 'cells', 'kept', 'allocation', 'error_df', 'places_url', 'start_url',
-                             'copy_url'})
+                             'copy_as_url'})
 
     @classmethod
     def next_panels(cls, view, form, experiment, extra):
@@ -332,8 +349,8 @@ class ExperimentResource(Resource):
         if experiment is None:
             return team
         can_add = view.request.user.has_perm(cls.perm('add'))
-        copies = [formpanels.link(extra['copy_url'], words.COPY_AS_A_NEW_EXPERIMENT),
-                  formpanels.link(f"{extra['copy_url']}?as=template", words.SAVE_AS_A_TEMPLATE)] if can_add else []
+        copies = [formpanels.link(extra['copy_as_url'], words.COPY_AS_A_NEW_EXPERIMENT),
+                  formpanels.link(f"{extra['copy_as_url']}?as=template", words.SAVE_AS_A_TEMPLATE)] if can_add else []
         return [design_panel(experiment, extra, copies),
                 *([] if experiment.is_template else [places_panel(experiment, extra)]), *team]
 
@@ -620,6 +637,16 @@ class ExperimentStartView(ResourceView):
     action = 'change'
     template = 'experiments/experiment_start.html'
 
+    def form(self, experiment, data=None, initial=None):
+        """The form as it stands now: what is wrong with the design, and the weighings to come with who may be given them, for
+        whoever may create tasks."""
+        assessment = design_module.assess(experiment) if experiment.status == Status.DRAFT else None
+        starts = assessment is not None and not experiment.is_template and not assessment.errors
+        ahead = services.weighings(experiment) if starts and self.request.user.has_perms(MAKES_TASKS) else []
+        people = services.weighers(experiment) if ahead else []
+        return StartForm(data, assessment=assessment, weighings=ahead, people=people, initial={
+            **(initial or {}), 'weighed_by': [user.pk for user in people if user == self.request.user]})
+
     def page(self, form, experiment, status=200):
         r = self.resource
         starts = experiment.status == Status.DRAFT and not experiment.is_template
@@ -634,23 +661,27 @@ class ExperimentStartView(ResourceView):
 
     def get(self, request, pk):
         experiment = self.get_object(pk)
-        assessment = design_module.assess(experiment) if experiment.status == Status.DRAFT else None
-        return self.page(StartForm(initial={'version': experiment.version}, assessment=assessment), experiment)
+        return self.page(self.form(experiment, initial={'version': experiment.version}), experiment)
 
     def post(self, request, pk):
         r = self.resource
         experiment = self.get_object(pk)
-        assessment = design_module.assess(experiment) if experiment.status == Status.DRAFT else None
-        form = StartForm(request.POST, assessment=assessment)
+        form = self.form(experiment, data=request.POST)
         if form.is_valid():
             try:
-                services.start(request.user, experiment, form.cleaned_data['start_ack'], form.cleaned_data['version'])
+                services.start(request.user, experiment, form.cleaned_data['start_ack'], form.cleaned_data['version'],
+                               weighed_by=form.weighers)
             except ValidationError as error:
                 for field, found in error.message_dict.items():
                     for message in found:
                         form.add_error(None if field == NON_FIELD_ERRORS else field, message)
             else:
                 messages.success(request, gettext('“%(experiment)s” started.') % {'experiment': experiment})
+                if form.weighers:
+                    count = len(form.weighings)
+                    messages.success(request, ngettext('%(count)d task made for the weighings: it is on Tasks.',
+                                                       '%(count)d tasks made for the weighings: they are on Tasks.', count)
+                                     % {'count': count})
                 say_tasks_out_of_sight(request, experiment)
                 return done(request, reverse(r.url_name('edit'), args=[pk]), stay=True)
         return self.page(form, experiment, status=422)
@@ -726,6 +757,7 @@ class ExperimentAmendView(ResourceView):
     template = 'experiments/experiment_amend.html'
     heading = ''
     done_text = ''
+    weigh_at_the_move = False           # whether the dialog says that the fish are to be weighed, and why
 
     def get_placement(self, experiment, placement):
         return get_object_or_404(ReplicateUnit.objects.select_related('replicate__group', 'unit'), pk=placement,
@@ -733,6 +765,7 @@ class ExperimentAmendView(ResourceView):
 
     def page(self, form, experiment, placement, status=200):
         context = self.context(form=form, object=experiment, placement=placement, heading_text=self.heading,
+                               weigh_at_the_move=self.weigh_at_the_move,
                                leaving=read.leaving(experiment, [placement]),
                                back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk]) + '?tab=data')
         response = dialogs.page(self.request, self.template, {
@@ -822,6 +855,7 @@ class ExperimentEndView(ResourceView):
 class ExperimentReplaceView(ExperimentAmendView):
     heading = _('Replace a tank')
     done_text = _('%(tank)s was replaced in “%(experiment)s”.')
+    weigh_at_the_move = True
 
     def initial(self, day):
         return {'from_day': day}
@@ -953,10 +987,10 @@ class ExperimentRawDataView(ResourceView):
             core_sealing.log_access(AccessEvent.Kind.DENIED, self.resource.entity_type(), experiment.pk, part='data',
                                     route=request.path)
             raise PermissionDenied
-        text = rawdata.csv_text(experiment)
+        lines = rawdata.lines(experiment)
         core_sealing.log_access(AccessEvent.Kind.EXPORT, self.resource.entity_type(), experiment.pk, part='data',
                                 route=request.path)
-        response = HttpResponse(text, content_type='text/csv; charset=utf-8')
+        response = StreamingHttpResponse(lines, content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="{rawdata.filename(experiment)}"'
         return response
 

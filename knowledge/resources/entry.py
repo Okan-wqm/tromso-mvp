@@ -142,6 +142,7 @@ class KnowledgeEntryResource(Resource):
             'can_review': request.user.has_perm('knowledge.change_knowledgeentry'),
             'review_url': reverse('knowledge:entry_review', args=[entry.pk]),
             'can_read_library': request.user.has_perm('knowledge.view_document'),
+            'quote_place': checking.quote_place(entry),
         }
 
     @classmethod

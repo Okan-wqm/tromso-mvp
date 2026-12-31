@@ -17,7 +17,8 @@
       <div><dt>{% trans "Location" %}</dt><dd>{{ place|place_label }}{% if place.is_deleted %} <span class="badge badge-voided">{% trans "Place deleted" %}</span>{% endif %}<span class="row-sub">{{ place|place_kind }} · {{ place|place_context }}</span></dd></div>
       {% if task.batch %}<div><dt>{% trans "Batch" %}</dt><dd>{{ task.batch.code }}{% if task.batch.is_deleted %} <span class="badge badge-voided">{% trans "Voided" %}</span>{% endif %}</dd></div>{% endif %}
       <div><dt>{% trans "Due" %}</dt><dd>{{ task.due_date|date:"DATE_FORMAT" }}{% if task.due_time %} {{ task.due_time|time:"TIME_FORMAT" }}{% endif %}</dd></div>
-      <div><dt>{% trans "Assignees" %}</dt><dd>{% with names=task.assignees.all|people %}{% if names %}{{ names }}{% else %}<span class="over-text">{% trans "Nobody" %}</span>{% endif %}{% endwith %}{% for line in reached|out_of_reach %}<span class="row-sub">{{ line }}</span>{% endfor %}</dd></div>
+      {% if recorded %}<div><dt>{% trans "What is recorded" %}</dt><dd>{{ recorded.kind.label }}{% if recorded.missing and task.status == "done" %} {% trans "No record" as no_record %}{% include "ui/_chip.html" with kind="warning" text=no_record %}{% endif %}<span class="row-sub">{{ recorded.said }}</span></dd></div>{% endif %}
+      <div><dt>{% trans "Assignees" %}</dt><dd>{% with names=task.assignees.all|people %}{{ names }}{% if task.to_nobody %}{% if names %} {% endif %}<span class="over-text">{% trans "Nobody" %}</span>{% endif %}{% endwith %}{% for line in reached|out_of_reach %}<span class="row-sub">{{ line }}</span>{% endfor %}</dd></div>
       {% if task.series %}<div><dt>{% trans "Recurring task" %}</dt><dd>{{ task.series.title }}{% if task.series.is_deleted %} <span class="badge badge-voided">{% trans "Deleted" %}</span>{% endif %}<span class="row-sub">{% blocktrans trimmed with date=task.occurrence_date|date:"DATE_FORMAT" %}planned for {{ date }}{% endblocktrans %}</span></dd></div>{% endif %}
       {% if task.started_at %}<div><dt>{% trans "Started" %}</dt><dd>{{ task.started_by|person }} · {{ task.started_at|site_clock:task.place_site|date:"DATETIME_FORMAT" }}</dd></div>{% endif %}
       {% if task.completed_at %}<div><dt>{% trans "Completed" %}</dt><dd>{{ task.completed_by|person }} · {{ task.completed_at|site_clock:task.place_site|date:"DATETIME_FORMAT" }}{% if task.completion_note %}<span class="row-sub">{{ task.completion_note }}</span>{% endif %}</dd></div>{% endif %}
@@ -26,8 +27,9 @@
     </dl>
     {% if task.description %}<p class="task-description">{{ task.description|linebreaksbr }}</p>{% endif %}
 
-    {% if actions.start or actions.complete or actions.cancel or actions.reopen or actions.edit or actions.delete %}
+    {% if record_url or actions.start or actions.complete or actions.cancel or actions.reopen or actions.edit or actions.delete %}
     <div class="drawer-actions">
+      {% if record_url %}<a class="ui-btn" href="{{ record_url }}" data-modal>{{ recorded.kind.action }}</a>{% endif %}
       {% if actions.start %}<form method="post" action="{{ actions.start }}">{% csrf_token %}<button type="submit" class="button button-ghost">{% trans "Start" %}</button></form>{% endif %}
       {% if actions.complete %}<a class="button button-inline" href="{{ actions.complete }}" data-modal>{% trans "Complete" %}</a>{% endif %}
       {% if actions.reopen %}<form method="post" action="{{ actions.reopen }}">{% csrf_token %}<button type="submit" class="button button-ghost">{% trans "Reopen" %}</button></form>{% endif %}

@@ -31,7 +31,7 @@
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
-{% block notice %}<p class="panel-help">{% trans "A trial of one species on one site: its groups, their replicates and the tanks and days each is booked to. A draft reserves its tanks; starting it fixes its design, and the figures are read from the farm’s own records." %}</p>{% endblock %}
+{% block notice %}<p class="panel-help">{% trans "A trial of one species on one site: its groups, their replicates and the tanks and days each is booked to. A draft reserves its tanks; starting it fixes its design, and the figures are read from the farm’s own records." %}</p>{% include "experiments/_shares_ending.html" %}{% endblock %}
 {% block empty_text %}{% trans "Plan a trial: its hypothesis, its groups and the tanks they get." %}{% endblock %}
 {% block items %}
 <div class="table-wrap">

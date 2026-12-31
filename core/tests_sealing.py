@@ -419,6 +419,11 @@ RAW_SQL = {
     'alarms/worker.py:Worker._holds': 'the worker’s backend pid, no rows',
     'alarms/worker.py:Worker._lead': 'the worker’s advisory lock and backend pid, no rows',
     'alarms/worker.py:Worker._session': 'the worker’s application name, no rows',
+    'core/audit.py:_written.read': 'the record types, or the people, the log has an entry of, from its index: they are only '
+                                   'looked for among the entries the person may read (`values_told`), or pick the seals '
+                                   'that say anything of the log',
+    'core/audit.py:values_told': 'which of those the entries the person may read have: the log’s own sealed read, compiled '
+                                 'into it',
     'core/checks.py:plain_private_values': 'a deployment check over the log’s private values, as the system',
     'core/checks.py:version_columns': 'a deployment check counting kept versions whose keys are not their table’s '
                                       'columns: counts per table, no row, as the system',
@@ -621,6 +626,7 @@ SEALED_PAST_THE_SEAL = {
     'farm/withdrawal_gate.py:_weigh': 'the stored row being saved, by its own id',
     'alarms/place.py:places': 'the units and systems of the points of alarms about to open (ids), read as stored by the '
                               'alarm loop',
+    'experiments/read.py:led': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/sealing.py:_members': 'the provider: a person’s team places, what the seal reads grants from',
     'experiments/sealing.py:_shares': 'the provider: a person’s shares, what the seal reads grants from',
     'experiments/sealing.py:hidden_work': 'the provider: the experiments hidden from the person (the seal itself)',
@@ -631,7 +637,6 @@ SEALED_PAST_THE_SEAL = {
     'experiments/sealing.py:load': 'the provider: a person’s viewer (their teams, shares, the private experiments)',
     'experiments/sealing.py:note_reads': 'the provider: which experiments shown were sealed (the read log)',
     'experiments/sealing.py:reach': 'the provider: the person’s Reach, one statement over the experiments',
-    'experiments/services.py:is_lead': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/services.py:take_lead': 'the platform admin takes the lead of an experiment with none: its team as '
                                          'stored, written in one transaction',
     'farm/stock/again.py:_entered_again': 'which voided operations are entered again already, one hidden from the person too: '

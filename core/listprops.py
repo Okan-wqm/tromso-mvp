@@ -16,7 +16,7 @@ from django.conf import settings
 from django.middleware.csrf import get_token
 from django.utils.translation import gettext as _
 
-from . import ui
+from . import folded, ui
 
 ICONS = Path(settings.BASE_DIR) / 'templates' / 'icons'
 TONES = {'critical', 'warning', 'ok', 'neutral', 'info'}    # info: a page's help sentence (the classic panel-help)
@@ -173,10 +173,12 @@ def tabs(label, items):
                                           for href, text, count, current in items]}
 
 
-def notice(key, tone, text, link=None, more=(), title=None, items=()):
+def notice(key, tone, text, link=None, more=(), title=None, items=(), whole=False):
     """A sentence above the table in its tone; `link` (href, label) ends it with a link ("Show them"), `more` with more such
     links after it (Sampling points of one owner: "Show all · Add a point to it"). `title` heads it, `items` list under it
-    what it is about, a line each (Water limits' fish with no limit: "Atlantic salmon (Any water): Oxygen, pH")."""
+    what it is about, a line each (Water limits' fish with no limit: "Atlantic salmon (Any water): Oxygen, pH"). A long
+    introduction (`info` or `neutral`, words alone) is cut on a phone with the whole of it one press away (core/folded.py); a warning never
+    is, nor what says a figure or a state of today (`whole`)."""
     if tone not in TONES:
         raise ValueError(f'no notice tone {tone!r}')
     said = {'key': key, 'tone': tone, 'text': str(text)}
@@ -188,6 +190,8 @@ def notice(key, tone, text, link=None, more=(), title=None, items=()):
         said['title'] = str(title)
     if items:
         said['items'] = [str(item) for item in items]
+    if tone in ('info', 'neutral') and not (whole or link or more or items) and (fold := folded.intro(said['text'])):
+        said['fold'] = fold
     return said
 
 
@@ -222,11 +226,9 @@ def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, 
     return {
         'csrfToken': get_token(request),
         'tabs': tabs,
-        'toolbar': {'label': str(label), 'search': None,
-                    'keep': [*({'name': key, 'value': str(value)} for key, value in keep),
-                             *({'name': key, 'value': value} for key, value in request.GET.items() if key not in shown)],
-                    'filters': list(filters), 'submit': _('Filter'),
-                    'add': {'href': add[0], 'label': str(add[1])} if add else None},
+        'toolbar': bar(request, label, filters,
+                       keep=[*keep, *((key, value) for key, value in request.GET.items() if key not in shown)],
+                       add={'href': add[0], 'label': str(add[1])} if add else None),
         'notices': list(notices),
         'lines': [str(line) for line in lines if line],
         'table': {'label': str(table_label or label), 'columns': columns, 'rows': rows, 'actionsLabel': _('Actions'),
@@ -247,6 +249,14 @@ def section(key, title, columns, rows, lines=()):
             'rows': rows}
 
 
+def bar(request, label, filters, search=None, keep=(), add=None):
+    """The toolbar of a list-page island (ListPage's ListToolbar): `label` its accessible name, its `filters` (`choice`, `day`,
+    `check`) with the button they stand behind on a phone (core/folded.py), the `search` and the `add` link when there is one, and
+    `keep` ((name, value)) sent again with them. Every island's toolbar is made here."""
+    return {'label': str(label), 'search': search, 'keep': [{'name': name, 'value': str(value)} for name, value in keep],
+            'filters': list(filters), 'fold': folded.filters(filters, request.GET), 'submit': _('Filter'), 'add': add}
+
+
 def toolbar(view, context, filters, keep=()):
     """A list's toolbar (ListPage's ListToolbar): the search, `filters` (choice, day) and what the address holds besides
     them sent again (a view, a tab; `keep`: (name, value) the form must send whatever the address says, a week), and the
@@ -255,15 +265,12 @@ def toolbar(view, context, filters, keep=()):
     plural, name = r.plural, r.name
     shown = {'q', 'page', ui.PARAM, *(each['name'] for each in filters), *(key for key, _value in keep)}
     search = _('Search %(plural)s') % {'plural': plural}
-    return {
-        'label': search,
-        'search': {'name': 'q', 'value': context.get('query', ''), 'label': search,
-                   'placeholder': str(r.search_placeholder) if r.search_placeholder else search},
-        'keep': [*({'name': key, 'value': str(value)} for key, value in keep),
-                 *({'name': key, 'value': value} for key, value in request.GET.items() if key not in shown)],
-        'filters': filters, 'submit': _('Filter'),
-        'add': {'href': context['create_url'], 'label': _('Add %(name)s') % {'name': name}} if context.get('can_add') else None,
-    }
+    return bar(
+        request, search, filters,
+        search={'name': 'q', 'value': context.get('query', ''), 'label': search,
+                'placeholder': str(r.search_placeholder) if r.search_placeholder else search},
+        keep=[*keep, *((key, value) for key, value in request.GET.items() if key not in shown)],
+        add={'href': context['create_url'], 'label': _('Add %(name)s') % {'name': name}} if context.get('can_add') else None)
 
 
 def empty(view, context):

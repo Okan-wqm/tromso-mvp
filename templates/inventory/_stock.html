@@ -1,8 +1,8 @@
-{% load i18n inventory %}
+{% load folded i18n inventory %}
 {% comment %} The Stock tab: a row per lot in a location with what it holds at the end of its site's today, its expiry,
    last movement and value, and the actions that take it out, each with the lot and the location chosen.{% endcomment %}
 <div class="toolbar">
-  <form method="get" class="toolbar-filter" data-omit-empty>
+  {% folded_filters %}<form method="get" class="toolbar-filter" data-omit-empty>
     <input type="hidden" name="tab" value="stock">
     <label class="sr-only" for="site-filter">{% trans "Site" %}</label>
     <select id="site-filter" name="site" data-autosubmit>
@@ -21,7 +21,7 @@
     </select>
     <label class="check"><input type="checkbox" name="empty" value="1"{% if params.empty %} checked{% endif %} data-autosubmit> {% trans "Show empty" %}</label>
     <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
-  </form>
+  </form>{% endfolded_filters %}
 </div>
 {% if not rows %}
 <div class="empty">

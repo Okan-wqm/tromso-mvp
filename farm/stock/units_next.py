@@ -266,9 +266,9 @@ def units_props(request, context):
         'csrfToken': '',
         'tabs': L.tabs(_('Fish'), [(here if current else href, label, context['stocked'] if current else None, current)
                                    for href, label, current in context['tabs']]),
-        'toolbar': {'label': search, 'search': {'name': 'q', 'value': context['query'], 'label': search, 'placeholder': search},
-                    'keep': [{'name': 'unit', 'value': params['unit']}] if params['unit'] else [],
-                    'filters': filters, 'submit': _('Filter'), 'add': None},
+        'toolbar': L.bar(request, search, filters,
+                         search={'name': 'q', 'value': context['query'], 'label': search, 'placeholder': search},
+                         keep=[('unit', params['unit'])] if params['unit'] else []),
         'notices': [],
         # the bFCR and survival columns' explanations (the classic headers' abbreviation titles), said above the table
         'lines': ([f"{_('bFCR')}: {_(FCR_SAID)}"] if show_feeding and context['rows'] else [])

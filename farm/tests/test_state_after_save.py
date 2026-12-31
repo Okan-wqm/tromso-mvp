@@ -1,13 +1,17 @@
-"""What a unit holds now, said after a save's own message (farm.stock.views.state_now; the suggestions, A9)."""
+"""What a unit holds now, said after a save's own message (farm.stock.views.state_now; the suggestions, A9), and when its fish
+were last fed on the meal board (farm.handling.check.last_fed_said; A4)."""
 import uuid
 from datetime import datetime, time, timezone as dt_timezone
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.db import connection
+from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core.island_props import props_of
 from core.testing import StartedClock
 
 from ..models.feeding import FeedTarget
@@ -18,6 +22,8 @@ from .test_cleaner_fish import CleanerFishTestCase
 from .test_health import HEALTH_KEEPER, treatment_data
 from .test_stock import make_unit
 from .test_water import WATER_KEEPER
+
+MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 
 
 class UnitNowCase(StartedClock, CleanerFishTestCase):
@@ -130,3 +136,28 @@ class WhoIsToldTests(UnitNowCase):
         unit = make_unit(f'T-{number:02d}', self.hall)
         self.stock(unit, count=500)
         return unit
+
+
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
+class MealBoardLastFedTests(UnitNowCase):
+    def board(self):
+        """{unit code: how the board says when it was last fed}, the same in both looks."""
+        page = self.client.get(reverse('farm:meal_board'), {'ui': 'classic'})
+        classic = {row['unit'].code: row['last_fed'] for row in page.context['rows']}
+        for said in classic.values():
+            self.assertContains(page, said)
+        props = props_of(self.client.get(reverse('farm:meal_board'), {'ui': 'next'}).content.decode(), 'list-page')
+        following = {row['cells']['unit']['text']: row['cells']['fed']['sub'][-1] for row in props['table']['rows']
+                     if row['cells']['unit']['text']}
+        self.assertEqual(following, {code: str(said) for code, said in classic.items()})
+        return following
+
+    def test_the_hour_is_said_and_a_feeding_without_one_says_so(self):
+        self.assertEqual(self.board(), {'T-01': 'no feeding recorded', 'C-01': 'no feeding recorded'})
+        self.record(days_ago=1, time=time(16, 40))
+        self.record(kilos='2', days_ago=0, unit=self.cage, time=None)
+        self.feed_lump(0, time(9, 0))                       # the lumpfish's: not when the salmon were last fed
+        self.assertEqual(self.board(), {'T-01': f'last fed {shown_date(self.day(1))} 16:40 in T-01',
+                                        'C-01': 'last fed today (no time recorded)'})
+        self.record(days_ago=0, time=time(7, 5))
+        self.assertEqual(self.board()['T-01'], 'last fed today (07:05)')

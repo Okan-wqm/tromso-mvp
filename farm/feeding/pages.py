@@ -185,8 +185,9 @@ def meal_board_props(request, context):
         # a ration read at a stand-in temperature: said under the unit's name, seen on a phone too (REVIEW-5 P5-4)
         unit_cell = L.cell(unit.code, strong=True, chips=chips + chips_more, sub=[*sub, *sub_more, _department(unit)],
                            alert=L.chip('warning', _('stand-in temperature')) if row.get('stand_in') else None)
-        fed = L.cell(feed_kg(day.fed_kg) if day else feed_kg(0), sub=[ngettext(
-            '%(meals)s meal', '%(meals)s meals', day.meals_done) % {'meals': day.meals_done}] if day and day.feedings else ())
+        fed = L.cell(feed_kg(day.fed_kg) if day else feed_kg(0), sub=[
+            *([ngettext('%(meals)s meal', '%(meals)s meals', day.meals_done) % {'meals': day.meals_done}]
+              if day and day.feedings else ()), row['last_fed']])
         for at, line in enumerate(row['lines']):
             first = at == 0
             status = 'critical' if line['drift'] == 'now' else (

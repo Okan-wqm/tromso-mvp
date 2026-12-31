@@ -30,6 +30,7 @@ from .. import placements
 from ..clocks import clocks, own_days
 from ..forms.feeding import FeedingForm, feed_label
 from ..forms.stock import VoidForm
+from ..handling import check
 from ..handling.fasting import fast_broken, fasting_on, feeding_stops
 from ..health import withdrawal as health_withdrawal
 from ..models import Batch, Feed, FeedingRecord, Site, Tank
@@ -296,6 +297,8 @@ def meal_board(request):
         # the estimate's sentence, so no person is named for its counts)
         read.with_estimates({unit.pk: stock[unit.pk] for unit in stocked},
                             {unit.pk: projection.days.get((unit.pk, today[unit.pk])) for unit in stocked})
+    # when the fish of each unit were last fed, by the one reader, from the ledger lines the walk holds (the suggestions, A4)
+    fed = read.last_fed_in({unit.pk: stock[unit.pk] for unit in stocked}, lines=projection.walked.lines) if stocked else {}
     can_record, can_sample, here = (request.user.has_perm(RECORD), request.user.has_perm('farm.add_watermeasurement'),
                                     request.get_full_path())
     rows = []
@@ -312,6 +315,7 @@ def meal_board(request):
             'stand_in': any(line['share'].end.stand_in_note and not line['why'] for line in lines),
             # the estimate where feed was credited since the measured point, the threshold's (REVIEW-06-08 M5)
             'mixes': stock[unit.pk].size_mixes,
+            'last_fed': check.last_fed_said(fed.get(unit.pk), unit, today[unit.pk]),
             'placements': chips.get(unit.pk, ()),
             'record_url': f'{reverse("farm:feeding_record", args=[unit.pk])}?'
                           f'{urlencode({"meal": "next", "next": here})}' if can_record else '',

@@ -45,6 +45,7 @@ from farm.models.feeding import FeedTarget
 from farm.models.stock import AdjustmentReason, MovementKind
 from farm.stock import read as stock_read
 from farm.stock.dates import start_of
+from farm.stock.survival import as_sample
 from farm.templatetags.feeding import amount
 
 from . import sealing as experiments_sealing
@@ -187,6 +188,7 @@ class ReplicateFigures:
     missing: int = 0
     came_in: int = 0                  # from outside the replicate, and alive out of it
     left_alive: int = 0
+    sampled: int = 0                  # taken as samples: they left the trial too, and are no loss (farm.stock.survival)
     conversion: object = None         # feeding.read.Conversion over its windows
     gap: list = field(default_factory=list)    # tanks left out of the conversion: no measured point at a move
     unmeasured: str = ''                       # why there is no conversion when a tank's last day has no weighing
@@ -205,9 +207,11 @@ class ReplicateFigures:
 
     @property
     def moves(self):
-        """The fish that came in and left alive since its first day, said under the survival; '' when none did."""
+        """The fish that came in, left alive and were taken as samples since its first day, said under the survival; '' when
+        none did."""
         said = [(self.came_in, ngettext('%(count)s fish came in', '%(count)s fish came in', self.came_in)),
-                (self.left_alive, ngettext('%(count)s fish left alive', '%(count)s fish left alive', self.left_alive))]
+                (self.left_alive, ngettext('%(count)s fish left alive', '%(count)s fish left alive', self.left_alive)),
+                (self.sampled, ngettext('%(count)s taken as a sample', '%(count)s taken as samples', self.sampled))]
         return _counted(said)
 
     @property
@@ -281,7 +285,7 @@ def _stock_now(experiment, rows, units, today):
 @dataclass
 class _DayOfFish:
     """What one day did to the fish of a replicate: those that had gone with a tank whose last day was the day before, those
-    that came in from outside, those lost, and those that left alive."""
+    that came in from outside, those lost, and those that left alive or as samples."""
     gone: int = 0
     came: int = 0
     lost: int = 0
@@ -320,8 +324,9 @@ def _survive(row, lines, mine, presence, today):
     that day that were not lost on it (dead, culled, missing), multiplied. The fish there on a day are those of the day
     before and those that came in on it; fish that leave alive (moved out, harvested, delivered, or gone with a tank that
     left the replicate) are there on the day they leave and not after it: they are not dead, and nobody saw them to the
-    end. So a figure is never below 0 %, fish that come late are not counted as if they had been there from the start,
-    and while no fish move it is the plain share of the first day's fish still alive.
+    end. Fish taken as samples leave so too (`as_sample`, the stock's own rule). So a figure is never below 0 %, fish that
+    come late are not counted as if they had been there from the start, and while no fish move it is the plain share of the
+    first day's fish still alive.
 
     A move between two tanks of the replicate changes nothing. The count corrections of a batch in a tank are taken
     together (`_net`): only what they leave short is missing. Worked out in fractions, so 98 % is 98 and not 97.99…."""
@@ -367,6 +372,9 @@ def _survive(row, lines, mine, presence, today):
                 # out of the tank it replaces: those fish went with that tank (`gone`), and come back here
                 handed_over += count if any(each.last < day for each in own.get(other, ())) else 0
                 of(day).came += count
+            elif as_sample(kind, reason):
+                row.sampled -= count
+                of(day).left -= count
             elif kind in LOST:
                 lose(kind, day, -count)
             else:
@@ -387,7 +395,7 @@ def _survive(row, lines, mine, presence, today):
         there = max(there - change.lost - change.left, 0)
     # What went from a tank to its replacement left and came in only in the sum, never on the farm.
     row.came_in = max(sum(change.came for change in days.values()) - handed_over, 0)
-    row.left_alive = max(sum(change.gone + change.left for change in days.values()) - handed_over, 0)
+    row.left_alive = max(sum(change.gone + change.left for change in days.values()) - handed_over - row.sampled, 0)
     if ever:
         row.survival = Decimal(100 * share.numerator) / Decimal(share.denominator)
     else:

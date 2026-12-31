@@ -3,7 +3,7 @@ name with the number of filters in force, open when the address sets one, the fi
 same rule; every list that has filters has the button. How it is drawn at which width is frontend/test/filters.browser.test.ts."""
 import json
 import re
-from html import unescape
+from html import escape, unescape
 from pathlib import Path
 
 from django.conf import settings
@@ -49,6 +49,17 @@ class FoldTests(SimpleTestCase):
         for each in ({}, {'site': '1'}, {'day': '01.12.2026'}, {'ticked': True}, {'site': '2', 'day': '01.12.2026', 'ticked': True}):
             with self.subTest(each):
                 self.assertEqual(folded.in_force(folded.read(form(**each))), folded.in_force(said(**each)))
+
+    def test_what_a_filter_says_is_escaped_in_the_button(self):
+        hostile = '<img src=x onerror=alert(1)>"'
+        body = ('<form><select name="site" aria-label="Site"><option value="">All</option>'
+                f'<option value="1" selected>{escape(hostile)}</option></select></form>')
+        drawn = self.drawn(body, 'site=1')
+        self.assertEqual(SAID.findall(drawn), [f'Site: {escape(hostile)}'])
+        self.assertNotIn('<img', drawn)
+        long = '<p class="panel-help">' + escape(hostile + ' words' * 60) + '</p>'
+        self.assertNotIn('<img', Template('{% load folded %}{% folded_intro %}{{ body|safe }}{% endfolded_intro %}').render(
+            Context({'body': long})))
 
     def test_the_name_says_how_many_are_in_force_and_the_words_which(self):
         self.assertEqual(folded.filters(said(), {}), {'label': 'Filters', 'open': False, 'said': ''})

@@ -32,6 +32,12 @@ def nested(model):
     return Exists(people)
 
 
+def named(model):
+    """The keys, as text, of the rows of `model` the reader may see: a read of its own, for `… IN (it)`."""
+    return (sealing.narrow(sealing.unsealed(model)).annotate(guard_key=Cast('pk', CharField())).order_by()
+            .values('guard_key'))
+
+
 class SealedSubqueryTests(TestCase):
     maxDiff = None              # every failing statement is named in full
 
@@ -56,6 +62,9 @@ class SealedSubqueryTests(TestCase):
                             'subquery': outer.annotate(guard=Subquery(correlated(model)[:1])),
                             'exists': outer.annotate(guard=Exists(correlated(model))),
                             'two deep': outer.annotate(guard=nested(model)),
+                            # a manager's read of the model, resolved against the outer query with the rest of its condition
+                            'a list of keys': (outer.annotate(guard=Cast('pk', CharField()))
+                                               .filter(guard__in=named(model))),
                         }
                         for kind, query in queries.items():
                             try:

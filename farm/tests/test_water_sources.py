@@ -17,13 +17,19 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
+from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
 
+from core.testing import reads
+
+from .. import withdrawal_gate
+from ..models import Batch, StockMovement, StockOperation, WaterMeasurement
+from ..stock.read import Presence
 from ..water import calculation, read, sources
 from ..water.evaluate import Status, is_fresh
 from ..water.parameters import get
-from .helpers import point_of
+from .helpers import make_species, point_of
 from .test_water import WaterTestCase
 
 D = Decimal
@@ -321,6 +327,52 @@ class SeriesCostTests(SourcesCase):
         self.assertIn(('value_at', 'temperature_c'), self.provider.asked)
 
 
+class NewestBeforeTests(SourcesCase):
+    """The newest sample before a series' own days (`carry`, the ration's temperature: owner amendment A11), however old: found
+    point by point from the newest back, never by reading the point's history (the ten-year speed work). Rows, never time."""
+    ADDED = 200
+
+    def add_samples(self, days_ago, celsius):
+        """ADDED samples a day apart at each of the two middle points, from `days_ago` back."""
+        with withdrawal_gate.opened('test fixture: samples of years ago written straight in the database'):
+            WaterMeasurement.objects.bulk_create(
+                WaterMeasurement(point=point, measured_at=self.now - timedelta(days=days_ago + n), source='manual',
+                                 temperature_c=celsius + index)
+                for index, point in enumerate((self.mid1, self.mid2)) for n in range(self.ADDED))
+        with connection.cursor() as cursor:
+            cursor.execute('ANALYZE water_measurements')
+
+    def look(self):
+        """({point id: the value found now}, the rows the database read of the samples' chunks)."""
+        with reads() as found:
+            series = read.Series([self.mid1, self.mid2], 'temperature_c', self.now - timedelta(days=7), self.now, carry=True)
+        values = {point.pk: series.latest(point.pk, self.now, None) for point in (self.mid1, self.mid2)}
+        return ({pk: (each.at, each.value) for pk, each in values.items()},
+                sum(count for table, count in found.reads().items() if table.split('.')[-1].startswith('_hyper_')))
+
+    def test_each_point_has_its_newest_one_and_its_history_is_not_read(self):
+        self.add_samples(60, D(10))
+        self.look()                         # the planner's first look at fresh indexes reads rows of its own
+        found, rows = self.look()
+        at = self.now - timedelta(days=60)
+        self.assertEqual(found, {self.mid1.pk: (at, D(10)), self.mid2.pk: (at, D(11))})
+        self.add_samples(60 + self.ADDED, D(20))
+        self.look()
+        then, more = self.look()
+        self.assertEqual(then, found)
+        self.assertLess(more, rows + self.ADDED / 4)
+
+    def test_of_two_of_one_moment_the_one_entered_last(self):
+        at = self.now - timedelta(days=30)
+        with withdrawal_gate.opened('test fixture: two samples of one moment'):
+            for celsius in ('9.0', '8.0'):
+                WaterMeasurement.objects.create(point=self.mid1, measured_at=at, source='manual', temperature_c=D(celsius))
+        series = read.Series([self.mid1, self.mid2], 'temperature_c', self.now - timedelta(days=7), self.now, carry=True)
+        found = series.latest(self.mid1.pk, self.now, None)
+        self.assertEqual((found.at, found.value), (at, D('8.0')))
+        self.assertIsNone(series.latest(self.mid2.pk, self.now, None))
+
+
 class NoLimitTests(SourcesCase):
     """What no limit judges, per species and per observation (cross review 2026-11-07): a unit with salmon and lumpfish
     is not judged while the lumpfish have no row, whatever the salmon's row says; the oxygen in mg/L and in % is one
@@ -400,3 +452,46 @@ class NewestOwnValueTests(SourcesCase):
         self.on(self.mid1, self.value('temperature_c', 9.7, seconds=600, fresh_for=3600))
         self.sample(hours=0, temperature_c='8.0')                          # newer than the sensor's
         self.assertEqual(temperature_for([self.t1], self.now)[self.t1.pk].value_c, D('8.0'))
+
+
+class SpeciesOfOldYearsTests(WaterTestCase):
+    """Which fish a value is judged for (read.SpeciesBook), on a unit with a batch of years ago behind it: the stock lines
+    before the first day asked about come summed, and a day before it is answered all the same. Rows, never time."""
+    DEATHS = 50
+
+    def setUp(self):
+        super().setUp()
+        self.today = self.now.date()
+        self.trout = make_species('RBT', 'Rainbow trout', 'Oncorhynchus mykiss')
+        self.came = self.today - timedelta(days=700)                    # a batch that lost ten fish a day until none was left
+        with withdrawal_gate.opened('test fixture: a batch of years ago written straight in the database'):
+            batch = Batch.objects.create(code='B-2020-900', species=self.trout, input_stage='fry', origin='own_hatchery',
+                                         provenance='farmed', input_date=self.came, medicine_before='none', created_by=self.user)
+            for n in range(self.DEATHS + 1):
+                operation = StockOperation.objects.create(kind='mortality' if n else 'input', created_by=self.user,
+                                                          date=self.came + timedelta(days=n))
+                StockMovement.objects.create(operation=operation, batch=batch, unit=self.t1, kind=operation.kind,
+                                             count_delta=-10 if n else 10 * self.DEATHS, avg_weight_g=None if n else D(50),
+                                             reason='disease' if n else '')
+        self.stock()                                                    # the salmon there since ten days
+
+    def test_the_lines_before_the_first_day_asked_come_summed(self):
+        with reads() as found:
+            book = read.SpeciesBook([self.t1.pk], self.now - timedelta(days=30))
+            self.assertEqual(book.on(self.t1.pk, self.today), {self.salmon.pk})
+            self.assertTrue(book.holds(self.t1.pk, self.today))
+        self.assertLessEqual(found.most_returned('stock_movements'), 2)
+
+    def test_a_day_before_the_first_one_asked_is_answered_as_by_the_whole_history(self):
+        book, whole = read.SpeciesBook([self.t1.pk], self.now), Presence.of_units([self.t1.pk])
+        last = self.came + timedelta(days=self.DEATHS)
+        for day, species in ((self.came - timedelta(days=1), set()), (self.came, {self.trout.pk}), (last, {self.trout.pk}),
+                             (last + timedelta(days=1), set()), (self.today, {self.salmon.pk})):
+            with self.subTest(day=day):
+                self.assertEqual(book.on(self.t1.pk, day), species)
+                self.assertEqual({book.species[batch_id] for batch_id in whole.batches_in(self.t1.pk, day)}, species)
+
+    def test_the_water_card_reads_no_line_of_the_years_before(self):
+        with reads() as found:
+            self.unit_water()
+        self.assertLessEqual(found.most_returned('stock_movements'), 2)

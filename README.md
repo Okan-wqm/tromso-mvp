@@ -11,7 +11,10 @@ What works today:
   link that sets their password (see Email).
 - An activity log (`/activity/`): who created, changed or deleted which record, when, with the old
   and new value of every changed field. Rows are written in the same transaction as the change and a
-  database trigger refuses to update or delete them. Each record's form has a History tab, and its read page the
+  database trigger refuses to update or delete them. The page counts at most 10,000 of the entries the reader may see and says
+  "More than 10,000 entries" above that (a log of ten years is millions); *Older* on the last counted page goes on from the
+  entry it ended with, so every entry is still reached (`core.views.CountedPages`). Its lists of people and record types name
+  only what those entries hold (`core.audit.values_told`). Each record's form has a History tab, and its read page the
   same History (see Adding a tab: The read page). An entry where
   someone went on past a handling warning is marked critical.
 - Every page needs a signed-in user (`core.middleware.SignInRequiredMiddleware`: Django's `LoginRequiredMiddleware`, and a form sent after the session ended is said not saved) unless its view opts out.
@@ -5689,11 +5692,23 @@ person from whom no work is hidden reads with no seal in the statement, a holder
 none, and anyone else's statement carries the hidden experiments' ids written in (`core.sealing.Sealed`, `HiddenWork`).
 What the seal writes into a statement when it is compiled (a sealed model's hidden rows, `HiddenRows`; the rows about
 a hidden record, `core.audit.HiddenEntries` and `core.versions.HiddenVersions`) is each a statement of its own
-(`core.sealing.apart`), never resolved against the query it goes into: resolved into the activity log read inside the
+(`core.audit.Named`), never resolved against the query it goes into: resolved into the activity log read inside the
 users' query (each person's last password set), Django renamed the seal's own subqueries' tables for the outer query
 and the Users list failed for a reader from whom an experiment is hidden ("missing FROM-clause entry for table W1",
 run 47282840959). `core/tests_sealed_subqueries.py` reads every sealed model as a subquery, one and two levels deep,
 inside an unsealed and a sealed query, for such a reader.
+
+**The seal is asked of the rows a read finds, never as a list of every hidden row** (the ten-year speed work): on a farm
+with ten years of records one confidential trial made the database judge 151,062 water samples to show 288, and a page of
+the activity log list the hidden rows of every sealed model first, over a minute each. A manager's condition is `EXISTS
+(this row, hidden)`, asked of the found row's own columns (`core.sealing.FoundRow`): the table is not read again for it,
+so no plan can judge it whole; a hidden parent or child is looked for, not the lack of a shown one (a kept version alone,
+whose link nothing in the database holds, is hidden also when its parent is gone for good: `core.sealing.over_versions`);
+the hidden cells are read once a statement (`WITH … AS MATERIALIZED`), and the place a row lies on is compared before its
+day; and an entry of the activity log has its own record looked up by its key (`core.audit.Named`), among the record types
+the log has entries of. What is hidden is the same as before. Two orders of the conditions matter, and the comments beside
+them say why. `experiments/tests/test_seal_budget.py` (`OldRecordsTests`) counts the rows the database looks at: years of
+old samples and entries add none to a read of the newest.
 
 **A viewer with no id** (an anonymous visitor, `as_viewer(AnonymousUser())`: the alarm router reads as one to know which
 alarms lie on a sealed cell) holds no team place and no share: every experiment of a barred audience is hidden from
@@ -5877,8 +5892,7 @@ cell's site's clock (`core.sealing._cell_day` and `day_on`). The attention count
 - A sensor event with no binding (older rows) mirrors as a farm-wide alarm naming its channel; an alarm opened the day
   before its tank's cell starts stays unsealed for its whole life, by its opening day; a subject's state row with no
   open alarm is not sealed (only the platform admin's database viewer shows it); `from core.sealing import system as
-  s` would escape the call-site guard; the activity log's exclusion has not been measured on production-size data
-  (review 3, S10).
+  s` would escape the call-site guard (review 3, S10).
 
 ## Regulatory reports (Production › Reports, `/reports/`)
 

@@ -891,6 +891,12 @@ msgid "%(count)s good readings"
 msgstr "%(count)s gode målinger"
 
 #, python-format
+msgid "%(count)s last day to confirm"
+msgid_plural "%(count)s last days to confirm"
+msgstr[0] "%(count)s siste dag å bekrefte"
+msgstr[1] "%(count)s siste dager å bekrefte"
+
+#, python-format
 msgid "%(count)s member"
 msgid_plural "%(count)s members"
 msgstr[0] "%(count)s medlem"
@@ -943,6 +949,12 @@ msgid "%(count)s overdue"
 msgid_plural "%(count)s overdue"
 msgstr[0] "%(count)s forfalt"
 msgstr[1] "%(count)s forfalt"
+
+#, python-format
+msgid "%(count)s overdue plan"
+msgid_plural "%(count)s overdue plans"
+msgstr[0] "%(count)s forfalt plan"
+msgstr[1] "%(count)s forfalte planer"
 
 #, python-format
 msgid "%(count)s overdue report"
@@ -1103,6 +1115,14 @@ msgid "%(counter)s row"
 msgid_plural "%(counter)s rows"
 msgstr[0] "%(counter)s rad"
 msgstr[1] "%(counter)s rader"
+
+#, python-format
+msgid ""
+"%(courses)s. Say whether each was given until its planned last day: the withdrawal counts from "
+"that day."
+msgstr ""
+"%(courses)s. Si om hver av dem ble gitt til den planlagte siste dagen: tilbakeholdelsestiden "
+"regnes fra den dagen."
 
 #, python-format
 msgid "%(date)s (no time recorded: counted from the end of the day)"
@@ -2167,6 +2187,10 @@ msgstr "%(place)s: %(first)s til %(last)s (%(count)d dager)"
 #, python-format
 msgid "%(planned)s planned"
 msgstr "%(planned)s planlagt"
+
+#, python-format
+msgid "%(plans)s. Record what was done from its plan, move the plan to a new day, or cancel it."
+msgstr "%(plans)s. Registrer det som ble gjort, fra planen, flytt planen til en ny dag, eller avlys den."
 
 #, python-format
 msgid "%(point)s cannot be evaluated: none of its newest %(count)d samples gives an evaluable value."
@@ -15569,6 +15593,9 @@ msgstr ""
 "Ingen sensorverdier i dette tidsrommet: ingen kanal for denne parameteren var knyttet hit, eller "
 "ingen sendte en brukbar verdi."
 
+msgid "No shift plan yet for alarms"
+msgstr "Ingen vaktplan ennå for alarmer"
+
 msgid "No shifts yet."
 msgstr "Ingen skift ennå."
 
@@ -15657,6 +15684,9 @@ msgstr "Ingen temperatur er registrert her ennå: registrer en."
 
 msgid "No temperature sensor’s day is closed yet."
 msgstr "Ingen dag fra en temperatursensor er lukket ennå."
+
+msgid "No temperature today"
+msgstr "Ingen temperatur i dag"
 
 msgid "No test. Use “Add test” to add a row."
 msgstr "Ingen test. Bruk «Legg til test» for å legge til en rad."
@@ -15761,6 +15791,13 @@ msgstr "Ingen vanngrense er satt for fisken i enheten."
 msgid "No water sample in the last 30 days."
 msgstr "Ingen vannprøve de siste 30 dagene."
 
+msgid ""
+"No water temperature measured today. Their medicine withdrawal counts degree-days: a day without "
+"one is counted at an assumed temperature, or as 0 °C."
+msgstr ""
+"Ingen vanntemperatur målt i dag. Tilbakeholdelsestiden deres regnes i døgngrader: en dag uten "
+"måling regnes med en antatt temperatur, eller som 0 °C."
+
 msgid "No water value in this time: nothing was measured or sampled here."
 msgstr "Ingen vannverdi i denne tiden: ingenting ble målt eller prøvetatt her."
 
@@ -15830,6 +15867,9 @@ msgstr "Ingen er planlagt nå heller. Det betyr ikke at ingen er her."
 
 msgid "Nobody is planned today."
 msgstr "Ingen er planlagt i dag."
+
+msgid "Nobody on shift for alarms"
+msgstr "Ingen på vakt for alarmer"
 
 #, python-format
 msgid "Nobody the alarm recipient rules name is on shift from %(start)s to %(end)s."

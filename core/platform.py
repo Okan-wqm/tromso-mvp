@@ -14,7 +14,8 @@ read, so a rule that depends on one cannot read it its own way.
   does;
 - `clock_tolerance_seconds()`: how far ahead a water value may be stamped and still count as fresh;
 - `report_weighing_days()`, `duty_soon_days()`: the reports' (reports/compute/biomass.py, reports/duties.py);
-  `task_ahead_days()`: how far ahead a repeating task's tasks are made (tasks/services.py); `oxygen_tolerance()`: the
+  `task_ahead_days()`: how far ahead a repeating task's tasks are made (tasks/services.py); `share_ending_days()`: how long
+  before it ends the lead of an experiment is told of a share's end (experiments/read.py); `oxygen_tolerance()`: the
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
   salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline, and
   `calibration_soon_days()`: how long before its day a probe's calibration is said (sensors/read.py);
@@ -125,6 +126,11 @@ def duty_soon_days():
 def task_ahead_days():
     """How many days ahead a repeating task's tasks are made (tasks/services.py)."""
     return current().task_ahead_days
+
+
+def share_ending_days():
+    """How many days before a share of an experiment ends its lead is told so (experiments/read.py, `shares_ending`)."""
+    return current().share_ending_days
 
 
 def oxygen_tolerance():

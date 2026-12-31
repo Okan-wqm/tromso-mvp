@@ -1,15 +1,18 @@
 """The tasks at a place where confidential work is done, and the people they are for who do not see it: said to who gives the
 task, before and after to who starts a trial there, logged, never blocked (12b-G7); a recurring task whose task was moved to such a place is
-planned again without a server error (12b-G11)."""
+planned again without a server error (12b-G11); and the weighings made tasks with a trial's start, for people who see its tanks."""
 import html
 from datetime import timedelta
 
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from core import audit, sealing
 from core.models import AuditLog
+from core.testing import NoMidnightInside, one_moment
+from farm.models.stock import OperationKind
 from farm.stock import services as stock_services
 from farm.tests.helpers import may_record, role
 from tasks import places, read
@@ -17,13 +20,14 @@ from tasks.models import Task, TaskSeries
 from tasks.tests import SUPERVISOR, form_data
 from tasks.tests.test_series import series_data
 
+from .. import design, services
 from ..models import Experiment, ExperimentGroup, Member, Replicate, ReplicateUnit
 from . import world
 
 LIST = reverse('tasks:taskseries_list')
 
 
-class SealedPlaceTestCase(TestCase):
+class SealedPlaceTestCase(NoMidnightInside, TestCase):
     @classmethod
     def setUpTestData(cls):
         world.build_open(cls)
@@ -368,3 +372,114 @@ class ReachingTests(SealedPlaceTestCase):
         with self.assertNumQueries(3):
             read.reaching(series[:1])
         self.assertEqual({(len(each.seen_by), len(each.lost), len(each.blind)) for each in found.values()}, {(2, 0, 0)})
+
+
+class WeighingTaskTests(BookedTestCase):
+    """E2: the weighings a trial's figures are read from, made tasks with its start for people who will see its tank. Their
+    words are any farm's, and who is kept out of the trial reads no difference."""
+
+    TITLE = 'Weigh the fish'
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.keeper = world.person('keeper', 'experiments.oversee_experiment', 'tasks.view_task', 'farm.view_tank',
+                                  'farm.view_system', 'farm.view_stockoperation')
+        cls.last = cls.today + timedelta(days=20)
+
+    def begin(self, user=None, **chosen):
+        """The start posted as the dialog offers it, with what was chosen of the weighings."""
+        url = reverse('experiments:experiment_start', args=[self.trial.pk])
+        self.client.force_login(user or self.lead)
+        form = self.client.get(url).context['form']
+        return self.client.post(url, {'version': str(form['version'].value()),
+                                      'start_ack': form.fields['start_ack'].widget.fingerprint, **chosen}, follow=True)
+
+    def tasks(self):
+        with sealing.system('the test reads what was stored'):
+            return [(task.title, task.unit.code, task.due_date, sorted(user.username for user in task.assignees.all()),
+                     task.created_by) for task in Task.objects.filter(title=self.TITLE).order_by('due_date')]
+
+    def test_the_dialog_offers_them_to_those_who_will_see_the_tank(self):
+        self.book()
+        self.client.force_login(self.lead)
+        url = reverse('experiments:experiment_start', args=[self.trial.pk])
+        for look in ('classic', 'next'):
+            page = self.said(self.client.get(f'{url}?ui={look}'))
+            self.assertIn('Make tasks for the weighings', page)
+            self.assertIn(f'1 tank on {self.today:%d.%m.%Y}; 1 tank on {self.last:%d.%m.%Y}', page)
+        form = self.client.get(url).context['form']
+        offered = {user.username for user in form.fields['weighed_by'].queryset}
+        self.assertTrue({'lead', 'keeper'} <= offered)
+        self.assertNotIn('staff', offered)
+        self.assertEqual(form['weighed_by'].value(), [self.lead.pk])
+
+    def test_a_tick_makes_one_at_the_tank_on_its_first_day_and_on_its_last(self):
+        self.book()
+        page = self.said(self.begin(weigh='on', weighed_by=[self.lead.pk, self.keeper.pk]))
+        self.assertIn('2 tasks made for the weighings', page)
+        self.assertNotIn('people who do not see them', page)
+        code = self.open_tank.code
+        self.assertEqual(self.tasks(), [(self.TITLE, code, day, ['keeper', 'lead'], self.lead)
+                                        for day in (self.today, self.last)])
+        with sealing.system('the test reads what was stored'):               # each ends in a weighing: its form opens from it
+            self.assertEqual({task.record_kind for task in Task.objects.filter(title=self.TITLE)}, {OperationKind.WEIGHING})
+        self.client.force_login(self.keeper)                                  # who keeps the fish sees that it is due
+        for look in ('classic', 'next'):
+            listed = self.said(self.client.get(f'{reverse("tasks:task_list")}?ui={look}'))
+            self.assertIn(self.TITLE, listed)
+            self.assertNotIn(self.trial.code, listed)
+
+    def test_no_tick_makes_none_and_a_tick_without_a_person_asks_who(self):
+        self.book()
+        response = self.begin(weigh='on')
+        self.assertEqual((response.status_code, response.context['form'].errors['weighed_by']),
+                         (422, ['Choose who weighs, or untick the tasks.']))
+        self.assertEqual(self.begin(weigh='on', weighed_by=[self.staff.pk]).status_code, 422)          # does not see it
+        self.trial.refresh_from_db()
+        self.assertEqual((self.trial.status, self.tasks()), ('draft', []))
+        self.begin(weighed_by=[self.lead.pk])
+        self.trial.refresh_from_db()
+        self.assertEqual((self.trial.status, self.tasks()), ('running', []))
+
+    def test_the_service_takes_nobody_who_does_not_see_the_tank_and_no_one_who_may_not_make_tasks(self):
+        self.book()
+        self.trial.refresh_from_db()
+        seen = design.assess(self.trial).fingerprint
+        with self.assertRaises(ValidationError), world.as_person(self.lead):
+            services.start(self.lead, self.trial, seen, self.trial.version, weighed_by=[self.staff])
+        other = world.person('lead2', *world.EXPERIMENT_RIGHTS, 'farm.view_tank', 'farm.view_system', 'tasks.view_task')
+        Member.objects.filter(experiment=self.trial).update(user=other)
+        self.client.force_login(other)
+        page = self.client.get(reverse('experiments:experiment_start', args=[self.trial.pk]))
+        self.assertNotIn('weigh', page.context['form'].fields)
+        with self.assertRaises(PermissionDenied), world.as_person(other):
+            services.start(other, self.trial, seen, self.trial.version, weighed_by=[other])
+        self.trial.refresh_from_db()
+        self.assertEqual((self.trial.status, self.tasks()), ('draft', []))
+
+    def test_an_outsider_reads_no_difference(self):
+        """The trial starts ahead of its day 0, so its tank is still the farm's today: the tasks on it are not."""
+        first = self.today + timedelta(days=3)
+        Experiment.objects.filter(pk=self.trial.pk).update(starts_on=first)
+        self.book()
+        self.staff.groups.add(role('reads the tanks and the log', 'view_stockoperation', 'view_tank', 'view_auditlog'))
+
+        def reads():
+            self.client.force_login(self.staff)
+            asked = [f'{reverse("tasks:task_list")}?ui={look}&view={view}' for look in ('classic', 'next')
+                     for view in ('', 'open', 'done')]
+            asked += [f'{reverse("farm:production_units")}?ui={look}&unit={self.open_tank.pk}' for look in ('classic', 'next')]
+            asked += [f'{reverse("core:activity_log")}?ui=classic', f'{reverse("production_home")}?ui=next']
+            pages = {url: self.client.get(url) for url in asked}
+            self.assertEqual({page.status_code for page in pages.values()}, {200})
+            return {url: world.page_text(page) for url, page in pages.items()}
+        with one_moment():
+            before = reads()
+            self.assertTrue(all(self.open_tank.code in page for url, page in before.items() if 'unit=' in url))
+            self.begin(weigh='on', weighed_by=[self.lead.pk])
+            self.assertEqual([day for _title, _code, day, *_rest in self.tasks()], [first, first + timedelta(days=20)])
+            after = reads()
+        for url, page in before.items():
+            with self.subTest(url=url):
+                self.assertEqual(after[url], page)

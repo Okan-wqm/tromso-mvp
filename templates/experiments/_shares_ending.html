@@ -1,0 +1,7 @@
+{% load i18n experiments_words %}{% comment %} What the lead of an experiment is told of its shares that end soon (experiments.read.shares_ending): on the experiment's page and
+   above the classic list of experiments; the new look's list says the same (ExperimentResource.ending_notice). {% endcomment %}
+{% if ending %}{% experiment_words as ew %}<div class="notice notice-warning">
+  <strong>{{ ew.shares_that_end_soon }}</strong>
+  <ul>{% for each in ending %}{% for line in each.lines %}<li>{{ each.experiment.code }} · {{ line }}</li>{% endfor %}{% endfor %}</ul>
+  <p>{{ ew.they_end_by_themselves }}{% for each in ending %} <a href="{{ each.url }}">{% blocktrans trimmed with code=each.experiment.code %}Sharing of {{ code }}{% endblocktrans %}</a>{% if not forloop.last %} ·{% endif %}{% endfor %}</p>
+</div>{% endif %}

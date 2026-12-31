@@ -5437,7 +5437,9 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   the farm's 31 days; no group; a group without a replicate or without a level of some factor; two groups with the same
   levels; a diet protocol that is not active or is of another species), warnings are acknowledged at Start (one group;
   fewer than two replicates in a group; no control; unequal replicates; a protocol not yet assigned, so its table can change
-  until Start; feeding tables that differ in more than the feed). It is derived on read: nothing about it is stored. `CHECKS`
+  until Start; feeding tables that differ in more than the feed; **the approval** (the Approval tab) missing, ended, ending before the
+  experiment's last day or without a last day, `design.approval`: never an error, since not every experiment needs one, and the team
+  of a running experiment, of an open one everyone, reads on its Overview when the approval it has ends too early). It is derived on read: nothing about it is stored. `CHECKS`
   is a list other areas append to, so a permit can block Start without this module knowing it. The warnings carry a
   fingerprint, as the handling check's, so a start whose warnings changed meanwhile is asked again.
 - **The Places tab** (`ExperimentPlacesView`, `<id>/places/`; `services.save_places` and `randomise`) gives the replicates their
@@ -5487,7 +5489,14 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   dialog would write, so the meal board and the rations follow the diet; they are found later by (unit, protocol, first day),
   with no link column on a farm table. The status goes draft to running through `TRANSITIONS`, and one row on the experiment
   says "Status: Draft → Running" with the warnings acknowledged, in English. A feeding recorded while it starts waits for the tank
-  (a test races the two), and two starts at once give one winner and one assignment row each.
+  (a test races the two), and two starts at once give one winner and one assignment row each. **The weighings as tasks**: for
+  whoever may create tasks the dialog offers, unticked, a task a tank on each weighing still to come (`services.weighings`: its
+  first day in the experiment and its last, the two the feed conversion is read between; a tank weighed today has had
+  today's), for the people chosen among those who read Tasks and will see the tanks (`services.weighers`). They are made in
+  the start's own transaction through `tasks.services.make`, ordinary tasks from then on, sealed by the tank and their day like
+  every task there; their words name no experiment, since who holds Oversee reads them too. Nothing keeps them in step with the
+  experiment afterwards: a tank released or replaced keeps its open one, and the dialog that lets it go names it
+  (`tasks.read.leaving`), and a replacement's weighings are asked for in the Replace dialog in words, not made.
 - **Copy and templates** (the dialog `<id>/copy/`, **Copy as a new experiment** and **Save as a template** on the read page and the
   Design tab; the add permission: Create creates and copies; `services.copy`). A copy is a new draft with the design of an
   experiment of any status, or of a template: the factors, their levels (the same feeding-protocol rows, so a repeat of a started
@@ -5505,7 +5514,9 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
 - **The team** is a list saved as a whole (`RowList`, logged on the experiment as "Team"): a person and their part,
   exactly one lead; only people who can read Experiments are offered, and one kept from before stays in the list.
 - **The read page** (`<id>/view/`, for everyone who may read the tab) shows the details and, in the address's `?tab=`, **Overview**,
-  **Data** or **Team**. The **Overview** says where the experiment is ("Day 23 of 56", "Day 0 is in 5 days", "The final weighing was
+  **Data** or **Team**. Its lead reads above them which **shares end soon** (`read.shares_ending`: within the platform's
+  `share_ending_days`, live and not renewed), as above the list of experiments, with a link to Sharing; nobody else is told.
+  The **Overview** says where the experiment is ("Day 23 of 56", "Day 0 is in 5 days", "The final weighing was
   4 days ago"), lists what is wrong with a draft (the errors and warnings of `design.problems`), and gives a row a replicate, by
   group with a control badge: its tanks and their days, the batches of the species that were in them on those days (cleaner fish
   never count), the fish and biomass now while it runs, the survival with what became of the fish (died, culled, missing, came
@@ -5549,7 +5560,11 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   edit of the assignment), the new tank gets its row for the group's protocol. The days the old tank was in stay as they are and what it
   gave up to its last day stays in the figures (the figures are bounded by the placement's days, so a replacement without a
   weighing at the move leaves a gap that the Overview names). One row "Places" and one "Reason it left" go on the experiment's log; the
-  tanks and batches are locked before the experiment, and a form older than the stored version is refused.
+  tanks and batches are locked before the experiment, and a form older than the stored version is refused. **What the database
+  refuses because something changed between the check and the write is said on the form, with nothing saved**
+  (`services._or_refused`): a tank booked or a protocol assigned meanwhile, and the site's midnight, which makes a placement
+  that was still ahead one that has begun, so that a replacement or an end may no longer take it back ("The day changed while
+  you were saving"). Everything else a trigger holds is checked under the experiment's lock: a refusal of it is a fault and stays one.
 - **What a tank that leaves leaves behind** (`read.leaving`, said in the Release, Replace and End dialogs before they are
   confirmed): the fish that stay in it, by batch; of a confidential experiment also that people outside it who do not hold
   Oversee read the tank as being in confidential work, and cannot record a death in it, until something of those fish is
@@ -5847,10 +5862,15 @@ of its days for them, and the page does not yet mark that estimate incomplete.
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
 feeding fed to its fish, stock lines, sea-lice counts and the water of the tanks' own sampling points and their systems',
-one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out,
+one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value, and the date again as
+yyyy-mm-dd, `date_iso`, last so a script that reads by place reads what it did), voided records out,
 and a row (`left`, `reason`) on the last day of a tank that left before its last booked day, with the reason typed when it
 was released or replaced or the experiment ended; the Data and Places tabs say it under the tank's last day
-(`experiments/rawdata.py`). Every download is in the read log, the team's too; anyone else who may open the experiment
+(`experiments/rawdata.py`). For every day that is over each tank has two rows `daily` (`experiments.read.daily`): `count`, its
+fish at the end of the day, and `biomass_kg_estimated`, their biomass at the weight the unit's drawer estimates
+(`farm.feeding.read.project`, one walk for the whole file): the source names the weighing it runs from and what it lacks
+("incomplete: 3 feeding days without an expected FCR"), and where nothing can be estimated the value is empty and the source
+says why. Every download is in the read log, the team's too; anyone else who may open the experiment
 is refused, and the refusal is logged.
 
 A booking held by an experiment the person may not read is said with its days only ("booked by another experiment
@@ -7963,6 +7983,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a
     yearly duty is due soon (1 to 366, 60; `duty_soon_days`, `reports/duties.py`).
+  - **Experiments**: how many days before a share of an experiment ends its lead is told so (1 to 90, 7;
+    `share_ending_days`, `experiments.read.shares_ending`; new, no value the code held).
   - **Tasks**: how many days ahead a recurring task's tasks are made (1 to 366, 14; `task_ahead_days`,
     `tasks/services.py`). A shorter plan removes no task that is made.
   - **Water**: by how much an oxygen typed in mg/L and in % may disagree before the page says to check the meter and judges

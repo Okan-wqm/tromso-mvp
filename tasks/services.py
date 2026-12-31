@@ -1,14 +1,15 @@
 """The one write path of the tasks besides creating, editing and deleting them on their pages (core.crud):
-starting, completing, cancelling and reopening a task, ticking a line of its checklist, adding a note, and the
-recurring tasks' planned tasks. The pages call these functions; later the API and the assistants call the same
-ones. Each runs in one transaction with the task (or the recurring task) locked, and logs what it changed in
-English (core.audit), so a status changes only here, with who and when (the source's update could set a task
-done without either, TSK-10).
+starting, completing, cancelling and reopening a task, ticking a line of its checklist, adding a note, the
+recurring tasks' planned tasks, and the tasks another part of the program makes for the person who asks (`make`). The
+pages call these functions; later the API and the assistants call the same ones. Each runs in one transaction with the
+task (or the recurring task) locked, and logs what it changed in English (core.audit), so a status changes only here,
+with who and when (the source's update could set a task done without either, TSK-10).
 
 Who may do what (owner decision 8: whoever created a task has no rights of their own):
 - start, complete, tick: a person the task is for, or whoever may edit tasks;
 - cancel, reopen: whoever may edit tasks;
-- add a note: whoever may read tasks (the view checks it).
+- add a note: whoever may read tasks (the view checks it);
+- make tasks from another page: whoever may create tasks.
 
 A refusal raises ValidationError (a dict: 'note', 'reason', 'body' or NON_FIELD_ERRORS) or PermissionDenied;
 nothing is written."""
@@ -30,7 +31,7 @@ from .models import OPEN_STATUSES, Status, Task, TaskChecklistItem, TaskNote, Ta
 
 # Who may read tasks (every action on a task needs it, as its page does) and edit them; the recurring tasks' rights. Each
 # writer below asks itself (core.access.require; the data-layering audit, L-6).
-VIEW, EDIT = 'tasks.view_task', 'tasks.change_task'
+VIEW, ADD, EDIT = 'tasks.view_task', 'tasks.add_task', 'tasks.change_task'
 ADD_SERIES, EDIT_SERIES = 'tasks.add_taskseries', 'tasks.change_taskseries'
 LOCATION = gettext_lazy('Location')
 CHECKLIST = gettext_lazy('Checklist')
@@ -123,6 +124,33 @@ def _changed(user, task, before):
 def _before(task):
     with audit.source_language():
         return snapshot(task)
+
+
+# ---- a new task ----------------------------------------------------------------------------------------
+def _made(user, place, people, lines=(), **fields):
+    """One new task at `place` for `people`, with its checklist, made and logged by `user` (None: the system). Inside its
+    caller's transaction."""
+    task = Task(created_by=user, updated_by=user, **fields)
+    task.set_place(place)
+    task.save()
+    task.assignees.set(people)
+    TaskChecklistItem.objects.bulk_create([TaskChecklistItem(task=task, text=text) for text in lines])
+    with audit.source_language():
+        audit.record_create(user, task, snapshot(task))
+    return task
+
+
+def make(user, days, people, **fields):
+    """The tasks another page offers with its own save (an experiment's start: its weighings): one at each (place, day) of
+    `days`, for `people`, who can read tasks, with the same `fields` (title, description, category, record_kind). Ordinary
+    tasks from then on: edited, moved, cancelled and deleted on their pages. Returns them. Inside its caller's
+    transaction."""
+    atomic.required('tasks.services.make')
+    access.require(user, ADD)
+    people = list(read.readers().filter(pk__in=[each.pk for each in people]))
+    if not people:
+        raise ValidationError({NON_FIELD_ERRORS: _('Choose who the tasks are for: someone who can read Tasks.')})
+    return [_made(user, place, people, due_date=day, **fields) for place, day in days]
 
 
 # ---- a task's status ---------------------------------------------------------------------------------
@@ -320,16 +348,9 @@ def materialise(series):
         for day in days:
             if day in taken:
                 continue
-            task = Task(title=series.title, description=series.description, category=series.category,
-                        record_kind=series.record_kind, priority=series.priority, due_date=day, due_time=series.due_time, series=series,
-                        occurrence_date=day)
-            task.set_place(series.place)
-            task.save()
-            task.assignees.set(people)
-            TaskChecklistItem.objects.bulk_create([TaskChecklistItem(task=task, text=text) for text in lines])
-            with audit.source_language():
-                audit.record_create(None, task, snapshot(task))
-            made.append(task)
+            made.append(_made(None, series.place, people, lines, title=series.title, description=series.description,
+                              category=series.category, record_kind=series.record_kind, priority=series.priority,
+                              due_date=day, due_time=series.due_time, series=series, occurrence_date=day))
         series.generated_until = last
         series.save(update_fields=['generated_until'])
         return made

@@ -51,7 +51,9 @@ PAGE, CARDS, PANE = reverse('monitoring:monitor'), reverse('monitoring:cards'), 
 # 217 and 103 since the days gone by are read from the system a unit was in then (FAC-1, 28.12.2026), +5 and +3: each reader of
 # them (the estimate, the feeding, the withdrawals; for a stocked unit its own two again) asks whether a unit moved since
 # (farm.loops.changed_since, which says why the answer is not kept for the page).
-BUDGET_DRAWER_STOCKED, BUDGET_DRAWER_EMPTY = 217, 103     # (measured 186 and 76 at cdda8fb1; TW-07 96 at 35078958)
+# 211 and 104 since the feeding is read back from the days it is asked for (28.12.2026): what fish are there now is asked
+# before their lines are read, and what a page has read of the stock is kept for the page (farm.stock.read.read_once).
+BUDGET_DRAWER_STOCKED, BUDGET_DRAWER_EMPTY = 211, 104     # (measured 186 and 76 at cdda8fb1; TW-07 96 at 35078958)
 SCREENS = {'small': {'mode': 'small', 'occupancy': 'all'}, 'simple': {'occupancy': 'all'},
            'detailed': {'mode': 'detailed', 'occupancy': 'all'}, 'big': {'mode': 'big', 'occupancy': 'all'},
            'wall': {'mode': 'small', 'occupancy': 'all', 'wall': '1'},
@@ -1390,16 +1392,18 @@ class NextPagesTests(FrozenClock, TestCase):
         from django.db import connection
         from django.test.utils import CaptureQueriesContext
         from django.utils import timezone
+        from farm.stock import read as stock_read
         from monitoring import read
         unit = self.units['TW-16']
-        with CaptureQueriesContext(connection) as cheap:
+        with stock_read.read_once(), CaptureQueriesContext(connection) as cheap:              # as a page reads them
             said = read.card_reasons(unit, self.admin, timezone.now())
         whole = read.cards([unit], self.admin, read.resolve.Choice(), read.ALL, timezone.now())[0].state
         self.assertEqual([str(reason) for _key, reason in said], [str(reason) for reason in whole.reasons])
         # (46 statements measured at TW-16: the roll-up's sources alone, stock, feeding, water, events, the withdrawals
         # and the clocks; the read with the unit's own Big template was 53, with its chart and its tasks; 49 since the
-        # withdrawal's days are read from the system the unit was in then: farm.loops.changed_since, FAC-1)
-        self.assertLessEqual(len(cheap), 49, '\n'.join(query['sql'][:120] for query in cheap.captured_queries))
+        # withdrawal's days are read from the system the unit was in then: farm.loops.changed_since, FAC-1; 51 since
+        # the feeding is read back from the days it is asked for, which asks what fish are there first)
+        self.assertLessEqual(len(cheap), 51, '\n'.join(query['sql'][:120] for query in cheap.captured_queries))
         for failure in (read.Unavailable('water'), RuntimeError('broken')):
             with self.subTest(failure=type(failure).__name__), mock.patch.object(read, 'cards', side_effect=failure):
                 if isinstance(failure, RuntimeError):

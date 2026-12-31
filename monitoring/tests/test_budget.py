@@ -35,7 +35,7 @@ class Counting:
                   else Choice(view=builtin.BIG, scales=True) if mode == 'big-desk' else chosen(modes))
         user = self.as_person(f'budget-{mode}-{len(units)}-{next(PEOPLE)}', *ALL_RIGHTS)
         read.sections_for(user)                                   # the person's rights are cached on the user
-        with CaptureQueriesContext(connection) as log, settings_read_once():
+        with CaptureQueriesContext(connection) as log, settings_read_once(), stock_read.read_once():      # as a page's GET
             found = read.cards(units, user, choice)
         self.assertEqual(len(found), len(units))
         for query in log:
@@ -145,6 +145,10 @@ MOVED_QUERIES = 2           # whether a unit moved to another system since (FAC-
 DEGREE_DAY_SENSOR_QUERIES = 1  # measured 2026-11-27: the withdrawal's degree-days read the newest closing of each clock, the
                                # closed probe days and the rules (three), and the one resolver no longer reads the
                                # systems for a unit's tiers (two fewer), whatever the number of units
+NARROW_READS = 2            # 28.12.2026: the wall no longer reads every batch ever in its units. Where the fish were since a day
+                            # is asked first (farm.stock.read.there_since, twice), the feed of the stays is summed by day and
+                            # the newest feed of a unit is found by its day: two reads more, whatever the number of units,
+                            # and none of them grows with the years (farm/tests/test_reads_of_the_days_asked.py)
 DEGREE_DAY_SENSOR_SAVEPOINTS = 0  # no source is asked: the readings are read when a day is closed, never by a page
 TASK_JOB_QUERIES = 2        # the task job behind (tasks.read.unplanned: the sites' clocks and the recurring tasks), read
                             # once for the wall when a card shows tasks, as the Tasks pages say it (landing review, m-3)
@@ -174,7 +178,7 @@ class RecordedCountsTests(Counting, MonitoringCase):
         # without them. Card templates add their
         # two queries (the live templates, the live rules), whatever the number of units.
         added = (TEMPLATE_QUERIES + SENSOR_QUERIES + OWN_POINT_QUERIES + OWNER_2026_11_08_QUERIES
-                 + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES)
+                 + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES + NARROW_READS)
         self.assertEqual(found, {mode: [count - RECORDED_SAVEPOINTS + added
                                         + (TASK_JOB_QUERIES if mode in SHOW_TASKS else 0)] * 3
                                  for mode, count in RECORDED.items()})
@@ -182,16 +186,16 @@ class RecordedCountsTests(Counting, MonitoringCase):
         # with ONE read of the fish and their limits for all the cards; the same at 6, 24 and 200 units.
         self.count(units[:6], 'small')
         small = [self.count(units[:size], 'small') - self.savepoints for size in (6, 24, 200)]
-        self.assertEqual(small, [SMALL_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES] * 3)
+        self.assertEqual(small, [SMALL_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES + NARROW_READS] * 3)
         # The Big card (2026-11-16): the same chart read, and every active point's water for its other points; the
         # core draws each card's figure, which is no query. The same at 6, 24 and 200 units.
         self.count(units[:6], 'big')
         big = [self.count(units[:size], 'big') - self.savepoints for size in (6, 24, 200)]
-        self.assertEqual(big, [BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES] * 3)
+        self.assertEqual(big, [BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES + NARROW_READS] * 3)
         # The pane of a unit gone into (Phase 1D) is ONE unit's Big card: the same reads, whatever the wall beside it.
         self.count(units[:1], 'big')
         self.assertEqual(self.count(units[:1], 'big') - self.savepoints,
-                         BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES)
+                         BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES + NARROW_READS)
         self.assertEqual(savepoints, {mode: count + SENSOR_SAVEPOINTS + DEGREE_DAY_SENSOR_SAVEPOINTS for mode, count in
                                       {'simple': 4, 'detailed': 12, 'mixed': 12}.items()})
         # chips; + treatments, lice, tasks, and the task job's read (an optional source: its savepoint and release)

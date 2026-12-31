@@ -8,7 +8,6 @@ permitted.py says it on the site's card and in the report). A warning, never a s
 Both read the biomass a unit's density is read from: the production fish at the estimate a threshold reads. A system
 without a max is asked and said nothing; the Systems list says that no limit is set."""
 from dataclasses import dataclass
-from datetime import date
 from decimal import Decimal
 
 from django.utils.translation import gettext as _
@@ -118,7 +117,7 @@ def over(batch_ids, day, change, written=None, voided=None):
     for holder, units in (*limited(change.production).items(), *permitted(change.brought).items()):
         with sealing.system('the stock: every batch in the units of a system or a site with a max biomass'):
             # those gone before the day weigh nothing from it on: a site's years of emptied batches are not folded
-            batches = read.between(read.spans(), units, day, date.max) | set(batch_ids)
+            batches = read.batches_since(units, day) | set(batch_ids)
         lines = read.ledger(batches)
         cleaner = {line.batch_id for line in lines if line.cleaner}
         now, then = _states(lines, set(units), day, cleaner), None

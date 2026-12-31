@@ -405,11 +405,17 @@ def _unit_water(units, now):
 
 
 def _unit_feeding(units, held):
-    """{unit id: UnitFeeding with today's ration} (farm.feeding.read.figures, as the cards read it), and [the ids of the
-    units it could not be read for] (`_each`): what says whether a unit's estimate needs weighing now."""
+    """{unit id: UnitFeeding with today's ration alone} (farm.feeding.read.rations_today, the cards' own), and [the ids of
+    the units it could not be read for] (`_each`): what says whether a unit's estimate needs weighing now. No feed
+    conversion and no last feeding: the strip says neither."""
     from farm.feeding import read as feeding_read
-    return _each('feeding', units, lambda some: feeding_read.figures({unit.pk: held[unit.pk] for unit in some},
-                                                                       ration=True))
+    from farm.stock.dates import local_today
+
+    def rations(some):
+        today = {unit.pk: local_today(unit) for unit in some}
+        return {pk: feeding_read.UnitFeeding(today[pk], ration=day)
+                for pk, day in feeding_read.rations_today({pk: held[pk] for pk in today}).items()}
+    return _each('feeding', units, rations)
 
 
 def snapshot(now=None):
@@ -422,6 +428,7 @@ def snapshot(now=None):
     from django.core.cache import cache
 
     from core import sealing
+    from farm.stock.read import read_once
 
     seconds = settings.ATTENTION_CACHE_SECONDS
     key = ':'.join(filter(None, (CACHE_KEY, sealing.reach_key())))
@@ -429,7 +436,8 @@ def snapshot(now=None):
         kept = cache.get(key)
         if kept is not None:
             return kept
-    found = _snapshot(now)
+    with read_once():                 # its stock, its rations and its estimates fold the same fish
+        found = _snapshot(now)
     if now is None and seconds:
         cache.set(key, found, seconds)
     return found

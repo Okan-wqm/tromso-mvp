@@ -404,7 +404,10 @@ class BudgetTests(Fixtures, FeedingTestCase):
     # 72 since the days gone by are read from the system a unit was in then (FAC-1, 2026-12-28), +3: whether one of the units
     #   moved since (farm.loops.changed_since), once each for the withdrawal's degree-days, the purge's and the ration's
     #   temperatures; not kept from one to the next, which could read a unit moved in between from the wrong system.
-    CEILING = 72
+    # 73 since the walk reads the fish of its days only (the ten-year speed work, 2026-12-28), +1: the batches in the units since
+    #   its first day are asked in two statements, those there now and those with a line since (farm.stock.read.there_since),
+    #   where one read the ids of every batch that ever was in them; the rows no longer grow with the years.
+    CEILING = 73
 
     def setUp(self):
         super().setUp()

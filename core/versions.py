@@ -214,4 +214,5 @@ class HiddenVersions(models.Expression):
         if condition is None:
             return 'FALSE', []
         sql, params = compiler.compile(condition.resolve_expression(compiler.query, allow_joins=False))
-        return (sql, params) if sql else ('FALSE', [])
+        # The hidden cells once for the whole condition, whatever the number of tables it asks of (as core.audit.HiddenEntries).
+        return (f'(WITH {sealing.cells_read_once()} SELECT {sql})', params) if sql else ('FALSE', [])

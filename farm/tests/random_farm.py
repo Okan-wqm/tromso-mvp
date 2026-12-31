@@ -537,6 +537,8 @@ class RandomFarm:
             return []
         chosen = [unit, *rng.sample(near := self.near(unit), min(len(near), rng.choice([0, 0, 1])))]
         medicine, start = rng.choice(self.medicines), min(self.back(each) for each in chosen)
+        if rng.random() < .3 and (left := self.left()):          # on the very day a batch left, the fish that went among those treated
+            chosen, start = rng.choice(left)
         end, method = start + DAY * rng.choice([0, 0, rng.randint(1, 8)]), medicine.administration
         if end > min(self.today(each) for each in chosen):
             end = max(start, min(self.today(each) for each in chosen))
@@ -548,6 +550,15 @@ class RandomFarm:
         return [self.go(step, lambda **more: health_services.record_treatment(
             self.user, units=chosen, method=method, reason='sea_lice', medicine=medicine, start_date=start, end_date=end, **more),
             lambda: health_services.handling(chosen, start, method, medicine, 'sea_lice', last_day=end).fingerprint)]
+
+    def left(self):
+        """[([unit], day)]: the days of the correction window the last fish of a batch left a unit on."""
+        books, found = self.books(growth=False), []
+        for unit in self.units:
+            for day in (self.today(unit) - DAY * back for back in range(WINDOW)):
+                there, still = ({batch for where, batch in books.at_end(each) if where == unit.pk} for each in (day - DAY, day))
+                found += [([unit], day)] if there - still and unit.pk not in self.out else []
+        return found
 
     def corrected(self):
         """A treatment entered again in its place: the same one with another medicine, other units or other days, in one write."""

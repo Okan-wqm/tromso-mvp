@@ -336,8 +336,8 @@ class Comparison:
     def withdrawals(self):
         plain = {day: self.farm.holds(self.books, day) for day in set(self.today.values())}
         for day in (None, *self.past[-2:]):
-            got = withdrawal.of_units(self.units, day)
-            for unit in self.units:
+            together, alone = withdrawal.of_units(self.units, day), self.rng.sample(self.units, 3)
+            for unit, got in [*((each, together) for each in self.units), *((each, withdrawal.of_units([each], day)) for each in alone)]:
                 holds, today = plain[self.today[unit.pk]], self.today[unit.pk]
                 want = holds.of_unit(unit.pk, day or today)
                 said = {(withdrawal.source_key(hold.source), hold.batch_id): hold for hold in got.get(unit.pk, ())}
@@ -376,10 +376,13 @@ class Comparison:
     def courses(self, plain):
         """The Treatments list: whom each course reached or holds, until when, and where they are."""
         listed = list(Treatment.objects.prefetch_related('units').order_by('created_at', 'pk'))
-        got = withdrawal.of_treatments(listed)
-        for treatment in listed:
+        together, alone = withdrawal.of_treatments(listed), self.rng.sample(listed, min(4, len(listed)))
+        for treatment, got in [*((each, together) for each in listed), *((each, withdrawal.of_treatments([each])) for each in alone)]:
             source, given = f'treatment:{treatment.pk}', {unit.pk for unit in treatment.units.all()}
             if treatment.medicine_id is None and treatment.before_batch_id is None:
+                continue
+            if not given:                       # every unit of it deleted
+                self.found.same(f'the course {treatment.start_date} of deleted units', got[treatment.pk], [])
                 continue
             want, reached = {}, set()
             for today, holds in plain.items():

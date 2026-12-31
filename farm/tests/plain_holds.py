@@ -20,8 +20,12 @@ class Courses:
     def __init__(self):
         with sealing.system('test: the plain reading of every row'):
             units = defaultdict(set)
+            # a unit deleted since is as if the course had never been given there: what the program does (its deletion waits for
+            # the fish held today, `held_reached`; what was over by then is forgotten with it, and a rule made longer finds it no more)
+            gone = set(m.Tank._base_manager.filter(is_deleted=True).values_list('pk', flat=True))
             for treatment, unit in m.Treatment.units.through._base_manager.values_list('treatment_id', 'tank_id'):
-                units[treatment].add(unit)
+                if unit not in gone:
+                    units[treatment].add(unit)
             self.treatments = [(each, units[each.pk]) for each in m.Treatment._base_manager.filter(is_deleted=False)
                                if each.medicine_id or each.before_batch_id]
             self.rows = defaultdict(dict)                      # medicine -> {species or None: its row}
@@ -209,6 +213,8 @@ class Holds:
     # ---- the withdrawals -----------------------------------------------------------------------------------------------
     def _of_courses(self):
         for treatment, units in self.courses.treatments:
+            if not units:
+                continue
             reached = defaultdict(lambda: defaultdict(set))                          # batch -> {day: units}
             if treatment.before_batch_id is not None:
                 batch, day = treatment.before_batch_id, self.came.get(treatment.before_batch_id)

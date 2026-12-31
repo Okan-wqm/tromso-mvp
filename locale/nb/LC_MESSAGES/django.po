@@ -845,6 +845,10 @@ msgstr[0] "%(count)s kanal"
 msgstr[1] "%(count)s kanaler"
 
 #, python-format
+msgid "%(count)s cleaner fish, mean weight %(weight)s (%(measured)s)"
+msgstr "%(count)s rensefisk, snittvekt %(weight)s (%(measured)s)"
+
+#, python-format
 msgid "%(count)s column"
 msgid_plural "%(count)s columns"
 msgstr[0] "%(count)s kolonne"
@@ -931,6 +935,10 @@ msgid ""
 msgstr ""
 "%(count)s fisk som veier %(kilos)s kg til sammen, gir et snitt på %(grams)s g per fisk: "
 "kontroller antall fisk og vekten deres."
+
+#, python-format
+msgid "%(count)s fish, mean weight %(weight)s (%(measured)s)"
+msgstr "%(count)s fisk, snittvekt %(weight)s (%(measured)s)"
 
 #, python-format
 msgid "%(count)s good readings"
@@ -2960,6 +2968,10 @@ msgstr ""
 #, python-format
 msgid "%(unit)s is on no site."
 msgstr "%(unit)s er ikke på noen lokalitet."
+
+#, python-format
+msgid "%(unit)s now: %(state)s."
+msgstr "%(unit)s nå: %(state)s."
 
 #, python-format
 msgid "%(unit)s reaches the target on %(date)s"
@@ -29705,6 +29717,14 @@ msgstr "laboratorium"
 msgid "last day confirmed by %(name)s, %(date)s"
 msgstr "siste dag bekreftet av %(name)s, %(date)s"
 
+#, python-format
+msgid "last fed %(when)s"
+msgstr "sist fôret %(when)s"
+
+#, python-format
+msgid "last fed today (%(at)s)"
+msgstr "sist fôret i dag (%(at)s)"
+
 msgid "last known position"
 msgstr "siste kjente posisjon"
 
@@ -29928,6 +29948,9 @@ msgstr "ingen dose er oppgitt"
 #, python-format
 msgid "no escape without a filed notice since %(date)s"
 msgstr "ingen rømming uten sendt varsel siden %(date)s"
+
+msgid "no feeding recorded"
+msgstr "ingen fôring registrert"
 
 msgid "no fish"
 msgstr "ingen fisk"

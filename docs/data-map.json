@@ -16230,6 +16230,7 @@
       },
       "tests": [
         "farm/tests/test_cleaner_fish.py",
+        "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeds.py"
@@ -18503,6 +18504,7 @@
         "farm/tests/test_fast_first_day.py",
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
+        "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_gone_past.py",
@@ -19523,6 +19525,7 @@
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_fasting_clock_change.py",
+        "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeds.py",
@@ -40189,6 +40192,7 @@
         "farm/tests/test_overview_asks.py",
         "farm/tests/test_partial_treatment.py",
         "farm/tests/test_second_approval_said_first.py",
+        "farm/tests/test_state_after_save.py",
         "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_dose.py",

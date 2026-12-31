@@ -854,6 +854,10 @@ msgstr[0] "%(count)s kanal"
 msgstr[1] "%(count)s kanal"
 
 #, python-format
+msgid "%(count)s cleaner fish, mean weight %(weight)s (%(measured)s)"
+msgstr "%(count)s temizleyici balık, ortalama ağırlık %(weight)s (%(measured)s)"
+
+#, python-format
 msgid "%(count)s column"
 msgid_plural "%(count)s columns"
 msgstr[0] "%(count)s sütun"
@@ -940,6 +944,10 @@ msgid ""
 msgstr ""
 "Birlikte %(kilos)s kg gelen %(count)s balık, balık başına ortalama %(grams)s g eder: balık "
 "sayısını ve ağırlıklarını kontrol edin."
+
+#, python-format
+msgid "%(count)s fish, mean weight %(weight)s (%(measured)s)"
+msgstr "%(count)s balık, ortalama ağırlık %(weight)s (%(measured)s)"
 
 #, python-format
 msgid "%(count)s good readings"
@@ -2980,6 +2988,10 @@ msgstr ""
 #, python-format
 msgid "%(unit)s is on no site."
 msgstr "%(unit)s hiçbir sahada değil."
+
+#, python-format
+msgid "%(unit)s now: %(state)s."
+msgstr "%(unit)s şu anda: %(state)s."
 
 #, python-format
 msgid "%(unit)s reaches the target on %(date)s"
@@ -29784,6 +29796,14 @@ msgstr "laboratuvar"
 msgid "last day confirmed by %(name)s, %(date)s"
 msgstr "son günü onaylayan: %(name)s, %(date)s"
 
+#, python-format
+msgid "last fed %(when)s"
+msgstr "son yemleme %(when)s"
+
+#, python-format
+msgid "last fed today (%(at)s)"
+msgstr "son yemleme bugün (%(at)s)"
+
 msgid "last known position"
 msgstr "son bilinen konum"
 
@@ -30007,6 +30027,9 @@ msgstr "doz belirtilmemiş"
 #, python-format
 msgid "no escape without a filed notice since %(date)s"
 msgstr "%(date)s tarihinden beri bildirimi yapılmamış kaçış yok"
+
+msgid "no feeding recorded"
+msgstr "yemleme kaydı yok"
 
 msgid "no fish"
 msgstr "balık yok"

@@ -19,7 +19,8 @@ restored); the Today, Open and Completed filters (site, location, assignee, prio
 tiles and a unit card's task counts; the polled fragments of Messages (the list, the badge, a conversation's new messages)
 beyond the badge; a channel's owner adding, removing or promoting members; a PDF in the library (its upload, the text read
 from it page by page, the search inside it, its download); an entry from another published source or from an expert; a
-document's DOI taken twice; a note added to a task (the walk posts none; only the notes a reopening keeps); the 7-day
+document's DOI taken twice; a task finished from its row, and one that ends in a record; what a search says of the scans; a
+note added to a task (the walk posts none; only the notes a reopening keeps); the 7-day
 backfill cap deciding (the walk's rule has no day it drops; tasks/tests/test_series.py:209-223 hold it). Their rules are described below as the code has them.
 
 ## 12b.1 Pages and actions
@@ -55,6 +56,16 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
   (tasks/models.py:381-400). Who may: start, tick and complete, a person it is for or whoever may edit tasks; cancel and
   reopen, whoever may edit tasks; a note, whoever may read them; whoever created a task has no right of their own
   (tasks/services.py:8-11, 82-88, 113-185).
+- **Finished from its row** (package 10, C4): Complete stands on an open task's row for whoever may work on it; one press
+  finishes it by the same service as its dialog. A task that asks something first (a line of its checklist not ticked, a record
+  that is not there) opens the dialog, which says it and still finishes it (tasks/services.py:129-178; tasks/views.py:135-157).
+  The filter Nobody: the tasks without people, and the open ones none of whose people can read Tasks any more
+  (tasks/read.py:58-63).
+- **The record it ends in** (package 10, C3): optionally one kind of the farm's records, at the task's one unit (a database check;
+  tasks/models.py:56-64, farm/recording.py). The drawer leads to that form with the unit filled in, for whoever may record, and
+  says whether such a record was made on the task's days, as far as the person may see, worked out on read; a task done without
+  it says "No record", in the list too. Opening the form finishes nothing; after a record was made the Complete dialog asks
+  (tasks/read.py:137-223; tasks/views.py:160-173; tasks/resources.py:234-245).
 - **Overdue is read, never stored**: open or in progress and past its due day, or due today with its due time passed, on its
   site's clock; Today lists the overdue first, then today's by time and priority, then the ones done today; its count is the
   overdue plus the due today (tasks/read.py:1-5, 29-43, 66-93).
@@ -133,6 +144,10 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
 - **The search**: each word stemmed in English, Norwegian and Turkish and as written, each a prefix; every word must match the
   record (an entry: itself or the document it cites; a document: itself or one of its pages); ranked by where it matched
   (knowledge/search.py:1-24, 127-163).
+- **What the search could not look into is said** (package 10, E6): how many of the documents the filters leave have a PDF no
+  text was read from, the first five by name (knowledge/search.py:181-184; knowledge/resources/document.py:85-99).
+- **Where the quote stands**: the entry's page names the page of the PDF its quote was found on, or says that it was not found,
+  or that there is no text to look for it in; looked for on read (knowledge/checking.py:42-87).
 - **How a source reads**: "Test and Test (2027), p. 4, Test 2.1" (two authors joined by "and", in the reference by "&"; more as "et al."; several pages as "pp. 12–13")
   (knowledge/models/entry.py:142-155; knowledge/citation.py:57-62, 76-80).
 

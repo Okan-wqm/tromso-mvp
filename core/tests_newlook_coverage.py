@@ -70,6 +70,7 @@ FILE = 'a file or CSV download'
 FORGOTTEN = 'opened from a forgotten clock-out: the test world has none (hr/tests/test_clock_out_given.py opens it, both looks)'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
+WAY_BACK = "no page: where the form of a task's record goes back to, on to another page (tasks/tests/test_record_of_a_task.py)"
 UNREACHED = {
     'alarms:alarm_snooze_end': POST,
     'alarms:alarm_snooze': POST,
@@ -124,6 +125,7 @@ UNREACHED = {
     'sensors:target_charts': FRAGMENT,
     'sensors:trail': FRAGMENT,
     'tasks:task_note': POST,
+    'tasks:task_recorded': WAY_BACK,
     'tasks:task_reopen': POST,
     'tasks:task_start': POST,
     'tasks:task_tick': POST,

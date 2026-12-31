@@ -18,6 +18,7 @@ from core.crud import Resource, RowList
 from core.dates import read_day
 from core.widgets import NONE
 from farm.clocks import clocks
+from farm.models import Tank
 from farm.stock.dates import site_today
 
 from . import places, read, services, words
@@ -171,6 +172,8 @@ class TaskResource(Resource):
             params['location'] = ''
         if params['assignee'] == ME:
             objects = objects.filter(assignees=request.user)
+        elif params['assignee'] == NONE:
+            objects = objects.filter(read.to_nobody())
         elif params['assignee'] in {str(pk) for pk in people.values_list('pk', flat=True)}:
             objects = objects.filter(assignees=params['assignee'])
         else:
@@ -194,7 +197,7 @@ class TaskResource(Resource):
                 params[key] = ''
 
         counts = read.counts(objects)
-        shown = read.view(objects, chosen)
+        shown = read.view(objects, chosen).prefetch_related('checklist')     # what a row asks (services.asks)
         params['view'] = chosen if chosen != read.TODAY else ''
         base = reverse(cls.url_name('list'))
 
@@ -235,6 +238,19 @@ class TaskResource(Resource):
         return shown, context
 
 
+def record_address(user, task, here, recorded):
+    """The farm's form of the record a task ends in, its unit filled in, for whoever may record there; '' for anyone else, for
+    a cancelled task, and for a unit that is gone or that the person does not see. The form comes back to the task: by
+    views.recorded, which asks whether the record finishes it, for whoever may finish it."""
+    if recorded is None or task.status == Status.CANCELLED or not user.has_perm(recorded.kind.record_right) \
+            or not Tank.objects.filter(pk=task.unit_id).exists():
+        return ''
+    back = here
+    if task.is_open and services.may_work_on(user, task):
+        back = f"{reverse('tasks:task_recorded', args=[task.pk])}?{urlencode({'had': recorded.count, 'next': here})}"
+    return recorded.kind.address(task.unit, back)
+
+
 def drawer_context(request, task, here, close_url):
     """The drawer of the task picked (`?task=`): its details, checklist, notes and what the person may do."""
     user = request.user
@@ -243,11 +259,13 @@ def drawer_context(request, task, here, close_url):
     is_open = task.status in (Status.OPEN, Status.IN_PROGRESS)
     query = urlencode({'next': here})
     action = lambda name: f"{reverse(f'tasks:task_{name}', args=[task.pk])}?{query}"   # noqa: E731
+    recorded = read.record_of(user, task)
     return {
         'drawer': task, 'close_url': close_url, 'here': here,
         'drawer_place': task.place, 'drawer_lines': list(task.checklist.select_related('done_by')),
         'drawer_notes': list(task.notes.select_related('author')),
-        'may_tick': may_work and is_open,
+        'may_tick': may_work and is_open, 'recorded': recorded,
+        'record_url': record_address(user, task, here, recorded),
         'actions': {
             'start': action('start') if may_work and task.status == Status.OPEN else '',
             'complete': action('complete') if may_work and is_open else '',

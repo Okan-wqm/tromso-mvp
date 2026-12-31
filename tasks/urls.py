@@ -12,6 +12,7 @@ urlpatterns = [route for tab in Resource.registry if tab.model._meta.app_label =
 urlpatterns += [
     path('operations/tasks/<uuid:pk>/start/', views.start, name='task_start'),
     path('operations/tasks/<uuid:pk>/complete/', views.complete, name='task_complete'),
+    path('operations/tasks/<uuid:pk>/recorded/', views.recorded, name='task_recorded'),
     path('operations/tasks/<uuid:pk>/cancel/', views.cancel, name='task_cancel'),
     path('operations/tasks/<uuid:pk>/reopen/', views.reopen, name='task_reopen'),
     path('operations/tasks/<uuid:pk>/checklist/<int:item>/', views.tick, name='task_tick'),

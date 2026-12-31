@@ -38,7 +38,7 @@ departure never turns wrong because of a feeding (the source refused the feeding
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timezone as dt_timezone
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
 
 ZERO = Decimal(0)
@@ -154,6 +154,12 @@ class _Segment:
         return index if index >= 0 else None
 
 
+def _moment(op):
+    """The moment a count stands at among the feeding of its day, (its time, when it was recorded), or None: an old one
+    (no time given, main's close of its day), which every feeding of its day comes before."""
+    return (op.seq[0], op.created or LAST) if isinstance(op.seq, tuple) and not op.old else None
+
+
 def _entered(op):
     """The order an operation was entered in (Op.seq's second part; a test's plain number is its own)."""
     return op.seq[1] if isinstance(op.seq, tuple) else op.seq
@@ -226,8 +232,7 @@ def _physical(lines, counts, legacy=False):
                     resets.append((op, bucket, len(segments[bucket]) - 1, balance[bucket], found.get(bucket, ZERO)))
                     balance[bucket] = found.get(bucket, ZERO)
                     # an old count (no time given, main's close of its day) opens no segment a feeding may follow
-                    fresh = _Segment(after=day, opened=(op.seq[0], op.created or LAST)
-                                     if isinstance(op.seq, tuple) and not legacy and not op.old else None)
+                    fresh = _Segment(after=day, opened=None if legacy else _moment(op))
                     fresh.point(day, balance[bucket])
                     segments[bucket].append(fresh)
                     if not segment.days:
@@ -266,35 +271,127 @@ def physical_end(lines, counts=(), legacy=False):
     return {bucket: chain[-1].values[-1] if chain[-1].values else ZERO for bucket, chain in segments.items()}
 
 
+class NotRead(LookupError):
+    """A day asked of a book that was not read so far back: a fault of the caller, never a figure."""
+
+
 class Folded:
     """The book of one item: what each bucket holds on any day, the feeding drawn and left uncovered, and
-    the counts' variances (`legacy`: the whole book as it read before 5-G3, which `check_inventory` compares)."""
+    the counts' variances (`legacy`: the whole book as it read before 5-G3, which `check_inventory` compares).
 
-    def __init__(self, lines, counts, feeding, lots, places, legacy=False):
+    A book need not be read from its first line (the ten-year speed work): a count sets its location to what was
+    counted, so what came before it says nothing of what came after it. `openings` ({location: a count}) are the counts
+    the lines of those locations begin at (none before it is among `lines` and `counts`), `arrived` the day each lot
+    first arrived, which the lines no longer say, and `since` ({site: day}) the day from which the book is asked: the
+    end of the day before it and all that happened from it on. `begins` and `begun` say where the feeding may begin."""
+
+    def __init__(self, lines, counts, feeding, lots, places, legacy=False, openings=None, arrived=None, since=None):
         """`feeding`: [(site, day, (its time, when it was recorded), kilos)] (inventory.read._feeding, `occurred`), or
         {(site, day): kilos} with no time (drawn before the day's counts, as main read every feeding; `legacy` reads
-        every feeding so)."""
-        self.lots, self.places = lots, places
-        self.segments, resets, self.shortfall, _lows = _physical(lines, counts, legacy)
-        self.first_arrival = {}
-        for line in _ordered(lines):
-            if line.kind in (*ARRIVALS, 'count'):
-                self.first_arrival.setdefault(line.lot, line.op.day)
+        every feeding so); None: not known yet, `feed` brings it."""
+        self.lots, self.places, self.legacy = lots, places, legacy
+        self.openings, self.since = openings or {}, since or {}
+        self.segments, self._resets, self.shortfall, _lows = _physical(lines, counts, legacy)
+        # bucket -> the day each of its segments begins after, the first one at the beginning: they are searched, not walked
+        self.starts = {bucket: [segment.after or date.min for segment in chain] for bucket, chain in self.segments.items()}
+        self.counts = counts
+        self.first_arrival = dict(arrived or {})
+        if arrived is None:
+            for line in _ordered(lines):
+                if line.kind in (*ARRIVALS, 'count'):
+                    self.first_arrival.setdefault(line.lot, line.op.day)
         # bucket -> segment index -> ([the days feeding drew from it], [the total drawn by then]): a sum kept, not added up
         # again at every feeding (INV-4: a year of feeding folded in the square of its records)
         self.drawn = defaultdict(lambda: defaultdict(lambda: ([], [])))
         self.orders = {}                  # site -> its buckets that may still give (_order)
-        self.draws, self.uncovered = [], []
+        self.draws, self.uncovered, self.variances = [], [], []
+        self.lines = lines
+        if feeding is not None:
+            self.feed(feeding)
+
+    def feed(self, feeding):
+        """Draws the whole feeding of the book, in the order it happened (once), and reads the counts' variances."""
         if isinstance(feeding, dict):
             feeding = [(site, day, None, kilos) for (site, day), kilos in feeding.items()]
-        if legacy:
+        if self.legacy:
             feeding = [(site, day, None, kilos) for site, day, _at, kilos in feeding]
         for site, day, at, kilos in sorted(feeding, key=lambda fed: (fed[1], fed[2] is not None, fed[2] or (), str(fed[0]))):
             self._feed(site, day, kilos, at)
         self.variances = [
             Variance(op, bucket, before - self._drawn_in(bucket, index, op.day), counted)
-            for op, bucket, index, before, counted in resets]
-        self.lines = lines
+            for op, bucket, index, before, counted in self._resets if self._read(self.places[op.location].site, op.day)]
+        if self.since:                    # what came before it was read for its sake only: not whole, so not said
+            self.draws = [draw for draw in self.draws if self._read(draw.site, draw.day)]
+            self.uncovered = [short for short in self.uncovered if self._read(short[0], short[1])]
+
+    def _read(self, site, day):
+        return site not in self.since or day >= self.since[site]
+
+    # ---- where the feeding may begin -------------------------------------------------------------
+    def begins(self, site, day):
+        """Whether the site's feeding may begin on `day`, what was drawn before it not known: {location: the moment of its
+        first count of the day (`_moment`)} of the locations feeding may have drawn from before it, or None: one of them
+        was not counted that day. A bucket feeding drew nothing from, whatever was fed, is known without a count: it can
+        have given at most its floor on the day before (the floor only rises, and every draw stays within it)."""
+        eve = day - timedelta(days=1)
+        unknown = set()
+        for location, op in self.openings.items():
+            if self.places[location].site == site:
+                if op.day > day:
+                    return None           # its lines begin later
+                if op.day == day:
+                    unknown.add(location)
+        for bucket in self.segments:
+            if self.places[bucket[0]].site == site and bucket[0] not in unknown:
+                _index, segment = self._segment(bucket, eve, counted=True)
+                point = segment.index(eve)
+                if point is not None and segment.floor[point] > 0:
+                    unknown.add(bucket[0])
+        found = {}
+        for op in self.counts:
+            if op.day == day and op.location in unknown and (
+                    op.location not in found or op.seq < found[op.location].seq):
+                found[op.location] = op
+        return {location: _moment(op) for location, op in found.items()} if len(found) == len(unknown) else None
+
+    def days_to_begin(self, site, asked):
+        """The days the site's feeding may begin on (`begins`) for a book asked from `asked` on, the latest first: `asked`
+        itself when nothing drawn before it matters, the days with a count, and at last the day of the site's first line,
+        when the lines were read from the beginning."""
+        if self.begins(site, asked) == {}:
+            yield asked
+            return
+        days = {op.day for op in self.counts if op.day < asked and self.places[op.location].site == site}
+        for day in sorted(days, reverse=True):
+            if self.begins(site, day) is not None:
+                yield day
+        if not any(self.places[location].site == site for location in self.openings):
+            yield min(chain[0].days[0] for bucket, chain in self.segments.items() if self.places[bucket[0]].site == site)
+
+    def begun(self, site, day, fed):
+        """The feedings among `fed` (the site's, of `day` on) the book is drawn from when its feeding begins on `day`
+        (`begins`), or None when it may not: one given between two of the day's first counts drew from a location not
+        counted yet, unknown, or from one that was. Those before all of them are left out: the counts undo them."""
+        opening = self.begins(site, day)
+        if opening is None:
+            return None
+        kept = []
+        for each in fed:
+            _site, on, at, _kilos = each
+            unseen = {location for location, moment in opening.items()
+                      if moment is None or at is None or not moment < at} if on == day else ()
+            if not unseen:
+                kept.append(each)
+            elif any(self.places[bucket[0]].site == site and bucket[0] not in unseen and self._gives(bucket, day, at)
+                     for bucket in self.segments):
+                return None
+        return kept
+
+    def _gives(self, bucket, day, at):
+        """Whether a feeding of `day` at the moment `at` may draw from the bucket, whatever was drawn before it."""
+        _index, segment = self._segment(bucket, day, at=at)
+        point = segment.index(day)
+        return point is not None and segment.floor[point] > 0
 
     # ---- the feeding draw ------------------------------------------------------------------------
     def _segment(self, bucket, day, counted=False, at=None):
@@ -304,20 +401,11 @@ class Folded:
         chain = self.segments.get(bucket)
         if not chain:
             return None, None
+        starts = self.starts[bucket]
         if counted or at is None:
-            for index in range(len(chain) - 1, -1, -1):
-                after = chain[index].after
-                if after is None or after < day or counted and after == day:
-                    return index, chain[index]
-            return None, None
-        before = None                     # the segment in force before the day's counts
-        for index in range(len(chain) - 1, -1, -1):
-            after = chain[index].after
-            if after is None or after < day:
-                before = index
-                break
-        if before is None:
-            return None, None
+            index = (bisect_right if counted else bisect_left)(starts, day) - 1
+            return index, chain[index]
+        before = bisect_left(starts, day) - 1       # the segment in force before the day's counts
         chosen = before
         for index in range(before + 1, len(chain)):
             segment = chain[index]
@@ -338,7 +426,7 @@ class Folded:
             def key(bucket):
                 lot = self.lots[bucket[1]]
                 return (lot.expiry is None, lot.expiry or date.max, self.first_arrival.get(lot.id, date.max), lot.number,
-                        self.places[bucket[0]].code)
+                        self.places[bucket[0]].code, str(bucket[0]))     # two of one code: one of them is deleted
             self.orders[site] = sorted((bucket for bucket in self.segments if self.places[bucket[0]].site == site), key=key)
         return self.orders[site]
 
@@ -378,6 +466,9 @@ class Folded:
     # ---- reading it ------------------------------------------------------------------------------
     def balance(self, bucket, day):
         """What the bucket holds at the end of `day`, its counts included."""
+        site = self.places[bucket[0]].site
+        if not self._read(site, day + timedelta(days=1)):
+            raise NotRead(f'The book of {self.places[bucket[0]].code} was read from {self.since[site]}, not on {day}.')
         index, segment = self._segment(bucket, day, counted=True)
         if segment is None:
             return ZERO

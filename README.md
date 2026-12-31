@@ -3833,6 +3833,23 @@ offers no action, and `check_inventory` names it too (INV-3: it refused every la
 lot left without live lines is voided with it, so its number can be delivered again with another expiry. A
 correction is a void and a new entry; nothing is edited.
 
+**The book is read from its counts, not from the farm's first day** (the ten-year speed work: `inventory/read.py`
+`folds_since`). On a farm of ten years the Storage page read 547,772 rows, nearly all of them feedings, and worked 40
+seconds; the Start page and the Feed plan waited for the same. A count sets its location to what was counted, so a
+page that asks for today, or for the correction window, reads each location's lines from its last count before that,
+and a site's feeding from the last day whose counts leave nothing unknown of what feeding drew before
+(`Folded.begins`, `Folded.begun`): every location of the site where the item was kept counted that day, or holding
+nothing (a silo moved out or counted at 0). It is the same drawing, begun later: nothing is stored, no figure is
+rounded, and a day the book was not read to is refused, never answered (`fold.NotRead`). Feeding given between the
+first counts of one morning, drawn from one location already counted and one not yet, makes that day no beginning, and
+an earlier one is taken. A farm that counts one silo at a time, or never, is read from the item's first line, as an
+item's own page and a lot's trace always are; there a day's feeding of a site comes from the database as one sum,
+except on the days with a count, where each feeding has its place before or after it. **A silo emptied by feeding and
+never counted again holds the feed it kept to that at its site** (only its book, drawn, says that it is empty): count
+it, at 0, before it is taken out of use. `read.folds` is the plain reading, every line and every feeding from the
+first day: `check_inventory` uses it, and every store test ends by holding the one against the other
+(`inventory/tests/whole.py`; random stores in `test_read_from_counts.py`).
+
 **The page** has four tabs in the address (`?tab=`) and the actions Receive delivery, Transfer, Issue, Write
 off, Return to supplier and Count a location, each a dialog (the shared dialog or a page, the server's
 reasons on their fields, back to the page it came from):

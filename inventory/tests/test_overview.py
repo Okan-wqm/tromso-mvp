@@ -210,7 +210,7 @@ class CountsTabTests(FedStoreTestCase):
         alone = {operation.pk: read.count_variances(operation)
                  for operation in InventoryOperation.all_objects.filter(kind='count')}
         self.assertEqual((alone[voided.pk], len(alone)), ([], 4))
-        with mock.patch.object(read, 'folds', wraps=read.folds) as folded:
+        with mock.patch.object(read, 'folds_since', wraps=read.folds_since) as folded:
             page = self.client.get(reverse('inventory:storage'), {'tab': 'counts'})
         self.assertEqual(folded.call_count, 1)
         self.assertEqual({row['operation'].pk: row['variances'] for row in page.context['counts']},

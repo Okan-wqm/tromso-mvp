@@ -253,7 +253,7 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
             for entry in entries])
         if link is not None:
             link(operation)
-        _check_timeline(set(items), new_op_id=operation.pk)
+        _check_timeline(set(items), day, new_op_id=operation.pk)
         if kind == OperationKind.COUNT:
             _check_counted(operation, entries)
         _log(user, AuditLog.Action.CREATE, operation, zone_of(clock.site), **({'beyond': beyond} if beyond is not None else {}))
@@ -481,17 +481,18 @@ def _beyond_dose(treatment, lines):
                    health_read.STORE_UNITS[lines[0].lot.item.unit], taken=True)[0]
 
 
-def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
+def _check_timeline(item_ids, day, new_op_id=None, removed_op_id=None):
     """Step 4: the physical book of every item (its lines alone) taken below 0 by no departure the write makes short
     (`fold.made_short`: a shortfall already in the book, a past one no void can reach any more, is not this write's,
     and stops only a write that deepens it: M2, REVIEW-1 of core-fixes-3); and no void gives a deleted location back
     what it took out of it. Stock a deleted location holds again by itself (a feeding voided, a delivery dated before
     the feedings that emptied it) is not the write's: the overview names it and `check_inventory` too, and it stops
     nothing (INV-3: every later write of that feed was refused, at other sites as well; a new operation cannot name a
-    deleted location, `_check_static`). `new_op_id`: the operation written, `removed_op_id`: the one voided."""
-    lines, counts = read.physical_lines(list(item_ids))
+    deleted location, `_check_static`). `new_op_id`: the operation written, `removed_op_id`: the one voided, `day`: its day,
+    before which it changes nothing (`read.physical_lines`)."""
+    lines, counts = read.physical_lines(list(item_ids), day=day)
     if removed_op_id is not None:
-        before_lines, before_counts = read.physical_lines(list(item_ids), also=removed_op_id)
+        before_lines, before_counts = read.physical_lines(list(item_ids), also=removed_op_id, day=day)
     else:
         before_lines = {item: [line for line in found if line.op.id != new_op_id] for item, found in lines.items()}
         before_counts = [op for op in counts if op.id != new_op_id]
@@ -505,7 +506,7 @@ def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
     deleted = {place.pk: place for place in touched.select_related('site')}
     if not deleted:
         return
-    for item_id, fold in read.folds(InventoryItem.all_objects.filter(pk__in=item_ids)).items():
+    for item_id, fold in read.folds_since(read.ended(), InventoryItem.all_objects.filter(pk__in=item_ids)).items():
         before = physical_end(before_lines.get(item_id, []), before_counts)
         after = physical_end(lines.get(item_id, []), counts)
         for bucket in fold.segments:
@@ -840,7 +841,7 @@ def void(user, operation, reason):
         places = locked(StorageLocation, {line.location_id for line in lines} | ({counted} if counted else set()))
         operation = InventoryOperation.all_objects.select_for_update(of=('self',)).get(pk=operation.pk)
         voided(user, operation, reason, [place.site for place in places.values()], label(operation, lines),
-               check=lambda: _check_timeline(item_ids, removed_op_id=operation.pk))
+               check=lambda: _check_timeline(item_ids, operation.date, removed_op_id=operation.pk))
         for lot in {line.lot for line in lines}:
             with sealing.system('the store'):     # a live line keeps its lot, one the person may not see too (M3)
                 kept = InventoryLine.objects.filter(lot=lot, operation__is_deleted=False).exists()

@@ -287,6 +287,7 @@ SYSTEM_CALLS = {
                                   'counts',
     'inventory/read.py:feeding_days': 'the store’s feeding per site, feed and day (its book and overview): a stock '
                                       'figure, every feeding counts',
+    'inventory/read.py:_fed_before': 'whether a feed was given at a site before a day, for the feed not yet delivered',
     'inventory/read.py:undelivered': 'the store’s book, the feed not yet delivered',
     'inventory/feed_plan.py:need': 'the feed plan’s need: a stock figure, every batch in stock counts whoever looks '
                                    '(FP1-1); a batch in confidential work is shown to them as one anonymous total',
@@ -295,6 +296,10 @@ SYSTEM_CALLS = {
     'inventory/read.py:_counts': 'the store’s book: every count (a count is never hidden)',
     'inventory/read.py:_lines': 'the store’s book: every line, a taking for confidential work too (its quantity is a '
                                 'stock figure, the same whoever looks)',
+    'inventory/read.py:_last_counts': 'the store’s book: the last count of every location (a count is never hidden)',
+    'inventory/read.py:_held': 'the store’s book: the locations an item was ever in, no line is named',
+    'inventory/read.py:_arrived': 'the store’s book: the day a lot came (deliveries, counts and moves are never hidden)',
+    'inventory/read.py:_once_held': 'the store’s book: the lots a location ever had, no line is named',
     'inventory/read.py:_all_takings_at': 'the takings of every work per day, location and lot: less the person’s, '
                                          'the one anonymous amount they are shown (SPEC 7.2)',
     'inventory/read.py:costs': 'the store’s stock value: every delivered line (a delivery is never hidden)',
@@ -450,7 +455,7 @@ RAW_SQL = {
     'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '
                                               'over the rows now and over their versions (the ABOUT rule)',
     'core/versions.py:resync': 'the repair bringing a kept table’s versions in step with its rows, as the system',
-    'inventory/feed_plan.py:snapshot': 'the isolation of the feed plan’s answer (one read-only snapshot), no rows',
+    'inventory/read.py:snapshot': 'the isolation of the store’s book and of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/extraction.py:_place': 'the advisory locks that are the places of the PDFs being read, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',

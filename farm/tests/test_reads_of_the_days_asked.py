@@ -277,7 +277,6 @@ class ClosedYearsTests(MixedFarm):
     # from here as it is done. A new one is a page or a save that costs more every year: ask `batches_since`, not `batches_ever_in`.
     LATER = {
         'reports/due.py:_site for ', 'farm/stock/read.py:__init__ for reports/due.py',                 # the reports due
-        'farm/feeding/read.py:given_each for inventory/read.py',                                       # the store's feed
         'farm/feeding/pages.py:_batch_choices for ',                    # the list's filter names every batch there ever was
     }
 

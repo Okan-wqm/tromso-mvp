@@ -177,7 +177,7 @@ READS_ALLOWED = {
     ('farm/stock/services.py', 'HealthEvent'): 2,
     ('farm/water/degree_days.py', 'Batch'): 2,
     ('farm/water/read.py', 'Batch'): 2,
-    ('inventory/read.py', 'FeedingRecord'): 6,
+    ('inventory/read.py', 'FeedingRecord'): 5,
     ('reports/compute/biomass.py', 'Batch'): 5,
     ('reports/compute/biomass.py', 'FeedingRecord'): 1,
     ('reports/compute/cleaner.py', 'Batch'): 2,

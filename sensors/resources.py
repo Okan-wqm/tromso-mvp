@@ -19,7 +19,7 @@ from farm.forms.freshness import longer_fresh
 from farm.models import Equipment, Site, System, Tank
 from farm.models.site import zone_of
 
-from . import alarms, bindings, credentials, lists, read, words
+from . import alarms, bindings, credentials, heard, lists, read, words
 from .forms import (AlarmRuleForm, BindForm, BindingForm, CalibrationFormSet, ChannelForm, ConnectionForm,
                     CredentialForm, DeviceForm, PayloadFormatForm, default_fresh_s, place_of)
 from .models import AlarmRule, Binding, Channel, Connection, Credential, Device, PayloadFormat, Role
@@ -101,15 +101,17 @@ class DeviceResource(Resource):
 
     @classmethod
     def edit_extras(cls, request, obj):
-        return {**super().edit_extras(request, obj), 'channels': obj.channels.order_by('code'),
+        return {**super().edit_extras(request, obj), 'heard': heard.said(obj, request.user),
+                'channels': obj.channels.order_by('code'),
                 'placed_at': bindings.placements([obj])[obj.pk], 'placement_history': bindings.placement_history(obj)}
 
-    next_extras = frozenset({'channels', 'placed_at', 'placement_history'})
+    next_extras = frozenset({'heard', 'channels', 'placed_at', 'placement_history'})
 
     @classmethod
     def next_panels(cls, view, form, device, extra):
-        """sensors/device_form.html in the new look: an existing device's Channels (each opens its own form) and its
-        Placement (where it is now, Move device for a person who may bind, where it was), on the device site's clock."""
+        """sensors/device_form.html in the new look: an existing device's Last message (sensors/heard.py), its Channels
+        (each opens its own form) and its Placement (where it is now, Move device for a person who may bind, where it was),
+        on the device site's clock."""
         if device is None:
             return []
         channels = list(extra.get('channels', ()))
@@ -129,6 +131,7 @@ class DeviceResource(Resource):
         where = (f"{words.PLACED_AT}: {', '.join(places)}." if places
                  else words.NOT_PLACED_OUT_OF_THE_WATER)
         return [
+            formpanels.panel('heard', words.LAST_MESSAGE, cls._heard_blocks(extra['heard'])),
             formpanels.panel('channels', words.CHANNELS, [channel_table] if channels else [
                 formpanels.help_text(words.NO_CHANNELS_YET_ADD_THEM_ON)]),
             formpanels.panel('placement', words.PLACEMENT, [
@@ -145,6 +148,25 @@ class DeviceResource(Resource):
                         else listprops.cell(chip=listprops.chip('neutral', words.NOW))})
                     for index, stay in enumerate(history)]) if history else formpanels.help_text(words.NEVER_PLACED_YET)]),
         ]
+
+    @staticmethod
+    def _heard_blocks(heard):
+        def read_by(row):
+            values = {'value': listprops.cell(row['value']),
+                      'at': listprops.cell(row['at'] or lists.DASH, sub=[row['age']])} if heard['values'] else {}
+            return listprops.row(row['channel'].pk, {
+                'channel': listprops.cell(row['channel'].code, strong=True, sub=[row['channel'].get_quantity_display()]), **values,
+                'state': listprops.cell(chip=listprops.chip(*row['state']), sub=row['sub'])})
+        columns = [listprops.column('channel', words.CHANNEL),
+                   *([listprops.column('value', words.VALUE, numeric=True), listprops.column('at', words.MEASURED)]
+                     if heard['values'] else []), listprops.column('state', words.STATE)]
+        return [formpanels.status(listprops.chip(*heard['status']), heard['when']),
+                *[formpanels.help_text(line) for line in heard['counts']],
+                *[formpanels.notice(why, 'warning') for why in heard['why']],
+                formpanels.table(words.WHAT_EACH_CHANNEL_READ, columns, [read_by(row) for row in heard['rows']], caption=True)
+                if heard['rows'] else formpanels.help_text(words.NO_CHANNELS_YET_ADD_THEM_ON),
+                formpanels.link(heard['letters'], words.DEAD_LETTERS) if heard['letters'] else None,
+                formpanels.help_text(heard['as_of'])]
 
 
 class ChannelCalibrations(RowHistory):

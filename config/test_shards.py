@@ -22,9 +22,9 @@ runs of its tests, each with a set-up of its own, as a TestCase's tests share no
 
 With TEST_RECORD (a folder) the run writes what it holds: `ids.txt`, the IDs of the tests it runs; `suite.json`, its
 shard and how many tests the whole suite holds with their digest; and each parallel worker `times-<pid>.tsv`, the
-seconds of every class (or part of one, or one TransactionTestCase test) it ran, its set-up included. CI's aggregate
-jobs read them back (`verify`): every shard reported and passed, all built the same suite, and their tests add up to it
-exactly, none twice.
+seconds of every class (or part of one, or one TransactionTestCase test) it ran, its set-up included; the run's log ends
+with the same lines. CI's aggregate jobs read them back (`verify`): every shard reported and passed, all built the same
+suite, and their tests add up to it exactly, none twice.
 
 Run by CI on the runner, outside the test runner's image (the standard library only):
 
@@ -57,6 +57,8 @@ PAGES = ('island-props', 'monitor-pages')
 # The test modules that keep those pages, the one list of them: a run with labels adds them (ci.yml), and a
 # whole-suite run checks it against the modules that kept pages (merge_pages).
 PRODUCERS = Path(__file__).resolve().parent.parent / 'frontend' / 'test' / 'page-producers.json'
+# Before each line of a run's times in its log (`log_times`).
+TIME_MARK = 'test-seconds: '
 # The workers of each CI shard (WORKERS in .github/workflows/ci.yml): the plan reads a shard's time on as many.
 WORKERS = 4
 # A module's cost, in worker seconds: its TestCase classes (and SimpleTestCase ones, kind `case`), its
@@ -203,11 +205,23 @@ def record_time(folder, tests, seconds, kind='case'):
 
 
 def time_lines(folder):
-    """(module, class, tests, seconds, kind) of the times-*.tsv under `folder` (recursively)."""
-    for path in sorted(Path(folder).rglob('times-*.tsv')):
-        for line in path.read_text(encoding='utf-8').splitlines():
-            module, name, tests, spent, kind = line.split('\t')
-            yield module, name, int(tests), float(spent), kind
+    """(module, class, tests, seconds, kind) of the times-*.tsv under `folder` (recursively); of the runs' logs there
+    (*.log, `log_times`) where there is none, for whoever can read a job's log and not fetch its records."""
+    folder = Path(folder)
+    lines = [line for path in sorted(folder.rglob('times-*.tsv')) for line in path.read_text(encoding='utf-8').splitlines()]
+    if not lines:
+        lines = [line.partition(TIME_MARK)[2] for path in sorted(folder.rglob('*.log'))
+                 for line in path.read_text(encoding='utf-8', errors='replace').splitlines() if TIME_MARK in line]
+    for line in lines:
+        module, name, tests, spent, kind = line.split('\t')
+        yield module, name, int(tests), float(spent), kind
+
+
+def log_times(folder):
+    """What a run says of its times at the end of its log, folded away in GitHub's: every line of its records."""
+    lines = [TIME_MARK + '\t'.join((module, name, str(tests), f'{spent:.3f}', kind))
+             for module, name, tests, spent, kind in time_lines(folder)]
+    return '\n'.join(['::group::The seconds of every test class', *lines, '::endgroup::'])
 
 
 def worker_seconds(folder):
@@ -370,7 +384,7 @@ def times(runs, measured):
         for name, (spent, tests) in timed.items():
             classes.setdefault(name, []).append((spent, tests))
     if not costs:
-        raise SystemExit("no times-*.tsv found: give the folders of a run's test records")
+        raise SystemExit("no times-*.tsv found, and no log with them: give the folders of a run's test records")
     costs = {module: Cost(*(statistics.fmean(figures) for figures in zip(*found))) for module, found in costs.items()}
     classes = {name: (statistics.fmean(spent for spent, _tests in found), max(tests for _spent, tests in found))
                for name, found in classes.items()}

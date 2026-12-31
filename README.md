@@ -11202,7 +11202,8 @@ takes a shard's whole time on its own, and the rest fills the other six to about
   runs (Tests, Why the run is shaped so): without it the walks of every route held one shard for 40 minutes.
 - **The timing file** comes from a run's records (each worker writes the seconds of every class it ran, its set-up
   included): `gh run download <run> -p 'shard-*' -D runs/<run>`, then
-  `python3 config/test_shards.py times "CI run <run>, 6 shards" runs/<run> > config/test_times.json`, and commit it when
+  `python3 config/test_shards.py times "CI run <run>, 6 shards" runs/<run> > config/test_times.json` (or with the shards'
+  job logs there as `*.log`: each ends with the same lines, `test-seconds:`), and commit it when
   the shards drift apart (the landing check prints each shard's tests and worker seconds). A stale file only makes the
   shards uneven; it never loses a test.
 - **Reading the result**: the landing check is the job named "Django checks and the whole suite" (`python`); its

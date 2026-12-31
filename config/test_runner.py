@@ -215,6 +215,8 @@ class FastPasswordRunner(DiscoverRunner):
         if self._clock is not None:
             self._clock.stop()
         super().teardown_test_environment(**kwargs)
+        if os.environ.get('TEST_RECORD'):
+            print(test_shards.log_times(os.environ['TEST_RECORD']))
 
     def setup_databases(self, **kwargs):
         # The parallel workers each get a copy of the test database, and PostgreSQL copies a database only while

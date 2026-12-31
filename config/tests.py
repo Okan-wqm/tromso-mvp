@@ -262,6 +262,18 @@ class ShardTests(SimpleTestCase):
         test_shards.record_time(self.tmp, self.cases_in(['a.tests']), 2.0)
         self.assertEqual(test_shards.worker_seconds(self.tmp), {'a.tests': 3.5})
 
+    def test_the_log_ends_with_the_same_seconds_and_the_timing_file_is_made_from_it_as_from_the_records(self):
+        for spent, module in ((1.5, 'a.tests'), (300.0, 'b.tests')):
+            test_shards.record_time(self.tmp, self.cases_in([module]), spent)
+        lines, made = list(test_shards.time_lines(self.tmp)), test_shards.times([self.tmp], 'run 1')
+        logs = self.tmp / 'logs'
+        logs.mkdir()
+        # as GitHub's log of a job says them: its own clock before each line, others' lines between
+        said = ['Ran 4 tests in 301.5s', 'OK', *test_shards.log_times(self.tmp).splitlines()]
+        (logs / 'shard-1.log').write_text('\n'.join(f'2026-12-31T22:00:00.0000000Z {line}' for line in said), encoding='utf-8')
+        self.assertEqual(list(test_shards.time_lines(logs)), lines)
+        self.assertEqual(test_shards.times([logs], 'run 1'), made)
+
     def test_a_subsuite_run_as_a_worker_runs_it_is_written_under_its_own_module(self):
         # CI run 47512501678: read after the run, the suite held None for each test, and every class was "NoneType"
         suite = unittest.TestSuite(self.cases_in(['b.tests.test_timed']))

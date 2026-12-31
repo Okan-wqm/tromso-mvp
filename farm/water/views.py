@@ -373,6 +373,8 @@ def _calculator_data(query):
         kept = {name for name in CalculatorForm.LOADED
                 if name not in offers and CalculatorForm.DRAWN in query and CalculatorForm.kept_loaded(query, name)}
         CalculatorForm.fill(data, offers)
+        if calculation.VOLUME not in offers:            # nobody said it: the volume of the water before is not this one's
+            data[calculation.VOLUME] = ''
         for name, (carried, scale, stored) in CalculatorForm.LOADED.items():
             if name in offers or name in kept:
                 # A stored pH is on the NBS scale, whatever was chosen and whatever it was measured on; the value goes
@@ -412,7 +414,8 @@ def _source(form, owner):
     missing = [form.fields[name].label for name in calculation.MEASURED_FIELDS if name not in offers]
     ungiven = [form.fields[name].label for name in calculation.UNGIVEN_FIELDS]
     limits = [row for row in rows if row['limit']]
-    return {'point': owner, 'rows': rows, 'missing': missing, 'ungiven': ungiven, 'limits': bool(limits),
+    return {'point': owner, 'rows': rows, 'missing': missing, 'ungiven': ungiven,
+            'volume_unknown': calculation.VOLUME not in offers, 'limits': bool(limits),
             'limits_changed': any(row['changed'] for row in limits)}
 
 

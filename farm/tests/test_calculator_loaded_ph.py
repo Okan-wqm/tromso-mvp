@@ -54,9 +54,11 @@ class LoadedPhTests(SeaTestCase):
         row = next(row for row in page.context['source']['rows'] if row['offer'].field == 'ph')
         self.assertEqual(str(row['measured']), SAID)
         self.assertFalse(row['changed'])
-        # what no unit gives is said too (WAT-6: the example's sulfide was judged and its 1 m³ dosed, unsaid)
+        # what no unit gives is said too (WAT-6: the example's sulfide was judged and its 1 m³ dosed, unsaid); a volume
+        # nobody stated is empty, not the example's (the suggestions, C9: test_calculator_volume)
         self.assertContains(page, 'Never taken from a unit or a loop, as entered: Total sulfide (µg/L as S), '
-                                  'Calcium (mg/L Ca²⁺), Volume (m³).')
+                                  'Calcium (mg/L Ca²⁺).')
+        self.assertContains(page, 'Its water volume is not stated')
 
     def test_another_scale_on_the_unchanged_loaded_value_is_refused_with_the_reason(self):
         for scale in ('total', 'sws', 'free'):

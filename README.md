@@ -3048,7 +3048,11 @@ without values it shows its defaults.
   before has no border and says so: `parameters.BORDERS`, WAT-5), and sends the address with them. They
   can be changed for this calculation (marked "changed here"); nothing is written back. A field the point has no
   value for keeps what was entered, and the bar says which, as it does for what no unit or loop gives (total sulfide,
-  calcium, the volume the doses are for: `calculation.UNGIVEN_FIELDS`, WAT-6); the pH bounds are the fish's all four, one they
+  calcium: `calculation.UNGIVEN_FIELDS`, WAT-6). **The volume the doses are for** (the owner's suggestions, C9;
+  `calculation.volume_of`) is the unit's water volume, from its size and its water depth (never what it holds full), or the total
+  volume stated for a system, with where it comes from; one nobody stated is emptied and said, so no water is dosed for the volume of the one before. **The strength
+  of the product on the shelf** (the Reagents tab, % by weight, from its label: the store keeps none) is typed; with it a recipe says
+  what to weigh of the product beside the pure amount, which stays the core's. Empty: the pure amount alone. The pH bounds are the fish's all four, one they
   have none of is emptied. The calculator has one limit per ammonia, CO₂ or sulfide (the critical one) and
   its own 0.2 pH alert band: a species' warning bound for NH₃-N is not used, so a value between the warning and
   the critical bound is ok here and a warning in the water module.

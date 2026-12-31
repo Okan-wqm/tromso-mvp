@@ -563,6 +563,11 @@ def dose_name(reagent):
     return f'dose_{reagent.key}'
 
 
+def strength_name(reagent):
+    """The field of the strength of the product a reagent is weighed as."""
+    return f'strength_{reagent.key}'
+
+
 class CalculatorForm(forms.Form):
     """The water the Water Quality Management Chart is drawn for, a target, the limits, the dosing and the
     chart's layers. A GET form: the values live in the address and nothing is stored. Without values it shows
@@ -636,6 +641,7 @@ class CalculatorForm(forms.Form):
     layers = forms.MultipleChoiceField(label=_('Show on the chart'), choices=deffeyes.LAYERS, required=False,
                                        widget=forms.CheckboxSelectMultiple)
 
+    STRENGTHS = [strength_name(reagent) for reagent in dosing.WEIGHED]
     DOSES = [dose_name(reagent) for reagent in dosing.REAGENTS]
     TABS = [
         ('water', _('Water'), ['temperature_c', 'ph', 'ph_scale', 'salinity_ppt', 'alkalinity_mg_l', 'tan_mg_l',
@@ -644,7 +650,7 @@ class CalculatorForm(forms.Form):
         ('system', _('System'), ['volume_m3', 'calcium_mg_l', 'altitude_m']),
         ('target', _('Target'), ['target_ph', 'target_alkalinity_mg_l', 'alkalinity_low_mg_l', 'alkalinity_high_mg_l']),
         ('limits', _('Limits'), ['nh3_n_limit_mg_l', 'co2_limit_mg_l', 'h2s_limit_ug_l', *PH_FIELDS]),
-        ('reagents', _('Reagents'), ['reagents']),
+        ('reagents', _('Reagents'), ['reagents', *STRENGTHS]),
         ('simulator', _('Simulator'), DOSES),
     ]
     DEFAULTS = {
@@ -658,7 +664,7 @@ class CalculatorForm(forms.Form):
         'ph_critical_low': Decimal('6.5'), 'ph_warning_low': Decimal('7.0'), 'ph_warning_high': Decimal('8.0'),
         'ph_critical_high': Decimal('8.5'),
         'reagents': list(dosing.DEFAULT_REAGENTS),
-        **{name: None for name in DOSES},
+        **{name: None for name in (*STRENGTHS, *DOSES)},
         'layers': [key for key, _label in deffeyes.LAYERS],
     }
     # A submitted form carries this, so a chart with every layer unticked, or no reagent, stays so.
@@ -677,6 +683,10 @@ class CalculatorForm(forms.Form):
         for reagent in dosing.REAGENTS:
             self.fields[dose_name(reagent)] = number_field(
                 format_lazy('{} (g)', reagent.formula), 0, 10000000, 1, help_text=reagent.name)
+        for reagent in dosing.WEIGHED:
+            self.fields[strength_name(reagent)] = number_field(
+                format_lazy(_('{} in the product (% by weight)'), reagent.formula), Decimal('0.1'), 100, 1,
+                help_text=_('From the product’s label. Empty: not known, the amounts are of the pure substance only.'))
         self.fields['point'].widget.choices = [('', _('Entered here')), *owner_choices()]
 
     def tabs(self):
@@ -898,6 +908,8 @@ class CalculatorForm(forms.Form):
         return {**mapped,
                 'layers': frozenset(values['layers']), 'chosen': list(values['reagents']),
                 'volume': values['volume_m3'], 'amounts': amounts,
+                'strengths': {reagent.key: values[strength_name(reagent)] for reagent in dosing.WEIGHED
+                              if values[strength_name(reagent)] is not None},
                 'ph_bounds': calculation.PhBounds(*(values[name] for name in PH_FIELDS))}
 
     # -- a unit's or a loop's values --

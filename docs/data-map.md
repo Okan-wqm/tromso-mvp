@@ -497,7 +497,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 226 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 229 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -910,7 +910,7 @@ A person of the experiment's team, with their part.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Research › experiment_members
 - **forms**: `MemberForm`, `MemberForm`
 - **constraints**: uq_experiment_members_user (unique: experiment, user); uq_experiment_members_lead (unique: experiment); chk_experiment_members_role (check); chk_experiment_members_window (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `farm/tests/test_migration_withdrawal_words.py` and 38 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `farm/tests/test_migration_withdrawal_words.py` and 40 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -966,7 +966,7 @@ A tank booked to a replicate for a range of days, both included, on the site's c
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Research › experiment_replicate_units
 - **forms**: `PlaceRowForm`
 - **constraints**: chk_experiment_placements_period (check); excl_replicate_units_unit (exclusion: unit, from_on, until_on)
-- **tests that mention it**: `inventory/tests/test_feed_plan.py`, `experiments/tests/__init__.py`, `experiments/tests/test_access.py` and 32 more
+- **tests that mention it**: `inventory/tests/test_feed_plan.py`, `experiments/tests/__init__.py`, `experiments/tests/test_access.py` and 33 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2107,7 +2107,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 183 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 184 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2464,7 +2464,7 @@ A production system of a site: a RAS, a pond, a cage line, a hatchery.
 | water_flow | varchar(20) |  |  | SystemForm › Details | farm, farm/models, farm/resources | the read page of systems, farm, farm/resources |
 | status | varchar(20) |  |  | SystemForm › Details | alarms, config, experiments, farm, farm/models, farm/resources, farm/stock, farm/water, sensors, tasks | the read page of systems, config, experiments, farm, farm/resources, farm/water, sensors, tasks |
 | description | varchar(1000) |  |  | SystemForm › Details | farm/resources | the read page of systems, farm/resources |
-| total_volume_m3 | numeric(12, 2) | yes |  | SystemForm › Details | farm, farm/resources | the read page of systems, farm, farm/resources |
+| total_volume_m3 | numeric(12, 2) | yes |  | SystemForm › Details | farm, farm/resources, farm/water | the read page of systems, farm, farm/resources, farm/water |
 | max_biomass_kg | numeric(12, 2) | yes |  | SystemForm › Details | farm, farm/resources, farm/stock | the read page of systems, farm, farm/resources, farm/stock |
 
 <a id="farmtank"></a>
@@ -2479,7 +2479,7 @@ A unit fish are held in: a tank, a pond or a cage.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › tanks
 - **forms**: `TankForm`
 - **constraints**: uq_tanks_code_live (unique: code); uq_tanks_regulatory_unit_id_live (unique: production_department, regulatory_unit_id); chk_tanks_kind (check); chk_tanks_status (check); chk_tanks_water_type (check); chk_tanks_water_origin (check); chk_tanks_shape_by_kind (check); chk_tanks_material_by_kind (check); chk_tanks_pond_type_by_kind (check); chk_tanks_liner_type_by_kind (check); chk_tanks_water_source_by_kind (check); chk_tanks_cage_type_by_kind (check); chk_tanks_frame_type_by_kind (check); chk_tanks_net_material_by_kind (check); chk_tanks_tank_required (check); chk_tanks_pond_required (check); chk_tanks_cage_required (check); chk_tanks_diameter_by_shape (check); chk_tanks_length_by_shape (check); chk_tanks_stated_volume_m3_by_shape (check); chk_tanks_width_by_shape (check); chk_tanks_square_sides (check); chk_tanks_long_side_first (check); chk_tanks_water_depth (check); chk_tanks_max_depth (check); chk_tanks_liner_by_pond_type (check); chk_tanks_liner_thickness (check); chk_tanks_submersion (check); chk_tanks_diameter_range (check); chk_tanks_length_range (check); chk_tanks_width_range (check); chk_tanks_stated_volume_m3_range (check); chk_tanks_depth_range (check); chk_tanks_surface_area_m2_range (check); chk_tanks_max_depth_range (check); chk_tanks_mesh_size_mm_range (check); chk_tanks_max_submersion_depth_range (check); chk_tanks_max_density_kg_m3_range (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 144 more
+- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 145 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2523,8 +2523,8 @@ A unit fish are held in: a tank, a pond or a cage.
 | net_material | varchar(15) |  |  | TankForm | information: what the unit is made of, for people: a mesh is not compared with the smallest fish | the read page of units |
 | mesh_size_mm | numeric(4, 1) | yes |  | TankForm | information: what the unit is made of, for people: a mesh is not compared with the smallest fish | the read page of units |
 | max_density_kg_m3 | numeric(6, 2) |  |  | TankForm › Capacity | farm, farm/management/commands, farm/resources, farm/stock, monitoring | the read page of units, farm, farm/resources, monitoring |
-| volume_m3 | numeric(13, 3) |  |  | system: not editable: set by the code | farm, farm/calculator, farm/health, farm/resources, farm/stock, monitoring, reports, reports/compute | the read page of units, farm, farm/calculator, farm/health, farm/resources, farm/stock, monitoring, reports, reports/compute |
-| water_volume_m3 | numeric(13, 3) |  |  | system: not editable: set by the code | farm, farm/health, farm/resources, farm/stock, reports/compute | the read page of units, farm, farm/health, farm/resources, farm/stock, reports/compute |
+| volume_m3 | numeric(13, 3) |  |  | system: not editable: set by the code | farm, farm/calculator, farm/health, farm/resources, farm/stock, farm/water, monitoring, reports, reports/compute | the read page of units, farm, farm/calculator, farm/health, farm/resources, farm/stock, farm/water, monitoring, reports, reports/compute |
+| water_volume_m3 | numeric(13, 3) |  |  | system: not editable: set by the code | farm, farm/health, farm/resources, farm/stock, farm/water, reports/compute | the read page of units, farm, farm/health, farm/resources, farm/stock, farm/water, reports/compute |
 | max_biomass_kg | numeric(14, 2) |  |  | system: not editable: set by the code | farm, farm/management/commands, farm/resources, farm/stock, monitoring, reports/compute | the read page of units, farm, farm/resources, farm/stock, monitoring, reports/compute |
 | installation_date | date | yes |  | TankForm › Details | information: what the unit is made of, for people: a mesh is not compared with the smallest fish | the read page of units |
 | description | varchar(1000) |  |  | TankForm › Details | farm/resources, tasks | the read page of units, farm/resources, tasks |
@@ -2721,8 +2721,8 @@ How long a value of a water parameter says something about the water now (hours)
 - **read**: water freshness tab (`/water-freshness/`, `/water-freshness/<uuid:pk>/view/`)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › water_freshness
 - **forms**: `WaterFreshnessForm`
-- **constraints**: uq_water_freshness_parameter (unique: parameter); chk_water_freshness_hours (check); chk_water_freshness_sample_days (check); chk_water_freshness_kept (check)
-- **tests that mention it**: `core/tests_kept_rows.py`, `core/tests_rev.py`, `core/tests_workspaces.py` and 9 more
+- **constraints**: uq_water_freshness_parameter (unique: parameter); chk_water_freshness_hours (check); chk_water_freshness_sample_days (check); chk_water_freshness_ask_change (check); chk_water_freshness_kept (check)
+- **tests that mention it**: `core/tests_kept_rows.py`, `core/tests_rev.py`, `core/tests_workspaces.py` and 11 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2738,6 +2738,7 @@ How long a value of a water parameter says something about the water now (hours)
 | parameter | varchar(30) |  |  | system: not editable: set by the code | farm, farm/models, farm/resources, farm/water | farm, farm/resources, farm/water |
 | fresh_hours | integer |  |  | WaterFreshnessForm › Freshness | farm, farm/resources, farm/water | the read page of water freshness, farm, farm/resources, farm/water |
 | sample_days | smallint | yes |  | WaterFreshnessForm › Freshness | farm, farm/resources, farm/water | the read page of water freshness, farm, farm/resources, farm/water |
+| ask_change | numeric(8, 2) | yes |  | WaterFreshnessForm › Freshness | farm, farm/resources, farm/water | the read page of water freshness, farm, farm/resources, farm/water |
 
 <a id="farmwaterlimit"></a>
 ### farm.WaterLimit (`water_limits`)
@@ -2751,7 +2752,7 @@ The water a species is kept in: for one parameter, the bounds outside which a va
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › water_limits
 - **forms**: `WaterLimitForm`
 - **constraints**: uq_water_limits_live (unique: species, parameter, water_type); chk_water_limits_parameter (check); chk_water_limits_water_type (check); chk_water_limits_any_bound (check); chk_water_limits_critical_low (check); chk_water_limits_warning_low (check); chk_water_limits_warning_high (check); chk_water_limits_critical_high (check); chk_water_limits_order (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_data_access.py` and 28 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_data_access.py` and 30 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2785,7 +2786,7 @@ A water sample: what a person measured at one sampling point (a place on a unit,
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › water_measurements
 - **forms**: `WaterSampleForm`, `RoundForm`, `RoundRowForm`, `SampleVoidForm`
 - **constraints**: chk_water_measurements_any_value (check); chk_water_measurements_source (check); chk_water_measurements_void_reason (check); chk_water_measurements_temperature_c (check); chk_water_measurements_oxygen_mg_l (check); chk_water_measurements_oxygen_saturation_pct (check); chk_water_measurements_ph (check); chk_water_measurements_alkalinity_mg_l (check); chk_water_measurements_hardness_mg_l (check); chk_water_measurements_co2_mg_l (check); chk_water_measurements_tan_mg_l (check); chk_water_measurements_nitrite_n_mg_l (check); chk_water_measurements_nitrate_n_mg_l (check); chk_water_measurements_tgp_pct (check); chk_water_measurements_salinity_ppt (check); chk_water_measurements_conductivity_25_us_cm (check); chk_water_measurements_turbidity_ntu (check); chk_water_measurements_phosphate_p_mg_l (check); chk_water_measurements_ph_scale (check); chk_water_measurements_phosphate_unit (check); chk_water_measurements_oxygen_basis_temperature (check); chk_water_measurements_oxygen_basis_salinity (check)
-- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_entry_key.py` and 54 more
+- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_entry_key.py` and 58 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2833,6 +2834,7 @@ A water sample: what a person measured at one sampling point (a place on a unit,
 | phosphate_as_measured | numeric(5, 2) | yes |  | computed: a phosphate entered as PO₄: what was entered, kept beside the phosphorus the server stores, with the unit chosen on the form (farm/water/services.as_p) | farm/water | farm/water |
 | notes | varchar(500) |  |  | WaterSampleForm, RoundRowForm | farm, farm/water | farm, farm/water |
 | void_reason | varchar(500) |  |  | SampleVoidForm.reason | farm, farm/water | farm, farm/water |
+| replaces | uuid | yes |  | system: not editable: set by the code | farm/water | farm/water |
 
 <a id="farmsamplingpoint"></a>
 ### farm.SamplingPoint (`water_sampling_points`)
@@ -4076,7 +4078,7 @@ A person's record that an annual duty outside this system was done for a site an
 | year | smallint |  |  | system: the year the link names | reports | reports |
 | done_on | date |  |  | DutyDoneForm | reports | reports |
 | reference | varchar(200) |  |  | DutyDoneForm | reports | reports |
-| recorded_by_id | integer | yes | auth_user (SET_NULL) | system: the person who recorded it | farm, farm/stock, reports | farm, farm/stock, reports |
+| recorded_by_id | integer | yes | auth_user (SET_NULL) | system: the person who recorded it | farm, farm/stock, farm/water, reports | farm, farm/stock, farm/water, reports |
 | recorded_at | timestamp with time zone |  |  | system: set when saved | machine: when it was recorded: the activity log says it with who |  |
 
 <a id="reportslosscategory"></a>

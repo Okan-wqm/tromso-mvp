@@ -765,6 +765,18 @@ msgstr[0] "%(count)d enhet kritisk"
 msgstr[1] "%(count)d enheter kritiske"
 
 #, python-format
+msgid "%(count)d unit whose last value is too old"
+msgid_plural "%(count)d units whose last value is too old"
+msgstr[0] "%(count)d enhet med for gammel siste verdi"
+msgstr[1] "%(count)d enheter med for gammel siste verdi"
+
+#, python-format
+msgid "%(count)d unit whose value cannot be evaluated"
+msgid_plural "%(count)d units whose value cannot be evaluated"
+msgstr[0] "%(count)d enhet med en verdi som ikke kan vurderes"
+msgstr[1] "%(count)d enheter med en verdi som ikke kan vurderes"
+
+#, python-format
 msgid "%(count)d unit with a warning"
 msgid_plural "%(count)d units with a warning"
 msgstr[0] "%(count)d enhet med en advarsel"
@@ -781,6 +793,18 @@ msgid "%(count)d unit with no recent data"
 msgid_plural "%(count)d units with no recent data"
 msgstr[0] "%(count)d enhet uten nye data"
 msgstr[1] "%(count)d enheter uten nye data"
+
+#, python-format
+msgid "%(count)d unit without a value"
+msgid_plural "%(count)d units without a value"
+msgstr[0] "%(count)d enhet uten verdi"
+msgstr[1] "%(count)d enheter uten verdi"
+
+#, python-format
+msgid "%(count)d unit would have no limit for it: %(units)s."
+msgid_plural "%(count)d units would have no limit for it: %(units)s."
+msgstr[0] "%(count)d enhet ville ikke ha noen grense for det: %(units)s."
+msgstr[1] "%(count)d enheter ville ikke ha noen grense for det: %(units)s."
 
 #, python-format
 msgid "%(count)d warning"
@@ -809,6 +833,10 @@ msgstr[1] "%(count)d tilbakeholdelsesrader lagret."
 #, python-format
 msgid "%(count)s (voided, not entered again yet)"
 msgstr "%(count)s (annullert, ikke registrert på nytt ennå)"
+
+#, python-format
+msgid "%(count)s OK"
+msgstr "%(count)s OK"
 
 #, python-format
 msgid "%(count)s channel"
@@ -1011,6 +1039,12 @@ msgstr[0] "%(count)s utstyrsenhet er ikke knyttet til noe system."
 msgstr[1] "%(count)s utstyrsenheter er ikke knyttet til noe system."
 
 #, python-format
+msgid "%(count)s place waits for a water sample today"
+msgid_plural "%(count)s places wait for a water sample today"
+msgstr[0] "%(count)s sted venter på en vannprøve i dag"
+msgstr[1] "%(count)s steder venter på en vannprøve i dag"
+
+#, python-format
 msgid "%(count)s probe to calibrate"
 msgid_plural "%(count)s probes to calibrate"
 msgstr[0] "%(count)s sonde å kalibrere"
@@ -1127,6 +1161,10 @@ msgid "%(count)s unit with critical or warning water has no open alarm."
 msgid_plural "%(count)s units with critical or warning water have no open alarm."
 msgstr[0] "%(count)s enhet med kritisk vann eller vann over et varsel har ingen åpen alarm."
 msgstr[1] "%(count)s enheter med kritisk vann eller vann over et varsel har ingen åpen alarm."
+
+#, python-format
+msgid "%(count)s until now"
+msgstr "%(count)s til nå"
 
 #, python-format
 msgid "%(count)s warning"
@@ -1706,6 +1744,22 @@ msgstr "%(kind)s «%(record)s» beholder %(field)s «%(now)s», satt etter slett
 #, python-format
 msgid "%(kind)s: %(left)s of %(allowed)s days left in %(year)s"
 msgstr "%(kind)s: %(left)s av %(allowed)s dager igjen i %(year)s"
+
+#, python-format
+msgid ""
+"%(label)s %(value)s at %(point)s is more than %(limit)s from the last one: check the value, its "
+"unit and the point."
+msgstr ""
+"%(label)s %(value)s ved %(point)s er mer enn %(limit)s fra den siste: kontroller verdien, enheten"
+" den er målt i, og prøvepunktet."
+
+#, python-format
+msgid ""
+"%(label)s %(value)s at %(point)s: the last one, of %(time)s, was %(last)s. A change of more than "
+"%(limit)s is asked about: check the value, its unit and the point."
+msgstr ""
+"%(label)s %(value)s ved %(point)s: den siste, fra %(time)s, var %(last)s. En endring på mer enn "
+"%(limit)s spørres det om: kontroller verdien, enheten den er målt i, og prøvepunktet."
 
 #, python-format
 msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
@@ -4509,6 +4563,9 @@ msgstr ""
 msgid "A sample is a whole number of fish."
 msgstr "Et utvalg er et helt antall fisk."
 
+msgid "A sample is entered again in place of one recorded here, once."
+msgstr "En prøve registreres på nytt i stedet for en som er registrert her, én gang."
+
 msgid "A sample is the number of fish weighed and their weight together."
 msgstr "En prøve er antall fisk veid og samlet vekt."
 
@@ -5800,12 +5857,12 @@ msgstr "Brukt mengde"
 
 msgid ""
 "Amounts of the pure substance, for the volume (System tab); a solution or a technical grade "
-"weighs more (divide by its strength). Dose in parts and measure the pH again: a strong base or "
-"acid moves the pH fast where it goes in."
+"weighs more: give its strength (Reagents tab), and what to weigh of it is said beside. Dose in "
+"parts and measure the pH again: a strong base or acid moves the pH fast where it goes in."
 msgstr ""
-"Mengder av rent stoff, for volumet (fanen System); en løsning eller en teknisk kvalitet veier mer"
-" (del på styrken). Doser i porsjoner og mål pH igjen: en sterk base eller syre flytter pH raskt "
-"der den tilsettes."
+"Mengder av rent stoff, for volumet (fanen System); en løsning eller en teknisk kvalitet veier "
+"mer: oppgi styrken (fanen Kjemikalier), så står det ved siden av hvor mye som skal veies av den. "
+"Doser i porsjoner og mål pH igjen: en sterk base eller syre flytter pH raskt der den tilsettes."
 
 msgid "An active profile has points: set it to draft or retired first to remove them all."
 msgstr "En aktiv profil har punkter: sett den til utkast eller avviklet først for å fjerne alle."
@@ -6422,6 +6479,9 @@ msgstr "Kristi himmelfartsdag"
 
 msgid "Ash (%)"
 msgstr "Aske (%)"
+
+msgid "Ask about a change of more than"
+msgstr "Spør ved en endring på mer enn"
 
 #, python-format
 msgid "Ask about a loss or a recount above (% of the fish)"
@@ -7666,6 +7726,11 @@ msgstr ""
 "Kontroller saliniteten: ledningsevnen er som sjøvann på 5 ‰ eller mer (PSS-78) i vann uten "
 "salinitet; oppgi saliniteten, eller enhetens vannopprinnelse."
 
+msgid "Check them against the meter. Going on is stored with what is shown here and logged as critical."
+msgstr ""
+"Kontroller dem mot måleren. At du går videre, lagres med det som vises her, og loggføres som "
+"kritisk."
+
 msgid ""
 "Check them against the unit and what you counted or weighed. Going on is stored with what is "
 "shown here and logged as critical."
@@ -8413,6 +8478,9 @@ msgstr "Rett det på %(site)s (Anlegg › Lokaliteter, fanen Rapporter)."
 
 msgid "Correct the treatment"
 msgstr "Rett behandlingen"
+
+msgid "Correct the water sample"
+msgstr "Rett vannprøven"
 
 msgid "Corrected"
 msgstr "Rettet"
@@ -9352,6 +9420,9 @@ msgstr "Last ned registreringene (CSV)"
 msgid "Download the rows below as CSV, up to %(limit)s rows"
 msgstr "Last ned radene nedenfor som CSV, opptil %(limit)s rader"
 
+msgid "Download the samples (CSV)"
+msgstr "Last ned prøvene (CSV)"
+
 msgid "Download the warnings (CSV)"
 msgstr "Last ned advarslene (CSV)"
 
@@ -9835,6 +9906,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"Entered again in place of the sample of %(point)s at %(moment)s that was voided (%(reason)s): put"
+" right what was wrong."
+msgstr ""
+"Registreres på nytt i stedet for prøven fra %(point)s, %(moment)s, som ble annullert "
+"(%(reason)s): rett det som var galt."
+
+#, python-format
+msgid ""
 "Entered again in place of the voided %(operation)s of %(date)s, which happened at %(time)s: on "
 "that day at the same locations it keeps that time and its place unless you give another; on "
 "another day or at other locations it is a new entry, whose time is asked when its day has a "
@@ -10108,6 +10187,10 @@ msgstr "Alle årsaker"
 
 msgid "Every record the report read is listed, also one that moves none of its figures."
 msgstr "Alle registreringer rapporten leste, er med, også de som ikke endrer noen av tallene."
+
+#, python-format
+msgid "Every sample chosen from %(start)s to %(end)s is in the file, as it was measured."
+msgstr "Alle valgte prøver fra %(start)s til %(end)s er i filen, slik de ble målt."
 
 msgid "Every site"
 msgstr "Alle lokaliteter"
@@ -11540,6 +11623,9 @@ msgstr "Fra bunnen til kanten."
 msgid "From the plan of %(date)s: it is linked to the plan when it is recorded."
 msgstr "Fra planen for %(date)s: den knyttes til planen når den registreres."
 
+msgid "From the product’s label. Empty: not known, the amounts are of the pure substance only."
+msgstr "Fra produktets etikett. Tomt: ikke kjent, mengdene gjelder bare det rene stoffet."
+
 msgid "From the start"
 msgstr "Fra starten"
 
@@ -12862,6 +12948,15 @@ msgstr "I biblioteket"
 msgid "In the list already, left as they are: %(days)s."
 msgstr "Er alt i listen og blir stående som de er: %(days)s."
 
+msgid ""
+"In the parameter’s own unit. A value typed further than this from the last one taken at the point"
+" in the 30 days before it is asked about, never refused (8.0 typed as 28.0). Empty: never asked. "
+"The program starts wide: set your own, with your fish-health service."
+msgstr ""
+"I parameterens egen enhet. En verdi som tastes inn lenger fra den siste som ble tatt ved punktet "
+"i de 30 dagene før, blir det spurt om, aldri avvist (8,0 tastet som 28,0). Tomt: det spørres "
+"aldri. Programmet starter vidt: sett deres egen, sammen med fiskehelsetjenesten."
+
 msgid "In the parameter’s unit. 0: no deadband."
 msgstr "I parameterens enhet. 0: ikke noe dødbånd."
 
@@ -13261,6 +13356,13 @@ msgstr ""
 
 msgid ""
 "It stops counting: the latest values and statuses are worked out again without it. To correct a "
+"sample, use Correct: it is voided and entered again in one save."
+msgstr ""
+"Den teller ikke lenger: de siste verdiene og statusene regnes ut på nytt uten den. For å rette en"
+" prøve, bruk Rett: den annulleres og registreres på nytt i én lagring."
+
+msgid ""
+"It stops counting: the latest values and statuses are worked out again without it. To correct a "
 "sample, void it and enter it again."
 msgstr ""
 "Den slutter å telle: de siste verdiene og statusene regnes ut igjen uten den. For å rette en "
@@ -13458,6 +13560,9 @@ msgstr "Enhetene har lagerposter: sett statusen til Stengt i stedet."
 
 msgid "Its volume cannot be calculated from its shape: enter it as measured or as drawn."
 msgstr "Volumet kan ikke beregnes ut fra formen: oppgi det som målt eller som tegnet."
+
+msgid "Its water volume is not stated: enter it (System tab), or the doses are per m³ only."
+msgstr "Vannvolumet er ikke oppgitt: skriv det inn (fanen System), ellers er dosene bare per m³."
 
 msgid "JSON"
 msgstr "JSON"
@@ -14724,6 +14829,9 @@ msgstr "Mer enn %(count)d elementer: et så fullt kort er vanskelig å lese på 
 #, python-format
 msgid "More than %(rows)d points: choose a production department or a system."
 msgstr "Mer enn %(rows)d punkter: velg en produksjonsavdeling eller et system."
+
+msgid "More than 0."
+msgstr "Mer enn 0."
 
 msgid "More than two widgets are large: the large ones no longer stand out."
 msgstr "Mer enn to elementer er store: de store skiller seg ikke lenger ut."
@@ -16237,6 +16345,10 @@ msgstr "Ikke invitert: ingen e-postadresse. Legg til en, og send deretter invita
 msgid "Not invited: the account is inactive."
 msgstr "Ikke invitert: kontoen er inaktiv."
 
+#, python-format
+msgid "Not judged: %(units)s."
+msgstr "Ikke vurdert: %(units)s."
+
 msgid "Not known"
 msgstr "Ikke kjent"
 
@@ -16327,6 +16439,10 @@ msgstr ""
 
 msgid "Not saved"
 msgstr "Ikke lagret"
+
+#, python-format
+msgid "Not saved yet. %(effect)s Save again to keep it."
+msgstr "Ikke lagret ennå. %(effect)s Lagre på nytt for å beholde den."
 
 msgid ""
 "Not saved: the library is reading as many PDFs as it reads at once. Wait a minute, then save "
@@ -19527,6 +19643,9 @@ msgstr "Si hva det var: metoden eller årsaken er «annen»."
 
 msgid "Say what it was: the reason is “other”."
 msgstr "Skriv hva det var: årsaken er «annet»."
+
+msgid "Say what was wrong: the sample recorded before is voided with it."
+msgstr "Si hva som var galt: prøven som var registrert før, annulleres med det."
 
 msgid "Say what was wrong: the treatment recorded before is voided with it."
 msgstr "Si hva som var galt: behandlingen som var registrert før, annulleres med det."
@@ -23946,8 +24065,15 @@ msgid "The same quantity"
 msgstr "Samme mengde"
 
 #, python-format
+msgid "The sample of %(point)s at %(moment)s is voided when you save, and this one stands in its place."
+msgstr "Prøven fra %(point)s, %(moment)s, annulleres når du lagrer, og denne står i dens sted."
+
+#, python-format
 msgid "The sample of %(time)s at %(point)s gives no value (%(why)s): measure there again."
 msgstr "Prøven fra %(time)s ved %(point)s gir ingen verdi (%(why)s): mål der igjen."
+
+msgid "The sample recorded before is voided with this reason when you save."
+msgstr "Prøven som var registrert før, annulleres med denne grunnen når du lagrer."
 
 msgid "The save was stopped; it may already be recorded: check the list before saving again."
 msgstr "Lagringen ble stoppet; den kan allerede være registrert: sjekk listen før du lagrer igjen."
@@ -27072,6 +27198,9 @@ msgstr "Hva den er, og hvor langt vektene dens er til å stole på."
 msgid "What it sets"
 msgstr "Hva den setter"
 
+msgid "What it would change now"
+msgstr "Hva den ville endre nå"
+
 msgid "What may be done"
 msgstr "Hva som kan gjøres"
 
@@ -27761,6 +27890,10 @@ msgstr ""
 "stengt fra i dag. Åpnes den igjen, har den ingen slik dag."
 
 #, python-format
+msgid "With this limit, by the water as it is now: %(told)s."
+msgstr "Med denne grensen, etter vannet slik det er nå: %(told)s."
+
+#, python-format
 msgid ""
 "With this, %(amount)s of %(medicine)s is taken for the treatment: %(percent)s %% above the "
 "%(given)s its dose gives (%(basis)s; asked above %(limit)s %%). Check the quantity, the dose and "
@@ -28393,6 +28526,18 @@ msgstr "som PO₄ (mg/L fosfat)"
 
 msgid "as PO₄: mg/L of phosphate"
 msgstr "som PO₄: mg/L fosfat"
+
+#, python-format
+msgid "as a %(strength)s %% product: %(amount)s g"
+msgstr "som et %(strength)s %% produkt: %(amount)s g"
+
+#, python-format
+msgid "as a %(strength)s %% product: %(amount)s g/m³"
+msgstr "som et %(strength)s %% produkt: %(amount)s g/m³"
+
+#, python-format
+msgid "as a %(strength)s %% product: %(amount)s kg"
+msgstr "som et %(strength)s %% produkt: %(amount)s kg"
 
 msgid "as for food fish"
 msgstr "som for matfisk"
@@ -29698,6 +29843,9 @@ msgstr[1] "mer enn %(days)d dager"
 msgid "n.d."
 msgstr "u.å."
 
+msgid "never the corrected sample’s own"
+msgstr "aldri den rettede prøvens egen"
+
 msgid "next day"
 msgstr "neste dag"
 
@@ -30708,6 +30856,15 @@ msgstr "styrken til %(medicine)s er ikke registrert (Referansedata › Legemidle
 msgid "the temperature profile %(profile)s has no points"
 msgstr "temperaturprofilen %(profile)s har ingen punkter"
 
+msgid "the total volume stated for the system"
+msgstr "det oppgitte totalvolumet for systemet"
+
+msgid "the unit’s own water volume, from its size and water depth: the water of its system is more"
+msgstr "enhetens eget vannvolum, fra størrelsen og vanndybden: vannet i systemet er mer"
+
+msgid "the unit’s water volume, from its size and water depth"
+msgstr "enhetens vannvolum, fra størrelsen og vanndybden"
+
 msgid "the view chosen on this screen"
 msgstr "visningen valgt på denne skjermen"
 
@@ -31020,6 +31177,10 @@ msgstr "{label} fjernet."
 #, python-brace-format
 msgid "{unit} is now {state}."
 msgstr "{unit} er nå {state}."
+
+#, python-brace-format
+msgid "{} in the product (% by weight)"
+msgstr "{} i produktet (vektprosent)"
 
 msgid "°C"
 msgstr "°C"

@@ -1,12 +1,13 @@
 from datetime import timedelta
 
 from django.contrib import messages
-from django.db.models import BooleanField, ExpressionWrapper, Q
+from django.db.models import BooleanField, ExpressionWrapper, OuterRef, Q, Subquery
+from django.urls import reverse
 from django.utils import formats, timezone
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from core import listprops as L, navigation
-from core.crud import Mount, Resource
+from core.crud import Mount, Resource, mount_of, mounted_name
 from core.dates import read_day
 from farm.models.site import zone_of
 from farm.stock.dates import site_today
@@ -14,7 +15,7 @@ from farm.stock.dates import site_today
 from .. import clock, read, rules, scope, services
 from ..templatetags.hr import on_clock
 from ..forms.attendance import AttendanceRecordForm
-from ..models import AttendanceRecord, SchedulingSettings
+from ..models import AttendanceRecord, ClockOutProposal, SchedulingSettings
 from ..names import person_match
 
 
@@ -104,7 +105,10 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
                                  clock_in__lt=clock.start_of_day(last + timedelta(days=1), zone))
         too_old = rules.forgotten_before(timezone.now(), SchedulingSettings.get().forgotten_after_hours)
         objects = objects.annotate(forgotten=ExpressionWrapper(Q(clock_out__isnull=True, clock_in__lt=too_old),
-                                                               output_field=BooleanField()))
+                                                               output_field=BooleanField()),
+                                   # when the person says they left (hr.services.propose_clock_out): beside an open stretch,
+                                   # and beside a closed one that was closed with another time
+                                   said_left=Subquery(ClockOutProposal.objects.filter(record=OuterRef('pk')).values('left_at')[:1]))
         # each record carries `zone_name`, the clock that governs it (hr.read.governed, by `scoped`), so the page shows
         # the times on the site's clock
         return objects, {'first': first, 'last': last}
@@ -123,11 +127,15 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
             return formats.date_format(on_clock(value, record.zone_name), 'DATETIME_FORMAT')
 
         def clock_out(record):
+            said = [] if record.said_left in (None, record.clock_out) else [
+                gettext('Time given by the person: %(left)s') % {'left': moment(record.said_left, record)}]
             if record.clock_out:
-                return L.cell(moment(record.clock_out, record))
+                return L.cell(moment(record.clock_out, record), sub=said)
             if record.forgotten:
-                return L.cell(chip=L.chip('warning', _('Clock-out forgotten')))
-            return L.cell(chip=L.chip('ok', _('In')))
+                return L.cell(chip=L.chip('warning', _('Clock-out forgotten')), sub=said)
+            return L.cell(chip=L.chip('ok', _('In')), sub=said)
+
+        confirm = mounted_name('hr:clock_out_confirm', mount_of(view.request))
 
         rows = []
         for record in objects:
@@ -140,7 +148,9 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
                 # the reason a time was typed by hand, or corrected: the evidence for hours that are paid and inspected
                 'how': L.cell(record.get_via_display(), sub=[record.note] if record.note and services.may_read_note(
                     view.request.user, record, context.get('can_change')) else ()),
-            }, [*([L.link(view.url('edit', record.pk), _('Correct'), 'pencil')] if may('change') else []),
+            }, [*([L.link(f'{reverse(confirm, args=[record.pk])}?list', _('Close with this time'), 'user-check')]
+                  if record.said_left and not record.clock_out and may('change') else []),
+                *([L.link(view.url('edit', record.pk), _('Correct'), 'pencil')] if may('change') else []),
                 *([L.link(view.url('delete', record.pk), _('Void'), 'trash', danger=True)] if may('delete') else [])],
                 status='warning' if record.forgotten and not record.clock_out else None))
         return {'columns': [L.column('employee', _('Employee')), L.column('in', _('Clock in')),

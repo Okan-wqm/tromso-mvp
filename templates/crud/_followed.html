@@ -1,0 +1,8 @@
+{% load assets i18n %}{% comment %} A list that asks for itself again while it is in view, in both looks (`follow`, core/followed.py): its part
+   (follow.template) is merged by key (frontend/poll.ts), so what is typed, open, scrolled or in focus stays; an answer
+   that does not come is said above it, wherever the page is scrolled to, and a screen reader is told of that and of what
+   an answer brings in with `data-say` (frontend/announce.ts), never of a round. {% endcomment %}
+<div class="followed" data-poll="{{ follow.url }}" data-poll-every="{{ follow.seconds }}" data-poll-merge="data-key" data-poll-stale-after="1" data-poll-steady>{% include follow.template %}</div>
+<p class="sr-only followed-said" aria-live="assertive" data-more="{% trans "{count} more." %}" data-updated="{% trans "Updated again." %}"></p>
+<noscript><p class="panel-help">{% trans "Without JavaScript this list does not follow by itself." %} <a href="">{% trans "Load it again" %}</a></p></noscript>
+<script type="module" src="{% asset 'js/announce.js' %}"></script>

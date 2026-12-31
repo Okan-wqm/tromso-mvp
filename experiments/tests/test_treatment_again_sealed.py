@@ -31,7 +31,8 @@ class SealedAgainTests(TestCase):
 
     def test_the_address_of_the_trials_treatment_says_nothing_outside_it(self):
         told = self.dialog(self.outsider)
-        self.assertNotContains(told, 'XQZ')
+        self.assertEqual(told.status_code, 200)
+        self.assertNotIn('XQZ', world.page_text(told))
         self.assertNotIn('replaces', told.context['form'].initial)
         self.assertContains(self.dialog(self.member), 'XQZ treatment')
 

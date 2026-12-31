@@ -12,7 +12,7 @@ from django.utils.formats import date_format
 
 from core import sealing
 from core.models import AuditLog
-from core.testing import DialogPages
+from core.testing import DialogPages, NoMidnightInside
 from farm.models import ProtocolAssignment
 from farm.models.site import zone_of
 from farm.stock import services as stock_services
@@ -167,7 +167,7 @@ class EndPageTests(DialogPages, AmendTestCase):
                                                 'reason': 'Again'}).status_code, 422)
 
 
-class LeavingTests(TestCase):
+class LeavingTests(NoMidnightInside, TestCase):
     """What the dialogs say of a confidential trial's tank before it leaves (D-5)."""
 
     @classmethod

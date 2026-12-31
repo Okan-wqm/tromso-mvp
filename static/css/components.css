@@ -233,6 +233,7 @@ div.choices label { display: inline-flex; align-items: center; gap: .375rem; fon
   font-weight: 600;
   text-align: left;
 }
+@media print { .matrix-group { break-after: avoid; } }     /* a heading never the last line of a sheet (what a role opens) */
 .matrix tbody:last-child tr:last-child > * { border-bottom: 0; }
 .matrix-check { display: inline-grid; place-items: center; padding: .25rem; cursor: pointer; }
 
@@ -1340,6 +1341,10 @@ mark { padding: 0 .125rem; border-radius: var(--radius-chip); background: var(--
   border-left: 4px solid var(--warn); background: var(--warn-tint); color: var(--warn-text); font-size: var(--fs-small); font-weight: 600;
 }
 :is(.chat-messages, .chat-list)[data-poll-note]::before { position: sticky; top: 0; z-index: 1; }
+/* A list that asks for itself again (templates/crud/_followed.html): its wrappers take no place of their own, so the page
+   stands as without them; that it is not updated stays in sight down the whole of the list. */
+.followed, .followed-part { display: contents; }
+.followed[data-poll-note]::before { position: sticky; top: calc(var(--topbar-h, 0px) + .5rem); z-index: 3; }
 /* the menu's count has no room for words: a question mark, the words as its title */
 .rail-badge[data-poll-note] { display: inline-flex; }
 .rail-badge[data-poll-note]::after { content: "?"; margin-left: 2px; }

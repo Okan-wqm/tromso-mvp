@@ -3,7 +3,8 @@ record-form island from the same view and address as the classic dialog: what it
 partial the classic dialog includes: the request, and for an approval the person's planned shifts in it), the note
 (hr.forms.leave.LeaveDecisionForm; none for a cancellation), the way back, and Approve, Reject or Cancel. Served under HR and again under Production › Team.
 And Add Norway's public holidays: the year and a tick a day (hr.forms.scheduling.NorwayHolidaysForm); and Copy the plan of a
-week: the week it goes to, a tick a person, and what the rules say of the plan it would make (hr.forms.roster.CopyWeekForm)."""
+week: the week it goes to, a tick a person, and what the rules say of the plan it would make (hr.forms.roster.CopyWeekForm).
+And the time a person gives for a forgotten clock-out, and the lead's closing with it (hr.forms.attendance)."""
 from django.utils.translation import gettext_lazy as _
 
 from core import formpanels, listprops as L
@@ -39,3 +40,8 @@ def copy_week(request, context):
         L.column('person', _('Employee')), L.column('says', _('What the marks say'))], said_of, caption=True) if said_of else None
     return props(request, context, said(request, 'hr/_roster_copy_intro.html', context), submit=_('Copy the plan'),
                  leave_out=() if form.offered else ['people'], submit_disabled=not form.offered, after=[marked])
+
+
+@register('hr/clock_out_given.html')
+def clock_out_given(request, context):
+    return props(request, context, said(request, 'hr/_clock_out_given.html', context))

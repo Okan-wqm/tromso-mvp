@@ -13,7 +13,9 @@ const day = (at: Date): string => `${two(at.getDate())}.${two(at.getMonth() + 1)
 /** Says on a polled part that it was last updated at `since`, that it may no longer be read, or (live) nothing. */
 export function mark(element: HTMLElement, state: string, since: Date): void {
   if ('staleText' in element.dataset || 'unreadText' in element.dataset) return;
-  const words = host && (state === 'stale' ? host.dataset.stale?.replace('%s', clock(since)) : state === 'gone' ? host.dataset.gone : '');
+  // a list that says from when it is (crud/_followed.html) says it here on the same clock, the company's, not the browser's
+  const at = element.querySelector<HTMLElement>('[data-as-of]')?.dataset.asOf || clock(since);
+  const words = host && (state === 'stale' ? host.dataset.stale?.replace('%s', at) : state === 'gone' ? host.dataset.gone : '');
   if (words) {
     element.dataset.pollNote = words;
     element.title = words;             // the menu's badge has no room for them
@@ -38,10 +40,10 @@ export function signedOut(): void {
   show('signedout');
 }
 
-/** A page left open over midnight still shows yesterday's meals, rounds and tasks as today's. A wall and the monitoring
- * grid are drawn again by themselves. */
+/** A page left open over midnight still shows yesterday's meals, rounds and tasks as today's. A wall, the monitoring
+ * grid and a list that follows (crud/_followed.html) are drawn again by themselves. */
 function overnight(): void {
-  if (document.documentElement.dataset.wall !== undefined || document.querySelector('.monitor-grid[data-poll]')) return;
+  if (document.documentElement.dataset.wall !== undefined || document.querySelector('.monitor-grid[data-poll], .followed[data-poll]')) return;
   if (day(new Date()) !== day(opened)) show('day', `${day(opened)} ${clock(opened)}`);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') overnight(); });

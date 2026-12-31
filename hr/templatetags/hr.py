@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from core.dates import company_zone
 
+from ..read import every_name_readers
 from ..services import may_read_note, own_record
 
 register = template.Library()
@@ -21,6 +22,12 @@ def note_of(context, record):
 def own_row(context, record):
     """Whether `record` is the viewer's own, which someone else corrects (hr.services.own_record): it has no buttons."""
     return own_record(context['request'].user, record.employee)
+
+
+@register.simple_tag
+def nobody_reads_every_name():
+    """Whether nobody but the platform admins could read out the list for an evacuation (hr.read.every_name_readers)."""
+    return not every_name_readers().exists()
 
 
 @register.filter

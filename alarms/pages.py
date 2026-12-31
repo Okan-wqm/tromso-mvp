@@ -4,7 +4,7 @@ by its view in alarms/views.py exactly as for the classic page (the same rows, t
 worded with the classic template's msgids (templates/alarms/alarm_list.html, alarm_snoozes.html), so core.pagesays holds
 each new page to its old one. The pages' safety lines (whether the alarms are checked and sent, nothing sent while no
 transport is connected, the units that need a look, the worker, a flood) stay the server's, above the list and first, as
-the classic page says them (templates/alarms/_list_above_next.html)."""
+the classic page says them (templates/alarms/_list_above_next.html, _list_head_next.html)."""
 from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext

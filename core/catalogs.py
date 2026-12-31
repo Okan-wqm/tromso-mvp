@@ -56,9 +56,10 @@ def mo_path(language):
 
 
 def is_built(language):
-    """Whether the .mo file exists and is not older than the .po file it was built from."""
+    """Whether the .mo file exists, is not older than the .po file it was built from and can be read by whoever runs this: the
+    image's is built by root and read by the program's own user, and a page in a language it cannot read is a server error."""
     po, mo = po_path(language), mo_path(language)
-    return po.exists() and mo.exists() and mo.stat().st_mtime >= po.stat().st_mtime
+    return po.exists() and mo.exists() and mo.stat().st_mtime >= po.stat().st_mtime and os.access(mo, os.R_OK)
 
 
 def extract_template(fileobj, keywords, comment_tags, options):
@@ -135,7 +136,8 @@ def compile(language):
     """Writes the language's .mo file. Other processes may be loading it meanwhile (the parallel test workers each
     build the catalogs, a running server reads them), so a reader must never meet a half-written file: the new file is
     written beside the old one and takes its place in one step, and a file that would not change is left as it is
-    (only its time is brought up to the .po file's, for `is_built`)."""
+    (only its time is brought up to the .po file's, for `is_built`). Everybody may read it, as any file of the program:
+    a temporary file is its maker's alone, and the image's is made by root."""
     path = mo_path(language)
     file = io.BytesIO()
     write_mo(file, load(language))
@@ -148,6 +150,7 @@ def compile(language):
     try:
         with os.fdopen(handle, 'wb') as written:
             written.write(content)
+        os.chmod(temporary, 0o644)
         os.replace(temporary, path)
     except BaseException:
         Path(temporary).unlink(missing_ok=True)

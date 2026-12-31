@@ -10,8 +10,8 @@ from zoneinfo import ZoneInfo
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import override_settings
-from django.utils import timezone
 
+from core.testing import database_now
 from farm.tests.helpers import may_record, point_of, stock_fish
 from farm.tests.test_stock import make_unit
 
@@ -234,7 +234,7 @@ class EvenThatReachesNobodyTests(NobodyCase):
         self.assertEqual(outbox.send_due(self.at(8)).undeliverable, 0)
 
     def test_the_workers_row_is_what_the_watch_says(self):
-        now = timezone.now()
+        now = database_now()                                         # the clock the watch reads the row by
         AlarmWorkerStatus.objects.create(name='alarms', state=WorkerState.RUNNING, started_at=now, heartbeat_at=now,
                                          last_pass_at=now,
                                          last_ok_pass_at=now, last_send_at=now, stale_after_seconds=60,

@@ -5267,8 +5267,10 @@
             "crud",
             "experiments",
             "farm",
+            "farm/health",
             "farm/management/commands",
             "farm/models",
+            "farm/stock",
             "inventory",
             "monitoring",
             "reports",
@@ -5281,6 +5283,8 @@
             "crud",
             "experiments",
             "farm",
+            "farm/health",
+            "farm/stock",
             "inventory",
             "monitoring",
             "reports",
@@ -5634,9 +5638,11 @@
         "reports/tests/test_twice_at_once.py",
         "reports/tests/test_voided_events.py",
         "tasks/tests/test_erased_words.py",
+        "tasks/tests/test_finish_from_list.py",
         "tasks/tests/test_migration_touched.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_private_text.py",
+        "tasks/tests/test_record_of_a_task.py",
         "tasks/tests/test_reopen_keeps.py",
         "tasks/tests/test_series.py",
         "hr/tests/test_attendance.py",
@@ -5905,9 +5911,12 @@
           "how": "system",
           "why": "written by core.sealing.log_access when the record is read",
           "read_by": [
+            "farm",
             "sensors-ingest/src"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "farm"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -17943,6 +17952,7 @@
           ],
           "shown_at": [
             "experiments",
+            "farm",
             "farm/feeding",
             "farm/handling",
             "farm/health",
@@ -18464,6 +18474,7 @@
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_compute.py",
+        "tasks/tests/test_record_of_a_task.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
@@ -19518,6 +19529,7 @@
         "reports/tests/test_labels.py",
         "reports/tests/test_outside_to_the_reader.py",
         "tasks/tests/test_pages_only_read.py",
+        "tasks/tests/test_record_of_a_task.py",
         "tasks/tests/test_series.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_constraints.py",
@@ -25860,7 +25872,8 @@
             "farm/resources",
             "farm/stock",
             "farm/water",
-            "sensors-ingest/src"
+            "sensors-ingest/src",
+            "tasks"
           ],
           "shown_at": [
             "alarms",
@@ -25869,7 +25882,8 @@
             "farm",
             "farm/health",
             "farm/resources",
-            "farm/water"
+            "farm/water",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -26518,14 +26532,16 @@
             "farm/water",
             "reports",
             "reports/compute",
-            "sensors-ingest/src"
+            "sensors-ingest/src",
+            "tasks"
           ],
           "shown_at": [
             "farm",
             "farm/stock",
             "farm/water",
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -33617,6 +33633,7 @@
         "reports/tests/test_filing_race.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_tabs.py",
+        "tasks/tests/test_record_of_a_task.py",
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_guard_inputs_sealed.py",
@@ -36013,7 +36030,8 @@
             "monitoring",
             "monitoring/cards",
             "reports",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "shown_at": [
             "the read page of units",
@@ -36028,7 +36046,8 @@
             "monitoring",
             "monitoring/cards",
             "reports",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -36191,7 +36210,8 @@
             "monitoring/cards",
             "reports",
             "reports/compute",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "shown_at": [
             "the read page of units",
@@ -36211,7 +36231,8 @@
             "monitoring/cards",
             "reports",
             "reports/compute",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -36267,7 +36288,8 @@
             "inventory",
             "monitoring",
             "reports",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -37038,11 +37060,13 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm/resources"
+            "farm/resources",
+            "tasks"
           ],
           "shown_at": [
             "the read page of units",
-            "farm/resources"
+            "farm/resources",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -37068,7 +37092,8 @@
             "farm/resources",
             "farm/stock",
             "monitoring",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "shown_at": [
             "the read page of units",
@@ -37077,7 +37102,8 @@
             "farm/resources",
             "farm/stock",
             "monitoring",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -37545,6 +37571,7 @@
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_slaughter_duty.py",
+        "tasks/tests/test_record_of_a_task.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_booked_system.py",
@@ -55140,6 +55167,7 @@
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
         "knowledge/tests/test_reading_limits.py",
+        "knowledge/tests/test_scans_and_quotes.py",
         "knowledge/tests/test_search.py",
         "knowledge/tests/test_source_changes.py",
         "inventory/tests/test_words.py"
@@ -55873,6 +55901,7 @@
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
+        "knowledge/tests/test_scans_and_quotes.py",
         "knowledge/tests/test_search.py",
         "knowledge/tests/test_services.py",
         "knowledge/tests/test_source_changes.py"
@@ -71710,6 +71739,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "tasks/tests/test_finish_from_list.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_races.py",
@@ -72171,6 +72201,41 @@
           "unseen": ""
         },
         {
+          "name": "record_kind",
+          "field": "record_kind",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "feeding",
+            "water",
+            "mortality",
+            "weighing",
+            "lice",
+            "treatment",
+            "health_event",
+            "transfer",
+            "grading",
+            "cull",
+            "harvest",
+            "delivery"
+          ],
+          "link": null,
+          "on_form": [
+            "TaskSeriesForm › General"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "tasks"
+          ],
+          "shown_at": [
+            "the read page of recurring tasks",
+            "tasks"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "priority",
           "field": "priority",
           "type": "varchar(10)",
@@ -72557,6 +72622,12 @@
           "conditional": false
         },
         {
+          "name": "chk_task_series_record",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_task_series_priority",
           "kind": "check",
           "fields": [],
@@ -72676,6 +72747,7 @@
             "title": "General",
             "description": "General",
             "category": "General",
+            "record_kind": "General",
             "priority": "General",
             "frequency": "Repeats",
             "interval": "Repeats",
@@ -72717,6 +72789,7 @@
         "tasks/tests/test_pages_only_read.py",
         "tasks/tests/test_private_text.py",
         "tasks/tests/test_races.py",
+        "tasks/tests/test_record_of_a_task.py",
         "tasks/tests/test_series.py",
         "experiments/tests/test_tasks_out_of_sight.py",
         "monitoring/tests/test_render.py"
@@ -73311,6 +73384,41 @@
           "unseen": ""
         },
         {
+          "name": "record_kind",
+          "field": "record_kind",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "feeding",
+            "water",
+            "mortality",
+            "weighing",
+            "lice",
+            "treatment",
+            "health_event",
+            "transfer",
+            "grading",
+            "cull",
+            "harvest",
+            "delivery"
+          ],
+          "link": null,
+          "on_form": [
+            "TaskForm › General"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "tasks"
+          ],
+          "shown_at": [
+            "the read page of tasks",
+            "tasks"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "priority",
           "field": "priority",
           "type": "varchar(10)",
@@ -73355,12 +73463,14 @@
           "read_by": [
             "config",
             "experiments",
-            "tasks"
+            "tasks",
+            "tasks/templatetags"
           ],
           "shown_at": [
             "config",
             "experiments",
-            "tasks"
+            "tasks",
+            "tasks/templatetags"
           ],
           "unread": "",
           "unseen": ""
@@ -73400,11 +73510,13 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "tasks"
+            "tasks",
+            "tasks/templatetags"
           ],
           "shown_at": [
             "the read page of tasks",
-            "tasks"
+            "tasks",
+            "tasks/templatetags"
           ],
           "unread": "",
           "unseen": ""
@@ -73829,6 +73941,12 @@
           "conditional": false
         },
         {
+          "name": "chk_tasks_record",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_tasks_priority",
           "kind": "check",
           "fields": [],
@@ -74003,6 +74121,7 @@
             "title": "General",
             "description": "General",
             "category": "General",
+            "record_kind": "General",
             "priority": "General",
             "batch": "Where",
             "due_date": "When and who",
@@ -74038,6 +74157,7 @@
         "farm/tests/story_ch12b.py",
         "tasks/tests/__init__.py",
         "tasks/tests/test_dialogs_next.py",
+        "tasks/tests/test_finish_from_list.py",
         "tasks/tests/test_migration_touched.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
@@ -74045,6 +74165,7 @@
         "tasks/tests/test_private_text.py",
         "tasks/tests/test_races.py",
         "tasks/tests/test_read.py",
+        "tasks/tests/test_record_of_a_task.py",
         "tasks/tests/test_series.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",

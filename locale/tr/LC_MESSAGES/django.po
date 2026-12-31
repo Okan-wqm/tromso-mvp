@@ -576,6 +576,12 @@ msgstr[0] "%(count)d tatil eklendi."
 msgstr[1] "%(count)d tatil eklendi."
 
 #, python-format
+msgid "%(count)d line of the checklist is not ticked: %(lines)s"
+msgid_plural "%(count)d lines of the checklist are not ticked: %(lines)s"
+msgstr[0] "Kontrol listesinde %(count)d satır işaretlenmedi: %(lines)s"
+msgstr[1] "Kontrol listesinde %(count)d satır işaretlenmedi: %(lines)s"
+
+#, python-format
 msgid "%(count)d line saved."
 msgid_plural "%(count)d lines saved."
 msgstr[0] "%(count)d satır kaydedildi."
@@ -1019,6 +1025,10 @@ msgid "%(count)s record you may not see"
 msgid_plural "%(count)s records you may not see"
 msgstr[0] "görme yetkiniz olmayan %(count)s kayıt"
 msgstr[1] "görme yetkiniz olmayan %(count)s kayıt"
+
+#, python-format
+msgid "%(count)s recorded at %(unit)s, the last on %(day)s by %(person)s."
+msgstr "%(unit)s için %(count)s kayıt var; sonuncusu %(day)s tarihinde. Kaydeden: %(person)s."
 
 #, python-format
 msgid ""
@@ -15713,6 +15723,9 @@ msgstr "Hiçbir hazır rol bunları açmaz; bir rolde kendiniz işaretleyin: %(a
 msgid "No recent data"
 msgstr "Güncel veri yok"
 
+msgid "No record"
+msgstr "Kayıt yok"
+
 msgid "No removed limit row found: the fish have no limit row for it."
 msgstr "Kaldırılmış sınır satırı bulunamadı: balıkların bunun için sınır satırı yok."
 
@@ -15876,6 +15889,9 @@ msgstr ""
 
 msgid "No text on this page."
 msgstr "Bu sayfada metin yok."
+
+msgid "No text was read from the PDF, so the quote could not be looked for in it."
+msgstr "PDF'den metin okunamadı; bu yüzden alıntı içinde aranamadı."
 
 msgid "No treatment in this unit in the last 90 days."
 msgstr "Son 90 günde bu birimde tedavi yok."
@@ -16313,6 +16329,14 @@ msgstr "Sunulurken hazır değildi"
 msgid "Not recorded"
 msgstr "Kaydedilmedi"
 
+#, python-format
+msgid "Not recorded at %(unit)s from %(first)s to %(last)s, as far as you may see."
+msgstr "%(unit)s için %(first)s - %(last)s arasında kayıt yok (görebildiğiniz kadarıyla)."
+
+#, python-format
+msgid "Not recorded at %(unit)s on %(first)s, as far as you may see."
+msgstr "%(unit)s için %(first)s tarihinde kayıt yok (görebildiğiniz kadarıyla)."
+
 msgid "Not reviewed yet. AI agents will act on reviewed entries only."
 msgstr "Henüz incelenmedi. Yapay zekâ ajanları yalnızca incelenmiş kayıtlara göre hareket edecek."
 
@@ -16455,6 +16479,9 @@ msgstr "Notlar"
 
 msgid "Notes (kept here, not sent to the authority)"
 msgstr "Notlar (burada saklanır, kuruma gönderilmez)"
+
+msgid "Nothing"
+msgstr "Hiçbir şey"
 
 #, python-format
 msgid ""
@@ -18780,6 +18807,10 @@ msgstr "Sunuldu olarak kaydedildi. Sunulan olduğu gibi saklanır."
 msgid "Recorded at"
 msgstr "Kaydedilme zamanı"
 
+#, python-format
+msgid "Recorded at %(unit)s on %(day)s by %(person)s."
+msgstr "%(unit)s için %(day)s tarihinde kaydedildi. Kaydeden: %(person)s."
+
 msgid "Recorded by"
 msgstr "Kaydeden"
 
@@ -19884,6 +19915,9 @@ msgstr "Günlük kaydı görün"
 
 msgid "See the feedings"
 msgstr "Yemlemeleri gör"
+
+msgid "See the task"
+msgstr "Görevi gör"
 
 msgid "See them on Monitoring"
 msgstr "İzleme ekranında görün"
@@ -22491,6 +22525,10 @@ msgid_plural "The final weighing was %(days)s days ago"
 msgstr[0] "Son tartım %(days)s gün önceydi"
 msgstr[1] "Son tartım %(days)s gün önceydi"
 
+#, python-format
+msgid "The first %(count)d by title:"
+msgstr "Başlığa göre ilk %(count)d belge:"
+
 msgid "The first and last proof of salt must fit in the window: fewer hours apart than its days hold."
 msgstr "İlk ve son tuz kanıtı pencereye sığmalıdır: aradaki saat, günlerin tuttuğundan az olmalıdır."
 
@@ -23665,6 +23703,9 @@ msgstr ""
 "Soru, kuruma sorular kaydındadır. Onaylayana kadar bildirimin kaydı reddedilir ve onayınız "
 "günlüğe yazılır."
 
+msgid "The quote is in the text of the PDF:"
+msgstr "Alıntının PDF'nin metnindeki yeri:"
+
 msgid ""
 "The quote was not found in the text of the PDF: check that it is copied exactly, and from this "
 "document."
@@ -23729,6 +23770,13 @@ msgstr ""
 
 msgid "The record is removed: the duty is owed again."
 msgstr "Kayıt kaldırıldı: yükümlülük yine gerekiyor."
+
+msgid ""
+"The record the job ends in, at the unit under Location. The task leads to its form, and says "
+"whether it was made."
+msgstr ""
+"İşin sonunda, Konum altındaki birimde yapılan kayıt. Görev formuna götürür ve kaydın yapılıp "
+"yapılmadığını söyler."
 
 msgid "The records changed after you looked at the report: review it again before you record the filing."
 msgstr "Siz raporu inceledikten sonra kayıtlar değişti: bildirimi kaydetmeden önce yeniden inceleyin."
@@ -24421,6 +24469,18 @@ msgstr ""
 #, python-format
 msgid "The text could not be read: %(reason)s"
 msgstr "Metin okunamadı: %(reason)s"
+
+#, python-format
+msgid "The text of %(count)d document could not be searched: none was read from its PDF, as with a scan."
+msgid_plural ""
+"The text of %(count)d documents could not be searched: none was read from their PDFs, as with "
+"scans."
+msgstr[0] ""
+"%(count)d belgenin metninde arama yapılamadı: PDF'sinden metin okunamadı, taranmış dosyalarda "
+"olduğu gibi."
+msgstr[1] ""
+"%(count)d belgenin metninde arama yapılamadı: PDF'lerinden metin okunamadı, taranmış dosyalarda "
+"olduğu gibi."
 
 msgid ""
 "The time between clock-in and clock-out; breaks are not taken off. A night counts on the day it "
@@ -25299,6 +25359,9 @@ msgstr "Bu sağlık olayı için zaten bir bildirim var: listeden açın."
 #, python-format
 msgid "This is %(days)s days of %(kind)s in %(year)s and %(left)s are left."
 msgstr "%(year)s yılında %(kind)s için %(days)s gün isteniyor, geriye %(left)s gün kaldı."
+
+msgid "This is recorded at one unit: choose a unit under Location, or nothing here."
+msgstr "Bu tek bir birimde kaydedilir: Konum altında bir birim seçin veya burada hiçbir şey seçmeyin."
 
 msgid ""
 "This is the server’s own check of itself, as it was when it was last heard. What exactly is wrong"
@@ -26950,6 +27013,9 @@ msgstr ""
 "%(date)s tarihinde biten tedaviden sonra %(medicine)s, lot %(lot)s ürününden kalan, sonraki "
 "kullanım için saklanmaz: eczaneye iade edilir veya imhaya teslim edilir."
 
+msgid "What is recorded"
+msgstr "Kaydedilen"
+
 msgid "What it had counted"
 msgstr "O zamana kadar saydıkları"
 
@@ -27967,6 +28033,9 @@ msgstr "%(channel)s kanalından ayrıldınız."
 
 msgid "You may not open this page"
 msgstr "Bu sayfayı açamazsınız"
+
+msgid "You may not read records of this kind, so it cannot be said here whether one was made."
+msgstr "Bu tür kayıtları okuma yetkiniz yok; bu yüzden kaydın yapılıp yapılmadığı burada söylenemez."
 
 msgid ""
 "You see the names of the people whose attendance or shifts you may read. The others are counted, "

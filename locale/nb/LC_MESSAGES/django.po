@@ -565,6 +565,12 @@ msgstr[0] "%(count)d helligdag lagt til."
 msgstr[1] "%(count)d helligdager lagt til."
 
 #, python-format
+msgid "%(count)d line of the checklist is not ticked: %(lines)s"
+msgid_plural "%(count)d lines of the checklist are not ticked: %(lines)s"
+msgstr[0] "%(count)d linje i sjekklisten er ikke krysset av: %(lines)s"
+msgstr[1] "%(count)d linjer i sjekklisten er ikke krysset av: %(lines)s"
+
+#, python-format
 msgid "%(count)d line saved."
 msgid_plural "%(count)d lines saved."
 msgstr[0] "%(count)d linje lagret."
@@ -1009,6 +1015,10 @@ msgid "%(count)s record you may not see"
 msgid_plural "%(count)s records you may not see"
 msgstr[0] "%(count)s registrering du ikke har tilgang til"
 msgstr[1] "%(count)s registreringer du ikke har tilgang til"
+
+#, python-format
+msgid "%(count)s recorded at %(unit)s, the last on %(day)s by %(person)s."
+msgstr "%(count)s registrert på %(unit)s, den siste %(day)s av %(person)s."
 
 #, python-format
 msgid ""
@@ -15654,6 +15664,9 @@ msgstr "Ingen ferdig rolle åpner disse; kryss dem av på en rolle selv: %(areas
 msgid "No recent data"
 msgstr "Ingen ferske data"
 
+msgid "No record"
+msgstr "Ingen registrering"
+
 msgid "No removed limit row found: the fish have no limit row for it."
 msgstr "Ingen fjernet grenserad funnet: fisken har ingen grenserad for den."
 
@@ -15819,6 +15832,9 @@ msgstr ""
 
 msgid "No text on this page."
 msgstr "Ingen tekst på denne siden."
+
+msgid "No text was read from the PDF, so the quote could not be looked for in it."
+msgstr "Ingen tekst ble lest fra PDF-en, så sitatet kunne ikke søkes etter i den."
 
 msgid "No treatment in this unit in the last 90 days."
 msgstr "Ingen behandling i denne enheten de siste 90 dagene."
@@ -16258,6 +16274,14 @@ msgstr "Ikke klar da den ble sendt inn"
 msgid "Not recorded"
 msgstr "Ikke registrert"
 
+#, python-format
+msgid "Not recorded at %(unit)s from %(first)s to %(last)s, as far as you may see."
+msgstr "Ikke registrert på %(unit)s fra %(first)s til %(last)s, så langt du har tilgang til å se."
+
+#, python-format
+msgid "Not recorded at %(unit)s on %(first)s, as far as you may see."
+msgstr "Ikke registrert på %(unit)s %(first)s, så langt du har tilgang til å se."
+
 msgid "Not reviewed yet. AI agents will act on reviewed entries only."
 msgstr "Ikke gjennomgått ennå. KI-agentene vil bare handle på gjennomgåtte oppføringer."
 
@@ -16403,6 +16427,9 @@ msgstr "Notater"
 
 msgid "Notes (kept here, not sent to the authority)"
 msgstr "Notater (lagres her, sendes ikke til myndigheten)"
+
+msgid "Nothing"
+msgstr "Ingenting"
 
 #, python-format
 msgid ""
@@ -18722,6 +18749,10 @@ msgstr "Registrert som innsendt. Det som ble sendt inn, beholdes slik det er."
 msgid "Recorded at"
 msgstr "Registrert"
 
+#, python-format
+msgid "Recorded at %(unit)s on %(day)s by %(person)s."
+msgstr "Registrert på %(unit)s %(day)s av %(person)s."
+
 msgid "Recorded by"
 msgstr "Registrert av"
 
@@ -19827,6 +19858,9 @@ msgstr "Se registeret dag for dag"
 
 msgid "See the feedings"
 msgstr "Se fôringene"
+
+msgid "See the task"
+msgstr "Se oppgaven"
 
 msgid "See them on Monitoring"
 msgstr "Se dem under Overvåking"
@@ -22423,6 +22457,10 @@ msgid_plural "The final weighing was %(days)s days ago"
 msgstr[0] "Sluttveiingen var for %(days)s dag siden"
 msgstr[1] "Sluttveiingen var for %(days)s dager siden"
 
+#, python-format
+msgid "The first %(count)d by title:"
+msgstr "De første %(count)d etter tittel:"
+
 msgid "The first and last proof of salt must fit in the window: fewer hours apart than its days hold."
 msgstr "Første og siste måling av salt må få plass i vinduet: færre timer imellom enn dagene rommer."
 
@@ -23596,6 +23634,9 @@ msgstr ""
 "Spørsmålet står i registeret over spørsmål til myndighetene. Registreringen avvises til du "
 "bekrefter, og bekreftelsen loggføres."
 
+msgid "The quote is in the text of the PDF:"
+msgstr "Sitatet står i teksten i PDF-en:"
+
 msgid ""
 "The quote was not found in the text of the PDF: check that it is copied exactly, and from this "
 "document."
@@ -23660,6 +23701,13 @@ msgstr ""
 
 msgid "The record is removed: the duty is owed again."
 msgstr "Registreringen er fjernet: plikten gjelder igjen."
+
+msgid ""
+"The record the job ends in, at the unit under Location. The task leads to its form, and says "
+"whether it was made."
+msgstr ""
+"Registreringen jobben ender i, på enheten under Plassering. Oppgaven fører til skjemaet og sier "
+"om den er gjort."
 
 msgid "The records changed after you looked at the report: review it again before you record the filing."
 msgstr ""
@@ -24352,6 +24400,18 @@ msgstr ""
 #, python-format
 msgid "The text could not be read: %(reason)s"
 msgstr "Teksten kunne ikke leses: %(reason)s"
+
+#, python-format
+msgid "The text of %(count)d document could not be searched: none was read from its PDF, as with a scan."
+msgid_plural ""
+"The text of %(count)d documents could not be searched: none was read from their PDFs, as with "
+"scans."
+msgstr[0] ""
+"Teksten i %(count)d dokument kunne ikke søkes i: ingen tekst ble lest fra PDF-en, som ved en "
+"skannet fil."
+msgstr[1] ""
+"Teksten i %(count)d dokumenter kunne ikke søkes i: ingen tekst ble lest fra PDF-ene, som ved "
+"skannede filer."
 
 msgid ""
 "The time between clock-in and clock-out; breaks are not taken off. A night counts on the day it "
@@ -25223,6 +25283,9 @@ msgstr "Denne helsehendelsen har allerede et varsel: åpne det fra listen."
 #, python-format
 msgid "This is %(days)s days of %(kind)s in %(year)s and %(left)s are left."
 msgstr "Dette er %(days)s dager %(kind)s i %(year)s, og %(left)s er igjen."
+
+msgid "This is recorded at one unit: choose a unit under Location, or nothing here."
+msgstr "Dette registreres på én enhet: velg en enhet under Plassering, eller ingenting her."
 
 msgid ""
 "This is the server’s own check of itself, as it was when it was last heard. What exactly is wrong"
@@ -26876,6 +26939,9 @@ msgstr ""
 "Det som er igjen av parti %(lot)s av %(medicine)s etter behandlingen som sluttet %(date)s, "
 "beholdes ikke til senere bruk: det returneres til apoteket eller leveres til destruksjon."
 
+msgid "What is recorded"
+msgstr "Hva som registreres"
+
 msgid "What it had counted"
 msgstr "Det den hadde talt"
 
@@ -27891,6 +27957,9 @@ msgstr "Du har forlatt %(channel)s."
 
 msgid "You may not open this page"
 msgstr "Du kan ikke åpne denne siden"
+
+msgid "You may not read records of this kind, so it cannot be said here whether one was made."
+msgstr "Du har ikke tilgang til å lese slike registreringer, så det kan ikke sies her om en er gjort."
 
 msgid ""
 "You see the names of the people whose attendance or shifts you may read. The others are counted, "

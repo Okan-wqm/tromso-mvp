@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}
-{% load i18n dates %}
+{% load folded i18n dates %}
 {% comment %} Administration › Activity log in the new look (core.views.activity_log, behind ?ui=next): the classic page's
    (core/activity_log.html) help, filters and entries, in its words: the filters as the list page's toolbar (one GET form,
    the classes of frontend/islands/ui/ListPage.tsx ListToolbar), the entries as the design's audit block on a plate
@@ -18,7 +18,7 @@
       {% include "icons/_icon.html" with name="search" %}
       <label class="sr-only" for="f-q">{% trans "Record" %}</label>
       <input id="f-q" type="search" name="q" value="{{ filters.q }}" placeholder="{% trans "Name or code" %}">
-    </div>
+    </div>{% folded_filters %}
     <label><span>{% trans "Person" %}</span><select name="user">
       <option value="">{% trans "Anyone" %}</option>
       {% for name in users %}<option value="{{ name }}"{% if name == filters.user %} selected{% endif %}>{{ name }}</option>{% endfor %}
@@ -38,7 +38,7 @@
     <label><span>{% trans "From" %}</span>{% day_input "from" filters.from %}</label>
     <label><span>{% trans "To" %}</span>{% day_input "to" filters.to %}</label>
     <button type="submit" class="ui-btn" data-variant="ghost">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
-    <a class="ui-btn" data-variant="ghost" href="{% url 'core:activity_log' %}">{% trans "Clear" %}</a>
+    <a class="ui-btn" data-variant="ghost" href="{% url 'core:activity_log' %}">{% trans "Clear" %}</a>{% endfolded_filters %}
   </form>
 </div>
 <div class="ui-plates">

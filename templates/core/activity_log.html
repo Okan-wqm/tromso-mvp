@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}
-{% load i18n static dates %}
+{% load folded i18n static dates %}
 {% block title %}{% trans "Activity log" %}{% endblock %}
 {% block eyebrow %}{% trans "Administration" %}{% endblock %}
 {% block heading %}{% trans "Activity log" %}{% endblock %}
@@ -11,7 +11,7 @@
   <div class="field">
     <label for="f-q">{% trans "Record" %}</label>
     <input id="f-q" type="search" name="q" value="{{ filters.q }}" placeholder="{% trans "Name or code" %}">
-  </div>
+  </div>{% folded_filters %}
   <div class="field">
     <label for="f-user">{% trans "Person" %}</label>
     <select id="f-user" name="user">
@@ -51,7 +51,7 @@
   <div class="filters-actions">
     <button type="submit" class="button button-inline">{% trans "Filter" %}</button>
     <a class="button button-ghost" href="{% url 'core:activity_log' %}">{% trans "Clear" %}</a>
-  </div>
+  </div>{% endfolded_filters %}
 </form>
 
 {% include "core/_audit_entries.html" with entries=page.object_list show_record=True empty_text=_("No changes match these filters.") %}

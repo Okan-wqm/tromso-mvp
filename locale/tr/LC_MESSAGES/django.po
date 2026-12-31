@@ -9875,6 +9875,10 @@ msgstr "Kayıtlar"
 msgid "Entries converted"
 msgstr "Dönüştürülen kayıtlar"
 
+#, python-format
+msgid "Entries older than %(moment)s."
+msgstr "%(moment)s tarihinden eski kayıtlar."
+
 msgid "Entries whose contact list was made private whole"
 msgstr "Kişi listesi bütünüyle özel yapılan kayıtlar"
 
@@ -15131,6 +15135,9 @@ msgstr "Yeni şablon"
 msgid "Newer"
 msgstr "Daha yeni"
 
+msgid "Newest"
+msgstr "En yeniler"
+
 msgid "Newest time processed"
 msgstr "İşlenen en yeni zaman"
 
@@ -17681,6 +17688,10 @@ msgstr "Sayfa"
 #, python-format
 msgid "Page %(number)s of %(total)s"
 msgstr "Sayfa %(number)s / %(total)s"
+
+#, python-format
+msgid "Page %(number)s. More than %(most)s entries: choose the days to see fewer."
+msgstr "Sayfa %(number)s. %(most)s kayıttan fazlası var: daha azını görmek için günleri seçin."
 
 #, python-format
 msgid "Page %(page)s"

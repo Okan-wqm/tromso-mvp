@@ -9844,6 +9844,10 @@ msgstr "Oppføringer"
 msgid "Entries converted"
 msgstr "Oppføringer konvertert"
 
+#, python-format
+msgid "Entries older than %(moment)s."
+msgstr "Oppføringer eldre enn %(moment)s."
+
 msgid "Entries whose contact list was made private whole"
 msgstr "Oppføringer der kontaktlisten ble gjort privat i sin helhet"
 
@@ -15068,6 +15072,9 @@ msgstr "Ny mal"
 msgid "Newer"
 msgstr "Nyere"
 
+msgid "Newest"
+msgstr "Nyeste"
+
 msgid "Newest time processed"
 msgstr "Nyeste behandlede tidspunkt"
 
@@ -17626,6 +17633,10 @@ msgstr "Side"
 #, python-format
 msgid "Page %(number)s of %(total)s"
 msgstr "Side %(number)s av %(total)s"
+
+#, python-format
+msgid "Page %(number)s. More than %(most)s entries: choose the days to see fewer."
+msgstr "Side %(number)s. Mer enn %(most)s oppføringer: velg dager for å se færre."
 
 #, python-format
 msgid "Page %(page)s"

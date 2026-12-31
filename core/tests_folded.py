@@ -99,8 +99,6 @@ class EveryListTests(SimpleTestCase):
     """A form of filters without the button fails here, so a new list has it from its first day."""
     # {template: why its choices stand open on a phone}
     LEFT_OUT = {
-        'core/activity_log.html': 'changed on another branch now: the button is put in when that is merged',
-        'core/activity_log_next.html': 'changed on another branch now: the button is put in when that is merged',
         'core/database/_grid.html': 'a table of the database: one choice, its filters are a row of the table',
         'monitoring/monitor.html': 'not a list: what the screen shows and how, set once for a wall',
         'reports/year.html': 'not a list: one site and one year, which its heading names',
@@ -166,8 +164,6 @@ class BothLooksTests(FrozenClock, LookPages, TestCase):
             query = dict([tab.split('=')]) if tab else {}
             with self.subTest(page=page):
                 (old, new), controls = self.buttons(address, query)
-                if address == reverse('core:activity_log'):      # LEFT_OUT, above
-                    continue
                 if not controls:        # the classic page has no filters (Bindings has them in the new look alone)
                     self.assertFalse(old[0], page)
                     continue

@@ -29894,6 +29894,7 @@
         "core/tests_erasure.py",
         "core/tests_errors.py",
         "core/tests_find.py",
+        "core/tests_folded.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
         "core/tests_log_words.py",

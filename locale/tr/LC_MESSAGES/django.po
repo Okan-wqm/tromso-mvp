@@ -10810,6 +10810,13 @@ msgstr "Filtrele: %(name)s"
 msgid "Filter medium"
 msgstr "Filtre ortamı"
 
+msgid "Filters"
+msgstr "Filtreler"
+
+#, python-format
+msgid "Filters (%(count)s)"
+msgstr "Filtreler (%(count)s)"
+
 msgid "Filtration"
 msgstr "Filtrasyon"
 
@@ -18493,6 +18500,9 @@ msgstr ""
 msgid "Read it again"
 msgstr "Yeniden oku"
 
+msgid "Read it all"
+msgstr "Tamamını oku"
+
 msgid "Read the text, page by page"
 msgstr "Metni sayfa sayfa oku"
 
@@ -20168,6 +20178,9 @@ msgstr "Boşları göster"
 
 msgid "Show every binding"
 msgstr "Tüm atamaları göster"
+
+msgid "Show less"
+msgstr "Daha az göster"
 
 msgid "Show on the chart"
 msgstr "Çizelgede göster"

@@ -10770,6 +10770,13 @@ msgstr "Filtrer %(name)s"
 msgid "Filter medium"
 msgstr "Filtermedium"
 
+msgid "Filters"
+msgstr "Filtre"
+
+#, python-format
+msgid "Filters (%(count)s)"
+msgstr "Filtre (%(count)s)"
+
 msgid "Filtration"
 msgstr "Filtrering"
 
@@ -18435,6 +18442,9 @@ msgstr ""
 msgid "Read it again"
 msgstr "Les på nytt"
 
+msgid "Read it all"
+msgstr "Les alt"
+
 msgid "Read the text, page by page"
 msgstr "Les teksten side for side"
 
@@ -20113,6 +20123,9 @@ msgstr "Vis tomme"
 
 msgid "Show every binding"
 msgstr "Vis alle tilknytninger"
+
+msgid "Show less"
+msgstr "Vis mindre"
 
 msgid "Show on the chart"
 msgstr "Vis i diagrammet"

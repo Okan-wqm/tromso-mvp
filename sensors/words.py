@@ -55,6 +55,21 @@ def fresh_for(channel):
         'seconds': formats.localize(channel.heartbeat_s * channel.fresh_heartbeats)}     # of the form's own two values
 
 
+def calibration_said(found):
+    """(chip kind or '', its words) of a sensors.read.CalibrationDay: by which day the probe is to be calibrated, that the
+    day has passed, or that it never was: no day is named then, since nobody entered one."""
+    from django.utils import formats
+    from django.utils.translation import gettext
+
+    from .read import LATE
+    if found.last is None:
+        said = gettext('Never calibrated')
+    else:
+        said = (gettext('Calibration was due %(day)s') if found.state == LATE else gettext('Calibrate by %(day)s')) % {
+            'day': formats.date_format(found.day, 'DATE_FORMAT')}
+    return ('warning' if found.state else ''), said
+
+
 def ingest_said(connections, now=None):
     """{connection id: (chip kind, its words, [line])} of the active ones of `connections`: whether the ingest is
     connected to each now, by its last heartbeat (sensors.read.ingest_state), with that heartbeat's time and version and

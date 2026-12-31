@@ -19,7 +19,7 @@ from farm.forms.freshness import longer_fresh
 from farm.models import Equipment, Site, System, Tank
 from farm.models.site import zone_of
 
-from . import alarms, bindings, credentials, lists, words
+from . import alarms, bindings, credentials, lists, read, words
 from .forms import (AlarmRuleForm, BindForm, BindingForm, CalibrationFormSet, ChannelForm, ConnectionForm,
                     CredentialForm, DeviceForm, PayloadFormatForm, default_fresh_s, place_of)
 from .models import AlarmRule, Binding, Channel, Connection, Credential, Device, PayloadFormat, Role
@@ -152,8 +152,9 @@ class ChannelCalibrations(RowHistory):
     channel's page. A pH probe calibrated every week has two hundred in four years. Needs the right to edit channels."""
 
     key, tab, label = 'calibrations', 'calibration', _('Calibrations')
+    on_record_tab = True             # under the channel's own Calibration tab: how often (Channel.calibrate_every_days)
     # Its panel's words (sensors/channel_form.html).
-    title = _('Calibration')
+    title = _('Calibrations')
     help_text = _('Value = gain × raw value + offset, from the moment given on the site’s clock, applied by the ingest at the '
                   'device’s time before the unit conversion. Stored values are calibrated; a later calibration never changes '
                   'them. The earliest calibration also covers the time before it. The calibrations are saved separately from '
@@ -225,12 +226,18 @@ class ChannelResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        """The channels of one device, when the address names it (a device's Channels tab links here)."""
+        """The channels of one device, when the address names it (a device's Channels tab links here), and the probes to
+        calibrate (`?calibration=due`: the overviews link here); asked for only once a channel has a calibration day."""
         device = request.GET.get('device', '')
         devices = Device.objects.order_by('code')
+        days = read.calibration_days()
+        due = request.GET.get('calibration') == 'due'
+        found = {'devices': devices, 'device': '', 'calibration_days': days, 'calibration': 'due' if due else ''}
+        if due:
+            objects = objects.filter(pk__in=[pk for pk, day in days.items() if day.state])
         if _uuid(device) and devices.filter(pk=device).exists():
-            return objects.filter(device_id=device), {'devices': devices, 'device': device}
-        return objects, {'devices': devices, 'device': ''}
+            objects, found['device'] = objects.filter(device_id=device), device
+        return objects, found
 
 
 def _uuid(value):

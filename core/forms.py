@@ -186,7 +186,7 @@ PLATFORM_TABS = [
     ('reports', _('Reports'), ['report_weighing_days', 'duty_soon_days']),
     ('tasks', _('Tasks'), ['task_ahead_days']),
     ('water', _('Water'), ['oxygen_tolerance_pct', 'salted_window_days', 'salted_spread_hours']),
-    ('sensors', _('Sensors'), ['device_offline_intervals']),
+    ('sensors', _('Sensors'), ['device_offline_intervals', 'calibration_soon_days']),
     ('server', _('Server'), ['server_silent_minutes']),
     ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
@@ -287,6 +287,9 @@ class PlatformSettingsForm(TabbedForm):
                                      '24 until you set another.'),
             'device_offline_intervals': _('A sensor device is offline when nothing came from it for this many of its '
                                           'expected intervals. 1 to 100; 3 until you set another.'),
+            'calibration_soon_days': _('How many days before its calibration day a probe is marked on Channels and on the '
+                                       'overviews, and never earlier than halfway through its own interval. Which probes '
+                                       'have a calibration day is set on each channel. 0 to 90; 7 until you set another.'),
             'server_silent_minutes': _('The Server page says that the server is silent, and no longer how it is, when its own '
                                        'check has said nothing for this many minutes. The check comes every five minutes: 20 is '
                                        'four missed in a row. 10 to 1440; 20 until you set another.'),

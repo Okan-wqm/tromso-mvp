@@ -20,6 +20,8 @@ HEARTBEAT_MIN, HEARTBEAT_MAX = 10, 86400
 # How many heartbeats without a good value before a channel's value is no longer fresh is the channel's own
 # `fresh_heartbeats` (the user's, cross review F10; 3 is the value the code held): at least one, at most twenty.
 FRESH_HEARTBEATS_BOUNDS = (1, 20)
+# After how many days a channel's probe is calibrated again, when the farm gives it a day at all: ten years at most.
+CALIBRATE_EVERY_BOUNDS = (1, 3650)
 INF = float('inf')
 # The sequence channel numbers are drawn from (migration 0001): never reused, so a number names one channel for ever,
 # its readings included.
@@ -135,6 +137,11 @@ class Channel(CodedMixin, AuditedModel):
     range_max = models.FloatField(_('Range to'), null=True, blank=True)
     state = models.CharField(_('State'), max_length=12, choices=ChannelStatus.choices, default=ChannelStatus.ACTIVE)
     note = models.TextField(_('Note'), blank=True)
+    # The probe is calibrated again this many days after its last calibration (sensors/read.py calibration_days). Empty, as
+    # every channel starts: nothing is said of a calibration day, since how often is the maker's word and the farm's.
+    calibrate_every_days = models.PositiveSmallIntegerField(
+        _('Calibrate every (days)'), null=True, blank=True,
+        validators=[MinValueValidator(CALIBRATE_EVERY_BOUNDS[0]), MaxValueValidator(CALIBRATE_EVERY_BOUNDS[1])])
     # A pH channel's scale (owner decision 1 of 2026-11-17; the water-chemistry audit of 2026-11-19, F1): what its
     # probe's calibration puts its values on. Stored as sent; put on the NBS scale where the water is read
     # (farm/water/read.py Context.sensor_ph). NBS for every other quantity.
@@ -185,6 +192,10 @@ class Channel(CodedMixin, AuditedModel):
                 name='chk_sensors_channel_range',
                 violation_error_message=_('Give both ends of the range, the first below the second, or neither.')),
             models.CheckConstraint(condition=Q(state__in=ChannelStatus.values), name='chk_sensors_channel_state'),
+            models.CheckConstraint(
+                condition=Q(calibrate_every_days__isnull=True) | Q(calibrate_every_days__gte=CALIBRATE_EVERY_BOUNDS[0],
+                                                                   calibrate_every_days__lte=CALIBRATE_EVERY_BOUNDS[1]),
+                name='chk_sensors_channel_calibrate_every'),
             models.CheckConstraint(
                 condition=Q(ph_scale__in=[code for code, _label in PH_SCALE_CHOICES])
                 & (Q(quantity=PH) | Q(ph_scale=NBS, ph_scale_from__isnull=True)),

@@ -2284,7 +2284,9 @@ or a gram of the book (only measured weights enter it).
 units, or **Record feeding** on the list (it lists the units with fish). The dialog has the date (the
 farm's today), the feed (the active feeds; those whose suitability rows suit the fish's species and
 average weight first, the others under "Other active feeds": choosing one of those is allowed and
-noticed), the kilos (`0.035` for 35 g), meals, time, feeder (a feeder of the unit's site) and notes; in a unit
+noticed, at the field as soon as it is chosen and again after the save, `FeedingForm.unlisted_said`; the dialog is drawn
+again, nothing saved, when the day, the feed or whom it is for changes, so the feeds, the split and a fast follow the
+day), the kilos (`0.035` for 35 g), meals, time, feeder (a feeder of the unit's site) and notes; in a unit
 that holds cleaner fish, or held them on a day that may still be dated, also **Fed to** (production fish, cleaner fish, or
 "as the feed suits": the only fish there on the feeding's day, else the cleaner fish's when the feed suits only them). Whose
 feed it is, which feeds suit and how it is split are asked of the fish of the feeding's own day, never of those there now

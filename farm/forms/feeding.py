@@ -8,7 +8,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import Case, When
 from django.utils.translation import gettext_lazy as _
 
-from core.crud import BoundedModelForm
+from core.crud import DRAFT, BoundedModelForm
 
 from ..feeding import read as feeding_read
 from ..feeding import services
@@ -18,6 +18,7 @@ from ..stock import read as stock_read
 from ..stock.dates import earliest, local_today
 from ..stock.services import GUARD
 from ..templatetags.feeding import amount
+from ..templatetags.stock import grams
 from .stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
 
 
@@ -93,6 +94,9 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
     replaces = forms.ModelChoiceField(queryset=feeding_read.voided(), required=False, widget=forms.HiddenInput)
 
     ack_fields = ('high_rate_ack',)
+    # A change of these draws the dialog again from what was entered, nothing saved: the day's fish decide the feeds that suit,
+    # the split and the fast, and the feed's note (`say_feed`) is of the feed and of whom it is for (A6).
+    refresh_on = ('date', 'feed', 'target')
     service_fields = {'unit': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
 
     class Meta:
@@ -109,14 +113,19 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
             'time': _('Optional: the time of the feeding, or of its last meal: a fast is counted from it.'),
         }
 
-    def __init__(self, *args, unit, stock=None, **kwargs):
+    def __init__(self, *args, unit, stock=None, draft=None, **kwargs):
+        """`draft`: what was entered so far (a POST), for the form drawn again and nothing saved."""
+        if draft is not None:
+            kwargs['initial'] = draft.dict()
         super().__init__(*args, instance=FeedingRecord(unit=unit), **kwargs)
         self.unit = unit
         # A new record: its own empty date would win over the field's. The unit's today while it holds fish; no day for
         # a unit that is empty now (`stock` None: the feeding is of a day its fish were there, flow fault S-04). Entered
         # again in a voided one's place (`initial`): on its day.
-        self.initial['date'] = (self.initial.get('date') if self.initial.get('replaces')
-                                else local_today(unit) if stock is not None else None)
+        if draft is not None:
+            self.initial['date'] = self._typed_day(self.initial.get('date'))
+        elif not self.initial.get('replaces'):
+            self.initial['date'] = local_today(unit) if stock is not None else None
         self.fields['token'].initial = uuid.uuid4()
         self.fields['feed'].queryset = Feed.objects.filter(status=Feed.Status.ACTIVE).prefetch_related('suitability')
         self.fish, self.suiting, self.suiting_for = None, set(), {}
@@ -131,6 +140,15 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
             # Cleaner fish in the unit now or on a day that may still be dated (D-1, FED-4): the person says whose feed it
             # is, or leaves it to the day's fish and the feed. What was sent is never dropped: the service answers it.
             del self.fields['target']
+        for name in self.refresh_on:
+            if name in self.fields:
+                self.fields[name].widget.attrs['data-refresh'] = DRAFT
+
+    def _typed_day(self, typed):
+        try:
+            return self.fields['date'].to_python(typed)
+        except ValidationError:
+            return None
 
     def _read_offered_day(self):
         self.read_day(stock_read.day_shown([self.unit], self.initial['date'], FeedingRecord))
@@ -171,26 +189,47 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        there = list(self.fish.of) if self.fish is not None else []
+        whose = self._whose(cleaned.get('feed'))
         if self.fish is None:
             self._read_offered_day()             # no day to read: shown again as it was offered
         if not cleaned.get('target') and 'target' not in self.errors:
-            # Not said: the only fish there that day (D-1); of both, left to the feed: the cleaner fish's when it suits
-            # them and not the production fish, the production fish's in the opposite case. A feed that suits both or
-            # neither of them says nothing: the person is asked, never guessed for.
-            feed = cleaned.get('feed')
-            ours = feed is not None and feed.pk in self.suiting_for.get(FeedTarget.CLEANER_FISH, ())
-            theirs = feed is not None and feed.pk in self.suiting_for.get(FeedTarget.PRODUCTION, ())
-            if len(there) < 2:
-                cleaned['target'] = there[0] if len(there) == 1 else FeedTarget.PRODUCTION
-            elif ours != theirs:
-                cleaned['target'] = FeedTarget.CLEANER_FISH if ours else FeedTarget.PRODUCTION
-            elif feed is not None and 'feed' not in self.errors:
+            if whose is not None:
+                cleaned['target'] = whose
+            elif cleaned.get('feed') is not None and 'feed' not in self.errors:
                 self.fields.setdefault('target', self._target)
                 self.add_error('target', _('Say whom the feed is for: the production fish or the cleaner fish.'))
         # A feeding of a fast's first day without its time is the feeding service's refusal (fasting.time_needed),
         # shown on the time field (ServiceErrors), so every way in obeys it.
         return cleaned
+
+    def _whose(self, feed):
+        """The fish `feed` is for when the person did not say: the only fish there that day (D-1); of both, left to the feed:
+        the cleaner fish's when it suits them and not the production fish, the production fish's in the opposite case. None
+        for a feed that suits both or neither of them: the person is asked, never guessed for."""
+        there = list(self.fish.of) if self.fish is not None else []
+        if len(there) < 2:
+            return there[0] if len(there) == 1 else FeedTarget.PRODUCTION
+        ours, theirs = (feed is not None and feed.pk in self.suiting_for.get(target, ())
+                        for target in (FeedTarget.CLEANER_FISH, FeedTarget.PRODUCTION))
+        return None if ours == theirs else FeedTarget.CLEANER_FISH if ours else FeedTarget.PRODUCTION
+
+    def unlisted_said(self, feed, target):
+        """That `feed` is not listed as suitable for the day's fish of `target` while other active feeds are; '' when it is,
+        when none is, or when there are no such fish. A notice, never a refusal: said at the field before the save
+        (`say_feed`) and after it (views.record_feeding)."""
+        suiting = self.suiting_for.get(target)
+        if feed is None or not suiting or feed.pk in suiting:
+            return ''
+        return _('%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).') % {
+            'feed': feed, 'species': self.fish.species(target), 'weight': grams(self.fish.weight_g(target))}
+
+    def say_feed(self):
+        """The feed's own note under the field, for the feed the dialog is drawn with: the one filled in, chosen or sent (A6)."""
+        chosen = str(self['feed'].value() or '')
+        feed = next((each for each in self.fields['feed'].queryset if str(each.pk) == chosen), None)
+        target = str(self['target'].value() or '') if 'target' in self.fields else ''
+        said = self.unlisted_said(feed, target or self._whose(feed))
+        self.fields['feed'].help_text = self['feed'].help_text = said       # on the field and on its drawn copy
 
     @property
     def fed_to(self):

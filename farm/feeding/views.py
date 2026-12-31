@@ -22,7 +22,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
 
 from core import already, dialogs, elapsed, navigation
-from core.crud import done, render_page
+from core.crud import DRAFT, done, render_page
 from core.dates import read_day
 from core.ui import is_next
 
@@ -40,7 +40,7 @@ from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.feeding import amount
-from ..templatetags.stock import grams, tonnes
+from ..templatetags.stock import tonnes
 from . import pages, read, services
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -393,8 +393,20 @@ def record_feeding(request, pk):
     back = _back(request, unit)
     withheld = bool(stock_read.withheld([unit]))
     context = _context(unit=unit, stock=stock, heading=_('Record feeding'), back_url=back, withheld=withheld)
-    if withheld and request.method == 'GET':
+    draft = request.method == 'POST' and DRAFT in request.POST
+    if withheld and (request.method == 'GET' or draft):
         return dialogs.page(request, 'farm/stock_operation.html', context)        # says why nothing is recorded here
+
+    def meal_asked():
+        return next_meal(unit) if request.GET.get('meal') == 'next' else None
+
+    def shown(form, meal, **kwargs):
+        form.say_feed()
+        return dialogs.page(request, 'farm/feeding_form.html', {
+            **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to), **_fasting(unit, form.fish)}, **kwargs)
+    if draft:
+        # The day, the feed or whom it is for changed: the dialog again for them, nothing saved.
+        return shown(FeedingForm(unit=unit, stock=stock, draft=request.POST), meal_asked())
     if request.method == 'POST':
         form = FeedingForm(request.POST, unit=unit, stock=stock)
         if form.is_valid():
@@ -411,13 +423,10 @@ def record_feeding(request, pk):
                         'kilos': amount(record.amount_kg), 'feed': feed_label(record.feed), 'unit': unit.code,
                         'date': shown_date(record.date)},
                     stock_views.state_now(request.user, unit)])))
-                suiting = form.suiting_for.get(record.target)
-                if suiting and record.feed.pk not in suiting:
-                    # A feed among "Other active feeds" while some suit these fish: a notice, not a refusal.
-                    messages.warning(request, _(
-                        '%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).')
-                        % {'feed': record.feed, 'species': form.fish.species(record.target),
-                           'weight': grams(form.fish.weight_g(record.target))})
+                # A feed among "Other active feeds" while some suit these fish: a notice, not a refusal.
+                unlisted = form.unlisted_said(record.feed, record.target)
+                if unlisted:
+                    messages.warning(request, unlisted)
                 # Fed after a planned fast of these fish began: recorded (a late, real entry must be), and how short it now
                 # is, from their last feeding; a cleaner fish's feeding is not the salmon's (the handling check's rule, D-1)
                 broken = fast_broken(unit, record.date, read.fed_moment(record), record.target)
@@ -430,11 +439,8 @@ def record_feeding(request, pk):
                                                 'Treatments, or the fish’s withdrawal stays unknown.'))
                 return done(request, back)
         # Record meal refused: shown again with what it said of the meal, a stand-in's warning too (REVIEW-6 L-3)
-        meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
-        return dialogs.page(request, 'farm/feeding_form.html', {
-            **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to),
-            **_fasting(unit, form.fish)}, refused=True)
-    meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
+        return shown(form, meal_asked(), refused=True)
+    meal = meal_asked()
     replaced = _replaced(request, unit)
     # Enter again (the list's): the voided record's feeding, on its day and of its fish, its place in the store's book kept
     # on its day
@@ -447,9 +453,7 @@ def record_feeding(request, pk):
         feed = meal['feed']
         form.initial.update({'amount_kg': meal['amount_kg'], 'meals': meal['meals'], 'time': meal['time'],
                              **({'feed': feed.pk} if feed is not None and feed.status == Feed.Status.ACTIVE else {})})
-    return dialogs.page(request, 'farm/feeding_form.html',
-                       {**context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to),
-                        **_fasting(unit, form.fish)})
+    return shown(form, meal)
 
 
 def _replaced(request, unit):

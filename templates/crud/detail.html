@@ -9,7 +9,8 @@
 {% block eyebrow %}{{ group }} · {{ title }}{% endblock %}
 {% block heading %}{{ object }}{% endblock %}
 {% block head_actions %}{% if UI_NEXT %}<div class="ui-head-actions">
-  <a class="ui-btn" data-variant="ghost" href="{{ list_url }}">{% blocktrans trimmed %}All {{ plural }}{% endblocktrans %}</a>
+  {# the trail in the top bar leads back to the list; a page without a line in the menu says it here #}
+  {% if not page_back %}<a class="ui-btn" data-variant="ghost" href="{{ list_url }}">{% blocktrans trimmed %}All {{ plural }}{% endblocktrans %}</a>{% endif %}
   {% if can_delete %}<a class="ui-btn" data-variant="danger-text" href="{{ delete_url }}">{% include "icons/_icon.html" with name="trash" %}{% trans "Delete" %}</a>{% endif %}
   {% if copy_url %}<a class="ui-btn" data-variant="ghost" href="{{ copy_url }}">{% include "icons/_icon.html" with name="plus" %}{% trans "Copy" %}</a>{% endif %}
   {% if can_change %}<a class="ui-btn" data-variant="primary" href="{{ edit_url }}">{% include "icons/_icon.html" with name="pencil" %}{% trans "Edit" %}</a>{% endif %}

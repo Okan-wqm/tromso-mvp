@@ -21,6 +21,7 @@ export async function each(content: (look: Look) => string, run: (look: Look, op
   try {
     for (const look of LOOKS) {
       const page = readFileSync(resolve('frontend/test/pages/shell-next.html'), 'utf8').replace('data-ui="next"', look === 'next' ? 'data-ui="next"' : '')
+        .replace('class="ui-strip"', look === 'next' ? 'class="ui-strip"' : 'hidden')            // the classic look has no line of state
         .replace(/(<main[^>]*>)[\s\S]*?(<\/main>)/, (_all, open: string, close: string) => `${open}${content(look)}${close}`);
       const server = createServer((request, response) => {
         const { pathname } = new URL(request.url ?? '/', 'http://localhost');

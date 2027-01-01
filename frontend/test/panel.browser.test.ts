@@ -90,7 +90,8 @@ function content(look: Look, url: URL): string {
 
 function serve(look: Look): Promise<{ server: Server; origin: string }> {
   const shell = readFileSync(resolve('frontend/test/pages/shell-next.html'), 'utf8')
-    .replace('data-ui="next"', look === 'next' ? 'data-ui="next"' : '');
+    .replace('data-ui="next"', look === 'next' ? 'data-ui="next"' : '')
+    .replace('class="ui-strip"', look === 'next' ? 'class="ui-strip"' : 'hidden');       // the classic look has no line of state
   const old = /<div class="flash-list" id="page-old"[\s\S]*?<\/div>/.exec(shell)?.[0] ?? '';       // the frame's own lines
   assert.ok(old);
   const start = shell.indexOf('>', shell.indexOf('<main ')) + 1;
@@ -365,8 +366,8 @@ test('of Clock in and Clock out only the one that can be done is on the page, in
   // the two forms as the page writes them; the server hides the one that does not apply (hr/today.html, hr/today_next.html)
   const punches = (look: Look, clockedIn: boolean): string => {
     const text = readFileSync(resolve(look === 'next' ? 'templates/hr/today_next.html' : 'templates/hr/today.html'), 'utf8');
-    const bar = /<div class="[^"]*toolbar[^"]*">/.exec(text)?.[0];
-    const forms = [...text.matchAll(/<form method="post" action="\{% url 'hr:punch'\|mounted:request '(in|out)' %\}" \{% if (not )?open_punch %\}hidden\{% endif %\}>.*?<button type="submit" class="([^"]*)">/g)];
+    const bar = /<div class="[^"]*(?:toolbar|ui-head-actions)[^"]*">/.exec(text)?.[0];
+    const forms = [...text.matchAll(/<form method="post" action="\{% url 'hr:punch'\|mounted:request '(in|out)' %\}" \{% if (not )?open_punch %\}hidden\{% endif %\}>.*?<button type="submit" class="([^"]*)"/g)];
     assert.ok(bar && forms.length === 2, `${look}: the page has its two forms`);
     return `${bar}${forms.map(([, way, not, button]) => `<form method="post" action="/${way}/" ${clockedIn === !not ? 'hidden' : ''}><button type="submit" class="${button}">Clock ${way}</button></form>`).join('')}</div>`;
   };

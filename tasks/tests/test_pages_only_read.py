@@ -48,8 +48,7 @@ class PagesOnlyReadTests(TasksTestCase):
         for name in ('tasks:task_list', 'tasks:taskseries_list'):
             with self.subTest(page=name):
                 response = self.client.get(reverse(name))
-                self.assertEqual(response.context['unplanned'], 1)
-                self.assertContains(response, 'not planned up to today')
+                self.assertContains(response, '1 recurring task is not planned up to today')
 
     def test_the_new_look_says_it_too(self):
         # a redesign never drops what the classic page says: the overview's Needs attention, both task pages' notices

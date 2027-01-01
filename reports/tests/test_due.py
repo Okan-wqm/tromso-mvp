@@ -379,6 +379,17 @@ class TheListPageTests(DueTestCase):
         may_record(self.user, 'change_site')
         self.assertContains(self.client.get(reverse('reports:report_list')), link)
 
+    def test_the_new_look_says_it_in_one_line_over_the_reports_and_each_site_behind_it(self):
+        self.hatchery.reports_from = None
+        self.hatchery.save()
+        edit = reverse('farm:site_edit', args=[self.hatchery.pk])
+        said = {each['key']: each for each in self.client.get(reverse('reports:report_list'), {'ui': 'next'}).context['notices_over']}
+        self.assertEqual(said['not-set-up']['text'], '1 site with fish is not set up for reports: what it owes is not known.')
+        self.assertEqual(said['not-set-up']['which']['items'], [{'text': 'Hatchery (HA) · no reports-from date', 'href': None}])
+        may_record(self.user, 'change_site')
+        page = self.client.get(reverse('reports:report_list'), {'ui': 'next'})
+        self.assertContains(page, f'<a href="{edit}">Hatchery (HA) · no reports-from date</a>')
+
 
 class CheckReportsTests(DueTestCase):
     def test_a_filed_report_has_its_content_and_its_hash_and_the_command_says_so(self):

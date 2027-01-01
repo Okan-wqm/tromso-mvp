@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load folded i18n reports dates %}
+{% load folded i18n reports dates readpage %}
 {% comment %} Production › Reports › Regulatory reports in the new look (reports.resources.ReportResource.list_template_next,
    behind ?ui=next): the classic page's kinds, notices, due list and reports (reports/report_list.html, the same context from
    ReportResource.filter_list: every one of the kinds, not a part of them), drawn by the server with the design system's
@@ -28,12 +28,7 @@
   {% if can_add %}<a class="ui-btn" data-variant="primary" href="{{ create_url }}">{% include "icons/_icon.html" with name="plus" %}{% blocktrans trimmed %}Add {{ name }}{% endblocktrans %}</a>{% endif %}
 </div>
 
-{% if changed %}
-<div class="ui-notice" data-tone="critical" role="alert">{% include "icons/_icon.html" with name="octagon" %}<div class="ui-notice-body">
-  <strong class="ui-notice-title">{% trans "The records no longer give what was filed" %}</strong>
-  <ul>{% for report in changed %}<li><a href="{% url 'reports:report_detail' report.pk %}">{{ report }}</a></li>{% endfor %}</ul>
-</div></div>
-{% endif %}
+{% notices notices_over %}
 
 <div class="ui-plates">
 {% if due %}
@@ -71,31 +66,6 @@
     </table>
   </div>
 </section>
-{% else %}
-<section class="ui-plate" data-span="{% if closed %}6{% else %}12{% endif %}" aria-labelledby="outside-title">
-  <div class="ui-plate-head"><h2 class="ui-plate-title" id="outside-title">{% trans "Outside this system" %}</h2></div>
-  {% if duty_lines %}
-  <ul class="ui-list" role="list">{% for line in duty_lines %}<li class="ui-list-item"{% if line.status == "overdue" %} data-status="critical"{% endif %}><span class="ui-list-main"><span>{{ line.duty.title }} · {{ line.site.name }} · {{ line.year }} · {{ line.deadline|date:"DATE_FORMAT" }}</span></span>{% if line.status == "overdue" %}<span class="ui-list-meta">{% trans "Overdue" as overdue %}{% include "ui/_chip.html" with kind="critical" text=overdue %}</span>{% endif %}</li>{% endfor %}</ul>
-  {% endif %}
-  <div class="ui-plate-body"><p><a href="{% url 'reports:outside_duties' %}">{% trans "Duties outside this system" %}</a>: {% trans "the operating plan, the lice coordination plan and the others the authorities require that are not filed here." %}</p></div>
-</section>
-{% endif %}
-
-{% if closed %}
-<section class="ui-plate" data-span="{% if chosen_kind %}12{% else %}6{% endif %}" aria-labelledby="closed-title">
-  <div class="ui-plate-head"><h2 class="ui-plate-title" id="closed-title">{% trans "Closed without filing" %}</h2></div>
-  <ul class="ui-list" role="list">
-    {% for closure in closed %}<li class="ui-list-item"><span class="ui-list-main"><span>{{ closure.get_kind_display }} · {{ closure.site|default:closure.facility }} · {{ closure.period_start|date:"DATE_FORMAT" }} · {{ closure.reason }} · {{ closure.closed_by }}, {{ closure.closed_at|site_clock:"Europe/Oslo"|date:"DATE_FORMAT" }}</span></span>
-      {% if can_change %}<form method="post" action="{% url 'reports:due_reopen' closure.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "Reopen" %}</button></form>{% endif %}</li>{% endfor %}
-  </ul>
-</section>
-{% endif %}
-
-{% if not_set_up %}
-<section class="ui-plate" data-span="12" aria-labelledby="setup-title">
-  <div class="ui-plate-head"><h2 class="ui-plate-title" id="setup-title">{% trans "Not set up for reports" %}</h2></div>
-  <ul class="ui-list" role="list">{% for item in not_set_up %}<li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span>{% if perms.farm.change_site %}<a href="{% url 'farm:site_edit' item.site.pk %}">{{ item.site }}</a>{% else %}{{ item.site }}{% endif %} · {% if item.production_form %}{% trans "no production form" %}{% endif %}{% if item.production_form and item.reports_from %}, {% endif %}{% if item.reports_from %}{% trans "no reports-from date" %}{% endif %}{% for species in item.species %}{% if item.production_form or item.reports_from or not forloop.first %}, {% endif %}{% blocktrans trimmed %}no official code for {{ species }}{% endblocktrans %}{% endfor %}</span></span></li>{% endfor %}</ul>
-</section>
 {% endif %}
 
 <section class="ui-plate" data-span="12">
@@ -123,20 +93,28 @@
   </div>
   {% if page.paginator.num_pages > 1 %}{% include "crud/_pager.html" %}{% endif %}
 {% else %}
-  <div class="ui-empty">
-    {% if query %}
-    <p class="ui-empty-title">{% blocktrans trimmed %}No {{ plural }} match “{{ query }}”{% endblocktrans %}</p>
-    <p class="ui-empty-text">{% trans "Try another search." %} <a href="{{ list_url }}">{% blocktrans trimmed %}Show all {{ plural }}{% endblocktrans %}</a></p>
-    {% elif filtered_out %}
-    <p class="ui-empty-title">{% blocktrans trimmed %}No {{ plural }} match these filters{% endblocktrans %}</p>
-    <p class="ui-empty-text"><a href="{{ list_url }}">{% trans "Clear filters" %}</a></p>
-    {% else %}
-    <p class="ui-empty-title">{% blocktrans trimmed %}No {{ plural }} yet{% endblocktrans %}</p>
-    <p class="ui-empty-text">{% trans "A report to Mattilsynet or Fiskeridirektoratet, computed from the records: you check it, file it yourself and record here that you did." %}</p>
-    {% if can_add %}<a class="ui-btn" data-variant="primary" href="{{ create_url }}">{% include "icons/_icon.html" with name="plus" %}{% blocktrans trimmed %}Add {{ name }}{% endblocktrans %}</a>{% endif %}
-    {% endif %}
-  </div>
+  {% if query %}{% blocktrans trimmed asvar title %}No {{ plural }} match “{{ query }}”{% endblocktrans %}{% trans "Try another search." as text %}{% blocktrans trimmed asvar label %}Show all {{ plural }}{% endblocktrans %}{% include "ui/_empty.html" with href=list_url %}
+  {% elif filtered_out %}{% blocktrans trimmed asvar title %}No {{ plural }} match these filters{% endblocktrans %}{% trans "Clear filters" as label %}{% include "ui/_empty.html" with href=list_url %}
+  {% else %}{% blocktrans trimmed asvar title %}No {{ plural }} yet{% endblocktrans %}{% trans "A report to Mattilsynet or Fiskeridirektoratet, computed from the records: you check it, file it yourself and record here that you did." as text %}{% blocktrans trimmed asvar label %}Add {{ name }}{% endblocktrans %}{% if can_add %}{% include "ui/_empty.html" with href=create_url add=True %}{% else %}{% include "ui/_empty.html" %}{% endif %}{% endif %}
 {% endif %}
 </section>
+
+{% if not chosen_kind %}<section class="ui-plate" data-span="{% if closed %}6{% else %}12{% endif %}" aria-labelledby="outside-title">
+  <div class="ui-plate-head"><h2 class="ui-plate-title" id="outside-title">{% trans "Outside this system" %}</h2></div>
+  {% if duty_lines %}
+  <ul class="ui-list" role="list">{% for line in duty_lines %}<li class="ui-list-item"{% if line.status == "overdue" %} data-status="critical"{% endif %}><span class="ui-list-main"><span>{{ line.duty.title }} · {{ line.site.name }} · {{ line.year }} · {{ line.deadline|date:"DATE_FORMAT" }}</span></span>{% if line.status == "overdue" %}<span class="ui-list-meta">{% trans "Overdue" as overdue %}{% include "ui/_chip.html" with kind="critical" text=overdue %}</span>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  <div class="ui-plate-body"><p><a href="{% url 'reports:outside_duties' %}">{% trans "Duties outside this system" %}</a>: {% trans "the operating plan, the lice coordination plan and the others the authorities require that are not filed here." %}</p></div>
+</section>
+{% endif %}
+{% if closed %}
+<section class="ui-plate" data-span="{% if chosen_kind %}12{% else %}6{% endif %}" aria-labelledby="closed-title">
+  <div class="ui-plate-head"><h2 class="ui-plate-title" id="closed-title">{% trans "Closed without filing" %}</h2></div>
+  <ul class="ui-list" role="list">
+    {% for closure in closed %}<li class="ui-list-item"><span class="ui-list-main"><span>{{ closure.get_kind_display }} · {{ closure.site|default:closure.facility }} · {{ closure.period_start|date:"DATE_FORMAT" }} · {{ closure.reason }} · {{ closure.closed_by }}, {{ closure.closed_at|site_clock:"Europe/Oslo"|date:"DATE_FORMAT" }}</span></span>
+      {% if can_change %}<form method="post" action="{% url 'reports:due_reopen' closure.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "Reopen" %}</button></form>{% endif %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
 </div>
 {% endblock %}

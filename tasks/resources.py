@@ -11,7 +11,6 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import formats
-from django.utils.html import strip_tags
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
 from core import formpanels, listprops as L, platform, ui
@@ -228,7 +227,7 @@ class TaskResource(Resource):
             'hidden_for_search': [(key, params[key]) for key in FILTERS if key != 'q' and params[key]],
             'row_query': query(task=''),
             'series_url': reverse('tasks:taskseries_list') if request.user.has_perm('tasks.view_taskseries') else '',
-            'unplanned': len(read.unplanned()),
+            'notices_over': unplanned_notices(request.user, len(read.unplanned())),
         }
         drawer = None
         try:
@@ -376,24 +375,23 @@ class TaskSeriesResource(Resource):
                 'status': L.cell(chip=L.chip('ok', gettext('Active')) if series.is_active
                                  else L.chip('neutral', gettext('Paused'))),
             }, actions))
-        # the classic page's note, its link to the Tasks page in the tabs above
-        notice = strip_tags(gettext(
-            'A recurring task plans its tasks up to %(days)s days ahead; they are on the <a href="%(url)s">Tasks</a> page. '
-            'Changing or pausing it plans the tasks from today on that nobody has touched again; the others stay as they '
-            'are.') % {'url': context['tasks_url'], 'days': context['ahead_days']})
-        notices = [L.notice('plan', 'neutral', notice)]
-        if context.get('unplanned'):
-            # the task job behind (tasks.read.unplanned), as the classic page's tasks/_unplanned.html says it
-            notices.insert(0, L.notice('unplanned', 'warning', ngettext(
-                '%(count)s recurring task is not planned up to today: its tasks for today are missing here until the '
-                'task job (manage.py generate_tasks) runs.',
-                '%(count)s recurring tasks are not planned up to today: their tasks for today are missing here until '
-                'the task job (manage.py generate_tasks) runs.', context['unplanned']) % {'count': context['unplanned']}))
-        return {'tabs': task_tabs(view.request, current=None), 'notices': notices,
+        return {'tabs': task_tabs(view.request, current=None), 'notices': unplanned_notices(view.request.user, context.get('unplanned')),
+                'how': [L.how(_('A recurring task is planned %(days)s days ahead. Those tasks are on the page Tasks.') % {
+                            'days': context['ahead_days']}, _('How far ahead'), figures=False),
+                        L.how(_('From today on, the tasks nobody has touched are planned again. The others stay as they are.'),
+                              _('When it is changed or paused'), figures=False)],
                 'columns': [L.column('title', _('Recurring task')), L.column('repeats', _('Repeats')),
                             L.column('place', _('Location')), L.column('assignees', _('Assignees')),
                             L.column('next', _('Next')), L.column('status', _('Status'))],
                 'rows': rows}
+
+
+def unplanned_notices(user, count):
+    """[the notice of the recurring tasks whose tasks for today are not made], for every page of tasks: the scheduled job is behind
+    (tasks.read.unplanned), and the pages only read, so what they count and list misses those tasks until it runs."""
+    return [L.notice('unplanned', 'warning', *L.at_the_server(user, ngettext(
+        '%(count)s recurring task is not planned up to today: its tasks are missing here.',
+        '%(count)s recurring tasks are not planned up to today: their tasks are missing here.', count) % {'count': count}))] if count else []
 
 
 def task_tabs(request, current):

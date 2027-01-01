@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load folded i18n tasks dates %}
+{% load folded i18n readpage tasks dates %}
 {% comment %} Operations › Tasks in the new look (tasks.resources.TaskResource.list_template_next, behind ?ui=next): the classic
    page's views, filters, rows and drawer (tasks/task_list.html, the same context from TaskResource.filter_list), drawn by the
    server with the design system's classes. The search and the filters are one GET form that keeps the view; a row opens
@@ -8,10 +8,9 @@
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ group }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
+{% block head_status %}{% if overdue_count %}<p class="ui-head-status" role="status">{% blocktrans trimmed count count=overdue_count asvar overdue %}{{ count }} overdue task{% plural %}{{ count }} overdue tasks{% endblocktrans %}{% include "ui/_chip.html" with kind="warning" text=overdue %}</p>{% endif %}{% endblock %}
 {% block content %}
-{% include "tasks/_unplanned.html" %}
-{# the overdue count under the heading, as the design's summary chip #}
-{% if overdue_count %}<p class="ui-head-status" role="status">{% blocktrans trimmed count count=overdue_count asvar overdue %}{{ count }} overdue task{% plural %}{{ count }} overdue tasks{% endblocktrans %}{% include "ui/_chip.html" with kind="warning" text=overdue %}</p>{% endif %}
+{% notices notices_over %}
 <nav class="ui-tabs" aria-label="{% trans "Tasks" %}">
   {% for item in views %}<a class="ui-tab" href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}{% if item.count is not None %} <span class="ui-count">{{ item.count }}</span>{% endif %}</a>{% endfor %}
   {% if series_url %}<a class="ui-tab" href="{{ series_url }}">{% trans "Recurring tasks" %}</a>{% endif %}
@@ -80,20 +79,10 @@
   </div>
   {% if page.paginator.num_pages > 1 %}{% include "crud/_pager.html" %}{% endif %}
 {% else %}
-  <div class="ui-empty">
-    {% if filtered or query %}
-    <p class="ui-empty-title">{% trans "No task matches these filters." %}</p>
-    <p class="ui-empty-text"><a href="{{ clear_url }}">{% trans "Clear filters" %}</a></p>
-    {% elif view == "completed" %}
-    <p class="ui-empty-title">{% trans "No task completed or cancelled yet" %}</p>
-    {% elif view == "open" %}
-    <p class="ui-empty-title">{% trans "No open tasks" %}</p>
-    <p class="ui-empty-text">{% trans "A task is a job at one place for the people who do it, due on a day." %}</p>
-    {% else %}
-    <p class="ui-empty-title">{% trans "Nothing due today" %}</p>
-    <p class="ui-empty-text">{% trans "Today lists the overdue tasks, those due today and those done today." %}</p>
-    {% endif %}
-  </div>
+  {% if filtered or query %}{% trans "No task matches these filters." as title %}{% trans "Clear filters" as label %}{% include "ui/_empty.html" with href=clear_url %}
+  {% elif view == "completed" %}{% trans "No task completed or cancelled yet" as title %}{% include "ui/_empty.html" %}
+  {% elif view == "open" %}{% trans "No open tasks" as title %}{% trans "A task is a job at one place for the people who do it, due on a day." as text %}{% include "ui/_empty.html" %}
+  {% else %}{% trans "Nothing due today" as title %}{% trans "Today lists the overdue tasks, those due today and those done today." as text %}{% include "ui/_empty.html" %}{% endif %}
 {% endif %}
 </section>
 {% if drawer %}{% include "tasks/_task_drawer_next.html" %}{% endif %}

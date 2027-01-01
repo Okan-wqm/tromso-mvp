@@ -143,10 +143,10 @@ class OpenQuestionResource(Resource):
     def list_rows(cls, view, objects, context):
         day = lambda value: formats.date_format(value, 'DATE_FORMAT')     # noqa: E731
         return {
-            'notices': [L.notice('unverified', 'neutral', _(
-                'What only the authority can answer, and on which a rule of a report rests. Until a question is answered '
-                'the rule is unverified: the report says so when it is filed. Send the questions, write down who asked '
-                'and when, and record the answer here.'))],
+            'how': [L.how(_('What only the authority can answer, and a rule of a report rests on. Until it is answered the rule is unverified, '
+                            'and the report says so when it is filed.'), _('Why these questions'), figures=False),
+                    L.how(_('Send the question, write down who asked and when, and record the answer here.'), _('What to do'),
+                          figures=False)],
             'columns': [L.column('number', _('Number')), L.column('question', _('Question')),
                         L.column('authority', _('Asked of')), L.column('affects', _('The report rule it affects')),
                         L.column('status', _('Status')), L.column('answer', _('Answer'))],
@@ -187,7 +187,7 @@ class LossCategoryResource(Resource):
     @classmethod
     def list_rows(cls, view, objects, context):
         return {
-            'notices': [L.notice('how', 'info', LOSS_HOW)],
+            'how': [L.how(LOSS_HOW, figures=False)],
             'columns': [L.column('name', _('Category')), L.column('kind', _('Kind of loss')),
                         L.column('words', _('What belongs to it')), L.column('causes', _('Causes reported under it')),
                         L.column('code', _('The authority’s code'))],
@@ -234,7 +234,7 @@ class LossPlacementResource(Resource):
     @classmethod
     def list_rows(cls, view, objects, context):
         return {
-            'notices': [L.notice('how', 'info', LOSS_HOW)],
+            'how': [L.how(LOSS_HOW, figures=False)],
             'columns': [L.column('cause', _('Cause')), L.column('kind', _('Recorded as')),
                         L.column('category', _('The authority’s category')), L.column('basis', _('Why this category'))],
             'rows': [L.row(row.pk, {
@@ -243,6 +243,38 @@ class LossPlacementResource(Resource):
                 'category': L.cell(str(row.category)) if row.category_id else L.cell(chip=L.chip('warning', _('Not placed'))),
                 'basis': L.cell(row.basis or '–'),
             }, L.edit_delete(view, context, row, str(row))) for row in objects]}
+
+
+def _over_the_list(user, changed, outside, not_set_up):
+    """What the list of reports says above its rows, in the new look: the filed reports their records no longer give, the annual
+    duties `outside` this system that are overdue (they stand under the reports), and the sites that hold fish and are not set up, each
+    with what it lacks and, for who may edit the site, the way to it."""
+    found = []
+    if changed:
+        found.append(L.notice('changed', 'critical', ngettext_lazy(
+            'The records no longer give what was filed in %(count)s report.',
+            'The records no longer give what was filed in %(count)s reports.', len(changed)) % {'count': len(changed)},
+            items=[(report, reverse('reports:report_detail', args=[report.pk])) for report in changed]))
+    late = [line for line in outside if line.status == 'overdue']
+    if late:
+        found.append(L.notice('duties', 'warning', ngettext_lazy(
+            '%(count)s duty outside this system is overdue.', '%(count)s duties outside this system are overdue.', len(late)) % {'count': len(late)},
+            link=(reverse('reports:outside_duties'), _('Duties outside this system')),
+            items=[f'{line.duty.title} · {line.site.name} · {line.year} · {formats.date_format(line.deadline, "DATE_FORMAT")}' for line in late]))
+    if not_set_up:
+        edit = user.has_perm('farm.change_site')
+        found.append(L.notice('not-set-up', 'warning', ngettext_lazy(
+            '%(count)s site with fish is not set up for reports: what it owes is not known.',
+            '%(count)s sites with fish are not set up for reports: what they owe is not known.', len(not_set_up)) % {'count': len(not_set_up)},
+            items=[(f'{item.site} · {", ".join(_lacks(item))}', reverse('farm:site_edit', args=[item.site.pk]) if edit else None)
+                   for item in not_set_up]))
+    return found
+
+
+def _lacks(item):
+    """What a site's reports cannot be worked out without (due.SetUp), in words."""
+    return [*([str(_('no production form'))] if item.production_form else []), *([str(_('no reports-from date'))] if item.reports_from else []),
+            *(str(_('no official code for %(species)s')) % {'species': species} for species in item.species)]
 
 
 class ReportResource(Resource):
@@ -333,6 +365,7 @@ class ReportResource(Resource):
         return objects, {'sites': sites, 'chosen_kind': chosen_kind, 'closed': closed,
                          'chosen_site': chosen_site, 'statuses': STATUSES, 'chosen_status': chosen_status,
                          'today': periods.oslo_today(), 'due': rows, 'changed': changed, 'lines': lines,
+                         'notices_over': _over_the_list(request.user, changed, *(([], []) if chosen_kind else (owed.duties, owed.not_set_up))),
                          'not_set_up': [] if chosen_kind else owed.not_set_up,
                          'duty_lines': [] if chosen_kind else [line for line in owed.duties
                                                                if line.status in ('overdue', 'due_soon')],

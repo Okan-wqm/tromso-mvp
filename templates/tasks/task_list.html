@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load folded i18n tasks assets dates %}
+{% load folded i18n readpage tasks assets dates %}
 {% block extra_head %}<link rel="stylesheet" href="{% asset 'css/tasks.css' %}">{% endblock %}
 {% comment %} Operations › Tasks (tasks.resources.TaskResource): three views, each a query of its own paged on the
    server (Today: overdue, then due today, then done today; Open; Completed), the filters and the open drawer
@@ -11,7 +11,7 @@
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}
 <div class="units-main">
-  {% include "tasks/_unplanned.html" %}
+  {% notices notices_over %}
   <nav class="ui-tabs" aria-label="{% trans "Tasks" %}">
     {% for item in views %}
     <a class="ui-tab" href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}{% if item.count is not None %} <span class="ui-count">{{ item.count }}</span>{% endif %}</a>

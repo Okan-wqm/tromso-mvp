@@ -2237,6 +2237,12 @@ msgstr[0] "%(people)s person er ikke plassert i noen avdeling og er derfor ikke 
 msgstr[1] "%(people)s personer er ikke plassert i noen avdeling og er derfor ikke i kartet."
 
 #, python-format
+msgid "%(people)s person was notified."
+msgid_plural "%(people)s people were notified."
+msgstr[0] "%(people)s person ble varslet."
+msgstr[1] "%(people)s personer ble varslet."
+
+#, python-format
 msgid "%(percent)s of capacity"
 msgstr "%(percent)s av kapasiteten"
 
@@ -2267,6 +2273,12 @@ msgstr "%(person)s sluttet %(day)s."
 #, python-format
 msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
+
+#, python-format
+msgid "%(person)s: %(notifications)s, about %(alarms)s alarm"
+msgid_plural "%(person)s: %(notifications)s, about %(alarms)s alarms"
+msgstr[0] "%(person)s: %(notifications)s, om %(alarms)s alarm"
+msgstr[1] "%(person)s: %(notifications)s, om %(alarms)s alarmer"
 
 #, python-format
 msgid "%(place)s, %(low)s"
@@ -5591,6 +5603,16 @@ msgstr "Slumrede alarmer, rulles sidelengs"
 msgid "Alarms"
 msgstr "Alarmer"
 
+#, python-format
+msgid ""
+"Alarms counted: %(alarms)s, opened from %(start)s to %(end)s. Each is in one of three: somebody "
+"acknowledged it, the system cleared it and nobody has acknowledged it, or it is open and nobody "
+"has. Notifications are the ones written for people about these alarms, sent or waiting."
+msgstr ""
+"Alarmer talt: %(alarms)s, åpnet fra %(start)s til %(end)s. Hver er ett av tre: noen har kvittert "
+"den, systemet har opphevet den og ingen har kvittert, eller den er åpen og ingen har kvittert. "
+"Varsler er de som er skrevet til personer om disse alarmene, sendt eller ventende."
+
 msgid "Alarms in the flood message"
 msgstr "Alarmer i flommeldingen"
 
@@ -8071,6 +8093,9 @@ msgstr "Opphørt"
 
 msgid "Cleared at"
 msgstr "Opphørte"
+
+msgid "Cleared, not acknowledged"
+msgstr "Opphørt, ikke kvittert"
 
 msgid "Client id"
 msgstr "Klient-ID"
@@ -13872,6 +13897,10 @@ msgstr "Siste bevegelse"
 msgid "Last name"
 msgstr "Etternavn"
 
+#, python-format
+msgid "Last opened %(moment)s"
+msgstr "Sist åpnet %(moment)s"
+
 msgid "Last pass at"
 msgstr "Siste gjennomgang"
 
@@ -15325,6 +15354,9 @@ msgstr "Ingen alarm er slumret."
 
 msgid "No alarm is open."
 msgstr "Ingen alarm er åpen."
+
+msgid "No alarm opened on these days."
+msgstr "Ingen alarm ble åpnet disse dagene."
 
 msgid ""
 "No alarm recipient rule is active: nobody is told of any alarm. Make the recipient rules (Company"
@@ -16824,6 +16856,9 @@ msgstr "Varsel"
 msgid "Notification answered"
 msgstr "Besvart varsel"
 
+msgid "Notifications"
+msgstr "Varsler"
+
 msgid "Notifications waiting"
 msgstr "Varsler som venter"
 
@@ -17445,6 +17480,9 @@ msgstr "Åpne denne lenken for å velge nytt passord:"
 
 msgid "Open this link to set your password; then you can sign in:"
 msgstr "Åpne denne lenken for å velge passord; deretter kan du logge inn:"
+
+msgid "Open, not acknowledged"
+msgstr "Åpen, ikke kvittert"
 
 msgid "Opened"
 msgstr "Åpnet"
@@ -26081,6 +26119,9 @@ msgstr ""
 msgid "Times on the site’s clock (%(zone)s)."
 msgstr "Tider etter anleggets klokke (%(zone)s)."
 
+msgid "Times opened"
+msgstr "Ganger åpnet"
+
 msgid "Times without a value are shaded, never filled."
 msgstr "Tider uten verdi er skravert, aldri fylt."
 
@@ -27316,6 +27357,9 @@ msgstr ""
 "er regelen ikke bekreftet: rapporten sier det når den sendes inn. Send spørsmålene, skriv ned "
 "hvem som spurte og når, og registrer svaret her."
 
+msgid "What opens most"
+msgstr "Det som åpnes oftest"
+
 msgid "What the authority said, and where (the mail, the page). Needed to mark it answered."
 msgstr "Hva myndigheten sa, og hvor (e-posten, siden). Trengs for å merke det som besvart."
 
@@ -27772,6 +27816,9 @@ msgid ""
 msgstr ""
 "Hvem som gjør den: aktive brukere som kan lese Oppgaver. Alle ser den, og hvem som helst av dem "
 "kan starte og fullføre den."
+
+msgid "Who got most notifications"
+msgstr "Hvem fikk flest varsler"
 
 msgid ""
 "Who is at another site today: each person stands under the site they are placed at, and who is "
@@ -28611,6 +28658,12 @@ msgstr "og %(kilos)s til rensefisken"
 #, python-format
 msgid "and %(more)s more"
 msgstr "og %(more)s til"
+
+#, python-format
+msgid "and %(more)s more person"
+msgid_plural "and %(more)s more people"
+msgstr[0] "og %(more)s person til"
+msgstr[1] "og %(more)s personer til"
 
 msgid "another text"
 msgstr "en annen tekst"
@@ -31024,6 +31077,12 @@ msgstr "til %(date)s"
 #, python-format
 msgid "to %(date)s, the last day it is eaten"
 msgstr "til %(date)s, den siste dagen det spises"
+
+#, python-format
+msgid "to %(people)s person"
+msgid_plural "to %(people)s people"
+msgstr[0] "til %(people)s person"
+msgstr[1] "til %(people)s personer"
 
 #, python-format
 msgid "to %(unit)s"

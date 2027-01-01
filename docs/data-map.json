@@ -1741,6 +1741,7 @@
         "alarms/tests/test_review_size.py",
         "alarms/tests/test_review_transports.py",
         "alarms/tests/test_snooze.py",
+        "alarms/tests/test_tally.py",
         "alarms/tests/test_told_again.py",
         "alarms/tests/test_told_now.py"
       ]
@@ -4817,6 +4818,7 @@
         "alarms/tests/test_said.py",
         "alarms/tests/test_same_minute.py",
         "alarms/tests/test_snooze.py",
+        "alarms/tests/test_tally.py",
         "alarms/tests/test_told_now.py",
         "alarms/tests/test_who_ends_a_level.py",
         "alarms/tests/test_worker.py"
@@ -6078,6 +6080,7 @@
           "how": "system",
           "why": "written by core.softdelete.execute when a delete clears the link",
           "read_by": [
+            "alarms",
             "config",
             "core",
             "core/database",
@@ -6102,6 +6105,7 @@
             "templates"
           ],
           "shown_at": [
+            "alarms",
             "config",
             "core",
             "core/database",
@@ -41416,7 +41420,8 @@
         "alarms/tests/test_reaction.py",
         "alarms/tests/test_refused_sensor_ph.py",
         "alarms/tests/test_refused_water.py",
-        "alarms/tests/test_said.py"
+        "alarms/tests/test_said.py",
+        "alarms/tests/test_tally.py"
       ]
     },
     {
@@ -64441,7 +64446,8 @@
         "alarms/tests/test_migration_place.py",
         "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_pages.py",
-        "alarms/tests/test_queue_repair.py"
+        "alarms/tests/test_queue_repair.py",
+        "alarms/tests/test_tally.py"
       ]
     },
     {
@@ -64806,6 +64812,7 @@
           ],
           "shown_at": [
             "the read page of alarm rules",
+            "alarms",
             "sensors"
           ],
           "unread": "",
@@ -65054,7 +65061,8 @@
         "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_pages.py",
         "alarms/tests/test_queue_repair.py",
-        "alarms/tests/test_said.py"
+        "alarms/tests/test_said.py",
+        "alarms/tests/test_tally.py"
       ]
     },
     {
@@ -66321,6 +66329,7 @@
             "sensors/models"
           ],
           "shown_at": [
+            "alarms",
             "monitoring",
             "sensors"
           ],
@@ -66351,6 +66360,7 @@
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "monitoring",
             "sensors"
           ],
@@ -66500,12 +66510,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "monitoring",
             "reports",
             "sensors"
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "monitoring",
             "sensors"
           ],

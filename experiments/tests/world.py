@@ -288,16 +288,17 @@ def build_feed(cls):
     """The feed plan's rows in world B, for the non-interference guard (test_confidential.NonInterferenceTests; review
     REVIEW-3: without them it saw no figure of the plan). A protocol of one band on the open tank, its feed in Bergen's
     store far above any need, and a second feed in the store that nothing eats; every batch counted over 5 days without a
-    target, today the first. So the plan has two rows, Bergen · Plan feed 3 (the open batch eats it) and Bergen · Spare
-    feed 2 (needed by nobody), both OK, and the kilos X adds move no date, day, row or status: only kilos. The plan's
-    feeds are not the feed the worlds record feedings of (`cls.feed`, a sealed tank's among them), which the store has
-    never received: X's feeding moves no stock here (the store's book is the Storage page's, review F5)."""
+    target, today the first, and an order to cover the 2 days from its arrival, which are among them. So the plan has two
+    rows, Bergen · Plan feed 3 (the open batch eats it) and Bergen · Spare feed 2 (needed by nobody), both OK, and the
+    kilos X adds move no date, day, row or status: only kilos. The plan's feeds are not the feed the worlds record
+    feedings of (`cls.feed`, a sealed tank's among them), which the store has never received: X's feeding moves no stock
+    here (the store's book is the Storage page's, review F5)."""
     from core.models import PlatformSettings
     from farm.models import FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate, Supplier
     from inventory import services as store
     from inventory.models import StorageLocation
     PlatformSettings.objects.update(feed_plan_margin_days=2, feed_plan_default_days=5, feed_plan_warning_days=7,
-                                    feed_plan_order_margin_days=2)
+                                    feed_plan_order_margin_days=2, feed_plan_cover_days=2)
     mill = Supplier.objects.create(name='Feed mill AS', code='FM', supplies=['feed'], lead_time_days=2)
     cls.plan_feed = Feed.objects.create(name='Plan feed 3', code='PF-3', feed_type='grower', manufacturer=mill)
     cls.spare_feed = Feed.objects.create(name='Spare feed 2', code='SF-2', feed_type='starter', manufacturer=mill)

@@ -384,7 +384,9 @@ STOCK_FIGURES = ('inventory:storage',)
 #     cells' text), a chart's drawn values and the need it says in words, the file's need_kg and projected_stock_kg;
 #     each must still read as kilos (`kilos`: a quantity or a dash, a number, the file's decimal), never a word, date or
 #     count (F4-3);
-#   - one anonymous line at most per list, of its fixed shape (`anonymous`): its kilos alone free (F4-2).
+#   - one anonymous line at most per list, of its fixed shape (`anonymous`): its kilos alone free (F4-2);
+#   - the amount to order of a feed the work eats (ORDER; package 10, D6): a dash and that same line's words in its place,
+#     fixed too, and no kilo: the amount would be right only for who can read all it is worked out from.
 # What follows from the kilo sums alone is within the decision too: the day a feed runs out, its order-by day, so its
 # status and the rows' order (and a row's last day eaten). The guard's world (world.build_feed) is built so that the
 # work's kilos move none of these (5,000 kg on hand, every batch counted the same days), so here every other row, day,
@@ -397,6 +399,11 @@ KILOS_ONLY = ('inventory:feed_plan', 'inventory:feed_plan_line')
 KILOS = (re.compile(r'\.cells\.(today|need|stock)\.text$'), re.compile(r'\.series\[\d+\]\.values\[\d+\]$'),
          re.compile(r'\.file\[\d+\]\.(need_kg|projected_stock_kg)$'))
 KILOS_SAID = 'Need to the horizon'                          # the chart's words: [term, text]
+# The amount to order with the work's feed in it (inventory/feed_plan_page.py order_cell, _file_rows): [(where, what it reads)].
+ORDER = ((re.compile(r'\.cells\.order$'), {'text': '\u2014', 'href': None, 'strong': False, 'chip': None, 'chips': [],
+                                            'sub': ['No amount: difference from confidential work.']}),
+         (re.compile(r'\.file\[\d+\]\.(order_kg|order_arrives_on|order_covers_to|missing_before_it_arrives_kg)$'), ''),
+         (re.compile(r'\.file\[\d+\]\.order_note$'), 'confidential_work'))
 # One quantity as the pages write it in English, signed or not (inventory's `quantity` and `delta`: "4,997.32 kg",
 # "0.525 kg", "-1.5 kg", "+56.16 kg"), or a dash: one number by the amount rule (under a kilogram to three decimals,
 # else two; no leading zero, so "01.12" or "12.2026" is no amount) and its unit, no other word or number (F4-3, F6-6);
@@ -520,7 +527,9 @@ def anonymous(rows, path):
 
 def apart(before, after, path=''):
     """Every place `after` (the answer with X) differs from `before` (without) beyond the feed plan's allowance (KILOS,
-    KILOS_SAID, ANONYMOUS): ['path: before / after']."""
+    KILOS_SAID, ANONYMOUS, ORDER): ['path: before / after']."""
+    if any(after == said and rule.search(path) for rule, said in ORDER):
+        return []
     if any(rule.search(path) for rule in KILOS):
         return [] if kilos(before) and kilos(after) else [f'{path}: not kilos: {before!r:.200} / {after!r:.200}']
     if isinstance(before, dict) and isinstance(after, dict):
@@ -651,6 +660,9 @@ class NonInterferenceTests(TestCase):
         drill = reverse('inventory:feed_plan_line', args=[self.site.pk, self.plan_feed.pk])
         drill = eating[f':inventory:feed_plan_line {drill}'].drawn['props']['sections']
         self.assertIn('confidential', [row['key'] for section in drill for row in section['rows']], 'the anonymous line')
+        amounts = [answers[':inventory:feed_plan'].drawn['props']['table']['rows'] for answers in (without, eating)]
+        self.assertEqual([[row['cells']['order']['text'] for row in rows if row['cells']['order']['sub']] for rows in amounts],
+                         [['Nothing to order'], ['\u2014']], 'an amount without X, and none with it')
         with self.subTest('X eating'):
             found = self.differences(without, eating, kilos=True)
             self.assertFalse(found, f'{len(found)} differences with X eating:\n' + '\n'.join(found))

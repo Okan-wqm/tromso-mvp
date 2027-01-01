@@ -84,10 +84,6 @@ class AuditedModel(models.Model):
     # (their link is DO_NOTHING, core.softdelete): where they are while it is deleted.
     kept_note = _('They stay as they are, out of sight while this is deleted, and come back when it is restored.')
 
-    # The links of this model (SET_NULL) that a delete clears and the restore of that delete puts back (core.softdelete,
-    # DetachedLink: a unit's system, behaviour catalogue 2-G9). Every other cleared link stays cleared (F-036).
-    relinked_on_restore = ()
-
     class Meta:
         abstract = True
 
@@ -141,6 +137,17 @@ class AuditedModel(models.Model):
         another one meanwhile, sensors.models.Binding): asked before the record is written."""
         return []
 
+    def taken_values(self):
+        """What of this record, deleted, a live one has by now, by a rule of the model that no constraint holds, as {field name:
+        the rule in words}: none by default. What comes back is asked of it as of its constraints (core.softdelete.taken), so
+        the person is asked for another value before, not refused after (a unit's number, unique on the whole site)."""
+        return {}
+
+    def as_entered(self, field, text):
+        """`text`, typed for `field` (its name) outside the record's form, as the form would take it, refused as it would refuse
+        it: as it is by default (a code: CodedMixin)."""
+        return text
+
     def withheld_on_restore(self, user):
         """The links of this record that do not come back with it when `user` restores it, as {field name: why, a
         sentence}: none by default. For a link that gives a person a right its editor's form would not let `user` give (the
@@ -182,6 +189,25 @@ CODE = r'^[A-Z0-9_-]+$'
 CODE_MESSAGE = _('Use capital letters, digits, hyphens and underscores only.')
 
 
+SHORTEST = 2        # the letters of the shortest name and code (the source's rule)
+
+
+def code_of(text):
+    """A code as it is kept, capitals; one letter is refused: the one rule of every form and of a restore."""
+    code = text.strip().upper()
+    if len(code) < SHORTEST:
+        raise ValidationError(gettext('Code must be at least 2 characters.'))
+    return code
+
+
+def name_of(text):
+    """The name of a record with a code as it is kept; one letter is refused."""
+    name = text.strip()
+    if len(name) < SHORTEST:
+        raise ValidationError(gettext('Name must be at least 2 characters.'))
+    return name
+
+
 class CodedMixin:
     """Records known by a name and a short code: codes are stored upper-case, shown as "Name (CODE)".
     `name_field` is the field that holds the name: `name` for most records, `common_name` for a species."""
@@ -190,6 +216,9 @@ class CodedMixin:
 
     def __str__(self):
         return f'{seeded.said(self, self.name_field)} ({self.code})'
+
+    def as_entered(self, field, text):
+        return code_of(text) if field == 'code' else name_of(text) if field == 'name' else text
 
     def save(self, *args, **kwargs):
         self.code = self.code.strip().upper()
@@ -911,8 +940,7 @@ class DetachedLink(models.Model):
     """A link a delete cleared on a record that stays (SET_NULL, core.softdelete.execute), kept so that the restore of
     that delete puts it back (core.softdelete.restore; behaviour catalogue 2-G9: a system's units had to be put back into
     it by hand, one by one): the record (its model, as app_label.model_name, and its id), the link, what it pointed at,
-    and the delete's moment, by which the restore finds it. Only the links their model names are kept
-    (AuditedModel.relinked_on_restore). Written by the delete and removed by the restore that reads it, each in its own
+    and the delete's moment, by which the restore finds it. Written by the delete and removed by the restore that reads it, each in its own
     transaction; a row about a confidential record is hidden with it (core.sealing ABOUT)."""
 
     entity_type = models.CharField(max_length=100)          # the record whose link was cleared

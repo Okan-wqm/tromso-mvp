@@ -232,6 +232,8 @@ SYSTEM_CALLS = {
                                       'second is said, and that some are hidden',
     'core/softdelete.py:comes_back': 'what a delete took along, to know whether some of it is hidden from the person: then the '
                                      'restore is refused to them, never named',
+    'core/softdelete.py:linked_again': 'the links the delete kept, to say before the restore what gets its link back: a record the '
+                                       'person may not see is never named, and the restore is refused to them',
     'core/softdelete.py:taken': 'the rule of what is unique counts every record, as the database does: that a code is taken is '
                                 'said, as it is when a record is added with it, never by what',
     'core/softdelete.py:restore': 'the links the delete kept (DetachedLink): their records are found whoever restores, '
@@ -470,9 +472,7 @@ RAW_SQL = {
     'core/checks.py:invalid_indexes': 'the catalogue of the indexes PostgreSQL marks invalid: their names, no row',
     'core/codes.py:next_code': 'the next number of a code sequence: a number, no record',
     'core/copies.py:make': 'an advisory lock on the names of a kind of record, no rows',
-    'core/database.py:Table.counts': 'the estimate of a hypertable’s rows; its rows are counted through the seal',
     'core/database.py:Table.structure': 'the catalogue of a table (columns, constraints, indexes)',
-    'core/database.py:hypertables.read': 'the names of the hypertables',
     'core/database.py:estimates.read': 'the rows of each table by the database’s own statistics, said to two figures (Control centre)',
     'core/erasure.py:_attempt': 'the erasure of a person’s data by the platform admin’s command, as the system',
     'core/rev.py:drop_hypertable_triggers': 'the revision counters’ triggers taken off the hypertables: schema '

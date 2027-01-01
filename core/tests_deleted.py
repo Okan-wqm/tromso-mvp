@@ -15,7 +15,7 @@ from django.urls import reverse
 from core import dates, deleted, softdelete
 from core.models import AuditLog
 from core.text import capfirst
-from farm.models import ProductionDepartment, Site, StockOperation, Supplier
+from farm.models import Equipment, EquipmentType, ProductionDepartment, Site, StockOperation, Supplier, System, Tank
 from farm.stock import services as stock
 from farm.tests.helpers import stock_fish
 from farm.tests.test_stock import make_unit
@@ -57,7 +57,7 @@ class ChannelTests(DeletedCase):
         self.assertEqual([self.rows(**asked) for asked in ({}, {'q': 'hall a'}, {'q': 'hall b'}, {'back': 'back'}, {'area': 'messages'})],
                          [[channel], [channel], [], [channel], [channel]])
         self.assertContains(self.client.get(LIST), 'Hall A')
-        self.assertEqual(self.client.get(self.url(channel)).context['along'], [('Participants', 1, (), 0)])     # who was in it is not said
+        self.assertEqual(self.client.get(self.url(channel)).context['along'], [('Participants', 1, (), 0)])
         self.assertRedirects(self.client.post(self.url(channel)), LIST)
         self.assertEqual([member.user for member in Conversation.objects.get(pk=channel.pk).participants.all()], [self.admin])
 
@@ -286,6 +286,74 @@ class WayBackTests(DeletedCase):
         self.back(site)
         self.back(hall)
         self.assertTrue(ProductionDepartment.objects.filter(pk=hall.pk).exists())
+
+    def said(self, record, **given):
+        """What the page says when `record` is brought back with these new values."""
+        shown = self.client.post(self.url(record), {box(record, name): value for name, value in given.items()}, follow=True)
+        return ' '.join(str(each) for each in shown.context['messages'])
+
+    def test_what_stayed_without_its_link_is_linked_again_and_the_page_says_so_before(self):
+        """Review 2, V6: a department came back "as it was", and its systems were in none any more, unsaid."""
+        ras, moved, gone = (System.objects.create(name=name, code=name, site=self.site, production_department=self.hall)
+                            for name in ('RAS', 'MOVED', 'GONE'))
+        hall = ProductionDepartment.objects.create(site=self.site, name='New', code='NEW')
+        pump = Equipment.objects.create(name='Pump', code='P1', production_department=hall, equipment_type=EquipmentType.objects.first(),
+                                        supplier=Supplier.objects.create(name='Pumps AS', code='PUMPS', supplies=['equipment']))
+        supplier = self.gone(pump.supplier)
+        self.assertIn('is back', self.said(supplier))
+        self.assertEqual(Equipment.objects.get(pk=pump.pk).supplier, supplier)
+        old = self.gone(self.hall)
+        self.assertEqual(System.objects.filter(production_department__isnull=True).count(), 3)
+        System.objects.filter(pk=moved.pk).update(production_department=hall)
+        self.gone(gone)
+        page = self.client.get(self.url(old))
+        self.assertEqual(page.context['linked'], ['System RAS (RAS)'])
+        self.assertContains(page, 'System RAS (RAS) is linked to it again, unless it was changed since.')
+        said = self.said(old)
+        self.assertEqual([System.all_objects.get(pk=each.pk).production_department for each in (ras, moved, gone)], [old, hall, None])
+        self.assertIn('System “MOVED (MOVED)” keeps its production department “New (NEW)”, set after the delete.', said)
+        self.assertIn('System “GONE (GONE)” is deleted: its production department is not put back.', said)
+        self.assertEqual(AuditLog.objects.filter(entity_id=str(ras.pk)).order_by('-created_at').first().changes,
+                         {'Production department': [None, 'Hall (HA)']})
+
+    def test_a_guard_that_refuses_what_went_along_says_which_and_why_in_words(self):
+        """Review 2, V9: the medicine withdrawal's guard answered in program text, and of a hall with forty units not which."""
+        unit = make_unit('RV-01', self.hall)
+        hall = self.gone(self.hall)
+        with mock.patch('farm.health.withdrawal.held_reached', lambda *args, **kwargs: ['A medicine withdrawal holds batch B-1.']):
+            self.assertEqual(self.said(hall), f'Hall (HA) was not brought back: Unit “{unit}”: A medicine withdrawal holds batch B-1.')
+        self.assertTrue(ProductionDepartment.all_objects.get(pk=hall.pk).is_deleted)
+
+    def test_a_rule_of_the_model_that_no_constraint_holds_asks_for_a_new_value_too(self):
+        """Review 2, V8: a unit's number is unique on the whole site, the constraint holds it inside a department."""
+        other = ProductionDepartment.objects.create(site=self.site, name='New', code='NEW')
+        unit = make_unit('A-1', self.hall)
+        Tank.objects.filter(pk=unit.pk).update(regulatory_unit_id='1')
+        unit = self.gone(Tank.objects.get(pk=unit.pk))
+        Tank.objects.filter(pk=make_unit('B-1', other).pk).update(regulatory_unit_id='1')
+        [asked] = self.client.get(self.url(unit)).context['taken']
+        self.assertEqual((asked['name'], asked['said'], asked['optional']), (
+            box(unit, 'regulatory_unit_id'), 'Another unit of the site already has this regulatory unit ID.', True))
+        self.assertIn('is back', self.said(unit, regulatory_unit_id='2'))
+        self.assertEqual(Tank.objects.get(pk=unit.pk).regulatory_unit_id, '2')
+
+    def test_a_value_may_be_left_empty_only_where_the_record_may_be_without_it(self):
+        """Review 2, V10: a channel's name is empty for a direct conversation, never for a channel."""
+        channel = messages.create_channel(self.admin, 'Hall A')
+        messages.leave(self.admin, channel.pk)
+        messages.create_channel(self.admin, 'HALL A')
+        self.assertEqual([each['optional'] for each in self.client.get(self.url(channel)).context['taken']], [False])
+        self.assertEqual(self.said(channel, name=' '), 'Hall A was not brought back: Channel name: This field cannot be blank.')
+
+    def test_a_new_code_is_held_to_its_form_s_rules(self):
+        """Review 2, V12: one letter was taken, and small letters were not."""
+        unit = self.gone(make_unit('RV-01', self.hall))
+        make_unit('RV-01', self.hall)
+        supplier = self.gone(Supplier.objects.create(name='Feed AS', code='FEED', supplies=['feed']))
+        Supplier.objects.create(name='Other', code='FEED', supplies=['feed'])
+        self.assertIn('Code: Code must be at least 2 characters.', self.said(unit, code='x'))
+        self.assertIn('is back', self.said(supplier, code='feed2'))
+        self.assertEqual(Supplier.objects.get(pk=supplier.pk).code, 'FEED2')
 
     def test_who_may_not_change_the_kind_reads_it_and_does_not_bring_it_back(self):
         site = self.gone(self.site)

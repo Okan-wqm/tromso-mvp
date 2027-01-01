@@ -362,7 +362,6 @@ class Tank(CodedMixin, AuditedModel):
     # A deleted production department takes its units with it (as the source does); a deleted system
     # leaves its units in place, out of any system (core.softdelete), never while one holds fish
     # (System.delete_blockers), and the restore of that delete puts them back in it (behaviour catalogue 2-G9).
-    relinked_on_restore = ('system',)
     # How a changed system was entered (farm.loops.Move, from the form): moved at an earlier moment, or the last stay
     # corrected from its start. None: moved now.
     loop_move = None
@@ -531,9 +530,12 @@ class Tank(CodedMixin, AuditedModel):
                   'site.'))
 
     def _check_number(self, errors):
-        if 'regulatory_unit_id' not in errors and self.same_number_on_site() is not None:
-            errors['regulatory_unit_id'] = ValidationError(
-                _('Another unit of the site already has this regulatory unit ID.'))
+        errors.update({name: ValidationError(said) for name, said in self.taken_values().items() if name not in errors})
+
+    def taken_values(self):
+        """The number is unique on the whole site; the constraint holds it inside a department, which is all it can see."""
+        return {'regulatory_unit_id': _('Another unit of the site already has this regulatory unit ID.')} \
+            if self.same_number_on_site() is not None else {}
 
     def withdrawal_blockers(self):
         """Why the unit is not deleted or restored now: its treatments, feedings and samples are what the withdrawals
@@ -548,7 +550,7 @@ class Tank(CodedMixin, AuditedModel):
         return self.withdrawal_blockers()
 
     def relink_refusals(self, link, target):
-        """Put back into its loop by the loop's restore (core.softdelete, `relinked_on_restore`): not while that changes a
+        """Put back into its loop by the loop's restore (core.softdelete.restore): not while that changes a
         medicine withdrawal of fish ever in it (the loop's samples would count for it again), which the withdrawal gate
         refuses outside the guard; the restore leaves it out of the loop and says why."""
         if link != 'system':

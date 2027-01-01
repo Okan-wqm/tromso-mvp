@@ -50,7 +50,10 @@ CONDITIONAL = {}       # model -> {field: rule(stored row, new row) -> the reaso
 
 
 class UnguardedWithdrawalWrite(ValidationError):
-    """A withdrawal input was changed outside the withdrawal guard."""
+    """A withdrawal input was changed outside the withdrawal guard. Its message is for who writes code; `said`, why the change
+    counts in the words of the person at the page (`_weigh`), is what a page that refuses it shows (core.softdelete.restore)."""
+
+    said = ''
 
 
 @contextmanager
@@ -68,12 +71,14 @@ def is_open():
     return _open.get() is not None
 
 
-def _refuse(model, what):
+def _refuse(model, what, said=''):
     if not is_open():
-        raise UnguardedWithdrawalWrite(
+        refusal = UnguardedWithdrawalWrite(
             f'{model.__name__}: {what} outside the withdrawal guard (farm.health.withdrawal.guarded). A write that '
             f'changes what a medicine withdrawal is worked out from goes through it, so that what it does to the '
             f'withdrawals is asked first.')
+        refusal.said = said
+        raise refusal
 
 
 def _field(model, name):
@@ -118,7 +123,7 @@ def _weigh(model, new, names):
     for name in names:
         reason = CONDITIONAL[model][name](stored, new)
         if reason:
-            _refuse(model, f'{name} changed ({reason})')
+            _refuse(model, f'{name} changed ({reason})', reason)
 
 
 def _whole(model):

@@ -35,8 +35,8 @@ SCREENS = {
         columns={'*': system('written by core.sealing.log_access when the record is read')},
     ),
     'DetachedLink': Screen(
-        create=no('written by the code: a delete that clears a link its model names (AuditedModel.'
-                  'relinked_on_restore: a unit\'s system) keeps it (core.softdelete.execute)'),
+        create=no('written by the code: a delete that clears a link of a record that stays (a unit\'s system, a '
+                  'system\'s department) keeps it (core.softdelete.execute)'),
         edit=no('a kept link belongs to the delete that cleared it'),
         delete=no('removed by the code: the restore of that delete puts the link back and removes the row '
                   '(core.softdelete.restore)'),

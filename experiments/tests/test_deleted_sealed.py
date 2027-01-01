@@ -4,7 +4,7 @@ from dataclasses import replace
 from unittest import mock
 
 from django.core.cache import cache
-from django.db import transaction
+from django.db import connection, transaction
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -13,7 +13,7 @@ from config import control as words
 from core import database, dbgrid, sealing, softdelete
 from core.testing import one_moment
 from farm import withdrawal_gate
-from farm.models import FeedingRecord, Tank
+from farm.models import FeedingRecord, Tank, WaterMeasurement
 from farm.tests.test_stock import make_unit
 from tasks.models import Task
 
@@ -133,6 +133,27 @@ class ControlSealedTests(TestCase):
             self.build()
             with sealing.as_viewer(self.boss):
                 self.assertEqual(table.counts(quick=True), table.counts())
+
+    def test_the_samples_of_a_hidden_trial_are_not_in_the_count_of_their_table(self):
+        """Review 2, V4: the samples' table is a hypertable, and the database's estimate of it was said before the seal was asked."""
+        self.build()
+        with connection.cursor() as cursor:
+            cursor.execute('ANALYZE water_measurements')
+        self.client.force_login(self.boss)
+        page = self.client.get(reverse('core:database_table', args=['water_measurements'])).context
+        self.assertEqual(page['counts']['rows'], page['grid'].page.paginator.count)
+        with sealing.system('test: every sample'):
+            self.assertGreater(WaterMeasurement.all_objects.count(), page['counts']['rows'])
+
+    def test_a_voided_sample_is_counted_among_the_deleted_of_the_water(self):
+        """Review 2, V3: the board said none, and the list showed it."""
+        with sealing.system('fixture'), withdrawal_gate.opened('test fixture: a sample voided'):
+            WaterMeasurement.all_objects.filter(pk=WaterMeasurement.objects.first().pk).update(
+                is_deleted=True, deleted_at=timezone.now(), deleted_by=self.boss, void_reason='Entered twice')
+        self.client.force_login(self.boss)
+        listed = self.client.get(reverse('core:deleted'), {'area': 'water'}).context['rows']
+        line = next(line for line in self.client.get(reverse('core:control_board')).context['lines'] if line['area'].key == 'water')
+        self.assertEqual((line['deleted'], len(listed)), (1, 1))
 
     def test_a_person_from_whom_something_is_hidden_is_counted_their_own_rows_as_far_as_a_page_may_ask(self):
         """Each row of a big table is asked whether it is theirs: as far as the number said, and the page says that there are more."""

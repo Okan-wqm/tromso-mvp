@@ -495,7 +495,7 @@ class MenuAndAccessTests(PageTestCase):
                                        'experiment_replicate_units', 'experiment_members', 'experiment_shares',
                                        'experiment_replicate_systems'})
         self.assertTrue(all(table.description for table in tables.values()))
-        self.assertTrue(tables['experiments'].description.startswith('A trial of one species on one site'))
+        self.assertTrue(tables['experiments'].description.startswith('The trials: site, species, design'))
         constraints = {c.name for c in tables['experiment_replicate_units'].structure().constraints}
         self.assertTrue({'excl_replicate_units_unit', 'chk_experiment_placements_period'} <= constraints)
         constraints = {c.name for c in tables['experiment_group_levels'].structure().constraints}

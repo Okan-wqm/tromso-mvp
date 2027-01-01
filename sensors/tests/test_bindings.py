@@ -213,10 +213,10 @@ class WaterReadTests(BindingCase):
         other = make_channel(make_device(self.connection, self.format, self.site, 'SP-02'), 'ph')
         bindings.move(self.user, other, point=self.mid1, at=self.start)
         said = self.refused_restore(self.ph)
-        self.assertIn('was not restored: T-01 › Middle already has a primary pH', said)
+        self.assertIn('was not restored: Channel binding “PROBE-1 › PH: T-01 › Middle”: T-01 › Middle already has a primary pH', said)
         self.assertIn(str(other), said)
         with mock.patch.object(Binding, 'restore_refusals', return_value=[]):      # one the words did not see
-            self.assertIn('was not restored: This target already has a primary ph channel', self.refused_restore(self.ph))
+            self.assertIn('”: This target already has a primary ph channel', self.refused_restore(self.ph))
         bindings.unbind(self.user, other, at=self.start + timedelta(hours=1))
         self.assertIn('was not restored', self.refused_restore(self.ph))           # an hour of it is still the other's
         Binding.objects.filter(channel=other).update(is_deleted=True)

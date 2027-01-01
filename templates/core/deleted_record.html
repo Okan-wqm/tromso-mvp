@@ -28,6 +28,7 @@
       {% if taken %}{% notice "warning" %}{% trans "Another record has this now. Give a new value to bring this one back." %}{% endnotice %}
       {% for field in taken %}<div class="field"><label for="{{ field.name }}">{% if field.of %}{{ field.of }}: {% endif %}{{ field.label }}</label><input id="{{ field.name }}" type="text" name="{{ field.name }}" value="{{ field.value }}"{% if field.most %} maxlength="{{ field.most }}"{% endif %}{% if not field.optional %} required{% endif %} aria-describedby="{{ field.name }}-help"><p class="help" id="{{ field.name }}-help">{{ field.said }}{% if field.optional %} {% trans "It may be left empty." %}{% endif %}</p></div>{% endfor %}
       {% else %}<p>{% if along %}{% trans "It comes back as it was, with what went along." %}{% else %}{% trans "It comes back as it was." %}{% endif %}</p>{% endif %}
+      {% if linked %}<p>{% blocktrans trimmed count count=linked|length with names=linked|join:", " %}{{ names }} is linked to it again, unless it was changed since.{% plural %}These are linked to it again, unless they were changed since: {{ names }}{% endblocktrans %}</p>{% endif %}
       <div class="ui-form-actions"><button type="submit" class="ui-btn" data-variant="primary">{% trans "Bring back" %}</button></div>
     </form>{% endif %}
   {% else %}

@@ -284,7 +284,7 @@ def _said(request, record, back, may, kept):
     return {
         'title': _name(record), 'eyebrow': capfirst(meta.verbose_name), 'record': record, 'back': back, 'may': may, 'kept': kept,
         'reason': _why(record),
-        # of a kind the list leaves out (config.control.NOT_LISTED: who was in a channel), how many, never who
+        # of a kind the list leaves out (config.control.NOT_LISTED: a channel's participants), how many
         'along': [(capfirst(model._meta.verbose_name_plural), len(rows), *((rows[:SHOWN_ALONG], max(len(rows) - SHOWN_ALONG, 0))
                                                                           if model in kinds() else ((), 0)))
                   for model, rows in groups.items()],
@@ -297,16 +297,18 @@ def _in_the_way(request, record):
     person may not see, a value another record has since that has to change, and what no new value mends."""
     coming, hidden = softdelete.comes_back(record)
     parents = {(type(target), target.pk): target for _link, target in softdelete.missing_parents(coming)}.values()
-    if hidden or not all(softdelete.may_see(target) for target in parents):
+    linked, unseen = softdelete.linked_again(coming)
+    if hidden or unseen or not all(softdelete.may_see(target) for target in parents):
         return {'stopped': [softdelete.reaches_hidden()]}
     taken = softdelete.taken(coming)
     return {
+        'linked': [_whose(row) for row, _link in linked],
         'missing': [{'kind': capfirst(target._meta.verbose_name), 'name': str(target),
                      'url': reverse('core:deleted_record', args=[target._meta.db_table, target.pk])} for target in parents],
         'stopped': [each.said if each.record is record else f'{_whose(each.record)}: {each.said}' for each in taken if not each.field],
         'taken': [{'name': _box(each), 'label': capfirst(each.field.verbose_name), 'of': '' if each.record is record else
                    _whose(each.record), 'said': each.said, 'value': request.POST.get(_box(each), getattr(each.record, each.field.name)),
-                   'most': each.field.max_length, 'optional': each.field.blank} for each in taken if each.field]}
+                   'most': each.field.max_length, 'optional': each.empty} for each in taken if each.field]}
 
 
 def _whose(record):

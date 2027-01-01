@@ -51,7 +51,7 @@ from . import audit, formpanels, formpayload, formprops, listprops, navigation, 
 from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, not_saved, own_save_crossed,
                         unchanged)
 from .find import matching
-from .models import AuditedModel, AuditLog, EntryKey, trigger_said, violated_constraint
+from .models import AuditedModel, AuditLog, EntryKey, code_of, name_of, trigger_said, violated_constraint
 from .numbers import takes_negative
 from .people import SAME_NAME
 from .softdelete import plan_delete
@@ -406,16 +406,10 @@ class CodedFormMixin:
     """Name and code as the source validates them: both at least 2 characters, the code upper-case."""
 
     def clean_code(self):
-        code = self.cleaned_data['code'].strip().upper()
-        if len(code) < 2:
-            raise ValidationError(_('Code must be at least 2 characters.'))
-        return code
+        return code_of(self.cleaned_data['code'])
 
     def clean_name(self):
-        name = self.cleaned_data['name'].strip()
-        if len(name) < 2:
-            raise ValidationError(_('Name must be at least 2 characters.'))
-        return name
+        return name_of(self.cleaned_data['name'])
 
 
 def tab_fields(tabs):

@@ -6,12 +6,14 @@ person may not see, keeps the link, and someone who sees the unit restores it.""
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.test import TestCase
+from django.urls import reverse
 
 from core import sealing, softdelete
 from core.models import AuditLog, DetachedLink
 from farm import withdrawal_gate
 from farm.models import System, Tank
 
+from ..models import Experiment
 from . import world
 
 
@@ -36,6 +38,12 @@ class SealedRestoreTests(TestCase):
             with self.assertRaisesMessage(ValidationError, 'It reaches records you may not see'):
                 softdelete.restore(System.all_objects.get(pk=self.loop.pk), self.student)
         self.assertTrue(System.all_objects.get(pk=self.loop.pk).is_deleted)
+        # the page Deleted records says so before it is asked, and names nothing
+        Experiment.objects.filter(pk=self.experiment.pk).update(audience='private')
+        self.client.force_login(self.boss)
+        page = self.client.get(reverse('core:deleted_record', args=['systems', self.loop.pk]))
+        self.assertEqual(page.context['stopped'], [softdelete.reaches_hidden()])
+        self.assertNotContains(page, self.unit.code)
         self.assertEqual(DetachedLink.objects.filter(entity_id=str(self.unit.pk)).count(), 1)
         self.assertFalse(AuditLog.objects.filter(action='restore', entity_id=str(self.loop.pk)).exists())
         # X's lead sees the tank: the restore puts it back in the loop, and uses the kept link up

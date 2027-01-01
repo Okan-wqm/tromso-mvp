@@ -4,10 +4,8 @@ Records are soft-deleted, so the database's own `on_delete` never runs. Instead 
 consequences per tab, this reads each link's `on_delete` and applies it to live records:
 
 - CASCADE   the records that point at it are deleted with it, and so on down;
-- SET_NULL  they stay, but lose the link (e.g. a deleted production department's systems); a restore does not
-  link them again, what they pointed at is not kept (F-036), but for the links their model names
-  (AuditedModel.relinked_on_restore: a unit's system): the delete keeps those (DetachedLink) and its restore puts
-  them back, each still free and allowed (`restore`);
+- SET_NULL  they stay, but lose the link (e.g. a deleted production department's systems); the delete keeps what
+  they pointed at (DetachedLink) and its restore puts each back that is still free and allowed (`restore`);
 - PROTECT / RESTRICT  they block the delete until they are dealt with;
 - DO_NOTHING  they stay as they are, still pointing at it: history that outlives the record without
   holding it back (a deleted unit's feeding records and its sampling points, as its stock lines), shown again
@@ -330,12 +328,11 @@ def execute(plan, user):
             before = str(getattr(row, link))
             row.detach(link, user)
             audit.record(user, AuditLog.Action.UPDATE, row, {str(label): [before, None]})
-            if link in type(row).relinked_on_restore:
-                # kept for the restore of this delete, which puts it back (`restore`, `_relink`)
-                target_model, target_pk = plan.via[(*key, link)][1]
-                DetachedLink.objects.create(entity_type=row._meta.label_lower, entity_id=str(row.pk), link=link,
-                                            target_type=target_model._meta.label_lower, target_id=str(target_pk),
-                                            deleted_at=moment)
+            # kept for the restore of this delete, which puts it back (`restore`, `_relink`)
+            target_model, target_pk = plan.via[(*key, link)][1]
+            DetachedLink.objects.create(entity_type=row._meta.label_lower, entity_id=str(row.pk), link=link,
+                                        target_type=target_model._meta.label_lower, target_id=str(target_pk),
+                                        deleted_at=moment)
         for record in reversed(taken):
             record.mark_deleted(user, moment)
             audit.record_delete(user, record)
@@ -431,8 +428,7 @@ def _still_under(row, link, parent, gone):
 def taken_with(record):
     """`record`, deleted, and what its delete took along: the records pointing at it that were deleted in the same
     moment (execute), and theirs in turn; parents before their children, as read (restore locks them, the deepest
-    first). A record deleted on its own before is not among them, nor what was only detached (its link is not known
-    any more)."""
+    first). A record deleted on its own before is not among them, nor what was only detached (`linked_again`)."""
     found, seen, above = [record], {(type(record), record.pk)}, [record]
     while above:
         kinds, below = {}, []
@@ -475,6 +471,7 @@ class Taken:
     record: models.Model
     field: models.Field         # the name, code or number a person can give a new value as they bring it back (`restore`), or None
     said: str                   # the rule's own words
+    empty: bool = False         # whether it may come back with none (an organisation number; never a channel's name)
 
 
 def taken(records):
@@ -483,23 +480,56 @@ def taken(records):
     found = {}
     with sealing.system('the names and codes taken since'):
         for record in records:
-            trial = copy.copy(record)
-            trial.is_deleted = False
-            for constraint in record._meta.constraints:
-                if not isinstance(constraint, models.UniqueConstraint):
-                    continue
-                try:
-                    constraint.validate(type(record), trial)
-                except ValidationError:
-                    said = str(constraint.get_violation_error_message())
-                    for field in _mended_by(constraint, record._meta) or (None,):
-                        found.setdefault((type(record), record.pk, field.name if field else said), Taken(record, field, said))
+            trial = _live(record)
+            broken = [(_mended_by(constraint, record._meta) or (None,), str(constraint.get_violation_error_message()))
+                      for constraint in _broken(trial) if isinstance(constraint, models.UniqueConstraint)]
+            broken += [((record._meta.get_field(name),), str(said)) for name, said in trial.taken_values().items()]
+            for fields, said in broken:
+                for field in fields:
+                    found.setdefault((type(record), record.pk, field.name if field else said),
+                                     Taken(record, field, said, field is not None and _may_be_empty(record, field)))
     return list(found.values())
+
+
+def _live(record, **values):
+    """`record`, deleted, as it would stand live, with these values: a copy to ask the rules of."""
+    trial = copy.copy(record)
+    trial.is_deleted = False
+    for name, value in values.items():
+        setattr(trial, name, value)
+    return trial
+
+
+def _broken(trial):
+    """The constraints of its table `trial` breaks."""
+    broken = []
+    for constraint in trial._meta.constraints:
+        try:
+            constraint.validate(type(trial), trial)
+        except ValidationError:
+            broken.append(constraint)
+    return broken
+
+
+def _empty(field):
+    return None if field.null else ''
+
+
+def _may_be_empty(record, field):
+    """Whether `record` may come back without `field`: the field allows none, and so does every rule of its table (a channel has
+    a name, a direct conversation none: the same column)."""
+    if not field.blank:
+        return False
+    standing = {constraint.name for constraint in _broken(_live(record)) if field not in _mended_by(constraint, record._meta)}
+    return {constraint.name for constraint in _broken(_live(record, **{field.name: _empty(field)}))} <= standing
 
 
 def _mended_by(constraint, meta):
     """The fields of a broken rule a person can give another value: a text (a name, a code), and a number the rule is about
-    alone (a site's lokalitetsnummer). Not a link, a choice, or a figure beside them: the record would be another one."""
+    alone (a site's lokalitetsnummer). Not a link, a choice, or a figure beside them: the record would be another one. None of a
+    rule that is not about what is unique."""
+    if not isinstance(constraint, models.UniqueConstraint):
+        return []
     names = dict.fromkeys([*constraint.fields, *(part.name for expression in constraint.expressions
                                                  for part in (expression.flatten() if hasattr(expression, 'flatten') else [expression])
                                                  if isinstance(part, models.F))])
@@ -516,14 +546,29 @@ def comes_back(record):
     return found, _any_hidden({(type(item), item.pk): item for item in found})
 
 
+def linked_again(records):
+    """(the records that stayed and get their link to one of `records` back with them, [(record, link)]; whether one is hidden from
+    the viewer: the restore is refused to them then, `restore`). `records`: a delete's record and what it took along
+    (`comes_back`). One that is deleted or linked elsewhere by now is not among them; the restore says it."""
+    kept = _detached_from(records, records[0].deleted_at)
+    with sealing.system('the links a delete kept'):
+        pks = {}
+        for model, pk in _keys_of(kept):
+            pks.setdefault(model, set()).add(pk)
+        rows = {(model, row.pk): row for model, its in pks.items() for row in _named(model.all_objects.filter(pk__in=its))}
+    found = [(rows.get(_key_of(each)), each.link) for each in kept]
+    return ([(row, row._meta.get_field(link)) for row, link in found
+             if row is not None and not row.is_deleted and getattr(row, row._meta.get_field(link).attname) is None],
+            _any_hidden(rows))
+
+
 def restore(record, user, renamed=None):
     """Brings a deleted record back with what its delete took along (taken_with), each checked like a new one:
     refused when a record one of them points at is deleted and does not come back with them (bring that back first),
     when a code was taken meanwhile, or when another restore was first. They are locked the deepest first and the
     record last (LOCK ORDER above), so two restores take turns; it all comes back or nothing does. Each change is
-    logged. A link the delete cleared (SET_NULL) stays cleared, what it pointed at not kept (F-036), but for the links
-    their model names (AuditedModel.relinked_on_restore: a unit's system, behaviour catalogue 2-G9): the delete kept
-    those (DetachedLink) and the restore puts them back (`_relink`), each logged, but one changed since, which stays as
+    logged. A link the delete cleared (SET_NULL: a unit's system, a system's department, a piece of equipment's supplier) the
+    delete kept (DetachedLink), and the restore puts it back (`_relink`), logged, but one changed since, which stays as
     it is; one of a record the person may not see is refused to them, unnamed (`reaches_hidden`), and kept. A link the
     person may not give does not come back by them (AuditedModel.withheld_on_restore: a department's manager). Returns
     what was not put back, and why, in the reader's language (the page Deleted records and the admin's action show it).
@@ -593,16 +638,18 @@ def restore(record, user, renamed=None):
                 if reasons:
                     raise ValidationError(reasons)
         for item in records:
-            try:
-                with transaction.atomic():
-                    item.save()
-            except IntegrityError as error:    # taken by a record committed after the check
-                constraint = violated_constraint(type(item), error)
-                said = trigger_said(error) if constraint is None else str(constraint.get_violation_error_message())
-                if not said:
-                    raise
-                with _naming(item, record):
+            with _naming(item, record):
+                try:
+                    with transaction.atomic():
+                        item.save()
+                except IntegrityError as error:    # taken by a record committed after the check
+                    constraint = violated_constraint(type(item), error)
+                    said = trigger_said(error) if constraint is None else str(constraint.get_violation_error_message())
+                    if not said:
+                        raise
                     raise ValidationError(said) from None
+                except ValidationError as error:   # a guard's (farm.withdrawal_gate): in its words for a reader, where it has them
+                    raise ValidationError(getattr(error, 'said', '') or error.messages) from None
         for item in records:
             with _naming(item, record):
                 item.clean_fields()
@@ -656,7 +703,9 @@ def _rename(records, renamed):
         text = ' '.join(str(renamed[(*key, field.name)]).split())
         with _naming(item, records[0]):
             try:
-                value = field.clean(text, item) if text or not field.blank else None if field.null else ''
+                if not text and not each.empty:
+                    raise ValidationError(field.error_messages['blank'])
+                value = field.clean(item.as_entered(field.name, text), item) if text else _empty(field)
             except ValidationError as error:
                 raise ValidationError(f'{capfirst(field.verbose_name)}: {" ".join(error.messages)}') from None
         before.setdefault(key, {})[field.name] = getattr(item, field.name)
@@ -717,6 +766,7 @@ def _relink(row, link, target, user):
     setattr(row, link, target)
     try:
         row.clean()
+        row.validate_constraints()
         reasons = row.relink_refusals(link, target)
     except ValidationError as error:
         reasons = error.messages

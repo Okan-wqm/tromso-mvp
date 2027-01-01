@@ -10454,7 +10454,7 @@ shows the current tab, the charts' text size):
   a form the server draws stands in `{% folded_filters %}`, which reads the filters back from the form's own markup (a new
   form without it fails `core/tests_folded.py`; `templates/crud/list.html` has it around every tab's block `filters`).
   The button is a `<details>` that holds nothing: ds.css hides what follows it while it is closed, so it needs no script, the
-  keyboard and a screen reader know it, and from 640 px and on paper no box is another than before. An introduction is cut
+  keyboard and a screen reader know it, and from 640 px no box is another than before. An introduction is cut
   from 240 characters (`info` and `neutral` notices of words alone, a tab's block `notice` or `{% folded_intro %}`); a
   warning never is, nor what says a state of today (`whole` in `listprops.notice`). `frontend/test/filters.browser.test.ts`
   holds both.
@@ -10465,6 +10465,18 @@ shows the current tab, the charts' text size):
   colours of `:root` do. Nothing stands under the last line, or an empty sheet comes out after it. A report's printed form
   says how the report stands as its page does (`templates/reports/_standing.html`: what is missing, what is worth checking,
   when it was filed, how the records differ since). `frontend/test/paper.browser.test.ts` prints and measures.
+- **A paper says whose it is and how old.** `{% paper_line %}` (`core/templatetags/paper.py`), in the shell of both looks and
+  on the calculator's report, on paper alone: the company (`COMPANY_NAME`), when the system showed it, on the company's clock with
+  its zone, and who printed it. The time is when the page was drawn, never when it is printed, so a page left open does not
+  pass for a fresh one. It stands at the head of the first sheet and, with the sheet's number, at the foot of every sheet
+  (`frontend/paper.ts` hands the words to the `@page` margin boxes of ds.css; a browser without them prints the head alone).
+  A list's controls are not printed; what it covers is, in words, every choice with what it stands at ("Site: All sites ·
+  Status: Open"; `covered` in `core/folded.py`), for the first choice of a list may narrow it too. Other tabs and a pager's links
+  are left off, "Page 1 of 2" stays. A part to act in is marked `ui-screen-only`, a plate `{% plate … paper=False %}`.
+- **No table is wider than its sheet.** What stood past it was shrunk, then cut without a word (the severity rules lost
+  the last of their fourteen columns). In print words wrap, a figure never breaks, and from nine and from thirteen columns the type is
+  smaller. `frontend/test/paper.pages.ts` measures every page of the menu in both looks, in Turkish, as
+  `core/tests_paper.py` keeps them: a new list is held from its first day.
 - **A form's buttons** (`.form-actions`): the others first, then at most one filled button, the primary (or a danger
   button), last, on one row, each as wide as its words. A tab saved on its own (a row list such as a medicine's
   withdrawal, the history) shows only its own buttons: the record form's buttons show with its own fields.

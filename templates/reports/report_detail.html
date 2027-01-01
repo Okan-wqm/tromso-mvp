@@ -11,14 +11,14 @@
 
 {% if filed %}{% trans "As filed" as part %}{% else %}{% trans "As the records give it now" as part %}{% endif %}{% plate part span=12 %}
   {% include "reports/_figures.html" %}
-  <p class="panel-help">
+  <p class="panel-help ui-screen-only">
     <a href="{{ print_url }}">{% trans "Print" %}</a> · <a href="{{ export_urls.csv }}">{% trans "CSV" %}</a> · <a href="{{ export_urls.excel }}">{% trans "For Excel" %}</a>
     {% if has_api %} · <a href="{{ export_urls.json }}">{% trans "JSON for Mattilsynet’s reporting API" %}</a>{% endif %}
   </p>
 {% endplate %}
 
 {% if can_submit %}
-{% trans "Record that it was filed" as part %}{% plate part span=12 %}
+{% trans "Record that it was filed" as part %}{% plate part span=12 paper=False %}
   <p class="panel-help">{% trans "File it yourself (the system sends nothing), then record when, how and the receipt. What is shown above is kept as it is." %}</p>
   {% notice "info" role="note" %}
     <strong>{% trans "What you are about to record as filed" %}</strong>

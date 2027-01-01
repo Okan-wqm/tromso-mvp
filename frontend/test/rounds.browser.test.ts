@@ -14,9 +14,9 @@ const CAUSES = ['Unknown', 'Infectious disease', 'Low oxygen', 'Injured while be
 const field = (name: string, control: string, extra = ''): string => `<td class="field${extra}"><label class="sr-only" for="${name}">${name}</label>${control}</td>`;
 const dead = (unit: string): string => `<tr><th scope="row"><span class="unit-code">${unit}</span> <span class="ui-cell-sub">Hall A · B-2026-001 · 1,000 fish</span></th>
 ${field(`${unit}-count`, `<input id="${unit}-count" type="text" inputmode="numeric">`)}${field(`${unit}-cause`, `<select id="${unit}-cause">${CAUSES.map((cause) => `<option>${cause}</option>`).join('')}</select>`)}
-${field(`${unit}-notes`, `<input id="${unit}-notes" type="text">`, ' dead-remark')}</tr>`;
+${field(`${unit}-notes`, `<input id="${unit}-notes" type="text">`, ' places-remark')}</tr>`;
 const heads = (...names: string[]): string => `<thead><tr>${names.map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead>`;
-const rounds = (): string => `<h1>Rounds</h1><div class="ui-table-wrap" id="dead"><table class="ui-table dead-table">${heads('Unit', 'Dead fish', 'Cause', 'Remark')}<tbody>${dead('T-01')}${dead('T-02')}</tbody></table></div>
+const rounds = (): string => `<h1>Rounds</h1><div class="ui-table-wrap" id="dead"><table class="ui-table places-table">${heads('Unit', 'Dead fish', 'Cause', 'Remark')}<tbody>${dead('T-01')}${dead('T-02')}</tbody></table></div>
 <div class="table-wrap" id="water"><table class="data-table round-table">${heads('Point', 'Temperature', 'Oxygen', 'Notes')}<tbody><tr><th scope="row">T-01 middle</th>${['t', 'o', 'n'].map((name) => field(name, `<input id="${name}" type="text">`)).join('')}</tr></tbody></table></div>`;
 
 /** Where the fields of a table's first row stand: [left, top, right, height]. */

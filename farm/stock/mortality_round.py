@@ -22,10 +22,7 @@ from . import read, said, services
 from .dates import site_today
 from .views import _context, page_url, state_now
 
-TYPED = re.compile(r'dead-([0-9a-f-]{36})-([0-9a-f-]{36})-count')
-# After a round of at most so many units each says what it holds now, as after one mortality; the page a longer one goes back to
-# (Production units) says it of them all.
-STATES_SAID = 3
+ROW = re.compile(r'dead-([0-9a-f-]{36})-([0-9a-f-]{36})')
 
 
 def _left(data, offered, site):
@@ -33,13 +30,7 @@ def _left(data, offered, site):
     ([(unit, batch)]) any more: the fish left the unit, or someone recorded the last of them dead, while the round was walked.
     The first are drawn all the same, with what was typed, and the service answers them as it answers the dialog; the second
     cannot be (the unit or the batch is gone, or is none this person may read), and the header says it."""
-    here = {(str(unit.pk), str(batch.pk)) for unit, batch in offered}
-    typed = {}
-    for pair in [match.groups() for match in map(TYPED.fullmatch, data) if match]:
-        prefix = MortalityRowForm.prefix_of(*pair)
-        count, notes = (data.get(f'{prefix}-{name}', '').strip() for name in ('count', 'notes'))
-        if pair not in here and (count not in ('', '0') or notes):
-            typed[pair] = (count or notes)[:40]
+    typed = rounds.typed_off(data, ROW, ('count', 'notes'), {(str(unit.pk), str(batch.pk)) for unit, batch in offered})
     if not typed:
         return [], []
     try:
@@ -65,7 +56,7 @@ def _said(user, operations, skipped):
                  len(units)) % {'fish': fish(-sum(line.count_delta for line in lines)), 'count': len(units)},
         ngettext('%(count)d row with 0 was skipped: none dead is not a record.',
                  '%(count)d rows with 0 were skipped: none dead is not a record.', skipped) % {'count': skipped} if skipped else '',
-        state_now(user, *units) if len(units) <= STATES_SAID else '']))
+        state_now(user, *units) if len(units) <= rounds.STATES_SAID else '']))
 
 
 @permission_required(services.RECORD, raise_exception=True)

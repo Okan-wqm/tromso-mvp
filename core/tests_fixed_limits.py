@@ -13,7 +13,8 @@ NUMBER = r'-?\d[\d_]*(?:\.\d+)?(?:e-?\d+)?'
 # a tag that decides: {% if stock.capacity > 80 %}, its filters' own arguments (floatformat:2) left out
 TAG = re.compile(r'\{%-?\s*(?:el)?if\s(.*?)-?%\}', re.S)
 IN_A_TAG = re.compile(rf'(?<=\s)[<>]=?\s+({NUMBER})(?=\s|$)|(?<!\S)({NUMBER})\s+[<>]=?(?=\s)')
-IN_CODE = re.compile(rf'(?<![=<>-])[<>]=?\s*({NUMBER})(?![\w.])|(?<![\w.$])({NUMBER})\s*[<>]=?(?![<>])')
+# a type that is one of some numbers (createContext<2 | 3>) compares nothing
+IN_CODE = re.compile(rf'(?<![=<>-])[<>]=?\s*({NUMBER})(?![\w.]|\s\|\s)|(?<![\w.$])(?<!\s\|\s)({NUMBER})\s*[<>]=?(?![<>])')
 SMALL = {'0', '1', '2', '-1'}
 NAMED = {
     ('templates/monitoring/widgets/next/_feeding.html', '8'): 'how many meals are drawn as dots before they are said as a number: the room of a card',
@@ -33,6 +34,7 @@ NAMED = {
     ('frontend/save.ts', '500'): 'an HTTP status',
     ('frontend/date-input.ts', '24'): 'the hours of a day',
     ('frontend/date-input.ts', '60'): 'the minutes of an hour',
+    ('frontend/whole.ts', '24'): 'from how many letters what a chip says is a sentence and takes two or three lines: the width of a page',
     ('frontend/wall.ts', '12'): 'how many steps the search for the size of the text takes: a bound on its cost',
     ('frontend/wall.ts', '0.25'): 'how near the search for the size of the text comes, in pixels',
     ('frontend/islands/ui/series-parts.tsx', '1e-6'): 'two numbers that are the same but for rounding',
@@ -68,9 +70,9 @@ class NoLimitInAPageTests(SimpleTestCase):
             with self.subTest(text=text):
                 self.assertEqual([one or other for one, other in IN_A_TAG.findall(f' {text} ')], [number])
         self.assertEqual(IN_A_TAG.findall(' a|floatformat:2 == b and c '), [])
-        for text, number in (('if (share > 80) {', '80'), ('0.9 <= share', '0.9'), ('rows.length>=40)', '40')):
+        for text, number in (('if (share > 80) {', '80'), ('0.9 <= share', '0.9'), ('rows.length>=40)', '40'), ('a || 7 > b', '7'), ('a < 9 || b', '9')):
             with self.subTest(text=text):
                 self.assertEqual([one or other for one, other in IN_CODE.findall(text)], [number])
-        for text in ('(each) => 80', '<h2>', 'a >> 4'):
+        for text in ('(each) => 80', '<h2>', 'a >> 4', 'createContext<2 | 3>(2)', 'useState<4 | 8>()'):
             with self.subTest(text=text):
                 self.assertEqual(IN_CODE.findall(text), [])

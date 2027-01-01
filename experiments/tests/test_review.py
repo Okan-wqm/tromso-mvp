@@ -165,7 +165,8 @@ class SupportReadTests(ReviewCase):
         for url in (reverse('experiments:experiment_list'), reverse('core:activity_log'),
                     reverse('core:database_table', args=['experiments']),
                     reverse('admin:experiments_experiment_changelist'),
-                    reverse('admin:experiments_experiment_change', args=[self.experiment.pk])):
+                    reverse('admin:experiments_experiment_change', args=[self.experiment.pk]),
+                    reverse('admin:experiments_experiment_history', args=[self.experiment.pk])):        # FBK-11
             with self.subTest(url=url):
                 before = self.events(kind='support').count()
                 self.assertEqual(self.client.get(url).status_code, 200)

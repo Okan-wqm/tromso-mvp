@@ -5799,7 +5799,8 @@ deleted ones too, and restores an experiment with the parts its delete took alon
 
 - **Sealed** (the default, and every experiment that existed before): its team, the people or roles its lead shares a
   part with, and the platform admin for support. Each read by someone outside the team is in the read log
-  (`core_access_events`: a view, or `support` for the platform admin) and the lead reads it on the **Who looked** tab.
+  (`core_access_events`: a view, or `support` for the platform admin) and the lead reads it on the **Who looked** tab. The whole
+  log is read in one place, the database viewer (`/database/core_access_events/`, the platform admin); it is not in the admin.
 - **Private**: its team and its shares only, not the platform admin either (amendment C4).
 - **Open**: everyone who reads experiments, as before.
 
@@ -5880,7 +5881,7 @@ book count every unit whoever asks; what a page prints of them is read as the pe
 is "a restricted unit"), **except the regulatory reports**: a legal figure is never partial, so a report names every unit by
 its code with its stock, feed, treatments and deaths, a confidential experiment's tanks too, to whoever holds the right to
 read reports; the Sharing page and the role matrix say so. Every read of a sealed experiment by someone outside its team (its pages, the list, the
-activity log, the database viewer, the admin, the Oversee card) is in the read log (the Oversee cards of a wall in one
+activity log, the database viewer, the admin's list, a record's page and its history there, the Oversee card) is in the read log (the Oversee cards of a wall in one
 statement, one row per experiment); the monitoring screens' change token moves only with what the person may read,
 at the cost it had before: each activity-log entry is stamped when it is written with the works of every sealed record it
 names: those its own record lies in (`core.audit.stamp`, `core.sealing.works_of`: the seal read from the row to the works,

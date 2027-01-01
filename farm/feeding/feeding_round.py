@@ -183,7 +183,9 @@ def _rows(user, data, sent, offered, stock, day):
         row.cleaner, row.placements = cleaner, chips.get(unit.pk, ())
         row.recorded = [fed_said(record, unit.production_department.site) for record in recorded.get((unit.pk, target), ())]
         row.ration = _ration_said(lines, meal, day == here)
-        row.warnings = [*(read.meal_notes(lines)['stand_in'] if meal is not None else []), *filter(None, [row.unlisted_said()])]
+        notes = read.ration_notes(lines)            # the temperature it is read at: its source, or the stand-in's warning (Basis.stand_in_note)
+        row.source = notes['said']
+        row.warnings = [*notes['stand_in'], *filter(None, [row.unlisted_said()])]
         row.last_fed = check.last_fed_said(last[target].get(unit.pk), unit, here) if row.stock and day == here else ''
         rows.append(row)
     return rows

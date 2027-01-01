@@ -2288,7 +2288,8 @@ with the board's filters; `farm/feeding/feeding_round.py`). A round as the morta
 production department or a system of it, a row for the fish of each unit and one for the cleaner fish beside them, with the feed
 given in kilos, the feed and a remark; the day, the time of the last meal and the meals are the round's, for every row. **Nothing
 is filled in as given**: the next meal and what is left of the day's ration are said in the row as the Meal board says them
-(`read.meal_of`, which Record meal fills in too), or why there is none, and only the next meal's feed is chosen beforehand. A row
+(`read.meal_of`, which Record meal fills in too), or why there is none, with the temperature the ration is read at, a stand-in as
+a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand. A row
 without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration, its reasons and the
 water stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
 writable. Each row with an amount is the feeding the unit's own dialog records (`services.record_feeding`, once a row, under

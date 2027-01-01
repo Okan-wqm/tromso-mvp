@@ -69,10 +69,12 @@ class WidgetSpec:
     bind: str = NONE
     options: Schema = None
     enabled: bool = True        # False: catalogued, refused by the validator until what it needs exists
+    waits: bool = False         # True: a template may hold it, but it has nothing to say until the farm can set what it
+                                # needs: no card draws it, the designer does not show or offer it (`drawn`)
     on_empty: bool = False      # also drawn on the card of a unit with no fish
     on_empty_next: bool = False  # also drawn, in the new look, on the full-height card of a unit with no fish (the
-                                 # design's Big card of an empty unit: the chart's place, what to dose, the other
-                                 # points, the stock; render.shown)
+                                 # design's Big card of an empty unit: the chart's place, the other points, the
+                                 # stock; render.shown)
     says_hidden: bool = True    # False: left out, not 'not shown to you', for a person who may not read its source
     looks: tuple = (FLOW,)      # where it can be drawn: on a card that flows, on a fitted card, or both
     fit_units: tuple = None     # (width, height) in card units its fitted look needs at the least to print what it
@@ -120,12 +122,12 @@ WIDGETS = {spec.type: spec for spec in (
     _spec('ph_window', _('pH window'), (6, 1), (12, 3), (12, 2), ('water', 'chart'), looks=(FLOW, FIT),
           fit_units=(16.0, 1.6)),
     # The Big card's widgets (owner decisions 4, 10, 11, 12): the unit's Deffeyes chart as a picture of the card's own
-    # size, in the screen's or the card's view (close or full scale); what to dose (Phase 1: no advice, and why); the
-    # unit's other sampling points; its stock in one line.
+    # size, in the screen's or the card's view (close or full scale); the unit's other sampling points; its stock in one
+    # line. What to dose waits: no page sets a target, a reagent or the volume it is dosed into, so no card speaks of it.
     _spec('chart', _('Deffeyes chart, drawn'), (6, 4), (12, 12), (12, 8), ('water', 'chart'), looks=(FIT,),
           fit_units=(24.0, 14.0), on_empty_next=True, give_units=24.5),
     _spec('dosing', _('Dosing advice'), (3, 1), (12, 3), (4, 2), ('water', 'chart'), looks=(FIT,),
-          fit_units=(10.0, 2.4), on_empty_next=True),
+          fit_units=(10.0, 2.4), waits=True),
     _spec('points', _('Other sampling points'), (3, 1), (12, 4), (4, 2), ('water',), looks=(FIT,),
           fit_units=(10.0, 2.4), on_empty_next=True),
     _spec('stock', _('Stock in one line'), (3, 1), (12, 3), (4, 2), ('stock',), looks=(FIT,), fit_units=(10.0, 2.4),
@@ -192,6 +194,32 @@ def described(code):
     return CALCULATED.get(code) or parameters.get(code)
 
 
+def drawn(layout):
+    """A layout as its cards draw it: without the widgets that wait (WidgetSpec.waits), their columns shared out among the
+    widgets beside them on the same rows, so no card has a hole. The stored layout is left as it is."""
+    def waits(widget):
+        spec = WIDGETS.get(widget.get('type'))
+        return spec is not None and spec.waits
+
+    gone = [widget for widget in layout['widgets'] if waits(widget)]
+    if not gone:
+        return layout
+    kept = [dict(widget) for widget in layout['widgets'] if not waits(widget)]
+    for rows in {(widget['y'], widget['h']) for widget in gone}:
+        beside = sorted((widget for widget in kept if (widget['y'], widget['h']) == rows), key=lambda widget: widget['x'])
+        line = [*beside, *(widget for widget in gone if (widget['y'], widget['h']) == rows)]
+        left, right = min(widget['x'] for widget in line), max(widget['x'] + widget['w'] for widget in line)
+        if not beside or sum(widget['w'] for widget in line) != right - left:
+            continue
+        share, rest = divmod(right - left, len(beside))
+        widths = [share + (index < rest) for index in range(len(beside))]
+        if all(width <= WIDGETS[widget['type']].max_w for width, widget in zip(widths, beside)):
+            for width, widget in zip(widths, beside):
+                widget['x'], widget['w'] = left, width
+                left += width
+    return {**layout, 'widgets': kept}
+
+
 def as_data():
     """The catalogue as plain data in the person's language, for the designer (json_script): the grid, each widget's
     sizes, binding, options (the Schema's own descriptors with their texts translated) and whether it may be placed,
@@ -206,7 +234,7 @@ def as_data():
         'columns': COLUMNS, 'rows': ROWS, 'schema': SCHEMA_VERSION, 'max_widgets': MAX_WIDGETS,
         'widgets': [{'type': spec.type, 'label': str(spec.label), 'min_w': spec.min_w, 'min_h': spec.min_h,
                      'max_w': spec.max_w, 'max_h': spec.max_h, 'default_w': spec.default_w,
-                     'default_h': spec.default_h, 'bind': spec.bind, 'enabled': spec.enabled, 'looks': list(spec.looks),
+                     'default_h': spec.default_h, 'bind': spec.bind, 'enabled': spec.enabled and not spec.waits, 'looks': list(spec.looks),
                      'options': [translated(entry) for entry in spec.options.entries]}
                     for spec in WIDGETS.values()],
         'parameters': [{'value': parameter.code, 'label': str(parameter.label), 'short': str(parameter.short)}

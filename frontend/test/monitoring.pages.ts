@@ -309,7 +309,7 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
         const mark = chart.querySelector('.chart-water');
         if (design && mark && chart.classList.contains('is-old') && getComputedStyle(mark).fill !== sheet) wrong.push(`${code}: an old mark is not hollow (${getComputedStyle(mark).fill})`);
       }
-      for (const box of design ? Array.from(card.querySelectorAll<HTMLElement>(':is(.w-dosing, .w-points, .w-stock) > section')) : []) {
+      for (const box of design ? Array.from(card.querySelectorAll<HTMLElement>(':is(.w-points, .w-stock) > section')) : []) {
         if (line(box, 'Top') < 1 || line(box, 'Left') < 1) wrong.push(`${code}: a box without its hairline`);
       }
       for (const section of design ? Array.from(card.querySelectorAll<HTMLElement>('.w-points > section')) : []) {
@@ -336,7 +336,7 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
         }
       }
       if (design && card.dataset.state === 'empty') {
-        for (const part of ['.monitor-cells', '.w-chart', '.w-dosing', '.w-points', '.w-stock']) {
+        for (const part of ['.monitor-cells', '.w-chart', '.w-points', '.w-stock']) {
           if (!card.querySelector<HTMLElement>(part)?.offsetParent) wrong.push(`${code}: an empty unit's card without ${part}`);
         }
       }

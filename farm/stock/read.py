@@ -28,7 +28,7 @@ from typing import NamedTuple
 from django.db.models import Count, Exists, F, IntegerField, Max, Min, OuterRef, Prefetch, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
-from core import sealing
+from core import platform, sealing
 from farm.models import Batch, Site, StockMovement, StockOperation, Tank
 from farm.models.feeding import FeedTarget
 from farm.models.stock import AdjustmentReason, MovementKind
@@ -1222,6 +1222,15 @@ class UnitStock:
     @property
     def over_capacity(self):
         return self.capacity is not None and self.capacity > HUNDRED
+
+    @property
+    def high_mark(self):
+        """The share of its capacity (%) above which a unit is nearly full: the tick on its bar, the platform owner's."""
+        return platform.capacity_high_percent()
+
+    @property
+    def nearly_full(self):
+        return self.capacity is not None and self.capacity > self.high_mark
 
     @property
     def since(self):

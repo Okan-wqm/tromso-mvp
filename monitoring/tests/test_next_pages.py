@@ -85,9 +85,9 @@ BIG_SCREENS = ('big', 'wall-big')
 # old sample in the CO2 region of its chart, many criticals, more of them than a card holds, and five of two lines.
 PANES = ('TW-08', 'TW-09', 'TW-12', 'TW-10', 'TW-11', 'TW-01', 'TW-14', 'TW-15', 'TW-16')
 # What the design's Big card of an empty unit says that the classic one does not: the unit, the chart's place and why it
-# is empty, what to dose, the other points, the stock (in English).
-EMPTY_BIG = ('Status', 'Volume', 'Max density', 'Max biomass', 'No chart: there is no fish in this unit.', 'Dosing advice',
-             'No fish: nothing to dose.', 'Other sampling points', 'Stock', 'No fish')
+# is empty, the other points, the stock (in English).
+EMPTY_BIG = ('Status', 'Volume', 'Max density', 'Max biomass', 'No chart: there is no fish in this unit.',
+             'Other sampling points', 'Stock', 'No fish')
 
 
 def _runs(node, norm):
@@ -443,7 +443,7 @@ class NextPagesTests(FrozenClock, TestCase):
                     for key, article in articles.items():
                         with self.subTest(screen=name, language=language, look=look or 'classic', card=key):
                             self.assertEqual('class="monitor-cells' in article, look == ui.NEXT and key in empty)
-                            for box in ('chart', 'dosing', 'points', 'stock'):
+                            for box in ('chart', 'points', 'stock'):
                                 self.assertEqual(f'class="w w-{box} ' in article, key not in empty or look == ui.NEXT,
                                                  box)
         for look, says in ((ui.NEXT, True), ('', False)):
@@ -844,6 +844,23 @@ class NextPagesTests(FrozenClock, TestCase):
         card = self.flowing('simple', 'TW-01')
         self.assertIn('<svg class="capacity-bar capacity-bar-large is-high"', card)
 
+    def test_where_a_unit_is_nearly_full_is_the_platform_owners(self):
+        """FPG-22: the 80 % was written in the template. The tick and the amber follow the setting, 1 to 100."""
+        from django.db import IntegrityError, transaction
+        from core.models import PlatformSettings
+        unit = self.units['TW-01']
+        type(unit).objects.filter(pk=unit.pk).update(max_density_kg_m3=Decimal('0.6'))       # 60 kg: 50 kg is 83.3 %
+        self.assertIn('x1="80" x2="80"', self.flowing('simple', 'TW-01'))
+        for mark, high in ((83, True), (84, False)):
+            PlatformSettings.objects.update(capacity_high_percent=mark)
+            card = self.flowing('simple', 'TW-01')
+            with self.subTest(mark=mark):
+                self.assertIn(f'x1="{mark}" x2="{mark}"', card)
+                self.assertEqual('is-high' in re.search(r'<svg class="capacity-bar[^"]*"', card).group(0), high)
+        for refused in (0, 101):
+            with self.subTest(refused=refused), self.assertRaises(IntegrityError), transaction.atomic():
+                PlatformSettings.objects.update(capacity_high_percent=refused)
+
     def test_the_meals_words_in_each_language(self):
         """REVIEW-3 R3-L7: the meal's words in Norwegian and Turkish on TW-01's card, each clause kept whole."""
         for language, done, planned in (('nb', '0 måltider gitt', '4 planlagt'),
@@ -972,7 +989,7 @@ class NextPagesTests(FrozenClock, TestCase):
                 self.assertIn('<svg class="monitor-ph-window', card)
                 self.assertEqual(card.count('class="w w-value monitor-big-tile"'), 4)
                 self.assertGreaterEqual(len(re.findall(r'role="row" data-bound>', card)), 3)
-                for box in ('dosing', 'points', 'stock'):
+                for box in ('points', 'stock'):
                     self.assertRegex(card, rf'class="w w-{box} monitor-big-box"><section [^>]*aria-labelledby="[^"]*-name"><h4 ')
         # (a card whose chart cannot be drawn, TW-05 with no alkalinity, says why in the chart's place, once: no pH window
         # under it; an empty unit, TW-07, has no chart and no window)
@@ -1609,7 +1626,7 @@ class NextPagesTests(FrozenClock, TestCase):
         from django.template.loader import get_template
         from monitoring.cards import catalogue
         from monitoring.cards.render import FOOT, NEXT_LOOK, WidgetView
-        for spec in (spec for spec in catalogue.WIDGETS.values() if spec.enabled):
+        for spec in (spec for spec in catalogue.WIDGETS.values() if spec.enabled and not spec.waits):
             view = WidgetView('w1', spec.type, 0, 0, 1, 1, spec.renderer, {}, {}, '', False, 'w-1-w1')
             get_template(view.next_renderer)
             self.assertEqual(view.next_renderer != spec.renderer, spec.type in NEXT_LOOK, spec.type)

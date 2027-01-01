@@ -405,7 +405,7 @@ def preview(request):
                              'problems': found})
     name = str(asked.get('name') or '').strip()[:100] or _('New template')
     chosen = resolve.Resolved(SimpleNamespace(pk='', shown_name=name, expanded_id=None, measure=measure),
-                              validate.upgrade(layout), resolve.PREVIEW)
+                              catalogue.drawn(validate.upgrade(layout)), resolve.PREVIEW)
     # (a full-height template is previewed as the desk draws it: in the new look the design's Big card, its pH window's
     # scales read; REVIEW-1 M4, a farm saw one layout in the designer and another on the desk)
     design = ui.is_next(request) and chosen.fill

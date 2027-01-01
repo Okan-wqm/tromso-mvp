@@ -1343,7 +1343,8 @@ large and the state as the design's chip (filled for critical, tinted with no bo
 tint for no recent data), the withdrawal a chip with an hourglass, each reason the state's glyph in the state's tone
 and the value against the bound it is past (the band's brief, `read.Reason.brief`: "O₂ (mg/L) 6.50 · warning limit
 7.00", the whole sentence for a screen reader: REVIEW-3 R3-M1), the figures in hairline boxes of three (the fish's
-sized by their cell as the design's, each on one line), the density bar the design's (grey, a tick at 80 %, amber
+sized by their cell as the design's, each on one line), the density bar the design's (grey, a tick where the unit
+is nearly full, 80 % of its capacity until the platform owner sets another, `core.platform.capacity_high_percent`, and amber
 above it), the water a row a
 value (its figure in its status's tone with its glyph: octagon, triangle, clock; its name never broken inside a word,
 and on a card narrower than Simple's least width, a board's compact one, where it came from on a line under it), each
@@ -1541,7 +1542,7 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
     chart at the proportion of its place on the template (from the card's measure and the place's columns and rows,
     no number of the sheet's own); below 30 rem of card one column in reading order. Two Big cards of a 1440 px window
     are narrower than the template's 48 units at the 14 px floor, so the desk does not hold a card to its measure's
-    proportion (rows sharing a proportional height let the dosing box run into the foot). The pane and the wall keep the
+    proportion (rows sharing a proportional height let the last box run into the foot). The pane and the wall keep the
     card fitted.
   - **Every control a 44 px target** (the brief's): the Big card's code, water history, flip and chart-view links, the
     overview's code links that open the pane, the pane's Close, the band's card and chart switches; each link's box is
@@ -1845,7 +1846,7 @@ card still mixes the two reads while the clock is behind (the stock is the ledge
 the stock itself clock-aware is a larger change to a reader every page uses, and nothing but a replayed clock needs it.
 
 **A fitted template in the designer** (Phase 1D, review R7). Each widget has its LOOKS (`catalogue.WidgetSpec.looks`):
-value, water table, pH window, chart, dosing, points and stock have a fitted look; fish, feeding, health, tasks,
+value, water table, pH window, chart, points and stock have a fitted look; fish, feeding, health, tasks,
 experiments, the bar and the chart button have none. The validator takes the template's measure
 (`validate.validate(layout, measure)`): on a fitted card a widget with no fitted look is an ERROR that names it (it
 would be cut on a wall without a word), as is a layout of more than 24 rows; a place too low or too narrow for what
@@ -2033,8 +2034,10 @@ alkalinity band: a side that is not drawn never reads as safe), "last known posi
 it where the water is, said from the picture itself (the safe zone only when the water lies in the region the core
 drew; where the core could not draw it, its own sentence, "Safe zone: not drawn without the TAN.", naming the zone
 once). Then every value of the middle point, a row each (figure, strip, source in words, arrival as clock time or day
-and month, with its age: never cut), every reason in full under the head, the other sampling points, the stock, and the
-dosing box, which in this phase says "No dosing advice" and why. The dev copy's real waters come out at ×5 to ×12 in
+and month, with its age: never cut), every reason in full under the head, the other sampling points and the stock. What
+to dose is no card's yet: no page sets a target, a reagent or the volume it is dosed into, so the widget waits
+(`catalogue.WidgetSpec.waits`): a template may hold it, no card draws it, the designer does not offer it, and its place
+is shared by the widgets beside it (`catalogue.drawn`). The dev copy's real waters come out at ×5 to ×12 in
 the close view; ×12 is the smallest window, where a water lies within 0.06 mmol/L of its only border.
 
 **Characterised before card templates** (2026-11-04): `monitoring/tests/test_golden.py` renders a fixed farm of twenty units in
@@ -8371,6 +8374,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   § 47a, § 25 and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
 - **Chitin synthesis inhibitors** (LAW-11): the months between two courses in the feed on one site (6 to 36, 6, which is the
   law's least; `chitin_months`, `farm/health/chitin.py`; Operations › Health).
+  - **Production units**: above which share of its capacity a unit is nearly full, the tick on its bar on the monitoring
+    cards and the bar amber above it (1 to 100 %, 80; `capacity_high_percent`, `farm/stock/read.py` `nearly_full`).
 - **Limits the code held until 2026-12**, each with the value it had, its one reader in `core.platform`:
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a

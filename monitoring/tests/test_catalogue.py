@@ -50,6 +50,28 @@ class CatalogueTests(SimpleTestCase):
         self.assertFalse(WIDGETS['spark'].enabled)                      # until a bulk series read exists
         self.assertTrue(all(spec.enabled for name, spec in WIDGETS.items() if name != 'spark'))
 
+    def test_a_widget_that_waits_is_drawn_nowhere_and_its_place_is_its_neighbours(self):
+        """What to dose has nothing to say until the farm can set a target, a reagent and a volume (FPG-21): a template may
+        hold it, no card draws it, the designer does not offer it, and the widgets beside it share its columns."""
+        self.assertEqual([name for name, spec in WIDGETS.items() if spec.waits], ['dosing'])
+        self.assertFalse(next(each for each in catalogue.as_data()['widgets'] if each['type'] == 'dosing')['enabled'])
+
+        def placed(*widgets):
+            stored = layout(*widgets)
+            drawn = catalogue.drawn(stored)
+            self.assertEqual(stored, layout(*widgets))               # the stored layout is left as it is
+            self.assertEqual(codes(validate.validate(drawn)), [])
+            return [(each['type'], each['x'], each['w']) for each in drawn['widgets']]
+        dosing = widget('w2', 'dosing', x=4, w=4, h=2)
+        beside = widget('w1', 'points', x=0, w=4, h=2), widget('w3', 'stock', x=8, w=4, h=2)
+        self.assertEqual(placed(dosing, *beside), [('points', 0, 6), ('stock', 6, 6)])
+        self.assertEqual(placed(beside[0], dosing), [('points', 0, 8)])
+        self.assertEqual(placed(dosing), [])
+        self.assertEqual(placed(dosing, widget('w4', 'points', x=0, w=3, h=2)), [('points', 0, 3)])        # not beside it
+        self.assertEqual(placed(dosing, widget('w4', 'points', x=0, w=4, h=3)), [('points', 0, 4)])        # nor of its rows
+        plain = layout(*beside)
+        self.assertIs(catalogue.drawn(plain), plain)
+
     def test_every_size_fits_the_grid_and_the_default_lies_within_the_bounds(self):
         for name, spec in WIDGETS.items():
             with self.subTest(widget=name):

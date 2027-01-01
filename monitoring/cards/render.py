@@ -95,10 +95,10 @@ def _hidden(spec, sections):
     return HIDDEN_AS[spec.sources[0]]
 
 
-# The boxes of a fitted card that say their name over what they show (the design's three boxes under the Big card's
-# values: Dosing advice, Other sampling points, Stock), when their place is this many card units higher than what they
+# The boxes of a fitted card that say their name over what they show (the boxes under the Big card's values: Other sampling
+# points, Stock), when their place is this many card units higher than what they
 # print needs (catalogue fit_units): the name is one line of the smallest step, never squeezed into a place too low.
-TITLED = frozenset({'dosing', 'points', 'stock'})
+TITLED = frozenset({'points', 'stock'})
 TITLE_UNITS = 1.2
 
 
@@ -110,8 +110,7 @@ def _titled(spec, widget, rows, measure):
 
 
 # What the card of a unit whose fish data is withheld from the person draws besides an empty unit's: its water's values,
-# never its fish, feeding, health or tasks, nor what is read against its fish's limits (the chart, the pH window, the
-# dosing) (farm.stock.read.withheld; sealing-hotfix REVIEW-1 M-2).
+# never its fish, feeding, health or tasks, nor what is read against its fish's limits (the chart, the pH window) (farm.stock.read.withheld; sealing-hotfix REVIEW-1 M-2).
 SEALED_SOURCES = frozenset({'water', 'chips'})
 
 
@@ -156,7 +155,7 @@ def _gives(spec, widget, rows, measure, template):
 def shown(card, next_look):
     """The widgets a fitted card draws: its template's (`build`), and in the new look, on a full-height card of a unit
     with no fish, the widgets the catalogue draws there too (WidgetSpec.on_empty_next: the design's Big card of an empty
-    unit, the chart's place saying there is no fish, what to dose, the other points and the stock), in reading order.
+    unit, the chart's place saying there is no fish, the other points and the stock), in reading order.
     The classic look's are `build`'s, unchanged."""
     if not next_look or card.stock is not None or getattr(card, 'sealed', False) or not card.template.fill:
         return card.widgets
@@ -171,7 +170,7 @@ class BigParts:
     said as its widget says it, or where the template has none, the window the design draws under a chart that is
     drawn, None); `values`, the value tiles and the water's table (`tables`: its values that no tile shows stand as
     tiles after them, a grid of four to a line that goes on past eight; a value a tile shows is said once, its row is
-    for a screen reader); `boxes`, what to dose, the other sampling points, the stock and any other widget a farm's
+    for a screen reader); `boxes`, the other sampling points, the stock and any other widget a farm's
     template has, in its reading order."""
     charts: tuple
     windows: tuple

@@ -11583,8 +11583,10 @@ reader may get wrong is a case nobody thought of, so two tests make farms nobody
   why, and what a write asks before it is saved. Every batch whose withdrawal a write changed was locked by it, wherever its fish
   are by then, and a harvest already recorded that it brings inside one was asked about: the first cold sample of a tank, after the
   fish of a course in degree-days have left it, is drawn on purpose, at another point than before too, and of the loop the tank left
-  or came into. A mortality round leaves and asks what the same records do,
-  made one by one. Somebody outside the trial reads the same weights, and the rations of the tables they may read.
+  or came into; and a tank moved twice while fish come to it and leave it. A mortality round and a feeding round leave and ask what
+  the same records do, made one by one: medicated feed before a harvest recorded already among them, and a feeding somebody else
+  recorded or voided while the round was filled in, which its row alone is asked about. Somebody outside the trial reads the same
+  weights, and the rations of the tables they may read.
 - `inventory/tests/test_random_stores.py` with `plain_store.py`: three silos counted together, one by one, in part or never, emptied,
   deleted and made again with the same code, and a site of one store on another clock; a medicine cabinet, and what is taken from it
   for the treatments of a confidential trial's tank. The book is asked from any day on, another at each site, of every item or of

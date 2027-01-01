@@ -76,7 +76,7 @@ class NamedWhileVoidedTests(TransactionTestCase):
     farm of the withdrawal's own lock tests, and its reading of who waits."""
     serialized_rollback = True      # the rows migrations write come back for later tests
 
-    day, blocked = locks.TakeTurnsTests.day, locks.TakeTurnsTests.blocked
+    day, blocked, went_on = locks.TakeTurnsTests.day, locks.TakeTurnsTests.blocked, locks.TakeTurnsTests.went_on
 
     def setUp(self):
         locks.TakeTurnsTests.setUp(self)

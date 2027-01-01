@@ -18,8 +18,17 @@ What follows from it:
   The activity log's append-only trigger cannot be set aside by the app either (only the owner may).
 - **Commands that need the owner** run in the release service's container (it signs in as `balik_owner`):
   ```
-  dc run --rm --no-deps release python manage.py private_log_values --dry-run
-  dc run --rm --no-deps release python manage.py erase_stranger_address <address> ...
+  dc run --rm --no-deps release python manage.py core_rev_repair
+  dc run --rm --no-deps release python manage.py core_rev_drop_hypertable_triggers
+  dc run --rm --no-deps release python manage.py private_log_values
+  dc run --rm --no-deps release python manage.py erase_stranger_address <address> --apply ...
+  ```
+  They change triggers, or set the activity log's aside, which only the tables' owner may. Run as another role each says so
+  before it begins, with the line to type (`core/management/owner.py`), and so do the checks whose cure they are (core.W004,
+  core.W005); what the last two only say (`--dry-run`, without `--apply`) any role may read. A **statement** a check names for
+  the owner (core.W008, alarms.W001 and W002, sensors.W002) is typed the same way, as the owner:
+  ```
+  dc exec db psql -X -U postgres -d balik -c "SET ROLE balik_owner" -c "<the statement>"
   ```
   (`erase_stranger_address` sets the log's trigger aside inside its transaction, which needs the table's owner;
   `docs/erasure.md`. So does migration farm 0066, which the release runs as the owner: it seals the withdrawal warnings

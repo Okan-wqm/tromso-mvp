@@ -11,6 +11,7 @@ from django.core.validators import validate_email
 from django.http.request import validate_host
 
 from . import catalogs
+from .management.owner import OWNER, typed
 
 # The browser code is TypeScript compiled into static/js, which is not committed.
 ENTRY_SCRIPTS = ['js/nav-boot.js', 'js/shell.js', 'js/components.js', 'js/auth.js', 'js/poll.js', 'js/windows.js',
@@ -335,8 +336,9 @@ def revision_triggers(app_configs, **kwargs):
         f'{len(missing)} revision or version trigger(s) are missing or disabled: {", ".join(missing)}. A change to '
         f'their tables moves no revision or keeps no version, so a stored figure could be judged valid after it, or a '
         f'past plan read a row as it is not.',
-        hint='Run `manage.py core_rev_repair`: it makes the missing triggers again as their migrations made them, '
-             'rebuilds every revision and keeps every row changed meanwhile from now on.', id='core.W005')]
+        hint=f'{OWNER}, run `manage.py core_rev_repair`: it makes the missing triggers again as their migrations made them, '
+             'rebuilds every revision and keeps every row changed meanwhile from now on. On a farm’s server, in deploy/: '
+             f'{typed("core_rev_repair")}', id='core.W005')]
 
 
 @register(Tags.database)
@@ -403,7 +405,8 @@ def plain_private_values(app_configs, **kwargs):
         f'{counts["rows"]} activity-log row(s) hold plain values under labels that were decided private (written by a '
         f'server that still ran the code from before core/0011).',
         hint='Stop every server running the old code, then run `manage.py private_log_values --dry-run` and '
-             '`manage.py private_log_values`.', id='core.W004')]
+             f'`manage.py private_log_values`. {OWNER}; on a farm’s server, in deploy/: {typed("private_log_values")}',
+        id='core.W004')]
 
 
 @register(Tags.database)
@@ -433,4 +436,4 @@ def invalid_indexes(app_configs, **kwargs):
         f'stops at "already exists".',
         hint=' '.join(f'DROP INDEX {"" if partitioned else "CONCURRENTLY "}IF EXISTS {name};'
                       for name, partitioned in found)
-        + ' Then run the release again (docs/ops/upgrade.md, When it fails).', id='core.W008')]
+        + f' {OWNER}; then run the release again (docs/ops/upgrade.md, When it fails).', id='core.W008')]

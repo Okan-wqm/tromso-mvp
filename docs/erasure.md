@@ -77,8 +77,8 @@ second kind. **The conversion is one-way**: nothing restores the words but a bac
 
 **"The log never holds those values" holds only if** every server was stopped before the migration ran: a server still
 running the code from before writes plain values behind it. `manage.py check --database default` (core.W004) counts
-plain values under the private labels, and `manage.py private_log_values` converts them; the landing recipe stops the
-server first.
+plain values under the private labels, and `manage.py private_log_values` converts them, run as the tables' owner
+([database-roles.md](ops/database-roles.md)); the landing recipe stops the server first.
 
 ## The procedure
 
@@ -164,10 +164,13 @@ evidence of where a link went: after it, nobody can tell from the system which a
 platform's database administrator carries the decision out with the command, never with a statement written by hand:
 
 ```
-python manage.py erase_stranger_address stranger@example.com
-python manage.py erase_stranger_address stranger@example.com --apply \
+dc run --rm --no-deps release python manage.py erase_stranger_address stranger@example.com
+dc run --rm --no-deps release python manage.py erase_stranger_address stranger@example.com --apply \
     --instruction "DPO instruction of 2026-11-11, ref. DP-17" --carried-out-by "Kari Nordmann"
 ```
+
+(`dc` is `docker compose --env-file farm.env` in `deploy/`; the release service's container signs in as the tables' owner,
+which setting the log's trigger aside needs: [database-roles.md](ops/database-roles.md).)
 
 - **What the command checks, and what it cannot.** It refuses an address that is the address of any account **now**
   (whatever its case or the spaces around it, the account active or not), and it **refuses** while a mail to that

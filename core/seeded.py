@@ -10,7 +10,8 @@ constants and the code that makes a unit's points. `core.catalogs` takes them in
 core/tests_seeded.py walks the rows of a new database, so a seed nobody named or translated fails.
 
 - `said(record, name)`: the text of a field as a page says it; a model names its own with `shown_name = seeded.shown('name')`;
-- `words(model, name, text)`: the same of a text already read;
+- `words(model, name, text)`: the same of a text already read. The product's words come as a `core.sentences.Sentence`, so a
+  sentence of parts that holds them keeps them as a word, not as a name: an alarm says "T-01 · Middle" in its reader's language;
 - `stored(model, name, text, held)`: what an edit form saves: a text typed as the product's `held` one is said, in any of the
   languages, is that text, so a save in Turkish stores no translation (TabbedForm);
 - `matching(model, query, fields)`: a search finds the row by the words its reader sees (Resource.search);
@@ -27,6 +28,7 @@ from django.utils.module_loading import import_string
 from django.utils.translation import gettext
 
 from .find import matches
+from .sentences import again
 
 
 @functools.cache
@@ -51,7 +53,7 @@ def _of(model, name):
 
 def words(model, name, text):
     """`text` of the field `name` of `model` in the active language while it is the product's, else as it is."""
-    return gettext(text) if isinstance(text, str) and text in _of(model, name) else text
+    return again({'msgid': text}) if isinstance(text, str) and text in _of(model, name) else text
 
 
 def said(record, name):

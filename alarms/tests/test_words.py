@@ -21,6 +21,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
 
+from core import seeded
 from core.language import save_account_language
 from core.models import AuditLog
 from core.sentences import Sentence, again, small
@@ -39,8 +40,9 @@ from .doubles import RecordingTransport
 LANGUAGES = ('en', 'nb', 'tr')
 ROOT = Path(__file__).resolve().parents[2]
 TRANSLATORS = {'_', 'gettext', 'gettext_lazy', 'gettext_noop', 'pgettext', 'pgettext_lazy'}
-# What an alarm says as it stands, in every language: a code or a place of this world, a unit, a moment of a clock.
-NAMES = re.compile(r'(T-0\d|R1|PROBE-1)( [·›] \w+)*|R1, Bergen|mg/L|%|\d\d\.\d\d\.\d{4} \d\d:\d\d|-')
+# What an alarm says as it stands, in every language: a code of this world, a unit, a moment of a clock. A sampling point's name
+# is no such thing while it is the one the product gave it (core.seeded).
+NAMES = re.compile(r'T-0\d|R1|PROBE-1( › \w+)?|R1, Bergen|mg/L|%|\d\d\.\d\d\.\d{4} \d\d:\d\d|-')
 
 
 def msgids(tree, called=TRANSLATORS):
@@ -124,7 +126,7 @@ class ProducersTests(AlarmsCase):
             point_of(unit)
             stock_fish(self.keeper, unit, 100, '50', 10, species=self.salmon)
         device = make_device(make_connection('Oxygen'), make_format('Oxygen'), self.bergen, code='PROBE-1')
-        probe = SimpleNamespace(channel=make_channel(device, 'oxygen_mg_l', code='O2'), target='T-01 › Middle', point_id=None,
+        probe = SimpleNamespace(channel=make_channel(device, 'oxygen_mg_l', code='O2'), target=self.mid1, point_id=None,
                                 system_id=None, equipment_id=None, system=None, equipment=None)
         oxygen = SimpleNamespace(probes=lambda: {'here': [probe]}, known=lambda: {'here'})
         judged = sources._water_subjects
@@ -170,7 +172,7 @@ class ProducersTests(AlarmsCase):
                 text = each.summary if isinstance(each, Alarm) else str(each)
                 self.assertTrue(kept, f'plain words, in one language only: {text!r}')
                 found[text] = kept
-        known = set().union(*(msgids(ast.parse(path.read_text())) for top in (
+        known = {*seeded.texts()}.union(*(msgids(ast.parse(path.read_text())) for top in (
             'alarms', 'core', 'farm', 'sensors') for path in (ROOT / top).rglob('*.py') if '/tests' not in str(path)))
         said_here = set()
         for text, kept in found.items():
@@ -199,8 +201,8 @@ LOGGED_ONLY = {'Limit removed', 'No removed limit row found: the fish have no li
 
 class SpokenCase(AlarmsCase):
     """T-01's pH is 5.50, critical; the desk reads it on the pages, the operator is told."""
-    SAID = {'en': 'T-01 · Middle: pH (NBS scale) 5.50 (critical)', 'nb': 'T-01 · Middle: pH (NBS-skala) 5,50 (kritisk)',
-            'tr': 'T-01 · Middle: pH (NBS ölçeği) 5,50 (kritik)'}
+    SAID = {'en': 'T-01 · Middle: pH (NBS scale) 5.50 (critical)', 'nb': 'T-01 · Midten: pH (NBS-skala) 5,50 (kritisk)',
+            'tr': 'T-01 · Orta: pH (NBS ölçeği) 5,50 (kritik)'}
 
     def setUp(self):
         super().setUp()
@@ -222,8 +224,8 @@ class SpokenCase(AlarmsCase):
         text = unescape(page.content.decode())
         return re.sub(r'\\u([0-9a-fA-F]{4})', lambda found: chr(int(found[1], 16)), text)
 
-    def assertSaidEverywhere(self, url, **query):
-        for look in ('classic', 'next'):
+    def assertSaidEverywhere(self, url, looks=('classic', 'next'), **query):
+        for look in looks:
             for language in LANGUAGES:
                 with self.subTest(url=url, look=look, language=language):
                     page = self.reads(language, url, look, **query)
@@ -256,8 +258,9 @@ class PagesTests(SpokenCase):
                     self.assertTrue(beside and all(self.SAID[language] in each for each in beside), beside)
 
     def test_the_mark_on_the_tanks_water_track(self):
+        """On Tank › Water, a page of the new look alone."""
         self.raised()
-        self.assertSaidEverywhere(reverse('farm:water_unit_chart', args=[self.t1.pk]), view='history')
+        self.assertSaidEverywhere(reverse('farm:tank_water', args=[self.t1.pk]), looks=('next',))
 
     def test_a_floods_line_says_its_first(self):
         for alarm, said_in in ((self.raised(), self.SAID), (Alarm.objects.get(pk=services.open_alarm(
@@ -273,6 +276,14 @@ class PagesTests(SpokenCase):
                         with self.subTest(look=look, language=language, alarm=alarm.pk):
                             page = self.reads(language, reverse('alarms:alarm_list'), look)
                             self.assertRegex(page, re.escape(f'{first}{said_in[language]}') + r'\. [A-ZÅÆØİ]')       # one full stop
+
+    def test_a_point_the_farm_named_is_said_as_it_was_typed(self):
+        type(self.mid1).objects.filter(pk=self.mid1.pk).update(name='By the door')
+        self.raised()
+        for look in ('classic', 'next'):
+            for language, what in (('en', 'pH (NBS scale) 5.50'), ('nb', 'pH (NBS-skala) 5,50'), ('tr', 'pH (NBS ölçeği) 5,50')):
+                with self.subTest(look=look, language=language):
+                    self.assertIn(f'T-01 · By the door: {what}', self.reads(language, reverse('alarms:alarm_list'), look))
 
     def test_an_alarm_of_before_the_parts_says_its_english_summary(self):
         old = services.open_alarm(source='water_limit', point=self.mid1, parameter='ph', severity='critical', at=self.now,
@@ -336,6 +347,14 @@ class MessageTests(SpokenCase):
                 self.queued(self.sentence())
                 [text] = self.told(language, worker='en' if language != 'en' else 'tr')
                 self.assertTrue(text.startswith(start) and text.endswith(what), text)
+
+    def test_a_message_names_the_point_in_the_persons_language(self):
+        for language, what in (('nb', 'T-01 › Midten: pH (NBS-skala) 5,50 (kritisk)'), ('tr', 'T-01 › Orta: pH (NBS ölçeği) 5,50 (kritik)')):
+            with self.subTest(language=language), undone():
+                alarm = self.queued(self.sentence(sources._target_said(self.mid1)))
+                self.assertEqual(alarm.summary, 'T-01 › Middle: pH (NBS scale) 5.50 (critical)')
+                [text] = self.told(language)
+                self.assertTrue(text.endswith(what), text)
 
     def test_one_that_has_cleared_is_told_with_one_full_stop(self):
         sentence = sources._text(_('%(unit)s: the water could not be evaluated; its alarms are neither raised nor cleared until '

@@ -2700,7 +2700,7 @@ The system a unit was in over a time (the module's rules).
 - **how it works**: The system a unit was in from when until when: what its water of a past day is read by.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › unit_system_periods
 - **constraints**: chk_unit_system_periods_period (check); ex_unit_system_periods_period (exclusion: unit, valid_from, valid_to)
-- **tests that mention it**: `core/tests_rev.py`, `farm/tests/helpers.py`, `farm/tests/test_loop_periods.py` and 3 more
+- **tests that mention it**: `core/tests_rev.py`, `farm/tests/helpers.py`, `farm/tests/plain_farm.py` and 5 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2848,7 +2848,7 @@ Where a water sample is taken: a named place on one unit, one system’s loop or
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › water_sampling_points
 - **forms**: `SamplingPointForm`
 - **constraints**: chk_water_sampling_points_one_owner (check); chk_water_sampling_points_kind (check); chk_water_sampling_points_name (check); chk_water_sampling_points_depth (check); chk_water_sampling_points_flow (check); chk_water_sampling_points_share (check); uq_water_sampling_points_unit_name (unique: unit, name); uq_water_sampling_points_unit_middle (unique: unit); uq_water_sampling_points_system_name (unique: system, name); uq_water_sampling_points_system_middle (unique: system); uq_water_sampling_points_equipment_name (unique: equipment, name); uq_water_sampling_points_equipment_middle (unique: equipment)
-- **tests that mention it**: `core/test_datamap.py`, `core/tests_rev.py`, `core/tests_sealing.py` and 36 more
+- **tests that mention it**: `core/test_datamap.py`, `core/tests_rev.py`, `core/tests_sealing.py` and 37 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

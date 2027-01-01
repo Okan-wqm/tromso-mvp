@@ -40695,6 +40695,8 @@
       "tests": [
         "core/tests_rev.py",
         "farm/tests/helpers.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_loop_periods.py",
         "farm/tests/test_migration_loop_periods.py",
         "farm/tests/test_withdrawal_gate.py",
@@ -43691,6 +43693,7 @@
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_calculator.py",

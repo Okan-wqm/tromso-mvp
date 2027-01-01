@@ -1,9 +1,9 @@
 {% extends base_template %}
 {% load i18n assets crud %}
 {% comment %} Messages in the new look (messaging.views.inbox and conversation behind ?ui=next): the classic page's two panes
-   (messaging/inbox.html, the same context) as two plates, the conversations beside the open one. The list and the open
-   conversation's new messages are the classic fragments the poll renders again (_conversation_list.html, _messages.html,
-   frontend/poll.ts): one poll, one markup. New message, New channel, Members and a message's delete open their own
+   (messaging/inbox.html, the same context) as two plates, the conversations beside the open one. The list, a channel's
+   name and the open conversation's new messages are the classic fragments the poll renders again
+   (_conversation_list.html, _title.html, _messages.html, frontend/poll.ts): one poll, one markup. New message, New channel, Members and a message's delete open their own
    pages, never the classic dialog. {% endcomment %}
 {% block title %}{% if conversation %}{{ heading }} · {% endif %}{{ title }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% asset 'css/messages.css' %}">{% endblock %}
@@ -23,7 +23,7 @@
   <section class="ui-plate" data-span="8" aria-labelledby="pane-title">
     {% if conversation %}
     <div class="ui-plate-head">
-      <h2 class="ui-plate-title" id="pane-title">{% if conversation.is_channel %}<span aria-hidden="true">#</span>{% endif %}{{ heading }}</h2>
+      <h2 class="ui-plate-title" id="pane-title"{% if conversation.is_channel %} data-poll="{% url 'messaging:title' conversation.pk %}" data-poll-every="{{ poll_list }}"{% endif %}>{% include "messaging/_title.html" %}</h2>
       <span class="ui-plate-meta">{% if conversation.is_channel %}{% blocktrans trimmed count count=members|length %}{{ count }} member{% plural %}{{ count }} members{% endblocktrans %}{% else %}{% trans "Direct conversation" %}{% endif %}</span>
       {% if conversation.is_channel %}<a class="ui-plate-link" href="{% url 'messaging:members' conversation.pk %}">{% trans "Members" %}</a>{% endif %}
     </div>

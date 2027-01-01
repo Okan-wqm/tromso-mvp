@@ -15,12 +15,13 @@ SCREENS = {
     ),
     'Conversation': Screen(
         create=(views.start, views.create_channel),
-        edit=gap('no page renames a channel once it is created'),
+        edit=(views.rename,),
         delete=gap('no page deletes a conversation or a channel; a person only leaves a channel'),
-        read=(views.inbox, views.inbox_list, views.conversation),
+        read=(views.inbox, views.inbox_list, views.conversation, views.title),
         restore=no('nothing deletes a conversation yet'),
-        note='A direct conversation is made by choosing a person; the existing one opens if there is one.',
-        forms=(forms.DirectForm, forms.ChannelForm),
+        note='A direct conversation is made by choosing a person; the existing one opens if there is one. What is edited is '
+             'the name of a channel, by its owner.',
+        forms=(forms.DirectForm, forms.ChannelForm, forms.RenameForm),
         columns={'kind': system('a direct conversation or a channel, by the dialog used')},
     ),
     'Participant': Screen(

@@ -6549,7 +6549,8 @@ messages (earlier ones a link away; when unread ones lie above what is shown, th
 follows to the first of them), a "New" line above the first one not read before, the compose box
 (Enter sends, Shift+Enter starts a new line) and, for a channel, its member count and **Members**. **New
 message** asks for a person and opens your direct conversation with them, the one you already have if there
-is one; **New channel** asks for a name and the first members. On a phone one of the two columns shows.
+is one; **New channel** asks for a name and the first members; **Members** › **Rename channel** gives a channel another
+name (its owners). On a phone one of the two columns shows.
 Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filter), as in the activity log.
 
 **The rules**, each where it can be held:
@@ -6574,6 +6575,11 @@ Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filte
   logged. A channel its last member leaves is deleted with that membership at one moment (logged; its messages stay with
   it, and the admin's restore brings it back with that member), so its name is free again (F-110, cross review F5).
   Channel names are unique among live channels, whatever their case.
+- A channel's owners rename it, for everybody in it, under the same rules as the name it was made with
+  (`services.rename_channel`, the channel locked as for a change of its members). The name it has already changes nothing;
+  a form opened before somebody else renamed it is refused and opens again with their name, saying what was typed. The
+  conversation says nothing about it, as it says nothing about people joining and leaving: who renamed it when, and from
+  what, is in the activity log.
 - The same form sent again, because the network was cut before its answer came, writes its message once: the form carries
   a one-time key (`core.models.EntryKey`), and the same words with it are the message that is there. Other words sent from
   that form (a page come back to) are a message of their own, never taken for the first ones.
@@ -6595,16 +6601,16 @@ time-based pointer could, MSG-21).
 
 **Live updates** are polled for the MVP, by `frontend/poll.ts` and only while the page is in view: the open
 conversation asks every 5 s for the messages after the last one it shows (`/messages/<id>/new/?after=`,
-rows to add, 204 when there are none, the next address in `X-Poll-Next`), the list of conversations renders
-itself again every 15 s and the menu's badge every 30 s. The server renders every fragment; the browser only
+rows to add, 204 when there are none, the next address in `X-Poll-Next`), the list of conversations and the name over an
+open channel (`/messages/<id>/title/`) render themselves again every 15 s and the menu's badge every 30 s. The server renders every fragment; the browser only
 puts it in place. **What replaces it:** a push channel (server-sent events under ASGI, or a WebSocket with
 Django Channels and Redis for several processes) that listens to `messaging.events.message_posted`, sent once
 a message is committed, and tells the members' open pages and the mobile app which conversation changed;
 they fetch the same fragments (or the API's rows) they poll today, so the server side stays as it is. A
 message deleted after it was shown stays on an open page until it is reloaded (the push will carry deletions).
 
-**The activity log** records the channels: created (name, members, owners), members added and removed,
-owners changed, each with the lists before and after, under the record type "channel". It records no message
+**The activity log** records the channels: created (name, members, owners), renamed (the old name and the new
+one), members added and removed, owners changed, each with the lists before and after, under the record type "channel". It records no message
 and no direct conversation: the log is read by roles that are not members (Activity log: Read), would show
 them what was written or who writes to whom, and a message already keeps its author, time and who deleted it
 on its own row. **The database viewer** masks `messages.body` (`config/database.py`): the platform admin sees
@@ -6615,11 +6621,11 @@ the server and its backups), not the application's. The Django admin does not li
 
 **Who may do what:** the area Messages in the role matrix (Production · Communication): Read is the Messages
 page, writing in one's own conversations and starting a direct conversation; Create also creates channels.
-Owning a channel is the channel's own role, not the matrix's. The platform admin has both but, like everyone,
+Owning a channel (its members and its name) is the channel's own role, not the matrix's. The platform admin has both but, like everyone,
 reads only the conversations they are a member of.
 
 **The code**: the one write path `messaging/services.py` (start or get a direct conversation, create a channel,
-add and remove members, change a role, leave, post, delete a message, mark read), the reads
+rename it, add and remove members, change a role, leave, post, delete a message, mark read), the reads
 `messaging/read.py` (the list with unread counts and last messages, the unread total, a conversation's
 messages), the pages `messaging/views.py` (they only call those two), the event `messaging/events.py`.
 Services raise ValidationError for what was entered, PermissionDenied for what the person may not do and
@@ -11083,8 +11089,9 @@ runs the server:
 | `/messages/<id>/` | A conversation (`?before=<message>`: the messages before one); `post/` sends, `new/?after=<message>` is its poll |
 | `/messages/new/`, `/messages/new-channel/` | New message (a direct conversation), New channel |
 | `/messages/<id>/members/` | A channel's members; `add/`, `<participant>/remove/`, `<participant>/role/` change them |
+| `/messages/<id>/rename/` | Rename a channel (its owners) |
 | `/messages/<id>/leave/`, `/messages/<id>/messages/<message>/delete/` | Leave a channel; delete one's own message |
-| `/messages/list/`, `/messages/unread/` | Fragments the page polls: the list of conversations, the menu's unread number |
+| `/messages/list/`, `/messages/<id>/title/`, `/messages/unread/` | Fragments the page polls: the list of conversations, the name over an open channel, the menu's unread number |
 | `/knowledge/library/` | Knowledge › Library (`?q=` searches, `topic`, `species`, `year` filter) |
 | `/knowledge/library/<id>/view/` | A document's read page (`?q=` shows the pages where the words are) |
 | `/knowledge/library/<id>/file/` | A document's PDF, to people who may read the library (`?download` as an attachment) |

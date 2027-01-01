@@ -106,6 +106,7 @@ UNREACHED = {
     'messaging:post': POST,
     'messaging:remove_member': POST,
     'messaging:set_role': POST,
+    'messaging:title': FRAGMENT,
     'messaging:unread': FRAGMENT,
     'monitoring:cards': FRAGMENT,
     'monitoring:cardtemplate_preview': FRAGMENT,

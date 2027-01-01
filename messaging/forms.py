@@ -52,6 +52,11 @@ class ChannelForm(ServiceForm):
         self.fields['members'].queryset = services.contacts(user)
 
 
+class RenameForm(ServiceForm):
+    name = forms.CharField(label=_('Channel name'), max_length=80)
+    version = forms.IntegerField(widget=forms.HiddenInput, required=False)      # the channel as the form showed it
+
+
 class AddMembersForm(ServiceForm):
     people = PeopleChoice(queryset=None, label=_('Add members'), widget=forms.CheckboxSelectMultiple)
 

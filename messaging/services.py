@@ -4,7 +4,7 @@ app's API and the AI assistants: each rule is here once.
 - Who: a person uses Messages with Read on the access area Messages (`messaging.view_conversation`) and an
   active account; Create on it (`messaging.add_conversation`) also creates channels. Only the members of a
   conversation read and write it (`member`): to anyone else it does not exist (Http404), whatever their role,
-  the platform admin included. A channel's owners add and remove members and make them owners.
+  the platform admin included. A channel's owners add and remove members, make them owners and rename it.
 - A direct conversation is one per pair: `start_direct` finds it or creates it, and the database's unique
   key decides when both people start it at the same moment.
 - `post` locks the conversation, so its messages are numbered in the order they are committed: the read
@@ -13,8 +13,8 @@ app's API and the AI assistants: each rule is here once.
   author, keeping who and when.
 - `mark_read` moves a participant's pointer forward, never back.
 
-The activity log records the channels: created, members added and removed, owners changed, by name and
-without a word of what is written. Direct conversations and messages are not logged: the log is read by
+The activity log records the channels: created, renamed, members added and removed, owners changed, by name
+and without a word of what is written. Direct conversations and messages are not logged: the log is read by
 roles that are not in the conversation, and would tell them who writes to whom (README, Messages).
 
 A refusal raises ValidationError (a dict of field to message) for what was entered, PermissionDenied for
@@ -28,6 +28,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, audit
+from core.confirmed import ChangedMeanwhile, changed_meanwhile, own_save_crossed, unchanged
 from core.models import EntryKey
 
 from . import events
@@ -148,29 +149,60 @@ def _log_roster(user, conversation, before):
     audit.record_update(user, conversation, before, _roster(conversation), entity_type=CHANNEL)
 
 
-@transaction.atomic
-def create_channel(user, name, members=()):
-    """A channel called `name`, owned by `user`, with `members`."""
-    access.require(user, CREATE_CHANNEL)
+def _channel_name(name):
+    """A channel's name as it is kept: one line, its spaces single; refused when nothing is left."""
     name = ' '.join(name.split())
     if not name:
         raise ValidationError({'name': _('Give the channel a name.')})
-    others = [person for person in members if person.pk != user.pk]
-    _reachable(others, 'members')
-    conversation = Conversation(kind=Conversation.Kind.CHANNEL, name=name, created_by=user, updated_by=user)
+    return name
+
+
+def _save_named(conversation, **options):
+    """Saves a channel under a name given to it. Whether another live channel has the name, in whatever capitals, is the
+    database's own rule (`channel_name_unique`), so two people who give the same one at once are told apart too."""
     try:
         with transaction.atomic():
-            conversation.save()
+            conversation.save(**options)
     except IntegrityError as error:
         if getattr(getattr(error.__cause__, 'diag', None), 'constraint_name', '') != 'channel_name_unique':
             raise
         raise ValidationError({'name': CHANNEL_NAME_TAKEN}) from error
+
+
+@transaction.atomic
+def create_channel(user, name, members=()):
+    """A channel called `name`, owned by `user`, with `members`."""
+    access.require(user, CREATE_CHANNEL)
+    name = _channel_name(name)
+    others = [person for person in members if person.pk != user.pk]
+    _reachable(others, 'members')
+    conversation = Conversation(kind=Conversation.Kind.CHANNEL, name=name, created_by=user, updated_by=user)
+    _save_named(conversation)
     Participant.objects.bulk_create(
         [Participant(conversation=conversation, user=user, role=Participant.Role.OWNER, created_by=user,
                      updated_by=user)]
         + [Participant(conversation=conversation, user=person, created_by=user, updated_by=user) for person in others])
     audit.record_create(user, conversation, {audit.english(NAME): name, **_roster(conversation)}, entity_type=CHANNEL)
     return conversation
+
+
+@transaction.atomic
+def rename_channel(user, conversation_id, name, seen=None):
+    """Calls a channel `name` (by one of its owners), for everybody in it; the log keeps the old name and the new one.
+    `seen`: the version the person's form was opened at: a channel somebody renamed since is left as it is, said
+    (ChangedMeanwhile). The name it has already writes nothing, so the same form sent twice renames once."""
+    channel = owner(user, conversation_id, lock=True).conversation
+    name, before = _channel_name(name), channel.name
+    if name == before:
+        return channel
+    if seen is not None and not unchanged(seen, channel):
+        said = own_save_crossed if channel.updated_by_id == user.pk else changed_meanwhile
+        raise ChangedMeanwhile(said(CHANNEL))
+    channel.name, channel.updated_by = name, user
+    channel.version += 1
+    _save_named(channel, update_fields=['name', 'updated_by', 'version', 'updated_at'])
+    audit.record_update(user, channel, {audit.english(NAME): before}, {audit.english(NAME): name}, entity_type=CHANNEL)
+    return channel
 
 
 @transaction.atomic

@@ -1,6 +1,6 @@
 """Messages' pages brought into the new look by COVERAGE.md branch 2, on THE test world (world(), its messages_world: a
 direct conversation of the test admin and the test writer, a channel of the two the admin owns), the clock at MOMENT:
-New message, New channel, Leave channel and Delete message as dialogs drawn by the record-form island
+New message, New channel, Rename channel, Leave channel and Delete message as dialogs drawn by the record-form island
 (messaging/dialogs.py), and a channel's members as plates; each says everything its classic page says (core.pagesays) in
 English, Norwegian and Turkish and opens no classic dialog. A refused dialog says why (422) and changes nothing; a sent
 one does what it says."""
@@ -53,6 +53,21 @@ class MessagingDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         self.assertEqual(sent.status_code, 302)
         made = Conversation.objects.get(name='Test new channel')
         self.assertEqual(set(made.participants.values_list('user__username', flat=True)), {'test.admin', 'test.writer'})
+
+    def test_rename_channel_says_everything_the_classic_dialog_says_and_a_channel_is_renamed(self):
+        members = reverse('messaging:members', args=[self.channel.pk])
+        address = reverse('messaging:rename', args=[self.channel.pk])
+        dialog = self.assert_dialog_says_all('channel-rename', address, keep=())
+        self.assertEqual((dialog['submit'], dialog['cancel']['href']), ('Save', members))
+        self.assertIn(f'href="{address}"', self.client.get(f'{members}?ui=next').content.decode())
+        version = next(field['value'] for field in dialog['form']['hidden'] if field['name'] == 'version')
+        refused = self.client.post(f'{address}?ui=next', {'name': ' ', 'version': version})
+        self.assertEqual(refused.status_code, 422)
+        self.assertTrue(fields_of(refused.content.decode())[1]['name']['errors'])
+        sent = self.client.post(f'{address}?ui=next', {'name': 'Test hall', 'version': version})
+        self.assertRedirects(sent, reverse('messaging:conversation', args=[self.channel.pk]), fetch_redirect_response=False)
+        self.channel.refresh_from_db()
+        self.assertEqual(self.channel.name, 'Test hall')
 
     def test_a_refused_new_message_says_why(self):
         refused = self.client.post(f"{reverse('messaging:start')}?ui=next", {'person': ''})

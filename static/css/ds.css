@@ -1113,7 +1113,8 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
   :is(#content, #modal) :is(.ui-table, .data-table):has(thead th:nth-child(13)) :is(.ui-chip, .badge, .row-sub, .ui-cell-sub) { padding-inline: 2px; font-size: inherit; }
   :is(#content, #modal) :is(.ui-table, .data-table) :is(th, td):is(.ui-actions, .row-actions, .sticky-end) { display: none; }
   .ui-table :is(th, td).sticky-first { position: static; }
-  :is(.ui-table, .data-table) tr, .field { break-inside: avoid; }
+  :is(.ui-table, .data-table) tr, .field, dl > div { break-inside: avoid; }      /* a name never parted from its value */
+  .ui-list-card-head { break-after: avoid; }
   :is(.ui-table-wrap, .table-wrap) { border: 0; }   /* its right line ran through the last column of a table wider than the sheet */
   /* paper has no title to read the rest of a tile's words in */
   :is(.ui-tile, .ui-tiles[data-fixed]) :is(.ui-tile-label-text, .ui-tile-figure, .ui-tile-sub, .ui-tile-sub2, .ui-tile-source) { display: block; overflow: visible; white-space: normal; -webkit-line-clamp: none; line-clamp: none; }

@@ -111,13 +111,13 @@ def plan_items(view, objects, context):
             'before': before,
         }, actions, status=None if row['status'] in (PlanStatus.DONE, PlanStatus.CANCELLED) else worry,
             voided=row['status'] == PlanStatus.CANCELLED))
-    notice_link = (context['plan_transport_url'], str(words.PLAN_TRANSPORT)) if context.get('can_add') else None
+    transport = (context['plan_transport_url'], str(words.PLAN_TRANSPORT)) if context.get('can_add') else None
     return {
         'columns': [L.column('date', str(words.DATE)), L.column('plan', str(words.PLAN)), L.column('unit', str(words.UNIT)),
                     L.column('batch', str(words.BATCH)), L.column('planned', str(words.PLANNED), numeric=True),
                     L.column('status', str(words.STATUS)), L.column('before', str(words.BEFORE_HANDLING))],
-        'notices': [L.notice('how', 'neutral', str(words.A_PLAN_IS_DONE_WHEN_THE_HARVEST),
-            link=notice_link)],
+        'how': L.hows(words.HARVEST_PLAN_ABOUT, figures=False),
+        'foot': [L.foot(_('Fish going to another unit are planned too:'), transport)] if transport else (),
         'rows': rows,
     }
 
@@ -244,14 +244,13 @@ def production_plans(view, objects, context):
     return {
         'columns': [L.column('unit', str(words.UNIT)), L.column('batch', str(words.BATCH)),
                     L.column('target', str(words.TARGET_WEIGHT), numeric=True),
-                    L.column('forecast', str(words.ESTIMATED_NOW_TARGET_REACHED)),
+                    L.column('forecast', str(words.ESTIMATED_NOW_TARGET_REACHED), help=words.ESTIMATED_NOW_HELP),
                     L.column('fed', str(words.LAST_FED)),
                     L.column('withdrawal', str(words.MEDICINE_WITHDRAWAL))],
-        'notices': [L.notice('how', 'neutral', str(words.THE_TARGET_WEIGHT_EACH_BATCH_IS_GROWN)),
-                    # the feed these batches will eat, against the store (inventory/feed_plan.py), for who may read it
-                    *([L.notice('feed-plan', 'neutral', _('Which feed every batch will eat, when it runs out and when to '
-                                                          'order it:'),
-                                link=(reverse('inventory:feed_plan'), _('Feed plan')))]
-                      if view.request.user.has_perm('inventory.view_inventoryoperation') else [])],
+        'how': [*L.hows(words.PLANS_HOW), L.how(words.EXPECTED_HARVEST_HELP, words.EXPECTED_HARVEST)],
+        # the feed these batches will eat, against the store (inventory/feed_plan.py), for who may read it
+        'foot': [L.foot(_('Which feed every batch will eat, when it runs out and when to order it:'),
+                        (reverse('inventory:feed_plan'), _('Feed plan')))]
+        if view.request.user.has_perm('inventory.view_inventoryoperation') else (),
         'rows': rows,
     }

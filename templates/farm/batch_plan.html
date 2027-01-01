@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load folded headings i18n assets feeding farm_words %}
+{% load readpage folded headings i18n assets feeding farm_words %}
 {% comment %} Operations › Harvest › Production plans › Batch plan (farm.harvest.views.batch_plan): a batch chosen, every
    unit it is in with its plan ahead by its own protocol, the day each reaches the target and the feed each will consume by
    feed product, the batch's feed by feed product, and the plan drawn (the charts island, the same charts the new look's
@@ -19,7 +19,7 @@
   <noscript><button type="submit" class="ui-btn" data-variant="ghost">{{ props.toolbar.submit }}</button></noscript>
 </form>{% endfolded_filters %}
 {% endwith %}
-{% for notice in props.notices %}<p class="{% if notice.tone == "warning" %}notice notice-warning{% else %}panel-help{% endif %}">{{ notice.text }}{% if notice.link %} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a>{% endif %}</p>{% endfor %}
+{% notices props.notices %}
 {% if props.charts %}{% island "charts" props.charts %}{% endif %}
 {% for section in props.sections %}
 <section class="panel" aria-labelledby="section-{{ section.key }}">
@@ -43,4 +43,6 @@
   </div>
   {% else %}<p class="contact-empty">{{ props.empty.title }}</p>{% endif %}
 </section>
+{% for line in props.foot %}<p class="ui-list-foot">{{ line.text }}{% for link in line.links %} {% if not forloop.first %}· {% endif %}<a href="{{ link.href }}">{{ link.label }}</a>{% endfor %}</p>{% endfor %}
+{% include "ui/_how.html" with how=props.how %}
 {% endblock %}

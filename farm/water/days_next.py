@@ -2,7 +2,7 @@
 the shared list page (island `list-page`, core/listprops.py), in the words of templates/farm/temperature_days.html."""
 from django.template.defaultfilters import floatformat
 from django.utils import formats
-from django.utils.translation import gettext as _, pgettext
+from django.utils.translation import gettext as _, gettext_lazy, pgettext
 
 from core import listprops as L
 
@@ -22,6 +22,9 @@ def _row(row):
     }, [L.link(row.again_url, words.WORK_OUT_AGAIN, 'repeat', labelled=True)] if row.again_url else (),
         voided=day.voided_at is not None)
 
+CATCHING_UP = gettext_lazy('The temperature days are being caught up after a stop. Until then no medicine withdrawal counted in degree-days '
+                    'frees any fish.')
+
 
 def days_props(request, context):
     params, choices = context['params'], context['choices']
@@ -34,11 +37,9 @@ def days_props(request, context):
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
     ]
-    notices = [L.notice(f'catching-up-{at}', 'warning', line) for at, line in enumerate(context['catching_up'])]
-    notices += [L.notice(f'closed-{at}', 'neutral', text, link=(context['history_url'], _('Water chemistry')) if at == 0 else None,
-                         whole=True)
-                for at, text in enumerate(context['closed'])]
-    notices += [L.notice(f'unshown-{at}', 'neutral', line, whole=True) for at, line in enumerate(context['unshown'])]
+    notices = [L.notice('catching-up', 'warning', CATCHING_UP, items=context['catching_up'])] if context['catching_up'] else []
+    foot = [L.foot(text, *([(context['history_url'], _('Water chemistry'))] if at == 0 else [])) for at, text in enumerate(context['closed'])]
+    foot += [L.foot(line) for line in context['unshown']]
     if context['filtered']:
         empty = {'title': _('No temperature day matches these filters.'),
                  'text': _('The withdrawal is counted from the water samples, or from the species’ assumed temperature.'),
@@ -48,5 +49,5 @@ def days_props(request, context):
                  'text': _('The withdrawal is counted from the water samples, or from the species’ assumed temperature.'),
                  'link': None, 'add': None}
     return L.page_props(request, label=context['title'], columns=columns, rows=[_row(row) for row in context['rows']],
-                        filters=filters, notices=notices, lines=[context['count_line']], empty=empty, page=context['page'],
+                        filters=filters, notices=notices, foot=foot, lines=[context['count_line']], empty=empty, page=context['page'],
                         pager_query=context['pager_query'])

@@ -7,11 +7,13 @@ from ..forms.lice_rule import LiceRuleForm
 from ..models import LiceRule, Site
 from ..templatetags.health import lice_rule_asks, lice_rule_held, lice_rule_weeks
 
-INTRO = _('The average of adult female lice per fish a site must stay below, and how many fish are examined in each cage, week by '
-          'week. The rules of an area are the regulation’s (lakselusforskriften § 8 and Vedlegg 1); of those that hold in a week the '
-          'strictest counts. A site can have a decision in place of its area’s (a zone’s rules, a permission of Mattilsynet), and '
-          'the farm’s own stricter value, said beside the regulation’s.')
-
+ABOUT = (
+    (_('What is set'), _('The average of adult female lice per fish a site must stay below, and how many fish are examined in each cage, week '
+                         'by week.')),
+    (_('Which rule holds'), _('The area’s, from the regulation (lakselusforskriften § 8 and Vedlegg 1): the strictest of those that hold that '
+                              'week. A site’s own decision (a zone’s rules, a permission of Mattilsynet) stands in its place.')),
+    (_('The farm’s own stricter value'), _('Said beside the regulation’s.')),
+)
 
 class LiceRuleResource(Resource):
     """Setup › Reference data › Sea-lice limits (LAW-14, F8): what a site's sea-lice counts are judged by."""
@@ -36,7 +38,7 @@ class LiceRuleResource(Resource):
         sites = offered(request, 'site', Site.objects.filter(lice_rules__is_deleted=False).distinct().order_by('name'))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'site', allow_none=True)
         return objects, {'kinds': LiceRule.Kind.choices, 'chosen_kind': chosen_kind, 'sites': sites, 'chosen_site': chosen_site,
-                         'none_value': NONE, 'intro': INTRO}
+                         'none_value': NONE}
 
     @classmethod
     def list_filters(cls, view, context):
@@ -52,7 +54,7 @@ class LiceRuleResource(Resource):
         return {
             'columns': [L.column('kind', _('What it sets')), L.column('place', _('Area or site')), L.column('weeks', _('Weeks')),
                         L.column('asks', _('Value')), L.column('source', _('Source or decision'))],
-            'notices': [L.notice('intro', 'info', INTRO)],
+            'how': L.hows(ABOUT, figures=False),
             'rows': [L.row(rule.pk, {
                 'kind': L.title(view, context, rule, rule.get_kind_display()),
                 'place': L.cell(rule.site.name if rule.site else rule.get_area_display()),

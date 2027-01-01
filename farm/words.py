@@ -23,10 +23,6 @@ ONE_ROW_PER_WEIGHT_BAND_FROM = _('One row per weight band, from its lower weight
 UNEATEN_FEED = _('Uneaten feed')
 ECONOMIC_FCR = _('Economic FCR')
 FCR_ON_FEED_GIVEN = _('FCR on feed given')
-THE_FCRS = _('FCR on feed given: the feed given divided by the growth of the fish fed (the FCR divided by the share '
-             'eaten). Economic FCR, as the industry says it: the feed given divided by the biomass gained, the biomass at '
-             'the end less the biomass at the start, so the weight of the fish that die is not gained; it is above the '
-             'FCR on feed given whenever fish die.')
 MORTALITY_A_MONTH = _('Mortality a month')
 BETWEEN_TWO_BANDS_THE_FCR = _('Each band’s FCR, uneaten share and SFR sit at the middle of the band (a band without an '
                               'upper weight: at its lower weight). With the rule “Smooth between bands” the value '
@@ -58,33 +54,8 @@ MEDICINE_WITHDRAWAL = _('Medicine withdrawal')
 GO_ON_DESPITE_THESE_WARNINGS = _('Go on despite these warnings')
 FISH_UNDER_A_MEDICINE_WITHDRAWAL_MUST = _('Fish under a medicine withdrawal must not go to food. Going on is stored with what is shown here '
       'and logged as critical.')
-A_PROTOCOL_GIVES_PER_WEIGHT_BAND = _('A protocol gives, per weight band of the fish, the feed, the meals a day and the '
-                                     'specific feeding rate (SFR, %% of the body weight a day) at each temperature column, '
-                                     'with the FCR it expects. A ration is worked out from it on read: the fish, their '
-                                     'estimated weight and the day’s water temperature, the unit’s measured one, else '
-                                     'the temperature profile in force, else the species’ optimum or the default '
-                                     'temperature for rations (Meal board).')
-
 # The words of Operations › Feeding, Harvest and Health (farm/feeding/pages.py and lists.py, farm/harvest/…, farm/health/…
 # and the classic list pages they mirror): each the msgid its classic template said.
-# The growth cap in words: as ration.Basis.caps_growth applies it (the owner, 2026-12-01; a test pins the two together).
-THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES = _('The ration is the estimated biomass times the SFR of the '
-                                              'protocol’s band at the day’s water temperature, read between the '
-                                              'table’s columns: the unit’s measured one; without one, the '
-                                              'temperature profile in force; without either, the species’ optimum '
-                                              'or the default temperature for rations (each said in the Protocol '
-                                              'column, and a stand-in beside the next meal too). The estimated '
-                                              'weight is the last measured one plus the feed given since, divided '
-                                              'by the expected FCR; feed above a day’s ration is not counted as '
-                                              'growth where the temperature is measured '
-                                              'or a profile’s, and at the species’ optimum or the default it is, so '
-                                              'the next ration follows it. Outside the table, feed counts as growth up '
-                                              'to the ration of the table’s nearest column, and the estimate says it '
-                                              'was fed outside the table. After each meal the next one is worked '
-                                              'out again. What is left counts each meal given at the ration of its '
-                                              'time, so it can be less than the ration, worked out now, less the feed '
-                                              'given. Over- and underfeeding are not flagged yet: compare the fed and '
-                                              'remaining amounts.')
 NO_DATA = _('no data')
 RECORDS = _('Records')
 NO_UNIT_HELD_FISH_ON_THESE_DAYS = _('No unit held fish on these days.')
@@ -126,12 +97,6 @@ BATCHES = _('Batches')
 CALCULATED = _('Calculated')
 GIVEN = _('Given')
 DEVIATION = _('Deviation')
-THE_CALCULATED_RATION_OF_A_DAY_COUNTS = _('The calculated ration of a day counts each recorded meal at the '
-                                          'ration it had when it was given (the estimated weight then), and the '
-                                          'meals still to come at the estimate now; a record that does not say '
-                                          'its meals counts as one. The deviation is the feed given less the '
-                                          'calculated ration. It is worked out again from the records, the stock '
-                                          'and the water samples as they are now.')
 NO_UNIT_HELD_FISH_ON_THESE_DAYS_2 = _('No unit held fish on these days with these filters.')
 SFR = _('SFR')
 CLEANER_FISH = _('Cleaner fish')
@@ -145,7 +110,6 @@ FASTING = _('Fasting')
 RECORD_MEAL = _('Record meal')
 RECORD_WATER_SAMPLE = _('Record water sample')
 ALL_PRODUCTION_DEPARTMENTS = _('All production departments')
-HOW_RATIONS_ARE_WORKED_OUT = _('How rations are worked out')
 VOID = _('Void')
 ALL_SITES = _('All sites')
 ALL_UNITS = _('All units')
@@ -166,12 +130,6 @@ OPEN = _('open')
 APPLIES_TO = _('Applies to')
 UNTIL = _('Until')
 FEEDS_NOW = _('Feeds now')
-A_PROTOCOL_IS_ASSIGNED_TO_UNITS_IT = _('A protocol is assigned to units (it feeds whatever is in them), to a '
-                                       'whole batch (it follows the batch into every unit it is moved to) or to '
-                                       'a batch in chosen units. For a batch in a unit the most specific row in '
-                                       'force applies: batch in unit, then unit, then whole batch. A row may be '
-                                       'changed or deleted before its first day; afterwards it is ended by its '
-                                       'last day.')
 ALL_SPECIES = _('All species')
 ALL_STATUSES = _('All statuses')
 STARTS_LATER = _('starts later')
@@ -220,21 +178,10 @@ AS_STOCKED = _('as stocked')
 PLANNED = _('Planned')
 ACTUAL = _('Actual')
 BEFORE_HANDLING = _('Before handling')
-A_PLAN_IS_DONE_WHEN_THE_HARVEST = _('A plan is done when the harvest or transfer recorded from it counts; '
-                                    'voiding that operation plans it again. The fast a plan asks of its unit '
-                                    'starts at the start of its day less the handling rule’s hours.')
 TARGET_WEIGHT = _('Target weight')
 ESTIMATED_NOW_TARGET_REACHED = _('Estimated now · target reached')
 EXPECTED_HARVEST = _('Expected harvest')
 LAST_FED = _('Last fed')
-THE_TARGET_WEIGHT_EACH_BATCH_IS_GROWN = _('The target weight each batch is grown to for harvest. The estimated '
-                                          'weight now is the feeding protocols’ estimate from the feedings recorded; '
-                                          'the plan walks it forward a day at a time, every day’s ration counted as '
-                                          'given: the feed less the protocol’s uneaten share, divided by its FCR, at '
-                                          'the temperature its temperature profile gives the fish’s weight or, '
-                                          'without one, the unit’s latest measured temperature held, with no growth on a fasting day. Growth plan opens the '
-                                          'curve, the feed to the target and the measured weights beside it. The '
-                                          'expected harvest is the date given when the batch was stocked.')
 GROWTH_PLAN = _('Growth plan')
 MEASURED_HELD = _('measured, held')
 TEMPERATURE_PROFILES = _('Temperature profiles')
@@ -248,17 +195,6 @@ TEMPERATURE_PROFILE = _('Temperature profile')
 ALL_PROFILES = _('All profiles')
 APPLIES_NOW = _('Applies now')
 A_DRAFT_COPY_WITH_THESE_POINTS = _('A draft copy with these points, to change and assign from a date.')
-A_PROFILE_IS_ASSIGNED = _('A temperature profile is assigned as a feeding protocol is: to units (it applies to whatever '
-                          'is in them), to a whole batch (it follows the batch into every unit it is moved to) or to a '
-                          'batch in chosen units. For a batch in a unit the most specific row in force applies: batch '
-                          'in unit, then unit, then whole batch. It is read where no recent temperature is measured: for '
-                          'today’s ration, past days and the plans ahead.')
-A_PROFILE_GIVES = _('A temperature profile gives the water temperature the fish are expected to be kept at as they '
-                    'grow: points of fish weight and temperature, read in between (smooth) or from each point on '
-                    '(step), the first point’s before it and the last point’s after it. It is read at the fish’s '
-                    'estimated weight where no recent temperature is measured: for today’s ration, past days and '
-                    'the plans ahead; a day with a measured temperature keeps it. It is assigned to units, batches or a '
-                    'batch in a unit as a feeding protocol is.')
 PLAN_FROM = _('Plan from')
 TODAYS_ESTIMATE = _('Today’s estimate')
 MEASURED_AGAINST_THE_PLAN = _('Measured against the plan')
@@ -279,20 +215,8 @@ WEIGHED = _('Weighed')
 HARVESTED_OUT = _('Harvested out')
 DOWNLOAD_EVERY_DAY_CSV = _('Download every day (CSV)')
 FOR_EXCEL = _('For Excel')
-BACK_TO_PRODUCTION_PLANS = _('Back to Production plans')
 NO_DAY_IS_PLANNED = _('No day is planned.')
-THE_PLAN_AHEAD_COUNTS = _('Every day of the plan counts the day’s ration as given. A past day is never planned: the '
-                          'estimate between weighings grows on the feedings recorded only, and a day without one '
-                          'adds nothing. A weighing sets the estimate to the measured weight, and the plan ahead '
-                          'starts again from it.')
-A_PAST_START_PLANS_EVERY_DAY = _('Every day of this plan, from its past start on, counts the day’s ration as given, '
-                                 'as the plan did on that day: it is compared with what was measured since, which '
-                                 'grew on the feedings recorded.')
-THE_TABLE_SHOWS_ONE_DAY_A_WEEK = _('The table shows one day a week and the last day; the file has every day.')
-THE_SFR_IS_ITS_BANDS = _('The FCR, the uneaten share and the SFR of fish between two weight bands follow the '
-                         'protocol’s own rule for each (smooth, or a step at the band’s edge: its Feeding table tab '
-                         'shows the values). A month of mortality is 30 days; the fish that die are taken to weigh '
-                         'the average.')
+THE_TABLE_SHOWS_ONE_DAY_A_WEEK = _('The table shows one day a week and the last day. Every day is in the file:')
 NO_MEASURED_POINT_YET = _('No measured weight in this unit to show.')
 HARVESTS_AND_TRANSPORTS = _('Harvests and transports')
 EDIT_OR_CANCEL = _('Edit or cancel')
@@ -364,11 +288,10 @@ RECORD_SEA_LICE_COUNT = _('Record sea-lice count')
 LAST_DAY = _('Last day')
 UNRESOLVED_OLD_COURSES = _('Unresolved old courses')
 AREA_NOT_SET_THE_STRICTER_LIMIT_APPLIES = _('Area not set: the stricter limit applies (Facility › Sites)')
-A_SITE_AVERAGES_THE_AVERAGES_OF_ITS = _('A site averages the averages of its units counted that week, every unit '
-                                        'weighing the same, and must stay below the limit of adult female lice per '
-                                        'fish beside it (Setup › Reference data › Sea-lice limits; '
-                                        'lakselusforskriften § 8 and Vedlegg 1). The latest count of each unit in '
-                                        'the week counts.')
+A_SITE_AVERAGES_THE_AVERAGES_OF_ITS = _('The average of the averages of its units counted that week, every unit weighing the same. The latest '
+                                        'count of a unit in the week counts.')
+LICE_LIMIT_HELP = _('The average of adult female lice per fish must stay below it (lakselusforskriften § 8 and Vedlegg 1). The limits are in '
+                    'Setup › Reference data › Sea-lice limits.')
 SHARED_A_UNIT = _('shared a unit')
 KIND = _('Kind')
 OPEN_2 = _('Open')
@@ -381,9 +304,8 @@ DEATHS = _('Deaths')
 CLOSED = pgettext_lazy('health event', 'Closed')
 ALL_KINDS = _('All kinds')
 OPEN_AND_CLOSED = _('Open and closed')
-A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED = _('A listed disease is suspected or confirmed and Mattilsynet has '
-                                               'not been notified: notify at once (dyrehelseforskriften § 7), '
-                                               'then record the filing of the notice.')
+A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED = _('A listed disease, suspected or confirmed, is notified at once (dyrehelseforskriften § 7). '
+                                               'Then record the filing of the notice.')
 NOTIFY_AT_ONCE = _('Notify at once')
 NOTIFY_MATTILSYNET = _('Notify Mattilsynet')
 WHOLE_SITE = _('Whole site')
@@ -395,19 +317,13 @@ ENTERED_AT_THE_BANDS_ANCHOR = _('Entered, at the band’s anchor weight')
 BETWEEN_THE_BANDS = _('Between the bands')
 # a batch's plan over the units it is in (farm/harvest/batch_plan.py)
 BATCH_PLAN = _('Batch plan')
-TODAY_IS_PLANNED_TOO = _('Today is planned too: today’s ration less the feed recorded today; the feed recorded today '
-                         'grew today’s estimate already.')
 FEED_PLANNED = _('Feed planned')
 CHOOSE_A_BATCH = _('Choose a batch')
 ESTIMATED_NOW = _('Estimated now')
 TARGET_REACHED_ON = _('Target reached on')
 FEED_BY_FEED_THE_BATCH = _('Feed by feed product, the batch')
-NO_TARGET_THE_PLANS_RUN_THEIR_HORIZON = _('No target weight is set for the batch: each unit’s plan runs the whole '
-                                          'horizon, and its feed is the feed of those days.')
+NO_TARGET_ALL_THE_DAYS = _('No target weight is set: each unit is planned over all the days a plan may cover.')
 THE_BATCH_IS_IN_NO_UNIT_NOW = _('The batch is in no unit now.')
-THE_BATCH_PLAN_SAYS = _('Every unit the batch is in, each planned ahead from today’s estimate by its own protocol and '
-                        'temperature profile, and the feed it will consume up to the target, by feed product.')
-
 # For a template: {name in lower case: the words}, said as the template's trans tag said them (a msgid's per cent signs are
 # doubled, as a template's msgid has them: core.formpanels.said).
 _said = lazy(lambda text: str(text).replace('%%', '%'), str)
@@ -420,3 +336,78 @@ def sfr_at(temperature):
     return gettext('SFR at %(temperature)s') % {'temperature': temperature}
 # A total of the units' biomass that is not the book's alone (farm.stock.read.held_together).
 ESTIMATED_SINCE = _('estimated: the feed since the last measured weight counted')
+
+# What explains a page of the farm, in parts: (name of what it explains, the words), behind "How it is worked out" or "About
+# this page" at the table's foot (core.listprops.explained), a column's own behind its head's "?" too.
+# The growth cap in words: as ration.Basis.caps_growth applies it (the owner, 2026-12-01; a test pins the two together).
+NEXT_MEAL_HELP = _('Worked out again after each meal.')
+LEFT_TODAY_HELP = _('Each meal given counts at the ration it had then. So what is left can be less than the ration now less the feed given.')
+RATION_HELP = _('The estimated biomass times the feeding rate (SFR): the share of the body weight fed a day. The protocol gives '
+                'the rate for the fish’s weight and the day’s water temperature, read between the table’s columns.')
+ESTIMATE_HELP = _('The average weight is an estimate: the last measured weight plus the feed given since, divided by the expected FCR.')
+RATION_TEMPERATURE_HELP = _('The water temperature a ration is read at is the unit’s measured one. Without one it is the '
+                            'temperature profile’s in force; without either, the species’ optimum or the default '
+                            'temperature for rations. Each is said here, and a stand-in beside the next meal too.')
+MEAL_BOARD_HOW = (
+    (_('Feed above the ration'), _('Not counted as growth where the temperature is measured or a profile’s. At the species’ optimum '
+                                   'or the default temperature it is counted, so the next ration follows it.')),
+    (_('Fed outside the table'), _('The feed counts as growth up to the ration of the table’s nearest column, and the estimate says so.')),
+    (_('Too much or too little feed'), _('Not flagged yet: compare the feed given with what is left.')),
+)
+CALCULATED_HELP = _('The day’s ration. Each recorded meal counts at the ration it had when it was given, the meals still to come at '
+                    'the estimate now. A record without its number of meals counts as one meal.')
+DEVIATION_HELP = _('The feed given less the calculated ration.')
+DAYS_HOW = (('', _('Worked out again each time from the records, the stock and the water samples as they are now.')),)
+PROTOCOLS_ABOUT = (
+    (_('What a protocol gives'), _('For each weight of the fish: the feed, the meals a day, the feeding rate at each water temperature '
+                                   '(SFR, the share of the body weight fed a day) and the FCR to expect.')),
+    (_('The ration'), _('Worked out from it on the Meal board: the fish, their estimated weight and the day’s water temperature. '
+                        'Without a measured temperature it is the temperature profile’s in force, else the species’ optimum or '
+                        'the default temperature for rations.')),
+)
+_SCOPES = _('To units: it holds for whatever is in them. To a whole batch: it follows the batch into every unit. To a batch in '
+            'chosen units: only there.')
+_MOST_SPECIFIC = _('The most specific one in force: batch in the unit, then the unit, then the whole batch.')
+ASSIGNMENTS_ABOUT = (
+    (_('What a protocol can be assigned to'), _SCOPES), (_('When several fit the same fish'), _MOST_SPECIFIC),
+    (_('Changing one'), _('It can be changed or deleted before its first day. After that, give it a last day to end it.')),
+)
+_WHERE_A_PROFILE_COUNTS = _('Where no recent temperature is measured: for today’s ration, past days and the plans ahead. A day with a '
+                            'measured temperature keeps it.')
+PROFILES_ABOUT = (
+    (_('What a profile gives'), _('The water temperature the fish are expected to be kept at as they grow: points of fish weight and '
+                                  'temperature. Before the first point and after the last, that point’s temperature holds.')),
+    (_('When it is used'), _WHERE_A_PROFILE_COUNTS),
+)
+PROFILE_ASSIGNMENTS_ABOUT = (
+    (_('What a profile can be assigned to'), _SCOPES), (_('When several fit the same fish'), _MOST_SPECIFIC),
+    (_('When it is used'), _WHERE_A_PROFILE_COUNTS),
+)
+HARVEST_PLAN_ABOUT = (
+    (_('When a plan is done'), _('When the harvest or transfer recorded from it counts. Voiding that record plans it again.')),
+    (_('When the fast starts'), _('The hours of the handling rule before the start of the plan’s day.')),
+)
+ESTIMATED_NOW_HELP = _('The feeding protocols’ estimate from the feedings recorded since the last measured weight.')
+EXPECTED_HARVEST_HELP = _('The date given when the batch was stocked.')
+PLANS_HOW = (
+    (_('How the plan goes on'), _('A day at a time, each day’s ration counted as given: the feed less the protocol’s uneaten share, divided '
+                                  'by its FCR. No growth on a fasting day.')),
+    (_('The temperature of the plan'), _('The one the temperature profile gives for the fish’s weight. Without a profile, the unit’s '
+                                         'latest measured temperature, held.')),
+    (GROWTH_PLAN, _('Opens the curve, the feed up to the target and the measured weights beside it.')),
+)
+_TODAY = (_('Today'), _('Today’s ration less the feed recorded today. What is recorded has already grown today’s estimate.'))
+_AHEAD = (_('The days ahead'), _('Each day’s ration counts as given. A weighing sets the estimate to the measured weight, and the plan '
+                                 'starts again from it.'))
+_PAST = (_('The days before'), _('Never planned: between weighings the estimate grows on the recorded feedings only.'))
+_BANDS = (_('Between two weight bands'), _('The FCR, the uneaten share and the SFR follow the protocol’s own rule for each: smooth, or a step '
+                                           'at the band’s edge. The protocol’s Feeding table shows the values.'))
+_DEATHS = (_('Expected deaths'), _('A month of mortality is 30 days. The fish that die are taken to weigh the average.'))
+GROWTH_PLAN_HOW = (_TODAY, _AHEAD, _PAST, _BANDS, _DEATHS)
+GROWTH_PLAN_FROM_A_PAST_DAY_HOW = ((_('The days of this plan'), _(
+    'From its start on, each day’s ration counts as given, as the plan did on that day. Measured since is beside it: that grew on the '
+    'feedings recorded.')), _BANDS, _DEATHS)
+FCR_IN_FORCE_HELP = _('FCR on feed given: the feed given divided by the growth of the fish fed. Economic FCR: the feed given divided by the '
+                      'biomass gained, so fish that die count as not gained. It is the higher of the two whenever fish die.')
+BATCH_PLAN_HOW = (('', _('Each unit the batch is in is planned ahead from today’s estimate by its own protocol and temperature profile. The '
+                        'feed it will eat up to the target is given by feed product.')),)

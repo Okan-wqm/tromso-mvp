@@ -23,7 +23,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from core import chartprops as C, listprops as L, platform
 
-from .. import words
+from .. import recording, words
 from ..handling import check
 from ..models import ProductionPlan, Tank
 from ..models.site import zone_of
@@ -105,7 +105,7 @@ class Part:
             return _('up to %(date)s, when the last of its fish are planned to leave') % {'date': _day(points[-1].day)}
         if forecast.curve.why:
             return _('up to %(date)s, where its plan stops: %(why)s') % {'date': _day(points[-1].day), 'why': self.why}
-        return _('over the horizon, to %(date)s') % {'date': _day(points[-1].day)}
+        return _('over all the days planned, to %(date)s') % {'date': _day(points[-1].day)}
 
 
 def batches():
@@ -256,7 +256,7 @@ def charts(batch, made, plan):
                             keys=[C.key(words.FEED_GIVEN, 1)] if to_date else [], span=6, empty=empty,
                             said=[(words.FEED_TO_DATE, feed_kg(running) if to_date else '')],
                             caption=_('From today, up to the day each unit reaches the target, or its plan stops; '
-                                      'without a target, the whole horizon (the table says each unit’s).'))
+                                      'without a target, all the days planned (the table says each unit’s).'))
     small = []
     for part in made[:MAX_SMALL]:
         drawn = plan_charts.growth_chart(forecasts.Plan(part.forecast, (), None, part.forecast.start, batch), part.unit,
@@ -314,7 +314,7 @@ def _covers(made, plan):
     unit that is not counted to its target, what it is counted to and why."""
     said = (_('to the target in %(reached)d of %(units)d units') % {
         'reached': sum(1 for part in made if part.forecast.reached and part.points), 'units': len(made)}
-        if plan is not None else _('over the horizon'))
+        if plan is not None else _('over all the days planned'))
     short = [part for part in made if not (part.forecast.reached and part.points)
              and (plan is not None or not part.points or part.forecast.curve.why)]
     return '; '.join([str(said), *(f'{part.label}: {part.covers()}' for part in short)])
@@ -363,9 +363,9 @@ def props(request, context):
         lines.append(ngettext('%(batch)s is in %(units)d unit with %(fish)s fish.',
                               '%(batch)s is in %(units)d units with %(fish)s fish.', len(here)) % {
             'batch': batch.code, 'units': len(here), 'fish': fish(count)})
-        lines.append(survival_said(made[0].share.batch_life))
+        lines[-1] = ' '.join(filter(None, [lines[-1], survival_said(made[0].share.batch_life)]))
         if plan is None:
-            lines.append(str(words.NO_TARGET_THE_PLANS_RUN_THEIR_HORIZON))
+            lines.append(str(words.NO_TARGET_ALL_THE_DAYS))
         else:
             reached = [part.forecast.day for part in made if part.forecast.reached]
             lines.append(_('Target %(target)s: reached in %(reached)d of %(units)d units, the first on %(first)s, '
@@ -373,8 +373,8 @@ def props(request, context):
                 'target': grams(plan.target_weight_g), 'reached': len(reached), 'units': len(made),
                 'first': _day(min(reached)) if reached else DASH, 'last': _day(max(reached)) if reached else DASH})
         uses = feed_uses(point for part in made for point in part.points)
-        lines.append(_('Feed the batch will consume: %(kilos)s, %(covers)s.') % {
-            'kilos': feed_kg(sum((use.kg for use in uses), 0)), 'covers': _covers(made, plan)})
+        lines[-1] += ' ' + _('Feed the batch will consume: %(kilos)s, %(covers)s.') % {
+            'kilos': feed_kg(sum((use.kg for use in uses), 0)), 'covers': _covers(made, plan)}
         at_stand_in = _at_stand_in(made)
         sections.append(L.section('feeds', words.FEED_BY_FEED_THE_BATCH, [
             L.column('feed', str(words.FEED)), L.column('kg', str(words.FEED_PLANNED), numeric=True),
@@ -386,11 +386,10 @@ def props(request, context):
     empty = str(words.CHOOSE_A_BATCH) if batch is None else str(words.THE_BATCH_IS_IN_NO_UNIT_NOW)
     # the units planned at a stand-in temperature, as a warning above the page (REVIEW-6 N-2)
     standing_in = [part.label for part in made if part.forecast.stand_in is not None] if batch is not None else []
-    warned = [L.notice('stand-in', 'warning', _('Planned at a stand-in temperature, nothing measured: %(units)s — record a '
-                                                  'temperature.') % {'units': ', '.join(standing_in)})] if standing_in else []
-    notices = warned + [L.notice('back', 'neutral', str(words.THE_BATCH_PLAN_SAYS),
-                        link=(reverse('farm:productionplan_list') + (f'?{urlencode({"batch": batch.pk})}' if batch else ''),
-                              str(words.BACK_TO_PRODUCTION_PLANS)))]
-    return L.page_props(request, label=context['title'], columns=columns, rows=rows, filters=filters, notices=notices,
-                        lines=lines, empty=empty, sections=sections, cards=L.cards(),
+    warned = [L.notice('stand-in', 'warning', _('No water temperature is measured in %(units)s: the plan uses a stand-in.') % {
+        'units': ', '.join(standing_in)}, link=recording.KINDS['water'].offered(request.user))] if standing_in else []
+    back = (reverse('farm:productionplan_list') + (f'?{urlencode({"batch": batch.pk})}' if batch else ''), _('Production plans'))
+    return L.page_props(request, label=context['title'], columns=columns, rows=rows, filters=filters, notices=warned,
+                        how=[*L.hows(words.BATCH_PLAN_HOW), *L.hows(words.PLANS_HOW[:2])],
+                        foot=[L.foot(_('The target weight and the plan of every unit:'), back)], lines=lines, empty=empty, sections=sections, cards=L.cards(),
                         charts=charts(batch, made, plan) if batch is not None else None)

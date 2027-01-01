@@ -9,7 +9,7 @@ the right to change units; the design opens the drawer for both). A water value 
 (owner rule A1), a warning or critical one in its status chip, a stale one as stale: never as OK."""
 from django.urls import reverse
 from django.utils import formats
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_lazy
 
 from core import listprops as L
 from farm.feeding.read import FED_HIDDEN
@@ -19,15 +19,18 @@ from farm.templatetags.stock import density, fish, grams, join_codes, kilos, per
 from farm.templatetags.water import decided, reading_figure, sample_clock, source, status_label
 from farm.water.evaluate import Status
 
-FCR_SAID = ('Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the '
-            'last weighing')
-# what the classic header's abbreviation says of the survival column (7-G2: the stay's, the batch's under it)
-SURVIVAL_SAID = ('Of the fish that came into this unit, since they came: dead fish only. Fish taken '
-                 'as samples are left out: they are not counted as deaths')
+FCR_SAID = gettext_lazy(
+    'bFCR is the biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the '
+    'last weighing.')
+# 7-G2: the stay's, the batch's under it
+SURVIVAL_SAID = gettext_lazy(
+    '“Survival here” is of the fish that came into this unit, since they came. Only dead fish lower it: fish taken as samples '
+    'are not counted as deaths.')
 # and of the column of the dead
-DEAD_SAID = ('Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is later, and the '
-             'share of the fish that were in it. By day, the oldest first: a dash is a day with none recorded, which does not say '
-             'that none died. Culled fish, fish taken as samples and escaped fish are not counted')
+DEAD_SAID = gettext_lazy(
+    'Recorded as dead in this unit today and over the last 7 days, and their share of the fish that were in it. Fish that came '
+    'later are counted from the day they came. By day, the oldest first. A dash is a day with none recorded: it does not say that '
+    'none died. Culled, sampled and escaped fish are not counted.')
 # a value that cannot be evaluated is never drawn as an OK one: its figure in the warning chip, as its point's status
 VALUE_CHIP = {'critical': 'critical', 'warning': 'warning', 'stale': 'stale', 'unevaluated': 'warning'}
 POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',
@@ -218,12 +221,12 @@ def units_props(request, context):
     params = context['params']
     # the fish, the dead, the water and the last feeding in sight on an office screen: the rest is said under them (core/listprops.py
     # named). The dead are said in words ("none recorded in 7 days"), which wrap: no column of figures
-    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('fish', _('Fish'), numeric=True),
-               L.column('dead', _('Dead fish')), L.column('density', _('Density · capacity'))]
+    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('fish', _('Fish'), numeric=True, help=SURVIVAL_SAID),
+               L.column('dead', _('Dead fish'), help=DEAD_SAID), L.column('density', _('Density · capacity'))]
     if show_water:
         columns += [L.column('temperature', _('Temp. (°C)'), numeric=True), L.column('oxygen', _('O₂ (mg/L)'), numeric=True)]
     if show_feeding:
-        columns.append(L.column('fed', _('Last fed')))
+        columns.append(L.column('fed', _('Last fed'), help=FCR_SAID))
     can_edit = request.user.has_perm('farm.change_tank')
     rows = []
     for row in context['rows']:
@@ -272,11 +275,7 @@ def units_props(request, context):
         'toolbar': L.bar(request, search, filters,
                          search={'name': 'q', 'value': context['query'], 'label': search, 'placeholder': search},
                          keep=[('unit', params['unit'])] if params['unit'] else []),
-        'notices': [],
-        # the dead fish, bFCR and survival columns' explanations (the classic headers' abbreviation titles), said above the table
-        'lines': ([f"{_('Dead fish')}: {_(DEAD_SAID)}"] if context['rows'] else [])
-        + ([f"{_('bFCR')}: {_(FCR_SAID)}"] if show_feeding and context['rows'] else [])
-        + ([f"{_('Survival here')}: {_(SURVIVAL_SAID)}"] if context['rows'] else []),
+        **L.over(()), 'lines': [], 'foot': [], 'how': L.explained(columns),
         'table': {'label': _('Production units, scrolls sideways'), 'columns': columns, 'rows': rows,
                   'actionsLabel': _('Actions')},
         'empty': empty,

@@ -31,14 +31,12 @@ def warnings_props(request, context):
         L.choice('kind', _('Warning'), params['kind'], [('', _('All warnings')), *choices['kind']]),
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
     ]
-    notices = [L.notice('elsewhere', 'neutral', _(
-        'Fasts too short and medicine withdrawals. What else was accepted with a stock operation (more fish than allowed, '
-        'sizes, water, fallow, a listed disease) is on Stock records.'),
-        link=(context['records_url'], _('Stock records')) if context['records_url'] else None)]
+    foot = [L.foot(_('Fasts too short and medicine withdrawals stand here. What else was accepted with a stock operation (more fish than '
+                     'allowed, sizes, water, fallow, a listed disease) is on Stock records.'),
+                   (context['records_url'], _('Stock records')))]
     if context['rows']:
-        notices.append(L.notice('file', 'neutral', _('Every warning chosen is in the file.'),
-                                link=(context['files']['csv'], _('Download the warnings (CSV)')),
-                                more=[(context['files']['excel'], str(words.FOR_EXCEL))]))
+        foot.append(L.foot(_('Every warning chosen is in the file:'), (context['files']['csv'], _('Download the warnings (CSV)')),
+                           (context['files']['excel'], words.FOR_EXCEL)))
     if context['filtered']:
         empty = {'title': _('No warning matches these filters.'), 'text': None,
                  'link': {'href': context['clear_url'], 'label': str(words.CLEAR_FILTERS)}, 'add': None}
@@ -47,5 +45,5 @@ def warnings_props(request, context):
                  'text': _('A person who goes on despite a fast too short or a medicine withdrawal leaves a line here.'),
                  'link': None, 'add': None}
     return L.page_props(request, label=context['title'], columns=columns, rows=[_row(row) for row in context['rows']],
-                        filters=filters, notices=notices, lines=[context['count_line']], empty=empty, page=context['page'],
+                        filters=filters, foot=foot, lines=[context['count_line']], empty=empty, page=context['page'],
                         pager_query=context['pager_query'])

@@ -90,7 +90,7 @@ def closed_text(clocks=None):
     closings = ProbeDayClosing.objects.order_by('timezone', '-day').distinct('timezone')
     last = closings if clocks is None else closings.filter(timezone__in=clocks)
     if not last:
-        return [_('No day is closed yet: the daily job closes a day once it is over.')]
+        return [_('No day is closed yet: a day is closed once it is over.')]
     return [_('The days up to %(day)s are closed (%(zone)s). A day counts with a good reading in at least %(hours)s hours; a '
               'reading stands for at most %(minutes)s min.') % {
         'day': shown_date(closing.day), 'zone': closing.timezone, 'hours': closing.hours_needed,
@@ -102,10 +102,8 @@ def catching_up():
     clock, whatever place the page is of: a withdrawal waits for the whole of it."""
     found = degree_days.catch_ups()
     return [ngettext(
-        'The closing of the days is catching up after a stop, since %(since)s: %(count)d day up to %(through)s (%(zone)s) is not '
-        'closed yet. A medicine withdrawal counted in degree-days frees no fish until it is done.',
-        'The closing of the days is catching up after a stop, since %(since)s: %(count)d days up to %(through)s (%(zone)s) are not '
-        'closed yet. A medicine withdrawal counted in degree-days frees no fish until it is done.', each.left) % {
+        'Since %(since)s: %(count)d day up to %(through)s (%(zone)s) is not closed yet.',
+        'Since %(since)s: %(count)d days up to %(through)s (%(zone)s) are not closed yet.', each.left) % {
             'since': _when(each.since), 'count': each.left, 'through': shown_date(each.through), 'zone': each.clock}
             for each in [each for each in found if each.left] or found]
 

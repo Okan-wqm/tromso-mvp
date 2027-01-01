@@ -279,7 +279,7 @@ class ProtocolAssignmentResource(AssignmentTab, Resource):
     empty_text = gettext_lazy('Which feeding protocol feeds which fish, from which day.')
     list_rows = staticmethod(lists.assignments)
     list_filters = staticmethod(lists.assignment_filters)
-    kind_words = {'label': words.PROTOCOL, 'all': words.ALL_PROTOCOLS, 'how': words.A_PROTOCOL_IS_ASSIGNED_TO_UNITS_IT,
+    kind_words = {'label': words.PROTOCOL, 'all': words.ALL_PROTOCOLS, 'about': words.ASSIGNMENTS_ABOUT,
              'now': words.FEEDS_NOW, 'search': search_placeholder, 'empty': empty_text,
              'meanwhile': gettext_lazy('Another protocol was assigned to these fish meanwhile: look at the list and try '
                                        'again.')}

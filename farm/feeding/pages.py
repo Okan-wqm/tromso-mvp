@@ -25,8 +25,6 @@ from ..templatetags.feeding import age, celsius, day_meals, fcr, feed_kg, feed_s
 from ..templatetags.stock import fish, grams, kilos, measured_said, percent, tonnes
 
 DASH = '–'
-SFR_SAID = 'Specific feeding rate: the share of the body weight fed a day'
-ESTIMATE_SAID = 'Estimated: the measured weight and the feed since, divided by the expected FCR'
 
 
 def _day(day):
@@ -165,9 +163,11 @@ def meal_board_props(request, context):
     """The Meal board's props from the view's `context` (the classic page's): a row per batch line of each unit with fish;
     the unit's own cells (its code with what it was fed today, the water, Record meal) on its first line."""
     params, choices = context['params'], context['choices']
-    columns = [L.column('unit', str(words.UNIT)), L.column('next', str(words.NEXT_MEAL)), L.column('today', str(words.TODAY)),
-               L.column('ration', str(words.RATION), numeric=True), L.column('batch', str(words.BATCH)),
-               L.column('water', str(words.WATER)), L.column('protocol', str(words.PROTOCOL))]
+    columns = [L.column('unit', str(words.UNIT)), L.column('next', str(words.NEXT_MEAL), help=words.NEXT_MEAL_HELP),
+               L.column('today', str(words.TODAY), help=words.LEFT_TODAY_HELP),
+               L.column('ration', str(words.RATION), numeric=True, help=words.RATION_HELP),
+               L.column('batch', str(words.BATCH), help=words.ESTIMATE_HELP), L.column('water', str(words.WATER)),
+               L.column('protocol', str(words.PROTOCOL), help=words.RATION_TEMPERATURE_HELP)]
     rows = []
     for row in context['rows']:
         unit, day = row['unit'], row['day']
@@ -208,9 +208,6 @@ def meal_board_props(request, context):
     if choices['system']:
         filters.append(L.choice('system', str(words.SYSTEM), params['system'],
                                 [('', str(words.ALL_SYSTEMS)), *((item.pk, item.name) for item in choices['system'])]))
-    how = str(words.THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES)
-    notices = [L.notice('flagged', 'warning', str(words.OVER_AND_UNDERFEEDING_ARE_NOT_FLAGGED_YET)),
-               L.notice('how', 'neutral', f"{str(words.HOW_RATIONS_ARE_WORKED_OUT)}: {how}")]
     count = len(context['rows'])
     if context['filtered']:
         empty = {'title': str(words.NO_UNIT_WITH_FISH_MATCHES_THESE_FILTERS), 'text': None,
@@ -218,10 +215,11 @@ def meal_board_props(request, context):
     else:
         empty = {'title': str(words.NO_UNIT_HOLDS_FISH), 'text': str(words.THE_BOARD_LISTS_THE_UNITS_WITH_FISH),
                  'link': None, 'add': None}
-    lines = [ngettext('%(count)s unit', '%(count)s units', count) % {'count': count},
-             f"{str(words.SFR)}: {_(SFR_SAID)}", f"{str(words.AVG_WEIGHT)}: {_(ESTIMATE_SAID)}"] if count else ()
-    return L.page_props(request, label=context['title'], columns=columns, rows=rows, filters=filters, notices=notices,
-                        lines=lines, empty=empty, table_label=str(words.MEAL_BOARD_SCROLLS_SIDEWAYS),
+    # what the program does not watch is said in sight (docs/design/system/README.md), once and without alarm
+    lines = [' · '.join([ngettext('%(count)s unit', '%(count)s units', count) % {'count': count},
+                         str(words.OVER_AND_UNDERFEEDING_ARE_NOT_FLAGGED_YET)])] if count else ()
+    return L.page_props(request, label=context['title'], columns=columns, rows=rows, filters=filters,
+                        how=L.hows(words.MEAL_BOARD_HOW), lines=lines, empty=empty, table_label=str(words.MEAL_BOARD_SCROLLS_SIDEWAYS),
                         add=(context['round_url'], _('Feeding round')) if context.get('round_url') else None)
 
 
@@ -295,9 +293,9 @@ def records_props(request, context):
         empty = {'title': str(words.NO_FEEDING_RECORDED_YET), 'text': str(words.FEED_GIVEN_TO_A_UNIT_IS_RECORDED),
                  'link': None, 'add': None}
     files = context['files']
-    notices = [L.notice('file', 'neutral', context['file_holds'], link=(files['csv'], _('Download the feedings (CSV)')),
-                        more=[(files['excel'], str(words.FOR_EXCEL))], whole=True)] if rows else []
-    return L.page_props(request, label=context['title'], tabs=_views(context), columns=columns, rows=rows, notices=notices,
+    foot = [L.foot(context['file_holds'], (files['csv'], _('Download the feedings (CSV)')),
+                   (files['excel'], str(words.FOR_EXCEL)))] if rows else ()
+    return L.page_props(request, label=context['title'], tabs=_views(context), columns=columns, rows=rows, foot=foot,
                         filters=filters, add=_record_link(context), lines=[
                             f"{context['count_line']} · {tonnes(context['kilos'])}"],
                         empty=empty, page=context['page'], pager_query=context['pager_query'])
@@ -343,8 +341,9 @@ def days_props(request, context):
     estimated weight and the basis of its ration or why there is none; a weighing's correction on a row of its own."""
     params, choices = context['params'], context['choices']
     columns = [L.column('date', str(words.DATE)), L.column('unit', str(words.UNIT)), L.column('batches', str(words.BATCHES)),
-               L.column('calculated', str(words.CALCULATED), numeric=True), L.column('given', str(words.GIVEN), numeric=True),
-               L.column('deviation', str(words.DEVIATION), numeric=True)]
+               L.column('calculated', str(words.CALCULATED), numeric=True, help=words.CALCULATED_HELP),
+               L.column('given', str(words.GIVEN), numeric=True),
+               L.column('deviation', str(words.DEVIATION), numeric=True, help=words.DEVIATION_HELP)]
     rows = []
     for row in context['day_rows']:
         unit, unit_day = row['unit'], row['unit_day']
@@ -380,7 +379,7 @@ def days_props(request, context):
     filters += [L.choice('unit', str(words.UNIT), params['unit'], [('', str(words.ALL_UNITS)), *_unit_choices(choices['unit'])]),
                 L.choice('batch', str(words.BATCH), params['batch'], [('', str(words.ALL_BATCHES)), *_batch_choices(choices['batch'])]),
                 L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to'])]
-    notices = [L.notice('how', 'neutral', str(words.THE_CALCULATED_RATION_OF_A_DAY_COUNTS))]
+    notices = []
     if context['clipped']:
         notices.append(L.notice('clipped', 'warning', ngettext(
             'A page shows at most %(days)s day: the first day was moved.',
@@ -397,7 +396,7 @@ def days_props(request, context):
         empty = str(words.NO_UNIT_HELD_FISH_ON_THESE_DAYS)
     return L.page_props(request, label=context['title'], tabs=_views(context), columns=columns, rows=rows,
                         filters=filters, keep=[('view', 'days')], add=_record_link(context), notices=notices,
-                        lines=[said], empty=empty, page=context['page'], pager_query=context['pager_query'])
+                        how=L.hows(words.DAYS_HOW), lines=[said], empty=empty, page=context['page'], pager_query=context['pager_query'])
 
 
 
@@ -418,6 +417,6 @@ def choose_props(request, context):
             'fish': L.cell(said or None)}))
     return L.page_props(request, label=context['heading'], columns=[L.column('unit', str(words.UNIT)),
                                                                      L.column('fish', str(words.FISH))],
-                        rows=rows, notices=[L.notice('choose', 'neutral', str(words.CHOOSE_THE_UNIT_THAT_WAS_FED))],
+                        rows=rows, lines=[words.CHOOSE_THE_UNIT_THAT_WAS_FED],
                         empty={'title': str(words.NO_UNIT_HOLDS_FISH_A_FEEDING_NEEDS), 'text': None,
                                'link': {'href': context['back_url'], 'label': _('Cancel')}, 'add': None})

@@ -9,7 +9,7 @@ as on the classic page, never "Notified"."""
 from django.template.defaultfilters import truncatechars
 from django.urls import reverse
 from django.utils import formats
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L
 from core.people import recorder
@@ -102,24 +102,31 @@ def events(view, objects, context):
             'deaths': L.cell(fish(event.deaths)),
             'closed': _closed(event),
         }, actions, status=status, voided=event.is_deleted))
-    notices = []
-    if context['to_notify']:
-        notices.append(L.notice('notify', 'critical', f"{str(words.NOTIFY_MATTILSYNET)}: " + str(words.A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED)))
-        for event, url in context['to_notify']:
-            # each event as the classic list names it, and the way to file its notice (or its form, to record the filing)
-            href = url or (view.url('edit', event.pk) if context.get('can_change') else None)
-            notices.append(L.notice(f'notify-{event.pk}', 'critical',
-                                    ' · '.join(part for part in (
-                                        str(event), event.site.name, str(event.get_confirmation_display()),
-                                        registry.told_otherwise(context['told'], event)) if part),
-                                    link=(href, str(words.NOTIFY_MATTILSYNET)) if href else None))
-    notices += [L.notice(f'controls-{at}', 'warning' if behind else 'info', f"{_('Health controls')}: {site} · {said}", whole=True)
-                for at, (site, said, behind) in enumerate(context['controls'])]
+    def asked(event, url):
+        """An event Mattilsynet has not been told of, and the way to file its notice (or its form, to record the filing)."""
+        return (' · '.join(str(part) for part in (event, event.site.name, event.get_confirmation_display(),
+                                                  registry.told_otherwise(context['told'], event)) if part),
+                url or (view.url('edit', event.pk) if context.get('can_change') else None))
+
+    notices, waiting = [], [asked(event, url) for event, url in context['to_notify']]
+    if waiting:
+        said = ngettext('%(count)s listed disease to notify Mattilsynet of', '%(count)s listed diseases to notify Mattilsynet of',
+                        len(waiting)) % {'count': len(waiting)}
+        [what, href] = waiting[0]
+        notices.append(L.notice('notify', 'critical', f'{said}: {what}', link=(href, words.NOTIFY_MATTILSYNET),
+                                detail=words.A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED) if len(waiting) == 1 else
+                       L.notice('notify', 'critical', f'{said}.', items=waiting, detail=words.A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED))
+    behind = [f'{site}: {said}' for site, said, late in context['controls'] if late]
+    if behind:
+        notices.append(L.notice('controls', 'warning', ngettext(
+            '%(count)s site behind on its health controls', '%(count)s sites behind on their health controls', len(behind))
+            % {'count': len(behind)} + '.', items=behind))
     return {
         'columns': [L.column('date', str(words.DATE)), L.column('event', str(words.EVENT)), L.column('where', str(words.WHERE)),
                     L.column('signs', str(words.SIGNS)), L.column('told', str(words.MATTILSYNET)),
                     L.column('examined', str(words.EXAMINED_BY)), L.column('deaths', str(words.DEATHS), numeric=True),
                     L.column('closed', str(words.CLOSED))],
         'notices': notices,
+        'foot': [L.foot(f"{_('Health controls')}: {site} · {said}") for site, said, late in context['controls'] if not late],
         'rows': rows,
     }

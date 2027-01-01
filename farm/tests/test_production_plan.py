@@ -223,7 +223,7 @@ class GrowthPlanTests(PlanTestCase):
         for text in (f'Growth plan · T-01 · {self.batch.code}', f'Target 62.0 g: reached on {shown(self.day(-2))}.',
                      'Feed over these days: 18.39 kg given, 14.71 kg eaten, 3.68 kg uneaten; FCR on feed given of the period '
                      '1.25, economic FCR 1.25; 10,000 fish and 623 kg at the end.',
-                     'Economic FCR, as the industry says it: the feed given divided by the biomass gained',
+                     'Economic FCR: the feed given divided by the biomass gained',
                      'Every day without a temperature profile at 10.0 °C, the unit’s latest measured temperature at '
                      'the start, held.',
                      'Today’s estimate', f'Stocked {shown(self.day(20))}', f'Weighed {shown(self.day(10))}',
@@ -255,7 +255,7 @@ class GrowthPlanTests(PlanTestCase):
         # P2-4: the file tells its two rows of today apart: the start (the estimate now), then today planned
         self.assertEqual([row[-1] for row in rows[1:4]], ['start', 'planned', 'planned'])
         page = self.client.get(self.growth_url())
-        self.assertContains(page, 'Today is planned too: today’s ration less the feed recorded today')
+        self.assertContains(page, 'Today’s ration less the feed recorded today.')
 
     def test_feedings_recorded_without_meals_leave_today_the_rest_of_its_ration(self):
         # An automatic feeder records four rounds of 0.3 kg and says no meals: each counts a meal of the band's 4, at the
@@ -594,7 +594,7 @@ class TemperatureProfileTests(PlanTestCase):
         # the page says why tomorrow's ration differs; the list still names the profile the days ahead read
         page = self.client.get(self.growth_url(self.t1))
         self.assertIn('Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, the '
-                      'temperature profile’s.', page.context['props']['lines'])
+                      'temperature profile’s.', [item for part in page.context['props']['how']['parts'] for item in part['items']])
         self.set_target('41.5')
         self.assertIn('on the temperature profile Hall A',
                       ' '.join(self.client.get(reverse('farm:productionplan_list'), {'ui': 'classic'})
@@ -766,9 +766,9 @@ class TemperatureProfileTests(PlanTestCase):
         cells = {row['cells']['unit']['text']: row['cells'] for row in batch['table']['rows']}
         self.assertEqual(cells['T-02']['feed']['alert']['text'],
                          'no temperature measured: plan at 12.0 °C, the species optimum — record a temperature')
-        self.assertIn({'key': 'stand-in', 'tone': 'warning',                     # a warning above the page (REVIEW-6 N-2)
-                       'text': 'Planned at a stand-in temperature, nothing measured: T-01, T-02 — record a temperature.'},
-                      batch['notices'])
+        said = next(each for each in batch['notices'] if each['key'] == 'stand-in')        # a warning above the page (REVIEW-6 N-2)
+        self.assertEqual((said['tone'], said['text']), (
+            'warning', 'No water temperature is measured in T-01, T-02: the plan uses a stand-in.'))
         feeds = next(each for each in batch['sections'] if each['key'] == 'feeds')
         kilos = feeds['rows'][0]['cells']['kg']
         self.assertEqual(kilos['sub'], [f"{kilos['text']} at a stand-in temperature"])
@@ -1112,8 +1112,8 @@ class ReviewOneTests(PlanTestCase):
         page = self.client.get(self.growth_url(), {'from': start.isoformat(), 'ui': 'classic'})
         self.assertContains(page, f'The plan as it stood on {shown(start)}: the assignments recorded by then '
                                   '(Salmon plan) and the temperature measured by then')
-        self.assertContains(page, 'Every day of this plan, from its past start on, counts the day’s ration as given')
-        self.assertNotContains(page, 'A past day is never planned')
+        self.assertContains(page, 'From its start on, each day’s ration counts as given, as the plan did on that day.')
+        self.assertNotContains(page, 'Never planned: between weighings')
 
     def test_a_row_ended_after_the_start_is_read_as_it_was_then(self):
         # M1: the protocol's row on T-01 ended yesterday (its last day changed after the start): the plan from ten days
@@ -1195,7 +1195,7 @@ class ReviewOneTests(PlanTestCase):
         self.assertEqual(found['economic_fcr'], 1 / gained)
         self.assertGreater(found['economic_fcr'], found['fcr_on_feed_given'])
         page = self.client.get(self.growth_url(self.t2, fish), {'ui': 'classic'})
-        self.assertContains(page, 'Economic FCR, as the industry says it: the feed given divided by the biomass gained')
+        self.assertContains(page, 'Economic FCR: the feed given divided by the biomass gained')
 
     def test_an_assignment_locks_its_table_and_asks_again_that_it_is_active(self):
         # L6: rows built while the profile was active are not written once it was retired meanwhile.

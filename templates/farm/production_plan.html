@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load headings i18n assets feeding farm_words %}
+{% load readpage headings i18n assets feeding farm_words %}
 {% comment %} Operations › Harvest › Production plans › Growth plan (farm.harvest.views.production_plan): a batch in a
    unit, where its plan starts (today's estimate or a measured point), the plan drawn (the charts island, the same
    charts the new look's list page draws), the plan a week at a time, the measured weights beside it and every day as a
@@ -14,7 +14,7 @@
   {% for tab in props.tabs.tabs %}<a class="ui-tab" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}
 </nav>
 {% for line in props.lines %}<p class="panel-help">{{ line }}</p>{% endfor %}
-{% for notice in props.notices %}<p class="notice{% if notice.tone == "warning" %} notice-warning{% endif %}">{{ notice.text }}{% if notice.link %} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a>{% endif %}{% for link in notice.more %} · <a href="{{ link.href }}">{{ link.label }}</a>{% endfor %}</p>{% endfor %}
+{% notices props.notices %}
 {% if props.charts %}{% island "charts" props.charts %}{% endif %}
 {% for section in props.sections %}
 <section class="panel" aria-labelledby="section-{{ section.key }}">
@@ -28,4 +28,6 @@
   {% if props.table.rows %}{% include "farm/_props_table.html" with columns=props.table.columns rows=props.table.rows label=props.table.label across=props.table.across %}
   {% else %}<p class="contact-empty">{{ props.empty.title }}</p>{% endif %}
 </section>
+{% for line in props.foot %}<p class="ui-list-foot">{{ line.text }}{% for link in line.links %} {% if not forloop.first %}· {% endif %}<a href="{{ link.href }}">{{ link.label }}</a>{% endfor %}</p>{% endfor %}
+{% include "ui/_how.html" with how=props.how %}
 {% endblock %}

@@ -173,15 +173,13 @@ def treatments_props(request, context):
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
     ]
-    notices = []
-    if context['unresolved']:
-        days = context['unknown_days']
-        notices.append(L.notice('unresolved', 'warning', ' '.join([str(words.UNRESOLVED_OLD_COURSES) + ':', ngettext(
-            'The end of these withdrawals is unknown and the course is older than %(days)s day: the fish are no longer '
-            'held (Platform settings). Give each an end.',
-            'The end of these withdrawals is unknown and the course is older than %(days)s days: the fish are no longer '
-            'held (Platform settings). Give each an end.', days) % {'days': days}])))
-        notices += [L.notice(f'unresolved-{at}', 'warning', text) for at, text in enumerate(context['unresolved'])]
+    old, days = context['unresolved'], context['unknown_days']
+    notices = [L.notice('unresolved', 'warning', ngettext(
+        '%(count)d old course has no known end of its withdrawal: the fish are no longer held.',
+        '%(count)d old courses have no known end of their withdrawal: the fish are no longer held.', len(old)) % {'count': len(old)},
+        detail=ngettext('A withdrawal with no known end holds the fish for %(days)s day after the course (Platform settings). Give each an end.',
+                        'A withdrawal with no known end holds the fish for %(days)s days after the course (Platform settings). Give each an '
+                        'end.', days) % {'days': days}, items=old)] if old else []
     if context['filtered']:
         empty = {'title': str(words.NO_TREATMENT_MATCHES_THESE_FILTERS), 'text': None,
                  'link': {'href': context['clear_url'], 'label': str(words.CLEAR_FILTERS)}, 'add': None}
@@ -249,9 +247,9 @@ def _waiting_row(row):
 
 
 def _on_land(context):
-    """The line of the sites whose counts are in no weekly average (farm/lice_list.html's words), when there are any."""
-    return [_('Not in these averages, as they are not at sea: %(sites)s. Their counts are in the list below.') % {
-        'sites': context['on_land']}] if context['on_land'] else []
+    """[what explains] the sites whose counts are in no weekly average, when there are any."""
+    return [L.how(_('%(sites)s: not at sea. Their counts are in the list of counts.') % {'sites': context['on_land']},
+                  _('Not in the weekly averages'))] if context['on_land'] else []
 
 
 def lice_props(request, context):
@@ -268,12 +266,13 @@ def lice_props(request, context):
         shown = context['weeks_shown']
         weeks = L.section('weeks', str(words.WEEKLY_AVERAGES), [
             L.column('week', str(words.WEEK)), L.column('site', str(words.SITE)),
-            L.column('adult', str(words.ADULT_FEMALES_PER_FISH), numeric=True), L.column('limit', str(words.LIMIT), numeric=True),
+            L.column('adult', str(words.ADULT_FEMALES_PER_FISH), numeric=True, help=words.A_SITE_AVERAGES_THE_AVERAGES_OF_ITS),
+            L.column('limit', str(words.LIMIT), numeric=True, help=words.LICE_LIMIT_HELP),
             L.column('mobile', str(words.MOBILE_PER_FISH), numeric=True),
             L.column('attached', str(words.ATTACHED_PER_FISH), numeric=True), L.column('units', str(words.UNITS_COUNTED))],
-            [_week_row(week) for week in context['weeks']], lines=[' '.join([ngettext(
+            [_week_row(week) for week in context['weeks']], lines=[ngettext(
                 'The latest week of counts, per site.', 'The latest %(weeks)s weeks of counts, per site.', shown)
-                % {'weeks': shown}, str(words.A_SITE_AVERAGES_THE_AVERAGES_OF_ITS)]), *_on_land(context)])
+                % {'weeks': shown}], how=_on_land(context))
     columns = [L.column('date', str(words.DATE)), L.column('unit', str(words.UNIT)), L.column('fish', str(words.FISH_EXAMINED), numeric=True),
                L.column('adult', str(words.ADULT_FEMALES), numeric=True), L.column('mobile', str(words.MOBILE), numeric=True),
                L.column('attached', str(words.ATTACHED), numeric=True), L.column('by', str(words.RECORDED_BY))]
@@ -293,7 +292,8 @@ def lice_props(request, context):
     props = L.page_props(request, label=context['title'], columns=columns, rows=[_count_row(row) for row in context['rows']],
                          filters=filters, add=(context['record_url'], str(words.RECORD_SEA_LICE_COUNT))
                          if context['record_url'] else None,
-                         lines=[*([] if waiting else owed), *([] if weeks else _on_land(context)), context['count_line']], empty=empty,
+                         lines=[*([] if waiting else owed), context['count_line']],
+                         how=() if weeks else _on_land(context), empty=empty,
                          page=context['page'], pager_query=context['pager_query'],
                          sections=[section for section in (weeks, waiting) if section])
     return props

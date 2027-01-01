@@ -74,10 +74,10 @@ def _list_props(request, context):
         }, voided=operation.is_deleted))
     add = (reverse('farm:opening_balance_create'), _('Register an opening balance')) if context['can_register'] else None
     return L.page_props(request, label=context['title'], columns=columns, rows=rows, add=add,
-                        lines=[_('Fish already on the farm when it started using the platform. Their stocking date is the '
-                                 'real one, older than the correction window allows any other record; their count and '
-                                 'weight are those of the takeover day. Only the platform owner registers them, and each '
-                                 'is in the activity log as critical.')],
+                        how=[L.how(_('The fish already on the farm when it started using the program: their real stocking date, and their '
+                                     'count and weight on the takeover day.'), _('What stands here'), figures=False),
+                             L.how(_('Only the owner of the program registers one, as its stocking date is older than any other record may '
+                                     'be. Each is in the activity log as critical.'), _('Who registers one'), figures=False)],
                         empty=_('No opening balance is registered.'))
 
 

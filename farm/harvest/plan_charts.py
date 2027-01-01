@@ -342,7 +342,7 @@ def _conditions(drawing):
                       said=[(words.FCR_IN_FORCE, _first_last(days_ahead, 'fcr', fcr) if days_ahead and
                              days_ahead[0].values['fcr'] is not None and days_ahead[-1].values['fcr'] is not None
                              else '')],
-                      empty=drawing.empty(), caption=drawing.caption(str(words.THE_FCRS))),
+                      empty=drawing.empty(), caption=drawing.caption(str(words.FCR_IN_FORCE_HELP))),
         drawing.chart('temperature', words.TEMPERATURE, unit='°C', value_pattern=C.pattern(_('%(value)s °C')), decimals=1,
                       series=temperature, span=6, fasting=True, markers=changes,
                       keys=[C.key(said, min(index + 1, 5)) for index, (_key, said) in enumerate(sources)],

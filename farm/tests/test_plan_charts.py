@@ -573,9 +573,9 @@ class BatchPlanTests(ChartsTestCase):
         ProductionPlan.objects.all().delete()
         props = self.props(batch=self.batch.pk)
         cells = {row['cells']['unit']['text']: row['cells'] for row in props['table']['rows']}
-        horizon = self.day(-(PlatformSettings.get().plan_horizon_days - 1))
-        self.assertEqual(cells['T-02']['feed']['sub'][0], f'over the horizon, to {shown(horizon)}')
-        self.assertIn('over the horizon', ' '.join(props['lines']))
+        last = self.day(-(PlatformSettings.get().plan_horizon_days - 1))
+        self.assertEqual(cells['T-02']['feed']['sub'][0], f'over all the days planned, to {shown(last)}')
+        self.assertIn('over all the days planned', ' '.join(props['lines']))
         self.assertNotIn('to the target', ' '.join(props['lines']))
 
     def test_no_batch_chosen_says_choose_and_both_looks_say_the_same(self):

@@ -56,10 +56,9 @@ def records_props(request, context):
     else:
         empty = {'title': _('No stock record yet.'), 'text': _('Fish are recorded from their unit on Production units.'),
                  'link': None, 'add': None}
-    notices = [L.notice('file', 'neutral', _('Every line of these records is in the file.'),
-                        link=(context['files']['csv'], _('Download the records (CSV)')),
-                        more=[(context['files']['excel'], str(words.FOR_EXCEL))])] if context['rows'] else []
+    foot = [L.foot(_('Every line of these records is in the file:'), (context['files']['csv'], _('Download the records (CSV)')),
+                   (context['files']['excel'], words.FOR_EXCEL))] if context['rows'] else ()
     return L.page_props(request, label=context['title'], columns=columns, rows=[_row(row) for row in context['rows']],
                         tabs=L.tabs(_('Fish'), [(href, label, None, current) for href, label, current in context['tabs']]),
-                        filters=filters, notices=notices, lines=[context['count_line']], empty=empty, page=context['page'],
+                        filters=filters, foot=foot, lines=[context['count_line']], empty=empty, page=context['page'],
                         pager_query=context['pager_query'])

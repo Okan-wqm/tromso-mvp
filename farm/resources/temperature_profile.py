@@ -106,8 +106,7 @@ class TemperatureProfileResource(Resource):
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', ProtocolStatus.choices, 'status')
         return objects, {'species_list': species, 'chosen_species': chosen_species,
-                         'statuses': ProtocolStatus.choices, 'chosen_status': chosen_status,
-                         'how': words.A_PROFILE_GIVES}
+                         'statuses': ProtocolStatus.choices, 'chosen_status': chosen_status}
 
     @classmethod
     def list_filters(cls, view, context):
@@ -124,7 +123,7 @@ class TemperatureProfileResource(Resource):
             'columns': [L.column('name', str(words.NAME)), L.column('species', str(words.SPECIES_SINGULAR)),
                         L.column('status', str(words.STATUS)), L.column('points', str(words.POINTS)),
                         L.column('between', str(words.BETWEEN_POINTS))],
-            'notices': [L.notice('how', 'info', str(words.A_PROFILE_GIVES))],
+            'how': L.hows(words.PROFILES_ABOUT, figures=False),
             'rows': [L.row(profile.pk, {
                 'name': L.title(view, context, profile, profile.name),
                 'species': L.cell(profile.species.shown_name),
@@ -186,7 +185,7 @@ class ProfileAssignmentResource(AssignmentTab, Resource):
     empty_text = _('Which temperature profile applies to which fish, from which day.')
     list_rows = staticmethod(lists.assignments)
     list_filters = staticmethod(lists.assignment_filters)
-    kind_words = {'label': words.TEMPERATURE_PROFILE, 'all': words.ALL_PROFILES, 'how': words.A_PROFILE_IS_ASSIGNED,
+    kind_words = {'label': words.TEMPERATURE_PROFILE, 'all': words.ALL_PROFILES, 'about': words.PROFILE_ASSIGNMENTS_ABOUT,
                   'now': words.APPLIES_NOW, 'search': search_placeholder, 'empty': empty_text,
                   'meanwhile': _('Another profile was assigned to these fish meanwhile: look at the list and try '
                                  'again.')}

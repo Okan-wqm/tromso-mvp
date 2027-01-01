@@ -8,7 +8,6 @@ from django.utils.translation import gettext as _, ngettext
 from core import listprops as L
 
 from .. import words
-from ..words import WORDS
 
 from ..templatetags.feeding import celsius, fcr, weights
 from ..templatetags.stock import fish
@@ -58,7 +57,7 @@ def protocols(view, objects, context):
                     L.column('status', str(words.STATUS)), L.column('bands', str(words.WEIGHT_BANDS)),
                     L.column('temperatures', str(words.TEMPERATURES)), L.column('fcr', str(words.EXPECTED_FCR), numeric=True),
                     L.column('in_force', str(words.IN_FORCE_TODAY), numeric=True)],
-        'notices': [L.notice('how', 'neutral', WORDS['a_protocol_gives_per_weight_band'])],
+        'how': L.hows(words.PROTOCOLS_ABOUT, figures=False),
         'rows': rows,
     }
 
@@ -130,6 +129,6 @@ def assignments(view, objects, context):
         'columns': [L.column(kind['subject'], str(kind['label'])), L.column('scope', str(words.APPLIES_TO)), L.column('unit', str(words.UNIT)),
                     L.column('batch', str(words.BATCH)), L.column('from', str(words.FROM)), L.column('until', str(words.UNTIL)),
                     L.column('fish', str(kind['now']), numeric=True)],
-        'notices': [L.notice('how', 'neutral', str(kind['how']))],
+        'how': L.hows(kind['about'], figures=False),
         'rows': rows,
     }

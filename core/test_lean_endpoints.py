@@ -77,7 +77,11 @@ def used_names(node):
 
 
 def reads_request(node):
+    """It reads what the request asks: its GET, POST or body, or the page's query by core.ui.page_query(request)."""
     for each in ast.walk(node):
+        if (isinstance(each, ast.Call) and getattr(each.func, 'attr', getattr(each.func, 'id', '')) == 'page_query'
+                and any(isinstance(given, ast.Name) and given.id == 'request' for given in each.args)):
+            return True
         if (isinstance(each, ast.Attribute) and each.attr in ('GET', 'POST', 'body')
                 and isinstance(each.value, ast.Name) and each.value.id == 'request'):
             return True

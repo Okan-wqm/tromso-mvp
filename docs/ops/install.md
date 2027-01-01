@@ -45,8 +45,8 @@ From an empty server to the sign-in page of one farm. Each farm gets its own ser
   of 480 at another lost most of them without the rule and none with it.
 
   Answers to connections coming in are not NEW, so the published ports keep working. `-C` before `-I`: a rule that is
-  there is never put in twice, so the script runs at every Docker start. After step 2 (the code is on the server), as
-  a unit that runs after Docker and again whenever Docker restarts:
+  there is never put in twice, so the script runs at every Docker start. After step 3 (`farm.env` is filled in: the
+  script refuses to guess its networks), as a unit that runs after Docker and again whenever Docker restarts:
   ```
   # /etc/systemd/system/balik-docker-user.service
   [Unit]

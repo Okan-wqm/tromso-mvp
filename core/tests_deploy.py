@@ -393,6 +393,16 @@ class FirewallRulesTests(SimpleTestCase):
         done = self.run_script('--check')
         self.assertEqual((done.returncode, [line[:6] for line in done.stdout.splitlines()]), (0, ['ok    '] * 3))
 
+    def test_a_settings_file_that_is_not_there_is_refused_and_no_rule_is_guessed(self):
+        self.settings.unlink()
+        before = self.rules.read_text(encoding='utf-8')
+        for args in ([], ['--check']):
+            with self.subTest(args=args):
+                done = self.run_script(*args)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(f'{self.settings} cannot be read', done.stdout)
+                self.assertEqual(self.rules.read_text(encoding='utf-8'), before)
+
     def test_a_number_that_would_let_nobody_in_is_refused_and_the_other_rules_stay(self):
         for number in ('0', 'many', '-1', '5 0', '19'):
             with self.subTest(number=number):

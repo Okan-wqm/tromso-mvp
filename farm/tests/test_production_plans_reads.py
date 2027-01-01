@@ -41,7 +41,7 @@ from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
 from ..water.degree_days import BatchWater
-from .helpers import always_in, brought, going_on, may_record, point_of, recorded_at, role
+from .helpers import always_in, brought, going_on, may_record, one_sum_of_the_fish, point_of, recorded_at, role
 from .test_feeding import FeedingTestCase
 from .test_harvest import HARVEST_KEEPER
 from .test_stock import make_unit
@@ -450,6 +450,7 @@ class BudgetTests(Fixtures, FeedingTestCase):
         self.assertEqual(response.status_code, 200)
         return len(log), len(response.context['objects'])
 
+    @one_sum_of_the_fish
     def test_batches_stocked_on_different_days_cost_what_batches_of_one_day_do(self):
         # The earliest dates read the water of every batch together, whatever day each came (review N-3).
         self.made = []
@@ -460,6 +461,7 @@ class BudgetTests(Fixtures, FeedingTestCase):
         large, more = self.count()
         self.assertEqual((more - rows, small), (6, large))
 
+    @one_sum_of_the_fish
     def test_the_queries_are_the_same_at_three_and_at_nine_units(self):
         self.made = []
         self.farm_of(3)

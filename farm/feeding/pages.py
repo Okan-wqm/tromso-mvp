@@ -225,7 +225,8 @@ def meal_board_props(request, context):
     lines = [ngettext('%(count)s unit', '%(count)s units', count) % {'count': count},
              f"{str(words.SFR)}: {_(SFR_SAID)}", f"{str(words.AVG_WEIGHT)}: {_(ESTIMATE_SAID)}"] if count else ()
     return L.page_props(request, label=context['title'], columns=columns, rows=rows, filters=filters, notices=notices,
-                        lines=lines, empty=empty, table_label=str(words.MEAL_BOARD_SCROLLS_SIDEWAYS))
+                        lines=lines, empty=empty, table_label=str(words.MEAL_BOARD_SCROLLS_SIDEWAYS),
+                        add=(context['round_url'], _('Feeding round')) if context.get('round_url') else None)
 
 
 # ---- Records ---------------------------------------------------------------------------------------

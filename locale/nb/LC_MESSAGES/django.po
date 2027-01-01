@@ -707,6 +707,12 @@ msgstr[0] "%(count)d rad lagret."
 msgstr[1] "%(count)d rader lagret."
 
 #, python-format
+msgid "%(count)d row with 0 was skipped: no feed given is not a record."
+msgid_plural "%(count)d rows with 0 were skipped: no feed given is not a record."
+msgstr[0] "%(count)d rad med 0 ble hoppet over: at det ikke er gitt fôr, blir ikke registrert."
+msgstr[1] "%(count)d rader med 0 ble hoppet over: at det ikke er gitt fôr, blir ikke registrert."
+
+#, python-format
 msgid "%(count)d row with 0 was skipped: none dead is not a record."
 msgid_plural "%(count)d rows with 0 were skipped: none dead is not a record."
 msgstr[0] "%(count)d rad med 0 ble hoppet over: at ingen er døde, blir ikke registrert."
@@ -1431,6 +1437,14 @@ msgstr "%(first)s den %(start)s til %(last)s den %(end)s"
 #, python-format
 msgid "%(first)s to %(last)s"
 msgstr "%(first)s til %(last)s"
+
+#, python-format
+msgid "%(first)s, until %(last)s"
+msgstr "%(first)s, til %(last)s"
+
+#, python-format
+msgid "%(first)s, with no last day"
+msgstr "%(first)s, uten siste dag"
 
 #, python-format
 msgid "%(first)s–%(last)s of %(total)s"
@@ -3901,6 +3915,13 @@ msgstr ""
 
 msgid "A feeding table has at least one band."
 msgstr "En fôringstabell har minst én vektklasse."
+
+msgid ""
+"A feeding table or temperature profile of these days is not shown to you, so the plan over them "
+"is not."
+msgstr ""
+"En fôringstabell eller temperaturprofil for disse dagene vises ikke for deg, og derfor heller "
+"ikke planen over dem."
 
 #, python-format
 msgid "A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs."
@@ -10027,6 +10048,12 @@ msgstr "Skriv inn dagen i måneden."
 msgid "Enter the email address on your account. We will send you a link to set a new password."
 msgstr "Skriv inn e-postadressen på kontoen din. Vi sender deg en lenke for å velge nytt passord."
 
+msgid "Enter the feed given on at least one row."
+msgstr "Oppgi hvor mye fôr som er gitt, på minst én rad."
+
+msgid "Enter the feed given, or clear the feed and the remark: alone they are not recorded."
+msgstr "Oppgi hvor mye fôr som er gitt, eller tøm fôret og merknaden: alene blir de ikke registrert."
+
 msgid "Enter the number of dead fish on at least one row."
 msgstr "Oppgi antall dødfisk på minst én rad."
 
@@ -10878,6 +10905,15 @@ msgstr "Fôrtype"
 msgid "Feed until %(time)s"
 msgstr "Fôr til kl. %(time)s"
 
+#, python-format
+msgid ""
+"Feed was entered on a row that is no longer here (%(amounts)s): its unit was moved or closed "
+"since this page was opened. Nothing is saved yet: check that feed, then record the other rows."
+msgstr ""
+"Fôr ble ført på en rad som ikke er her lenger (%(amounts)s): enheten er flyttet eller stengt "
+"etter at siden ble åpnet. Ingenting er lagret ennå: sjekk det fôret, og registrer så de andre "
+"radene."
+
 msgid "Feed was recorded for the cleaner fish this month, but the report says none was given."
 msgstr "Det er registrert fôr til rensefisken denne måneden, men rapporten sier at det ikke ble gitt noe."
 
@@ -10921,6 +10957,12 @@ msgid "Feeding rate"
 msgstr "Fôringsmengde"
 
 #, python-format
+msgid "Feeding recorded: %(kilos)s kg in %(count)d unit."
+msgid_plural "Feeding recorded: %(kilos)s kg in %(count)d units."
+msgstr[0] "Fôring registrert: %(kilos)s kg i %(count)d enhet."
+msgstr[1] "Fôring registrert: %(kilos)s kg i %(count)d enheter."
+
+#, python-format
 msgid "Feeding recorded: %(kilos)s kg of %(feed)s in %(unit)s on %(date)s."
 msgstr "Fôring registrert: %(kilos)s kg %(feed)s i %(unit)s %(date)s."
 
@@ -10930,6 +10972,9 @@ msgstr "Fôringer"
 #, python-format
 msgid "Feeding records at %(clock)s"
 msgstr "Fôringer kl. %(clock)s"
+
+msgid "Feeding round"
+msgstr "Fôringsrunde"
 
 msgid "Feeding table"
 msgstr "Fôringstabell"
@@ -16700,6 +16745,12 @@ msgstr "Ikke satt"
 msgid "Not set up for reports"
 msgstr "Ikke satt opp for rapporter"
 
+msgid "Not shown to you. It stays as it is: the last day can be set."
+msgstr "Vises ikke for deg. Den blir stående som den er: siste dag kan settes."
+
+msgid "Not shown to you: the row has ended. Assign another from a later day."
+msgstr "Vises ikke for deg: raden er avsluttet. Tildel en ny fra en senere dag."
+
 #, python-format
 msgid "Not shown: %(why)s."
 msgstr "Ikke vist: %(why)s."
@@ -17296,6 +17347,19 @@ msgstr ""
 "Én rad for hver fiskegruppe i en enhet med fisk. En rad uten tall hoppes over, og det samme gjør "
 "0: at du så etter og ikke fant noen døde, blir ikke registrert. Veid dødfisk, utsortering og "
 "dødfisk under en helsehendelse registreres fra selve enheten."
+
+msgid ""
+"One row for the fish of each unit, and one for the cleaner fish beside them. Enter what was "
+"given: the next meal is said beside it, never filled in. A row without an amount is skipped, and "
+"so is 0. The time of the last meal, which a fast is counted from, and the meals may be left "
+"empty; they are kept with every row. A second feed in a unit, a feeder, or a meal at another time"
+" is recorded from the unit itself."
+msgstr ""
+"Én rad for fisken i hver enhet, og én for rensefisken ved siden av. Før opp det som er gitt: "
+"neste måltid står ved siden av, men fylles aldri inn. En rad uten mengde hoppes over, og det "
+"samme gjør 0. Klokkeslettet for siste måltid, som en sulting regnes fra, og måltidene kan stå "
+"tomme; de lagres på hver rad. Et fôr til i en enhet, en fôrautomat eller et måltid på et annet "
+"tidspunkt registreres fra selve enheten."
 
 msgid "One row per cause is made by the platform; it is changed, never added or deleted."
 msgstr "Plattformen lager én rad per årsak; den endres, legges aldri til eller slettes."
@@ -26299,6 +26363,9 @@ msgstr "Tiden skrives som"
 msgid "Time of the last good value"
 msgstr "Tidspunkt for siste gode verdi"
 
+msgid "Time of the last meal"
+msgstr "Klokkeslett for siste måltid"
+
 msgid "Time path"
 msgstr "Tidssti"
 
@@ -27535,6 +27602,14 @@ msgid ""
 msgstr ""
 "Det som er registrert som dødt av %(batch)s i %(unit)s %(date)s, er ikke lenger det denne siden "
 "viste deg. Registrert nå: %(now)s. Før bare opp fisk som ikke er blant dem."
+
+#, python-format
+msgid ""
+"What is recorded as fed in %(unit)s on %(date)s is no longer what this page showed you. Recorded "
+"now: %(now)s. Enter only feed that is not among them."
+msgstr ""
+"Det som er registrert som fôret i %(unit)s %(date)s, er ikke lenger det denne siden viste deg. "
+"Registrert nå: %(now)s. Før bare opp fôr som ikke er blant dem."
 
 msgid "What it had counted"
 msgstr "Det den hadde talt"
@@ -29757,6 +29832,10 @@ msgid "fed %(fed)s, %(remaining)s to go"
 msgstr "fôret %(fed)s, %(remaining)s gjenstår"
 
 #, python-format
+msgid "fed %(time)s"
+msgstr "fôret %(time)s"
+
+#, python-format
 msgid "fed in %(unit)s before the move"
 msgstr "fôret i %(unit)s før flyttingen"
 
@@ -29819,6 +29898,9 @@ msgstr "innsendt rapportinnhold"
 
 msgid "filed report contents"
 msgstr "innsendte rapportinnhold"
+
+msgid "first day not shown"
+msgstr "første dag vises ikke"
 
 msgid "five-minute summaries"
 msgstr "femminuttssammendrag"
@@ -30078,6 +30160,9 @@ msgstr "laboratorium"
 #, python-format
 msgid "last day confirmed by %(name)s, %(date)s"
 msgstr "siste dag bekreftet av %(name)s, %(date)s"
+
+msgid "last day not shown"
+msgstr "siste dag vises ikke"
 
 #, python-format
 msgid "last fed %(date)s (%(at)s)"

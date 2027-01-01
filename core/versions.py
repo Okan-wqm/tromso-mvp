@@ -168,7 +168,7 @@ def sealed_out(rows):
 
 def _hidden_keys(model, part):
     """(sql, params) of the keys of the rows of `model` hidden from whoever is looking; None when its seal hides none."""
-    rows = sealing.hidden(sealing.seal_of(model), part, depth=sealing.seal_depth(model))
+    rows = sealing.hidden(sealing.seal_of(model), part, depth=sealing.seal_depth(model), said=True)
     return None if rows is None else sealing.unsealed(model).filter(rows).order_by().values('pk').query.sql_with_params()
 
 

@@ -158,7 +158,7 @@ class Grid:
     def queryset(self):
         # Soft-deleted rows included: this is the database. Rows the person may not see are not (core.sealing: a private
         # experiment's records, owner amendment C4).
-        rows = sealing.narrow(self.table.model._base_manager.all())
+        rows = sealing.narrow(self.table.model._base_manager.all(), said=True)
         if self.deleted != 'show':
             rows = rows.filter(is_deleted=self.deleted == 'only')
         for name, term in self.filters.items():

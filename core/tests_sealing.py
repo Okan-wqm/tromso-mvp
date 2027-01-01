@@ -240,6 +240,8 @@ SYSTEM_CALLS = {
                                                   'with the source; nothing of it is shown',
     'experiments/read.py:system_booked_until': 'until when a system is booked, for the forms of a tank and of a system: the '
                                                'day alone, as the booking check says it',
+    'experiments/read.py:_ration_off_diet': 'an experiment’s ration check: the tables its own tanks were fed by on its own days, '
+                                            'of the fish the person reads there; another trial’s cell on the tank today hid them',
     'experiments/read.py:cards': 'the oversee card, which says only the trial, its lead, its approval, its days and '
                                  'its care instructions',
     'experiments/preflight.py:report': 'the report before confidentiality goes live: counts and names every experiment',
@@ -350,6 +352,8 @@ SYSTEM_CALLS = {
                                    '(read.withheld), never empty (EXP-17)',
     'farm/stock/read.py:unit_counts': 'the count of a unit a rule asks about (its status after a write), never shown',
     'farm/stock/read.py:has_lines': 'whether a unit has stock history: it stays on its site whoever moves it',
+    'farm/water/services.py:were_there': 'the last day a unit was measured: how far back the withdrawal guard of a sample looks, '
+                                         'never said',
     'farm/water/read.py:has_records': 'whether a unit or a piece of equipment has water records: it stays on its site whoever '
                                       'moves it',
     'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
@@ -368,6 +372,8 @@ SYSTEM_CALLS = {
                                              'wrong day; said only to who may read the fish of all its units '
                                              '(at_sea.closed)',
     'farm/stock/read.py:Spans.batches': 'the stock fold’s spans, over every line of a batch',
+    'farm/models/assignment.py:TargetedAssignment.validate_constraints': 'one row in force per unit and day, as the database holds '
+                                                                         'it; the refusal names no row and no day',
     'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
                                                 'stored '
                                                 '(read as the person, a trial\'s fish were neither locked nor asked)',

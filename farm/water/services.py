@@ -33,7 +33,7 @@ from django.db.models import Max
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import access, audit, platform
+from core import access, audit, platform, sealing
 from core.models import AuditLog, EntryKey
 from farm import loops
 from farm.health import withdrawal
@@ -516,8 +516,10 @@ def were_there(places, day):
     by it, and all the fish that were ever there are asked about: once in the life of a unit, and bounded by nothing the
     books say (a day at 0 °C or below adds no degree-day, so no withdrawal is too old to be moved)."""
     reached = units_reached(places, day)
-    since = unmeasured_since(Tank.all_objects.select_related('production_department__site').filter(pk__in=reached), day)
-    # a unit the person writing may not read is not among them: as one never measured, a batch too many is only asked about
+    # As stored, as what it bounds is read: to a person from whom a trial's tank on the loop is hidden, one measured every
+    # week was one never measured, and each sample of theirs on that loop asked about ten years of its fish.
+    with sealing.system('the last day a unit was measured, as stored: how far back a temperature counts'):
+        since = unmeasured_since(Tank.all_objects.select_related('production_department__site').filter(pk__in=reached), day)
     first = {unit_id: since.get(unit_id) or date.min for unit_id in reached}
     return {batch_id for _unit_id, batch_id in stock_read.there_since_each(first)}
 

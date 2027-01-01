@@ -37,7 +37,7 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from functools import cached_property, partial
 
 from django.db.models import Case, DateField, OuterRef, Prefetch, Q, Subquery, Sum, Value, When
@@ -259,6 +259,28 @@ def as_recorded(units, batch_ids, first, last, moment):
     return {'assignments': rows, 'tables': tables({row.protocol_id for row in rows}, moment),
             'profile_rows': profile_rows, 'profiles': profiles(named, moment),
             'fasting': lambda unit_id, day: fasts.get((unit_id, day))}
+
+
+def table_withheld(policy, unit_id, batch_id, first, last):
+    """Whether a plan of the batch in the unit from `first` to `last` comes to a day whose table is withheld from the person
+    looking, so that nothing calculated over those days can be shown: a day that has come inside a cell hidden from them, on
+    which no table they may read feeds the fish, or a table or a temperature profile begins or ends (core.sealing.
+    withheld_days). The farm's own table that stood over the cell is read over it as without the cell (EXP-LATE-1)."""
+    cells = [(begins, min(ends, today)) for begins, ends, today in
+             sealing.hidden_cells(ProtocolAssignment).get(str(unit_id), ()) if begins <= min(last, today) and ends >= first]
+    if not cells:
+        return False
+    changes = {getattr(row, name) for row in policy.assigned() if row.unit_id in (unit_id, None)
+               and row.batch_id in (batch_id, None) for name in row.withheld}
+    until = min(last, max(ends for _begins, ends in cells))
+    for day in (first + timedelta(days=each) for each in range((until - first).days + 1)):
+        fed = policy.resolve(unit_id, batch_id, day)[0] is not None
+        if any(begins <= day <= ends for begins, ends in cells):
+            if day in changes or not fed:
+                return True
+        elif not fed:
+            return False                                # the plan stops here, on a day they read
+    return False
 
 
 def ration_moment(unit, day, now):
@@ -1520,6 +1542,27 @@ def meal_lines(unit_day, batches, today):
             for share in shares]
 
 
+def meal_of(lines):
+    """The next meal of the fish of `lines` (`meal_lines`) together, as Record meal fills it in and a round's row says it: its
+    kilos at the estimate now, to the gram (`amount_kg`), and the band's `feed` when their batches eat one; None when one of them
+    has no ration or none has a meal to come."""
+    due = [line['share'] for line in lines if line['share'].next_meal_kg is not None]
+    if not due or any(line['share'].ration_kg is None for line in lines):
+        return None
+    feeds = {share.end.band.feed for share in due}
+    return {'amount_kg': sum(share.next_meal_kg for share in due).quantize(Decimal('0.001'), ROUND_HALF_UP),
+            'feed': feeds.pop() if len(feeds) == 1 else None}
+
+
+def meal_notes(lines):
+    """What is said beside the next meals of `lines` of the temperature they are read at (REVIEW-5 P5-1), as the meal board says
+    it: each batch's source (`said`) and, for a stand-in, its warning (`stand_in`)."""
+    due = [(line['batch'].code, line['share']) for line in lines if line['share'].next_meal_kg is not None]
+    return {'stand_in': [f'{code}: {share.end.stand_in_note}' for code, share in due if share.end.stand_in_note],
+            'said': [f'{code}: {share.end.temperature_said}' for code, share in due if not share.end.stand_in_note]
+            + [f'{code}: {share.elsewhere_said}' for code, share in due if share.elsewhere_said]}
+
+
 def fast_said(share, batch):
     """What a line says of a batch's day (`why`, whether it is `fasting`, `feed_until`), the fast first whatever the
     ration's state (review 3 of core-fixes-2, F2: water outside the table hid the fast): on a day a fast covers whole,
@@ -1533,6 +1576,17 @@ def fast_said(share, batch):
         untimed = end.fast.untimed_said()
         feed_until = fasting.feed_until_text(end.until, end.fast.item.unit) + (f'. {untimed}' if untimed else '')
     return {'why': end.fast.why() if fasts else end.why(batch), 'fasting': fasts, 'feed_until': feed_until}
+
+
+def recorded_on(unit_ids, day):
+    """{(unit id, target): [the live feedings of `day`, the first entered first]} of these units, each with its feed and who
+    recorded it, as the person looking may read them: what a round's row shows beside the amount to enter
+    (farm/feeding/feeding_round.py), and what is compared with it at the save (services `_not_as_shown`)."""
+    found = defaultdict(list)
+    for record in (FeedingRecord.objects.filter(unit_id__in=list(unit_ids), date=day).select_related('feed', 'created_by')
+                   .order_by('created_at', 'pk')):
+        found[record.unit_id, record.target].append(record)
+    return found
 
 
 def untimed_on(unit_id, day, target=FeedTarget.PRODUCTION):

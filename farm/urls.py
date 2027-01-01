@@ -2,7 +2,7 @@ from django.urls import path
 
 from core.crud import Resource
 
-from .feeding import views as feeding
+from .feeding import feeding_round, views as feeding
 from .health import views as health
 from .handling import gone_past
 from .harvest import views as harvest
@@ -33,6 +33,7 @@ urlpatterns += [
     path('operations/units/<uuid:pk>/feeding/', feeding.record_feeding, name='feeding_record'),
     path('operations/feeding/', feeding.feeding_records, name='feeding_records'),
     path('operations/feeding/board/', feeding.meal_board, name='meal_board'),
+    path('operations/feeding/board/round/', feeding_round.feeding_round, name='feeding_round'),
     path('operations/feeding/new/', feeding.choose_unit, name='feeding_new'),
     path('operations/feeding/void/<uuid:pk>/', feeding.void_feeding, name='feeding_void'),
     path('operations/water/', water.water_page, name='water'),

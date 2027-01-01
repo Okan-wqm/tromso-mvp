@@ -9,7 +9,7 @@
 {% block round_header %}{% with field=header.date %}{% include "registration/_field.html" %}{% endwith %}{% endblock %}
 {% block round_rows %}<p class="help">{{ cause_help }}</p>
   <div class="ui-table-wrap">
-    <table class="ui-table dead-table">
+    <table class="ui-table places-table">
       <thead>
         <tr>
           <th scope="col">{% trans "Unit" %}</th>
@@ -22,19 +22,14 @@
         {% for row in rows %}
         <tr{% if row.errors %} class="has-error"{% endif %}>
           <th scope="row"><span class="unit-code">{{ row.unit.code }}</span> <span class="ui-cell-sub">{% if not one_department %}{{ row.unit.production_department.name }} · {% endif %}{{ row.batch.code }} · {% if row.share %}{% blocktrans trimmed with fish=row.share.count|fish %}{{ fish }} fish{% endblocktrans %}{% else %}{% trans "not in the unit any more" %}{% endif %}</span>
-            {% if row.recorded %}<span class="ui-cell-sub dead-recorded">{% blocktrans trimmed with date=day|date:"DATE_FORMAT" said=row.recorded|join:"; " %}Recorded already on {{ date }}: {{ said }}{% endblocktrans %}</span>{% endif %}
+            {% if row.placements %}<span class="ui-cell-sub">{% include "farm/_placements.html" with chips=row.placements %}</span>{% endif %}
+            {% if row.recorded %}<span class="ui-cell-sub">{% blocktrans trimmed with date=day|date:"DATE_FORMAT" said=row.recorded|join:"; " %}Recorded already on {{ date }}: {{ said }}{% endblocktrans %}</span>{% endif %}
             {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}</th>
           {% for field in row.visible_fields %}{% if field.name not in row.ack_fields %}
-          <td class="field{% if field.errors %} has-error{% endif %}{% if field.name == "notes" %} dead-remark{% endif %}"><label class="sr-only" for="{{ field.id_for_label }}">{{ row.unit.code }} · {{ row.batch.code }} · {{ field.label }}</label>{{ field }}{{ field.errors }}</td>
+          <td class="field{% if field.errors %} has-error{% endif %}{% if field.name == "notes" %} places-remark{% endif %}"><label class="sr-only" for="{{ field.id_for_label }}">{{ row.unit.code }} · {{ row.batch.code }} · {{ field.label }}</label>{{ field }}{{ field.errors }}</td>
           {% endif %}{% endfor %}
         </tr>
-        {% if row.non_field_errors or row.withdrawal_change or row.shown_acks %}
-        <tr class="dead-said"><td colspan="4">
-          {% if row.non_field_errors %}<div class="form-error" role="alert">{{ row.non_field_errors }}</div>{% endif %}
-          {% include "farm/_withdrawal_change.html" with withdrawal_change=row.withdrawal_change ack_name=row.withdrawal_ack.html_name %}
-          {% for field in row.shown_acks %}<div class="notice notice-warning">{% include "registration/_field.html" %}</div>{% endfor %}
-        </td></tr>
-        {% endif %}
+        {% include "farm/_round_said.html" %}
         {% endfor %}
       </tbody>
     </table>

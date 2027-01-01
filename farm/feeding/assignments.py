@@ -5,15 +5,14 @@ the rows for a table, a day range and the units or the batch it applies to (chec
 would write or end and the log shows the same entry."""
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
-from django.utils.formats import date_format
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import access, audit
-from farm.models import Tank
+from core import access, audit, sealing
+from farm.models import ProtocolAssignment, Tank
 from farm.models.assignment import ProtocolStatus
 
 # The fields the activity log shows of an assignment (and the assignment's form, on its one tab).
@@ -79,12 +78,13 @@ def recorded(row):
         return audit.snapshot(row, fields_of(row.SUBJECT))
 
 
-def _refuse_withheld(user, made):
-    """No row of `made` is written into a unit whose fish data `user` may not read today (REVIEW-1 L10: a holder of a
-    trial's water sees its tanks, never their fish, and a protocol put on one changes the trial's rations): the guard of
-    every stock and feeding write (farm.stock.services.refuse_withheld), with the words of an assignment. A unit's row
-    reaches its unit; a whole batch's row every unit holding the batch now (the stock fold, every line: the batch's
-    fish in a trial's tank are fed by it wherever the trial wrote no row of its own)."""
+def _refuse_withheld(user, made, days=None):
+    """No row of `made` is written into a unit whose fish data `user` may not read today, nor over days that have come and
+    are withheld from them (`days_withheld`: the row's own, or `days`, the (first, last) a change reaches; EXP-LATE-1)
+    (REVIEW-1 L10: a holder of a trial's water sees its tanks, never their fish, and a protocol put on one changes the
+    trial's rations): the guard of every stock and feeding write (farm.stock.services.refuse_withheld), with the words of
+    an assignment. A unit's row reaches its unit; a whole batch's row every unit holding the batch now (the stock fold,
+    every line: the batch's fish in a trial's tank are fed by it wherever the trial wrote no row of its own)."""
     from farm.stock import fold, read, services
     units = {row.unit_id for row in made if row.unit_id}
     batches = {row.batch_id for row in made if row.batch_id and not row.unit_id}
@@ -93,6 +93,19 @@ def _refuse_withheld(user, made):
         # core-fixes-6a, M1)
         units |= {unit_id for (unit_id, _batch_id), share in fold.fold(read.ledger(batches)).items() if share.count}
     services.refuse_withheld(user, units, message=WITHHELD)
+    with sealing.as_viewer(user):
+        if any(days_withheld(units, *(days or (row.valid_from, row.valid_until))) for row in made):
+            raise ValidationError({NON_FIELD_ERRORS: [str(WITHHELD)]})
+
+
+def days_withheld(units, first, last):
+    """Whether, of the days from `first` to `last` (None: on) that have come, one lies on one of `units` (ids) inside a cell
+    whose feeding the person looking may not read: they neither assign a table to such a day nor take one from it
+    (EXP-LATE-1). A day ahead is never asked: an answer would tell which days are booked, day by day, to whoever tries (the
+    stock's guard has the same rule: farm.stock.services._hidden_day)."""
+    cells = sealing.hidden_cells(ProtocolAssignment)
+    return any(begins <= min(last or date.max, today) and ends >= first
+               for unit in units for begins, ends, today in cells.get(str(unit), ()))
 
 
 def save(user, made):
@@ -135,12 +148,12 @@ def end(user, row, last_day):
         row = type(row).all_objects.select_for_update().get(pk=row.pk)
         if row.is_deleted:
             raise ValidationError({'valid_until': _('This assignment was deleted meanwhile.')})
-        _refuse_withheld(user, [row])
+        _refuse_withheld(user, [row], (last_day, row.valid_until))
         if last_day < row.valid_from:
             raise ValidationError({'valid_until': _('The last day comes on or after the first day.')})
         if row.valid_until is not None and last_day > row.valid_until:
             raise ValidationError({'valid_until': _('The row ends on %(day)s already: it is only ever shortened.') % {
-                'day': date_format(row.valid_until, 'DATE_FORMAT')}})
+                'day': row.said_until}})
         today = row.today()          # on the row's own place's clock (6-G4)
         if row.valid_from <= today and last_day < today - timedelta(days=1):
             raise ValidationError({'valid_until': str(type(row).KEPT)})

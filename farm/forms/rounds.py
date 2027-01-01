@@ -38,6 +38,10 @@ class PlacesForm(forms.Form):
             return None, None, None
         return tuple(self.cleaned_data[name] for name in ('site', 'production_department', 'system'))
 
+    def said(self):
+        """The places chosen in words: what the button says that they stand behind on a phone (farm/round.html)."""
+        return ' · '.join(place.name for place in self.places() if place is not None)
+
     @staticmethod
     def units(site, department, system):
         """The live units of the places chosen, a queryset; none without a site."""

@@ -22,11 +22,13 @@ import json
 import re
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import cache
 from itertools import product
 from unittest import mock
 
 from django.core.serializers.json import DjangoJSONEncoder
+from django.db import transaction
 from django.test import Client, TestCase
 from django.urls import URLResolver, get_resolver, reverse
 from django.urls.converters import IntConverter, UUIDConverter
@@ -721,6 +723,52 @@ class NonInterferenceTests(TestCase):
                          named['sections'][0]['rows'][0]['cells']['need'])
         self.assertIn('confidential', [row['key'] for row in outsider['sections'][1]['rows']])
         self.assertIn(f'T-09 · {self.ahead_batches[0].code}', str(named))
+
+    def standing_answers(self, user=None):
+        """What `user` (the outsider when none) reads in both looks of build_standing's tank and its tables: every list, and
+        the pages and dialogs of the tank, its batch and its two rows."""
+        tank, batch = self.standing_tank.pk, self.standing_batch.pk
+        start = (self.today - timedelta(days=30)).isoformat()
+        paths = [(name, reverse(name, args=args) + query) for name, args, query in (
+            ('farm:production_plan', [tank, batch], ''), ('farm:production_plan', [tank, batch], f'?from={start}'),
+            ('farm:batch_plan', [], f'?batch={batch}'), ('farm:stock_batch', [batch], ''), ('farm:feeding_record', [tank], ''),
+            *((f'farm:{model}_{page}', [row.pk], '') for page in ('detail', 'edit', 'delete') for model, row in (
+                ('protocolassignment', self.standing_row), ('temperatureprofileassignment', self.standing_profile_row))),
+            ('farm:feedingprotocol_detail', [self.protocol.pk], ''), ('farm:temperatureprofile_detail', [self.profile.pk], ''),
+            ('farm:tank_detail', [tank], ''))]
+        found = {}
+        for look in ('', 'next'):
+            client = in_look(Client(), look)
+            client.force_login(user or self.researcher)
+            for name, path in paths:
+                found[f'{look}:{name} {path}'] = self.answer(client, name, path)
+            found.update({f'{look}:{name}': page for name, page in self.lists(user or self.researcher, look).items()})
+        return found
+
+    def test_a_trial_without_a_diet_takes_no_table_from_an_open_tank(self):
+        # EXP-LATE-1: a tank fed by the farm's own open-ended table is booked by a confidential trial that has no diet.
+        # Before its day 0 and after its last day the tank is open, and who is not in the trial reads of it, on every
+        # page that shows a ration, a table or a plan, what they would read without the trial. Their table was hidden
+        # from them whole: "No protocol is assigned", no ration on the meal board, for fish they feed.
+        still = mock.patch(CLOCK, return_value=timezone.now())
+        still.start()
+        self.addCleanup(still.stop)
+        world.build_open(self)
+        world.build_feed(self)
+        world.build_standing(self)
+        without = self.standing_answers()
+        board = without[':farm:meal_board'][1].decode()
+        self.assertIn('T-07', board)
+        for when, first, last in (('booked ahead', 3, 30), ('ended', -20, -5)):
+            with self.subTest(when), transaction.atomic():
+                world.build_standing_trial(self, self.today + timedelta(days=first), self.today + timedelta(days=last))
+                with_z = self.standing_answers()
+                found = self.differences(without, with_z)
+                self.assertFalse(found, f'{len(found)} differences with a trial {when}:\n' + '\n'.join(found))
+                met = [name for name, answer in sorted(with_z.items())
+                       if world.CANARY.encode() in (answer.data if isinstance(answer, Drawn) else answer[1])]
+                self.assertFalse(met, 'the canary')
+                transaction.set_rollback(True)
 
     def test_a_share_of_the_water_or_the_systems_alone_reads_the_feed_plan_as_kilos(self):
         # Review REVIEW-5 F5-2: X's lead shares one part of X: its water with one person, its systems with another.

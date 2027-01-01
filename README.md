@@ -916,8 +916,12 @@ is recorded once (a key a row, `services.death_key`). The fish and the places ar
 write, and the withdrawals are worked out once for the round; only when its deaths change one is each row asked alone. Fish a
 person may not read are no row, and nothing says so. Weighed dead fish and deaths under a health event are recorded from the
 unit.
-What a round is, this one and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
-the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`.
+What a round is, this one, the feeding round (`/operations/feeding/board/round/`) and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
+the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. On a phone
+the places stand behind one button that names them ("Test Site North · Hall A") as soon as there are rows: whoever walks the hall
+chose them once, and the first unit with its field is then in sight. While nothing is chosen, or the choice has an error or no
+rows, they stand open. It is the button of the lists' filters (`templates/ui/_folded_filters.html`), which opens by itself when the
+address sets a filter; a round's address always sets its places, so its button does not.
 
 **Fish put into water their species is not marked for are asked about** (XCK-3: the species' three ticks, fresh, brackish and
 sea water, were a label): a stocking, an opening balance, a transfer and a grading into a unit of another water type ask "The
@@ -2097,6 +2101,26 @@ clock. Before its first day a row may change or be deleted; from then on only it
 The list groups the rows of one dialog, filters by site, unit, batch, protocol and in force / starting later /
 ended, and counts the fish each row feeds today after the more specific rows.
 
+**A row on a tank a confidential trial has booked** (EXP-LATE-1; a profile's row alike) is a standing fact of the
+tank, not a record of the trial's days: whoever is not in the trial reads it on every day the tank is open, so the
+meal board, Production units, the plans and the feed plan give its ration before the trial's first day and from the
+morning after its last one. (It was hidden whole as soon as its days met the trial's: "No protocol is assigned", for
+ever, to the people who feed the fish.) While today is one of the trial's days it is hidden with the tank, as is every
+row that reached into those days, and a row wholly inside them, a trial's own diet, always is. A first or last day
+that has come inside them is not said, on a page or its print or in a message: "first day not shown", "last day not
+shown". **What such a row can be relied on for**: which table feeds the fish today and until when, the rations of the
+open days and every figure worked out from them. What it cannot: since when the table applies (or until when it did),
+what the fish were given by on the days not shown, and so a growth plan over those days, which says on its page that
+it is not shown (its file, which has no words, then holds the start alone); the raw copies (activity log, kept
+versions, database viewer and its file) leave such a row out. Its last day is set by whoever feeds the tank, its first
+day stays; no table is given to, or taken from, a day that has come inside the trial's. **A day ahead is said and
+taken as if there were no trial**: a refusal or a "not shown" there would tell the booked days to whoever tries them
+one by one. What that costs: a last day somebody in the trial writes onto the farm's table, for a day still ahead, is
+read by everyone until the trial's first day. A new row, or a later last day, over days a hidden row holds is refused
+as over any row in the way ("Another protocol is assigned to this unit on some of these days."), which names neither
+row nor day (`core.sealing.Seal.standing`, `withheld_days`; `TargetedAssignment.said`;
+`farm.feeding.read.table_withheld`).
+
 **Temperature profiles** (Operations › Feeding › Temperature profiles, table `temperature_profiles` with its points
 `temperature_profile_points`; owner decisions 15–17) are reference data per species like a protocol: points of fish
 weight (g) → water temperature (°C), read in between (smooth, the default) or from each point on (step), the first
@@ -2278,6 +2302,27 @@ now on the site's clock, the band's feed, the next meal's kilos and one meal, ea
 and a stand-in as a warning (also when a refused save shows the dialog again), posts the existing feeding record path
 unchanged (`farm.feeding.services.record_feeding`) and comes back to the board. No new column on `feeding_records`.
 The unit's drawer on Production units has the same per batch under Feeding (Today's ration).
+
+**A hall's meals on one page: the feeding round** (`/operations/feeding/board/round/`, the button **Feeding round** on the Meal board,
+with the board's filters; `farm/feeding/feeding_round.py`). A round as the mortality round is (`farm/rounds.py`): a site, or a
+production department or a system of it, a row for the fish of each unit and one for the cleaner fish beside them, with the feed
+given in kilos, the feed and a remark; the day, the time of the last meal and the meals are the round's, for every row. **Nothing
+is filled in as given**: the next meal and what is left of the day's ration are said in the row as the Meal board says them
+(`read.meal_of`, which Record meal fills in too), or why there is none, and only the next meal's feed is chosen beforehand. A row
+without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration, its reasons and the
+water stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
+writable. Each row with an amount is the feeding the unit's own dialog records (`services.record_feeding`, once a row, under
+`record_feeding_round`), all of them together or none: what one dialog refuses or asks (the feed above the usual rate, the time a
+fast's first day needs, medicated feed that brings a harvest inside its withdrawal) stands under the row it is about, on all such
+rows at once, with everything typed kept, and what it says afterwards (a feed that does not suit the fish, a fast that was broken,
+medicated feed without its treatment) is said with the units it is of. What is recorded as fed on the day stands in the row, with
+who and when; what somebody else recorded or voided after the page was opened is asked about when the round is saved ("What is
+recorded as fed in T-01 on … is no longer what this page showed you. Recorded now: …"), so two people do not record the same meal,
+and the answer is kept in the record's log entry ("Unusual figures confirmed", critical). So is the answer to a round still dated the
+day before, when the page was opened, asked once above the rows. A round sent twice is recorded once (a key a row,
+`services.feeding_key`). No row asks anything of the feed store, as no feeding does: the store's book draws the feedings itself, in
+their order (Inventory), a round's as the same feedings recorded one by one. A second feed in a unit, a feeder, or a meal at another
+time is recorded from the unit.
 
 **Records** has two views: the feeding records (the list below) and **By unit and day** (`?view=days`; site, unit,
 batch, from and to, the last 7 days by default, each unit's up to its own site's today, a unit deleted since marked as
@@ -4518,9 +4563,8 @@ happened).
   day only with the first free day beside it: "until 13.12.2026 (harvest from 14.12.2026)", `held_until`), the
   earliest suitable date, the
   withdrawal guard's question, the stored critical log line and `check_withdrawal`
-  (`farm/tests/test_withdrawal_wording.py`). Not yet in that wording: the monitoring card's badge ("Withdrawal ·
-  <date>", `templates/monitoring/_card.html`) and the column label "Withdrawal until" of the two acknowledgement
-  tables (a label change is a migration). The informational
+  (`farm/tests/test_withdrawal_wording.py`), and the monitoring card's badge ("Withdrawal · harvest from 14.12"). Only the
+  two acknowledgement tables keep the column name "Withdrawal until", the last held day, in the database viewer and in their file. The informational
   badges (Production units rows, the drawer's Harvest and handling section, the plans) say the same and stay.
 - *The dialogs* (harvest, transfer, grading) show the check for the form's date and batch under "Before
   handling": the last feeding and its hours, the rule, for a harvest the withdrawal, and with warnings the box "Go
@@ -5459,9 +5503,9 @@ own checklist, copied to each task. The dates are worked out from the first day 
 nothing drifts and a daylight-saving weekend moves nothing (`TaskSeries.dates`). Its tasks are **real tasks**,
 made as many days ahead as Platform settings › Tasks says (14); the first time, or after a gap, the missed days are made back to
 at most `TASK_BACKFILL_DAYS` (7), and they are overdue (owner decision 3). They are made when a recurring
-task is saved and by the task job, `manage.py generate_tasks`. The server's jobs run it every hour once the
-production deployment (wip/go-live) has landed; until then nothing in the repository schedules it, and it is run by
-hand. The pages only read (the data-layering audit, M-3: a page writes nothing, and the overview never fails on the
+task is saved and by the task job, `manage.py generate_tasks`, which the server's `jobs` service runs every hour
+(`deploy/web/jobs.sh`, `JOBS_TASKS_SECONDS`); a development server has no such service, and there it is run by hand.
+The pages only read (the data-layering audit, M-3: a page writes nothing, and the overview never fails on the
 planning). When the job is behind, so that a recurring task has its tasks not made up to its site's today or its last
 day (`tasks.read.unplanned`), the Tasks and Recurring tasks pages, the production overview and the monitoring cards'
 task counts say how many, since their counts then miss those tasks;
@@ -5820,7 +5864,9 @@ cells (a tank or a system it books, for the days it books them: the view `experi
 dated inside them are absent from every page, list, count, choice, export, chart, the activity log, the delete plan
 (said to be there, never named nor counted, and a delete that reaches one is refused to them), alarms and their notifications
 (an alarm on a sealed cell reaches only who may see it), and the database viewer. A tank or system itself is hidden
-only while today is inside one of its cells, so a booking for next month hides nothing today. A tank joins or leaves a
+only while today is inside one of its cells, so a booking for next month hides nothing today; what is assigned to a tank until
+further notice, its feeding table and its temperature profile, is hidden with it on the cell's days and read on every other
+(a **standing** row, `Seal.standing`; Feeding › An assignment says what is shown of it). A tank joins or leaves a
 system that is booked from today on only once the booking is over, and "today" is the experiment's site's day at the
 statement's moment (`system_booked_from_today`, experiments 0010; it was the database's UTC date, which held a system
 past an Oslo site's midnight and let tanks go on a site west of UTC on the booking's own last day: REVIEW-1 T1-1, held
@@ -5861,7 +5907,7 @@ The **approval** (FOTS reference and last day) is on the experiment's Approval t
 optional **on-call phone** the lead types, shown only on the Oversee card (HR keeps no contact detail), and its **care
 and biosecurity instructions** (owner 2026-11-24: welfare and people's safety come before confidentiality): what
 everyone who works its tanks must do, shown in full beside its tanks (Production units, the drawer, the meal board, the
-monitoring card; a "Care instructions" chip and the text in the new look) to the team and to every holder of Oversee,
+mortality and the feeding round, the monitoring card; a "Care instructions" chip and the text in the new look) to the team and to every holder of Oversee,
 never the design or the pathogen (migration 0006 lets the lead change it after the start). An alarm on a
 sealed cell goes to the people of the rules who may see it; when none may, to the experiment's lead and the Oversee
 holders. Regulatory reports and their due list, the medicine withdrawal's reader, the stock fold and the store's feed
@@ -10700,6 +10746,7 @@ runs the server:
 | `/operations/units/void/<id>/` | Voids a stock operation |
 | `/operations/units/<id>/feeding/` | Records a feeding of a unit (`?next=` goes back to the page it came from) |
 | `/operations/feeding/board/` | Operations › Feeding › Meal board |
+| `/operations/feeding/board/round/` | The feeding round: what was fed in the units of a site, a production department or a system on one page |
 | `/operations/feeding/` | Operations › Feeding › Records: the feeding records, `?format=csv`, `excel` as a file; `?view=days` by unit and day |
 | `/operations/feeding/new/` | Record feeding from the list: the units with fish |
 | `/operations/units/<id>/feeding/?meal=next` | Record meal from the Meal board: the next meal filled in |

@@ -562,8 +562,8 @@ class OneByOneTests(Walked, CombinedTestCase):
             (self.feed, 'L1', None, store, D(6), None, ''), (self.feed, 'L2', None, silo, D(20), None, ''),
             (self.small, 'L3', None, store, D(3), None, '')])
 
-    def farm(self, draw):
-        """The rows [FedRow's fields] of the round of `self.days` days back."""
+    def farm(self, draw, feeds):
+        """The rows [FedRow's fields] of the round of `self.days` days back, each of one of `feeds`."""
         rows, self.days = [], draw.randint(0, 3)
         units = [make_unit(f'R-{number:02d}', self.cages) for number in range(6)]
         for unit in units:
@@ -588,7 +588,7 @@ class OneByOneTests(Walked, CombinedTestCase):
                                                 facility=self.facility)
             for target in (PRODUCTION, *([CLEANER] if cleaner else [])):
                 if draw.random() < .85:
-                    rows.append({'unit': unit, 'target': target, 'feed': draw.choice([self.feed, self.small, self.cure]),
+                    rows.append({'unit': unit, 'target': target, 'feed': draw.choice(feeds),
                                  'amount_kg': D(draw.choice([3, 5, 8, 120])) / 10, 'notes': draw.choice(['', 'Slow'])})
         draw.shuffle(rows)
         return rows
@@ -648,10 +648,12 @@ class OneByOneTests(Walked, CombinedTestCase):
                 'problems': integrity.problems()}
 
     def test_what_a_round_leaves_is_what_the_same_feedings_one_by_one_leave(self):
-        asked, fed, drew = [], set(), 0
+        """Every other farm is fed no medicine: its rows are written inside the one guard of the round (services.Held)."""
+        asked, fed, drew = {True: set(), False: set()}, set(), 0
         for seed in range(4):
+            cured = bool(seed % 2)
             with self.subTest(seed=seed), transaction.atomic():
-                rows, left = self.farm(random.Random(seed)), []
+                rows, left = self.farm(random.Random(seed), [self.feed, self.small, *([self.cure] if cured else [])]), []
                 before = self.state()['store']
                 for record in (self.together, self.one_by_one):
                     inside = transaction.savepoint_create()
@@ -661,11 +663,11 @@ class OneByOneTests(Walked, CombinedTestCase):
                 self.assertEqual(left[0], left[1])
                 self.assertEqual(left[0]['problems'], [])
                 drew += left[0]['store'] != before
-                asked += [what for *_row, answers in left[0]['questions'] for what in answers]
+                asked[cured] |= {what for *_row, answers in left[0]['questions'] for what in answers}
                 fed |= {feed for *_row, feed, _kilos, _meals, _notes, _ack in left[0]['records']}
                 transaction.set_rollback(True)
         # the farms did bring in both questions and every feed, and the store's lots were drawn from
-        self.assertEqual((set(asked), fed), ({'ack', 'withdrawal_ack'}, {'GR-4', 'GR-2', 'MED-1'}))
+        self.assertEqual((asked, fed), ({True: {'ack', 'withdrawal_ack'}, False: {'ack'}}, {'GR-4', 'GR-2', 'MED-1'}))
         self.assertGreater(drew, 2)
 
 

@@ -122,7 +122,7 @@ def measured_unread(share):
     (farm.stock.read.day_unread): of a unit, the day of any of its batches measured then."""
     from farm.stock.read import day_unread
     return any(day_unread(getattr(each, 'batch_id', None) or each.batch.pk, share.last_weighed)
-               for each in getattr(share, 'counted', None) or [share] if each.last_weighed == share.last_weighed)
+               for each in (share.counted if hasattr(share, 'shares') else [share]) if each.last_weighed == share.last_weighed)
 
 
 @register.filter

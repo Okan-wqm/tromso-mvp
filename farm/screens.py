@@ -213,8 +213,7 @@ SCREENS = {
         note='A day before which one batch\'s withdrawal from one treatment does not end, whatever the days add up to: '
              'a recorded decision, not a stored end. Lifted through the withdrawal guard, with who, when and why; a floor '
              'whose day has passed holds nobody and is not offered to be lifted.',
-        columns={'lift_reason': system('the reason typed in the dialog that lifts it'),
-                 '*': computed('the end the withdrawal had when the floor was set, why, and who lifted it')},
+        columns={'*': computed('the end the withdrawal had when the floor was set, why, and who lifted it')},
     ),
     'ClosingBaseline': Screen(
         create=no('never entered: written by the closing of probe days with the first step of a catch-up that leaves '
@@ -246,8 +245,7 @@ SCREENS = {
         fills={'DayAgainForm.reason': 'void_reason'},
         note='One closed day of one temperature probe at one place: what the degree-days read of the sensors. Worked out '
              'again through the withdrawal guard: voided, with who, when and why, and written anew from the stored readings.',
-        columns={'void_reason': VOIDED,
-                 '*': computed('what the probe\'s good readings of the day gave when it was closed, and the hours and '
+        columns={'*': computed('what the probe\'s good readings of the day gave when it was closed, and the hours and '
                                'the hold it was closed with')},
     ),
     'UnitSystemPeriod': Screen(

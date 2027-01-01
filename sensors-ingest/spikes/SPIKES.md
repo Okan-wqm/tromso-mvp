@@ -1,6 +1,8 @@
 # Ingest spikes (plan step S0 e and f)
 
-Each spike is a script kept in this folder; the result below is what the script printed on 2026-11-04.
+Each spike is a script kept in this folder; the result below is what the script printed on 2026-11-04, with the broker of
+that day (Mosquitto 2.0.20; the product runs 2.0.23). They are a record: only `s0f_mosquitto_hash.py` is used today, by
+the end-to-end check, the farm check and the bench, for the broker's password lines.
 
 ## S0f: Mosquitto `$7$` password lines from Python `hashlib` (PASS)
 

@@ -238,6 +238,8 @@ SYSTEM_CALLS = {
                                                   'with the source; nothing of it is shown',
     'experiments/read.py:system_booked_until': 'until when a system is booked, for the forms of a tank and of a system: the '
                                                'day alone, as the booking check says it',
+    'experiments/read.py:_ration_off_diet': 'an experiment’s ration check: the tables its own tanks were fed by on its own days, '
+                                            'of the fish the person reads there; another trial’s cell on the tank today hid them',
     'experiments/read.py:cards': 'the oversee card, which says only the trial, its lead, its approval, its days and '
                                  'its care instructions',
     'experiments/preflight.py:report': 'the report before confidentiality goes live: counts and names every experiment',

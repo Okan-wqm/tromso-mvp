@@ -25,7 +25,9 @@ from farm.feeding import assignments
 from farm.models import FeedingRecord, ProtocolAssignment, TemperatureProfileAssignment
 from farm.tests.helpers import may_record
 
+from ..models import Experiment, ReplicateUnit
 from . import world
+from .test_deviations import DeviationCase
 
 RIGHTS = tuple(f'{action}_{model}' for model in ('protocolassignment', 'temperatureprofileassignment')
                for action in ('view', 'add', 'change', 'delete'))
@@ -289,3 +291,24 @@ class DaysAheadTests(StandingCase):
         self.assertEqual(self.standing_row.valid_until, self.day(3))
         ProtocolAssignment.objects.filter(pk=diet.pk).update(is_deleted=True)
         self.assertEqual(self.edit(self.standing_row, valid_until=self.day(41).isoformat()), [TAKEN])
+
+
+class AnotherTrialsCellTests(DeviationCase):
+    """A trial's ration check reads the row that fed its tanks on its own days, whatever cell lies on them since or next:
+    "No feeding protocol reaches …" was said of a tank its diet had fed every day."""
+
+    def test_the_diet_of_a_trial_is_found_past_another_trials_cell(self):
+        """T-02 left the trial four days ago; its diet's row ran on (its last day was taken away on the Assignments page)."""
+        tank = self.tanks[1]
+        row = ProtocolAssignment.objects.get(unit=tank, notes__startswith=self.trial.code)
+        ReplicateUnit.objects.filter(unit=tank).update(until_on=self.day(4))
+        ProtocolAssignment.objects.filter(pk=row.pk).update(valid_until=None)
+        self.site, self.salmon = tank.production_department.site, row.protocol.species
+        self.lead = world.person('another-lead')
+        for when, first, until in (('running', 2, -10), ('ended', 2, 1), ('booked ahead', -2, -10)):
+            with self.subTest(when), transaction.atomic():
+                other = world.build_standing_trial(self, self.day(first), self.day(until), tank=tank)
+                with sealing.as_viewer(self.user):
+                    self.assertFalse(Experiment.objects.filter(pk=other.pk).exists())
+                    self.assertEqual([item.text for item in self.found('ration_off_diet')], [])
+                transaction.set_rollback(True)

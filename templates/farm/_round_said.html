@@ -1,0 +1,9 @@
+{% comment %} What the service refuses or asks of a round's row (`row`, its form), right under it over the whole width of the table: its own
+   boxes, so each tick answers its own row (farm/mortality_round.html, farm/feeding_round.html). {% endcomment %}
+{% if row.non_field_errors or row.withdrawal_change or row.shown_acks %}
+<tr class="places-said"><td colspan="4">
+  {% if row.non_field_errors %}<div class="form-error" role="alert">{{ row.non_field_errors }}</div>{% endif %}
+  {% include "farm/_withdrawal_change.html" with withdrawal_change=row.withdrawal_change ack_name=row.withdrawal_ack.html_name %}
+  {% for field in row.shown_acks %}<div class="notice notice-warning">{% include "registration/_field.html" %}</div>{% endfor %}
+</td></tr>
+{% endif %}

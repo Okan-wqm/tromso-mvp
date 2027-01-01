@@ -1,17 +1,19 @@
 {% extends base_template %}
-{% load i18n %}
+{% load i18n folded %}
 {% comment %} A round (farm/rounds.py): many places recorded on one page, a row a place. The places are a GET form (the round's
    address, farm.forms.rounds.PlacesForm); the rows post to the same address, and the empty ones are skipped. A round
    extends this (farm/water_round.html, farm/mortality_round.html) and fills: round_lead (what stands above it),
    round_scope (what else its address asks) and round_show (its button's words), round_header (its shared fields), round_rows
-   (its table) and round_none (what it says without rows). In the new look its two forms are plates. {% endcomment %}
+   (its table) and round_none (what it says without rows). In the new look its two forms are plates. On a phone the places stand
+   behind one button that names them once there are rows to walk (core/folded.py: whoever walks the hall chose them once), and a
+   long introduction is cut. {% endcomment %}
 {% block title %}{{ heading }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}
 {% block content %}
-{% block round_lead %}{% endblock %}
+{% folded_intro %}{% block round_lead %}{% endblock %}{% endfolded_intro %}
 {% if UI_NEXT %}<div class="ui-plates"><section class="ui-plate" data-span="12"><div class="ui-plate-body">{% endif %}
-<form method="get" class="round-scope">
+<form method="get" class="round-scope">{% if rows and not scope.errors %}{% include "ui/_folded_filters.html" with label=scope.said open=False said="" %}{% endif %}
   {% if scope.non_field_errors %}<div class="form-error" role="alert">{{ scope.non_field_errors }}</div>{% endif %}
   <div class="form-grid">
     {% with field=scope.site %}{% include "registration/_field.html" %}{% endwith %}

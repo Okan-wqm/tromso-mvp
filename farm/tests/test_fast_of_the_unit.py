@@ -177,7 +177,7 @@ class WhatCountsTests(FastTestCase):
                          (counted, self.t1, Decimal('87.0'), 120))
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(row.operation_id))
         self.assertEqual(entry.severity, 'critical')
-        self.assertIn(f'Last fed {shown_date(self.day(4))} 09:00 in T-01, 87 h before {shown_date(self.today)}: the '
+        self.assertIn(f'Last fed {shown_date(self.day(4))} 09:00 in T-01, 87.0 h before {shown_date(self.today)}: the '
                       'harvest rule asks for 120 h.', logged(entry, 'Handling warnings acknowledged'))
 
     def test_the_units_list_and_the_drawer_read_the_same_feeding(self):

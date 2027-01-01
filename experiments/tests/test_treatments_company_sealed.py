@@ -8,6 +8,7 @@ before; a tank the trial has left with its own fish in it, treated since; an ope
 without a medicine, a voided one, one whose medicine has no withdrawal, and the trial's own."""
 import random
 from datetime import timedelta
+from decimal import Decimal
 
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -16,7 +17,7 @@ from django.utils import translation
 from core import sealing
 from farm import withdrawal_gate
 from farm.health import withdrawal
-from farm.models import Medicine, MedicineWithdrawal, Treatment
+from farm.models import Feed, FeedingRecord, Medicine, MedicineWithdrawal, Treatment
 from farm.stock import services as stock_services
 from farm.tests.helpers import going_on, stock_fish
 from farm.tests.test_stock import make_unit
@@ -50,7 +51,11 @@ class CompanyTests(TestCase):
                 ('moved out', cls.moved_out, 12, cls.long, {}), ('stayed', cls.stayed, 12, cls.long, {}),
                 ('open', cls.open, 11, cls.long, {}), ('left', cls.left, 0, cls.long, {}),
                 ('no medicine', cls.stayed, 13, None, {}), ('no withdrawal', cls.moved_out, 13, cls.medicine, {}),
+                ('left, no withdrawal', cls.left, 0, cls.medicine, {}),
                 ('voided', cls.stayed, 14, cls.long, {'is_deleted': True, 'void_reason': 'typed twice'}))}
+            cls.in_feed = cls.course(cls.stayed, 15, cls.long, method='in_feed')
+            cls.fed = FeedingRecord.objects.create(unit=cls.stayed, date=cls.in_feed.start_date, amount_kg=Decimal('1.5'), feed=(
+                Feed.objects.create(name='Medicated 4', code='MD-4', feed_type='medicated', pellet_size_mm=Decimal(4))))
         going_on(stock_services.record_transfer, cls.boss, source=cls.moved_out, batch=cls.p, day=cls.today - timedelta(days=8),
                  legs=[(cls.open, 50)], reason='density')
         for unit in (cls.moved_out, cls.stayed):                 # X takes both tanks on its first day
@@ -81,7 +86,7 @@ class CompanyTests(TestCase):
         picked = random.Random(20270101)
         with sealing.system('a test: every course there is'):
             every = sorted(Treatment.all_objects.values_list('pk', flat=True), key=str)
-        self.assertEqual(len(every), len(self.courses) + 1)                       # and X's own
+        self.assertEqual(len(every), len(self.courses) + 2)                       # and the one in the feed, and X's own
         for user in (self.outsider, self.overseer, self.lead):
             alone = {}
             for pk in every:
@@ -112,6 +117,17 @@ class CompanyTests(TestCase):
                             'left': [(self.second_batch.code, (self.left.code,), True, False)]}.items():
             with self.subTest(course=name):
                 self.assertEqual(sorted(self.rows(self.overseer, name)), sorted(right))
+
+    def test_the_courses_without_a_withdrawal_are_listed_of_the_fish_a_person_may_read(self):
+        """What the page lists once their end is given up on (`unresolved`). Fish the trial left in a tank, treated there since, were
+        a server error for a person outside it; and feed given under a course in a tank of the trial's today was said to have none."""
+        def listed(user):
+            with sealing.as_viewer(user):
+                return {(batch.code, held.source.pk) for batch, held in withdrawal.without_a_rule(self.today)}
+        theirs, left = (self.p.code, self.courses['no withdrawal'].pk), (self.second_batch.code, self.courses['left, no withdrawal'].pk)
+        self.assertEqual(listed(self.outsider), {theirs})
+        self.assertLessEqual({theirs, left}, listed(self.overseer))
+        self.assertNotIn((self.q.code, self.fed.pk), listed(self.overseer))
 
     def test_the_page_says_it_whatever_its_filters_leave(self):
         client = Client()

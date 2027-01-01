@@ -6,14 +6,17 @@ raw SQL, bulk inserts, soft deletes, date edits and a TRUNCATE are all seen, bec
 A TestCase never commits, so its deferred triggers are fired with `rev.settle()` (which leaves them deferred again, so
 the writes between two settles count as one transaction); the concurrency, commit and rollback tests use their own
 connections or real transactions and commit."""
+import re
 import threading
 from datetime import date, timedelta
 from decimal import Decimal as D
 from io import StringIO
+from pathlib import Path
 from unittest import mock
 
 import psycopg
 from django.apps import apps
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.db import DatabaseError, IntegrityError, connection, transaction
@@ -808,6 +811,34 @@ class RebuildCommandTests(TestCase):
         self.assertEqual((row('t', 1), row('u', 2), row('*', 0)), ((6, 6, None), (6, 6, None), (6, 6, None)))
         self.assertIn('Every revision is now 6', out.getvalue())
         self.assertIn('core_rev_batches_batch_note', err.getvalue())
+
+    def run_it(self, *args):
+        out = StringIO()
+        call_command('core_rev_rebuild', *args, stdout=out, stderr=StringIO())
+        return out.getvalue().strip()
+
+    def test_after_a_restored_dump_the_release_rebuilds_once(self):
+        """Nobody has to think of it (OPS-14): what `agent.sh restore-dump` leaves on the table is the mark looked for here,
+        and the release step asks after the migrations and before anything serves."""
+        agent = Path(settings.BASE_DIR, 'deploy', 'backup', 'agent.sh').read_text(encoding='utf-8')
+        mark = re.search(r'-c "(DO .*?END \\\$\\\$)"', agent, re.DOTALL).group(1).replace('\\$', '$')
+        release = Path(settings.BASE_DIR, 'deploy', 'web', 'release.sh').read_text(encoding='utf-8')
+        steps = re.findall(r'(?m)^(?:python manage.py (\S+.*)|cp .*)$', release)
+        self.assertEqual(steps[2:], ['migrate --no-input', 'core_rev_rebuild --after-restore', ''])
+        sql("SELECT core_rev_note('t', '1', NULL)")
+        rev.settle()
+        sql("UPDATE core_rev SET rev = 5 WHERE scope = 't'")
+        self.assertEqual(self.run_it('--after-restore'), 'No restored dump waits for it.')
+        self.assertEqual(row('t', 1)[0], 5)
+        sql(mark)
+        with mock.patch('core.management.commands.core_rev_rebuild.needed', side_effect=CommandError('the owner')) as asked:
+            with self.assertRaisesMessage(CommandError, 'the owner'):
+                self.run_it('--after-restore')
+        asked.assert_called_once_with('core_rev_rebuild --after-restore')
+        self.assertEqual(row('t', 1)[0], 5)
+        self.assertIn('Every revision is now 6', self.run_it('--after-restore'))
+        self.assertEqual((row('t', 1), row('*', 0)), ((6, 6, None), (6, 6, None)))
+        self.assertEqual(self.run_it('--after-restore'), 'No restored dump waits for it.')
 
 
 class ConcurrencyTests(Gate, Farm, TransactionTestCase):

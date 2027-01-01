@@ -18,16 +18,26 @@ What follows from it:
   The activity log's append-only trigger cannot be set aside by the app either (only the owner may).
 - **Commands that need the owner** run in the release service's container (it signs in as `balik_owner`):
   ```
-  dc run --rm --no-deps release python manage.py private_log_values --dry-run
-  dc run --rm --no-deps release python manage.py erase_stranger_address <address> ...
+  dc run --rm --no-deps release python manage.py core_rev_repair
+  dc run --rm --no-deps release python manage.py core_rev_drop_hypertable_triggers
+  dc run --rm --no-deps release python manage.py private_log_values
+  dc run --rm --no-deps release python manage.py erase_stranger_address <address> --apply ...
+  ```
+  They change triggers, or set the activity log's aside, which only the tables' owner may. Run as another role each says so
+  before it begins, with the line to type (`core/management/owner.py`), and so do the checks whose cure they are (core.W004,
+  core.W005); what the last two only say (`--dry-run`, without `--apply`) any role may read. A **statement** a check names for
+  the owner (core.W008, alarms.W001 and W002, sensors.W002) is typed the same way, as the owner:
+  ```
+  dc exec db psql -X -U postgres -d balik -c "SET ROLE balik_owner" -c "<the statement>"
   ```
   (`erase_stranger_address` sets the log's trigger aside inside its transaction, which needs the table's owner;
   `docs/erasure.md`. So does migration farm 0066, which the release runs as the owner: it seals the withdrawal warnings
   the log kept as plain words, setting the trigger aside in a transaction of its own before its updates and back in
   one of its own after them, whatever happened; on a database with no such entry it touches nothing.) Every other product command (README, Management commands) runs as the app role:
   `dc run --rm manage python manage.py <command>`.
-- `manage.py sensors_ingest_role` is a development tool on a farm's server: the ingest's role signs in with the
-  password `roles.sql` gave it.
+- `manage.py sensors_ingest_role` is not for a farm's server: it is for development and a server without this stack. Here the
+  ingest's role signs in with the password `roles.sql` gave it, its secret file's, and `scripts/rotate-db-password.sh` changes
+  it; the app role may not change roles, and the command says so and does nothing.
 - **The append-only tables** (the activity log, who opened what, the alarms' history and shelving, the withdrawal
   acknowledgements, the filed reports' snapshots, and the facts of the stock, the store, the withdrawals and the tasks:
   README, Written once) are refused `UPDATE` and `DELETE` by the app role's rights as well
@@ -81,7 +91,7 @@ What follows from it:
 - **The app role's transactions are kept short** (roles.sql): a session idle inside a transaction is ended after 5
   minutes (`idle_in_transaction_session_timeout`), a transaction after an hour (`transaction_timeout`). Nothing the app
   runs needs more: a request is one short transaction, a scheduled job (deploy/web/jobs.sh) one at a time, the longest
-  the probe days' closing after an outage; the alarm worker sets shorter bounds of its own. The migrations (the owner),
+  the probe days' closing after an outage (the daily checks of the records take longer on an old farm and hold no transaction); the alarm worker sets shorter bounds of its own. The migrations (the owner),
   the backups (balik_backup) and the ingest (sensors_ingest) are not bound by them. They are role settings, which only a
   superuser may give (grants.sql, run as the owner, cannot): `deploy/db/sql/limits.sql`, run at the first start and at every
   upgrade (`scripts/upgrade.sh`, step 8), so a farm made before them has them after its next one.

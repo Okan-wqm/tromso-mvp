@@ -30,6 +30,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
 
 from core import erasure
+from core.management.owner import needed
 
 
 def seconds(text):
@@ -82,6 +83,7 @@ class Command(BaseCommand):
             raise CommandError('--apply needs --instruction (the data-protection officer\'s instruction: its reference '
                                'and date) and --carried-out-by (your name): both are written in the log\'s row, so '
                                'neither may hold the address itself.')
+        needed('erase_stranger_address <the address> --apply --instruction "..." --carried-out-by "..."')
         try:
             found = erasure.erase(address, instruction, by,
                                   lock_wait=erasure.LOCK_WAIT_SECONDS if lock_wait is None else lock_wait)

@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.urls import get_resolver, reverse
 
+from core import roles as core_roles
 from core import navigation
 
 from .. import roles
@@ -31,7 +32,7 @@ def hr_routes():
 class MenuAgreesWithAccessTests(PeopleTestCase):
     def setUp(self):
         super().setUp()
-        roles.create()
+        core_roles.create(roles.PRESETS)
         self.worker = get_user_model().objects.create_user('ann', 'ann@example.com', 'x')
         self.worker.groups.add(Group.objects.get(name='Production worker'))
         Employee.objects.filter(pk=self.in_a.pk).update(user=self.worker, first_name='', last_name='')

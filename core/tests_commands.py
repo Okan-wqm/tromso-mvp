@@ -13,11 +13,14 @@ from django.apps import apps
 from django.conf import settings
 from django.core.management import call_command, get_commands
 from django.core.management.base import CommandError
+from django.db import connection, transaction
 from django.test import SimpleTestCase, TestCase, override_settings
 
+from core import checks, rev
 from core.management.devtool import DevCommand
+from core.management.owner import typed
 from core.management.stackproof import MARK, StackProofCommand
-from core.testing import mark_database
+from core.testing import mark_database, until
 
 ROOT = Path(settings.BASE_DIR)
 KINDS = ('product', 'build', 'dev', 'stack')
@@ -155,3 +158,82 @@ class StackProofCommandTests(TestCase):
         self.assertTrue(stackproof.marked())
         with self.assertRaisesMessage(CommandError, "No active account is named 'nobody'"):   # its own work began
             call_command('seed_stack_proof', by='nobody', stdout=StringIO())
+
+
+class OwnerCommandTests(TestCase):
+    """A command only the tables' owner can carry out, run as the program's own role (as the runbook runs every other one):
+    it asks before it begins, does nothing, and names the line to type; and the checks that send a person to it name the same
+    line (core/management/owner.py)."""
+    COMMANDS = {
+        'core_rev_repair': [],
+        'core_rev_drop_hypertable_triggers': [],
+        'private_log_values': [],
+        'erase_stranger_address': ['nobody@example.com', '--apply', '--instruction', 'DPO 12/2026', '--carried-out-by', 'the DBA'],
+    }
+
+    def setUp(self):
+        with connection.cursor() as cursor:                              # goes with the test's transaction
+            cursor.execute("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'balik_app') THEN "
+                           'CREATE ROLE balik_app; END IF; END $$')
+
+    def as_the_program(self, name, *args):
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute('SET LOCAL ROLE balik_app')
+            try:
+                with self.assertRaises(CommandError) as refused:
+                    call_command(name, *args, stdout=StringIO(), stderr=StringIO())
+            finally:
+                cursor.execute('RESET ROLE')
+        return str(refused.exception)
+
+    def test_run_as_the_program_each_says_who_may_and_what_to_type_and_does_nothing(self):
+        with connection.cursor() as cursor:
+            cursor.execute('DROP TRIGGER core_rev_tanks_tanks_note ON tanks')
+        for name, args in self.COMMANDS.items():
+            with self.subTest(command=name):
+                said = self.as_the_program(name, *args)
+                self.assertIn('balik_app is signed in: nothing was done', said)
+                self.assertIn(f'docker compose --env-file farm.env run --rm --no-deps release python manage.py {name}', said)
+        self.assertEqual(rev.missing(), ['core_rev_tanks_tanks_note'])
+
+    def test_the_roles_page_lists_each_and_the_checks_hint_says_the_line(self):
+        page = (ROOT / 'docs' / 'ops' / 'database-roles.md').read_text(encoding='utf-8')
+        for name in self.COMMANDS:
+            self.assertIn(f'dc run --rm --no-deps release python manage.py {name}', page)
+        with connection.cursor() as cursor:
+            cursor.execute('DROP TRIGGER core_rev_tanks_tanks_note ON tanks')
+        [warning] = checks.revision_triggers(None)
+        self.assertIn(typed('core_rev_repair'), warning.hint)
+
+    def test_every_command_that_sets_a_trigger_aside_asks_first(self):
+        """A new one that changes a table or a trigger is named here, or asks as these do."""
+        for name, app in ours().items():
+            path = ROOT / app / 'management' / 'commands' / f'{name}.py'
+            text = path.read_text(encoding='utf-8')
+            if re.search(r'schema_editor|ALTER TABLE|erasure\.erase|rev\.repair|rev\.drop_hypertable', text) \
+                    and name != 'check_pending_constraints':             # collects the SQL, changes nothing
+                with self.subTest(command=name):
+                    self.assertIn(f"needed('{name}", text)
+                    self.assertIn(name, self.COMMANDS)
+
+
+class BackupUnderWayTests(TestCase):
+    """What the jobs ask before a check of the records begins (deploy/web/jobs.sh): the backup's programs name themselves in the
+    database's list of sessions, which every role may read."""
+
+    def said(self):
+        out = StringIO()
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_stat_clear_snapshot()')            # the list is read once a transaction, and a test is one
+        call_command('backup_under_way', stdout=out)
+        return out.getvalue().strip()
+
+    def test_it_says_which_backup_runs_and_nothing_when_none_does(self):
+        self.assertEqual(self.said(), '')
+        other = connection.copy()
+        self.addCleanup(other.close)
+        with other.cursor() as cursor:
+            cursor.execute("SET application_name = 'pg_dump'")
+            until(lambda: self.said() == 'a backup is being taken (pg_dump)', 10, 'the dump seen')
+            cursor.execute("SET application_name = 'psql'")
+            until(lambda: self.said() == '', 10, 'the dump over')

@@ -10,6 +10,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core import roles as core_roles
 from core import access
 from core.models import AccessEvent
 from farm.models import ProductionDepartment, Site
@@ -131,11 +132,11 @@ class WhoseNamesTests(OnSiteCase):
     def test_every_name_is_a_right_of_its_own_in_the_production_manager_role_made_from_now_on(self):
         name = 'on_site_attendancerecord'
         self.assertFalse(Group.objects.filter(permissions__codename=name).exists())             # no role a farm has got it
-        roles.create()
+        core_roles.create(roles.PRESETS)
         self.assertEqual([group.name for group in Group.objects.filter(permissions__codename=name)], ['Production manager'])
         group = Group.objects.get(name='Production manager')
         group.permissions.remove(Permission.objects.get(codename=name))
-        roles.create()
+        core_roles.create(roles.PRESETS)
         self.assertFalse(group.permissions.filter(codename=name).exists())                      # one there is kept as it is
         self.assertIn(read.EVERY_NAME, {access.perm_name(permission) for permission in access.permissions()})
         self.assertEqual(access.implied({read.EVERY_NAME}), {read.EVERY_NAME, 'hr.view_attendancerecord'})

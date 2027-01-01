@@ -5345,6 +5345,12 @@ recorded as not for food, which the line says: "It is recorded as “Destroyed, 
 after the harvest, a longer course, a corrected temperature, a medicine's withdrawal changed), each with whether someone
 acknowledged it or not: an acknowledgement counts only for the harvest, the batch and the withdrawal it names (when the
 harvest was recorded, or when the write that brought it inside was), never for another withdrawal of the same harvest.
+**Once a day the server asks it** (`--check`, `deploy/web/jobs.sh`): it fails on the ones that may have gone to food and that
+nobody has acknowledged for the end the withdrawal has now (`withdrawal.unacknowledged`). Every write of a person is asked
+about, so such a harvest came inside without one (a probe's day closed late, a release that counts otherwise, rows brought
+in), and nobody knew. A person who may change treatments answers for it with `manage.py withdrawal_acknowledge --by ...
+--reason ...` (`services.acknowledge_inside`): the guard's question, its fingerprint, its acknowledgement and its critical log
+entry, on the harvest itself ("Acknowledged when it was found afterwards").
 It ends with one count line of each, also when it is none ("No harvest lies inside a medicine withdrawal.", "1 live
 delivery lies inside a medicine withdrawal.").
 
@@ -5869,8 +5875,8 @@ share with any active account that has a role.
 
 **An outside researcher** (a visiting scientist, a partner's student) is an ordinary account; there are no guest
 accounts (owner decision of 23.11.2026). The platform admin creates the account (Administration › Users) and gives it
-a narrow role: `manage.py experiments_roles` makes **Research collaborator** (Experiments: read, nothing else; `--language
-nb` or `tr` names it in that language), which shows the Research menu and no farm page. The experiment's lead then adds
+a narrow role: the ready role **Research collaborator** (Experiments: read, nothing else; Roles › Start from a ready role, or
+`manage.py ready_roles research-collaborator`), which shows the Research menu and no farm page. The experiment's lead then adds
 the person to its team, or shares a part with them, on the experiment's own pages, and they read that experiment and its
 own pages; any other sealed experiment, and every farm page, stays closed to them. Taken off the team (or the share
 revoked) they read nothing of it from their next page on (`experiments/tests/test_collaborator.py`).
@@ -7203,7 +7209,8 @@ the device.
 - **Checked, not trusted**: `sensors/storage.py` is the one definition of the above (no retention job on the readings
   or a rollup and no job that calls `drop_chunks`; each rollup's refresh policy over 75 days, the daily job and the
   compression policies there; the late limit a day inside the window; the rollups exactly the ones the code reads,
-  `read.ROLLUPS`; none of those jobs failing its last run; the readings and every rollup compressed per channel, the
+  `read.ROLLUPS`; none of those jobs failing its last run, switched off or
+  run less often than its migration set it (`EVERY`); the readings and every rollup compressed per channel, the
   hypertables' settings and every compressed chunk's). It cannot see a job that calls a function that calls
   `drop_chunks`, a job or a person deleting readings by age with DELETE, nor a host cron or `pg_cron` doing either,
   and it knows the daily job by its name. **Readings refused as too old are loud**: the heartbeat fails on any in
@@ -7265,7 +7272,8 @@ the device.
 - `manage.py sensors_ingest_role --password-file FILE` lets the ingest's database role (NOLOGIN after the migration) sign
   in; `--disable` closes it. Only the password's SCRAM-SHA-256 verifier, made by libpq on this side, reaches the server
   (a server that logs DDL logs no secret), and a privileged role (a superuser, one that may create roles or databases,
-  a table owner) is refused: `--role` opens a least-privilege service role only (L-15).
+  a table owner) is refused: `--role` opens a least-privilege service role only (L-15). For development and a server without
+  the farm's stack; there the role has its secret file's password from the first start (docs/ops/database-roles.md).
 - `manage.py sensor_broker_sync [--passwd PATH] [--acl PATH] [--extra OPS_LINES] [--check]` writes Mosquitto's files from
   the credentials and devices (atomic replace; by default into `SENSORS_BROKER_AUTH_DIR`, `.sensors/broker-auth`), then
   `docker compose kill -s HUP mosquitto` makes the broker read them. Replacing a credential's secret (Credentials, Replace the secret)
@@ -7367,7 +7375,7 @@ department stands under. Anyone else who may write departments creates them with
 left as it is; the field says why, and the role matrix says it under both areas. A department they bring back in the admin
 (with its site too) comes without its manager, logged and said (`AuditedModel.withheld_on_restore`). So the job of setting up
 departments whole takes Production departments (or Departments) with Create and Edit **and** Everyone on Employees. On a new
-farm that is the platform admin (`createsuperuser`); neither starting role of `hr_roles` writes departments. The order: the
+farm that is the platform admin (`createsuperuser`); neither of the ready production roles writes departments. The order: the
 site, the departments, the accounts with their roles, the manager on each department, then the people and their placement.
 
 ### Departments (`/hr/departments/`)
@@ -7789,10 +7797,10 @@ production people in Production, with the same permission.
 - **Approving leave** opens a dialog with the person's planned shifts inside the request (`hr.read.leave_impact`) to cover; it never
   blocks the approval. Nobody decides their own leave (service and trigger), so a sole production manager's own request goes to a head
   of production or HR.
-- **Roles.** `manage.py hr_roles` creates **Production manager** (Today, Attendance with entering presence and correcting a
+- **Roles.** Two of the ready roles (Roles and users): **Production manager** (Today, Attendance with entering presence and correcting a
   stretch, every name on People on site (Names on site), Shift schedule with planning and clearing a day, Leave requests with deciding,
   All production; no voiding of a stretch, no Team list, chart or settings, and office people on that list alone) and **Production worker** (own Today, own week with Crew,
-  own leave) when they do not exist, and keeps a role an administrator changed as it is (`hr/roles.py`, never run on migrate).
+  own leave). Made once, and a role an administrator changed is kept as it is (`hr/roles.py`, never run on migrate).
   Clearing a day and entering and correcting attendance are the owner's addition of 2026-11-10 (F-203: the manager closes
   a forgotten clock-out). A Production manager role made before it gets the three rights from migration
   `hr/0012_production_manager_rights`, one activity-log row per right given (by `system`); a right the role held already
@@ -8181,7 +8189,9 @@ from which device, how late) is logged. The server side is built; the push trans
     the row says stopped, exit 0. Its intervals are counted on the monotonic clock: a server clock that jumps neither
     stops nor hurries them;
   - its timings are the deployment's (`settings.ALARM_WORKER`, each from the environment, refused at start when they
-    make no sense), not the farm's rules; the Alarms page shows them read-only beside the worker's figures (state, last
+    make no sense), not the farm's rules; three of them a large farm may have to raise (`ALARM_WORKER_STALE_AFTER`,
+    `ALARM_WORKER_HANG_EXIT`, `ALARM_WORKER_STATEMENT_TIMEOUT`, and the dead man's two: `deploy/farm.env.example`), the
+    others are the developer's alone (Production settings); the Alarms page shows them read-only beside the worker's figures (state, last
     pass and how long it took, last round through the outbox, notifications waiting and the oldest, criticals that
     cannot be delivered; the coordinator's call on the review: no page edits them);
   - **landing**: the worker is a compose service of its own, started with `docker compose --profile alarms up -d` (a
@@ -8320,7 +8330,8 @@ The page lists every setting the form has (`core.readable`), so a new one is on 
 What the farm's server says of itself, for the person at the farm who answers for the platform and does not sign in to the
 server: when it was last heard, the last backup, the last copy off the server, the last backup that was restored and
 counted, how full the disk is, and every check of its heartbeat with what it means for the farm when it is not in order (the
-services, the scheduled jobs, the alarm worker, the certificates, an upgrade left half done). `core/server.py`, one
+services, the scheduled jobs, the daily checks of the farm's records, the alarm worker, the certificates, an upgrade left half
+done). `core/server.py`, one
 server-drawn body for both looks (`templates/core/_server.html`), asked for again every minute while the page is in view. An
 access area of its own (**Server**, Read only): whoever a role gives it, nobody by default but the platform admin.
 
@@ -8389,7 +8400,8 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   rights as the list of roles says them; "Start from this role" opens the new-role form filled in, and what the platform
   admin saves there is a role like any other. Nothing is made by itself, on migrate or for a person, and a role that has the
   name (in any of the three languages, whatever its letters) is named there and left as it is. `manage.py ready_roles`
-  lists them, `manage.py ready_roles fish-health store-keeper --language nb` makes those as they are, each logged.
+  lists them, `manage.py ready_roles fish-health store-keeper --language nb` makes those as they are, each logged, and leaves
+  the ones there are, in whatever language they are named.
 
   | Ready role | Is for | Leaves out |
   |---|---|---|
@@ -8587,7 +8599,8 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
     would be converted and which entries' contact lists cannot be taken apart: run it on a copy of the database first.
     Stop every server running the old code before `migrate` (it would write plain values behind the conversion);
     afterwards `manage.py check --database default` (core.W004) counts plain values under private labels, and
-    `manage.py private_log_values` converts what an old server left.
+    `manage.py private_log_values` converts what an old server left (as the tables' owner, as every command that sets the
+    log's trigger aside: docs/ops/database-roles.md; run as another role it says the line to type and does nothing).
   - **A stranger's address is erased from the log on request** (the owner's decision of 2026-11-11). An invitation
     sent to a mistyped address leaves that address in `account_mails` and in the account's log rows (`Email`,
     `Sent to`, `Link sent to`). `manage.py erase_stranger_address ADDRESS` lists what would change and, for each
@@ -8806,19 +8819,23 @@ there was then (`core_rev_ensure`). A reader ensures its keys, then stamps them,
 - `manage.py core_rev_repair` (the warning's hint) makes the missing triggers again exactly as their migrations made
   them (`core.rev.operations()`), then rebuilds every revision, since changes may have passed unseen meanwhile. It does
   nothing when none is missing, and fails, naming them, when a trigger is still missing after it (REVIEW-impl-7 I7-4:
-  the TimescaleDB move stops at its step 6 then, before the dump on the new release).
+  the TimescaleDB move stops at its step 6 then, before the dump on the new release). It and the command below run as the
+  tables' owner, on a farm's server in the release service's container (docs/ops/database-roles.md): as another role each
+  says the line to type before it begins (`core/management/owner.py`), and core.W005's hint names it too.
 - `manage.py core_rev_drop_hypertable_triggers` before a TimescaleDB update (`ALTER EXTENSION timescaledb UPDATE`):
   an update step renames the constraints of every hypertable chunk and cannot rename a constraint trigger, which every
   `_apply` trigger is (2.17.2 to 2.32.1 stopped on `water_measurements` with "constraint ... does not exist", half-moved).
   It drops the triggers of every tracked table that is a hypertable (found from `TRACKED`, the chunks follow), in one
   transaction, and drops nothing and names it when another constraint trigger sits on a hypertable. `core_rev_repair`
   makes them again after the update. `deploy/scripts/timescaledb-move.sh` runs both (docs/ops/upgrade.md).
-- `manage.py core_rev_rebuild` after a restore of the database, a load run with the triggers off, or a session run with
-  `session_replication_role = replica` (which skips ordinary triggers): every revision moves past every stored figure's
-  stamp and a floor is set for keys seen later, so every stored figure is built again. It locks `core_rev` first (SHARE
-  ROW EXCLUSIVE: readers go on, the commits of writes to tracked tables wait until it ends, a second or less) and reads
-  the largest revision only then, so a committing writer neither deadlocks with it nor has its revision set back (a
-  deterministic test holds both).
+- `manage.py core_rev_rebuild` after a load run with the triggers off or a session run with
+  `session_replication_role = replica` (which skips ordinary triggers), and after a restore of a dump, where nobody
+  has to think of it: `agent.sh restore-dump` leaves a mark on `core_rev` (`rev.RESTORED`, the table's comment), and
+  the release step, which runs before anything serves, rebuilds when it finds it and takes it off
+  (`--after-restore`). Every revision moves past every stored figure's stamp and a floor is set for keys seen later,
+  so every stored figure is built again. It locks `core_rev` first (SHARE ROW EXCLUSIVE: readers go on, the commits
+  of writes to tracked tables wait until it ends, a second or less) and reads the largest revision only then, so a
+  committing writer neither deadlocks with it nor has its revision set back (a deterministic test holds both).
 - A migration that writes a tracked table and then alters it in the same transaction must run `SET CONSTRAINTS ALL
   IMMEDIATE` first (a table with pending deferred trigger events cannot be altered), as farm 0019 and 0021 already do.
 
@@ -8836,8 +8853,9 @@ there was then (`core_rev_ensure`). A reader ensures its keys, then stamps them,
   data-layering audit, M-1). A READ ONLY evaluator can read them.
 - **What bypasses the triggers**, after which `manage.py core_rev_rebuild` must run: TimescaleDB's `drop_chunks` (it
   drops chunks, no row trigger fires), `session_replication_role = replica`, `ALTER TABLE ... DISABLE TRIGGER ALL` on a
-  plain table, a rewrite of a table outside the ORM and SQL (`pg_restore`, a load with `--disable-triggers`, a copy
-  of the files). The reader must also call `core.rev.missing()` and compute live while it names anything, so a dropped
+  plain table, a rewrite of a table outside the ORM and SQL (`pg_restore`, a load with `--disable-triggers`). Not a
+  whole server taken back to a moment (`upgrade.sh back`, a point-in-time restore): its figures and its revisions are of
+  the same moment. The reader must also call `core.rev.missing()` and compute live while it names anything, so a dropped
   trigger never lets a stale row through. `core.rev.STAMPED` gets the stored table's largest stamp, so a rebuild moves
   every revision past it.
 
@@ -10615,6 +10633,8 @@ page):
 | `ACCOUNT_LINK_HOURS` | how long an invitation's or a reset's link works (1 or more) | 24 |
 | `PASSWORD_RESET_MAILS_PER_HOUR` | reset mails one account is sent in an hour (1 or more) | 3 |
 
+On a farm's server they stand in `deploy/farm.env` (`deploy/farm.env.example` has each in a line of plain words).
+
 A development server (`DJANGO_DEBUG` on, the default) without `EMAIL_HOST` uses Django's console backend: the mail is
 printed in the `runserver` terminal, link and all. **With `DJANGO_DEBUG=0` there is no console to fall back on**: the
 mailer is SMTP whatever the environment holds, and the system check `core.checks.mail_is_configured` stops `runserver`,
@@ -10673,9 +10693,12 @@ midnight (if a midnight passes in between, start again at step 3). The dumps hol
 8. If step 2 or 3 stopped half way, remove `F:\dev\balik-wt\landing-old` (`git worktree remove --force`); the script
    removes it on every way out of its own.
 
-**In production** (only with the owner's go-ahead): the same order, with web AND the jobs container stopped from before
-the dump until after the compare (and `--floor`): the jobs run `close_probe_days` on their first turn, and web would
-serve the new ends before the floors exist.
+**In production** `deploy/scripts/upgrade.sh` does it at every upgrade, so that no release moves an end unseen: with web, the
+jobs, the alarm worker and the ingest stopped it dumps the ends with the image that ran until now (step 5), migrates, and
+compares them with the new image before web and the jobs start (step 6): the jobs run `close_probe_days` on their first turn,
+and web would serve the new ends before the floors exist. An `EARLIER` line stops it there; it goes on with the ends kept as
+floors, or with `--withdrawals-end-earlier "<who says so, and why>"`, kept in the upgrade's record. A release from before
+`withdrawal_ends` is said not to be compared (docs/ops/upgrade.md, `core/tests_upgrade.py`).
 
 ### Starting a production server
 
@@ -10689,7 +10712,8 @@ rows against the dump's and removes it; the heartbeat says what it showed and ho
 `core/tests_backup_proof.py`). An upgrade is one command, `sh deploy/scripts/upgrade.sh to <release tag>`, and so is the way
 back (`back`): it runs the runbook's steps in their order, stops at the first that fails and says what state the farm is in
 and what to do; a server that restarts in the middle says `HALF DONE` in the heartbeat until somebody goes on; going back
-after a migration is a restore, says from when everything is lost and wants that moment typed (docs/ops/upgrade.md,
+after a migration is a restore, says from when everything is lost and wants that moment typed; a medicine withdrawal that
+would end earlier on the new release stops it before anything serves that end (docs/ops/upgrade.md,
 `core/tests_upgrade.py`). The web image is
 the `web` stage of `docker/testrunner.Dockerfile`: gunicorn (`deploy/web/gunicorn.conf.py`, threaded workers), the
 catalogs and the static files under hashed names built in, run as an unprivileged user. Before anything serves, the
@@ -10697,8 +10721,11 @@ release step (`deploy/web/release.sh`, as the database's owner role) runs, stopp
 
 ```
 python manage.py check --deploy --fail-level WARNING   # an unsafe or missing production setting, the chemistry core, the mail
+python manage.py check_pending_constraints             # the unapplied migrations' CHECKs against the rows there are
 python manage.py migrate
+python manage.py core_rev_rebuild --after-restore      # after a restore only: every stored figure is built again
 <deploy/db/sql/grants.sql>                             # the app role's rights on what the migrations made
+<chmod under /srv/media>                               # the uploaded files readable for the proxy; one that is not is named
 cp -R /app/staticfiles/. /srv/static/                  # the hashed static files to the proxy's volume
 ```
 
@@ -10733,6 +10760,21 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 - static files under hashed names (ManifestStaticFilesStorage; the proxy keeps them a year, the import map reaches the
   modules by them, `core/templatetags/assets.py`);
 - Django's warnings and errors go to stderr (with DEBUG off Django's own handler prints nothing).
+
+**Which settings a farm may set.** Those `deploy/farm.env.example` lists: `deploy/compose.yml` hands each on, and one left out or
+empty is the program's own default. The program reads a few more, which the stack does not hand on, so a line of them in
+`farm.env` would do nothing. They are the developer's alone (`core.tests_deploy.HandedOnSettingsTests` holds the program,
+compose, the example and this table against each other):
+
+| Setting, the developer's alone | Why no farm sets it |
+|---|---|
+| `ALARM_WORKER_TICK`, `ALARM_WORKER_SWEEP`, `ALARM_WORKER_BACKOFF_MAX`, `ALARM_WORKER_DB_DOWN_EXIT`, `ALARM_WORKER_MAX_FAILURES`, `ALARM_WORKER_LOCK_TIMEOUT`, `ALARM_WORKER_SEND_TIMEOUT`, `ALARM_WORKER_SEND_ROUND` | the worker's pace, which its tests and the promise "within 10 s of a value" stand on |
+| `ATTENTION_CACHE_SECONDS` | how long a page's marks are kept; the upgrade's order counts on it |
+| `DB_CONNECT_TIMEOUT`, `DB_KEEPALIVES_IDLE` | for a database on another machine; a farm's stands beside the program |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | for a console opened under several names; a farm's has one, `SITE_HOST` |
+| `DJANGO_STATIC_ROOT` | the image's own folder (and `DJANGO_MEDIA_ROOT`, set in the image) |
+| `GUNICORN_GRACEFUL_TIMEOUT`, `GUNICORN_MAX_REQUESTS`, `GUNICORN_LOG_LEVEL` | the web server's upkeep; its sizes are the farm's |
+| `CLOCK_GUARD`, `DB_TEST_NAME` | the tests' |
 
 Every secret may come from a file instead of the environment: `DJANGO_SECRET_KEY_FILE`, `DJANGO_AUDIT_DIGEST_KEY_FILE`,
 `DB_PASSWORD_FILE`, `EMAIL_HOST_PASSWORD_FILE` (the first line; both a variable and its file set, or a file that cannot
@@ -11002,34 +11044,34 @@ under the wrong kind, fails.
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings), and the message kept of a device somebody listened to, a day after | The server's jobs, once a day |
+| `backup_under_way` | core | product | Says which backup of the database is being taken now (`pg_dump`, `pg_basebackup`), nothing when none is; reads only | The server's jobs, before a daily check of the records begins |
 | `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay. Deletes the record of sign-ins older than Platform settings › Sign-in says (`core.signin.clear`) | The server's jobs, once a day |
 | `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
-| `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
+| `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | Development, and a server without the farm's stack, at set-up (never a farm: its `roles.sql` gives the role its password, docs/ops/database-roles.md) |
 | `ready_roles` | core | product | Lists the ready roles in words; with names (`fish-health store-keeper`, `--language nb`) creates those when no role has the name, gives them to nobody, never overwrites a role (Roles and users) | The platform admin, at set-up |
-| `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
 | `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); each CHECK is read on the model as its migration's earlier steps leave it, so a CHECK on a column the same migration adds is left to the migration (`checks_in_order`: the populated upgrade rehearsal found the pre-flight stopping with a FieldError on farm 0065, and 0064 has the same shape; `core/tests_pending_checks.py`); asks a migration's own `preflight` too (core 0032: two accounts or roles of one name, by name); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
-| `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator (docs/erasure.md) |
-| `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator (docs/erasure.md, step 8) |
-| `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`; `core_rev_repair` after it (Revisions) |
-| `core_rev_rebuild` | core | product | Moves every revision of `core_rev` past every stored figure's stamp and sets the floor for keys seen later, so every stored figure is built again; names a missing or disabled revision trigger | The database administrator, after a restore, a load with the triggers off or a session in replica mode (Revisions) |
-| `core_rev_repair` | core | product | Makes the missing, disabled or replica-only revision and version triggers (core.W005) again as their migrations made them, then rebuilds every revision and brings a kept table's versions in step with its rows (Row versions); does nothing when none is missing; fails, naming them, when a trigger is still missing after it | The database administrator, on core.W005 (Revisions) |
-| `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | An operator |
+| `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator, as the tables' owner (docs/erasure.md) |
+| `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator; `--apply` as the tables' owner (docs/erasure.md, step 8) |
+| `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`, as the tables' owner; `core_rev_repair` after it (Revisions) |
+| `core_rev_rebuild` | core | product | Moves every revision of `core_rev` past every stored figure's stamp and sets the floor for keys seen later, so every stored figure is built again (`--after-restore`: only when a restored dump still waits for it); names a missing or disabled revision trigger | The database administrator, after a restore, a load with the triggers off or a session in replica mode (Revisions) |
+| `core_rev_repair` | core | product | Makes the missing, disabled or replica-only revision and version triggers (core.W005) again as their migrations made them, then rebuilds every revision and brings a kept table's versions in step with its rows (Row versions); does nothing when none is missing; fails, naming them, when a trigger is still missing after it | The database administrator, as the tables' owner, on core.W005 (Revisions) |
+| `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `loop_changes` | farm | product | Lists the moves to another system, and the changes of a system's parent, that the activity log holds from before they were kept with their moment (farm 0081), for fish on the farm now, so a person puts each right on the unit's page; reads only | An operator, once after the upgrade that brings farm 0081 |
 | `rederive_ph` | farm | product | Puts the stored samples' pH measured on the total, seawater or free scale on the NBS scale again by the application's formula, from what was measured, each change logged with its old value (`--dry-run` reads only; check farm.W001) | The database administrator, at a formula change after the backup (Water chemistry, formula 4) |
-| `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; changes nothing | An operator |
+| `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; `--check` fails when one that may have gone to food has been acknowledged by nobody; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
+| `withdrawal_acknowledge` | farm | product | Says of every harvest and live delivery that `check_withdrawal --check` names that a person has looked at it: the withdrawal guard's question asked after the fact, `--acknowledge` with its fingerprint; stored and logged as critical on each | A person who may change treatments, named with `--by` (docs/ops/incident.md) |
 | `close_probe_days` | farm | product | Closes the temperature probes' days that are over (the probe days a withdrawal's and a fast's degree-days read), each day once, a day per transaction (`--days`), no day begun past `--budget` seconds (the rest the next run's), each step named before it begins and timed after it; an end it would move earlier is kept as a floor | The server's jobs, every hour, with four fifths of their time limit (a day not closed is said on the withdrawal, never assumed) |
 | `probe_days` | farm | product | `backfill`: the probe days of some units for days before they were closed; `correct`: voids a closed day and works it out again; `list`. Each write through the withdrawal guard (`--acknowledge` carries the question's fingerprint) | An operator, named with `--by` |
 | `withdrawal_floors` | farm | product | `list`: the floors that keep a withdrawal from ending earlier than it was shown to; `lift`: lifts one through the withdrawal guard | An operator, named with `--by` |
 | `withdrawal_ends` | farm | product | `dump`: the end of every withdrawal holding fish today and the start of every planned fast; `compare`: against a dump made before a change of the rule, fails on an end that moved earlier unless `--floor` stores it as a floor | The landing of a change of the withdrawal rule (run `dump` on the code before, `compare` on the code after) |
-| `check_inventory` | inventory | product | Every rule of the store from scratch; changes nothing | An operator |
-| `check_reports` | reports | product | Every report against its frozen content and its key; changes nothing | An operator |
-| `check_experiments` | experiments | product | Every started experiment against the rules the database cannot hold; changes nothing | An operator |
-| `experiments_roles` | experiments | product | Creates the Research collaborator role (Experiments: read, nothing else) when no role has its name, in the language given; never overwrites a role | The platform admin |
+| `check_inventory` | inventory | product | Every rule of the store from scratch; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
+| `check_reports` | reports | product | Every report against its frozen content and its key; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
+| `check_experiments` | experiments | product | Every started experiment against the rules the database cannot hold; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `experiments_sealing_preflight` | experiments | product | Before confidentiality goes live: the audiences, experiments without a lead, whole systems held without a booking, ended approvals, shares to inactive accounts, bookings without a tank, how many of the log's old entries name a trial's place to everyone; `--announcement` prints the text for the people; changes nothing | The owner |
 | `experiments_take_lead` | experiments | product | The platform admin takes over an experiment with no live lead: the account named leads it, with a reason, logged on the experiment; refused while it has a lead | The platform admin |
-| `check_hr` | hr | product | What disagrees in the HR records; changes nothing | An operator |
+| `check_hr` | hr | product | What disagrees in the HR records; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `compile_catalogs` | core | build | Builds the `.mo` files from the `.po` files (Babel) | Landing, CI, the tests |
 | `update_catalogs` | core | build | Updates `locale/*/django.po` from the code and the templates | A developer after changing text; CI checks it changed nothing |
 | `data_map` | core | build | Writes `docs/data-map.md` and `.json` (`--check`) | A developer after changing models; CI |
@@ -11588,8 +11630,9 @@ feature releases (6.1 to 6.2) never come in the group, and a new Python or Rust 
 planned moves. Nor is a new nginx minor: the proxy runs nginx's stable branch (even minor, 1.30), whose patches come in the
 group; an odd minor is its mainline (Dependabot once proposed 1.31.0, older than the stable patches it would have
 replaced), and the next stable branch is a planned move. Nor is a new major of `@types/node`: it follows the Node that runs the tests and CI (22, `NODE_VERSION`),
-and the two move together. The TimescaleDB image is pinned by hand in `docker-compose.yml`, `scripts/test.sh`, the workflow and
-`sensors-ingest/tests/run.sh`, and moves in all four together. Dependabot's security updates are a repository setting
+and the two move together. The TimescaleDB image is pinned by hand wherever one is started
+(`docker-compose.yml`, `deploy/db/Dockerfile`, `scripts/test.sh`, `scripts/record_test_world.sh`, the workflow, `sensors-ingest`'s
+scripts) and moves in all of them together: `sensors/tests/test_timescale.py` names one that differs. Dependabot's security updates are a repository setting
 (Settings, Code security), to be switched on by the owner. Dependabot does not regenerate `docker/requirements.lock`: a
 pull request that moves a pin of `requirements.txt` fails the chemcore job (the lock must name the same pins) until the lock
 is regenerated on its branch (README, chemcore, Upgrading).

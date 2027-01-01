@@ -44,6 +44,18 @@ version is compared with the new image's, the deploy check and `check_pending_co
   only one that did not fail before is the upgrade's.
 - **Kept messages**: while the heartbeat says that messages wait to be written, it does not stop the ingest
   ([incident.md](incident.md)); `--anyway` goes on past this too, and loses them.
+- **The medicine withdrawals** end where the farm was told, or the upgrade stops. A release can work them out another way
+  (a corrected rule, another reading of the water's temperature). So step 5 writes down the end of every open withdrawal as
+  the release that ran until now works it out, and step 6, after the migrations and before the console and the jobs start,
+  holds the new release's ends against them (README, Landing a change of the withdrawal rule). One that would end earlier
+  stops it there: fish the farm was told to hold would be free to harvest. The lines `EARLIER` name the unit, the batch, the
+  medicine, until when the fish were held and until when they would be. Ask who answers for the fish's medicines; then
+  either keep the longer ends, with the command it prints (`withdrawal_ends compare ... --floor --reason "..."`: each stays
+  as it was until a person lifts it, [incident.md](incident.md)), or let them end earlier with
+  `to <release tag> --withdrawals-end-earlier "<who says so, and why>"`, which goes past the lines that were shown, no
+  others, and is kept in the upgrade's record (`/var/lib/balik/upgrade/record`) and its log. Then the same `to` again. A
+  release from before `withdrawal_ends` cannot be asked: the upgrade says `NOT COMPARED`, goes on, and says it again at its
+  end; look at the open withdrawals yourselves then.
 - **The monitor alerts meanwhile** (the services are stopped, and the heartbeat says so): tell whoever is on call.
 - **The server restarts in the middle**: the record (`/var/lib/balik/upgrade`, outside the checkout) says how far it came.
   `state` and the heartbeat's line `upgrade:` say `HALF DONE` when nobody is running it, and `none recorded` when none ever
@@ -75,14 +87,20 @@ dc config -q                                                       #    WEB_IMAG
 dc build                                                           # 4. the new images; then, the farm still running:
 dc run --rm --no-deps -T release python manage.py check --deploy --fail-level WARNING     # an unsafe setting, and
 dc run --rm --no-deps -T manage python manage.py check_pending_constraints    # rows a new CHECK constraint refuses
-dc stop web jobs alarms ingest                                     # 5. nothing writes while the schema changes
+dc stop web jobs alarms ingest                                     # 5. nothing writes while the schema changes; the ends
+mkdir -p /var/lib/balik/upgrade/ends && docker inspect -f 'WEB_IMAGE={{.Image}}' "$(dc ps -aq web)" > /var/lib/balik/upgrade/web.before
+                                                                   #    of the withdrawals, by the image that ran until now
+dc --env-file /var/lib/balik/upgrade/web.before run --rm --no-deps -T -u root -v /var/lib/balik/upgrade/ends:/ends manage \
+  python manage.py withdrawal_ends dump --out /ends/before.json
 dc exec -T db psql -X -At -U postgres -d balik -c "SELECT clock_timestamp()"      # the moment to go back to: WRITE IT DOWN
 dc exec -T db psql -X -At -U postgres -d balik -c "SELECT pg_current_xact_id()"   # and its WAL goes to the archive,
 dc exec -T db psql -X -At -U postgres -d balik -c "SELECT pg_switch_wal()"        # (wait until it is there: ls -l)
 dc exec -T backup sh /usr/local/lib/balik-backup/agent.sh ship        # then off the server
-dc up -d                                                           # 6. release runs: check --deploy, migrate,
-                                                                   #    rights, static files; then everything starts.
-                                                                   #    dc logs release: "release: done"
+dc up -d release                                                   # 6. check --deploy, migrate, rights, static files
+docker wait "$(dc ps -aq release)"                                 #    0, and dc logs release says "release: done"
+dc run --rm --no-deps -T -u root -v /var/lib/balik/upgrade/ends:/ends:ro manage \
+  python manage.py withdrawal_ends compare /ends/before.json       #    an end that moved EARLIER: stop, see below
+dc up -d                                                           #    then everything starts
                                                                    # 7. dc ps: every service healthy
 dc exec -T db psql -X -At -U postgres -d balik -f /etc/balik/sql/functions.sql -f /etc/balik/sql/limits.sql   # 8.
 sh scripts/check-roles.sh                                          #    the roles hold on the new tables
@@ -113,6 +131,12 @@ the heartbeat says `backup proof: none yet`. Better at once, by hand, when the u
 **The first release whose firewall script limits the connections of one address** (`PROXY_CONNECTIONS_PER_ADDRESS`,
 [install.md](install.md)): once the code is on the server, `sh scripts/docker-user-rules.sh farm.env` as root puts the rule
 in (the unit does it at the next start of Docker). `farm.env` needs a line only for another number than 500.
+
+**The first release that keeps when a tank moved to another system** (farm 0081), where records were brought along from before it:
+once, when the upgrade is done, `dc run --rm manage python manage.py loop_changes`. It lists the moves the activity log holds from
+before, for fish that are on the farm now; until each is put right on its unit's page (Edit, System: what the line says), the days
+before the move are read from the wrong system's water, a medicine withdrawal's among them. It changes nothing; it is
+done when it says "0 change(s) from before the moves were kept".
 
 `check --database default` also compares the open alarms' queue (`alarm_open`, kept by database triggers) with the
 alarms that have no clearance, both ways (alarms.W001): an open alarm missing from it would never be notified,
@@ -218,7 +242,7 @@ first, like a release.
 | The server's OS (kernel, OpenSSL, Docker Engine) | the host | unattended-upgrades (security), the provider's notices | security updates daily by themselves; a reboot in the monthly window (the reboot test below) |
 | PostgreSQL and TimescaleDB | `deploy/db/Dockerfile` (`timescale/timescaledb:<version>-pg17@sha256:...`) | Dependabot (docker, `/deploy/db`), the PostgreSQL quarterly minor releases, TimescaleDB's releases | a minor/patch within the month; a TimescaleDB release needs `ALTER EXTENSION timescaledb UPDATE` (below) |
 | nginx, Mosquitto, cloudflared | `deploy/compose.yml` | Dependabot (docker-compose, `/deploy`) | within the month; a security fix within the week. nginx stays on its stable branch (even minor, 1.30.x): Dependabot proposes its patches only, a new stable branch (each April) is a planned move, the mainline (odd minor) is never taken |
-| Python packages (Django, gunicorn, psycopg, ...) | `requirements.txt`, `docker/requirements.lock` | Dependabot (pip), the `security` CI job (pip-audit) | as for the images; a Django security release within the week |
+| Python packages (Django, gunicorn, psycopg, ...) | `requirements.txt`, `docker/requirements.lock` | Dependabot (pip) for `requirements.txt` only, the `security` CI job (pip-audit) for both | as for the images; a Django security release within the week. Dependabot never makes the lock again, so its pull request is red until a person does, on its branch (README, chemcore, Upgrading): that is part of the week |
 | Rust crates (ingest, chemistry core) | `Cargo.lock` | Dependabot (cargo), cargo deny advisories in CI | with the next release |
 | restic | `deploy/db/Dockerfile` (version and sha256) | restic's releases (not covered by Dependabot) | checked monthly by a person |
 

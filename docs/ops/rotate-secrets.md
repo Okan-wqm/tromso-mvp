@@ -80,14 +80,16 @@ A server lost with its disks takes its `SECRETS_DIR` with it. What can be made a
 | `restic_password` | **yes, always** | without it no backup can ever be read |
 | `django_audit_digest_key` | **yes, always** | the activity log's private values are digested under it; a new key cannot be compared with the old digests |
 | The repository's credentials (`backup.env`) | yes | the restore service needs them on the new server (or the owner makes a new append-only user) |
-| The MQTT CA key (`mqtt-ca/ca.key`) | **only there**: it leaves the server once the devices have their certificates | a new CA means a new certificate on every device |
-| The proxy CA key (`proxy-ca/ca.key`, VPN-only consoles) | yes | a new CA means installing it again in every browser |
+| The MQTT CA: its key (`mqtt-ca/ca.key`) and its certificate (`mqtt/ca.crt`) | **yes, always**; the key **only there**: it leaves the server once the devices have their certificates | a new CA means a new certificate on every device: until then the broker refuses it and its readings stay away |
+| The proxy CA: its key and its certificate (`proxy-ca/ca.key`, `proxy-ca/ca.crt`; VPN-only consoles) | yes | a new CA means installing it again in every browser |
 | The WireGuard server's private key | yes | a new key means a new configuration on every peer |
 | `postgres_password`, the role passwords, `django_secret_key`, `mqtt_ingest` | no | made again by `make-secrets.sh` on the new server (the restored dump holds no role passwords; sessions and links are lost) |
 | `email_password`, `cloudflared.env` | no | at the provider |
 | The break-glass items ([incident.md](incident.md)) | yes | they are for when the server cannot be reached the usual way |
 
-The safe holds each with the farm's name and the date it was made; a rotation replaces the entry.
+The safe holds each with the farm's name and the date it was made; a rotation replaces the entry. On a new server for the same farm
+all of them go into `SECRETS_DIR` **before** `make-secrets.sh` and `certs.sh` run ([backup-and-restore.md](backup-and-restore.md),
+Restore, step 1): the two keep what is there, and say so when they make one of these anew.
 
 ## MQTT certificates: renewal
 

@@ -219,7 +219,9 @@ Treatments list says "0.4 kg from the store: lot S-2611 (TMC-1, 11.12.2026)".
 - **A last day changed**: the old and the new day (farm/health/services.py:327-335).
 - **A void**: "Voided" with its reason (farm/health/services.py:352-353).
 - **The withdrawal guard's acknowledgement**: one per warning, and a critical entry on the record
-  (farm/health/withdrawal.py `_acknowledge`).
+  (farm/health/withdrawal.py `acknowledge`). A harvest or a live delivery that came inside a withdrawal without anybody's
+  write (a probe's day closed late) is found by the server's daily check and answered for afterwards by a command, with a
+  reason: the same acknowledgement, and the critical entry on the harvest itself (services.py `acknowledge_inside`).
 - **What those entries say** (core-fixes-6a-2 B1, 12c-G2's stored half): the warnings gone past ("Handling warnings
   acknowledged", "Withdrawal warnings acknowledged") are stored with the records they name (the course or medicated
   feeding, a fast's feeding, the units, batches and harvests named) and said when read: their writer's words to a reader

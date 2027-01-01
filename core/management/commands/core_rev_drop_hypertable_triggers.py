@@ -5,6 +5,7 @@ makes them again after the update and rebuilds every revision; `manage.py check 
 from django.core.management.base import BaseCommand, CommandError
 
 from core import rev
+from core.management.owner import needed
 
 
 class Command(BaseCommand):
@@ -12,6 +13,7 @@ class Command(BaseCommand):
             '(core_rev_repair makes them again afterwards).')
 
     def handle(self, *args, **options):
+        needed('core_rev_drop_hypertable_triggers')
         try:
             dropped = rev.drop_hypertable_triggers()
         except rev.ForeignConstraintTriggers as error:

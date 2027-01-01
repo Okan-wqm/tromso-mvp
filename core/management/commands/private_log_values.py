@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
+from core.management.owner import needed
 from core.migrations import _private
 
 
@@ -26,6 +27,7 @@ class Command(BaseCommand):
             if counts['rows'] and _private.key_refusal():
                 self.stdout.write(f'The conversion would be refused here: {_private.key_refusal()}')
             return
+        needed('private_log_values')
         try:
             with transaction.atomic(), connection.cursor() as cursor:
                 found, _counts = _private.plan(cursor)            # for the entries' names; convert plans again itself

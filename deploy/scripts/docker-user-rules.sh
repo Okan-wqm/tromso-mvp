@@ -17,13 +17,18 @@
 #                                                go-live checklist)
 #
 # The subnets are farm.env's EDGE_SUBNET and MQTT_EDGE_SUBNET, the number its PROXY_CONNECTIONS_PER_ADDRESS; a changed
-# number takes the place of the one before (FARM_ENV, default /opt/balik/deploy/farm.env), else the
-# defaults of deploy/compose.yml. As root, on the host. The go-live stack workflow runs it (step network).
+# number takes the place of the one before (FARM_ENV, default /opt/balik/deploy/farm.env); one it does not say is the
+# default of deploy/compose.yml. A file that is not there is refused, and no rule is put in: the networks it would name
+# are not known. As root, on the host. The go-live stack workflow runs it (step network).
 set -eu
 check=0
 if [ "${1:-}" = --check ]; then check=1; shift; fi
 env=${1:-/opt/balik/deploy/farm.env}
-setting() { [ -f "$env" ] && sed -n "s/^$1=//p" "$env" | tail -n 1; }
+if [ ! -r "$env" ]; then
+  echo "FAIL  $env cannot be read: the farm's networks are not known, so no rule is looked at or put in (docs/ops/install.md, step 3)"
+  exit 1
+fi
+setting() { sed -n "s/^$1=//p" "$env" | tail -n 1; }
 front=$(setting EDGE_SUBNET || true)
 edge=$(setting MQTT_EDGE_SUBNET || true)
 front=${front:-172.31.250.0/24}

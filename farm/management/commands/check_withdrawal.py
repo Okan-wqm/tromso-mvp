@@ -1,10 +1,9 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import translation
 
 from farm.health import withdrawal
-from farm.handling.withdrawal import harvest_from, leave_from, source_key
-from farm.models import Batch, HandlingAcknowledgement, Tank, WithdrawalAcknowledgement
-from farm.models.handling import AcknowledgedWarning
+from farm.handling.withdrawal import harvest_from, leave_from
+from farm.models import Batch, Tank
 from farm.stock import read
 
 
@@ -30,6 +29,9 @@ class Command(BaseCommand):
             'batch, kind, fish, the batch the withdrawal is of, end, about, source). Made to be compared with a diff: '
             'run it before and '
             'after a change of the rule (a landing) on the same data and keep both files with the landing.'))
+        parser.add_argument('--check', action='store_true', help=(
+            'Fail (exit 1) when fish that may have gone to food left inside a withdrawal and nobody has acknowledged it: '
+            'what the server asks once a day.'))
 
     def handle(self, *args, **options):
         with translation.override('en'):
@@ -37,7 +39,13 @@ class Command(BaseCommand):
                 return self.listing()
             self.held_now()
             self.unresolved()
-            self.harvested_inside()
+            found = self.harvested_inside()
+            open_ones = withdrawal.unacknowledged(found) if options['check'] else []
+        if open_ones:
+            raise CommandError(
+                f'{len(open_ones)} of them went to food, or may have, and nobody has acknowledged it. Decide with the vet and '
+                'the responsible manager what is to be done about the fish, then say so: manage.py withdrawal_acknowledge '
+                '--by <user name> --reason "<what was decided, and by whom>".')
 
     def unresolved(self):
         """The old courses whose end is unknown and which hold nobody any more (withdrawal rule 8)."""
@@ -102,27 +110,10 @@ class Command(BaseCommand):
         """Every harvest and every live delivery (the owner's decision 13 of 19.11.2026: a live delivery is a harvest
         also after the fact) that lies inside a withdrawal, each in its own words, and whether it was acknowledged."""
         found = withdrawal.harvests_inside()
-        operations = {each.operation_id for each in found}
         delivered = {each.operation_id for each in found if each.delivery}
-        # An acknowledgement counts for the harvest, the batch and the withdrawal it names, never for another one, and up
-        # to the end it was given for: a withdrawal that ends later now is not acknowledged (cross-review 2, 8).
-        given = {}
-        for operation, batch, source, until in HandlingAcknowledgement.objects.filter(
-                operation_id__in=operations, warning=AcknowledgedWarning.WITHDRAWAL, batch__isnull=False).values_list(
-                'operation_id', 'batch_id', 'withdrawal_source', 'withdrawal_until'):
-            what = 'the delivery' if operation in delivered else 'the harvest'
-            given.setdefault((operation, batch, source), []).append((what, until))
-        for row in WithdrawalAcknowledgement.objects.filter(harvest_id__in=operations):
-            given.setdefault((row.harvest_id, row.batch_id, row.source), []).append((f'the {row.record_type}', row.until))
-        for each in found:
+        for each, rows in zip(found, withdrawal.acknowledgements(found)):
             line = each.line
             delivery = each.delivery
-            # The acknowledgements name the batch that is held: the harvested one, or one that shared its unit (S-02).
-            # ... or the harvested batch itself, when its fish are held because they shared a unit before (S-03: the
-            # harvest's warning named them, the unit's line).
-            source = source_key(each.withdrawal.source)
-            rows = [row for batch_id in dict.fromkeys((each.batch.pk, line.batch_id))
-                    for row in given.get((each.operation_id, batch_id, source), [])]
             acknowledged = self.acknowledged(rows, each.until, delivery)
             if each.own:
                 whose = ''
@@ -150,15 +141,16 @@ class Command(BaseCommand):
                 f'{deliveries} live deliver{"y lies" if deliveries == 1 else "ies lie"} inside a medicine withdrawal.'))
         else:
             self.stdout.write(self.style.SUCCESS('No live delivery lies inside a medicine withdrawal.'))
+        return found
 
     @staticmethod
     def acknowledged(rows, until, delivery=False):
         """How a harvest (a live delivery) inside a withdrawal ending `until` (None: unknown) was acknowledged: by the
         acknowledgement that covers that end (given for an end as late or later), else not, with the end the latest one
         was given for."""
-        covering = [(what, given) for what, given in rows if given is None or (until is not None and until <= given)]
+        covering = withdrawal.covering(rows, until)
         if covering:
-            return f'Acknowledged when {covering[0][0]} was recorded.'
+            return f'Acknowledged when {covering[0][0]}.'
         if rows:
             latest = max((given for _what, given in rows), key=lambda day: day.toordinal())
             return (f'Not acknowledged (acknowledged for {_end(latest, delivery=delivery)}; now '

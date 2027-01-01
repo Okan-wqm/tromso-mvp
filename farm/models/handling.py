@@ -258,7 +258,9 @@ class WithdrawalAcknowledgement(models.Model):
     lies inside a withdrawal (`harvested`, naming the harvest), a live delivery already recorded does (`delivered`,
     naming the delivery in the same column: the owner's decision 13 of 19.11.2026, a live delivery is a harvest also
     after the fact), fish held today are freed by it (`released`), or fish
-    that had been let go are held again by it (`held`: a longer ceiling for the ends without a rule). It
+    that had been let go are held again by it (`held`: a longer ceiling for the ends without a rule). A harvest or a
+    delivery that came inside without a person's write (a probe's day closed late, a release that counts otherwise) is
+    found by the daily check and acknowledged afterwards, naming itself (services.acknowledge_inside). It
     names the write (`record_type`, `record_id`, `record_label`, as the activity log names records), the batch, the
     withdrawal (`source`: "treatment:<id>" or "feeding:<id>") and what was shown, and who went on and when. Append-only:
     the database refuses an edit or a delete (migration farm 0027); the write's log entry is critical."""

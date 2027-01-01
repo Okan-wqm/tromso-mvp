@@ -12,6 +12,8 @@ from django.conf import settings
 from django.template.loader import render_to_string
 from django.utils import translation
 
+from . import checks
+
 FOLDER = Path(settings.BASE_DIR, 'frontend', 'test', 'pages')
 NOW = datetime(2026, 11, 6, 9, 19, tzinfo=tz.utc)
 
@@ -409,8 +411,15 @@ PAGES = {'meal': _meal, 'stock': _stock, 'water': _water, 'card-en': lambda: _ca
          'strip-units': _strip, 'strip-split': lambda: _strip(alarms=1), 'alarm-watch': _alarm_watch}
 
 
+class NotBuilt(Exception):
+    """The browser code is not compiled here, so the shell would print without its scripts: parts written from it would be
+    wrong, and the committed ones look out of date when they are not."""
+
+
 def rendered():
     """{file name: what the templates print now}, at a fixed moment (an age said in a title stays the same)."""
+    if problems := checks.build_problems():
+        raise NotBuilt(f'The compiled browser code: {"; ".join(problems)}. {checks.HINT}')
     with translation.override('en'), mock.patch('django.utils.timezone.now', return_value=NOW):
         return {f'{name}.html': make().strip() + '\n' for name, make in PAGES.items()}
 

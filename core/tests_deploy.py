@@ -2,6 +2,7 @@
 production image holds every application, every image a server runs is pinned by digest, and no secret is in the
 repository. What the files do is proved by the production stack's workflow (.github/workflows/go-live-stack.yml)."""
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -323,6 +324,19 @@ esac
 """
 
 
+class AccessExampleTests(SimpleTestCase):
+    """deploy/cloudflare/access-application.example.json is what a person copies into Cloudflare: it may not allow what
+    docs/ops/access.md forbids (the one-time PIN by e-mail as the only thing asked)."""
+
+    def test_every_policy_requires_a_login_with_a_second_factor(self):
+        example = json.loads((BASE / 'deploy' / 'cloudflare' / 'access-application.example.json').read_text(encoding='utf-8'))
+        for policy in example['policies']:
+            with self.subTest(policy=policy['name']):
+                [asked] = policy['require']
+                self.assertIn('second factor', asked['login_method']['id'])
+                self.assertNotIn('pin', asked['login_method']['id'].lower())
+
+
 class FirewallRulesTests(SimpleTestCase):
     """deploy/scripts/docker-user-rules.sh: what the host's firewall holds for the stack. That the rules do what they say
     is the stack workflow's to show (the way out) and was tried by hand (the connections of one address)."""
@@ -378,6 +392,16 @@ class FirewallRulesTests(SimpleTestCase):
         self.run_script()
         done = self.run_script('--check')
         self.assertEqual((done.returncode, [line[:6] for line in done.stdout.splitlines()]), (0, ['ok    '] * 3))
+
+    def test_a_settings_file_that_is_not_there_is_refused_and_no_rule_is_guessed(self):
+        self.settings.unlink()
+        before = self.rules.read_text(encoding='utf-8')
+        for args in ([], ['--check']):
+            with self.subTest(args=args):
+                done = self.run_script(*args)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(f'{self.settings} cannot be read', done.stdout)
+                self.assertEqual(self.rules.read_text(encoding='utf-8'), before)
 
     def test_a_number_that_would_let_nobody_in_is_refused_and_the_other_rules_stay(self):
         for number in ('0', 'many', '-1', '5 0', '19'):
@@ -454,6 +478,101 @@ class SecretsTests(SimpleTestCase):
         for host in hosts:
             with self.subTest(host=host):
                 self.assertTrue(host.endswith('.invalid'), host)
+
+
+class SafeTests(SimpleTestCase):
+    """What a farm that is restored must bring from the owner's safe (OPS-2): the two scripts that would make it anew say so when
+    they do, never when it is there, and the restore begins with the one table that names all of it."""
+    KEPT = ('restic_password', 'django_audit_digest_key', 'backup.env', 'mqtt-ca/ca.key', 'mqtt/ca.crt', 'proxy-ca/ca.key',
+            'proxy-ca/ca.crt')
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.secrets = Path(folder.name)
+        (self.secrets / 'mqtt_passwd_extra').write_text('ingest:$7$x\n', encoding='utf-8')     # made in the broker's own image: no Docker here
+
+    def run_script(self, *words):
+        done = subprocess.run(['sh', str(BASE / 'deploy' / 'scripts' / words[0]), *words[1:]], capture_output=True, text=True,
+                              env={**os.environ, 'SECRETS_DIR': str(self.secrets)}, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_a_key_and_an_authority_made_anew_are_said_and_those_brought_along_are_not(self):
+        said = self.run_script('make-secrets.sh')
+        for name in ('django_audit_digest_key', 'restic_password'):
+            self.assertRegex(said, rf"made {name}\n  NEW[.:] (.|\n)*?brings its own from the owner's safe")
+        self.assertEqual(said.count('NEW'), 2)                                                      # the others can be made again
+        self.assertNotIn('NEW', self.run_script('make-secrets.sh'))
+        for words, files in ((('certs.sh', 'mqtt-ca'), 'mqtt/ca.crt and mqtt-ca/ca.key'),
+                             (('certs.sh', 'proxy-internal', 'farm.test'), 'proxy-ca/ca.crt and proxy-ca/ca.key')):
+            with self.subTest(words=words):
+                said = self.run_script(*words)
+                self.assertIn(f'made {files}\n  a NEW authority: ', said)
+                self.assertIn(f'must bring its own ({files})', said)
+        for name in ('fullchain.pem', 'privkey.pem'):
+            (self.secrets / 'tls' / name).unlink()
+        self.assertNotIn('NEW', self.run_script('certs.sh', 'proxy-internal', 'farm.test'))         # the authority is there
+
+    def test_the_restore_begins_with_everything_the_safe_holds(self):
+        pages = BASE / 'docs' / 'ops'
+        table = (pages / 'rotate-secrets.md').read_text(encoding='utf-8').split('\n## What must also live off the server')[1].split('\n## ')[0]
+        for name in self.KEPT:
+            row = next((line for line in table.splitlines() if f'`{name}`' in line), '')
+            self.assertRegex(row, r'^\|[^|]+\| (\*\*)?yes', name)
+        step = re.search(r'(?ms)^1\. Install the server.*?(?=^2\. )', (pages / 'backup-and-restore.md').read_text(encoding='utf-8'))[0]
+        self.assertIn('[rotate-secrets.md](rotate-secrets.md)', step)
+        self.assertIn('everything the owner\'s safe\n   holds of this farm into `SECRETS_DIR`', step)
+
+
+class HandedOnSettingsTests(SimpleTestCase):
+    """A farm sets its server in farm.env, and compose hands on what it names: a setting the program reads and compose does not
+    name could be written there and would do nothing, without a word. So each is handed on and explained in the example, or named
+    in the README as the developer's alone."""
+    COMPOSE = '\n'.join(line for line in (BASE / 'deploy' / 'compose.yml').read_text(encoding='utf-8').splitlines()
+                        if not line.lstrip().startswith('#'))
+    FROM_THE_FARM = set(re.findall(r'(?<!\$)\$\{([A-Z_0-9]+)', COMPOSE))
+
+    def read(self):
+        """The settings the program itself reads from its environment."""
+        text = ''.join((BASE / name).read_text(encoding='utf-8') for name in ('config/settings.py', 'deploy/web/gunicorn.conf.py'))
+        return set(re.findall(r"(?:environ\.get\(|environ\[|_env\(|_secret\(|_number\()'([A-Z_0-9]+)'", text))
+
+    def given(self):
+        """What the stack gives the program: by compose, or in the image."""
+        image = (BASE / 'docker' / 'testrunner.Dockerfile').read_text(encoding='utf-8')
+        names = set(re.findall(r'(?m)^ +([A-Z_0-9]+):', self.COMPOSE)) | set(re.findall(r'\b(D[A-Z_]+)=', image))
+        return names | {name.removesuffix('_FILE') for name in names}
+
+    def test_what_compose_does_not_hand_on_is_named_as_the_developers_alone_and_nothing_else_is(self):
+        readme = (BASE / 'README.md').read_text(encoding='utf-8')
+        table = readme.split("| Setting, the developer's alone |", 1)[1].split('\n\n', 1)[0]
+        alone = {name for row in table.splitlines()[2:] for name in re.findall(r'`([A-Z_0-9]+)`', row.split('|')[1])}
+        self.assertGreater(len(self.read()), 40)
+        self.assertEqual(self.read() - self.given(), alone)
+
+    def test_every_setting_compose_takes_from_the_farm_stands_in_the_example(self):
+        example = (BASE / 'deploy' / 'farm.env.example').read_text(encoding='utf-8')
+        said = set(re.findall(r'(?m)^(?:# )?([A-Z_0-9]+)=', example))
+        # the disk's limit is the heartbeat's, in its own file on the host (docs/ops/monitoring.md)
+        self.assertEqual(self.FROM_THE_FARM - said, {'HEARTBEAT_DISK_PERCENT'})
+        for name in re.findall(r'(?m)^# ([A-Z_0-9]+)=', example):        # one left out has a line of words above it
+            with self.subTest(name=name):
+                before = example.split(f'\n# {name}=', 1)[0].splitlines()[-1]
+                self.assertRegex(before, r'^(# .+|[A-Z_0-9]+=.*)$')
+
+    def test_a_setting_left_out_is_handed_on_empty_and_is_the_programs_default(self):
+        empty = re.findall(r'(?m)^ +([A-Z_0-9]+): \$\{[A-Z_0-9]+:-\}$', self.COMPOSE)
+        self.assertIn('ACCOUNT_LINK_HOURS', empty)
+        code = ('import json, config.settings as s; print(json.dumps([s.PASSWORD_RESET_TIMEOUT, s.PASSWORD_RESET_MAILS_PER_HOUR, '
+                's.MAIL_SEND_SECONDS, s.SECURE_HSTS_INCLUDE_SUBDOMAINS, s.SECURE_HSTS_PRELOAD, s.KNOWLEDGE_READ_AT_ONCE, '
+                's.ALARM_WORKER]))')
+        found = []
+        for env in ({}, {name: '' for name in empty}):
+            base = {name: value for name, value in os.environ.items() if name not in empty}
+            found.append(subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True, cwd=BASE,
+                                        env={**base, **env}).stdout)
+        self.assertEqual(found[0], found[1])
 
 
 class WebHealthTests(TestCase):

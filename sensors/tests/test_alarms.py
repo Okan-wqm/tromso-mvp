@@ -7,7 +7,7 @@ from datetime import timedelta
 from io import StringIO
 
 from django.contrib.auth import get_user_model
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
@@ -137,6 +137,10 @@ class EvaluateTests(AlarmCase):
         type(self.device).objects.filter(pk=self.device.pk).update(is_active=False)
         alarms.evaluate()
         self.assertFalse(AlarmEvent.objects.filter(closed_at__isnull=True).exists())
+
+    def test_a_wait_below_nothing_is_refused_rather_than_run_once(self):
+        with self.assertRaisesMessage(CommandError, '--loop is the seconds between two checks'):
+            call_command('check_sensors', '--loop', '-3', stdout=StringIO())
 
     def test_the_command_runs_once(self):
         AlarmRule.objects.create(kind='low', severity='warning', channel=self.flow, threshold=10)

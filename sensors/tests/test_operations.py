@@ -13,7 +13,7 @@ from uuid import UUID
 import psycopg
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -40,6 +40,11 @@ class BrokerSyncTests(SensorsCase):
         call_command('sensor_broker_sync', '--passwd', str(self.folder / 'passwd'), '--acl', str(self.folder / 'acl'),
                      *extra, stdout=out)
         return out.getvalue()
+
+    def test_an_extra_file_that_is_not_there_is_named_in_a_line_and_nothing_is_written(self):
+        with self.assertRaisesMessage(CommandError, '/nowhere/extra cannot be read (No such file or directory): nothing was done.'):
+            self.run_sync('--extra', '/nowhere/extra')
+        self.assertEqual(list(self.folder.iterdir()), [])
 
     def test_the_files_hold_the_enabled_credentials_and_each_devices_topic(self):
         self.run_sync()
@@ -142,6 +147,22 @@ class IngestRoleTests(TransactionTestCase):
                 self.assertFalse(self.can_login())
                 with connection.cursor() as cursor:
                     cursor.execute(f'ALTER ROLE {self.ROLE} NO{grant}')
+
+    def test_a_role_that_may_not_change_roles_is_told_before_anything_and_where_a_farm_does_it(self):
+        secret = Path(tempfile.mkdtemp()) / 'pw'
+        secret.write_text('x\n')
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(f'SET LOCAL ROLE {self.ROLE}')
+            try:
+                with self.assertRaisesMessage(CommandError, f'{self.ROLE} may not change roles: nothing was done. On a farm'):
+                    call_command('sensors_ingest_role', '--role', self.ROLE, '--password-file', str(secret), stdout=StringIO())
+            finally:
+                cursor.execute('RESET ROLE')
+        self.assertFalse(self.can_login())
+
+    def test_a_password_file_that_is_not_there_is_named(self):
+        with self.assertRaisesMessage(CommandError, '/nowhere/pw cannot be read (No such file or directory)'):
+            call_command('sensors_ingest_role', '--role', self.ROLE, '--password-file', '/nowhere/pw', stdout=StringIO())
 
     def test_an_empty_password_file_is_refused(self):
         secret = Path(tempfile.mkdtemp()) / 'pw'

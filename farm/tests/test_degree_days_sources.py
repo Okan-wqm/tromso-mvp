@@ -551,6 +551,26 @@ class LandingTests(SourcesCase):
         call_command('withdrawal_ends', *args, stdout=out)
         return out.getvalue()
 
+    def test_a_file_it_cannot_use_is_named_before_the_work(self):
+        with tempfile.TemporaryDirectory() as folder:
+            text = os.path.join(folder, 'text')
+            with open(text, 'w', encoding='utf-8') as file:
+                file.write('{"withdrawals": 3}')
+            with mock.patch('farm.management.commands.withdrawal_ends.dump', side_effect=AssertionError('worked out first')):
+                for args, said in ((('compare', '/nowhere/x.json'), '/nowhere/x.json cannot be read (No such file or directory)'),
+                                   (('compare', text), f'{text} is not what "withdrawal_ends dump" writes'),
+                                   (('dump', '--out', '/nowhere/x.json'), '/nowhere/x.json cannot be written'),
+                                   (('dump', '--out', folder), f'{folder} cannot be written')):
+                    with self.subTest(args=args), self.assertRaisesMessage(CommandError, said):
+                        self.run_command(*args)
+
+    def test_a_list_with_nothing_on_it_says_so(self):
+        for args, said in ((('withdrawal_floors', 'list'), 'No floor holds a withdrawal.'),
+                           (('probe_days', 'list', '--units', 'T-01'), 'No closed probe day for T-01.')):
+            out = io.StringIO()
+            call_command(*args, stdout=out)
+            self.assertEqual(out.getvalue().strip(), said)
+
     def test_an_end_that_would_move_earlier_stops_the_landing_or_is_floored(self):
         for days_ago in range(1, 6):
             self.temperature(self.t1, days_ago, '4')
@@ -570,7 +590,9 @@ class LandingTests(SourcesCase):
                 self.run_command('compare', path)
             self.assertEqual(WithdrawalFloor.objects.count(), 0)
             said = self.run_command('compare', path, '--floor', '--reason', 'The rule of 26.11.2026.')
-        self.assertIn('EARLIER\tT-01', said)
+        # which fish, until when they were held and until when they would be: what an upgrade stops with (deploy/scripts/upgrade.sh)
+        [earlier] = [line.split('\t') for line in said.splitlines() if line.startswith('EARLIER')]
+        self.assertEqual(earlier[1:3] + earlier[5:], ['T-01', self.batch.code, f'was {self.day(-5)}', f'now {self.today}'])
         self.assertIn('1 floors set', said)
         [floor] = WithdrawalFloor.objects.all()
         self.assertEqual((floor.treatment, floor.batch, floor.not_before, floor.origin, floor.reason),

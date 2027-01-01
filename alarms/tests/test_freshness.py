@@ -89,6 +89,9 @@ class HeartbeatRuleTests(AlarmsCase):
 SCANNED = ['alarms/*.py', 'farm/water/evaluate.py', 'farm/water/freshness.py', 'sensors/clock.py']
 NAMED = {
     ('alarms/engine.py', 'LOCK'): "the advisory lock's key: an identity, not a threshold",
+    ('alarms/pages.py', 'MOST_PEOPLE'): 'how many people What opens most names above its lines: the length of a list',
+    ('alarms/tally.py', 'DAYS'): 'the days What opens most is first shown for, which the page lets a person change: no alarm decision',
+    ('alarms/tally.py', 'MOST_DAYS'): 'the most days one page of What opens most counts: a bound on its cost, said on the page',
     ('alarms/watch.py', 'SECRET_LETTERS'): 'the least length of a setting kept out of an error\'s text: not an alarm decision',
     ('alarms/worker.py', 'LOCK'): "the worker's session lock's key: an identity, not a threshold",
     ('alarms/worker.py', 'MS'): 'milliseconds in a second: a unit, not a threshold',

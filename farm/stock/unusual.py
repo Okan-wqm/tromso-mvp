@@ -14,7 +14,9 @@ Asked, in this order:
   grading sorts by size, so its large lot is above the mean: its lots are compared together, one alone when lighter, and a
   heavy one with what the largest so many of the fish can average at the farm's limit (`_too_large`);
 - the same fish recorded already: the same kind, day, units, batch (a stocking's species) and numbers (STK-V4), with who
-  recorded it and when. A weighing recorded twice changes no figure and is not asked about.
+  recorded it and when. A weighing recorded twice changes no figure and is not asked about;
+- deaths recorded for that batch, unit and day that are no longer what the page showed (`Answer.shown`, a round's row: farm/
+  stock/mortality_round.py): someone else recorded some, or voided one, while the round was walked.
 
 Fish a recount finds above the book have a question of their own, at the same share (services
 `_check_count_corrections`)."""
@@ -34,17 +36,18 @@ from core.templatetags.dates import site_clock
 from ..models import StockOperation
 from ..models.stock import AdjustmentReason, MovementKind, OperationKind
 from ..templatetags.stock import number
-from . import read
+from . import read, said
 
 LOSSES = (MovementKind.MORTALITY, MovementKind.CULL)
 
 
 @dataclass(frozen=True)
 class Answer:
-    """What a person's dialog says with its save: the questions ticked (`ack`, their fingerprint; '' none) and the day it
-    was opened on, at the farm."""
+    """What a person's dialog says with its save: the questions ticked (`ack`, their fingerprint; '' none), the day it
+    was opened on, at the farm, and the ids of the day's deaths it showed beside the entry (`shown`; None: it shows none)."""
     ack: str = ''
     opened: date | None = None
+    shown: frozenset | None = None
 
 
 def questions(kind, day, entries, answer, today, species=None, by=None, place=None):
@@ -69,8 +72,12 @@ def questions(kind, day, entries, answer, today, species=None, by=None, place=No
         if entry.sample_count and entry.sample_count > book.get(_key(entry), 0) > 0:
             found.append(_sample(entry, day, book[_key(entry)]))
     found.extend(_weights(kind, day, entries, book))
-    found.extend(_twice(kind, day, entries, species, by))
-    return found
+    again = _twice(kind, day, entries, species, by)
+    found.extend(_again(operation, entries) for operation in again)
+    if answer.shown is not None:
+        found.extend(_not_as_shown(entry, day, answer.shown, {str(operation.pk) for operation in again})
+                     for entry in entries)
+    return [question for question in found if question is not None]
 
 
 def fingerprint(asked):
@@ -231,8 +238,22 @@ def _twice(kind, day, entries, species, by):
         if by is not None and operation.created_by_id == by.pk and _reasons(lines) != _reasons(entries):
             continue
         if _fish(lines, species) == _fish(entries, species):
-            found.append(_again(operation, entries))
+            found.append(operation)
     return found
+
+
+def _not_as_shown(entry, day, shown, asked):
+    """The question of a row whose deaths of the day, as the person may read them, are not those the page showed; None when
+    they are, or when all that came since is asked about already (`asked`: ids of the very same fish, `_twice`)."""
+    lines = read.deaths_on([entry.unit.pk], day).get((entry.unit.pk, entry.batch.pk), [])
+    now = {str(line.operation_id) for line in lines}
+    if now - asked <= shown <= now:
+        return None
+    site = entry.unit.production_department.site
+    return lambda: _('What is recorded as dead of %(batch)s in %(unit)s on %(date)s is no longer what this page showed you. '
+                     'Recorded now: %(now)s. Enter only fish that are not among them.') % {
+        'batch': entry.batch.code, 'unit': entry.unit.code, 'date': _day(day),
+        'now': '; '.join(said.death_said(line, day, site) for line in lines) or _('nothing')}
 
 
 def _again(operation, entries):

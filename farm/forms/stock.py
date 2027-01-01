@@ -16,10 +16,11 @@ from core.crud import DRAFT, BoundedModelForm
 from core.formsets import formset_factory
 from core.widgets import DayInput
 
+from .. import words
 from ..handling import check, fasting
 from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank
 from ..models.handling import HandlingKind
-from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, offered_facilities
+from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, needs_facility, offered_facilities
 from ..models.stock import (
     PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason,
     WeightSource, arrivals_from, arriving,
@@ -250,11 +251,23 @@ class HandlingChecked:
         self._handling = None
 
     @property
+    def checked_day(self):
+        """The day the check is of: the one entered, else the one offered. A draft's is still the text typed (`starts_from`):
+        read as the save reads it, so a day whose records the person may not see is not checked (`clean_date`)."""
+        day = getattr(self, 'cleaned_data', {}).get('date') or self.initial.get('date')
+        if isinstance(day, str):
+            try:
+                day = stock_read.day_shown([self.unit], self.fields['date'].clean(day))
+            except ValidationError:
+                day = None
+        return day or self.fields['date'].initial
+
+    @property
     def handling(self):
         """The check for the form's date and batch as entered (else as offered): farm.handling.check.assess."""
         if self._handling is None:
             data = getattr(self, 'cleaned_data', {})
-            day = data.get('date') or self.initial.get('date') or self.fields['date'].initial
+            day = self.checked_day
             batch = data.get('batch')
             if batch is None:
                 share = self.present.get(str(self.initial.get('batch', ''))) or self.only_batch
@@ -351,6 +364,13 @@ class OperationForm(LooksWrong, Acknowledged, EnteredAgain, ServiceErrors, forms
         for name in self.refresh_on:
             self.fields[name].widget.attrs['data-refresh'] = DRAFT
 
+    def starts_from(self, values):
+        """What the dialog shows before it is posted: what was entered so far (a draft, `refresh_on`) or what the voided record
+        it is entered again in place of said (farm.stock.again). It goes before what the dialog, or its plan, offers."""
+        self.initial.update(values)
+        # "The figures are right", ticked before the draft, stays ticked, as after a refusal: the service reads it again
+        self.fields['unusual_ack'].widget.fingerprint = values.get('unusual_ack', '')
+
     def clean_date(self):
         """The day, refused when a record of this unit dated then would be hidden from the person looking (the guard
         of every stock write, farm.stock.services.refuse_withheld, asked by the dialog: core-fixes-6 A1): so its panel
@@ -411,6 +431,82 @@ class MortalityForm(OperationForm):
             measured_weight_kg=data['measured_weight_kg'], notes=data['notes'],
             health_event=data.get('health_event'), replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
+
+
+class MortalityRoundForm(ServiceErrors, forms.Form):
+    """What the rows of a mortality round share: the day the fish died on, the site's today unless changed. `lost`: what was
+    typed on rows that can no longer be drawn (farm/stock/mortality_round.py)."""
+
+    token = forms.UUIDField(widget=forms.HiddenInput)
+    opened_on = forms.DateField(required=False, widget=forms.HiddenInput)
+    # a changed day draws the rows again, with what is recorded on it
+    date = forms.DateField(label=_('Date'), widget=DayInput(attrs={'data-refresh': DRAFT}))
+
+    def __init__(self, *args, today, lost=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lost = lost
+        self.fields['token'].initial = uuid.uuid4()
+        self.fields['date'].initial = self.fields['opened_on'].initial = today
+
+    def clean(self):
+        if self.lost:
+            self.add_error(None, _('Dead fish were entered on a row that is no longer here (%(counts)s): its unit or its batch was '
+                                   'moved, closed or voided since this page was opened. Nothing is saved yet: check those fish, '
+                                   'then record the other rows.') % {'counts': ', '.join(self.lost)})
+        return super().clean()
+
+
+class MortalityRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
+    """One batch in one unit of a mortality round: the dead, their cause and a remark, with the questions of its own. Its
+    prefix names both (`prefix_of`). `share`: the batch there now (farm.stock.read.BatchShare), None when it left since the
+    page was opened; `dead`: its deaths of the day recorded already, whose ids travel with the row (`shown_mark`), so that
+    what somebody else recorded meanwhile is asked about (farm/stock/unusual.py)."""
+
+    count = FishField(label=_('Dead fish'), min_value=0, required=False)
+    cause = forms.ChoiceField(label=pgettext_lazy('mortality', 'Cause'), choices=MortalityCause.choices, required=False,
+                              initial=MortalityCause.UNKNOWN)
+    notes = forms.CharField(label=_('Remark'), max_length=2000, required=False)
+    shown_mark = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    ack_fields = ('unusual_ack',)
+    none_dead = False                   # 0 was typed: looked, and found none dead
+
+    def __init__(self, *args, unit, batch, share=None, dead=(), **kwargs):
+        super().__init__(*args, prefix=self.prefix_of(unit.pk, batch.pk), **kwargs)
+        self.unit, self.batch, self.share, self.dead = unit, batch, share, dead
+        self.fields['shown_mark'].initial = ','.join(str(line.operation_id) for line in dead)
+
+    @staticmethod
+    def prefix_of(unit_id, batch_id):
+        return f'dead-{unit_id}-{batch_id}'
+
+    def entered(self):
+        """Whether the row records anything: a row without a number, or with 0, is skipped (no record says "looked, none
+        dead")."""
+        return bool(self.cleaned_data.get('count'))
+
+    def clean(self):
+        data = super().clean()
+        if 'count' in self.errors:
+            return data
+        self.none_dead = data.get('count') == 0
+        if data.get('count'):
+            if not data.get('cause') and 'cause' not in self.errors:
+                self.add_error('cause', self.fields['cause'].error_messages['required'])
+        elif data.get('notes') or data.get('cause') not in ('', None, MortalityCause.UNKNOWN):
+            self.add_error('count', _('Enter the number of dead fish: a cause or a remark is kept with dead fish only.'))
+        else:
+            # A skipped row holds nothing: neither its 0 nor the cause it was drawn with, which a round sent twice would
+            # otherwise be told was changed (core.already).
+            data['count'], data['cause'] = None, ''
+        return data
+
+    def row(self, opened):
+        """What the service is told of it (services.DeadRow), the page opened on the day `opened`."""
+        data = self.cleaned_data
+        return services.DeadRow(
+            self.unit, self.batch, data['count'], data['cause'], data['notes'], withdrawal_ack=data['withdrawal_ack'],
+            answer=unusual.Answer(data['unusual_ack'], opened, frozenset(filter(None, data['shown_mark'].split(',')))))
 
 
 class CullForm(OperationForm):
@@ -903,8 +999,9 @@ def transport_suppliers():
 
 
 class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
-    """Fish harvested: their count and their round (live) kilos as weighed, and where they went: the
-    slaughter facility, and who carried them."""
+    """Fish harvested: their count and their round (live) kilos as weighed, and where they went: the slaughter facility, and
+    who carried them. Fish that do not go to food may have gone to no facility: the dialog is drawn again once they are said
+    to be destroyed or ensiled (`refresh_on`), and says so before the save (HRV-LATE-1)."""
 
     ack_fields = (*DISEASE_FIELDS, 'unusual_ack')
     count = FishField(label=_('Fish harvested'))
@@ -930,7 +1027,8 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
         help_text=_('Inside a medicine withdrawal the fish cannot be harvested for food: only destroyed or sent to '
                     'ensilage, which is logged as critical.'))
     loss_reason = forms.ChoiceField(
-        label=_('Why they do not go to food'), choices=[('', '---------'), *HarvestLossReason.choices], required=False,
+        label=_('Why they do not go to food'), choices=[('', '---------'), *HarvestLossReason.choices],
+        error_messages={'required': _('Say why they do not go to food: they are reported as a loss with its cause.')},
         help_text=_('Only for fish destroyed or sent to ensilage: from January 2027 they are reported as a loss, with '
                     'this cause.'))
 
@@ -939,42 +1037,79 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
     field_order = ['batch', 'date', 'count', 'measured_weight_kg', 'everything', 'purpose', 'loss_reason', 'facility',
                    'transport', 'vessel', 'notes']
+    refresh_on = ('purpose',)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         species = next(iter(self.present.values())).batch.species if self.present else None
         self.fields['facility'].queryset = offered_facilities(species)
-        self.fields['facility'].empty_label = _('Select a slaughter facility')
+        self.why = self.fields['loss_reason']
+        self._ask_for(self.data.get('purpose'))
         self.fields['transport'].queryset = transport_suppliers()
         self.fields['transport'].empty_label = _('None')
         if self.plan is not None:
             self.initial.update({'count': self.plan.planned_count, 'facility': self.plan.facility_id,
                                  'transport': self.plan.transport_id, 'vessel': self.plan.vessel})
+        if self.is_bound and not self.for_food:       # saved before it was drawn again (the network down): the same, and refused
+            self.data = self.data.copy()
+            self.data['facility'] = self._facility_after(self.data)
 
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get('purpose') in NOT_FOR_FOOD and not cleaned.get('loss_reason') and 'loss_reason' not in self.errors:
-            self.add_error('loss_reason', _('Say why they do not go to food: they are reported as a loss with its cause.'))
-        return cleaned
+    def starts_from(self, values):
+        super().starts_from(values)
+        self._ask_for(self.initial.get('purpose'))
+        if DRAFT in values:
+            self.initial['facility'] = self._facility_after(values)
+
+    def _facility_after(self, values):
+        """The facility the dialog goes on with once the person has said where the fish go. The plan's was offered for fish for
+        food: fish now said to be destroyed or ensiled are offered "No facility" in its place, once (a dialog that asked why
+        they do not go to food has done so, and what is chosen there stays), and fish for food after all the plan's again.
+        Another facility than the plan's stays."""
+        chosen = values.get('facility') or ''
+        planned = str(self.plan.facility_id or '') if self.plan is not None else ''
+        if self.for_food:
+            return chosen or planned
+        return '' if chosen == planned and 'loss_reason' not in values else chosen
+
+    def _ask_for(self, purpose):
+        """What the dialog asks for fish of this `purpose`. Fish for food need their facility (needs_facility), and no reason is
+        asked; one that was posted with them stays in sight, refused. Fish destroyed or sent to ensilage need the reason, and
+        "No facility" is an answer."""
+        self.for_food = purpose not in NOT_FOR_FOOD
+        self.why.required = not self.for_food
+        if self.for_food and not self.data.get('loss_reason'):
+            self.fields.pop('loss_reason', None)
+        else:
+            self.fields['loss_reason'] = self.why
+            self.order_fields(self.field_order)
+        field = self.fields['facility']
+        field.required = needs_facility(purpose)
+        field.empty_label = _('Select a slaughter facility') if self.for_food else words.NO_FACILITY
+        if not self.for_food:
+            field.help_text = _('Choose “No facility” when the fish went to no slaughterhouse: destroyed at the site, or taken '
+                                'to an ensilage tank. Fish sorted out at a slaughterhouse name it.')
 
     @property
     def handling(self):
         """The handling check, and a note when the harvest is recorded from a plan on another day or at another
         facility than planned: the planned-slaughter report counts it as it is recorded (reports.compute.slaughter.placed,
-        12a-G3). Said, never refused."""
+        12a-G3), or not at all when the fish do not go to food. Said, never refused."""
         found = HandlingChecked.handling.fget(self)
         if self.plan is not None and not getattr(self, '_plan_noted', False):
             self._plan_noted = True
-            data = getattr(self, 'cleaned_data', {})
-            day = data.get('date') or self.initial.get('date') or self.fields['date'].initial
-            facility = data.get('facility')
+            day = self.checked_day
+            facility = getattr(self, 'cleaned_data', {}).get('facility')
             facility_id = facility.pk if facility is not None else self.initial.get('facility')
             planned = self.plan.slaughter_on or self.plan.date
-            if day is not None and (max(day, self.plan.slaughter_on or day) != planned or facility_id != self.plan.facility_id):
+            said = {'date': formats.date_format(self.plan.date, 'DATE_FORMAT'), 'facility': self.plan.facility}
+            if not self.for_food:
+                found.notes.append(_('Planned for %(date)s to %(facility)s: fish that do not go to food are not in the '
+                                     'planned-slaughter notice; correct the notice if it was filed.') % said)
+            elif day is not None and (max(day, self.plan.slaughter_on or day) != planned
+                                      or str(facility_id) != str(self.plan.facility_id)):       # a draft's is its text
                 found.notes.append(_('Planned for %(date)s to %(facility)s: the planned-slaughter notice reports this harvest '
                                      'on the day and at the facility it is recorded with here; correct the notice if it was '
-                                     'filed.') % {
-                    'date': formats.date_format(self.plan.date, 'DATE_FORMAT'), 'facility': self.plan.facility})
+                                     'filed.') % said)
         return found
 
     def save(self, user, rows=None):
@@ -985,7 +1120,7 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
             vessel=data['vessel'], everything=data['everything'], notes=data['notes'],
             handling_ack=data['handling_ack'], plan_item=data['plan_item'], replaces=data['replaces'], answer=self.answer,
             token=data['token'], withdrawal_ack=data['withdrawal_ack'], purpose=data['purpose'],
-            loss_reason=data['loss_reason'], disease=self.disease)
+            loss_reason=data.get('loss_reason', ''), disease=self.disease)
 
 
 class EscapeForm(OperationForm):

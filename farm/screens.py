@@ -16,7 +16,7 @@ from .health import views as health
 from .resources.feeding_protocol import FeedingProtocolResource
 from .resources.system import SystemResource
 from .resources.tank import TankResource
-from .stock import opening, records, views as stock
+from .stock import mortality_round, opening, records, views as stock
 from .water import days_page, views as water
 
 TOKEN = "the form's one-time token: the same form sent twice records once"
@@ -25,11 +25,11 @@ LEDGER = 'a ledger is never edited: a mistake is voided and recorded again'
 PROTOCOL_TABLE = 'farm:feedingprotocol_table'
 
 # The dialogs of the stock: each is a form of its own, and the stock service writes the operation and its lines.
-STOCK_DIALOGS = (stock_forms.MortalityForm, stock_forms.CullForm, stock_forms.WeighingForm, stock_forms.TransferForm,
-                 stock_forms.LegForm, stock_forms.GradingForm, stock_forms.OutputForm, stock_forms.HarvestForm,
+STOCK_DIALOGS = (stock_forms.MortalityForm, stock_forms.MortalityRowForm, stock_forms.CullForm, stock_forms.WeighingForm,
+                 stock_forms.TransferForm, stock_forms.LegForm, stock_forms.GradingForm, stock_forms.OutputForm, stock_forms.HarvestForm,
                  stock_forms.DeliveryForm, stock_forms.EscapeForm, stock_forms.CountCorrectionForm,
                  stock_forms.InputLineForm)
-STOCK_WRITE = (stock.stock_input, stock.record_operation)
+STOCK_WRITE = (stock.stock_input, stock.record_operation, mortality_round.mortality_round)
 
 # Columns that came with the source's tables and stay in the database, off the pages: nothing stored is dropped.
 KEPT_AS_IT_CAME = ('facilities', 'settings', 'metadata')
@@ -143,7 +143,7 @@ SCREENS = {
         edit=no(LEDGER),
         delete=(stock.void_operation,),
         read=(stock.production_units, records.stock_records, harvest.harvests),
-        forms=STOCK_DIALOGS + (stock_forms.StockVoidForm,),
+        forms=STOCK_DIALOGS + (stock_forms.MortalityRoundForm, stock_forms.StockVoidForm,),
         fills={'StockVoidForm.reason': 'void_reason'},
         columns={'kind': computed('which dialog was used: stocking, mortality, cull, weighing, transfer, grading, '
                                   'harvest, delivery, escape or count correction')},
@@ -188,8 +188,8 @@ SCREENS = {
     ),
     'WithdrawalAcknowledgement': Screen(
         create=('farm:treatment_record', 'farm:treatment_last_day', 'farm:treatment_void', 'farm:feeding_record',
-                'farm:feeding_void', 'farm:water_record', 'farm:water_round', 'farm:water_void', 'farm:stock_harvest',
-                'farm:stock_transfer', 'farm:stock_void', 'farm:medicine_withdrawals'),
+                'farm:feeding_void', 'farm:water_record', 'farm:water_round', 'farm:water_void', 'farm:mortality_round',
+                'farm:stock_harvest', 'farm:stock_transfer', 'farm:stock_void', 'farm:medicine_withdrawals'),
         edit=no('append-only (a database trigger): what the person went on past stays as it was'),
         delete=no('append-only (a database trigger): voiding the write leaves them as history'),
         read=(gone_past.warnings_gone_past,),

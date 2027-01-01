@@ -115,6 +115,7 @@ from farm.models import (Batch, ClosingBaseline, FeedingRecord, HandlingAcknowle
                          Tank, Treatment, WithdrawalAcknowledgement, WithdrawalFloor)
 from farm.models.feed import FeedType
 from farm.models.handling import AcknowledgedWarning, WithdrawalWarning
+from farm.models.harvest import NOT_FOR_FOOD
 from farm.models.health import TreatmentMethod, WithdrawalBasis
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
@@ -1010,6 +1011,23 @@ class Reached:
     units: tuple = ()               # the codes of the units of this part, when the batch is on sites of different days
     shared: bool = False            # not exposed itself: held because it shared a unit with held fish
     where: tuple = ()               # the codes of the units its lots under this treatment's withdrawal are in now
+    restricted: bool = False        # the person looking may not see the batch: its code is not said
+
+    @property
+    def code(self):
+        """The batch as the person looking reads it."""
+        return str(_('a restricted batch')) if self.restricted else self.batch.code
+
+
+def _as_stored(treatments):
+    """The treatments with the units they were given in as they are stored: the person looking reads none that lies in a cell of a
+    confidential trial today, whenever the course was. No statement for the system and a person from whom nothing is hidden."""
+    if sealing.who() is None or not any(sealing.reach().hidden.values()):
+        return treatments
+    with sealing.system('the medicine withdrawal: the units a course was given in'):
+        stored = (Treatment.all_objects.select_related('medicine', 'before_batch').prefetch_related('units')
+                  .in_bulk([treatment.pk for treatment in treatments]))
+    return [stored.get(treatment.pk, treatment) for treatment in treatments]
 
 
 def of_treatments(treatments):
@@ -1020,7 +1038,14 @@ def of_treatments(treatments):
     counts and the unit's line are one answer. A batch whose held fish are on sites of different days is shown once
     per day (`units`: that part's; `where` names the units of every part, always). A batch the treatment reached whose exposed fish are nowhere any more (harvested out) is shown once,
     without a unit, not held, with the withdrawal the course put on it, read on the day of the units the course was
-    given in. One reader per site's day."""
+    given in. One reader per site's day.
+
+    **What is said of a course never depends on the others asked with it**, whoever is looking. The fish are found from the units it
+    was given in as stored (`_as_stored`): asked by the units the person reads, a course given in a tank that is in a confidential trial
+    today reached nobody, unless another course of the page had the farm read (HLT-LATE-1). What is said of them is the person's: a lot
+    in a unit they may not see is not there, a batch whose fish are all in such units is said as one whose fish are nowhere any more,
+    and a batch they may not see that lies in a unit they do is held there without its code (`Reached.code`)."""
+    treatments = _as_stored(treatments)
     found = {treatment.pk: [] for treatment in treatments}
     given = {treatment.pk: {unit.pk for unit in treatment.units.all()} for treatment in treatments}
     every = {unit_id for unit_ids in given.values() for unit_id in unit_ids}
@@ -1063,6 +1088,8 @@ def of_treatments(treatments):
                 rows.append(Reached(reader.batches[batch_id], reader.of_treatment(treatment, batch_id) if live else None,
                                     False, reader.today))
         found[treatment.pk] = sorted(rows, key=lambda each: (each.batch.code, each.units))
+    if hidden := hidden_rows(Batch, {row.batch.pk for rows in found.values() for row in rows}):
+        found = {pk: [replace(row, restricted=row.batch.pk in hidden) for row in rows] for pk, rows in found.items()}
     return found
 
 
@@ -1071,7 +1098,7 @@ def of_treatments(treatments):
 class HarvestInside:
     """A harvest recorded on a day a withdrawal holds fish of its unit: its own batch, or a batch that shared the unit
     that day (`held`; a net cannot separate the batches of a unit, flow fault S-02): fish that may have gone to food
-    medicated. It arises
+    medicated, unless the harvest is recorded as destroyed or sent to ensilage (`not_for_food`: said so). It arises
     when the withdrawal is entered or grows after the harvest (a backdated treatment, a longer course, a corrected
     temperature, a medicine's withdrawal changed); a harvest made while the withdrawal was known is warned of then
     (farm/handling/check.py). As a warning of a treatment's dialog it is acknowledged like the handling warnings
@@ -1124,7 +1151,8 @@ class HarvestInside:
 
     @property
     def facility(self):
-        """The slaughter facility a harvest went to (None for a live delivery: `destination`)."""
+        """The slaughter facility a harvest went to (None for a live delivery: `destination`; and for fish destroyed or sent
+        to ensilage that went to none)."""
         record = getattr(self.line.operation, 'harvest_record', None)
         return record.facility if record is not None else None
 
@@ -1139,7 +1167,17 @@ class HarvestInside:
         """Where the fish went, as the messages name it: the facility, or the delivery's receiver."""
         if self.delivery:
             return self.destination or _('an unknown receiver')
-        return self.facility.name if self.facility is not None else _('an unknown facility')
+        if self.facility is not None:
+            return self.facility.name
+        # a harvest recorded before the record existed does not say; fish destroyed or ensiled may have gone to none
+        return _('no slaughter facility') if hasattr(self.line.operation, 'harvest_record') else _('an unknown facility')
+
+    @property
+    def not_for_food(self):
+        """Where the fish of a harvest not for food went, in the words of the harvest's own page ("Destroyed, not for food"); ''
+        for fish for food, a live delivery, and a harvest recorded before the record existed, which does not say."""
+        record = getattr(self.line.operation, 'harvest_record', None)
+        return record.get_purpose_display() if record is not None and record.purpose in NOT_FOR_FOOD else ''
 
     @property
     def batch(self):
@@ -1166,15 +1204,18 @@ class HarvestInside:
     def message(self):
         """The warning in the person's language (the activity log builds it in English). A harvest (a live delivery) the
         person may not read is said without its day, unit, batch, fish or where they went, nor how another batch's
-        withdrawal holds them (core-fixes-6a A1's rule for a message about another record, REVIEW-1 M3): the withdrawal's
-        end and the question stand; a unit or a batch they may not see today is not named (`_shown`)."""
+        withdrawal holds them (core-fixes-6a A1's rule for a message about another record, REVIEW-1 M3), and the same whether
+        they went to food or not: the withdrawal's end and the question stand; a unit or a batch they may not see today is not
+        named (`_shown`)."""
         if hidden_rows(StockMovement, [self.line.pk]):
             if self.delivery:
                 return _('A live delivery in confidential work that is not shared with you lies inside this withdrawal '
                          '(%(end)s): medicated fish sold alive may have been eaten.') % {
                     'end': leave_from(self.until, self.approximate)}
             return _('A harvest in confidential work that is not shared with you lies inside this withdrawal (%(end)s): '
-                     'medicated fish may have gone to food.') % {'end': harvest_from(self.until, self.approximate)}
+                     'medicated fish may have gone to food.') % {
+                'end': harvest_from(self.until, self.approximate)} + ' ' + _(
+                'Those who may read that work can see whether they did.')
         sealing.name(StockMovement, [self.line.pk])
         unit, batch = self.line.unit.code, self.line.batch.code
         params = {'date': shown_date(self.line.operation.date), 'unit': _code(Tank, unit),
@@ -1184,6 +1225,10 @@ class HarvestInside:
             text = _('Live delivery of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside '
                      'this withdrawal (%(end)s): medicated fish sold alive may have been eaten.') % {
                 **params, 'end': leave_from(self.until, self.approximate)}
+        elif self.not_for_food:
+            text = _('Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this '
+                     'withdrawal (%(end)s). It is recorded as “%(purpose)s”.') % {
+                **params, 'end': harvest_from(self.until, self.approximate), 'purpose': self.not_for_food}
         else:
             text = _('Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this '
                      'withdrawal (%(end)s): medicated fish may have gone to food.') % {
@@ -2153,7 +2198,7 @@ def unresolved(today=None):
 def without_a_rule(today, before=None, vet=False):
     """[(Batch, Withdrawal)]: every live course with a medicine that has no withdrawal row for the species of a batch
     it reached, every batch of which it is not known whether it was given medicine before it came, and every medicated
-    feeding no in-feed course covers, with the batch: the withdrawals whose end is
+    feeding no in-feed course covers, with the batch (left out, when the person looking may not see it): the withdrawals whose end is
     unknown for want of a rule, which the ceiling of rule 8 bounds. `before`: only those whose last day is before it
     (None: of any age). `vet`: with the courses whose row the vet has set, which the platform's minimum holds too. Only the
     batches of a species without such a row of the medicine are read."""
@@ -2161,6 +2206,7 @@ def without_a_rule(today, before=None, vet=False):
     old = {} if before is None else {'end_date__lt': before}
     treatments = list(Treatment.objects.filter(HOLDS, **old)
                       .select_related('medicine', 'before_batch').prefetch_related('units').order_by('start_date', 'pk'))
+    treatments = _as_stored(treatments)
     rows = defaultdict(list)
     for row in MedicineWithdrawal.objects.filter(medicine__in={each.medicine_id for each in treatments}):
         rows[row.medicine_id].append(row)
@@ -2168,13 +2214,15 @@ def without_a_rule(today, before=None, vet=False):
     batches = Batch.all_objects.select_related('species').in_bulk({pk for ids in reached.values() for pk in ids})
 
     def by_the_platform(treatment, batch_id):
+        if batch_id not in batches:         # not the person's to read: fish a confidential trial left in a tank
+            return False
         row = row_for(rows[treatment.medicine_id], batches[batch_id].species_id)
         return row is None or (vet and row.basis == WithdrawalBasis.VET)
 
     wanted = {each.pk: {pk for pk in reached[each.pk] if by_the_platform(each, pk)} for each in treatments}
     listed = [each for each in treatments if wanted[each.pk]]
-    in_feed = list(Treatment.objects.filter(medicine__isnull=False, method=TreatmentMethod.IN_FEED)
-                   .prefetch_related('units'))
+    in_feed = _as_stored(list(Treatment.objects.filter(medicine__isnull=False, method=TreatmentMethod.IN_FEED)
+                              .prefetch_related('units')))
     old = {} if before is None else {'date__lt': before}
     records = [record for record in FeedingRecord.objects.filter(feed__feed_type=FeedType.MEDICATED, **old)
                .select_related('feed', 'unit') if not any(covers(treatment, record) for treatment in in_feed)]
@@ -2189,7 +2237,8 @@ def without_a_rule(today, before=None, vet=False):
     for record in sorted(records, key=lambda each: (each.date, each.pk)):
         for batch_id in sorted(parts.get(record.pk, ()), key=str):
             found.append((reader.batches[batch_id], reader.of_feeding(record, batch_id)))
-    return found
+    hidden = hidden_rows(Batch, {batch.pk for batch, _held in found})
+    return [(batch, held) for batch, held in found if batch.pk not in hidden]
 
 
 def unresolved_text(batch, held):

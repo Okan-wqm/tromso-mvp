@@ -19,6 +19,7 @@ from core.models import ActiveManager, AuditedModel, SealedManager
 from core.sealing import SealedMixin
 from core.softdelete import held, protected
 
+from .. import words
 from .species import Species, SpeciesLinked
 from .stock import PRODUCTION_CULL_REASONS, Batch, MovementKind, OperationKind, StockOperation
 from .supplier import Supplier, SupplierLink, SupplyCategory
@@ -51,6 +52,14 @@ HarvestLossReason = models.TextChoices('HarvestLossReason', [
     *((reason.name, (reason.value, reason.label)) for reason in PRODUCTION_CULL_REASONS)], module=__name__)
 
 
+def needs_facility(purpose, loss_reason=''):
+    """THE rule of who names a slaughter facility (HRV-LATE-1), asked by the dialog and the stock service and held by the
+    database (`chk_harvest_records_facility`): fish for food go to one, and fish sorted out at the slaughterhouse were at one.
+    Fish destroyed at the site or taken to an ensilage tank went to none, and a place they never went to is a false record:
+    theirs is kept when given, and said as "No facility" when not."""
+    return purpose not in NOT_FOR_FOOD or loss_reason == SLAUGHTER_REJECT
+
+
 class FacilityStatus(models.TextChoices):
     ACTIVE = 'active', _('Active')
     INACTIVE = 'inactive', _('Inactive')
@@ -74,7 +83,7 @@ class SlaughterFacility(SpeciesLinked, AuditedModel):
     """A slaughterhouse harvested fish go to: its name, Mattilsynet's approval number, where it is, the
     species it takes and its operator. Source table: regulatory.slaughter_facilities.
 
-    Every harvest names its facility (HarvestRecord), so a report can be filed per facility; the source filed
+    Every harvest for food names its facility (HarvestRecord), so a report can be filed per facility; the source filed
     every harvest under one "default" facility (HRV-08) whose flag could disappear (HRV-09), and has none
     here. A facility harvests went to is not deleted: it is set inactive, and new harvests offer only active
     ones that take the batch's species (or that list no species)."""
@@ -163,8 +172,9 @@ class LiveHarvests(SealedMixin, models.Manager):
 
 
 class HarvestRecord(models.Model):
-    """Where a harvest went: the slaughter facility (required) and, when someone else carried the fish, the
-    transport supplier and the wellboat or vehicle. One per harvest operation (its primary key), written with
+    """Where a harvest went: the slaughter facility (required of fish for food; none for fish destroyed or sent to ensilage
+    without going to one: `needs_facility`) and, when someone else carried the fish, the transport supplier and the wellboat
+    or vehicle. One per harvest operation (its primary key), written with
     it by the stock service, never edited: voiding the harvest voids it with it (every read goes through
     the live operation). It holds no count, kilos or date: those are the operation's and its line's.
 
@@ -174,8 +184,8 @@ class HarvestRecord(models.Model):
     operation = models.OneToOneField(StockOperation, primary_key=True, on_delete=models.PROTECT,
                                      related_name='harvest_record', limit_choices_to={'kind': OperationKind.HARVEST},
                                      verbose_name=_('Operation'))
-    facility = models.ForeignKey(SlaughterFacility, on_delete=models.PROTECT, related_name='harvests',
-                                 verbose_name=_('Slaughter facility'))
+    facility = models.ForeignKey(SlaughterFacility, null=True, blank=True, on_delete=models.PROTECT,
+                                 related_name='harvests', verbose_name=_('Slaughter facility'))
     transport = SupplierLink(
         Supplier, null=True, blank=True, on_delete=models.PROTECT, related_name='harvest_transports',
         category=SupplyCategory.TRANSPORT, verbose_name=_('Transport'),
@@ -209,12 +219,18 @@ class HarvestRecord(models.Model):
                 condition=Q(loss_reason='') | Q(loss_reason__in=HarvestLossReason.values, purpose__in=NOT_FOR_FOOD),
                 name='chk_harvest_records_loss_reason',
                 violation_error_message=_('Only fish that do not go to food have a reason why.')),
+            models.CheckConstraint(             # needs_facility
+                condition=Q(facility__isnull=False)
+                | Q(purpose__in=NOT_FOR_FOOD) & ~Q(loss_reason=SLAUGHTER_REJECT),
+                name='chk_harvest_records_facility',
+                violation_error_message=_('Fish for food, and fish sorted out at the slaughterhouse, name their slaughter '
+                                          'facility.')),
         ]
         verbose_name = _('harvest record')
         verbose_name_plural = _('harvest records')
 
     def __str__(self):
-        return f'{self.operation} → {self.facility}'
+        return f'{self.operation} → {self.facility or words.NO_FACILITY}'
 
     def clean(self):
         """A new harvest goes to an active facility that takes the harvested batch's species."""

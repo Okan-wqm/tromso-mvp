@@ -264,18 +264,23 @@ class HiddenCourseHarvestTests(PastCellWorld):
     def test_the_harvest_dialog_of_a_day_inside_the_cell_draws_no_withdrawal_of_it(self):
         """The dialog's panel of yesterday (inside the cell) would say the withdrawal of that day, worked out as the
         system: refused, it draws nothing of it; X's member is shown it (core-fixes-6a-2 B4)."""
-        def sent(user):
+        def sent(user, **fields):
             client = Client()
             client.force_login(user)
             data = {'token': str(uuid.uuid4()), 'batch': str(self.open_batch.pk), 'date': self.yesterday.isoformat(),
                     'count': '1', 'measured_weight_kg': '1', 'facility': str(self.facility.pk), 'transport': '',
                     'vessel': '', 'notes': '', 'handling_ack': '', 'purpose': 'destruction',
-                    'loss_reason': 'sick'}
+                    'loss_reason': 'sick', **fields}
             return client.post(reverse('farm:stock_harvest', args=[self.tank.pk]), data, headers={'X-Modal': '1'})
         outside = sent(self.writer)
         self.assertNotContains(outside, f'medicine withdrawal of {self.open_batch.code}', status_code=outside.status_code)
         self.assertContains(outside, GUARD, status_code=422)
         self.assertContains(sent(self.member), f'medicine withdrawal of {self.open_batch.code}', status_code=422)
+        # drawn again when where the fish go changes (a draft, nothing saved: HRV-LATE-1), the same
+        outside, inside = sent(self.writer, _draft='purpose'), sent(self.member, _draft='purpose')
+        self.assertEqual((outside.status_code, inside.status_code), (200, 200))
+        self.assertNotContains(outside, f'medicine withdrawal of {self.open_batch.code}')
+        self.assertContains(inside, f'medicine withdrawal of {self.open_batch.code}')
 
     def test_xs_lead_reads_the_courses_reason(self):
         drawer = page(self, self.lead, 'farm:production_units', unit=self.tank.pk, ui='classic')

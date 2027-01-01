@@ -6,7 +6,7 @@ from .feeding import views as feeding
 from .health import views as health
 from .handling import gone_past
 from .harvest import views as harvest
-from .stock import opening, records, views as stock
+from .stock import mortality_round, opening, records, views as stock
 from .water import days_page, system_page, views as water
 
 app_name = 'farm'
@@ -22,6 +22,7 @@ urlpatterns += [
     path('operations/units/', stock.production_units, name='production_units'),
     path('operations/units/records/', records.stock_records, name='stock_records'),
     path('operations/units/new-batch/', stock.stock_input, name='stock_input'),
+    path('operations/units/round/', mortality_round.mortality_round, name='mortality_round'),
     *(path(f'operations/units/<uuid:pk>/{kind}/', stock.record_operation, {'kind': kind}, name=f'stock_{kind}')
       for kind in stock.OPERATIONS),
     path('operations/units/void/<uuid:pk>/', stock.void_operation, name='stock_void'),

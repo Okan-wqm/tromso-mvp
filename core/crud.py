@@ -48,7 +48,7 @@ from django.utils.crypto import salted_hmac
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext as _, gettext_lazy
 
-from . import audit, formpanels, formpayload, formprops, listprops, navigation, readable, softdelete
+from . import audit, formpanels, formpayload, formprops, listprops, navigation, query as address, readable, softdelete
 from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, own_save_crossed,
                         unchanged)
 from .find import matching
@@ -1042,9 +1042,15 @@ class ResourceView:
 # without a site), the value a DependentSelect's source takes for the same.
 
 
+def offered(request, param, choices, every=None):
+    """The records a filter offers (`choices`, a queryset of those with a row on the list), and the one chosen in the `param`
+    query parameter when it has none (core.query.named): `filter_by` takes them. `every`: all it may name, else every live one."""
+    return address.named(request.GET.get(param, ''), choices, choices.model.objects if every is None else every)[1]
+
+
 def filter_by(request, objects, param, choices, lookup, allow_none=False):
     """Narrows `objects` to the value chosen in the `param` query parameter: a record of `choices` (a
-    queryset) or one of `choices` given as (value, label) pairs; or (`allow_none`) to those without
+    queryset, or a list: `offered`) or one of `choices` given as (value, label) pairs; or (`allow_none`) to those without
     one. Anything else, a stale or malformed value, shows everything.
     Returns the objects and the value the filter shows as chosen."""
     chosen = request.GET.get(param, '')
@@ -1053,7 +1059,7 @@ def filter_by(request, objects, param, choices, lookup, allow_none=False):
     if isinstance(choices, models.QuerySet):
         allowed = {str(pk) for pk in choices.values_list('pk', flat=True)}
     else:
-        allowed = {str(value) for value, _label in choices}
+        allowed = {str(each.pk if isinstance(each, models.Model) else each[0]) for each in choices}
     if chosen in allowed:
         return objects.filter(**{lookup: chosen}), chosen
     return objects, ''

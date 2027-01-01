@@ -881,6 +881,24 @@ questions shown (another figure asks again), and the operation's log entry keeps
 as critical. A write with no person at a page (a command) is asked nothing. Two voids of one operation: the second says who
 voided it, when and why, and changes nothing.
 
+**The day's dead on one page: the mortality round** (`/operations/units/round/`, the button **Mortality round** on Production
+units; `farm/stock/mortality_round.py`). A site, or a production department or a system of it, a row for each batch in a unit
+with fish: the number dead, the cause and a remark. Each row with a number is the mortality the unit's own dialog records
+(`services.record_mortality`, once a row; a void and a correction are that record's own), all of them together or none. An empty
+row is skipped, and so is 0, which the answer says: no record of this program says "looked, and found none dead". What is
+recorded of that batch in that unit on the day already stands in its row, with who and when; what somebody else recorded or
+voided after the page was opened is asked about when the round is saved ("… is no longer what this page showed you. Recorded
+now: …"), so two people do not enter the same fish. Whatever one dialog refuses or asks (more dead than fish, an unusual
+number, the same fish recorded already, a cause "Other" without a remark, a medicine withdrawal the deaths end earlier)
+stands under the row it is about, on all such rows at once, and everything typed stays; each tick answers its own row. The day
+is the site's own, said once above the rows; another day draws the rows again with what is recorded on it. A round sent twice
+is recorded once (a key a row, `services.death_key`). The fish and the places are locked once, in the order of every stock
+write, and the withdrawals are worked out once for the round; only when its deaths change one is each row asked alone. Fish a
+person may not read are no row, and nothing says so. Weighed dead fish and deaths under a health event are recorded from the
+unit.
+What a round is, this one and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
+the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`.
+
 **Fish put into water their species is not marked for are asked about** (XCK-3: the species' three ticks, fresh, brackish and
 sea water, were a label): a stocking, an opening balance, a transfer and a grading into a unit of another water type ask "The
 water of S-01 is “Saltwater”, and Rainbow trout is not marked for it". Never refused, since the unit's or the species' own
@@ -4071,8 +4089,9 @@ What was harvested, where it went, what is planned, and what must be known befor
 
 **One ledger, no second stock.** A harvest is still the stock operation of Production units (`record_harvest`
 through `_commit`): its fish, its round kilos and its date stay on its line and the operation. What a harvest
-adds is its `HarvestRecord`, 1:1 with the operation (its primary key): the **slaughter facility**, required,
-the **transport** supplier (a supplier of wellboat and transport) and the **wellboat or vehicle**. It is written
+adds is its `HarvestRecord`, 1:1 with the operation (its primary key): the **slaughter facility** (required of fish
+for food; below), the **transport** supplier (a supplier of wellboat and transport) and the **wellboat or vehicle**, both
+optional. It is written
 in the same transaction and never edited: voiding the harvest voids it with it (every read goes through the
 live operation). `check_stock` reports a live harvest without its record and a record on another kind of
 operation. Harvests recorded before the record existed have none: check_stock lists them as data from
@@ -4085,6 +4104,19 @@ list no species; a deleted species is still one it lists, said as "(deleted)", n
 the vessel, and shows the handling check (below). After saving, the drawer
 shows the harvest as "520 kg weighed · book 500 kg · +20 kg (+4.0 %)" and "To Fjord Slakteri (M123) ·
 Brønnbåt AS · MS Ronja".
+
+**Fish that went to no slaughterhouse** (HRV-LATE-1): fish destroyed at the site or taken to an ensilage tank went to no
+facility, and a harvest that named one all the same was a false record. One rule, `farm.models.harvest.needs_facility`,
+held by the dialog, the stock service and the database (`chk_harvest_records_facility`, farm 0096): fish for food name their
+facility, and so do fish "Sorted out at the slaughterhouse"; for the other fish destroyed or sent to ensilage it is kept
+when given. Choosing where the fish go draws the dialog again (`HarvestForm.refresh_on`, what was entered kept, nothing
+saved): the facility then offers "No facility" and says when to choose it. Recorded from a plan, the plan's facility was offered for
+fish for food: said to be destroyed or ensiled, the fish are offered "No facility" in its place, once, and back to food the
+plan's again; what the person chooses after that, the plan's or another, stays (`HarvestForm._facility_after`). Where it is said that fish went to none: "No facility" with where they went instead, on Harvested, in the
+drawer, on Stock records and in the activity log, and `no facility (destruction)` or `no facility (ensilage)` in the file
+of the stock records. A plan recorded so counts at no facility (`farm.harvest.read.placed`), and its dialog says that the
+planned-slaughter notice does not hold it. No row recorded before is changed; voided and entered again, a harvest says what
+it said, its facility or none.
 
 **Harvested** (`/operations/harvests/`): one row per harvest, newest first: date, unit with its production
 department and site, batch and species, fish, round weight, average weight (round kilos × 1000 ÷ fish), the
@@ -4255,7 +4287,7 @@ to 6 letters or digits, stored in capitals, unique among live facilities; the fo
 verified with Mattilsynet), the operator (a supplier of the new category **Slaughter and processing**, which
 keeps that category while it operates a facility), address, municipality, coordinates (both or neither), the
 species it takes (none: every species), capacity in tonnes a day (round weight; the harvest plan warns of a day with more), active or inactive, notes. There is no
-"default" facility (HRV-09): every harvest names its own (HRV-08). A facility harvests went to is not deleted
+"default" facility (HRV-09): every harvest for food names its own (HRV-08). A facility harvests went to is not deleted
 ("1 harvest record still belongs to it. Set it inactive instead."), and a supplier named as a harvest's transport
 keeps its category and is not deleted either (`Supplier.delete_blockers` asks every SupplierLink, and a link from
 a record the delete plan does not follow says it blocks, `SupplierLink.blocker`).
@@ -4303,8 +4335,8 @@ for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harves
 "Ensilage" as where the fish go, or harvest them for food once the withdrawal has ended." A harvest not for food goes
 ahead past the box, stored and logged as critical, as every harvest inside a withdrawal did before; the Harvested list
 says it beside the facility in both looks. **A harvest not for food says why** (`HarvestRecord.loss_reason`, farm 0068:
-sorted out at the slaughterhouse, or one of a production fish's cull reasons; the dialog requires it, "Other" needs
-notes, fish for food have none, held by the database): from January 2027 the authority counts those fish as a loss with
+sorted out at the slaughterhouse, or one of a production fish's cull reasons; the dialog requires it of them, and
+does not ask it of fish for food, which have none, held by the database; "Other" needs notes): from January 2027 the authority counts those fish as a loss with
 its cause. Fish sorted out of a harvest for food are recorded as a harvest of their own, Destroyed or Ensilage, "Sorted
 out at the slaughterhouse". A harvest recorded before it was asked has none: the monthly report says so, nobody guesses
 it. The blocks are the check's, worked out as the system (the registry's
@@ -4557,7 +4589,7 @@ Differences from the source (details in the bug document, HRV-01 to HRV-23):
 
 - A harvest is the stock operation, so a harvest empties its unit on every path (the web's "Complete Harvest"
   never moved a fish, HRV-06), and a void is the only undo (edit could cancel without moving stock, HRV-07).
-- Every harvest names its slaughter facility; there is no default facility to lose (HRV-08, HRV-09). Round weight
+- Every harvest for food names its slaughter facility; there is no default facility to lose (HRV-08, HRV-09). Round weight
   is labelled as round; gutted kilos and the quality-class split come with the slaughter result, never as a
   default class (HRV-03, HRV-04).
 - The withdrawal is a provider's computed end, never an episode's status (HRV-01), read inside the save's
@@ -4970,6 +5002,12 @@ question names the batch and the unit ("B-2026-002 in T-03 is held today (…) a
 move the write itself records or voids is followed, so a move dated before the course that takes fish out of its
 reach, and the void of the move that had brought fish beside held fish, are asked about where the fish are after it;
 a move of fish that were never held asks nothing.
+
+What the Treatments list says of a course **never depends on the other courses of the page**, and it is the person's: a course
+given in a tank that is in a confidential trial today says the fish of it that stand under its withdrawal where the person may see them, a
+batch whose fish are all in the trial's tanks as one whose fish are nowhere any more, and fish a trial left in a tank as "a restricted
+batch" (`experiments/tests/test_treatments_company_sealed.py`).
+
 **The spread is said at the move** (the owner's decisions 7 and 8 of 16.11.2026: fish moved into a tank that holds
 fish are one group with them, whoever is combined waits for the others' withdrawal, wherever those fish go; it is
 said when it is made, and the move is allowed). A transfer, a split, a grading or a stocking that combines held fish
@@ -5169,7 +5207,8 @@ The admin shows voided treatments, events and counts and does not restore them. 
 works out every unit's withdrawal from scratch and lists the fish held, with the end and why, and then **every harvest
 and every live delivery already recorded inside a withdrawal** of its own batch or of a production batch that had fish in its unit at any moment of that day ("… lies inside a
 withdrawal of B-2026-001, in the same unit (harvest from …)"; "Live delivery of … (300 fish to Nordic Smolt AS) lies
-inside a withdrawal (the fish may leave the farm from …)"; medicated fish that may have gone to food), however it came to (a treatment entered
+inside a withdrawal (the fish may leave the farm from …)"; medicated fish that may have gone to food, unless the harvest is
+recorded as not for food, which the line says: "It is recorded as “Destroyed, not for food”."), however it came to (a treatment entered
 after the harvest, a longer course, a corrected temperature, a medicine's withdrawal changed), each with whether someone
 acknowledged it or not: an acknowledgement counts only for the harvest, the batch and the withdrawal it names (when the
 harvest was recorded, or when the write that brought it inside was), never for another withdrawal of the same harvest.
@@ -5206,7 +5245,8 @@ them in the same order, so the two take turns), works out their withdrawals, mak
 works them out again from what it left. It asks when the write
 
 - brings a harvest already recorded inside a withdrawal, or makes the withdrawal it lies inside end later than before
-  (medicated fish may have gone to food: a treatment entered up to 31 days back, a longer course, a backdated medicated
+  (medicated fish may have gone to food, or, of a harvest not for food, "It is recorded as “Destroyed, not for food”.", in
+  the question and in the log: `HarvestInside.message`; a treatment entered up to 31 days back, a longer course, a backdated medicated
   feeding, a corrected temperature, a longer medicine withdrawal, a backdated move of held fish, a void, a longer
   ceiling), or does any of that to a **live delivery** already recorded (the owner's decision 13 of 19.11.2026: its
   fish left alive and may be eaten). Both are read by one rule (`_harvest_lines` reads every line of
@@ -5898,22 +5938,28 @@ count every unit by design, for whoever may read reports; and the reads of the p
 `offered_day`) count a stocking dated before a cell for everyone, outsider and holder alike, as main did.
 
 The feeding walk with the projected weight (`farm.feeding.read.project`) follows a batch into every unit it was ever
-in, and every page that reads an estimate or a ration reads it as the person: the meal board's ration and Record meal's
-prefill (`next_meal`), Records by unit and day, Production units' feeding column and drawer, the monitoring cards'
-ration and drift and the attention ladder's "weigh now" (`figures`), Production plans and the batch plan (`forecasts`),
-the growth plan and its CSV (`plan`), a weighing dialog's estimate and the size-mix check of a stock write. Read as a
-person it credits every feeding they may read in every unit of the lineage, a tank in a cell of work hidden from them
-today included: its feedings dated before the cell are open to everyone, so fish grown there and moved out carry that
-growth for everyone, as the system reads it. Such a tank's row is read as the system for the clock and the site its
-ration's days are read on (`_lineage_units`, a named system read), and its days are never kept, so it is named nowhere;
-the last feeding of fish moved out of it (`last_fed_of`: Production units, the drawer, Production plans, the handling
-check) is read on its clock the same way and names it "a restricted unit".
+in. **The weight it gives is the stock's, one figure whoever reads it** (FED-LATE-1), as density's is: every feeding of
+the lineage is credited by the table and the temperature in force where it was given, as stored, on every page that shows
+it: the meal board and Record meal's prefill (`next_meal`), Records by unit and day, Production units' feeding column and
+drawer, the monitoring cards and the attention ladder's "weigh now" (`figures`), Production plans and the batch plan
+(`forecasts`), the growth plan and its CSV (`plan`), a weighing dialog's estimate and the size-mix check of a stock write.
+Read as the person, fish fed in a tank by a trial's table and moved out before its cell weighed too little for whoever
+may not read the trial (396 g against 477 g), since the table's assignment meets the cell and is hidden with it, and the
+page said they had no table; fish that ate inside a cell and left it weighed what they weighed as stocked. What lies
+behind the weight is the person's (`_as_the_person_reads`): the ration of a day is read at that weight by the
+assignments, temperatures and fasts they may read, and so is a plan's days ahead; an estimate's counts of feeding days are
+said only where no feeding counted is hidden from them (`counts_shown`); feed eaten the same day in a cell is said without
+its kilos ("fed in a restricted unit before the move"); a weighing's two FCRs are not said where a hidden feeding or a
+hidden assignment is among what the fish ate since the point before; and no day of a unit inside a cell hidden from them
+is kept. A tank hidden today is read as the system for the clock and the site its ration's days are read on
+(`_lineage_units`), and its days are never kept, so it is named nowhere; the last feeding of fish moved out of it
+(`last_fed_of`: Production units, the drawer, Production plans, the handling check) is read on its clock the same way and
+names it "a restricted unit". `experiments/tests/test_moved_out_weight.py` holds the weight on each of these pages to the
+system's, in both looks, for three people outside the trial and three who read it.
 Before the hotfix the walk asked that tank's ration with the tank missing among the units the person sees, and
 Production plans failed (a 500) for everyone outside the work (REVIEW-6 F6-3); leaving the tank out instead gave those
 fish a stale estimate with no growth, said nowhere (sealing-hotfix REVIEW-1 H-1). `experiments/tests/test_hidden_lineage.py`
-holds the person's estimate, the meal board's ration and Production plans' estimate to the system's. **Not yet said:**
-the tank's feedings inside its cell stay hidden from such a person, so fish moved out of a cell during it carry no growth
-of its days for them, and the page does not yet mark that estimate incomplete.
+holds the person's estimate, the meal board's ration and Production plans' estimate to the system's.
 
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
@@ -10043,6 +10089,11 @@ What one tab needed and the next ones will too lives in `core/`:
 - `core/query.py`: the numbers and years a page reads from its address (`?page=`, `?before=`, `?year=`), one rule for
   every page (F-006, F-176, F-120): a number in ASCII digits within its bounds, a year of the calendar `core.dates`
   reads; anything else is taken as not given and the page shows its default, as for a stale link, never a server error.
+  A list's filter that names a record is one rule too (`query.named`, several at once `query.chosen`, a tab's
+  `core.crud.offered`): a list often offers only the records with a row on it, and a unit, site, feed or batch that has
+  none stays chosen, is shown chosen and gives an empty list that says so. Dropped, a link to a tank never treated showed
+  every tank's treatments (and the CSV held every tank's feedings). A value that names nothing is dropped, and a record
+  hidden from the person is one that names nothing (`experiments/tests/test_filters_named.py`, both looks).
   Days, moments and periods are `core.dates`' (`read_day`, `read_moment`, `read_period`); `core/tests_query_pages.py`
   asks every page with malformed values of both. `query.starting` is what a link that opens a form filled in gives it
   ("Plan harvest", a roster cell): the numbers and days the address carries as numbers and days, so the form writes them
@@ -10555,6 +10606,7 @@ runs the server:
 | `/card-template-rules/` | Setup › Reference data › Card template rules |
 | `/operations/monitoring/` | Operations › Monitoring: a live card per unit, drawn with its card template (`?mode=simple|detailed` picks a built-in for a page without a board); `?wall=1`, `?site=`, `?department=`, `?system=`, `?kind=`, `?occupancy=stocked\|empty\|all`, `?mode=detailed`, `?flip=<id,id>`, `?units=<id,id>`, `?q=`. The page is the shell (its cards come with the grid's first poll); `?full=1` draws them in the page |
 | `/operations/monitoring/cards/` | The grid's children for the same address; `&after=<token>` answers 204 while nothing changed, `X-Poll-Next` is the next address |
+| `/operations/units/round/` | The mortality round: the day's dead of a site, a production department or a system on one page |
 | `/operations/units/new-batch/` | A new batch (`?unit=<id>` chooses the unit) |
 | `/operations/units/<id>/<operation>/` | An operation on a unit's fish: `mortality`, `weighing`, `transfer`, `grading`, `cull`, `harvest` |
 | `/operations/units/void/<id>/` | Voids a stock operation |

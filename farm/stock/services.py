@@ -61,6 +61,7 @@ fish out of the company (with who received them, DeliveryRecord), an escape (a c
 EscapeRecord) and a count correction (a count adjustment of the reason count_correction, fewer or more fish than the
 book with the reason the person gives: REVIEW-06-08 M3); each is voidable."""
 import contextlib
+import uuid
 from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
@@ -79,6 +80,7 @@ from core.already import AlreadyRecorded
 from core.codes import next_code
 from core.confirmed import ChangedMeanwhile, changed_meanwhile, unchanged
 from core.models import AuditLog, EntryKey
+from farm import words
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
 from farm.feeding.projection import outside_said
@@ -89,7 +91,7 @@ from farm.models import (
     OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, System, Tank, Treatment,
 )
 from farm.models.handling import KIND_OF_OPERATION, AcknowledgedWarning
-from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose
+from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose, needs_facility
 from farm.models.stock import (
     ARRIVAL_STATUSES, CLEANER_CULL_REASONS, MOVING_OPERATIONS, PLACING_OPERATIONS, PRODUCTION_CULL_REASONS,
     PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason, CullReason, MedicineBefore, MovementKind, OperationKind, TransferReason,
@@ -238,6 +240,21 @@ def _places_locked(units):
                   no_key=True)
 
 
+@dataclass(frozen=True)
+class Held:
+    """What a round did once for all its rows, so that `_commit` does it again for none of them: its units asked of the guard of
+    confidential work (`refuse_withheld`), and its fish and its places locked, in the one order, and read. A row written with it
+    stands inside the round's own medicine-withdrawal guard (`record_mortality_round`)."""
+    batches: dict
+    units: dict
+    sites: dict
+
+    def of(self, entries):
+        """({batch id: batch}, {unit id: unit}) of these entries."""
+        return ({entry.batch.pk: self.batches[entry.batch.pk] for entry in entries},
+                {entry.unit.pk: self.units[entry.unit.pk] for entry in entries})
+
+
 def refuse_withheld(user, units, written=(), message=None, dated=None, own=False):
     """THE guard of every stock, feeding, health and assignment write (`_commit`, `void`, farm.feeding.services,
     farm.feeding.assignments, farm.health.services; sealing-hotfix REVIEW-1 M-2, core-fixes-4 REVIEW-1 L10, core-fixes-6
@@ -315,7 +332,7 @@ def _already(token):
 def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False, water_type_ack=False, fallow_ack=False,
             token=None, new_batch=None, handling_ack=None, harvest=None, plan_item=None, health_event=None, escape=None,
             delivery=None, withdrawal_ack=None, opening=None, large_count_ack=False, listed_disease_ack=False,
-            mattilsynet_permission='', replaces=None, answer=None):
+            mattilsynet_permission='', replaces=None, answer=None, held=None):
     """Writes an operation and its lines (see the module's docstring); returns the operation. A harvest is
     checked for a medicine withdrawal, and a harvest, transfer or grading for the fast, first (`handling_ack` is the
     fingerprint of the warnings the person went on past); a harvest writes its record (`harvest`: its
@@ -330,16 +347,19 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     disease is suspected or confirmed (`_listed_disease`), with Mattilsynet's permission as the person gave it.
     `replaces`: the voided operation it is entered again in place of (`_entered_again`). `answer`: what the person at a
     dialog answered to the figures that look typed wrong (unusual.py: asked, never refused); None: no person, nothing
-    asked. A count adjustment is an escape with its record or a count correction without
-    one, never anything else (`_check_adjustment`)."""
+    asked. `held`: what a round of many such records did once for all of them (`Held`). A count adjustment is an escape
+    with its record or a count correction without one, never anything else (`_check_adjustment`)."""
     _check_adjustment(kind, entries, escape)
     with transaction.atomic():
-        # first, before anything of the day is read (core-fixes-6 A1)
-        refuse_withheld(user, {entry.unit.pk for entry in entries}, dated=(StockMovement, day))
-        batches, units, sharing = _locked_for(kind, day,
-                                              {entry.batch.pk for entry in entries if entry.batch is not None},
-                                              {entry.unit.pk for entry in entries})
-        sites = _places_locked(units.values())
+        if held is None:
+            # first, before anything of the day is read (core-fixes-6 A1)
+            refuse_withheld(user, {entry.unit.pk for entry in entries}, dated=(StockMovement, day))
+            batches, units, sharing = _locked_for(kind, day,
+                                                  {entry.batch.pk for entry in entries if entry.batch is not None},
+                                                  {entry.unit.pk for entry in entries})
+            sites = _places_locked(units.values())
+        else:
+            (batches, units), sites = held.of(entries), held.sites
         _already(token)
         replaces, place = _entered_again(user, replaces, kind, day, opening=opening is not None, escape=escape is not None)
         _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
@@ -448,6 +468,8 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             _follow_status(user, units, before, operation)
             return operation
 
+        if held is not None:
+            return write(batches)
         # A stock operation moves fish into or out of a course's units and days, or voids them: through the withdrawal
         # guard (a harvest it records itself is asked about by its own handling check).
         return withdrawal.guarded(user, set(batches) | sharing, earliest_today(units.values()),
@@ -1366,6 +1388,8 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
             if record is not None:
                 changes.update({label_: [None, value] for label_, value in audit.snapshot(record, names).items()
                                 if value is not None})
+        if harvest is not None and harvest.facility is None:
+            changes[str(words.SLAUGHTER_FACILITY)] = [None, audit.message(words.NO_FACILITY)]
         if operation.replaces is not None:
             changes[str(_('Entered again in place of'))] = [None, label(operation.replaces)]
         if operation.opening is not None:
@@ -1608,14 +1632,98 @@ def needs_notes(reason, notes):
 
 
 def record_mortality(user, *, unit, batch, day, count, cause, measured_weight_kg=None, notes='', health_event=None,
-                     token=None, withdrawal_ack=None, replaces=None, answer=None):
+                     token=None, withdrawal_ack=None, replaces=None, answer=None, held=None):
     """Fish found dead. They leave the book at the share's average; their weighed weight, when given,
-    is kept as a separate fact. `health_event`: the event they died under, if any."""
+    is kept as a separate fact. `health_event`: the event they died under, if any. `held`: a round's (`Held`)."""
     access.require(user, RECORD)
     needs_notes(cause, notes)
     entry = Entry(unit, batch, MovementKind.MORTALITY, -count, reason=cause, measured_weight_kg=measured_weight_kg)
     return _commit(user, OperationKind.MORTALITY, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token,
-                   health_event=health_event, replaces=replaces, answer=answer)
+                   health_event=health_event, replaces=replaces, answer=answer, held=held)
+
+
+ROUND_ROWS = 200        # the most rows a mortality round lists and records, as a water round (farm.water.services.ROUND_ROWS)
+
+
+@dataclass(frozen=True)
+class DeadRow:
+    """A row of a mortality round: what `record_mortality` is told of one batch in one unit."""
+    unit: Tank
+    batch: Batch
+    count: int
+    cause: str
+    notes: str = ''
+    answer: unusual.Answer | None = None
+    withdrawal_ack: str | None = None
+
+
+def death_key(token, unit, batch):
+    """The key of one row of a mortality round, as a water round's (farm.water.services.row_key)."""
+    return uuid.uuid5(token, f'mortality:{unit.pk}:{batch.pk}')
+
+
+class RowsRefused(ValidationError):
+    """What is said of the rows of a round, each on its own: {its place among them: the ValidationError of its write}."""
+
+    def __init__(self, rows):
+        super().__init__([message for error in rows.values() for message in error.messages])
+        self.rows = rows
+
+
+def write_rows(rows, write):
+    """[`write(row)`] of a round's rows, in the caller's transaction and after its locks: all of them or none. Each is written in
+    its own savepoint, so that what every row is refused for, or asked, is said at once (RowsRefused), not a row a press."""
+    written, refused = [], {}
+    for index, row in enumerate(rows):
+        try:
+            with transaction.atomic():
+                written.append(write(row))
+        except ValidationError as error:
+            refused[index] = error
+    if refused:
+        raise RowsRefused(refused)
+    return written
+
+
+def record_mortality_round(user, *, day, rows, token=None):
+    """The dead of one day in several units (`rows`: [DeadRow], a batch in a unit once), a mortality each, together or not at
+    all; returns the operations. Each is `record_mortality`'s own, with its checks, its questions and their answers, so a
+    round says and keeps what the same records made one by one do. Every batch and unit is locked first, in the one order of
+    every stock write (`lock_fish`, `_places_locked`): two rounds, or a round and a transfer, take turns.
+
+    Once for the round and not once a row: the locks with what they read (`Held`), and the medicine-withdrawal guard, which
+    works every withdrawal of the fish out twice. Deaths only take fish out, so the rows together change a withdrawal only
+    when one of them does: then nothing is kept and each row is written again inside its own guard, which puts the question on
+    the row it is about (as in a dialog, after whatever else a row is refused for or asked)."""
+    access.require(user, RECORD)
+    if not rows:
+        raise ValidationError({NON_FIELD_ERRORS: _('Enter the number of dead fish on at least one row.')})
+    if len(rows) > ROUND_ROWS:
+        raise ValidationError({NON_FIELD_ERRORS: _('A round takes at most %(rows)d rows.') % {'rows': ROUND_ROWS}})
+    if len({(row.unit.pk, row.batch.pk) for row in rows}) != len(rows):
+        raise ValidationError({NON_FIELD_ERRORS: _('Each batch of a unit can be listed once.')})
+    unit_ids, batch_ids = {row.unit.pk for row in rows}, {row.batch.pk for row in rows}
+    with transaction.atomic():
+        refuse_withheld(user, unit_ids, dated=(StockMovement, day))         # first, as _commit does
+        units, fish = lock_fish(unit_ids, day, also=batch_ids)
+        sites = _places_locked(units.values())
+        keys = {row: death_key(token, row.unit, row.batch) if token is not None else None for row in rows}
+        for key in keys.values():
+            _already(key)
+        check_date(day, units.values())         # the round's own day: said once, not on every row
+
+        def write(held=None):
+            return write_rows(rows, lambda row: record_mortality(
+                user, unit=row.unit, batch=row.batch, day=day, count=row.count, cause=row.cause, notes=row.notes,
+                answer=row.answer, withdrawal_ack=row.withdrawal_ack, token=keys[row], held=held))
+
+        if not any(row.withdrawal_ack for row in rows):
+            held = Held(locked(Batch, batch_ids), units, sites)
+            try:
+                return withdrawal.guarded(user, fish, earliest_today(units.values()), lambda: write(held), combining=True)
+            except withdrawal.WithdrawalChanged:
+                pass
+        return write()
 
 
 def cull_reasons(batch):
@@ -1732,7 +1840,7 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
                        replaces=replaces, answer=answer, **(disease or {}))
 
 
-def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility, transport=None, vessel='',
+def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility=None, transport=None, vessel='',
                    everything=False, notes='', handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
                    purpose=HarvestPurpose.FOOD, loss_reason='', replaces=None, answer=None, disease=None):
     """Fish harvested: their count and their round (live) kilos as weighed, a fact of their own beside the
@@ -1742,7 +1850,8 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
     the book holds beyond the count are an unaccounted loss (a count adjustment of the same operation,
     taken before the harvest so the harvest takes the rest of the book); it is kept on the record
     (`HarvestRecord.emptied`), and no correction of an earlier record leaves fish there after it. Where the fish went is its
-    HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle, and whether the
+    HarvestRecord: the slaughter facility (required of fish for food and of fish sorted out at the slaughterhouse; none for
+    fish destroyed or ensiled that went to none: `needs_facility`), the transport supplier and the wellboat or vehicle, and whether the
     fish go to food (`purpose`: food, unless destroyed or sent to ensilage; a harvest for food inside a medicine
     withdrawal is refused, `refuse_food`), and when not, why (`loss_reason`: from January 2027 they are reported as a loss
     with its cause; the dialog asks it, a harvest without one is said by the report). Cleaner fish are not harvested: they
@@ -1751,6 +1860,9 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
     if loss_reason and purpose not in NOT_FOR_FOOD:
         raise ValidationError({'loss_reason': _('Only fish that do not go to food have a reason why.')})
     needs_notes(loss_reason, notes)
+    if facility is None and needs_facility(purpose, loss_reason):
+        raise ValidationError({'facility': _('Choose the slaughterhouse the fish were sorted out at.') if loss_reason else
+                               _('Choose the slaughter facility the fish go to: fish for food always have one.')})
     if batch.species.is_cleaner_fish:
         raise ValidationError({'batch': _('Cleaner fish are not harvested: record their cull, with the reason “%(reason)s” '
                                           'at the end of their use.') % {'reason': CullReason.NOT_USED.label}})

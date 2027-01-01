@@ -1,7 +1,7 @@
 from django.utils.translation import gettext_lazy as _, pgettext
 
 from core import listprops as L
-from core.crud import Resource, filter_by
+from core.crud import Resource, filter_by, offered
 
 from ..forms.water import WaterLimitForm
 from ..models import Species, WaterLimit
@@ -32,7 +32,7 @@ class WaterLimitResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        species = Species.objects.filter(water_limits__is_deleted=False).distinct().order_by('common_name')
+        species = offered(request, 'species', Species.objects.filter(water_limits__is_deleted=False).distinct().order_by('common_name'))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_parameter = filter_by(request, objects, 'parameter', LIMIT_CHOICES, 'parameter')
         return objects, {

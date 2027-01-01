@@ -5,6 +5,8 @@ or a count correction's lines with their book kilos (farm.harvest.read.add_book)
 from django.utils import formats
 from django.utils.translation import gettext as _
 
+from core.templatetags.dates import site_clock
+
 from .. import words
 from ..models import StockOperation
 from ..models.stock import MovementKind
@@ -41,6 +43,15 @@ def line_said(line, unit=None):
         grams(line.avg_weight_g) if line.avg_weight_g else '', size, str(line.reason_label()) if line.reason else '', *rest]))
 
 
+def death_said(line, day, site):
+    """A mortality's line where the day's dead are listed beside an entry: "3 fish · Unknown · ola 07:40", with the date when
+    it was entered on another day than the fish died on."""
+    at = site_clock(line.operation.created_at, site)
+    return ' · '.join([_('%(fish)s fish') % {'fish': fish(-line.count_delta)}, str(line.reason_label()),
+                       f'{_name(line.operation.created_by)} '
+                       f'{formats.date_format(at, "TIME_FORMAT" if at.date() == day else "DATETIME_FORMAT")}'])
+
+
 def facts(operation, lines):
     """The facts of its own record, a sentence each."""
     said = []
@@ -58,7 +69,8 @@ def facts(operation, lines):
     if delivery is not None:
         said.append([_('To %(destination)s') % {'destination': delivery.destination}, delivery.destination_site_number])
     if harvest is not None:
-        said.append([_('To %(facility)s') % {'facility': harvest.facility},
+        said.append([*([_('To %(facility)s') % {'facility': harvest.facility}] if harvest.facility else
+                       [words.NO_FACILITY, harvest.get_purpose_display()]),
                      harvest.transport.name if harvest.transport else '', harvest.vessel])
     if operation.listed_disease_ack:                    # LAW-3
         said.append([_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}

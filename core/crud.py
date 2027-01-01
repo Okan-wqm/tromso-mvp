@@ -147,7 +147,9 @@ def bounded_inputs(form):
     MaxValueValidator: the same figures as the database's check), so the browser says them as the save does. Only the
     fields the form takes from the model (a field the form declares itself says its own bounds) and only a NumberInput
     (a decimal given a plain text box has none); a number box of either kind whose lowest value is below 0 gets its ± button
-    (core.numbers.SIGN). Applied once, by BoundedModelForm."""
+    (core.numbers.SIGN). The field itself refuses a figure its column refuses, the type's own range too, in the column's words:
+    a form's `clean` works with what its fields let through, and a duration of thirty digits was an error of the server
+    there before the record was ever checked. Applied once, by BoundedModelForm."""
     from django.core.exceptions import FieldDoesNotExist
     from django.core.validators import MaxValueValidator, MinValueValidator
     from django.db import connection
@@ -162,9 +164,12 @@ def bounded_inputs(form):
         # the column type's own range (an integer's 2147483647) is no bound the model sets: not said
         storable = connection.ops.integer_field_ranges.get(column.get_internal_type(), ())
         for validator in column.validators:
-            if not isinstance(validator, (MinValueValidator, MaxValueValidator)) or callable(validator.limit_value) \
-                    or validator.limit_value in storable:
-                continue                        # another rule, the type's range, or a bound worked out at each check
+            if not isinstance(validator, (MinValueValidator, MaxValueValidator)) or callable(validator.limit_value):
+                continue                        # another rule, or a bound worked out at each check
+            if validator not in field.validators:
+                field.validators.append(validator)
+            if validator.limit_value in storable:
+                continue
             # a whole number as it is, a decimal as its text (an attribute, and a form payload, carry no Decimal)
             limit = validator.limit_value if isinstance(validator.limit_value, int) else str(validator.limit_value)
             if isinstance(field.widget, forms.NumberInput):

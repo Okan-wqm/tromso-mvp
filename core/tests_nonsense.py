@@ -25,7 +25,7 @@ class Forms(HTMLParser):
 
     def __init__(self, html):
         super().__init__(convert_charrefs=True)
-        self.found, self.fields, self.choice, self.text = [], None, None, None
+        self.found, self.fields, self.choice, self.text, self.numbers = [], None, None, None, set()
         self.feed(html)
 
     def handle_starttag(self, tag, attrs):
@@ -40,6 +40,8 @@ class Forms(HTMLParser):
         elif tag == 'input' and attrs.get('type') != 'file':
             on = attrs.get('type') not in ('checkbox', 'radio') or 'checked' in attrs
             self.fields[name] += [value] if on else []
+            if attrs.get('inputmode') in ('numeric', 'decimal') or attrs.get('type') == 'number':
+                self.numbers.add(name)
         elif tag == 'select':
             self.choice = name
             self.fields[name] += []
@@ -102,7 +104,8 @@ class Walk:
                 continue
             html = answer.content.decode()
             queue.extend(addresses_in(html, address))
-            for method, action, fields in Forms(html).found:
+            forms = Forms(html)
+            for method, action, fields in forms.found:
                 target = action if action.startswith('/') else urlsplit(address).path + action
                 form = (route_of(target), method, tuple(sorted(fields)))
                 if form in asked or form[0] in NOT_ASKED or form[0] is None:
@@ -119,6 +122,11 @@ class Walk:
                     sent = {name: NONSENSE[(at + len(asked) + 2 * turn) % len(NONSENSE)] for at, name in enumerate(fields)}
                     if said := self.sent(method, target, {**sent, **kept}):
                         wrong.append(f'{form[0]} ({target}), {[(name, value[:12]) for name, value in sent.items()]}: {said}')
+                # and the form as it stands but for its figures, each too large to be worked with: what a form works out from
+                # them (a last day from a duration) it does before the record is checked
+                huge = {name: NONSENSE[0] for name in fields if name in forms.numbers and name not in kept}
+                if huge and (said := self.sent(method, target, {**fields, **huge})):
+                    wrong.append(f'{form[0]} ({target}), {sorted(huge)} of thirty digits: {said}')
                 asks = [name for name in fields if name not in kept]
                 for name in asks if method == 'post' and len(asks) <= 3 else ():
                     for value in NONSENSE[:4]:

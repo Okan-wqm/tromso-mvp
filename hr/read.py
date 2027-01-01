@@ -37,7 +37,7 @@ from .scope import OFFICE, PRODUCTION      # the two kinds of department are the
 
 @dataclass
 class DepartmentRow:
-    """One line of Company › HR › Departments: an office department (HR's own; the production departments are the farm's,
+    """One line of Company › HR › Office departments: an office department (HR's own; the production departments are the farm's,
     under Production). `depth` nests it under its parent."""
     obj: object
     depth: int = 0
@@ -126,7 +126,7 @@ def planned_shifts(shifts, placed, eve_from=None):
     """[rules.Planned] of a person's plan `shifts` ({day: Shift}): each shift as real instants on the clock of the site
     the person is placed on THAT day (`placed`), in day order. The one reading of a planned day, for the rules of a save
     (hr.services.evaluate) and for the week's grid (`week`): a person who moves between sites on different clocks in a
-    week is read the same by both. `eve_from`: the hour the evening before a holiday counts from (Scheduling settings)."""
+    week is read the same by both. `eve_from`: the hour the evening before a holiday counts from (Shift planning settings)."""
     found = []
     for day, shift in sorted(shifts.items()):
         start, end = clock.span(day, shift, zone_of(site_of_day(placed, day)))
@@ -1301,7 +1301,7 @@ def pending_leave(user, realm):
 
 
 def pending_leave_badge(user):
-    """The number beside Production › Team › Leave requests (pending_leave of the production people). Not polled."""
+    """The number beside Production › Team › Production leave requests (pending_leave of the production people). Not polled."""
     return Badge(pending_leave(user, PRODUCTION), '')
 
 

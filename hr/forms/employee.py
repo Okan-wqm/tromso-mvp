@@ -73,7 +73,7 @@ class EmployeeForm(TabbedForm):
                       'someone who never signs in (a student, a visiting researcher).'),
             'first_name': _('Only for a person without an account.'),
             'last_name': _('Required for a person without an account.'),
-            'working_time_group': _('Whose ordinary hours the person has (Scheduling settings, Working time groups). Empty: the '
+            'working_time_group': _('Whose ordinary hours the person has (Shift planning settings, Working time groups). Empty: the '
                                     'company’s standard week.'),
             'joined_on': _('The first day of employment.'),
             'left_on': _('The last day of employment; the placement then ends with it. Empty while they work here.'),

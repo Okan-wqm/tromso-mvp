@@ -1,4 +1,4 @@
-// A list that asks for itself again (templates/crud/_followed.html, core/followed.py: Alarms, Live values) in a real browser
+// A list that asks for itself again (templates/crud/_followed.html, core/followed.py: Alarms, Live sensor values) in a real browser
 // (Playwright on the machine's own Chrome or Edge; skipped where there is none), in both looks: the classic table and the
 // list page's island, under the product's Content-Security-Policy:
 //   - an answer puts the new row in place and nothing the person has: what is typed or chosen and not sent, the focus, an

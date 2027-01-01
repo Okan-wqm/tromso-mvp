@@ -143,7 +143,7 @@ MAX_DAY, MAX_WEEK = 1440, 10080          # the minutes there are in a day and in
 class WorkingTimeGroup(CodedMixin, AuditedModel):
     """The ordinary working time of a kind of work, for the people who do not have the company's standard week: its hours
     a week, over how many weeks they are averaged, and the longest day and single week. A person is in one group or in
-    none (then Scheduling settings' standard week and longest day are theirs). Seeded with the figures of the Working
+    none (then Shift planning settings' standard week and longest day are theirs). Seeded with the figures of the Working
     Environment Act § 10-4 and § 10-5 as starting values HR confirms and changes (hr 0016); the figures warn
     (hr.rules.Limits), they never refuse a plan."""
 
@@ -266,7 +266,7 @@ class SchedulingSettings(AuditedModel):
         ]
 
     def __str__(self):
-        return str(_('Scheduling settings'))
+        return str(_('Shift planning settings'))
 
     def looser(self):
         """The limits set looser than the figure they start with, as (the field, the starting value): what the page and a

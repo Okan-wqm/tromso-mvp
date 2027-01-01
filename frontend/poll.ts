@@ -37,7 +37,7 @@
 //                              without any (data-stale-text, data-unread-text), stale.ts does: "Not updated since". A
 //                              `poll:gone` event (detail.status) bubbles from the element when it is gone.
 //   data-poll-state="loading"  set by the SERVER on an element whose content is only a placeholder (a page drawn
-//                              before its data: the shell of Operations › Monitoring). It is asked for at once, not
+//                              before its data: the shell of Operations › Monitoring screen). It is asked for at once, not
 //                              after its interval, and stays loading until its first answer with a body, which sets
 //                              live once it is in place. Before that, a failure (a server error such as a 503, no
 //                              answer, too slow) sets "unread" at once, not after two: there is no last picture to

@@ -2,7 +2,7 @@
 default template, card width and how often its screens ask, the screen it is shown on and how far it is read from;
 and its Units list, one row per card (a unit and its own
 template), saved as a whole list (monitoring/resources.py). The templates
-offered are the live ones (Reference data › Card templates), a built-in by its name in the person's language."""
+offered are the live ones (Reference data › Monitoring card templates), a built-in by its name in the person's language."""
 from django import forms
 from django.urls import reverse
 from django.utils.text import get_text_list

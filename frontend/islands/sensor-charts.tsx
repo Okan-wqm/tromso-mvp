@@ -1,4 +1,4 @@
-// Sensors › Charts in the new look (sensors/views.py `charts`, `_charts_props`): the technician's raw-channel view. The
+// Sensors › Sensor charts in the new look (sensors/views.py `charts`, `_charts_props`): the technician's raw-channel view. The
 // query is a plain GET form (a place, a quantity, a preset time or from and to in the shared date box, dd.mm.yyyy HH:MM,
 // and a place to compare with), so the chart is an address; the server reads the series (sensors/read.py `series`, sensors/chart.py `data`) and the island
 // only places it: the mean with its lowest and highest, the meter and lab samples, the fish's limits as bands and lines

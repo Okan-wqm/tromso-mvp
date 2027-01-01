@@ -1,11 +1,11 @@
 """The production roles as data (core.roles: starting points for Company › Administration › Roles, never made on migrate, a
 role that exists kept as it is), made by `manage.py ready_roles` or chosen on the Roles page.
 
-- Production manager: Today & attendance (and the Attendance history: the same right) with entering presence by hand and
+- Production manager: People today (and the Attendance history: the same right) with entering presence by hand and
   correcting a stretch (closing a forgotten clock-out), the Shift schedule with planning and clearing a day, Leave requests
   with deciding, for every production person (All production: a department without a manager too), and every name on People
   on site (Names on site), the office's people among them: an evacuation needs one person who can read out the whole list.
-  No voiding of a stretch, no Team list, no chart, no settings, no office people anywhere else, no leave reason. The owner
+  No voiding of a stretch, no people list, no chart, no settings, no office people anywhere else, no leave reason. The owner
   added clearing a day and entering and correcting attendance on 2026-11-10 (F-203); migration hr/0012 gives them to a role
   made before. Names on site is in a role made from now on: a role a farm has already is given it by its administrator, and
   until somebody reads every name the page and the Roles page say so.

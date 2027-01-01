@@ -1,6 +1,6 @@
 {% extends "crud/list.html" %}
 {% load i18n %}
-{% comment %} Setup › Reference data › Card template rules (monitoring.resources.CardTemplateAssignmentResource): which unit's card
+{% comment %} Setup › Reference data › Monitoring card rules (monitoring.resources.CardTemplateAssignmentResource): which unit's card
    gets which template, in the ladder's order (a unit's own rule first, the global rule last). {% endcomment %}
 {% block search_placeholder %}{% trans "Search by template, unit, system or species" %}{% endblock %}
 {% block empty_text %}{% trans "A rule gives a template to a unit, a system, a type of system, a species or a kind of unit; the most specific rule wins." %}{% endblock %}

@@ -1,6 +1,6 @@
 {% extends "crud/list.html" %}
 {% load i18n stock feeding farm_words %}
-{% comment %} Operations › Feeding › Protocols: the feeding tables, each for one species, with their bands, their
+{% comment %} Setup › Feeding rules › Feeding protocols: the feeding tables, each for one species, with their bands, their
    temperature columns, the expected FCR and how many assignments are in force today.{% endcomment %}
 {% block search_placeholder %}{% trans "Search by name, species or notes" %}{% endblock %}
 {% block filters %}{% farm_words as fw %}

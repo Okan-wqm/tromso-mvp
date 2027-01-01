@@ -6,7 +6,7 @@
 // read as the place's own probe), the meter and lab samples and the values worked out per sample as points at their own
 // moments, the fish's limits as tinted zones and bound lines, the moves and calibrations as markers; and the chart in
 // words (the server's sentences: its latest, lowest and highest, its gaps, the samples past a limit). Shared by
-// Tank › Water and Sensors › Charts.
+// Tank › Water and Sensors › Sensor charts.
 import type { Limit, Marker, Series, SeriesChartProps, Zone } from '../ui/SeriesChart.js';
 
 export interface Bands {

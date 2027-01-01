@@ -1,4 +1,4 @@
-// Operations › Monitoring in the new look in a real browser (Playwright on the machine's own Chrome or Edge, as the other
+// Operations › Monitoring screen in the new look in a real browser (Playwright on the machine's own Chrome or Edge, as the other
 // page tests), on the pages the real views printed in the test run's database from THE test world (core/test_world.py
 // `world` and `monitoring_world`: a unit in every state a card can be in), kept in .build/monitor-pages by
 // monitoring/tests/test_next_pages.py (never a recording of a real database: the repository is public). Each page is the
@@ -1218,7 +1218,7 @@ async function shot(tab: Page, name: string, full = true): Promise<void> {
   await tab.screenshot({ path: join(process.env.SHOTS, `monitoring-${name}.png`), fullPage: full });
 }
 
-test('Operations › Monitoring in the new look, in a browser', { skip: skipWithout(BROWSERS) }, async (t) => {
+test('Operations › Monitoring screen in the new look, in a browser', { skip: skipWithout(BROWSERS) }, async (t) => {
   assert.ok(existsSync(join(PAGES, 'index.json')), '.build/monitor-pages is missing: the Django tests write it (monitoring.tests.test_next_pages)');
   assert.ok(existsSync(join('static', 'js', 'poll.js')), 'npm run build first (static/js)');
   const index = JSON.parse(readFileSync(join(PAGES, 'index.json'), 'utf8')) as Record<string, Screen>;

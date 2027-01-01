@@ -124,11 +124,11 @@ class LeaveRequestForm(TabbedForm):
         if not active.exists():
             # An empty list with no word of why was a dead end (flow fault B-03): say what is missing and where it is.
             # Where: by the menu's own names (core.navigation.trail, as the correction window's refusal says its page,
-            # B-07), so the sentence follows the menu; Leave types has no menu line, it is a part of Scheduling settings.
+            # B-07), so the sentence follows the menu; Leave types has no menu line, it is a part of Shift planning settings.
             self.fields['leave_type'].help_text = _(
                 'There is no active leave type yet, so a request cannot be filed. Leave types are added in '
                 '%(where)s › %(types)s, by a person whose role may.') % {
-                'where': navigation.trail('hr.view_schedulingsettings', _('Scheduling settings')),
+                'where': navigation.trail('hr.view_schedulingsettings', _('Shift planning settings')),
                 'types': _('Leave types')}
         if not self.instance._state.adding and not scope.sees_reason(user, self.instance.employee):
             del self.fields['reason']          # the person's own words: not for a lead

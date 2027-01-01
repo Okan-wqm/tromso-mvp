@@ -33,7 +33,7 @@ def label(name):
 
 
 class DocumentResource(Resource):
-    """Company › Knowledge › Library: the documents, searched by their words (knowledge.search), filtered by topic,
+    """Company › Knowledge › Document library: the documents, searched by their words (knowledge.search), filtered by topic,
     species and year; a read page with the reference, the file and the entries taken from it."""
 
     model = Document

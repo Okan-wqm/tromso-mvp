@@ -2258,7 +2258,9 @@ week). It is the pages' estimate wherever every feeding was within its ration. *
 (`ShareDay.capped_start_kg`), the size check (the write's question, the meal board's chip, the units list's and the
 cards' chips) and density, capacity, a unit's room and the capacity question of fish arriving read it (each batch's
 book through one factor, `ShareDay.capped_factor`), from one walk computed as the system (`farm.feeding.read.estimated`),
-so no person's reading differs from another's and no gap between them shows hidden feed. Where it credited less than the
+so no person's reading differs from another's and no gap between them shows hidden feed. A page walks it once: the company
+overview's sites take the estimates of the walk its count of what needs a look was made from (`with_estimates`, kept for the
+request), unless that walk could not read one of the units. Where it credited less than the
 pages' estimate (feed above a stand-in's ration, or the nearest column at a stand-in outside the table) it says so in
 its own words beside density ("Density at the ration-capped estimate: feed above the ration at a stand-in temperature
 not counted on N feeding days", `ShareDay.capped_days`, `capped_said`): "Fed outside the table" counts a measured or a

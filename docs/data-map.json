@@ -37993,6 +37993,7 @@
         "experiments/tests/test_filters_named.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_health_controls_sealed.py",
+        "experiments/tests/test_moved_out_weight.py",
         "experiments/tests/test_one_clock.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_partial_shares.py",

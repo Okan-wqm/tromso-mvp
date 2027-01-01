@@ -13,7 +13,6 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -178,7 +177,7 @@ def treatments(request):
     it puts on each, filtered in the address."""
     params = {key: request.GET.get(key, '').strip() for key in TREATMENT_FILTERS}
     found, choices = _filtered_treatments(params, request)
-    page = Paginator(found, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = query.paged(found, PAGE_SIZE, request.GET.get('page'))
     rows = list(page.object_list)
     batches = withdrawal.of_treatments(rows)
     # what of them the person may read, asked once for the page (each row's words are `describe`'s: 12c-G2)
@@ -457,7 +456,7 @@ def lice_counts(request):
     params = {key: request.GET.get(key, '').strip() for key in COUNT_FILTERS}
     counts, choices = _filtered_counts(params, request)       # first: it reads the dates (read_day) and the choices
     weeks, on_land = _site_weeks(params)
-    page = Paginator(counts, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = query.paged(counts, PAGE_SIZE, request.GET.get('page'))
     here = request.get_full_path()
     can_void, may_record = request.user.has_perm(COUNTS['delete']), request.user.has_perm(COUNTS['add'])
     owed = lice_due.this_week(_waiting_sites(params))

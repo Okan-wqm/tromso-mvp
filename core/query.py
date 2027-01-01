@@ -8,6 +8,8 @@ import re
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db.models import QuerySet
 
 from . import dates, numbers
 
@@ -23,6 +25,24 @@ def number(value, *, least=0, most=LARGEST):
         return None
     found = int(value)
     return found if least <= found <= most else None
+
+
+def ordered(rows):
+    """The rows of a list in their own order, or else the model's (a filter that counts with a GROUP BY drops it: Django leaves
+    Meta.ordering out of such queries), with the key last: rows that tie (two feedings of one time, a whole round saved in
+    one moment) would else come in any order, another one at each reading, so that a row stood on two pages and another on
+    none. A union, a part of a list and rows counted together are in the order they came in."""
+    made = rows.query
+    if made.combinator or made.is_sliced or isinstance(made.group_by, tuple):
+        return rows
+    order = [*(made.order_by or rows.model._meta.ordering)]
+    return rows.order_by(*order, *([] if order and order[-1] in ('pk', '-pk', 'id', '-id') else ['pk']))
+
+
+def paged(rows, size, asked):
+    """The page `asked` (the address's text, or a number) of a list's `rows`, `size` of them a page: the one way a list is
+    cut, rows of the database `ordered` first. Anything else (a list in tree order) is in the order it came in."""
+    return Paginator(ordered(rows) if isinstance(rows, QuerySet) else rows, size).get_page(asked)
 
 
 def year(value):

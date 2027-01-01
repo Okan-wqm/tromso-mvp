@@ -38,7 +38,6 @@ from django import forms
 from django.contrib import messages
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
-from django.core.paginator import Paginator
 from django.db import IntegrityError, models, transaction
 from django.db.models import F
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
@@ -626,7 +625,7 @@ class RowHistory(RowList):
 
     @classmethod
     def read(cls, obj, number=None):
-        page = Paginator(cls.newest(obj).values_list('pk', flat=True), cls.PAGE).get_page(number)
+        page = address.paged(cls.newest(obj).values_list('pk', flat=True), cls.PAGE, number)
         return cls.formset(instance=obj, prefix=cls.key, queryset=cls.newest(obj).filter(pk__in=list(page))), page
 
     @classmethod
@@ -1078,15 +1077,12 @@ class ListView(ResourceView):
             objects = self.resource.search(objects, query)
         objects, filters = self.resource.filter_list(request, objects)
         if isinstance(objects, models.QuerySet):
-            # Always in its own order or the model's, the key last: rows that tie would else be put in any order, another
-            # one on each page (a row twice, another never), and a filter that counts with a GROUP BY drops the model's
-            # ordering (Django leaves Meta.ordering out of such queries). A tab that returns a list, e.g. in tree order,
-            # has put it in its order itself.
-            objects = objects.order_by(*(objects.query.order_by or self.resource.model._meta.ordering), 'pk')
+            # A tab that returns a list, e.g. in tree order, has put it in its order itself.
+            objects = address.ordered(objects)
         page = None
         if self.resource.page_size:
             # Paged on the server, after the search and the filters; the page links keep both.
-            page = Paginator(objects, self.resource.page_size).get_page(request.GET.get('page'))
+            page = address.paged(objects, self.resource.page_size, request.GET.get('page'))
             objects = page.object_list
         kept = request.GET.copy()
         kept.pop('page', None)

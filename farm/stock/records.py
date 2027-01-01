@@ -11,7 +11,6 @@ from itertools import chain
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import permission_required
-from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q
 from django.urls import reverse
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
@@ -191,7 +190,7 @@ def stock_records(request):
     operations, choices = _filtered(params, request)
     if request.GET.get('format') in FILES:
         return csvfile.answer(chain([COLUMNS], _file(operations, params)), 'stock-records', request.GET['format'] == 'excel', long=True)
-    page = Paginator(with_related(operations), PAGE_SIZE).get_page(request.GET.get('page'))
+    page = query.paged(with_related(operations), PAGE_SIZE, request.GET.get('page'))
     kept = {key: value for key, value in params.items() if value}
     url = reverse('farm:stock_records')
     context = {

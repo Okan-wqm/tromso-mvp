@@ -14,7 +14,6 @@ from datetime import datetime, time, timedelta, timezone
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import permission_required
-from django.core.paginator import Paginator
 from django.db.models import CharField, Prefetch, Q, Value
 from django.db.models.functions import Coalesce
 from django.urls import reverse
@@ -23,6 +22,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import csvfile, navigation
 from core.crud import render_page
 from core.dates import company_zone, read_day
+from core.query import paged
 from core.ui import is_next
 
 from ..feeding import read as feeding_read
@@ -239,7 +239,7 @@ def warnings_gone_past(request):
     keys = _together(handling, changes)
     if request.GET.get('format') in FILES:
         return csvfile.answer([COLUMNS, *_file(keys, request.user)], 'warnings-gone-past', request.GET['format'] == 'excel')
-    page = Paginator(keys, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = paged(keys, PAGE_SIZE, request.GET.get('page'))
     kept = {key: value for key, value in params.items() if value}
     url = reverse('farm:warnings_gone_past')
     place = navigation.place(services.TREATMENTS['view'])

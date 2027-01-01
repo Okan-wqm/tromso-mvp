@@ -2,7 +2,7 @@
 {% load folded i18n stock harvest dates farm_words %}
 {% comment %} Operations › Harvest › Harvested (farm.harvest.views.harvests): one row per harvest, newest first, with
    the round kilos weighed against the kilos the book took out, where the fish went and the plan it fulfilled;
-   filters in the address; totals per batch and per site of the harvests the filters choose. Voided harvests,
+   filters in the address, the last twelve months unless asked otherwise; totals per batch and per site of the harvests the filters choose. Voided harvests,
    struck through with their reason, are shown when asked for and counted in no total.{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
@@ -48,17 +48,21 @@
     </select>
     <label class="date-filter">{{ fw.from }} {% day_input "from" params.from %}</label>
     <label class="date-filter">{{ fw.to }} {% day_input "to" params.to %}</label>
+    <label class="check"><input type="checkbox" name="all" value="1"{% if params.all %} checked{% endif %} data-autosubmit> {{ fw.all_years }}</label>
     <label class="check"><input type="checkbox" name="voided" value="1"{% if params.voided %} checked{% endif %} data-autosubmit> {{ fw.show_voided }}</label>
     <button type="submit" class="button button-ghost">{% trans "Filter" %}</button>
   </form>{% endfolded_filters %}
 </div>
 
-<p class="units-count">{{ count_line }}{% if grand %} · {% blocktrans trimmed with weighed=grand.weighed_kg|tonnes book=grand.book_kg|tonnes %}{{ weighed }} round weight, {{ book }} in the book{% endblocktrans %}{% endif %}{% if grand_not_food %} · {% blocktrans trimmed with weighed=grand_not_food.weighed_kg|tonnes %}{{ weighed }} not for food{% endblocktrans %}{% endif %}</p>
+<p class="units-count">{{ count_line }}{% if grand %} · {% blocktrans trimmed with weighed=grand.weighed_kg|tonnes book=grand.book_kg|tonnes %}{{ weighed }} round weight, {{ book }} in the book{% endblocktrans %}{% endif %}{% if grand_not_food %} · {% blocktrans trimmed with weighed=grand_not_food.weighed_kg|tonnes %}{{ weighed }} not for food{% endblocktrans %}{% endif %} · {{ period }}</p>
 
 {% if not rows %}
 <div class="empty">
   {% include "icons/_icon.html" with name="package-check" %}
-  {% if filtered %}
+  {% if all_years_url %}
+  <h2>{{ fw.no_harvest_in_twelve_months }}</h2>
+  <p><a href="{{ all_years_url }}">{{ fw.show_all_years }}</a></p>
+  {% elif filtered %}
   <h2>{{ fw.no_harvest_matches_these_filters }}</h2>
   <p><a href="{{ clear_url }}">{{ fw.clear_filters }}</a></p>
   {% else %}

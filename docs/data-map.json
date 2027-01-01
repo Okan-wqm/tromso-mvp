@@ -14131,6 +14131,7 @@
         "core/tests_log_words.py",
         "core/tests_sealing.py",
         "core/tests_versions.py",
+        "farm/tests/closed_years.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_batch_survival.py",
@@ -14149,6 +14150,7 @@
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_protocols.py",
+        "farm/tests/test_reads_of_the_days_asked.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_stock_dialog_questions.py",
@@ -14157,7 +14159,9 @@
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_combined.py",
+        "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
+        "farm/tests/test_withdrawal_read_back.py",
         "farm/tests/test_withdrawal_spread_matrix.py",
         "reports/tests/test_capped_estimate.py",
         "reports/tests/test_cleaner.py",
@@ -18152,13 +18156,15 @@
             "farm",
             "farm/feeding",
             "farm/models",
-            "farm/water"
+            "farm/water",
+            "inventory"
           ],
           "shown_at": [
             "experiments",
             "farm",
             "farm/feeding",
-            "farm/water"
+            "farm/water",
+            "inventory"
           ],
           "unread": "",
           "unseen": ""
@@ -18488,6 +18494,7 @@
         "core/tests_entry_key.py",
         "core/tests_ready_roles.py",
         "core/tests_workspaces.py",
+        "farm/tests/closed_years.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_cleaner_fish.py",
@@ -18503,13 +18510,16 @@
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_protocols.py",
+        "farm/tests/test_reads_of_the_days_asked.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_unsaved_after_sign_out.py",
         "farm/tests/test_untimed_before_plan.py",
         "farm/tests/test_withdrawal_gate.py",
+        "farm/tests/test_withdrawal_read_back.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_compute.py",
         "tasks/tests/test_record_of_a_task.py",
@@ -19505,6 +19515,7 @@
         "core/tests_private_log.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/closed_years.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
@@ -19546,6 +19557,7 @@
         "farm/tests/test_withdrawal_guard.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_minimum.py",
+        "farm/tests/test_withdrawal_read_back.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_search.py",
         "messaging/tests/test_pages.py",
@@ -19558,6 +19570,7 @@
         "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_undelivered_feed.py",
         "reports/tests/test_capped_estimate.py",
@@ -21563,14 +21576,12 @@
             "farm/health",
             "farm/models",
             "farm/stock",
-            "reports",
             "reports/compute"
           ],
           "shown_at": [
             "farm/harvest",
             "farm/health",
             "farm/stock",
-            "reports",
             "reports/compute"
           ],
           "unread": "",
@@ -21639,14 +21650,12 @@
           "read_by": [
             "farm",
             "farm/harvest",
-            "farm/stock",
-            "reports"
+            "farm/stock"
           ],
           "shown_at": [
             "farm",
             "farm/harvest",
-            "farm/stock",
-            "reports"
+            "farm/stock"
           ],
           "unread": "",
           "unseen": ""
@@ -24744,11 +24753,13 @@
       },
       "tests": [
         "core/test_languages.py",
+        "farm/tests/closed_years.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_withdrawals.py",
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
+        "farm/tests/test_reads_of_the_days_asked.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_floors.py",
         "farm/tests/test_withdrawal_gate.py",
@@ -25436,6 +25447,7 @@
         "core/test_languages.py",
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/closed_years.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_food_harvest_refused.py",
@@ -25449,6 +25461,7 @@
         "farm/tests/test_plan_days.py",
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
+        "farm/tests/test_reads_of_the_days_asked.py",
         "farm/tests/test_row_list_refused.py",
         "farm/tests/test_species.py",
         "farm/tests/test_treatment_again.py",
@@ -27433,6 +27446,7 @@
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_read_from_counts.py",
         "reports/tests/helpers.py",
         "tasks/tests/__init__.py",
         "tasks/tests/test_migration_touched.py",
@@ -29485,12 +29499,14 @@
             "alarms",
             "farm",
             "farm/models",
+            "farm/stock",
             "hr"
           ],
           "shown_at": [
             "the read page of sites",
             "alarms",
             "farm",
+            "farm/stock",
             "hr"
           ],
           "unread": "",
@@ -30301,7 +30317,6 @@
             "farm/health",
             "farm/models",
             "farm/resources",
-            "farm/stock",
             "reports",
             "reports/compute"
           ],
@@ -30312,7 +30327,6 @@
             "farm/harvest",
             "farm/health",
             "farm/resources",
-            "farm/stock",
             "reports",
             "reports/compute"
           ],
@@ -32671,6 +32685,7 @@
       "tests": [
         "core/tests_data_access.py",
         "core/tests_rev.py",
+        "farm/tests/closed_years.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_escape_delivery.py",
@@ -33624,6 +33639,7 @@
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/closed_years.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch11_12.py",
         "farm/tests/test_at_sea.py",
@@ -37604,6 +37620,7 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_lots.py",
+        "farm/tests/test_withdrawal_read_back.py",
         "messaging/tests/test_pages.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_overview.py",
@@ -40162,7 +40179,9 @@
         "core/tests_ready_roles.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/closed_years.py",
         "farm/tests/story_ch09_10.py",
+        "farm/tests/test_delete_plan.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_gone_past.py",
@@ -40174,6 +40193,7 @@
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_overview_asks.py",
         "farm/tests/test_partial_treatment.py",
+        "farm/tests/test_reads_of_the_days_asked.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_treatment_again.py",
@@ -51290,6 +51310,7 @@
         "inventory/tests/test_migration_treatment_draws.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/world.py"
@@ -51820,6 +51841,7 @@
         "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_ordered_for.py",
         "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_words.py"
       ]
@@ -52195,6 +52217,7 @@
         "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/world.py"
@@ -52704,7 +52727,6 @@
             "inventory"
           ],
           "shown_at": [
-            "farm/stock",
             "inventory"
           ],
           "unread": "",
@@ -53063,6 +53085,7 @@
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_confidential.py"
       ]
@@ -54043,6 +54066,7 @@
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_migration_place.py",
+        "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "experiments/tests/world.py"

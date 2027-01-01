@@ -9,11 +9,12 @@ from django.test import TestCase
 
 from core.testing import NoMidnightInside
 from farm.models import Feed, ProductionDepartment, Site, Supplier
-from farm.stock.dates import site_today
+from farm.stock.dates import site_earliest, site_today
 from farm.tests.helpers import role, rows_data
 
 from .. import integrity, read, services
 from ..models import InventoryItem, StorageLocation
+from .whole import differences
 
 STORE_KEEPER = ('view_inventoryoperation', 'add_inventoryoperation', 'delete_inventoryoperation',
                 'view_storagelocation', 'add_storagelocation', 'change_storagelocation', 'delete_storagelocation',
@@ -75,7 +76,12 @@ class StoreFixtures:
 
 
 class StoreTestCase(NoMidnightInside, StoreFixtures, TestCase):
-    pass
+    def tearDown(self):
+        """Whatever store a test leaves reads the same from its counts as from its first line (inventory/tests/whole.py)."""
+        sites = read.sites()
+        for first in (None, read.ended(), {pk: site_earliest(site) for pk, site in sites.items()}):
+            self.assertEqual(differences(first) if sites else [], [])
+        super().tearDown()
 
 
 def receipt_data(test, rows, **fields):

@@ -102,7 +102,7 @@ from django.db.models import Q
 from django.utils import formats
 from django.utils.translation import gettext as _, gettext_lazy, gettext_noop, ngettext
 
-from core import audit, sealing
+from core import audit, sealing, softdelete
 from core.dates import company_zone
 from core.platform import (correction_window_days, minimum_withdrawal_degree_days, unknown_withdrawal_days,
                            unknown_withdrawal_rules)
@@ -118,7 +118,7 @@ from farm.models.handling import AcknowledgedWarning, WithdrawalWarning
 from farm.models.health import TreatmentMethod, WithdrawalBasis
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
-from farm.stock.dates import earliest_today, local_today, shown_date
+from farm.stock.dates import earliest_today, local_today, one_today, shown_date, today_in
 from farm.stock.read import Presence
 from farm.water.degree_days import (DAY, LOOKBACK_DAYS, BatchWater, accrual_text, degree_days_text,
                                     projected_sentence)
@@ -623,7 +623,7 @@ class Reader:
         list, never a missing key (no withdrawal recorded is said, not assumed)."""
         new = {pk for pk in medicine_ids if pk not in self.rows}
         self.rows.update({pk: [] for pk in new})
-        for row in MedicineWithdrawal.objects.filter(medicine__in=new):
+        for row in MedicineWithdrawal.objects.filter(medicine__in=new) if new else ():
             self.rows[row.medicine_id].append(row)
 
     # ---- what has begun where it was given ------------------------------------------------------
@@ -938,40 +938,37 @@ def covered(record):
 
 
 # ---- what the pages and the handling check read --------------------------------------------------------
-def reach(unit_sets):
-    """{key: (the batches ever in the units of `unit_sets[key]`, the farm's earliest today among EVERY unit those
-    batches were ever in; None when the units never held fish)}, for several sets of units at once.
+@sealing.reads_as_system('the medicine withdrawal')
+def _reached(unit_ids=(), species=None):
+    """(the batches ever in `unit_ids` or of `species`, the farm's earliest today among EVERY unit they were ever in; None
+    for no batches).
 
-    The day a WRITE GUARD reads the withdrawals of fish on (`_reached`), as it always was: a withdrawal follows the
-    fish, so the day is asked of every unit they were in, the one they are in now among them, and the earliest wins
-    (the guard asks before the write stands, and asks rather once too often). The pages do not read this day: they
-    read the site's own (`of_units`, `of_treatments`). Three queries whatever the number of keys."""
-    every = {unit_id for unit_ids in unit_sets.values() for unit_id in unit_ids}
-    in_units = Presence.of_units(every).batches if every else {}
-    return earliest_days({key: {batch_id for unit_id in unit_ids for batch_id in in_units.get(unit_id, ())}
-                          for key, unit_ids in unit_sets.items()})
+    The day a WRITE GUARD reads the withdrawals of fish on, as it always was: a withdrawal follows the fish, so the day is
+    asked of every unit they were in, the one they are in now among them, and the earliest wins (the guard asks before the
+    write stands, and asks rather once too often). The pages do not read this day: they read the site's own (`of_units`,
+    `of_treatments`)."""
+    batch_ids = set(stock_read.batches_ever_in(unit_ids)) if unit_ids else set()
+    if species is not None:
+        batch_ids.update(Batch.all_objects.filter(species=species).values_list('pk', flat=True))
+    if not batch_ids:
+        return batch_ids, None
+    units = Tank.all_objects.select_related('production_department__site').in_bulk(stock_read.units_ever_of(batch_ids))
+    return batch_ids, earliest_today(units.values())
 
 
-def earliest_days(batch_sets):
-    """{key: (the batches of `batch_sets[key]`, the farm's earliest today among every unit they were ever in; None for
-    no batches)}: `reach` for fish that are known already."""
-    every = {batch_id for batch_ids in batch_sets.values() for batch_id in batch_ids}
-    units_of = Presence.of_batches(every).units if every else {}
-    units = Tank.all_objects.select_related('production_department__site').in_bulk(
-        {unit_id for unit_ids in units_of.values() for unit_id in unit_ids})
-    return {key: (set(batch_ids), earliest_today(
-        units[unit_id] for batch_id in batch_ids for unit_id in units_of.get(batch_id, ()) if unit_id in units)
-        if batch_ids else None) for key, batch_ids in batch_sets.items()}
+def _guards_today(unit_ids, species=None):
+    """The day of `_reached`, or None when no fish were ever there. On a farm whose sites' clocks all show one day it is
+    that day, and where the fish were is not asked; else the database says on which clocks they were ever read."""
+    today = softdelete.once('one today', one_today)
+    if today is not None:
+        return today
+    return min((today_in(zone) for zone in stock_read.clocks_ever_of(unit_ids, species)), default=None)
 
 
 @sealing.reads_as_system('the medicine withdrawal')
-def _reached(unit_ids=(), species=None):
-    """(the batches ever in `unit_ids` or of `species`, the farm's earliest today among the units they were in: the
-    longest held; `reach`)."""
-    batch_ids = set(reach({None: set(unit_ids)})[None][0]) if unit_ids else set()
-    if species is not None:
-        batch_ids.update(Batch.all_objects.filter(species=species).values_list('pk', flat=True))
-    return earliest_days({None: batch_ids})[None]
+def _of_the_fish_now(today):
+    """The Reader of every batch with fish on the farm on `today` or since."""
+    return Reader({batch_id for _unit_id, batch_id in stock_read.there_since(None, today)}, today)
 
 
 def held_reached(unit_ids=(), species=None, left=None):
@@ -988,12 +985,16 @@ def held_reached(unit_ids=(), species=None, left=None):
     degree-days is NOT blocked by a hold elsewhere on a batch that was once in it (flow fault S-03, RULES case 9).
     `left` ({unit id: [(first day, last day)]}): units that were in the loop on those days and are in it no more: its
     water counts for the degree-days of those days still (farm/loops.py), and for nothing else.
-    [] when nothing held is moved."""
+    [] when nothing held is moved.
+
+    Asked of the fish on the farm now, not of every batch there ever was in the units (the ten-year speed work): only a
+    lot with fish there now, or gone since today began, is held now (`Reader.current`), and the reader follows each back
+    to every batch a hold can have come to it from (`Spans.upstream`)."""
     left = left or {}
-    batch_ids, today = _reached({*unit_ids, *left}, species)
-    if not batch_ids:
+    today = _guards_today({*unit_ids, *left}, species)
+    if today is None:
         return []
-    unit_ids, reader = set(unit_ids), Reader(batch_ids, today)
+    unit_ids, reader = set(unit_ids), softdelete.once(('the withdrawals that hold fish now', today), lambda: _of_the_fish_now(today))
 
     def of_species(batch_id):
         return species is not None and reader.batches[batch_id].species_id == species.pk

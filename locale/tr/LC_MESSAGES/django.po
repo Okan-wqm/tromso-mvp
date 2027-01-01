@@ -7122,12 +7122,34 @@ msgstr "Elle"
 
 #, python-format
 msgid ""
+"By the book %(location)s (%(site)s) has held no %(item)s since %(date)s: feeding emptied it, and "
+"nobody counted it. Count it at 0: until then every feeding of the time before is read again, and "
+"the pages of the store open slower."
+msgstr ""
+"Kayda göre %(location)s (%(site)s) içinde %(date)s tarihinden beri %(item)s yok: yemleme "
+"boşalttı, kimse saymadı. 0 olarak sayın: o zamana kadar önceki her yemleme yeniden okunur ve depo"
+" sayfaları daha yavaş açılır."
+
+#, python-format
+msgid ""
 "By the book %(location)s (%(site)s) holds %(held)s of %(item)s, lot %(lot)s, and %(location)s is "
 "deleted. Ask the platform admin to restore it, then count, move or write off what is there."
 msgstr ""
 "Kayda göre %(location)s (%(site)s) içinde %(held)s %(item)s, lot %(lot)s var ve %(location)s "
 "silinmiş. Platform yöneticisinden geri yüklemesini isteyin, sonra oradakini sayın, taşıyın ya da "
 "zayi yazın."
+
+#, python-format
+msgid ""
+"By the book %(location)s (%(site)s), deleted since, has held no %(item)s since %(date)s: feeding "
+"emptied it, and nobody counted it. Ask the platform admin to restore it, count it at 0 and delete"
+" it again: until then every feeding of the time before is read again, and the pages of the store "
+"open slower."
+msgstr ""
+"Kayda göre %(location)s (%(site)s) içinde %(date)s tarihinden beri %(item)s yok; yer sonradan "
+"silinmiş: yemleme boşalttı, kimse saymadı. Platform yöneticisinden geri yüklemesini isteyin, 0 "
+"olarak sayın ve yeniden silin: o zamana kadar önceki her yemleme yeniden okunur ve depo sayfaları"
+" daha yavaş açılır."
 
 msgid ""
 "By the records here no count fell due in the week: it is filed with the temperature and without "
@@ -15540,6 +15562,9 @@ msgstr ""
 "%(kind)s için elleçleme kuralı yok: aç bırakma denetlenmedi (Referans verileri › Elleçleme "
 "kuralları)."
 
+msgid "No harvest in the last twelve months"
+msgstr "Son on iki ayda hasat yok"
+
 msgid "No harvest matches these filters."
 msgstr "Bu filtrelere uyan hasat yok."
 
@@ -20328,6 +20353,9 @@ msgstr "Tümünü göster"
 #, python-format
 msgid "Show all %(plural)s"
 msgstr "Tüm %(plural)s"
+
+msgid "Show all years"
+msgstr "Tüm yılları göster"
 
 msgid "Show as"
 msgstr "Şöyle göster"
@@ -28415,6 +28443,9 @@ msgstr "alarm servisi durumları"
 msgid "alarms"
 msgstr "alarmlar"
 
+msgid "all years"
+msgstr "tüm yıllar"
+
 msgid "already gone"
 msgstr "geçmiş gün"
 
@@ -29379,8 +29410,16 @@ msgid "from %(date)s"
 msgstr "%(date)s tarihinden itibaren"
 
 #, python-format
+msgid "from %(date)s on"
+msgstr "%(date)s tarihinden itibaren"
+
+#, python-format
 msgid "from %(first)s"
 msgstr "%(first)s tarihinden"
+
+#, python-format
+msgid "from %(first)s to %(last)s"
+msgstr "%(first)s – %(last)s arası"
 
 #, python-format
 msgid "from %(first)s, with no last day"
@@ -30717,6 +30756,10 @@ msgstr "balıklar yaklaşık %(date)s tarihinden itibaren çiftlikten çıkabili
 msgid "the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s"
 msgstr "balığın sınırı yalnızca %(limit)s cinsinden tanımlı ve bu değer ona çevrilemiyor: %(why)s"
 
+#, python-format
+msgid "the last twelve months, from %(date)s"
+msgstr "son on iki ay, %(date)s tarihinden itibaren"
+
 msgid "the layout being designed"
 msgstr "tasarlanan yerleşim"
 
@@ -30905,6 +30948,10 @@ msgstr "bilinmiyor"
 
 msgid "unread"
 msgstr "okunmamış"
+
+#, python-format
+msgid "until %(date)s"
+msgstr "%(date)s tarihine kadar"
 
 #, python-format
 msgid "until %(last)s"

@@ -228,6 +228,8 @@ class AccessLogTests(TestCase):
 SYSTEM_CALLS = {
     'core/softdelete.py:plan_delete': 'the delete plan reaches every record its links reach; what the person may not '
                                       'see is counted, never named, and a delete that reaches it is refused to them',
+    'core/softdelete.py:_count_kept': 'how many records keep their link, beside how many of them the person may see: only the '
+                                      'second is said, and that some are hidden',
     'core/softdelete.py:restore': 'the links the delete kept (DetachedLink): their records are found whoever restores, '
                                   'and a restore that would change one the person may not see is refused to them, '
                                   'never named',
@@ -255,6 +257,8 @@ SYSTEM_CALLS = {
                                         '(reads_as_system on its reader); what is printed is read as the person',
     'farm/health/withdrawal.py:_harvest_lines': 'the withdrawal’s facts: the harvests of every unit',
     'farm/health/withdrawal.py:_reached': 'the withdrawal’s facts: where the treated fish went',
+    'farm/health/withdrawal.py:_of_the_fish_now': 'the withdrawal’s facts: every fish on the farm now, for what holds a delete or a '
+                                                  'restore (`held_reached`)',
     'farm/health/withdrawal.py:guarded_ceiling': 'the withdrawal guard’s ceiling over every unit',
     'farm/health/withdrawal.py:_lots': 'the withdrawal guard: the lots its warnings are about, as stored (a lot in a tank '
                                       'hidden today raised KeyError read as the person, REVIEW-1 of core-fixes-6a M3); '
@@ -287,6 +291,7 @@ SYSTEM_CALLS = {
                                   'counts',
     'inventory/read.py:feeding_days': 'the store’s feeding per site, feed and day (its book and overview): a stock '
                                       'figure, every feeding counts',
+    'inventory/read.py:_fed_before': 'whether a feed was given at a site before a day, for the feed not yet delivered',
     'inventory/read.py:undelivered': 'the store’s book, the feed not yet delivered',
     'inventory/feed_plan.py:need': 'the feed plan’s need: a stock figure, every batch in stock counts whoever looks '
                                    '(FP1-1); a batch in confidential work is shown to them as one anonymous total',
@@ -295,6 +300,10 @@ SYSTEM_CALLS = {
     'inventory/read.py:_counts': 'the store’s book: every count (a count is never hidden)',
     'inventory/read.py:_lines': 'the store’s book: every line, a taking for confidential work too (its quantity is a '
                                 'stock figure, the same whoever looks)',
+    'inventory/read.py:_last_counts': 'the store’s book: the last count of every location (a count is never hidden)',
+    'inventory/read.py:_held': 'the store’s book: the locations an item was ever in, no line is named',
+    'inventory/read.py:_arrived': 'the store’s book: the day a lot came (deliveries, counts and moves are never hidden)',
+    'inventory/read.py:_once_held': 'the store’s book: the lots a location ever had, no line is named',
     'inventory/read.py:_all_takings_at': 'the takings of every work per day, location and lot: less the person’s, '
                                          'the one anonymous amount they are shown (SPEC 7.2)',
     'inventory/read.py:costs': 'the store’s stock value: every delivered line (a delivery is never hidden)',
@@ -342,6 +351,8 @@ SYSTEM_CALLS = {
     'farm/water/read.py:has_records': 'whether a unit or a piece of equipment has water records: it stays on its site whoever '
                                       'moves it',
     'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
+    'farm/stock/read.py:units_ever_of': 'the units fish were ever in: the day the withdrawal guard reads them on',
+    'farm/stock/read.py:clocks_ever_of': 'the clocks fish were ever read on: the same day, no unit and no batch is named',
     'farm/stock/read.py:there_since': 'the batches in a unit from a day on: batches_since leaves out those hidden from the person, '
                                       'a Presence reads their lines through the person\'s own manager',
     'farm/stock/read.py:stored_codes': 'whether a code the person may not see is a hidden batch’s or no batch’s at all (the one '
@@ -450,7 +461,7 @@ RAW_SQL = {
     'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '
                                               'over the rows now and over their versions (the ABOUT rule)',
     'core/versions.py:resync': 'the repair bringing a kept table’s versions in step with its rows, as the system',
-    'inventory/feed_plan.py:snapshot': 'the isolation of the feed plan’s answer (one read-only snapshot), no rows',
+    'inventory/read.py:snapshot': 'the isolation of the store’s book and of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/extraction.py:_place': 'the advisory locks that are the places of the PDFs being read, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
@@ -464,7 +475,7 @@ RAW_SQL = {
                                                    'check, as the system)',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
                                                'by the closing of probe days, as the system)',
-    'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
+    'sensors/read.py:_newest_of': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
                                '(value_at, the alarm rules’ rate, the sources’ values_at)',
     'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned',
     'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned',
@@ -767,7 +778,6 @@ SAME_SEAL = ('the outer rows are sealed with the rows the join reaches (`via` th
 REPORT = 'a regulatory report\'s figures, read as the system: they count every fish (reports are exempt)'
 TREATMENT_UNITS = ('a treatment or a health event is hidden when any of its units lies in a cell hidden from the person '
                    'on its days, so the units of one the person sees are all theirs to see')
-HARVESTED = 'the `__in` rows are the sealed manager\'s own (the harvest lines the person sees)'
 CHOSEN_SYSTEM = ('the equipment of a system the person chose among those they see (filter_by checks the choice): its '
                  'links to that system are sealed by the system, so as visible as it')
 ROLES = '`groups` here is a person\'s roles (auth), not an experiment\'s groups: a shared name'
@@ -795,10 +805,8 @@ SEALED_JOINS = {
              'Mine: the person\'s own membership rows, which a member reads with the team'),
     **_joins('experiments/resources.py:ShareForm.__init__', ('groups__isnull',), ROLES),
     **_joins('farm/forms/water.py:RoundScopeForm.points', ('system_links__system',), CHOSEN_SYSTEM),
-    **_joins('farm/harvest/views.py:_filtered', ('batches__movements__in', 'harvests__operation__movements__in',
-                                                 'movements__in', 'operation__harvest_record__purpose__in',
-                                                 'production_departments__tanks__movements__in', 'tanks__movements__in'),
-             HARVESTED),
+    **_joins('farm/harvest/views.py:_filtered', ('operation__harvest_record__purpose__in',),
+             'the record of the harvest line itself, which the sealed manager gives (the harvests the person sees)'),
     # The tonnes planned for one slaughter day at a facility: the plans the reader may see, each with its own harvest.
     **_joins('farm/harvest/read.py:day_loads', ('operation__harvest_record__facility', 'operation__harvest_record__facility__in'),
              'the plans are read through their sealed manager; the harvest joined is the plan’s own, of the same unit and day'),

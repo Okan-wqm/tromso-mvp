@@ -184,6 +184,11 @@ def live_lines():
     return StockMovement.objects.filter(operation__is_deleted=False)
 
 
+def lines_of_operation(operation):
+    """The lines of one operation in the order they were written, for a question beside each of many (`OuterRef`)."""
+    return StockMovement.objects.filter(operation=operation).order_by('id')
+
+
 def present(*by, **where):
     """THE definition of "fish present now" (the data-layering audit, M-4): the live lines (`where`: filters of a line,
     such as unit_id__in=...) grouped by `by` (fields of a line: 'unit_id', 'batch_id'), each group with the sum of its
@@ -193,17 +198,37 @@ def present(*by, **where):
     a change of its meaning (a quarantine state, a date cut) is made here once. The live lines are asked for as "not of a
     voided operation": few operations are voided, and joining every line to its own made this read a second on a ten-year
     ledger."""
+    return _summed(*by, **where).filter(fish__gt=0)
+
+
+def _summed(*by, **where):
     voided_op = sealing.unsealed(StockOperation).filter(pk=OuterRef('operation'), is_deleted=True)
     return (StockMovement.objects.filter(~Exists(voided_op), **where).order_by().values(*by)
-            .annotate(fish=Sum('count_delta')).filter(fish__gt=0))
+            .annotate(fish=Sum('count_delta')))
+
+
+# From how many units on a page's question where fish are is answered from the sum of every unit, read once: a page of the farm
+# asks it for its units, for those of a loop, for those a hold can have come through, each a sum of every line there ever was.
+MANY = 12
 
 
 def fish_now(*by, **where):
     """[`present`], as stored whoever looks: where fish are is a fact a rule or a page starts from, and the lines a person
     may not read (those of a trial's days, on a tank it has left) still put fish there. What is told of them is judged after:
     `withheld`, `batches_in_stock`, the managers of the units and the batches. The same question is asked once a page
-    (`read_once`): it sums every line there ever was in the units."""
+    (`read_once`), and those about many units (`MANY`) from one sum of every unit."""
     kept = _KEPT.get()
+    if kept is not None and set(by) <= {'unit_id', 'batch_id'} and where.keys() <= {'unit_id__in'}:
+        asked = None if not where else set(where['unit_id__in'])
+        if 'shares' in kept or asked is None or len(asked) >= MANY:
+            if 'shares' not in kept:
+                with sealing.system('where fish are now, as stored'):
+                    kept['shares'] = list(_summed('unit_id', 'batch_id').exclude(fish=0))
+            found = Counter()
+            for row in kept['shares']:
+                if asked is None or row['unit_id'] in asked:
+                    found[tuple(row[each] for each in by)] += row['fish']
+            return [{**dict(zip(by, key)), 'fish': fish} for key, fish in found.items() if fish > 0]
     key = by, frozenset((name, frozenset(value) if isinstance(value, (list, set, tuple)) else value) for name, value in where.items())
     if kept is not None and key in kept:
         return list(kept[key])
@@ -322,6 +347,23 @@ def batches_ever_in(unit_ids):
     return found - sealing.hidden_among(Batch, found)
 
 
+def units_ever_of(batch_ids):
+    """The ids of every unit these batches ever had a live line in, as stored."""
+    with sealing.system('the units a batch was in, as stored'):
+        return set(live_lines().filter(batch_id__in=list(batch_ids)).order_by().values_list('unit_id', flat=True).distinct())
+
+
+def clocks_ever_of(unit_ids, species=None):
+    """The names of the clocks (Site.timezone; None: a unit without a site) of every unit that the batches ever in these
+    units, and those of `species`, were ever in, as stored: a name or two, however many batches."""
+    with sealing.system('the units a batch was in, as stored'):
+        asked = Q(batch__in=live_lines().filter(unit_id__in=list(unit_ids)).values('batch'))
+        if species is not None:
+            asked |= Q(batch__species=species)
+        return set(live_lines().filter(asked).order_by().values_list(
+            'unit__production_department__site__timezone', flat=True).distinct())
+
+
 def there_since(unit_ids, day):
     """{(unit id, batch id)} of the batches with fish in these units (None: in any) at any moment of a day from `day` on, as
     stored. Their fish are there now, or they have a live line there dated `day` or later: fish leave by a line, so a
@@ -333,6 +375,25 @@ def there_since(unit_ids, day):
     with sealing.system('the batches that were in a unit, as stored'):
         return found | set(live_lines().filter(operation__date__gte=day, **where).order_by()
                            .values_list('unit_id', 'batch_id').distinct())
+
+
+def there_since_each(days):
+    """`there_since` of units each from a day of its own ({unit id: day}), in as many statements as for one: of a unit that
+    was filled last month nothing of the year before is read because another has held its fish for so long."""
+    if not days:
+        return set()
+    units = list(days)
+    found = {(row['unit_id'], row['batch_id']) for row in fish_now('unit_id', 'batch_id', unit_id__in=units)}
+    with sealing.system('the batches that were in a unit, as stored'):
+        rows = list(live_lines().filter(operation__date__gte=min(days.values()), unit_id__in=units).order_by()
+                    .values_list('unit_id', 'batch_id').annotate(last=Max('operation__date')))
+    return found | {(unit_id, batch_id) for unit_id, batch_id, last in rows if last >= days[unit_id]}
+
+
+def batches_since_each(days):
+    """The batches of `there_since_each`, less those the person looking may not read (as `batches_since`)."""
+    found = {batch_id for _unit_id, batch_id in there_since_each(days)}
+    return found - sealing.hidden_among(Batch, found)
 
 
 def batches_since(unit_ids, day):
@@ -387,11 +448,11 @@ class Spans:
         asked = {unit_id: day for unit_id, day in days.items() if day < min(self._everywhere, self._since.get(unit_id, date.max))}
         if not asked:
             return
-        day = min(asked.values())
         if step < self.STEPS:
-            self.batches({batch_id for _unit_id, batch_id in there_since(asked, day)})
-            self._since.update(dict.fromkeys(asked, day))
+            self.batches({batch_id for _unit_id, batch_id in there_since_each(asked)})
+            self._since.update(asked)
         else:
+            day = min(asked.values())
             self.batches({batch_id for _unit_id, batch_id in there_since(None, day)})
             self._everywhere = day
 
@@ -520,9 +581,7 @@ class Presence:
                 running += by_day[day]
                 days.append(day)
                 counts.append(running)
-            self.timelines[(unit_id, batch_id)] = (days, counts)
-            self.units[batch_id].add(unit_id)
-            self.batches[unit_id].add(batch_id)
+            self._note((unit_id, batch_id), days, counts)
 
     @classmethod
     def _of(cls, lines):
@@ -549,6 +608,54 @@ class Presence:
         rows = [(unit_id, batch_id, day, count) for outside, day in summed for unit_id, batch_id, count in
                 outside.order_by().values_list('unit_id', 'batch_id').annotate(Sum('count_delta'))]
         return cls([*rows, *within.values_list('unit_id', 'batch_id', 'operation__date', 'count_delta')])
+
+    @classmethod
+    def whether(cls, unit_ids):
+        """Every batch ever in these units, and only WHETHER its fish were there, from the first day to the last: the
+        timelines hold the day of its first line and the days on which its fish came to a unit without any of it (1) or the
+        last of them left (0). `present`, `present_between`, `days_of` and the batches ever there are those of `of_units`; how
+        many there were, and what came in on a day (`during`), it was not read for and does not answer.
+
+        The database adds the lines up, one row a stay: fish that all came on one day were there from it to the day of the
+        last line that took any of them, as a batch's share of a unit is 0 or more on every day (the stock service). Only
+        where fish of a batch came on several days can the unit have stood without it between, and its lines are read."""
+        found, day, came = cls(()), 'operation__date', Q(count_delta__gt=0)
+        found.arrived = None
+        lines = live_lines().filter(unit_id__in=unit_ids).order_by()
+        several = set()
+        for unit_id, batch_id, begun, first, last, turned, fish in lines.values_list('unit_id', 'batch_id').annotate(
+                begun=Min(day), first=Min(day, filter=came), last=Max(day, filter=came),
+                turned=Max(day, filter=~Q(count_delta=0)), fish=Sum('count_delta')):
+            if first != last:
+                several.add((unit_id, batch_id))
+                continue
+            there = {begun: 0}
+            if first is not None:
+                there[first] = int(fish > 0 or turned > first)
+                if fish <= 0:
+                    there[turned] = 0
+            found._note((unit_id, batch_id), list(there), list(there.values()))
+        if several:
+            whole = cls._of(lines.filter(unit_id__in={unit_id for unit_id, _batch in several},
+                                         batch_id__in={batch_id for _unit, batch_id in several}))
+            for lot in several:
+                days, counts = whole.timelines[lot]
+                found._note(lot, days, [int(count > 0) for count in counts])
+        return found
+
+    def _note(self, lot, days, counts):
+        self.timelines[lot] = days, counts
+        self.units[lot[1]].add(lot[0])
+        self.batches[lot[0]].add(lot[1])
+
+    def only(self, unit_ids):
+        """What it says of these units alone (of one read by `whether` for many)."""
+        found = type(self)(())
+        found.arrived = None
+        for unit_id in unit_ids:
+            for batch_id in self.batches.get(unit_id, ()):
+                found._note((unit_id, batch_id), *self.timelines[(unit_id, batch_id)])
+        return found
 
     @classmethod
     def of_batches(cls, batch_ids, moves=False):
@@ -630,6 +737,28 @@ class Presence:
             return True
         days, counts = self.timelines.get((unit_id, batch_id), ((), ()))
         return any(first < day <= last and count > 0 for day, count in zip(days, counts))
+
+    def days_of(self, lots):
+        """[(first day, last day)] of the days on which any of these lots ((unit id, batch id)) had fish in its unit
+        (`present`), in order and without overlap (`last` None while fish are there still)."""
+        found = []
+        for lot in lots:
+            came = None
+            for day, count in zip(*self.timelines.get(lot, ((), ()))):
+                if count > 0:
+                    came = came or day
+                elif came:
+                    found.append((came, day))
+                    came = None
+            if came:
+                found.append((came, None))
+        merged = []
+        for first, last in sorted(found, key=lambda span: span[0]):
+            if merged and (merged[-1][1] is None or first <= merged[-1][1]):
+                merged[-1] = merged[-1][0], None if None in (merged[-1][1], last) else max(merged[-1][1], last)
+            else:
+                merged.append((first, last))
+        return merged
 
     def stays(self, unit_id, batch_ids):
         """[(first day, last day)] of the stays in the unit of the fish of these batches, oldest first: the days without a

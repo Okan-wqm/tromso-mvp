@@ -585,7 +585,8 @@ class BudgetTests(LotsTestCase):
 # them moved or a point was made inactive (farm.loops.changed_since, which says why its answer is not kept).
 # And since 28.12.2026 the spans are read for the fish asked (farm.stock.read.Spans), a few small reads a level, where one read
 # summed every line there ever was: four more for a unit's line, and none of them grows with the years.
-RECORDED = {'of_units': 16, 'in_force_of': 17, 'of_treatments': 23, 'blockers': 31, 'snapshot': 26,
+# What blocks a deletion is asked of the fish on the farm now since 1.1.2027 (withdrawal.held_reached): one reader, 17 for 31.
+RECORDED = {'of_units': 16, 'in_force_of': 17, 'of_treatments': 23, 'blockers': 17, 'snapshot': 26,
             'harvests_inside': 1}
 # The same with every unit's sampling points (measured 2026-11-27, review N-14): the units' own-water points, the
 # closings of the clocks and the closed probe days, three more each, whatever the number of units.

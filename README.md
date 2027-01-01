@@ -709,7 +709,8 @@ batches (with the supplier, its batch number and the strain), kind, fish, averag
 record (an escape's, a delivery's, a harvest's, an opening balance's), what was accepted, the notes and who. Filters: site,
 unit, batch, supplier, strain, kind (an escape and an opening balance are kinds of their own), days, voided too; all in the
 address. **Void** and **Enter again** are the drawer's own. Download gives every line of the records shown, a row each (CSV,
-or for Excel). Read with view on the stock operations; an operation is listed through the lines the person may read, and a
+or for Excel), read in one statement and sent as it is read, so ten years of them (290,000 lines) are a file, not a page
+that never opens (`core.csvfile.answer`, `long`). Read with view on the stock operations; an operation is listed through the lines the person may read, and a
 unit whose fish data is withheld offers no link. The words of an operation come from one place, `farm/stock/said.py`, and
 its reading from `farm/stock/records.py`: the drawer and the page say the same.
 
@@ -856,8 +857,8 @@ asked, the units they were in since it begins and the batches beside them there 
 split by the book weight of all its fish, and a batch's book is the fold of its own lines, so nothing further is
 needed; what the walk would say of the batches beside them is not whole and is not said). When fish were last fed is asked of the
 newest day of each stay, not of every feeding in it. A page's GET reads the lines of a batch once, however many of its
-readers fold them (`read_once`, `ReadOnceMiddleware`); a request that may write keeps nothing, and a write reads
-its fish anew after its locks. **Nothing is stored beside the books**, so nothing can disagree with them. The feed of a day is summed by
+readers fold them, and where fish are now from one sum of every unit (`read_once`, `ReadOnceMiddleware`); a request that may write
+keeps nothing, and a write reads its fish anew after its locks. **Nothing is stored beside the books**, so nothing can disagree with them. The feed of a day is summed by
 the database for one figure alone, the feed conversion of the units list and the drawer (shown with two decimals and used
 nowhere else); whatever is stored, filed, exported or held against a limit splits each feeding by itself.
 `farm/tests/test_reads_of_the_days_asked.py` holds the figures to those of the whole history, and THE guard: years of
@@ -3833,6 +3834,24 @@ offers no action, and `check_inventory` names it too (INV-3: it refused every la
 lot left without live lines is voided with it, so its number can be delivered again with another expiry. A
 correction is a void and a new entry; nothing is edited.
 
+**The book is read from its counts, not from the farm's first day** (the ten-year speed work: `inventory/read.py`
+`folds_since`). On a farm of ten years the Storage page read 547,772 rows, nearly all of them feedings, and worked 40
+seconds; the Start page and the Feed plan waited for the same. A count sets its location to what was counted, so a
+page that asks for today, or for the correction window, reads each location's lines from its last count before that,
+and a site's feeding from the last day whose counts leave nothing unknown of what feeding drew before
+(`Folded.begins`, `Folded.begun`): every location of the site where the item was kept counted that day, or holding
+nothing (a silo moved out or counted at 0). It is the same drawing, begun later: nothing is stored, no figure is
+rounded, and a day the book was not read to is refused, never answered (`fold.NotRead`). Feeding given between the
+first counts of one morning, drawn from one location already counted and one not yet, makes that day no beginning, and
+an earlier one is taken. A farm that counts one silo at a time, or never, is read from the item's first line, as an
+item's own page and a lot's trace always are; there a day's feeding of a site comes from the database as one sum,
+except on the days with a count, where each feeding has its place before or after it. **A silo emptied by feeding and
+never counted again holds the feed it kept to that at its site** (only its book, drawn, says that it is empty): count
+it, at 0, before it is taken out of use; the Overview names one that its site's last count passed over, with the day
+of its last draw and Count a location (`Folded.emptied`). `read.folds` is the plain reading, every line and every
+feeding from the first day: `check_inventory` uses it, and every store test ends by holding the one against the other
+(`inventory/tests/whole.py`; random stores in `test_read_from_counts.py`).
+
 **The page** has four tabs in the address (`?tab=`) and the actions Receive delivery, Transfer, Issue, Write
 off, Return to supplier and Count a location, each a dialog (the shared dialog or a page, the server's
 reasons on their fields, back to the page it came from):
@@ -4059,9 +4078,12 @@ department and site, batch and species, fish, round weight, average weight (roun
 rest of the book), the **difference** in kg and % of the book, the unaccounted loss of a harvest that emptied
 the unit (its fish and book kilos), facility and approval number, transport and vessel, who recorded it, the
 plan it fulfilled and a badge when a handling warning was acknowledged. Filters in the address: site,
-production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, and "Show voided"
-(struck through with the reason, counted nowhere); 50 a page; the count line ("2 harvests · 510 kg round weight, 490 kg in the
-book") and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
+production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, "All years" and "Show
+voided" (struck through with the reason, counted nowhere). The page opens on the **last twelve months** (`_period` in
+`farm/harvest/views.py`: the book kilos of every harvest added up are worked out from its batch's whole ledger, and a farm keeps
+its harvests for many years); dates take their place, "All years" gives every harvest there ever was, and a farm whose harvests
+are all older reads "No harvest in the last twelve months" with the way to them. 50 a page; the count line, with the period in
+words ("2 harvests · 510 kg round weight, 490 kg in the book · the last twelve months, from 01.01.2026"), and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
 difference). Fish that were destroyed or sent to ensilage are never added up with fish for food: the count line says their
 kilos apart ("· 190 kg not for food") and a batch or a site that has both has two totals (HRP-3; `not_for_food` is the one
 place it is asked, the reports to the authorities read it too). Everything is computed on read (`farm/harvest/read.py`): the totals from one fold of the live harvests the
@@ -6028,7 +6050,8 @@ says its zone.
 **Due** (`reports/due.py`, read from the records, never stored). Which reports a site owes follows its **production form**
 (Facility › Sites, Reports tab), its type and the fish it held in the period (a week or month without fish of the kind owes
 nothing); it is listed from its **reports-from** date to the last closed period, minus the filed ones, a draft staying listed
-with its deadline and an **Overdue** mark. A site that holds fish and has no reports-from date, no production form or a species with no official code (not known to be
+with its deadline and an **Overdue** mark. Whether its fish were there is read for all the years at once, a row a stay
+(`farm.stock.read.Presence.whether`), and the harvests as the days fish went to a facility, never line by line. A site that holds fish and has no reports-from date, no production form or a species with no official code (not known to be
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
@@ -6950,7 +6973,9 @@ the device.
   (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm rule's rate and the replay all
   go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a week (or the look-up's own
   floor: the binding's start, the channel's freshness), inside one constant time envelope, so TimescaleDB plans only
-  those chunks; only a look-up that found nothing there looks further, down to its own floor. A chart's raw parts are
+  those chunks; only a look-up that found nothing there looks further, down to its own floor. Moments more than a month
+  apart are asked in a statement a stretch (`read.ENVELOPE`), so none is planned over the chunks of the months between.
+  A chart's raw parts are
   one `UNION ALL` branch each with constant bounds. Same answers as before (tests against main's own queries); without
   the bound, planning such a look-up cost 1.2 s a fresh session at ten years of chunks against 10 ms (the panel's A7).
 - Late or old readings are written one row per statement. TimescaleDB 2.17.2 silently dropped the remaining rows of a
@@ -9901,6 +9926,12 @@ many of its links point at what is deleted, and says what becomes of them (the m
 stays in the lists, showing its place as deleted). Records that point at it through `DO_NOTHING` but are
 only a plan go with it all the same: their model says which (`AuditedModel.deleted_with`, a recurring task's
 planned tasks nobody touched).
+
+A plan costs what is on the farm now, not its years (the ten-year speed work: 10 to 46 seconds for a system, a species, a
+department, a site). What stays or holds is counted by the database, not read; a question a site's plan would ask for each
+of its systems and units (which fish a medicine withdrawal holds now) is asked once a plan (`softdelete.once`), of the fish
+on the farm now (`farm.health.withdrawal.held_reached`); and what the page names one by one is read with what its name
+needs (`AuditedModel.named_by`).
 
 **Lock order** (`core.softdelete`, LOCK ORDER): every write takes its locks on the farm's structure in one order, the
 fish first (batches, then units: the stock operations and the withdrawal guard's `lock_fish`) and then the place going

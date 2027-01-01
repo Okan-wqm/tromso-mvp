@@ -230,6 +230,10 @@ SYSTEM_CALLS = {
                                       'see is counted, never named, and a delete that reaches it is refused to them',
     'core/softdelete.py:_count_kept': 'how many records keep their link, beside how many of them the person may see: only the '
                                       'second is said, and that some are hidden',
+    'core/softdelete.py:comes_back': 'what a delete took along, to know whether some of it is hidden from the person: then the '
+                                     'restore is refused to them, never named',
+    'core/softdelete.py:taken': 'the rule of what is unique counts every record, as the database does: that a code is taken is '
+                                'said, as it is when a record is added with it, never by what',
     'core/softdelete.py:restore': 'the links the delete kept (DetachedLink): their records are found whoever restores, '
                                   'and a restore that would change one the person may not see is refused to them, '
                                   'never named',

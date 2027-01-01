@@ -8,11 +8,13 @@ from zoneinfo import ZoneInfo
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.db import transaction
-from django.test import TestCase
+from django.db.models import UniqueConstraint
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from core import dates, deleted, softdelete
 from core.models import AuditLog
+from core.text import capfirst
 from farm.models import ProductionDepartment, Site, StockOperation, Supplier
 from farm.stock import services as stock
 from farm.tests.helpers import stock_fish
@@ -62,8 +64,8 @@ class ChannelTests(DeletedCase):
         channel = messages.create_channel(self.admin, 'Hall A')
         messages.leave(self.admin, channel.pk)
         messages.create_channel(self.admin, 'HALL A')
-        self.assertEqual([field['name'] for field in self.client.get(self.url(channel)).context['taken']], ['name'])
-        self.client.post(self.url(channel), {'new-name': 'Hall A, before'})
+        self.assertEqual([field['label'] for field in self.client.get(self.url(channel)).context['taken']], ['Channel name'])
+        self.client.post(self.url(channel), {box(channel, 'name'): 'Hall A, before'})
         self.assertEqual(Conversation.objects.get(pk=channel.pk).name, 'Hall A, before')
 
 
@@ -106,6 +108,51 @@ class ListTests(DeletedCase):
             self.assertEqual([record.pk for record in self.rows(**{'from': '02.07.2026', 'to': '02.07.2026'})], [site.pk])
             self.assertEqual(self.rows(**{'to': '01.07.2026'}), [])
 
+    def test_one_that_went_with_another_is_found_under_its_own_kind_on_the_other_s_line(self):
+        """The area's page counts three departments deleted: the two that went with their site were on no line of the list."""
+        office = ProductionDepartment.objects.create(site=self.site, name='Office', code='OF')
+        alone = self.gone(ProductionDepartment.objects.create(site=self.site, name='Shed', code='SH'))
+        site = self.gone(self.site)
+        rows = self.client.get(LIST, {'kind': 'production_departments'}).context['rows']
+        self.assertEqual([(row.record, sorted(row.asked), row.more) for row in rows], [(site, [str(self.hall), str(office)], 0), (alone, [], 0)])
+        self.assertContains(self.client.get(LIST, {'q': 'office'}), '2 records went along: Office (OF)')
+        self.assertEqual([row.asked for row in self.client.get(LIST).context['rows']], [[], []])       # nothing asked for: the site's own line
+
+    def test_a_page_of_the_list_is_never_empty_before_the_last(self):
+        for number in range(2):
+            self.gone(ProductionDepartment.objects.create(site=self.site, name=f'Shed {number}', code=f'SH{number}'))
+        for number in range(3):
+            site = Site.objects.create(name=f'Site {number}', code=f'S{number}')
+            ProductionDepartment.objects.create(site=site, name='Hall', code=f'H{number}')
+            self.gone(site)
+        with mock.patch.object(deleted, 'PAGE_SIZE', 2):
+            for asked in ({'kind': 'production_departments'}, {'area': 'facility'}, {'back': 'back'}, {'kind': 'production_departments', 'back': 'back'}):
+                with self.subTest(asked=asked):
+                    pages = [self.client.get(LIST, {**asked, 'page': number}) for number in (1, 2, 3)]
+                    self.assertEqual([len(page.context['rows']) for page in pages], [2, 2, 1])
+                    self.assertEqual(pages[0].context['page'].paginator.num_pages, 3)
+            self.assertEqual(self.rows(kind='production_departments', back='again'), [])
+
+    def test_a_record_leads_back_to_the_page_it_was_found_on(self):
+        for number in range(3):
+            self.gone(Supplier.objects.create(name=f'Feed {number}', code=f'FEED{number}', supplies=['feed']))
+        with mock.patch.object(deleted, 'PAGE_SIZE', 2):
+            shown = self.client.get(LIST, {'area': 'fish', 'page': 2})
+        [row] = shown.context['rows']
+        self.assertContains(shown, f'{self.url(row.record)}?area=fish&amp;page=2"')
+        found = self.client.get(self.url(row.record), {'area': 'fish', 'page': 2})
+        self.assertContains(found, f'href="{LIST}?area=fish&amp;page=2"')
+        self.assertRedirects(self.client.post(f'{self.url(row.record)}?area=fish&page=2'), f'{LIST}?area=fish&page=2')
+
+    def test_a_filter_that_finds_nothing_says_what_was_asked(self):
+        """A person who deleted nothing stays chosen over an empty list, and a day that is none is said back."""
+        self.gone(self.site)
+        idle = get_user_model().objects.create_user('idle', 'idle@example.com', 'x')
+        shown = self.client.get(LIST, {'user': str(idle.pk)})
+        self.assertEqual(shown.context['rows'], [])
+        self.assertContains(shown, f'<option value="{idle.pk}" selected>')
+        self.assertContains(self.client.get(LIST, {'from': '31.02.2026'}), '31.02.2026')
+
     def test_a_long_list_comes_in_pages_and_keeps_its_filters(self):
         for number in range(5):
             self.gone(Supplier.objects.create(name=f'Feed {number}', code=f'FEED{number}', supplies=['feed']))
@@ -124,9 +171,28 @@ class ListTests(DeletedCase):
         self.assertTrue(Site.all_objects.get(pk=site.pk).is_deleted)
 
 
+def box(record, field):
+    return f'new-{record._meta.db_table}-{record.pk}-{field}'
+
+
+class TakenRuleTests(SimpleTestCase):
+    def test_every_rule_of_what_is_unique_names_the_fields_that_mend_it(self):
+        """`taken` reads the fields of a constraint whatever it is made of (fields, Lower('name'), F('site')): one shape it did not
+        know answered a server error on the page of a department whose name was taken."""
+        for model in deleted.kinds():
+            for rule in model._meta.constraints:
+                if isinstance(rule, UniqueConstraint):
+                    with self.subTest(rule=rule.name):
+                        for field in softdelete._mended_by(rule, model._meta):
+                            self.assertFalse(field.is_relation or field.choices)
+
+
 class WayBackTests(DeletedCase):
     def back(self, record, **given):
-        return self.client.post(self.url(record), given, follow=True)
+        return self.client.post(self.url(record), {box(record, name): value for name, value in given.items()}, follow=True)
+
+    def taken(self, record):
+        return [(field['of'], field['label'], field['value'], field['optional']) for field in self.client.get(self.url(record)).context['taken']]
 
     def test_a_record_comes_back_with_what_went_along_and_the_log_says_who(self):
         site = self.gone(self.site)
@@ -142,20 +208,70 @@ class WayBackTests(DeletedCase):
     def test_a_name_taken_meanwhile_asks_for_a_new_one(self):
         site = self.gone(self.site)
         Site.objects.create(name='bergen', code='BG')
-        page = self.client.get(self.url(site))
-        self.assertEqual([(each['name'], each['value']) for each in page.context['taken']], [('code', 'BG'), ('name', 'Bergen')])
+        self.assertEqual(self.taken(site), [('', 'Site code', 'BG', False), ('', 'Site name', 'Bergen', False)])
         refused = self.back(site)
-        self.assertContains(refused, 'was not brought back')
+        self.assertContains(refused, 'Bergen (BG) was not brought back: Another site already uses this code.')
         self.assertTrue(Site.all_objects.get(pk=site.pk).is_deleted)
-        self.assertContains(self.back(site, **{'new-name': ' Bergen  Old ', 'new-code': 'BG2'}), 'Site “Bergen Old (BG2)” is back.')
+        self.assertContains(self.back(site, name=' Bergen  Old ', code='bg2'), 'Site “Bergen Old (BG2)” is back.')
         found = Site.objects.get(pk=site.pk)
         self.assertEqual((found.name, found.code), ('Bergen Old', 'BG2'))
         entry = AuditLog.objects.get(action='restore', entity_id=str(site.pk))
-        self.assertEqual({tuple(change) for change in entry.changes.values()}, {('Bergen', 'Bergen Old'), ('BG', 'BG2')})
+        self.assertEqual({tuple(change) for change in entry.changes.values()}, {('Bergen', 'Bergen Old'), ('BG', 'BG2')})    # as stored
+
+    def test_a_name_that_is_one_of_its_place_s_only_is_asked_for_too(self):
+        hall = self.gone(self.hall)
+        ProductionDepartment.objects.create(site=self.site, name='hall', code='H2')
+        self.assertEqual(self.taken(hall), [('', 'Name', 'Hall', False)])
+        self.assertContains(self.back(hall), 'was not brought back')
+        self.assertContains(self.back(hall, name='Old hall'), 'Production department “Old hall (HA)” is back.')
+
+    def test_a_code_of_what_went_along_is_asked_for_by_its_record_and_changed_there(self):
+        unit = make_unit('RV-01', self.hall)
+        hall = self.gone(self.hall)
+        make_unit('RV-01', ProductionDepartment.objects.create(site=self.site, name='New', code='NEW'))
+        [(of, label, value, _optional)] = self.taken(hall)
+        self.assertEqual((of, label, value), (f'{capfirst(unit._meta.verbose_name)} {unit}', 'Code', 'RV-01'))
+        self.assertContains(self.back(hall), f'“{unit}”: ')
+        self.client.post(self.url(hall), {box(unit, 'code'): 'rv-01b'})
+        self.assertEqual(type(unit).objects.get(pk=unit.pk).code, 'RV-01B')
+        self.assertTrue(ProductionDepartment.objects.filter(pk=hall.pk).exists())
+        self.assertIn(['RV-01', 'RV-01B'], list(AuditLog.objects.get(action='restore', entity_id=str(unit.pk)).changes.values()))
+
+    def test_a_number_that_need_not_be_given_may_be_left_empty(self):
+        """The same supplier entered again: its organisation number is the new one's, and nobody invents another for the old."""
+        old = self.gone(Supplier.objects.create(name='Feed AS', code='FEED', supplies=['feed'], organisation_number='NO999888777'))
+        Supplier.objects.create(name='Feed', code='FEED2', supplies=['feed'], organisation_number='NO999888777')
+        self.assertEqual(self.taken(old), [('', 'Organisation number', 'NO999888777', True)])
+        self.assertContains(self.client.get(self.url(old)), 'It may be left empty.')
+        self.back(old, organisation_number='')
+        self.assertEqual(Supplier.objects.get(pk=old.pk).organisation_number, '')
+
+    def test_a_locality_number_taken_is_asked_for(self):
+        Site.objects.filter(pk=self.site.pk).update(lokalitetsnummer=12345)
+        site = self.gone(Site.objects.get(pk=self.site.pk))
+        other = Site.objects.create(name='Other', code='OT', lokalitetsnummer=12345)
+        self.assertEqual([(value, optional) for _of, _label, value, optional in self.taken(site)], [(12345, True)])
+        self.assertContains(self.back(site, lokalitetsnummer='12'), 'was not brought back')
+        self.assertContains(self.back(site, lokalitetsnummer='23456'), 'is back.')
+        self.assertEqual(Site.objects.get(pk=site.pk).lokalitetsnummer, 23456)
+        again = self.gone(Site.objects.get(pk=site.pk))
+        Site.objects.filter(pk=other.pk).update(lokalitetsnummer=23456)
+        self.back(again, lokalitetsnummer='')
+        self.assertIsNone(Site.objects.get(pk=site.pk).lokalitetsnummer)
+
+    def test_what_no_new_value_mends_is_said_before_it_is_pressed(self):
+        from hr.models import Holiday
+        day = dates.company_today()
+        holiday = self.gone(Holiday.objects.create(day=day, name='Midsummer', site=self.site))
+        Holiday.objects.create(day=day, name='Midsummer', site=self.site)
+        page = self.client.get(self.url(holiday))
+        self.assertEqual((page.context['taken'], len(page.context['stopped'])), ([], 1))
+        self.assertNotContains(page, 'method="post" class="ui-form-panel"')
+        self.assertContains(self.back(holiday), page.context['stopped'][0])
 
     def test_only_a_taken_name_is_changed_on_the_way_back(self):
         site = self.gone(self.site)
-        self.back(site, **{'new-name': 'Another', 'new-description': 'Slipped in'})
+        self.back(site, name='Another', description='Slipped in')
         found = Site.objects.get(pk=site.pk)
         self.assertEqual((found.name, found.description), ('Bergen', ''))
 
@@ -164,6 +280,7 @@ class WayBackTests(DeletedCase):
         site = self.gone(self.site)
         page = self.client.get(self.url(hall))
         self.assertContains(page, f'href="{self.url(site)}"')
+        self.assertNotContains(page, 'method="post" class="ui-form-panel"')       # no button that is sure to be refused
         self.assertContains(self.back(hall), 'was not brought back')
         self.back(site)
         self.back(hall)

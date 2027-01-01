@@ -22,13 +22,14 @@
   <div class="ui-plate-body">
   {% if back %}
     {% if missing %}{% notice "warning" %}{% trans "Bring these back first; this record belongs to them:" %}<ul class="ui-notice-items">{% for each in missing %}<li><a href="{{ each.url }}">{{ each.kind }}: {{ each.name }}</a></li>{% endfor %}</ul>{% endnotice %}{% endif %}
-    {% for said in unseen %}{% notice "warning" %}{{ said }}{% endnotice %}{% endfor %}
-    {% if may %}<form method="post" class="ui-form-panel" action="{{ request.path }}{% if kept %}?{{ kept }}{% endif %}">{% csrf_token %}
-      {% if taken %}{% notice "warning" %}{% trans "Another record has this name now. Give this one a new name to bring it back." %}{% endnotice %}
-      {% for field in taken %}<div class="field"><label for="new-{{ field.name }}">{{ field.label }}</label><input id="new-{{ field.name }}" type="text" name="new-{{ field.name }}" value="{{ field.value }}"{% if field.most %} maxlength="{{ field.most }}"{% endif %} required></div>{% endfor %}
+    {% for said in stopped %}{% notice "warning" %}{{ said }}{% endnotice %}{% endfor %}
+    {% if not may %}<p>{% trans "You may not change this kind of record, so you cannot bring it back." %}</p>
+    {% elif not missing and not stopped %}<form method="post" class="ui-form-panel" action="{{ request.path }}{% if kept %}?{{ kept }}{% endif %}">{% csrf_token %}
+      {% if taken %}{% notice "warning" %}{% trans "Another record has this now. Give a new value to bring this one back." %}{% endnotice %}
+      {% for field in taken %}<div class="field"><label for="{{ field.name }}">{% if field.of %}{{ field.of }}: {% endif %}{{ field.label }}</label><input id="{{ field.name }}" type="text" name="{{ field.name }}" value="{{ field.value }}"{% if field.most %} maxlength="{{ field.most }}"{% endif %}{% if not field.optional %} required{% endif %} aria-describedby="{{ field.name }}-help"><p class="help" id="{{ field.name }}-help">{{ field.said }}{% if field.optional %} {% trans "It may be left empty." %}{% endif %}</p></div>{% endfor %}
       {% else %}<p>{% if along %}{% trans "It comes back as it was, with what went along." %}{% else %}{% trans "It comes back as it was." %}{% endif %}</p>{% endif %}
       <div class="ui-form-actions"><button type="submit" class="ui-btn" data-variant="primary">{% trans "Bring back" %}</button></div>
-    </form>{% else %}<p>{% trans "You may not change this kind of record, so you cannot bring it back." %}</p>{% endif %}
+    </form>{% endif %}
   {% else %}
     <p>{% trans "It does not come back: it is entered again on its page, where the checks run, and what was recorded first stays readable here." %}</p>
     {% if page_of %}<p><a class="ui-btn" data-variant="primary" href="{{ page_of.url }}">{% blocktrans trimmed with page=page_of.name %}Open {{ page }}{% endblocktrans %}</a></p>{% endif %}

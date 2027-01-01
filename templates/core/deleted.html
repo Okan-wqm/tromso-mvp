@@ -9,7 +9,7 @@
 <div class="ui-toolbar">
   <form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
     <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="deleted-q">{% trans "Name or code" %}</label><input id="deleted-q" type="search" name="q" value="{{ asked.q }}" placeholder="{% trans "Name or code" %}"></div>{% folded_filters %}
-    <label><span>{% trans "Area" %}</span><select name="area"><option value="">{% trans "All areas" %}</option>{% for key, label in areas %}<option value="{{ key }}"{% if key == asked.area %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label><span>{% trans "Area" context "access area" %}</span><select name="area"><option value="">{% trans "All areas" %}</option>{% for key, label in areas %}<option value="{{ key }}"{% if key == asked.area %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label><span>{% trans "Kind of record" %}</span><select name="kind"><option value="">{% trans "All kinds" %}</option>{% for key, label in kinds %}<option value="{{ key }}"{% if key == asked.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label><span>{% trans "Way back" %}</span><select name="back"><option value="">{% trans "Any" %}</option>{% for key, label in ways %}<option value="{{ key }}"{% if key == asked.back %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label><span>{% trans "Deleted by" %}</span><select name="user"><option value="">{% trans "Anyone" %}</option>{% for person in people %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"s" == asked.user %} selected{% endif %}>{{ person|recorder }}</option>{% endfor %}</select></label>
@@ -26,11 +26,11 @@
     <thead><tr><th scope="col">{% trans "Record" %}</th><th scope="col">{% trans "When" %}</th><th scope="col">{% trans "Who" %}</th><th scope="col">{% trans "Why, and what went along" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
     <tbody>
       {% for row in rows %}<tr>
-        <th scope="row"><a href="{% url 'core:deleted_record' row.table row.record.pk %}{% if kept %}?{{ kept }}{% endif %}">{{ row.name }}</a><span class="ui-cell-sub">{{ row.kind }}</span></th>
+        <th scope="row"><a href="{% url 'core:deleted_record' row.table row.record.pk %}{% if here %}?{{ here }}{% endif %}">{{ row.name }}</a><span class="ui-cell-sub">{{ row.kind }}</span></th>
         <td>{% if row.record.deleted_at %}<time datetime="{{ row.record.deleted_at|date:'c' }}">{{ row.record.deleted_at|company_clock|date:"DATETIME_FORMAT" }}</time>{% else %}–{% endif %}</td>
         <td>{{ row.record.deleted_by|recorder }}</td>
-        <td>{{ row.reason|default:"–" }}{% if row.along %}<span class="ui-cell-sub">{% blocktrans trimmed count count=row.along %}{{ count }} record went along{% plural %}{{ count }} records went along{% endblocktrans %}</span>{% endif %}</td>
-        <td class="ui-actions"><div class="ui-row-actions"><a class="ui-btn" data-variant="link" href="{% url 'core:deleted_record' row.table row.record.pk %}{% if kept %}?{{ kept }}{% endif %}">{% if row.back %}{% trans "Bring back" %}{% else %}{% trans "Look" %}{% endif %}<span class="sr-only"> {{ row.name }}</span></a></div></td>
+        <td>{{ row.reason|default:"–" }}{% if row.along %}<span class="ui-cell-sub">{% blocktrans trimmed count count=row.along %}{{ count }} record went along{% plural %}{{ count }} records went along{% endblocktrans %}{% if row.asked %}: {{ row.asked|join:", " }}{% if row.more %} {% blocktrans trimmed count count=row.more %}and {{ count }} more{% plural %}and {{ count }} more{% endblocktrans %}{% endif %}{% endif %}</span>{% endif %}</td>
+        <td class="ui-actions"><div class="ui-row-actions"><a class="ui-btn" data-variant="link" href="{% url 'core:deleted_record' row.table row.record.pk %}{% if here %}?{{ here }}{% endif %}">{% if row.back %}{% trans "Bring back" %}{% else %}{% trans "Look" %}{% endif %}<span class="sr-only"> {{ row.name }}</span></a></div></td>
       </tr>
       {% endfor %}
     </tbody>

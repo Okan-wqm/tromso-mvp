@@ -37,7 +37,7 @@ class FarmConfig(AppConfig):
         # it, rolled back); a system, a unit, a species or a sampling point deleted or restored counts while its
         # withdrawal_blockers(), as they stand with it live, say why (fish it reaches held by a withdrawal; samples on the
         # point).
-        deleted = {'is_deleted': lambda stored, new: ' '.join(blockers_while_live(stored))}
+        deleted = {'is_deleted': lambda stored, new: ' '.join(blockers_while_live(stored, new))}
         loop = {'system': lambda stored, new: ' '.join(weighed(stored, {'system_id': new.system_id}, [stored.pk]))}
         withdrawal_gate.install({
             Treatment: None, Treatment.units.through: None, FeedingRecord: None, WaterMeasurement: None,

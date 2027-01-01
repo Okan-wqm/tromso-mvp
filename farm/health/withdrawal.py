@@ -1046,14 +1046,17 @@ def weighed(record, write, unit_ids):
     return change(before, after).messages()
 
 
-def blockers_while_live(record):
+def blockers_while_live(record, new):
     """A unit's, a loop's, a species' or a sampling point's withdrawal_blockers() as they stand with it live (the
     withdrawal gate's rule for its deleted flag): the readers read live records, so the fish of a deleted unit show no
-    withdrawal at all, and a restore is weighed as the record would stand restored, in a savepoint rolled back."""
+    withdrawal at all, and a restore is weighed as the record would stand restored (`new`: under the name it comes back with,
+    its own being another's by now), in a savepoint rolled back."""
     if not record.is_deleted:
         return record.withdrawal_blockers()
+    stands = {field.attname: getattr(new, field.attname) for field in record._meta.concrete_fields
+              if getattr(new, field.attname) != getattr(record, field.attname)}
     with transaction.atomic(), gate.opened('weighing a restore, rolled back'):
-        type(record)._base_manager.filter(pk=record.pk).update(is_deleted=False)
+        type(record)._base_manager.filter(pk=record.pk).update(**{**stands, 'is_deleted': False})
         record.is_deleted = False
         try:
             reasons = record.withdrawal_blockers()

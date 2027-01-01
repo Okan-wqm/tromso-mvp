@@ -5,14 +5,17 @@ from django.apps import apps
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import connection, transaction
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core import softdelete
 from core.models import AuditedModel, AuditLog
 
-from ..models import ProductionDepartment, Site, Species, System
+from ..models import Equipment, EquipmentType, ProductionDepartment, SamplingPoint, Site, Species, System, Tank
 from .helpers import role
+from .test_stock import make_unit
 from core.testing import delete_confirmed
 
 
@@ -70,6 +73,42 @@ class RestoreTests(RestoreTestCase):
         softdelete.restore(Site.all_objects.get(), self.admin_user)
         self.assertEqual(ProductionDepartment.objects.get(), department)
         self.assertEqual(System.objects.get(), self.system)
+
+    def test_a_site_comes_back_with_everything_in_it(self):
+        """A unit asked whether its department is on a site, and read the department as it had been before the restore, deleted:
+        no site and no department with a unit or a machine in it ever came back."""
+        hall = ProductionDepartment.objects.create(site=self.site, name='Hall', code='HA')
+        unit = make_unit('T-01', hall, system=self.system)
+        pump = Equipment.objects.create(name='Pump', code='P-1', production_department=hall, specifications={'flowRate': 100},
+                                        equipment_type=EquipmentType.objects.get(code='pump-centrifugal'))
+        points = list(SamplingPoint.objects.values_list('pk', flat=True))
+        for record in (hall, self.site):
+            with self.subTest(record=str(record)):
+                with transaction.atomic():
+                    plan = softdelete.plan_delete(record)
+                    softdelete.execute(plan, self.admin_user)
+                self.assertFalse(type(unit).objects.filter(pk=unit.pk).exists() or type(pump).objects.filter(pk=pump.pk).exists())
+                softdelete.restore(type(record).all_objects.get(pk=record.pk), self.admin_user)
+                for gone in (record, *plan.cascade):
+                    self.assertTrue(type(gone).objects.filter(pk=gone.pk).exists(), gone)
+                self.assertCountEqual(SamplingPoint.objects.values_list('pk', flat=True), points)
+                self.assertEqual(type(unit).objects.get(pk=unit.pk).system, self.system)
+
+    def test_what_went_along_is_read_in_as_many_statements_whatever_its_number(self):
+        hall = ProductionDepartment.objects.create(site=self.site, name='Hall', code='HA')
+        said = []
+        for first, last in ((1, 2), (2, 8)):
+            for number in range(first, last):
+                make_unit(f'T-{number}', hall)
+            with transaction.atomic():
+                softdelete.execute(softdelete.plan_delete(hall), self.admin_user)
+            gone = ProductionDepartment.all_objects.get(pk=hall.pk)
+            with CaptureQueriesContext(connection) as asked:
+                found = softdelete.taken_with(gone)
+            said.append(len(asked))
+            self.assertEqual(sum(isinstance(each, Tank) for each in found), last - 1)
+            softdelete.restore(gone, self.admin_user)
+        self.assertEqual(said[0], said[1])
 
     def test_a_record_restored_meanwhile_is_not_restored_twice(self):
         # F-003: two restores of one record take turns on its row; the second finds it live.

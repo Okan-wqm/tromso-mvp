@@ -125,7 +125,7 @@ class MovedOutWeightTests(TestCase):
                 for name, ask in pages.items():
                     for user in (*self.outsiders, *self.insiders):
                         with self.subTest(page=name, look=look or 'classic', unit=unit.code, user=user.username):
-                            html = ask(user, look).content.decode()
+                            html = world.page_text(ask(user, look))
                             self.assertIn(weight, html)
                             if user in self.outsiders:             # (the team reads X's tanks without a table too)
                                 self.assertNotIn('without an expected FCR', html)
@@ -206,4 +206,4 @@ class PastCellWeightTests(TestCase):
                     page = client.get(reverse('farm:feeding_records'), {'view': 'days', 'unit': self.tank.pk})
                     self.assertEqual([row['day'] for row in page.context['day_rows']], days)
                     if user is self.staff:
-                        self.assertNotIn(world.CANARY, re.sub(r'XQZ-3|XQZ tank XQZ-3', '', page.content.decode()))
+                        self.assertNotIn(world.CANARY, re.sub(r'XQZ-3|XQZ tank XQZ-3', '', world.page_text(page)))

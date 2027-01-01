@@ -42,7 +42,7 @@ class ReleasedTests(StoredWordsWorld):
             record=self.medicine))
         self.assertNotEqual(response.status_code, 500, 'a lot in a tank hidden today is looked up as stored')
         self.assertEqual(response.status_code, 422)
-        return response.content.decode()
+        return world.page_text(response)
 
     def test_the_outsider_is_asked_without_a_500_and_without_the_hidden_tank(self):
         said = self.asked(self.outsider)

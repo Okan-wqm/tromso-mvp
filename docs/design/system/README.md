@@ -272,7 +272,7 @@ What this slice does not do or does not see, so nobody reads more into the gate 
 
 ## Tables
 
-Every table is a real `<table>` in a `ui-table-wrap` that scrolls inside itself with `tabindex=0` and a label. First column and the row actions are sticky, so Edit and Record never scroll out of sight. Heads `head` in `text-2` on `surface-sunken`; figures right-aligned; rows 40px (one line), 52px (two), 56px coarse. Critical rows get `edge-crit`; empty or unmeasured rows fold into one group ("Not measured (8)"). Below 640px, tables over four columns become cards.
+Every table is a real `<table>` in a `ui-table-wrap` that scrolls inside itself with `tabindex=0` and a label. First column and the row actions are sticky, so Edit and Record never scroll out of sight. Heads `head` in `text-2` on `surface-sunken`; figures right-aligned; rows 40px (one line), 52px (two), 56px coarse. Critical rows get `edge-crit`; empty or unmeasured rows fold into one group ("Not measured (8)"). Below 640px, tables over four columns become cards. On an office screen (1280px, 966px of table beside the rail) what a person decides on (water, alarms, dead fish, withdrawal, last fed, status) is in sight without a sideways scroll in EN, NB and TR: text, chips and places wrap, and what is left over is a small named line under the cell it belongs to ("Avg. weight: 52.0 g"), never a column past the edge and never left out. A head never breaks inside a word; a figure stays on one line with its unit. A record of a dozen settings is a card, not a row (the alarm severity rules).
 
 ## Iconography
 

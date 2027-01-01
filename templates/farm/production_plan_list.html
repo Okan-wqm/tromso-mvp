@@ -1,5 +1,5 @@
 {% extends "crud/list.html" %}
-{% load i18n stock feeding health farm_words %}
+{% load crud i18n stock feeding health farm_words %}
 {% comment %} Operations › Harvest › Production plans (farm.resources.harvest_plan): every batch in stock in each unit
    it is in, its book average, its target weight, the estimate now, the day the target is reached with the
    feed to it and its economic FCR (farm.harvest.forecast; worded in farm.harvest.lists.forecast_said), "Growth plan"
@@ -52,9 +52,9 @@
       <tr>
         {% if share %}
         <td><span class="row-title">{{ row.unit.code }}</span><span class="row-sub nowrap">{{ row.unit.production_department.name }}{% if row.unit.production_department.site %} · {{ row.unit.production_department.site.name }}{% endif %}</span></td>
-        <td class="nowrap"><a href="{{ row.batch_plan_url }}">{{ share.batch.code }}</a><span class="row-sub">{{ share.batch.species.common_name }}</span><span class="row-sub">{% blocktrans trimmed with fish=share.count|fish %}{{ fish }} fish{% endblocktrans %}</span><span class="row-sub">{{ fw.avg_weight }}: {{ share.avg_weight_g|grams }}</span><span class="row-sub">{{ share|weighed_said }}</span></td>
+        <td class="nowrap"><a href="{{ row.batch_plan_url }}">{{ share.batch.code }}</a><span class="row-sub">{{ share.batch.species.common_name }}</span><span class="row-sub">{% blocktrans trimmed with fish=share.count|fish %}{{ fish }} fish{% endblocktrans %}</span><span class="row-sub">{% named fw.avg_weight share.avg_weight_g|grams %}</span><span class="row-sub">{{ share|weighed_said }}</span></td>
         <td class="num">{% if plan %}{% if can_change %}<a href="{% url 'farm:productionplan_edit' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% else %}<a href="{% url 'farm:productionplan_detail' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% endif %}{% elif can_add %}<a href="{% url 'farm:productionplan_create' %}?batch={{ share.batch.pk }}" data-modal>{{ fw.set_target }}</a>{% else %}—{% endif %}</td>
-        <td>{% with forecast=row.forecast said=row.forecast_said %}{% if forecast %}{{ forecast.now_g|grams }}{% if said.reached_already %}<span class="row-sub">{{ fw.target_reached }}</span>{% endif %}{% for line in said.lines %}<span class="row-sub{% if said.warn %} warn-text{% endif %}">{{ line }}</span>{% endfor %}{% else %}—{% endif %}{% endwith %}<span class="row-sub">{{ fw.expected_harvest }}: {{ row.expected|date:"DATE_FORMAT"|default:"—" }}</span></td>
+        <td>{% with forecast=row.forecast said=row.forecast_said %}{% if forecast %}{{ forecast.now_g|grams }}{% if said.reached_already %}<span class="row-sub">{{ fw.target_reached }}</span>{% endif %}{% for line in said.lines %}<span class="row-sub{% if said.warn %} warn-text{% endif %}">{{ line }}</span>{% endfor %}{% else %}—{% endif %}{% endwith %}<span class="row-sub">{% named fw.expected_harvest row.expected|date:"DATE_FORMAT"|default:"—" %}</span></td>
         <td class="nowrap">{{ row.last_fed|fed_on:row.today }}{% if row.last_fed_hidden %}<span class="row-sub">{% trans "in confidential work" %}</span>{% endif %}</td>
         <td>{% if row.withdrawal is None %}<span class="muted">{{ fw.not_checked }}</span>{% elif row.withdrawal %}{% for block in row.withdrawal %}<span class="row-line over-text">{{ block.batch.code }}: {{ block|harvest_from }}</span>{% endfor %}{% else %}{{ fw.none }}{% endif %}{% if row.earliest.text %}<span class="row-sub">{{ row.earliest.text }}</span>{% endif %}</td>
         <td class="row-actions">

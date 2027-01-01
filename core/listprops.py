@@ -10,6 +10,7 @@ Its filters are `Resource.list_filters(view, context)` (`choice`). A tab without
 new look as well.
 
 Row titles and actions are the records' own addresses: in the new look they open the record form page, not a dialog."""
+import re
 from pathlib import Path
 
 from django.conf import settings
@@ -75,12 +76,15 @@ def cell(text=None, *, href=None, strong=False, sub=(), chip=None, chips=(), gau
     return said
 
 
+UNIT = re.compile(r'(?<=\d) (?=\S{1,4}$)')         # the space between a figure and the unit it ends on
+
+
 def named(label, *values):
     """A value that stands as a small line under the cell it belongs to, named as its column would be ("Transport: Ronja"): one
     of a cell's `sub`, '' when there is nothing to say. For a table with more columns than an office screen of 1280 px shows
     (static/css/ds.css, An office screen): what is decided on keeps its column, nothing is left out. The classic lists write
-    the same line (`row-sub`)."""
-    said = ', '.join(str(value) for value in values if value not in (None, ''))
+    the same line (`{% named %}`, core/templatetags/crud.py). A figure stays on one line with its unit ("39 kg")."""
+    said = ', '.join(UNIT.sub('\u00a0', str(value)) for value in values if value not in (None, ''))
     return f'{label}: {said}' if said else ''
 
 

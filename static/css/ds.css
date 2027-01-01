@@ -539,7 +539,7 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
    chip, a gauge's words, a place's name and every small line wrap; and where the screen is not wide, its cells stand a
    little closer, a row's buttons with words (and no icon beside them) stand one under the other, and the large figure is
    the phone's. What a page then still has too much of it says as a small line under the cell it belongs to
-   (core/listprops.py `named`, .row-sub). Held by frontend/test/widetables.pages.ts. */
+   (core/listprops.py `named`, .row-sub). Held by frontend/test/prodrest.pages.ts. */
 @media screen and (min-width: 640px) {
   :is(.ui-table, .data-table) :is(.ui-chip, .badge) { white-space: normal; line-height: 1.25; }
   :is(.ui-table, .data-table) td.num:has(.ui-chip) { white-space: normal; }

@@ -449,11 +449,11 @@ td.wq-was-warning, .wq-value.wq-was-warning { color: var(--warn-text); font-weig
 .water-point { margin: 0 0 .75rem; font-size: var(--fs-figure); }
 .round-scope { margin: 0 0 1.5rem; }
 .round-table td { padding: .375rem .5rem; }
-.round-table td.field { margin: 0; }
+.round-table td.field { display: table-cell; margin: 0; }          /* a field of the new look is a column of its own (ds.css) */
 .round-table input { width: 100%; min-width: 5.5rem; }
 /* The mortality round (templates/farm/mortality_round.html): what is asked of a row belongs to it, and on a phone, where a row is a
    card (ds.css, data-cards), the number and the cause stand side by side and the remark under them. */
-.dead-table td.field { margin: 0; }
+.dead-table td.field { display: table-cell; margin: 0; }
 .dead-table :is(input, select) { width: 100%; min-width: 5.5rem; }
 .dead-table .dead-said > td { border-top: 0; }
 @media (max-width: 639px) {

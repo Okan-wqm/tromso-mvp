@@ -589,7 +589,7 @@ def _history_of(user, place, start, end, now, title):
     sensors = user.has_perm(SENSOR_READ)
     taken_at = {item.point_id for items in (*(each.samples for each in found.charts), *found.worked.values())
                 for item in items}
-    names = dict(SamplingPoint.all_objects.filter(pk__in=taken_at).values_list('pk', 'name')) if len(taken_at) > 1 else {}
+    names = {point.pk: point.shown_name for point in SamplingPoint.all_objects.filter(pk__in=taken_at)} if len(taken_at) > 1 else {}
 
     def named(items):
         return names if len({item.point_id for item in items}) > 1 else {}

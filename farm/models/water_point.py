@@ -28,6 +28,7 @@ from django.db.models.functions import Lower
 from django.template.defaultfilters import floatformat
 from django.utils.translation import gettext_lazy as _, ngettext
 
+from core import seeded
 from core.sealing import sealed
 from core.models import ActiveManager, AuditedModel
 
@@ -258,8 +259,10 @@ class SamplingPoint(AuditedModel):
         verbose_name_plural = _('sampling points')
         constraints = [*_checks(), *_uniques()]
 
+    shown_name = seeded.shown('name')
+
     def __str__(self):
-        return f'{self.owner.code} › {self.name}'
+        return f'{self.owner.code} › {self.shown_name}'
 
     # ---- where it is ------------------------------------------------------------------------------------
     @property

@@ -185,7 +185,7 @@ def _overview():
 
     with translation.override('nb'):
         point, readings = _readings('nb')
-        outlet = N(name='Østre sideutløp ved bunnen')
+        outlet = N(shown_name='Østre sideutløp ved bunnen')
         alerts = []
         for status, where, codes in ((Status.CRITICAL, outlet, ('co2_mg_l', 'ph')),
                                      (Status.CRITICAL, point, ('temperature_c',)),

@@ -152,10 +152,10 @@ class OpenQuestionResource(Resource):
                         L.column('status', _('Status')), L.column('answer', _('Answer'))],
             'rows': [L.row(question.pk, {
                 'number': L.title(view, context, question, question.code),
-                'question': L.cell(question.question),
+                'question': L.cell(question.shown_question),
                 'authority': L.cell(question.authority, sub=[
                     L.named(_('Asked'), day(question.asked_on) if question.asked_on else '—', question.asked_by)]),
-                'affects': L.cell(question.affects),
+                'affects': L.cell(question.shown_affects),
                 'status': L.cell(chip=L.chip(cls.STATUS_CHIPS.get(question.status, 'neutral'),
                                              question.get_status_display())),
                 'answer': L.cell(question.answer or '—',

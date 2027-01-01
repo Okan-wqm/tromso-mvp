@@ -477,6 +477,8 @@ ACCESS_AREAS = 'config.access.AREAS'
 # The roles the platform admin may start from, and the areas none of them opens (core.roles).
 READY_ROLES = 'config.roles.READY_ROLES'
 READY_ROLES_LEFT_OUT = 'config.roles.LEFT_OUT'
+# The texts the product writes into the farm's own rows, said in the reader's language (core.seeded).
+SEEDED_WORDS = 'config.seeded.words'
 
 # What Administration › Database shows (core.database).
 DATABASE_VIEWER = 'config.database.VIEWER'

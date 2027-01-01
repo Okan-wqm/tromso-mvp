@@ -606,7 +606,7 @@ def last_at_point(reading):
     from .evaluate import Status
     from .read import said_value
     return _('Last value at %(point)s %(value)s %(status)s on %(time)s, no recent data: measure there') % {
-        'point': reading.point.name, 'value': said_value(reading),
+        'point': reading.point.shown_name, 'value': said_value(reading),
         'status': str(Status(reading.judged).label).lower(),
         'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M')}
 
@@ -618,7 +618,7 @@ def lacking_newer(reading):
     measure there again." """
     from ..models.water_point import local_time
     return _('The sample of %(time)s at %(point)s gives no value (%(why)s): measure there again.') % {
-        'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M'), 'point': reading.point.name,
+        'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M'), 'point': reading.point.shown_name,
         'why': str(reading.note).rstrip('.')}
 
 
@@ -690,7 +690,7 @@ def result_said(word, value, newer):
         return local_time(moment, point).strftime('%d.%m.%Y %H:%M')
 
     return RESULT_SAID[word] % {
-        'status': str(Status(value.judged).label).lower(), 'value': said_value(value), 'point': value.point.name,
+        'status': str(Status(value.judged).label).lower(), 'value': said_value(value), 'point': value.point.shown_name,
         'time': when(value.at, value.point), 'until': when(value.fresh_until, value.point),
         'newer': said_value(newer), 'newer_time': when(newer.at, newer.point)}
 
@@ -718,7 +718,7 @@ def older_at_system(older, shown):
     from .read import said_value
     return _('Older value at %(point)s: %(status)s %(value)s on %(time)s, before this unit’s own %(newer)s of '
              '%(newer_time)s.') % {
-        'point': older.point.name, 'status': str(Status(older.judged).label).lower(), 'value': said_value(older),
+        'point': older.point.shown_name, 'status': str(Status(older.judged).label).lower(), 'value': said_value(older),
         'time': local_time(older.at, older.point).strftime('%d.%m.%Y %H:%M'), 'newer': said_value(shown),
         'newer_time': local_time(shown.at, older.point).strftime('%d.%m.%Y %H:%M')}
 

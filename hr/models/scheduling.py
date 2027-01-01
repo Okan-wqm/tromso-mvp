@@ -5,6 +5,7 @@ from django.db import models
 from django.db.models import F, Q
 from django.utils.translation import gettext_lazy as _
 
+from core import seeded
 from core.dates import day_name
 from core.fields import ChoiceArrayField
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
@@ -115,8 +116,10 @@ class Holiday(AuditedModel):
         ]
         indexes = [models.Index(fields=['day'])]
 
+    shown_name = seeded.shown('name')
+
     def __str__(self):
-        return f'{self.name} ({day_name(self.day)})'
+        return f'{self.shown_name} ({day_name(self.day)})'
 
 
 def default_weekdays():
@@ -182,6 +185,8 @@ class WorkingTimeGroup(CodedMixin, AuditedModel):
                                    violation_error_message=_('The longest day is between 1 and 1440 minutes.')),
             models.CheckConstraint(condition=Q(status__in=['active', 'inactive']), name='chk_working_time_groups_status'),
         ]
+
+    shown_name, shown_basis = seeded.shown('name'), seeded.shown('basis')
 
 
 class SchedulingSettings(AuditedModel):

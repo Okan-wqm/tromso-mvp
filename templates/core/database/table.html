@@ -1,13 +1,13 @@
 {% extends "app_base.html" %}
 {% load headings i18n %}
 {# One table of the database viewer (core.dbview.browse): its rows on the Data tab and what the database says about it on the Structure tab; in the new look each tab's panel a plate (COVERAGE.md C3). #}
-{% block title %}{{ table.name }} · {% trans "Database" %}{% endblock %}
+{% block title %}{{ table.label }} ({{ table.name }}) · {% trans "Database" %}{% endblock %}
 {% block eyebrow %}{% trans "Administration" %} · <a href="{% url 'core:database' %}">{% trans "Database" %}</a>{% endblock %}
-{% block heading %}<span class="mono">{{ table.name }}</span>{% endblock %}
+{% block heading %}{{ table.label }}{% endblock %}
 {% block content %}
 <p class="db-about">
   {{ table.description }}
-  <span class="faint">{{ table.section }} · {% trans "Django model" %} <code>{{ table.app }}.{{ table.model_name }}</code> · {% if counts.estimated %}≈ {% endif %}{% blocktrans trimmed count counter=counts.rows %}{{ counter }} row{% plural %}{{ counter }} rows{% endblocktrans %}{% if counts.estimated %} ({% trans "An estimate from the database’s statistics" %}){% endif %}{% if counts.deleted %}, {% blocktrans trimmed with number=counts.deleted %}{{ number }} deleted{% endblocktrans %}{% endif %}</span>
+  <span class="faint">{{ table.section }} · {% trans "Table" %} <code>{{ table.name }}</code> · {% trans "Django model" %} <code>{{ table.app }}.{{ table.model_name }}</code> · {% if counts.estimated %}≈ {% endif %}{% blocktrans trimmed count counter=counts.rows %}{{ counter }} row{% plural %}{{ counter }} rows{% endblocktrans %}{% if counts.estimated %} ({% trans "An estimate from the database’s statistics" %}){% endif %}{% if counts.deleted %}, {% blocktrans trimmed with number=counts.deleted %}{{ number }} deleted{% endblocktrans %}{% endif %}</span>
 </p>
 
 <div class="ui-tabs" role="tablist" aria-label="{% trans "Table sections" %}" data-tabs hidden>

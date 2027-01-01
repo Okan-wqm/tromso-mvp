@@ -8735,9 +8735,16 @@ so the data can be checked against what the screens say. It is **read-only** (on
 there is no SQL console) and for the **platform admin only**: the permission `core.browse_database`
 is not in the access matrix, so no role can be given it.
 
-- **Tables** (`/database/`): every table by section with a line about it, its number of rows and, for
-  tables that soft-delete, the number of deleted rows. Names are the real PostgreSQL names
-  (`sites`, `audit_log`, `auth_user`).
+- **Tables** (`/database/`): every table by section, under the name the program calls its records with the real
+  PostgreSQL name small below it ("Sites", `sites`), in the order of the reader's alphabet, with one plain line that says
+  what it holds, its number of rows and, for tables that soft-delete, the number of deleted rows. Both the name and the
+  line are in the reader's language. The line is the table's in `descriptions` (`config/database.py`), written for who
+  runs the farm; the model's docstring is for who reads the code. The name is the model's own plural name, which every
+  page that names the records reads (the lists of what a delete takes along, what keeps a record);
+  `core.database.name_models` completes it when the program starts: a model with no translated name gets the one of
+  `names` there, and a table Django makes for a many-to-many field the names of the two kinds it links ("Treatments:
+  units", where Django says "treatment-tank relationships"). A table without a line or a name fails
+  `core/test_database.py`.
 - **Data** (`/database/<table>/`): a grid with the database's column names and SQL types in a frozen
   header, a filter row under it, a frozen row-number column and monospace values. NULL is a faint
   badge, booleans are check marks, timestamps, numbers and arrays are shown as stored (not localised), UUIDs
@@ -8757,8 +8764,8 @@ is not in the access matrix, so no role can be given it.
 
 Tables are not listed one by one: they come from the models of the apps in `config/database.py`
 (`farm`, `knowledge`, `inventory`, `messaging`, `reports`, `tasks`, `hr`, `experiments`, `monitoring`, `sensors`, `alarms`, `core`, `auth`; the
-sensor readings, billions of rows, stay out), so a tab that is ported later appears with no new code, in the section its
-app belongs to. The tables of other apps (sessions, the Django admin's log) are not shown at all.
+sensor readings, billions of rows, stay out), so a tab that is ported later appears by itself, in the section its
+app belongs to; it is given its line in `descriptions`. The tables of other apps (sessions, the Django admin's log) are not shown at all.
 Everything the query string names is checked against the table's real columns and the rows come
 through the ORM.
 
@@ -10648,7 +10655,8 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
 6. The bugs found in the source in `docs/aquaculture-platform-bugs.md`.
 7. **The data map**: a tab's table comes from the code; run `manage.py data_map` and commit
    `docs/data-map.md` and `.json`. Whatever the tab's form leaves out of the model is said in `<app>/screens.py`
-   (Data map); `core.test_datamap` fails otherwise, and for a column nothing reads or no page shows.
+   (Data map); `core.test_datamap` fails otherwise, and for a column nothing reads or no page shows. The table's line
+   for the database viewer goes into `descriptions` in `config/database.py` (Database viewer).
 8. **Translatable text**: names, labels, help texts, choices and messages written with
    `gettext_lazy` / `{% trans %}`, `manage.py update_catalogs`, and the Turkish and Norwegian
    translations (`docs/i18n.md`); `TabTranslationTests` and the catalog tests in `core/test_catalogs.py`
@@ -11146,7 +11154,7 @@ runs the server:
 | `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`, its process `pdftext.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
 | `farm/species_catalog.py` | The species catalogue: fills the blank fields of a known species; data in code, no rows |
 | `core/datamap.py`, `<app>/screens.py`, `core/test_datamap.py`, `docs/data-map.md`, `docs/data-map.json` | The data map: every table's screens, read from the code and the declarations; `manage.py data_map [--check]` |
-| `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, descriptions and masked columns |
+| `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, names, descriptions and masked columns |
 | `core/dbgrid.py`, `core/dbview.py`, `templates/core/database/` | The viewer's grid (search, filters, sort, cells, export) and its three pages |
 | `core/server.py`, `templates/core/server.html`, `templates/core/_server.html` | The Server page: the heartbeat's last word (`core_server_lines`), its age, and what each check means (README, Server page) |
 | `core/softdelete.py` | The delete plan: what deleting a record does to the records that point at it |

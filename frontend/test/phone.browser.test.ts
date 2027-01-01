@@ -33,15 +33,15 @@ const filing = (look: Look): string => {
   return look === 'next' ? `<div class="ui-plates"><section class="ui-plate" data-span="12"><div class="ui-plate-body"><div class="ui-notice" role="note"><svg class="icon" viewBox="0 0 24 24"></svg><div class="ui-notice-body">${words}</div></div></div></section></div>`
     : `<div class="detail"><section class="detail-section"><div class="notice" role="note">${words}</div></section></div>`;
 };
-/** core/database/overview.html: a table's name, what it holds, its rows. */
+/** core/database/overview.html: a table's name over the database's own for it, what it holds, its rows. */
 const TABLES = `<section class="db-section"><div class="table-wrap" id="tables"><table class="data-table"><thead><tr><th scope="col">Table</th><th scope="col">What it holds</th><th scope="col" class="num">Rows</th><th scope="col" class="num">Deleted</th></tr></thead><tbody>
-<tr><td><a class="row-title mono" href="/t/">production_unit_equipment_assignments</a></td><td class="holds">The ordinary working time of a kind of work (its week, over how many weeks it is averaged, its longest day), for the people who do not have the standard week.</td><td class="num">1 240</td><td class="num"><span class="badge badge-closed">12</span></td></tr></tbody></table></div></section>`;
+<tr><td><a class="row-title" href="/t/">Equipment assignments of production units</a><span class="row-sub mono">production_unit_equipment_assignments</span></td><td class="holds">The ordinary working time of a kind of work (its week, over how many weeks it is averaged, its longest day), for the people who do not have the standard week.</td><td class="num">1 240</td><td class="num"><span class="badge badge-closed">12</span></td></tr></tbody></table></div></section>`;
 /** _metric_card.html: a tile whose sub-line is a warning chip. */
 const TILE = `<div class="ui-tiles"><a class="ui-tile" href="/reports/" data-metric="reports-due" data-status="warning"><span class="ui-tile-label"><span class="tw:min-w-0">Reports due</span></span><span class="ui-tile-figure" data-figure>4</span>
 <span class="tw:flex"><span class="ui-chip" data-status="warning"><svg class="icon" viewBox="0 0 24 24"></svg>2 sites are not set up for reports</span></span></a><a class="ui-tile" href="/tasks/" data-metric="tasks-overdue"><span class="ui-tile-label"><span class="tw:min-w-0">Tasks</span></span><span class="ui-tile-figure" data-figure>3</span></a></div>`;
 
 test('no page is wider than a phone: a hash breaks, a table says what it holds, a chip\'s words are whole (UI-14)', { skip: skipWithout(BROWSERS) }, async () => {
-  assert.deepEqual(mirrors('core/database/overview.html', '<section class="db-section"', '<div class="table-wrap">', '<table class="data-table">', '<a class="row-title mono"'), []);
+  assert.deepEqual(mirrors('core/database/overview.html', '<section class="db-section"', '<div class="table-wrap">', '<table class="data-table">', '<a class="row-title"', '<span class="row-sub mono">'), []);
   assert.deepEqual(mirrors('_metric_card.html', '<span class="tw:flex"><span class="ui-chip" data-status="warning">', '<{% if url %}a class="ui-tile"'), []);
   assert.deepEqual(mirrors('reports/report_detail.html', '<code>{{ preview_hash }}</code>'), []);
   await each((look) => `${filing(look)}${TABLES}${TILE}`, async (look, open) => {

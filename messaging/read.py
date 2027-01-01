@@ -6,7 +6,7 @@ else, not deleted. A new member starts with the conversation's latest message as
 so joining a channel does not bring its whole history in as unread."""
 from dataclasses import dataclass
 
-from django.db.models import BigIntegerField, Count, Exists, IntegerField, OuterRef, Q, Subquery, Value
+from django.db.models import BigIntegerField, Count, IntegerField, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 
@@ -20,12 +20,19 @@ PAGE = 50
 POLL_LIMIT = 200
 
 
+def _with_unread(memberships):
+    """The memberships (a Participant queryset) with `unread`, how many unread messages each has: counted from its read
+    pointer on, so what was read years ago costs nothing (the badge is on every page)."""
+    unread = (Message.objects.filter(conversation=OuterRef('conversation'), is_deleted=False,
+                                     id__gt=Coalesce(OuterRef('last_read'), Value(0), output_field=BigIntegerField()))
+              .exclude(author=OuterRef('pk')).order_by().values('conversation').annotate(count=Count('pk')).values('count'))
+    return memberships.annotate(unread=Coalesce(Subquery(unread, output_field=IntegerField()), Value(0)))
+
+
 def unread_total(user):
     """Every unread message of the person, in all their conversations."""
-    mine = Participant.objects.filter(user=user, conversation=OuterRef('conversation'),
-                                      conversation__is_deleted=False).filter(
-        Q(last_read__isnull=True) | Q(last_read__lt=OuterRef('pk'))).exclude(pk=OuterRef('author'))
-    return Message.objects.filter(is_deleted=False).filter(Exists(mine)).count()
+    mine = Participant.objects.filter(user=user, conversation__is_deleted=False)
+    return _with_unread(mine).aggregate(total=Sum('unread'))['total'] or 0
 
 
 def unread_badge(user):
@@ -48,15 +55,11 @@ class Row:
 def inbox(user):
     """The person's conversations, latest activity first."""
     latest = Message.objects.filter(conversation=OuterRef('conversation')).order_by('-id')
-    unread = (Message.objects.filter(conversation=OuterRef('conversation'), is_deleted=False,
-                                     id__gt=Coalesce(OuterRef('last_read'), Value(0), output_field=BigIntegerField()))
-              .exclude(author=OuterRef('pk')).values('conversation').annotate(count=Count('pk')).values('count'))
     memberships = list(
-        Participant.objects.filter(user=user, conversation__is_deleted=False)
+        _with_unread(Participant.objects.filter(user=user, conversation__is_deleted=False))
         .select_related('conversation')
         .annotate(last_id=Subquery(latest.values('id')[:1]),
-                  last_at=Subquery(latest.values('created_at')[:1]),
-                  unread=Coalesce(Subquery(unread, output_field=IntegerField()), Value(0)))
+                  last_at=Subquery(latest.values('created_at')[:1]))
         .order_by(Coalesce('last_at', 'conversation__created_at').desc(), 'conversation__name'))
     conversations = [m.conversation_id for m in memberships]
     last = Message.objects.select_related('author__user', 'author__assistant').in_bulk(

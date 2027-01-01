@@ -21,15 +21,18 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from core import sealing
 from farm import withdrawal_gate as gate
 from farm.models import (FeedingProtocol, FeedingRecord, HealthEvent, LiceCount, ProtocolAssignment, StockOperation,
-                         Treatment)
+                         Treatment, WaterMeasurement)
 from farm.stock import read as stock_read, services as stock_services
 from farm.stock.unusual import Answer
+from farm.tests.closed_years import close_batches
 from farm.tests.helpers import may_record, stock_fish
 from farm.tests.test_stock import make_unit
+from farm.water.services import were_there
 
 from ..models import Member
 from . import world
@@ -79,6 +82,21 @@ class GuardInputsTests(TestCase):
     def refused_with(self, response, words):
         self.assertNotEqual(response.status_code, 500)
         self.assertContains(response, words, status_code=response.status_code)
+
+    def test_a_temperature_reaches_as_far_back_whoever_measured_it(self):
+        """How far back a temperature counts is the tank's last measured day, as stored: to the outsider X's tank, measured a
+        week ago, was one nobody ever measured, and a sample of theirs on its loop asked the withdrawal guard about every
+        fish it ever held."""
+        fixture = 'test fixture: a batch gone from the tank a year ago, and a temperature a week ago'
+        with sealing.system(fixture), gate.opened(fixture):
+            gone, = close_batches(self.boss, [self.cell_tank], self.salmon, self.feed, self.today, years=[1])
+            WaterMeasurement.objects.create(point=self.sealed_point, measured_at=timezone.now() - timedelta(days=7),
+                                            temperature_c=Decimal('9'), source='manual')
+            stored = were_there([(self.sealed_point, None)], self.today)
+        self.assertEqual(stored, {self.sealed_batch.pk})
+        for user in (self.outsider, self.member):
+            with sealing.as_viewer(user):
+                self.assertEqual(were_there([(self.sealed_point, None)], self.today), stored)
 
     def test_a_figure_that_looks_typed_wrong_says_nothing_of_a_trial_tank_to_an_outsider(self):
         """The questions of farm/stock/unusual.py name the fish of the book, the estimate and who recorded the same: they are

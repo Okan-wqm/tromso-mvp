@@ -1,4 +1,4 @@
-"""A feed not listed for the day's fish is said at the field before the save (FeedingForm.say_feed; the suggestions, A6): the
+"""A feed not listed for the day's fish is said at the field before the save (FeedingForm.say; the suggestions, A6): the
 dialog is drawn again as the day, the feed or whom it is for changes, and nothing is saved. The notice after the save stays."""
 from pathlib import Path
 

@@ -1,5 +1,5 @@
 """Migration hr/0012 (owner decision F-203, 2026-11-10): a Production manager role that exists already gets the three rights
-the preset now carries (clear a planned day, enter and correct attendance). `manage.py hr_roles` never overwrites a role, so
+the preset now carries (clear a planned day, enter and correct attendance). `manage.py ready_roles` never overwrites a role, so
 without it a role saved earlier would keep its old rights. Each right given is one row of the activity log; a right the
 role held already is neither given nor logged; going back takes away exactly what the migration gave."""
 from importlib import import_module

@@ -902,20 +902,20 @@ class LinesSeen:
 
     def __init__(self, lines, batch_ids):
         # who is looking now (core.sealing.capture): asked later, it is still who the stock was read for
-        self._lines, self._batch_ids, self._last, self._looking = lines, list(batch_ids), None, sealing.capture()
+        self._lines, self._batch_ids, self._days, self._looking = lines, list(batch_ids), None, sealing.capture()
 
     def _hidden(self):
-        """{(unit id, batch id): the last day on which a line of theirs is hidden from the person}."""
-        if self._last is None:
+        """{(unit id, batch id): {the days on which a line of theirs is hidden from the person}}."""
+        if self._days is None:
             with sealing.restore(self._looking):
                 read = seen_lines(self._batch_ids)
-            self._last = {}
+            self._days = {}
             if read is not None:
                 every = Counter((line.unit_id, line.batch_id, line.op.date) for line in self._lines)
                 for (unit_id, batch_id, day), count in every.items():
                     if read.get((unit_id, batch_id, day), 0) != count:
-                        self._last[(unit_id, batch_id)] = max(day, self._last.get((unit_id, batch_id), day))
-        return self._last
+                        self._days.setdefault((unit_id, batch_id), set()).add(day)
+        return self._days
 
     def batch(self, batch_id):
         """Whether they may read every line of the batch, in every unit."""
@@ -923,8 +923,13 @@ class LinesSeen:
 
     def stay(self, unit_id, batch_id, since):
         """Whether they may read every line of the batch's stay in the unit since `since` (its first day)."""
-        last = self._hidden().get((unit_id, batch_id))
-        return last is None or (since is not None and last < since)
+        days = self._hidden().get((unit_id, batch_id))
+        return not days or (since is not None and max(days) < since)
+
+    def between(self, unit_id, batch_id, first, last):
+        """Whether they may read every line of the batch in the unit from `first` to `last` (both included): what a figure
+        between two measured points asks (the FCR's window: farm.feeding.read.figures)."""
+        return not any(first <= day <= last for day in self._hidden().get((unit_id, batch_id), ()))
 
 
 def batch_lives(lines, batch_ids, reads=None):

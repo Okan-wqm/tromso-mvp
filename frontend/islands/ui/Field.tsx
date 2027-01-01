@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 
 import { Redraw, redrawOf } from '../../redraw.js';
 import { go, type Note, noteOf, send, showMessages, unsentOf, word } from '../../save.js';
+import { changeSign, keepFocus } from '../../sign-key.js';
 import { Icon } from './Icon.js';
 import { drawIsland, readProps } from './mount.js';
 
@@ -65,19 +66,22 @@ export interface TextFieldProps extends FieldBase {
   maxLength?: number | undefined;
   /** a date or a moment typed the European way (frontend/date-input.ts tidies it when the box is left) */
   dateInput?: 'day' | 'moment' | undefined;
+  /** a figure that may be below 0: the spoken name of its ± button (frontend/sign-key.ts) */
+  sign?: string | undefined;
   /** a code typed in capitals (the widget's data-uppercase): put in capitals while typing, as the classic page does */
   uppercase?: boolean | undefined;
 }
 
 export function TextField({ name, label, help, errors, required, wide, disabled, defaultValue, type = 'text', numeric,
-  unit, placeholder, multiline, min, max, step, autoComplete, mark, maxLength, dateInput, uppercase, labelHidden }: TextFieldProps) {
+  unit, placeholder, multiline, min, max, step, autoComplete, mark, maxLength, dateInput, uppercase, sign, labelHidden }: TextFieldProps) {
   const id = useId();
+  const box = useRef<HTMLInputElement>(null);
   const invalid = Boolean(errors && errors.length);
-  const control = multiline ? (
+  const input = multiline ? (
     <textarea id={id} name={name} defaultValue={defaultValue} required={required} disabled={disabled}
       placeholder={placeholder} maxLength={maxLength} aria-invalid={invalid || undefined} aria-describedby={describedBy(id, help, errors)} />
   ) : (
-    <input id={id} name={name} type={type} defaultValue={defaultValue} required={required} disabled={disabled}
+    <input id={id} ref={box} name={name} type={type} defaultValue={defaultValue} required={required} disabled={disabled}
       placeholder={placeholder} inputMode={numeric ? 'decimal' : undefined} min={min} max={max} step={step}
       autoComplete={autoComplete} maxLength={maxLength} data-date-input={dateInput} data-uppercase={uppercase ? '' : undefined}
       onInput={uppercase ? (event: FormEvent<HTMLInputElement>) => {
@@ -87,6 +91,10 @@ export function TextField({ name, label, help, errors, required, wide, disabled,
         box.setSelectionRange(selectionStart, selectionEnd);
       } : undefined} aria-invalid={invalid || undefined} aria-describedby={describedBy(id, help, errors)} />
   );
+  const control = sign ? (
+    <span className="ui-sign">{input}<button type="button" className="ui-sign-key" tabIndex={-1} aria-label={sign} onMouseDown={keepFocus}
+      onClick={() => { if (box.current) changeSign(box.current); }}>±</button></span>
+  ) : input;
   return (
     <div className={invalid ? 'field has-error' : 'field'} data-wide={wide ? '' : undefined}>
       <label htmlFor={id} className={labelHidden ? 'sr-only' : undefined}>{label}<FieldMark mark={mark} /></label>

@@ -148,23 +148,26 @@ export interface AcknowledgeProps extends Said {
   defaultChecked?: boolean | undefined;
 }
 
-/** The design's critical acknowledgement: going on past handling warnings is stored and logged as critical. */
+/** The design's critical acknowledgement: going on past handling warnings is stored and logged as critical. Read from the top:
+ * what a save asked (`errors`), what ticking means, then the box. The box's words are not said twice as the title. */
 export function Acknowledge({ name, title, children, label, value, defaultChecked, help, errors }: AcknowledgeProps) {
   const id = useId();
   const invalid = Boolean(errors && errors.length);
+  const titled = !(invalid && title === label);
   return (
     // a whole row of a form's grid: the warning it answers is read in full, never in one column
-    <div className="ui-notice ui-ack" data-tone="critical" role="group" aria-labelledby={`${id}-title`} data-wide="">
+    <div className="ui-notice ui-ack" data-tone="critical" role="group" aria-labelledby={titled ? `${id}-title` : `${id}-errors`} data-wide="">
       <Icon name="octagon" />
       <div className="ui-notice-body">
-        <strong className="ui-notice-title" id={`${id}-title`}>{title}</strong>
-        {children}
+        {titled ? <strong className="ui-notice-title" id={`${id}-title`}>{title}</strong> : null}
+        <Described id={id} errors={errors} />
+        <div>{children}</div>
         <label className="check ui-ack-box">
           <input type="checkbox" id={id} name={name} value={value} defaultChecked={defaultChecked}
             aria-invalid={invalid || undefined} aria-describedby={described(id, help, errors)} />
           {' '}{label}
         </label>
-        <Described id={id} help={help} errors={errors} />
+        <Described id={id} help={help} />
       </div>
     </div>
   );

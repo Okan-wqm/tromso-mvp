@@ -167,6 +167,26 @@ def rebuild(stamped=()):
     return target
 
 
+# What a restore of a dump leaves on the table (its comment: deploy/backup/agent.sh `restore_dump`) for the release step,
+# which rebuilds before anything serves.
+RESTORED = 'restored: every stored figure is to be built again'
+
+
+def restored():
+    """Whether a dump was restored into this database and no rebuild has followed."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT obj_description('core_rev'::regclass, 'pg_class')")
+        return cursor.fetchone()[0] == RESTORED
+
+
+def rebuild_after_restore():
+    """`rebuild`, and the restore's mark off (the table's owner, as the release is), in one transaction."""
+    with transaction.atomic(), connection.cursor() as cursor:
+        target = rebuild()
+        cursor.execute('COMMENT ON TABLE core_rev IS NULL')
+    return target
+
+
 def declared():
     """[(table, trigger name)] of every trigger the database must have, of both families made by migration operations:
     the revisions' (TRACKED, core.operations.TrackRev) and the row versions' (core.versions.VERSIONED,

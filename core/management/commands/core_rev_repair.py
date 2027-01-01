@@ -5,6 +5,7 @@ figure is built again. Does nothing when none is missing. A trigger still missin
 from django.core.management.base import BaseCommand, CommandError
 
 from core import rev
+from core.management.owner import needed
 
 
 class Command(BaseCommand):
@@ -12,6 +13,7 @@ class Command(BaseCommand):
             'still missing after it.')
 
     def handle(self, *args, **options):
+        needed('core_rev_repair')
         made = rev.repair()
         if made:
             self.stdout.write('Made again: ' + ', '.join(f'{table} ({scope})' for table, scope in made)

@@ -1,5 +1,6 @@
 # Suderra: design brief for Claude Design
 
+**A brief of November 2026, kept as it was given to the designer.** It describes the pages and the plans of those days, not today's product: colours, type and components are in `docs/design/system/README.md`, what each page does is in the README.
 ## 0. The owner's goal
 
 **"The world's best management-program dashboard."** Every screen below is judged against that sentence: a fish farm's whole day (fish, feed, water, health, people, research, the authorities) in one calm, legible console that a newcomer reads at a glance and an operator trusts with wet hands at the tank side.

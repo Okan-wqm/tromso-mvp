@@ -32,7 +32,7 @@ from farm.models import (
     Treatment, WaterMeasurement,
 )
 from farm.stock.dates import site_today
-from farm.tests.helpers import make_facility, make_species, point_of, stock_fish
+from farm.tests.helpers import make_facility, make_species, point_of, recorded_at, stock_fish
 from farm.tests.test_stock import make_unit
 from sensors.tests import make_channel, make_connection, make_device, make_format
 from tasks.models import Task
@@ -288,16 +288,17 @@ def build_feed(cls):
     """The feed plan's rows in world B, for the non-interference guard (test_confidential.NonInterferenceTests; review
     REVIEW-3: without them it saw no figure of the plan). A protocol of one band on the open tank, its feed in Bergen's
     store far above any need, and a second feed in the store that nothing eats; every batch counted over 5 days without a
-    target, today the first. So the plan has two rows, Bergen · Plan feed 3 (the open batch eats it) and Bergen · Spare
-    feed 2 (needed by nobody), both OK, and the kilos X adds move no date, day, row or status: only kilos. The plan's
-    feeds are not the feed the worlds record feedings of (`cls.feed`, a sealed tank's among them), which the store has
-    never received: X's feeding moves no stock here (the store's book is the Storage page's, review F5)."""
+    target, today the first, and an order to cover the 2 days from its arrival, which are among them. So the plan has two
+    rows, Bergen · Plan feed 3 (the open batch eats it) and Bergen · Spare feed 2 (needed by nobody), both OK, and the
+    kilos X adds move no date, day, row or status: only kilos. The plan's feeds are not the feed the worlds record
+    feedings of (`cls.feed`, a sealed tank's among them), which the store has never received: X's feeding moves no stock
+    here (the store's book is the Storage page's, review F5)."""
     from core.models import PlatformSettings
     from farm.models import FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate, Supplier
     from inventory import services as store
     from inventory.models import StorageLocation
     PlatformSettings.objects.update(feed_plan_margin_days=2, feed_plan_default_days=5, feed_plan_warning_days=7,
-                                    feed_plan_order_margin_days=2)
+                                    feed_plan_order_margin_days=2, feed_plan_cover_days=2)
     mill = Supplier.objects.create(name='Feed mill AS', code='FM', supplies=['feed'], lead_time_days=2)
     cls.plan_feed = Feed.objects.create(name='Plan feed 3', code='PF-3', feed_type='grower', manufacturer=mill)
     cls.spare_feed = Feed.objects.create(name='Spare feed 2', code='SF-2', feed_type='starter', manufacturer=mill)
@@ -379,6 +380,46 @@ def build_booked_ahead(cls):
         ProtocolAssignment.objects.create(protocol=diet, unit=tank, valid_from=cls.ahead_day0, valid_until=last,
                                           notes='XQZ diet ahead')
     cls.ahead_experiment = experiment
+
+
+def build_standing(cls):
+    """A tank in Bergen's hall, T-07, as any farm tank is fed (EXP-LATE-1): 400 salmon stocked 30 days back, the open
+    protocol assigned to it from then on with no last day, a temperature profile likewise, fed yesterday. The same farm
+    is then read with and without a trial without a diet of its own on it (build_standing_trial)."""
+    from farm.models import (
+        ProtocolAssignment, TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint,
+    )
+    cls.standing_tank = make_unit('T-07', cls.hall)
+    cls.standing_batch = stock_fish(cls.boss, cls.standing_tank, 400, '60', days_ago=30, species=cls.salmon)
+    cls.profile = TemperatureProfile.objects.create(name='Hall profile', species=cls.salmon, status='active')
+    for weight, temperature in ((0, '11'), (5000, '11')):
+        TemperatureProfilePoint.objects.create(profile=cls.profile, weight_g=Decimal(weight), temperature_c=Decimal(temperature))
+    began = cls.today - timedelta(days=45)
+    cls.standing_row = ProtocolAssignment.objects.create(protocol=cls.protocol, unit=cls.standing_tank, valid_from=began)
+    cls.standing_profile_row = TemperatureProfileAssignment.objects.create(profile=cls.profile, unit=cls.standing_tank,
+                                                                           valid_from=began)
+    with withdrawal_gate.opened('test fixture: a feeding written straight in the database'):
+        FeedingRecord.objects.create(unit=cls.standing_tank, date=cls.today - timedelta(days=1), feed=cls.plan_feed,
+                                     amount_kg=Decimal('0.2'))
+    # a plan from a past day reads the rows as they were recorded by then
+    recorded_at(timezone.now() - timedelta(days=45))
+
+
+def build_standing_trial(cls, first, last, tank=None, status='running'):
+    """A confidential trial without a diet of its own (Z: its factor is not the feed) that holds `tank` (build_standing's)
+    from `first` to `last`: its fish eat by the farm's own table, whose row no one touches. Its texts carry the canary."""
+    experiment = Experiment.objects.create(
+        code=next_code(Experiment, f'E-{cls.today.year}-'), name='XQZ density trial SQZ', site=cls.site, species=cls.salmon,
+        duration_days=(last - first).days, starts_on=first, hypothesis='XQZ density SQZ DQZ', primary_endpoint='bfcr',
+        notes='XQZ density')
+    group = ExperimentGroup.objects.create(experiment=experiment, name='XQZ dense group SQZ DQZ')
+    ReplicateUnit.objects.create(replicate=Replicate.objects.create(group=group, number=1), unit=tank or cls.standing_tank,
+                                 from_on=first, until_on=last)
+    # started past the service, as build_sealed
+    Experiment.objects.filter(pk=experiment.pk).update(status=status, allocation_method='manual',
+                                                       allocation_note='XQZ by hand SQZ')
+    Member.objects.create(experiment=experiment, user=cls.lead, role='lead')
+    return experiment
 
 
 def sealed_ids(cls):

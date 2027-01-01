@@ -9,7 +9,6 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.paginator import Paginator
 from django.conf import settings
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -22,6 +21,7 @@ from core.crud import render_page
 from core.dates import company_today, company_zone, read_day
 from core.dbgrid import PAGE_SIZE
 from core.numbers import read_whole
+from core.query import paged
 from farm.stock.views import VIEW as MONITORING          # the monitoring wall's right: its live notice
 from farm.water.read import limited_codes
 
@@ -68,7 +68,7 @@ def _listed(request, is_next, counted=''):
     state = request.GET.get('state', 'open')
     state = state if state in STATES else 'open'
     listed = read.Listed(state, counted)
-    page = Paginator(listed, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = paged(listed, PAGE_SIZE, request.GET.get('page'))
     # Acknowledge on the row of an open alarm nobody has acknowledged yet, for who may (the one rule): one alarm a press.
     can_acknowledge = read.acknowledgeable(request.user, [alarm for alarm in page.object_list if not (
         alarm.is_cleared or alarm.acknowledgements_count)])
@@ -98,7 +98,7 @@ def opens_most(request, is_next):
     start, end = (timezone.make_aware(datetime.combine(day, time.min), company_zone()) for day in (first, last + timedelta(days=1)))
     end = min(end, now)
     found = tally.counted(start, end)
-    page = Paginator(found.rows, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = paged(found.rows, PAGE_SIZE, request.GET.get('page'))
     lines = pages.most_lines(request.user, tally.named(page.object_list), limited_codes())
     context = _context(page=page, lines=lines, first=first, last=last, state=MOST, columns=pages.most_columns(),
                        clipped=pages.most_clipped(tally.MOST_DAYS) if clipped else '',
@@ -265,7 +265,7 @@ def alarm_snoozes(request):
     """Every snooze, newest first, each with its alarm, who, until when, why, and whether it is in force."""
     place = navigation.place(SNOOZES)
     rows = AlarmShelve.objects.select_related('alarm', 'alarm__site', 'user', 'end', 'end__user')
-    page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = paged(rows, PAGE_SIZE, request.GET.get('page'))
     in_force = {row.pk for row in read.snoozes([row.alarm_id for row in page.object_list], timezone.now()).values()}
     if ui.is_next(request):
         # the shared list page (alarms/pages.py), under the classic page's {% alarm_watch %}, drawn by the server

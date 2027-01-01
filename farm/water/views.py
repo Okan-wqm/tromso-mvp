@@ -22,7 +22,6 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import BadRequest, ValidationError
-from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -35,6 +34,7 @@ from core import already, navigation, readable, ui
 from core.crud import done, render_page
 from core.dates import on_clock, on_clock_or_earlier, read_day, read_moment
 from core.durations import window_said
+from core.query import paged
 from core.widgets import EXAMPLE
 
 from ..forms.water import (CalculatorForm, RoundForm, RoundRowForm, RoundScopeForm, SampleVoidForm, WaterSampleForm,
@@ -317,7 +317,7 @@ def _history_file(request, site, place):
 def _history(request, site, place):
     """The history's context: the samples `_span` chooses, paged in the database and only the page's judged."""
     span = _span(request, site, place)
-    page = Paginator(span.judged if span.alerts_only else span.samples, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = paged(span.judged if span.alerts_only else span.samples, PAGE_SIZE, request.GET.get('page'))
     if not span.alerts_only:
         page.object_list = read.history(list(page.object_list))
     columns = _columns([row.readings for row in page.object_list])

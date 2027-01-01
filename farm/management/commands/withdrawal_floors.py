@@ -19,7 +19,10 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if options['action'] == 'list':
-            for floor in withdrawal.floors():
+            floors = list(withdrawal.floors())
+            if not floors:
+                self.stdout.write('No floor holds a withdrawal.')
+            for floor in floors:
                 held = withdrawal.end_of(floor.treatment, floor.batch_id)
                 worked = held.worked_out.isoformat() if held is not None and held.worked_out else 'unknown'
                 day = floor.not_before.isoformat() if floor.not_before else 'unknown'

@@ -740,8 +740,12 @@ def _ration_off_diet(placed, protocols, presence, mine, units, today):
     diet = [cell for cell in placed if cell.group.pk in protocols]
     if not diet:
         return []
-    policy = feeding_read.policy({cell.unit.pk: units[cell.unit.pk] for cell in diet}, mine,
-                                 min(cell.first for cell in diet), timezone.now())
+    # As stored: the days asked are the experiment's own, and another's cell on the tank today must not hide from its team the
+    # row that fed them then ("No feeding protocol reaches …", EXP-LATE-1). What is asked of it is what its own fish, those
+    # the person reads (`presence`), were fed by.
+    with sealing.system('an experiment’s ration check: the tables its own tanks were fed by on its own days'):
+        policy = feeding_read.policy({cell.unit.pk: units[cell.unit.pk] for cell in diet}, mine,
+                                     min(cell.first for cell in diet), timezone.now())
     found = []
     for cell in diet:
         wanted, unit_id, off = protocols[cell.group.pk], cell.unit.pk, {}

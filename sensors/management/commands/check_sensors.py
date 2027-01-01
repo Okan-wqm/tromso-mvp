@@ -3,7 +3,7 @@ the Sensors overview and the Alarm events page. The alarm loop (manage.py run_al
 notifies; this command is the sensors' check alone."""
 import time
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 from alarms.rules import current
 from sensors import alarms
@@ -16,9 +16,11 @@ class Command(BaseCommand):
         parser.add_argument('--loop', type=int, default=0, help='Seconds between two checks; 0 checks once.')
 
     def handle(self, *args, **options):
+        if options['loop'] < 0:
+            raise CommandError('--loop is the seconds between two checks: a whole number above 0, or 0 to check once.')
         while True:
             opened, closed = alarms.evaluate(off_delay=current().off_delay)
             self.stdout.write(f'{opened} alarm events opened, {closed} closed.')
-            if options['loop'] <= 0:
+            if not options['loop']:
                 return
             time.sleep(options['loop'])

@@ -1,5 +1,5 @@
 """The production roles as data (core.roles: starting points for Company › Administration › Roles, never made on migrate, a
-role that exists kept as it is), made by `manage.py hr_roles` or chosen on the Roles page.
+role that exists kept as it is), made by `manage.py ready_roles` or chosen on the Roles page.
 
 - Production manager: Today & attendance (and the Attendance history: the same right) with entering presence by hand and
   correcting a stretch (closing a forgotten clock-out), the Shift schedule with planning and clearing a day, Leave requests
@@ -12,7 +12,6 @@ role that exists kept as it is), made by `manage.py hr_roles` or chosen on the R
 - Production worker: their own Today (clock in and out), their own week with the Crew block, their own leave requests."""
 from django.utils.translation import gettext_lazy as _, gettext_noop
 
-from core import roles
 from core.roles import Preset, permission  # noqa: F401  (the tests take a right off by its name)
 
 PRESETS = (
@@ -33,8 +32,3 @@ PRESETS = (
         cannot=_('Cannot plan a shift, decide leave or see anybody else’s attendance or leave. It opens no page of the '
                  'fish.')),
 )
-
-
-def create():
-    """Makes each production role that does not exist yet, by its English name. Returns [(name, created)]."""
-    return roles.create(PRESETS)

@@ -10,7 +10,7 @@ import inspect
 import pkgutil
 import re
 import textwrap
-from datetime import date, datetime, timedelta, timezone as dt_timezone
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -22,7 +22,7 @@ from django.db import models
 from django.test import SimpleTestCase, TestCase
 from django.utils import translation
 
-from .dates import day_name, logged_dates, moment_name, read_day
+from .dates import day_name, logged_dates, moment_name, read_day, read_time
 from .models import AuditLog
 from .testing import is_test_module
 from .widgets import DayInput, MomentInput
@@ -40,6 +40,7 @@ def all_subclasses(cls):
 class Form(forms.Form):
     day = forms.DateField(widget=DayInput)
     moment = forms.DateTimeField(widget=MomentInput)
+    clock = forms.TimeField(required=False)
 
 
 class DateInputTests(SimpleTestCase):
@@ -185,6 +186,49 @@ class DateWindowAndShapeTests(SimpleTestCase):
                 self.assertEqual(Form(typed).errors, error)
 
 
+class TimeTests(SimpleTestCase):
+    """clock_time: the one reading of a time of day, of a time box, of a moment's time and of the dialogs' previews
+    (read_time): HH:MM and what can only mean it; anything else is refused with the shape (FBK-7, FBK-8)."""
+    SHAPE = 'Give the time as HH:MM on the 24-hour clock, e.g. 07:30.'
+    MIDNIGHT = '24:00 is 00:00 of the next day: give it so. A time is HH:MM on the 24-hour clock, e.g. 07:30.'
+    MOMENT = 'Give the date and the time as dd.mm.yyyy HH:MM, e.g. 06.11.2026 09:19.'
+
+    def read(self, typed):
+        """(the time box, the moment's box, a preview) for `typed`: a time each, or the words of the refusal."""
+        form = Form({'day': '06.11.2026', 'moment': f'06.11.2026 {typed}', 'clock': typed})
+        form.is_valid()
+        moment = form.cleaned_data.get('moment')
+        return (form.cleaned_data.get('clock') or ' '.join(form.errors.get('clock', [])),
+                moment.time() if moment else ' '.join(form.errors['moment']), read_time(typed))
+
+    def test_what_can_only_mean_one_time_is_read_as_it_everywhere(self):
+        for typed, at in (('07:30', time(7, 30)), ('7:30', time(7, 30)), ('07.30', time(7, 30)), ('7.30', time(7, 30)),
+                          ('0730', time(7, 30)), (' 23.59 ', time(23, 59)), ('0000', time(0)), ('00:00', time(0)),
+                          ('07:30:15', time(7, 30, 15))):
+            for language in ('en', 'nb', 'tr'):
+                with self.subTest(typed=typed, language=language), translation.override(language):
+                    self.assertEqual(self.read(typed), (at, at, at))
+
+    def test_what_may_mean_two_or_none_is_refused_with_the_shape(self):
+        for typed in ('7:5', '730', '7', '25:10', '12:60', '2400', '24.00', '7,30', '7:30 pm', '٠٧:٣٠', '07:30:15.123', 'noon'):
+            with self.subTest(typed=typed):
+                said = self.MIDNIGHT if typed in ('2400', '24.00') else None
+                self.assertEqual(self.read(typed), (said or self.SHAPE, said or self.MOMENT, None))
+
+    def test_a_moment_of_a_machine_keeps_its_offset(self):
+        form = Form({'day': '06.11.2026', 'moment': '2026-11-06T09:19:30+01:00'})
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['moment'], datetime(2026, 11, 6, 8, 19, 30, tzinfo=dt_timezone.utc))
+
+    def test_a_day_the_calendar_does_not_have_is_told_so(self):
+        said = 'There is no %s in the calendar. Give the day first, then the month: dd.mm.yyyy, e.g. 06.11.2026.'
+        for typed in ('31.02.2027', '29.02.2027', '12.31.2027', '2027-02-30'):
+            with self.subTest(typed=typed):
+                self.assertEqual(Form({'day': typed, 'moment': f'{typed} 09:19'}).errors,
+                                 {'day': [said % typed], 'moment': [said % typed]})
+        self.assertEqual(Form({'day': '29.02.2028', 'moment': '29.02.2028 09:19'}).errors, {})
+
+
 def _query_views(page, path):
     """The same page's other views its links name (?view=days, ?tab=movements): their filters are a view's own."""
     found = set()
@@ -260,6 +304,8 @@ class DateFilterTests(TestCase):
                         response = self.client.get(address)
                         self.assertEqual(response.status_code, 200)
                         self.assertContains(response, f'“{typed}” is not a date this page reads')
+        self.assertContains(self.client.get(f'{min(pages)[0].partition("?")[0]}', {'from': '31.02.2027', 'to': '31.02.2027'}),
+                            'There is no 31.02.2027 in the calendar.')
 
 
 

@@ -294,6 +294,14 @@ class HealthTests(WorkerCase):
             state=state, started_at=now - timedelta(hours=1), heartbeat_at=now, last_pass_at=at, last_ok_pass_at=ok,
             failed_steps=steps, stale_after_seconds=45, last_send_at=now))
 
+    def test_a_name_no_worker_has_is_said_as_that_and_not_as_alarms_that_are_not_checked(self):
+        self.status(5)
+        err = StringIO()
+        with self.assertRaises(SystemExit) as stop:
+            call_command('alarm_worker_health', '--name', 'second', stdout=StringIO(), stderr=err)
+        self.assertEqual((stop.exception.code, err.getvalue().strip()),
+                         (1, 'no alarm worker named second has run on this database; there is alarms'))
+
     def test_it_says_whether_the_alarms_are_being_checked(self):
         cases = [
             (lambda: None, 1, 'no alarm worker has ever run'),

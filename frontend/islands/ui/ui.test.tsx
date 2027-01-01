@@ -132,6 +132,9 @@ test('a field with the server\'s errors is invalid, says them in words and is de
   assert.match(field, /<ul class="errorlist" id="[^"]+-errors"><li class="ui-field-error"><svg[^>]*>.*<\/svg>Enter nine digits\.<\/li><\/ul>/);
   assert.doesNotMatch(html(<TextField name="n" label="Name" />), /aria-invalid|has-error/);
   assert.match(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /<span class="ui-unit"><input[^>]*inputMode="decimal"[^>]*><span class="ui-unit-label">kg<\/span>/);
+  // a figure that may be below 0 has its ± inside the unit's frame too; any other has none (FBK-4)
+  assert.match(html(<TextField name="o" label="Offset" unit="°C" numeric sign="Change the sign (+/−)" />), /<span class="ui-unit"><span class="ui-sign"><input[^>]*><button type="button" class="ui-sign-key" tabindex="-1" aria-label="Change the sign \(\+\/−\)">±<\/button><\/span><span class="ui-unit-label">/);
+  assert.doesNotMatch(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /ui-sign/);
   assert.match(html(<SelectField name="s" label="Site" options={[{ value: '1', label: 'Test Site North' }]} />), /<select[^>]*><option value="1">Test Site North<\/option><\/select>/);
   assert.match(html(<CheckboxGroup name="x" label="Supplies" options={[{ value: 'f', label: 'Feed' }]} />), /^<fieldset class="field field-set"><legend>Supplies<\/legend>/);
   const form = html(<ServerForm action="/save/" csrfToken="t0k" formErrors={['Two people changed it.']} actions={<Button type="submit">Save</Button>}>x</ServerForm>);
@@ -192,6 +195,11 @@ test('the form parts draw the old page\'s markup, post the old names, and take e
   const ack = html(<Acknowledge name="ack" title="Before handling" label="Go on" value="f00d">Warned.</Acknowledge>);
   assert.match(ack, /class="ui-notice ui-ack" data-tone="critical"/);
   assert.match(ack, /type="checkbox"[^>]*name="ack"[^>]*value="f00d"/);
+  // what a save asked stands first, then what the tick means, then the box; the box's words are not its title too
+  const asked = html(<Acknowledge name="ack" title="It is right" label="It is right" value="on" errors={['Is it?']}>Stored.</Acknowledge>);
+  assert.match(asked, /-errors">.*Is it\?.*Stored\..*type="checkbox".*It is right/s);
+  assert.equal(asked.match(/It is right/g)?.length, 1);
+  assert.match(asked, /role="group" aria-labelledby="([^"]*)-errors"/);
   const matrix = html(<PermissionMatrix name="permissions" label="Rights" areaLabel="Area" columns={['Read', 'Create']}
     sections={[{ label: 'Facility', areas: [{ label: 'Sites', notes: ['Note'], cells: [{ action: 'Read', said: 'Sites: Read', value: '1', checked: true, id: 'p-1' }, null] }] }]} />);
   assert.match(matrix, /<table class="matrix">/);

@@ -28,6 +28,7 @@
           <th scope="row"><span class="unit-code">{{ row.unit.code }}</span> <span class="ui-cell-sub">{% if not one_department %}{{ row.unit.production_department.name }} · {% endif %}{% if row.cleaner %}{% trans "Cleaner fish" %} · {% endif %}{% if row.stock %}{{ row.stock.batches|join_codes }} · {% blocktrans trimmed with fish=row.stock.count|fish %}{{ fish }} fish{% endblocktrans %}{% else %}{% trans "not in the unit any more" %}{% endif %}</span>
             {% if row.placements %}<span class="ui-cell-sub">{% include "farm/_placements.html" with chips=row.placements %}</span>{% endif %}
             {% for text in row.ration %}<span class="ui-cell-sub">{{ text }}</span>{% endfor %}
+            {% for text in row.source %}<span class="ui-cell-sub">{{ text }}</span>{% endfor %}
             {% for text in row.warnings %}<span class="ui-cell-sub"><span class="ui-why warn-text">{{ text }}</span></span>{% endfor %}
             {% if row.recorded %}<span class="ui-cell-sub">{% blocktrans trimmed with date=day|date:"DATE_FORMAT" said=row.recorded|join:"; " %}Recorded already on {{ date }}: {{ said }}{% endblocktrans %}</span>{% elif row.last_fed %}<span class="ui-cell-sub">{{ row.last_fed }}</span>{% endif %}
             {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}</th>

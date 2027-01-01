@@ -1,5 +1,6 @@
 # Review notes: wip/fix-integrity
 
+**Working notes of November 2026; the branch has landed.** "Not fixed", "overlap" and the names of functions and settings are of those days. What holds today is in the README and in `docs/behaviour/`.
 Branch from main b24de24. Area: farm structure and stock ledger, core crud/softdelete/restore/audit mechanics, tasks,
 experiments, messaging/knowledge, plus the query-parameter 500s. Every behaviour change has a `Test:` commit before
 its fix commit (the test was run and seen failing for the reason named; the run output is not committed).

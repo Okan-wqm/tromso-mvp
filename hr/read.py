@@ -11,7 +11,6 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
 from django.db.models import Count, Exists, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
@@ -21,6 +20,7 @@ from core.dates import company_zone, on_clock_or_earlier, weekday_day
 from core.models import in_tree_order
 from core.navigation import Badge
 from core.people import person_name, who_can
+from core.query import paged
 from farm.clocks import clocks
 from farm.models import ProductionDepartment
 from farm.models.site import zone_of
@@ -337,8 +337,7 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
     if query:
         people = people.filter(person_match(query))
     people = people.select_related('user', 'working_time_group').order_by(*by_name())
-    paginator = Paginator(people, per_page)
-    shown = paginator.get_page(page)
+    shown = paged(people, per_page, page)
     employees = list(shown.object_list)
     ids = [employee.pk for employee in employees]
     settings = SchedulingSettings.get()
@@ -375,7 +374,7 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
         total = rules.week_minutes(planned, start, away)      # `planned` holds only the days the viewer reaches
         rows.append(Row(employee, head.department if head is not None else None, cells, total,
                         [item for item in found if item.code in rules.OF_THE_WEEK]))
-    return Week(start, days, rows, len(rows), paginator.count, shown.number, paginator.num_pages)
+    return Week(start, days, rows, len(rows), shown.paginator.count, shown.number, shown.paginator.num_pages)
 
 
 # ---- the crew: what a production worker sees of their colleagues ---------------------------------------------------
@@ -1124,8 +1123,7 @@ def hours_worked(user, first, last, query='', page=1, per_page=50, realm=None):
     if query:
         records = records.filter(person_match(query, 'employee__'))
     people = Employee.objects.filter(pk__in=records.values('employee')).select_related('user').order_by(*by_name())
-    paginator = Paginator(people, per_page or max(people.count(), 1))
-    shown = paginator.get_page(page)
+    shown = paged(people, per_page or max(people.count(), 1), page)
     limit, mondays = SchedulingSettings.get().forgotten_after_hours, [
         first + timedelta(weeks=n) for n in range((last - first).days // 7 + 1)]
     stretches = defaultdict(list)
@@ -1148,7 +1146,7 @@ def hours_worked(user, first, last, query='', page=1, per_page=50, realm=None):
             else:
                 week.open += 1
         rows.append(HoursRow(person, list(weeks.values())))
-    return Hours(mondays, last, rows, paginator.count, shown.number, paginator.num_pages)
+    return Hours(mondays, last, rows, shown.paginator.count, shown.number, shown.paginator.num_pages)
 
 
 PRODUCTION_ROOT = 'production_root'

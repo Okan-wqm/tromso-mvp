@@ -26,15 +26,16 @@ views served under two mounts, the rows split by where a person is placed, hr/sc
 | Leave types (`/hr/settings/leave-types/`, no menu line) | list, create, edit, delete; restore in the admin | Leave types (config/access.py:114) | hr/resources/leave.py:22-45, hr/models/leave.py:15-45 |
 | Extra leave (`/hr/settings/extra-leave/`, no menu line) | list, create, edit, delete: days on top of a type's yearly allowance for one person and year; restore in the admin | Extra leave, and Everyone on Employees | hr/resources/leave.py, hr/leave.py `allowed` |
 | Working time groups (`/hr/settings/working-time/`, no menu line) | list, create, edit, delete; restore in the admin; chosen on the person form | Working time groups | hr/resources/scheduling.py, hr/rules.py `limits_of` |
-| Leave requests (`/hr/leave/`) | tabs Pending / Approved / Rejected / All (200 shown), search, file, change a pending one, approve, reject (with a note), cancel, shorten; **no delete** | Leave requests: Read, Create, Edit (= also approve, reject, cancel) (config/access.py:110-113) | hr/resources/leave.py:47-213, hr/views.py:104-197, hr/services.py:552-802 |
-| Shift schedule (`/hr/schedule/`) | the week grid, plan a cell (dialog), plan a batch (`/hr/schedule/plan/`, POST), change, clear | Shift schedule: Read, Create, Edit, Delete, Crew (config/access.py:103-106) | hr/resources/roster.py, hr/views.py:58-102, hr/services.py:380-550 |
+| Leave requests (`/hr/leave/`) | tabs Pending / Approved / Rejected / All (50 a page), search, file, change a pending one, approve, reject (with a note), cancel, shorten; **no delete** | Leave requests: Read, Create, Edit (= also approve, reject, cancel) (config/access.py:110-113) | hr/resources/leave.py:47-213, hr/views.py:104-197, hr/services.py:552-802 |
+| Shift schedule (`/hr/schedule/`) | the week grid, plan a cell (dialog), plan a batch (`/hr/schedule/plan/`, POST), copy a week (`/hr/schedule/copy/`), change, clear | Shift schedule: Read, Create, Edit, Delete, Crew (config/access.py:103-106) | hr/resources/roster.py, hr/views.py:58-102, hr/services.py:380-550 |
 | Team overview (`/hr/overview/`) | read a week in numbers | Shift schedule: Read; under Production > Team only for someone who leads production people (`LEADERS`, config/navigation.py:172); under Company > HR anyone with that Read whose HR is not all in Production (`OFFICE`, config/navigation.py:80), who sees their own row at least. The view asks only for the Read (hr/views.py:285-288) | hr/views.py:285-301, hr/read.py:598-623 |
 | Today & attendance (`/hr/`) | the board (polled every 30 s), the muster count, the person's own Clock in / Clock out | Attendance: Read (config/access.py:107-109) | hr/views.py:200-281, hr/read.py:482-561, hr/services.py:853-895 |
+| People on site (`/hr/today/on-site/`, a button on Today) | read: who is clocked in now, by name for an evacuation, and who is planned now and not clocked in; every opening is logged | Attendance: Read or Shift schedule: Read; every name only with Names on site (Attendance) or Everyone (Employees), else the names of the people one leads and the others as a number | hr/views.py `on_site`, hr/read.py `on_site` |
 | Attendance (`/hr/time/attendance/`) | the team's stretches of the last fortnight, Mark present (create, with a reason), correct, void | Attendance: Read, Create, Edit, Delete | hr/resources/attendance.py, hr/services.py:897-994 |
 | Hours worked (`/hr/hours/`, linked above Attendance) | per person and week the time of the closed stretches, what is open or forgotten said; CSV and for Excel | Attendance: Read | hr/views.py `hours_worked`, hr/read.py `hours_worked` |
 | Admin (`/admin/hr/...`) | read-only lists of every HR record, deleted ones too; Restore for departments, shifts, holidays, leave types only | staff | hr/admin.py:1-6, core/admin.py:26-72 |
 
-Exports: none in this chapter. The only export is Administration > Database's CSV of a table (core/urls.py:16,
+Exports: Hours worked (above), and Administration > Database's CSV of a table (core/urls.py:16,
 platform admin only: `core.browse_database` is in no area, config/navigation.py:60) (GAPS 1-G9).
 
 ## 1.2 The company
@@ -45,8 +46,11 @@ platform admin only: `core.browse_database` is in no area, config/navigation.py:
 - **Platform settings** (one row, a database check keeps it one, core/models.py:413-510): correction window (days,
   1-3650, 31), a second person approves a withdrawal acknowledgement (fails closed: the approval is not built,
   core/forms.py:181-184), an unknown withdrawal end holds for (days, 1-3650, 180), the minimum withdrawal without one in the product text
-  (degree-days, 0-5000, 500; LAW-4), clock tolerance (s, 0-3600, 300),
-  plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:202-206), days planned in one go on the shift schedule (1-5000, 500),
+  (degree-days, 0-5000, 500; LAW-4), clock tolerance (s, 0-3600, 300), a probe's four (a day needs readings in 12-24 hours,
+  20; a reading stands for 60-3600 s, 3600; the days before a gap that cap an assumed temperature 1-30, 7; probe and samples may
+  differ by 0-10 °C, 1.0),
+  plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:202-206), the
+  hours a measured temperature gives the ration for (1-8760, 48), days planned in one go on the shift schedule (1-5000, 500),
   the sign-in's four (wrong passwords before a wait 1-20, 5; first wait 5-900 s, 30; longest 1-60 min, 15; the record kept 30-1095 days, 365), the
   seven limits the code held until 2026-12 (a weighing counts for the monthly report 1-366 days, 30; a yearly duty is due
   soon 1-366 days before, 60; recurring tasks planned ahead 1-366 days, 14; oxygen in mg/L and in % may differ by 1-100 %,
@@ -139,6 +143,10 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
 - **Team overview** (hr/read.py:598-623): per person the days working, off and on leave in the ISO week, the planned
   minutes and planned − standard. Worked: two day shifts and one day off in the week of 16.11.2026 = 2 × 450 = 900
   minutes, 900 − 2400 = −1500 (step 1.9).
+- **The other limits** of Scheduling settings: the longest working day (540 min), the shortest weekly rest (2100 min), a
+  break in a shift longer than 330 min, the longer break (30 min) from 480 min of work, and the hour from which the evening
+  before a holiday counts as one (18:00, or none). Each only warns; a working time group (1.1) may have its own figures, and
+  a value looser than the default is saved with a warning (hr/rules.py `limits_of`, hr/models/scheduling.py `looser`).
 
 ## 1.7 Leave
 
@@ -216,7 +224,7 @@ The HR services' records (people, placements, plans, leave, attendance) are rest
 
 ## 1.12 Tests that hold the chapter
 
-hr/tests/ (40 test modules and two helpers: test_departments, test_employees, test_scope, test_leave, test_roster, test_attendance,
+hr/tests/ (test_departments, test_employees, test_scope, test_leave, test_roster, test_attendance,
 test_one_path, test_governing, test_boundary, ...), core/tests_settings.py and core/tests_platform.py (platform
 settings), core/tests_versions.py and core/tests_rev.py (versions), core/tests_private_log.py (private texts), and the walk
 `core/tests_e2e_ch00_01.py`.
@@ -238,4 +246,4 @@ settings), core/tests_versions.py and core/tests_rev.py (versions), core/tests_p
 | 1-G11 | **medium** (FIXED 2026-12-28: only a holder of Everyone names a manager) | **Departments: Edit widens a person's own reach without a word.** The office department form offers any active account as manager, the editor too, and a department's manager reaches everyone placed in it and below it. A person whose role holds Departments: Edit plus Leave requests: Edit (and Attendance: Create) can make themselves manager of the top office department, then read the whole office's Team list and plans, decide everyone's leave but their own, see every request's type (sick leave included) and enter anyone's attendance. The change is logged, but the matrix says nothing under Departments (no `Area.note`), and "the role is the verb, the department the rows" is defeated by a verb. Production departments: Edit will do the same (chapter 2). Options for the owner: only a holder of Everyone sets a manager, or a note under the area as for Regulatory reports. Not fixed here. | hr/forms/office_department.py:48-49; hr/scope.py:5-7, 164-174; hr/resources/leave.py:98-103; config/access.py:99 |
 | 1-G12 | **medium** (FIXED 2026-12-28: the setting is named for what it decides, a rest shorter than the minimum) | **The rest rule's "Block" blocks only a short rest.** The setting is labelled "A short rest, a long week or too many days in a row" and its help says "Block: the plan is refused", but only a rest shorter than the minimum follows it; a week over the standard and too many days in a row always only warn. HR that sets Block to enforce the consecutive-days limit gets a 7-day run saved with a notice. Fix the label or the rule (owner's choice). Not fixed here. | hr/models/scheduling.py:146-147; hr/forms/scheduling.py:99; hr/rules.py:99-104, 115 |
 | 1-G13 | low | **"On site now" (the muster count) counts a self clock-in made from any device and network**: nothing binds a punch to the site. If the count is meant for an evacuation, that is an owner decision to record. | hr/services.py:853-872 |
-| 1-G14 | low (presets on a page since 2026-12-28: `/roles/ready/`) | **Preset roles and role-changing migrations are not catalogued as pages**: `manage.py hr_roles` and `ready_roles` make preset roles, and hr/0010, hr/0012 and experiments/0005 change preset roles' rights (logged as the system), so a role can come to exist or change without the Roles page. | hr/roles.py:40-52; docs/ops/first-admin.md (step 2) |
+| 1-G14 | low (presets on a page since 2026-12-28: `/roles/ready/`) | **Preset roles and role-changing migrations are not catalogued as pages**: `manage.py ready_roles` makes preset roles, and hr/0010, hr/0012 and experiments/0005 change preset roles' rights (logged as the system), so a role can come to exist or change without the Roles page. | core/roles.py `create`; docs/ops/first-admin.md (step 2) |

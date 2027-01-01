@@ -8,7 +8,6 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import BinaryField, F
 from django.db.models.functions import Length, Substr
@@ -29,6 +28,7 @@ from core.durations import window_said, window_said_lazy
 from farm.models import Equipment, System, Tank
 from farm.models.site import zone_of
 from farm.water import deffeyes
+from core.query import paged
 from core.widgets import EXAMPLE, MomentInput
 
 from . import bindings, chart, credentials, heard, pages, quantities, read, services, trail
@@ -453,7 +453,7 @@ def dead_letters(request):
         letters = letters.filter(reason=reason)
     if request.GET.get('show') != 'all':
         letters = letters.filter(resolved_at__isnull=True)
-    page = Paginator(letters, DEAD_PAGE).get_page(request.GET.get('page'))
+    page = paged(letters, DEAD_PAGE, request.GET.get('page'))
     names = dict(Connection.all_objects.values_list('pk', 'name'))
     rows = []
     for letter in page.object_list:
@@ -605,7 +605,7 @@ def alarm_events(request):
         'binding__point__equipment__production_department__site', 'binding__system__site',
         'binding__equipment__production_department__site').prefetch_related(
         'alarm__acknowledgements__user').order_by(F('closed_at').desc(nulls_first=True), '-opened_at')
-    page = Paginator(events, DEAD_PAGE).get_page(request.GET.get('page'))
+    page = paged(events, DEAD_PAGE, request.GET.get('page'))
     shown = list(page.object_list)               # the page's rows read once, for the rows and for who may acknowledge
     if ui.is_next(request):
         props = pages.alarm_events_props(request, shown, page=page, connected=alarms_read.connected(),

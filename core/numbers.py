@@ -7,7 +7,8 @@ core apps, as core.dates has them for a date):
 - in a decimal the language's own decimal sign is always the decimal sign, with or without its own thousands before it
   (1.234,5); a dot is one too in Norwegian and Turkish (a numeric keypad has no comma), unless what is typed also reads as
   a thousand: 4.200 may be 4200 or 4.2, a thousandfold apart, so it is refused with both ways to write it. English 1,234
-  the same.
+  the same;
+- the minus sign the pages print (−, U+2212) is a minus where a number is typed or pasted, as the keyboard's - is.
 
 What the product itself puts into a box is a number, not text, so Django writes it in the language and it reads back as
 the same number; a number an address carries (a link's `planned_kg=1234.500`) is a machine's text and is read by
@@ -29,6 +30,7 @@ OTHERWISE = _('“%(typed)s” is not how this page writes a number: write it li
 _NUMBER = re.compile(r'([+-]?)(.*?)([eE][+-]?[0-9]{1,3})?', re.DOTALL)
 _DIGITS = re.compile(r'[0-9]+')                                             # ASCII digits only, as core.dates
 _LOOKS_GROUPED = re.compile(r"[0-9]{1,3}(?:[.,'’\u00a0\u202f ][0-9]{3})+")
+MINUS = '\u2212'                # as the pages write it (farm.templatetags.stock.signed)
 _MACHINE = re.compile(r'-?[0-9]{1,30}(?:\.[0-9]{1,30})?')
 
 
@@ -36,6 +38,12 @@ def _signs():
     """(the decimal sign, the characters a thousand may be parted by) of the page's language."""
     thousands = formats.get_format('THOUSAND_SEPARATOR')
     return formats.get_format('DECIMAL_SEPARATOR'), thousands if thousands.strip() else SPACES
+
+
+def _signed(text):
+    """What was typed, without the blanks around it and with the keyboard's sign for the printed minus."""
+    text = text.strip()
+    return f'-{text[1:]}' if text[:1] == MINUS else text
 
 
 def _ungrouped(text, thousands):
@@ -57,7 +65,7 @@ def _otherwise(typed, example):
 def read_whole(text):
     """The whole number typed in `text`, as an int; ValidationError for anything else: code 'separator' when it is written
     another way than the page's (the words say how), 'invalid' when it is no whole number at all."""
-    typed = text.strip()
+    typed = _signed(text)
     sign, digits = (typed[:1], typed[1:]) if typed[:1] in ('+', '-') else ('', typed)
     whole = digits if _DIGITS.fullmatch(digits) else _ungrouped(digits, _signs()[1])
     if whole is None and _LOOKS_GROUPED.fullmatch(digits):
@@ -72,7 +80,7 @@ def read_decimal(text):
     """The number typed in `text`, as a Decimal; ValidationError for anything else: code 'ambiguous' when it reads two
     ways (the words give both), 'separator' when it is written another way than the page's, 'invalid' when it is no
     number."""
-    typed = text.strip()
+    typed = _signed(text)
     sign, number, power = _NUMBER.fullmatch(typed).groups()
     own, thousands = _signs()
     whole, point, rest = number.partition(own)
@@ -106,6 +114,18 @@ def from_address(text):
     return Decimal(text) if isinstance(text, str) and _MACHINE.fullmatch(text) else None
 
 
+# The spoken name of the ± button a box that takes a value below 0 has on a touch screen (frontend/sign-key.ts): the decimal
+# keypad of a telephone may have no minus. A field whose lowest value is below 0 gets it by itself (`install`); a form names
+# it for a box without a lowest value of its own whose record may hold one (a sensor's offset, a limit of the temperature):
+# `forms.TextInput(attrs={'inputmode': 'decimal', **SIGN})`. Never where a negative value is refused.
+SIGN = {'data-sign': _('Change the sign (+/−)')}
+
+
+def takes_negative(field):
+    """Gives the box of a form's number field its ± button: the value may be below 0."""
+    field.widget.attrs.update(SIGN)
+
+
 def _is_whole(field):
     return not isinstance(field, (forms.DecimalField, forms.FloatField))
 
@@ -127,7 +147,7 @@ def _reading(read, to_python):
 def install():
     """The rules of every form's number field (called once, from core apps): what is typed is read by the one reader, what
     is shown is written the page's way, in a text box: a browser's own number box (type="number") throws a sign it does
-    not know away before anything is sent, so 1,5 arrives as 15."""
+    not know away before anything is sent, so 1,5 arrives as 15. A box that takes a value below 0 has a ± button (SIGN)."""
     init, show = forms.IntegerField.__init__, forms.IntegerField.prepare_value
 
     def number_field(self, *args, **kwargs):
@@ -136,6 +156,8 @@ def install():
         if isinstance(self.widget, forms.NumberInput):
             self.widget.input_type = 'text'
             self.widget.attrs.setdefault('inputmode', 'numeric' if _is_whole(self) else 'decimal')
+        if isinstance(self.widget, (forms.NumberInput, forms.TextInput)) and not callable(self.min_value) and (self.min_value or 0) < 0:
+            takes_negative(self)
 
     def prepare_value(self, value):
         """A whole number held as a decimal (500.000) is shown as the whole number it is, which reads back."""

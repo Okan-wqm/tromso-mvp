@@ -205,7 +205,7 @@ def _hidden_entries(model, found, only=None):
         # An entry is hidden when its record is hidden for the record's part or for any part its entries hold
         # (`log_parts`: an experiment's entries hold its design and its places, review L6).
         for part in dict.fromkeys((seal.part, *seal.log_parts)):
-            rows = sealing.hidden(seal, part, depth=sealing.seal_depth(seal.model))
+            rows = sealing.hidden(seal, part, depth=sealing.seal_depth(seal.model), said=True)
             if rows is None:
                 continue
             each = (models.Q(entity_type__in=entity_types(seal.model))

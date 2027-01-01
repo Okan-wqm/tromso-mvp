@@ -197,7 +197,8 @@ SCREENS = {
         read=(gone_past.warnings_gone_past,),
         note='One row for each warning of the withdrawal guard (farm.health.withdrawal.guarded) the person went on past: '
              'a harvest or a live delivery already recorded brought inside a withdrawal, fish held today freed by the '
-             'write, or fish held again by a longer ceiling.',
+             'write, or fish held again by a longer ceiling. A harvest found inside one afterwards (the daily check) is '
+             'acknowledged by `manage.py withdrawal_acknowledge`.',
         columns={'*': computed('what the withdrawal guard found and the person was shown, stored when they went on')},
     ),
     'WithdrawalFloor': Screen(
@@ -275,7 +276,7 @@ SCREENS = {
         delete=(feeding.void_feeding,),
         read=(feeding.feeding_records, feeding.meal_board, stock.production_units),
         forms=(feeding_forms.FeedingForm, feeding_forms.FeedingRoundForm, feeding_forms.FeedingRowForm),
-        extra_fields={'token': TOKEN},
+        extra_fields={'token': TOKEN, 'shown_mark': 'the feedings of the day the dialog showed: what came after them is asked about'},
         columns={'void_reason': VOIDED, 'unit': system('the unit whose drawer or list row opened the dialog')},
     ),
     'ProtocolBand': Screen(

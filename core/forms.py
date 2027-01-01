@@ -180,7 +180,7 @@ PLATFORM_TABS = [
                                          'probe_sample_tolerance_c']),
     ('schedule', _('Shift schedule'), ['plan_batch_cells']),
     ('feed_plan', _('Feed plan'), ['feed_plan_margin_days', 'feed_plan_default_days', 'feed_plan_warning_days',
-                                   'feed_plan_order_margin_days']),
+                                   'feed_plan_order_margin_days', 'feed_plan_cover_days']),
     ('feeding', _('Feeding'), ['feeding_ack_percent', 'weigh_soon_days', 'weigh_now_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
     ('reports', _('Reports'), ['report_weighing_days', 'duty_soon_days']),
@@ -327,6 +327,10 @@ class PlatformSettingsForm(TabbedForm):
                                              'stock runs out, less the feed’s delivery time, less this many days, so '
                                              'the delivery arrives before the last feed is used. 0 to 365; 2 until you '
                                              'set another.'),
+            'feed_plan_cover_days': _('The feed plan says how many kilos of a feed to order: enough for this many days '
+                                      'from the day an order placed today would arrive, and back to the reorder level. '
+                                      'Past the days a batch without a target is counted over, no amount can be said. 1 '
+                                      'to 365; 30 until you set another.'),
             'feeding_ack_percent': _('When the feed given to a unit’s fish on one day comes to more than this much of their '
                                      'biomass, estimated at the start of that day, the person recording it has to tick that '
                                      'the amount is right. It catches a kilo typed for a gram; a hatchery that feeds its fry '

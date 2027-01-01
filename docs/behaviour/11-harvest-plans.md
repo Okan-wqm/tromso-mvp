@@ -1,7 +1,7 @@
 # Chapter 11: harvest and production plans — planned harvests and transports, slaughter facilities, the harvest, what was harvested
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 02025776 (feed-plan landed), on the
-branch `wip/behaviour-ch11-12`; every claim cites the file and line it was read from. The end-to-end walk of this
+Part of the behaviour catalogue (owner, 2026-11-27). Every claim cites the file it was read from; a line number is that of
+`main` 02025776 (December 2026), so today the named function is further up or down. The end-to-end walk of this
 chapter is `HarvestReportStory.chapter_11` in `farm/tests/story_ch11_12.py`, run by `farm/tests/test_e2e_ch11_12.py` after
 chapters 0-10; its plans ahead (11.7-11.12) are walked last, by `HarvestReportStory.production_plans`, on Wednesday
 16.12 after chapter 12a.
@@ -63,9 +63,9 @@ logistics (config/navigation.py:215-218).
 - **More planned than the facility takes**: when the facility has a capacity in tonnes a day, each open harvest plan of a day
   with more planned for slaughter there says so on the list, and so does saving one; plans of the day without kilos are said.
   Never refused (farm/harvest/read.py `day_loads`). Not walked.
-- **Recorded from a plan**, the dialog starts from it: on the planned day, or today when it is done before it; the
-  plan's fish, facility, transport and vessel; the leg to the destination unit (farm/forms/stock.py:612-628, 735-739;
-  farm/stock/views.py:550-551). A harvest recorded on another day or at another facility than planned is said, never
+- **Recorded from a plan**, the dialog starts from it: on today, with the planned day named beside the date (11-G2); the
+  plan's fish, facility, transport and vessel; the leg to the destination unit (farm/forms/stock.py;
+  farm/stock/views.py). A harvest recorded on another day or at another facility than planned is said, never
   refused: the planned-slaughter notice counts it as it was recorded (farm/forms/stock.py, `handling`); of fish that do not
   go to food the dialog says that the notice does not hold them.
 
@@ -132,6 +132,12 @@ logistics (config/navigation.py:215-218).
   manufacturer's) and an order margin (2); the status is critical, warning (order within 7 days, no delivery time, a
   batch not counted to its horizon, expired lots or lots that expire before they are eaten) or OK (inventory/feed_plan.py:1-38,
   281-410; core/platform.py:79-85).
+- **To order** (package 10, D6): ordered today, the kilos that cover a number of days (30) from the day the order would arrive
+  and bring the stock back to the reorder level, the lots on hand eaten first and none after its expiry; always with the day it
+  covers to and that orders under way are not known; a dash and the reason where the plan cannot say. Under the day it runs
+  out stand the days left and, where lots expire before they are eaten, the days without them; under the order-by day the
+  delivery time, and without one the way to the feed's form, for who may edit it (inventory/feed_plan.py `Line.to_order`,
+  `Line.usable_runs_out`; inventory/tests/test_order_amount.py). Not walked here.
 
 ## 11.3 What the story walks (HarvestReportStory.chapter_11, numbers by hand)
 
@@ -141,8 +147,8 @@ The state chapters 0-10 leave (Tuesday 15.12): B-2026-001 in TT-01 (480 fish, bo
 recorded.
 
 - **The overdue transport**: its row says overdue and offers "Record transfer"; its fast ran to the planned day and
-  stopped there, so TT-02 has a ration again today. The dialog opened from it starts on the
-  planned day, 10.12, with the leg to TT-03. Recorded today instead, all 300 fish: free fish into held ones, so the
+  stopped there, so TT-02 has a ration again today. The dialog opened from it starts on today,
+  "Planned for 10.12.2026." beside the date, with the leg to TT-03. Recorded, all 300 fish: free fish into held ones, so the
   withdrawal guard asks first (a combining, with nothing freed and no harvest inside); ticked, it goes. The plan is
   done, planned against actual: **300** fish, 300 × 60 g = **18 kg** of the book; TT-03 holds 500.
 - **A slaughter facility**, Test Slaughter AS, taking salmon: approval number "m-12" refused ("1 to 6 letters or digits,

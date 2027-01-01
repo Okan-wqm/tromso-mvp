@@ -25,14 +25,17 @@ everyone else gets a role.
 
 Signed in as the platform admin (`https://<SITE_HOST>`):
 
-1. Company › Administration › Platform settings: the correction window, second approvals, alarm escalation.
-2. The production roles: `dc run --rm manage python manage.py hr_roles` makes the Production manager and
-   Production worker roles when they are missing. The others are chosen in Company › Administration › Roles › Start from a
-   ready role (site manager, fish keeper, fish health, store keeper, HR, visitor), looked through and changed before they are saved.
+1. Company › Administration › Platform settings: the correction window, the withdrawal rules, second approvals, the
+   farm’s other limits. Company › Alarms › Alarm severity rules: when an alarm that nobody acknowledges goes on to the next level.
+2. The roles: Company › Administration › Roles › Start from a ready role. Each is said there in plain words and named in the
+   language you read the page in: the production manager and worker, site manager, fish keeper, fish health, store keeper,
+   HR, visitor, research collaborator. Each is looked through and changed before it is saved.
+   (`dc run --rm manage python manage.py ready_roles <names> --language nb` makes several at once, as they are.)
    Give somebody Site manager: a fish keeper and a store keeper record and cannot void, so without one nobody but the
    platform admin takes a wrong record back.
 3. The sites, systems, units and reference data, then Opening balances for the fish already on the farm.
-4. `dc run --rm manage python manage.py check --database default`: quiet (core.W003, core.W004).
+4. `dc run --rm manage python manage.py check --database default`: it says nothing. What it says instead is still to be
+   done, and each line names where.
 
 ## 3. Invitations
 

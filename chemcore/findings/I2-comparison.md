@@ -1,6 +1,7 @@
 # I2: tatlı suyun iyonik şiddeti — v1 ile v3 yan yana, ve v3'e geçiş
 
-Tarih: 2026-11-09. **Sahibin kararıyla uygulama artık formül 3 (v3) ile hesaplıyor** (`FORMULA_VERSION` 3). Aşağıda
+**Uygulama 2026-11-19'dan beri formül 4 ile hesaplıyor** (`FORMULA_VERSION` 4; README, Water-chemistry core). Bu belge formül 3'e geçişi anlatır: tatlı su için yazılanlar formül 4'te de geçerlidir; tuzlu suyun NBS adımı, K_NH4 ve NH₃ ile CO₂'nin değerlendirilmesi formül 4'te değişti.
+Tarih: 2026-11-09. **Sahibin kararıyla uygulama o gün formül 3'e (v3) geçti** (`FORMULA_VERSION` 3). Aşağıda
 önce ilk karşılaştırma (karardan önceki, tarihî hâliyle), sonra geçişte yapılanlar: sıcaklığa bağlı dielektrik sabiti
 (I1), sınır kararı, iletkenlik ve sertliğin girdi olması, önce/sonra sayıları ve soğuk su testleri. Formül 1 (v1)
 çekirdekte durur ve yalnız adıyla istenince hesaplanır (golden v1, eski bir değeri aynen yeniden üretmek için).

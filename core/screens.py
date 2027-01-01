@@ -25,7 +25,7 @@ SCREENS = {
         columns={'*': system('written by core.audit when the change is saved')},
     ),
     'AccessEvent': Screen(
-        unread={'reason': elsewhere('the read log’s rows are listed in the admin and the database viewer')},
+        unread={'reason': elsewhere('the read log’s rows are listed in the database viewer, and an experiment’s on its Who looked tab')},
         create=no('written by the code: a read of a sealed experiment by someone outside its team, of the names of the '
                   'people on site (hr.views.on_site), an export (core.sealing.log_access)'),
         edit=no('append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin'),

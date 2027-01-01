@@ -174,10 +174,12 @@ class Table:
         read (`fcr_at`, `uneaten_at`, `sfr_at`), so the page cannot show another rule."""
         anchors = {growth.anchor(band.min_weight_g, band.max_weight_g): band for band in self.bands}
         weights = sorted({band.min_weight_g for band in self.bands} | set(anchors))
-        return [Used(weight, self.band_for(weight), anchors.get(weight) is self.band_for(weight), self.fcr_at(weight),
-                     self.uneaten_at(weight),
-                     tuple(self.sfr_at(weight, temperature_c).value for temperature_c in self.columns()))
-                for weight in weights]
+        return [self.used_at(weight, anchors.get(weight) is self.band_for(weight)) for weight in weights]
+
+    def used_at(self, weight_g, anchor=False):
+        """The Used of fish of `weight_g`, a weight inside the bands."""
+        return Used(weight_g, self.band_for(weight_g), anchor, self.fcr_at(weight_g), self.uneaten_at(weight_g),
+                    tuple(self.sfr_at(weight_g, temperature_c).value for temperature_c in self.columns()))
 
 
 @dataclass(frozen=True)
@@ -569,6 +571,11 @@ class Policy:
         if callable(self.too_old):
             self.too_old = self.too_old()
         return self.too_old
+
+    def assigned(self):
+        """Every row it reads: the protocols' and the temperature profiles'."""
+        self._profile_resolver()
+        return [*self.assignments, *self.profile_rows]
 
     def resolve(self, unit_id, batch_id, day):
         """(the protocol's assignment row in force, a unit's row of another species read past)."""

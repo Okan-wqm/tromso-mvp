@@ -1,5 +1,5 @@
 """The server's jobs loop (deploy/web/jobs.sh, the compose service `jobs`) as the jobs container runs it: sh and
-coreutils' timeout in the image the suite runs in (the web image's own base), its five jobs a stand-in `python` first on
+coreutils' timeout in the image the suite runs in (the web image's own base), its jobs a stand-in `python` first on
 the PATH that passes, fails, hangs or ignores SIGTERM as a file of the test says; the loop turns every second here
 (JOBS_*_SECONDS 1), its state in a folder of the test's own. What it says is read as the container's health check and
 the heartbeat (deploy/scripts/heartbeat.sh) read it: `jobs.sh health`. On the production stack the same is proved
@@ -9,6 +9,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from django.conf import settings
@@ -21,7 +22,8 @@ WAIT = 60                      # seconds a turn may take on a loaded runner (eac
 STAND_IN = """#!/bin/sh
 # python manage.py JOB ...: notes the job, then does what a file named after it says, else passes
 job=$2
-echo "$job" >> "$STAND_IN/ran"
+case "${3:-}" in --check) echo "$job --check" ;; *) echo "$job" ;; esac >> "$STAND_IN/ran"
+[ ! -f "$STAND_IN/say.$job" ] || cat "$STAND_IN/say.$job"
 if [ -f "$STAND_IN/hang.$job" ]; then echo $$ > "$STAND_IN/pids.$job"; exec sleep 600; fi
 if [ -f "$STAND_IN/stubborn.$job" ]; then
   trap '' TERM
@@ -43,6 +45,7 @@ def running(pid):
     except (FileNotFoundError, ProcessLookupError):
         return False
     return state not in ('Z', 'X')
+CHECKS = ['check_stock', 'check_inventory', 'check_withdrawal --check', 'check_hr', 'check_reports', 'check_experiments']
 FIRST_TURN = ['sensor_broker_sync', 'generate_tasks', 'close_probe_days', 'sensors_housekeeping', 'clearsessions']
 
 
@@ -58,8 +61,13 @@ class JobsLoopTests(SimpleTestCase):
         self.env = {**os.environ, 'PATH': f'{self.dir / "bin"}:{os.environ["PATH"]}',
                     'STAND_IN': str(self.dir / 'stand-in'), 'JOBS_STATE_DIR': str(self.dir / 'state'),
                     'JOBS_TURN_SECONDS': '1', 'JOBS_BROKER_SECONDS': '1', 'JOBS_TASKS_SECONDS': '1',
-                    'JOBS_TIMEOUT_SECONDS': '2'}
+                    'JOBS_TIMEOUT_SECONDS': '2', 'BACKUP_PROOF_HOUR': self.hour(12)}
         self.env.pop('SENSORS_BROKER_EXTRA', None)
+
+    @staticmethod
+    def hour(ahead):
+        """The hour of the day (UTC) that many hours from now: the checks of the records keep out of the proof's hours."""
+        return str((int(time.time()) // 3600 + ahead) % 24)
 
     def tell(self, what, job):
         (self.dir / 'stand-in' / f'{what}.{job}').touch()
@@ -69,7 +77,10 @@ class JobsLoopTests(SimpleTestCase):
 
     def ran(self):
         path = self.dir / 'stand-in' / 'ran'
-        return path.read_text(encoding='utf-8').split() if path.exists() else []
+        return path.read_text(encoding='utf-8').splitlines() if path.exists() else []
+
+    def checked(self):
+        return [job for job in self.ran() if job.startswith('check_')]
 
     def start(self, **env):
         log = tempfile.TemporaryFile()
@@ -130,6 +141,44 @@ class JobsLoopTests(SimpleTestCase):
         self.assertIn('jobs: ERROR: generate_tasks failed: timed out after 2 s', self.output(loop))
         self.untell('hang', 'generate_tasks')
         until(lambda: self.health() == (0, 'ok'), WAIT, 'the health check ok again once the job passes')
+
+    def test_the_records_checks_run_once_a_day_one_a_turn_and_the_other_jobs_between_them(self):
+        loop = self.start()
+        until(lambda: len(self.checked()) == len(CHECKS), WAIT, 'the six checks')
+        turns = self.ran().count('sensor_broker_sync')
+        until(lambda: self.ran().count('sensor_broker_sync') >= turns + 3, WAIT, 'three turns more')
+        self.assertEqual(self.checked(), CHECKS)                 # each once, in its order, and not again the same day
+        between = ' '.join(self.ran()).split('check_')[2:]       # what ran between one check and the next
+        self.assertTrue(all('sensor_broker_sync' in each for each in between), self.ran())
+        self.assertIsNone(loop.poll())
+
+    def test_the_records_checks_keep_out_of_the_proofs_hours_and_wait_for_a_backup(self):
+        for env in ({'BACKUP_PROOF_HOUR': self.hour(0)}, {'BACKUP_PROOF_HOUR': self.hour(-1), 'BACKUP_PROOF_MINUTES': '180'}):
+            with self.subTest(env=env):
+                loop = self.start(**env)
+                until(lambda: self.ran().count('sensor_broker_sync') >= 3, WAIT, 'three turns in the proof\'s hours')
+                self.assertEqual(self.checked(), [])
+                self.end(loop)
+                (self.dir / 'stand-in' / 'ran').unlink()
+        (self.dir / 'stand-in' / 'say.backup_under_way').write_text('a backup is being taken (pg_dump)\n', encoding='utf-8')
+        loop = self.start()
+        until(lambda: self.ran().count('sensor_broker_sync') >= 3, WAIT, 'three turns beside the backup')
+        self.assertEqual(self.checked(), [])
+        self.assertEqual(self.output(loop).count("the records' checks wait: a backup is being taken (pg_dump)"), 1)
+        self.untell('say', 'backup_under_way')
+        until(lambda: len(self.checked()) == len(CHECKS), WAIT, 'the checks once the backup is done')
+
+    def test_a_records_check_has_a_time_of_its_own_and_the_loop_is_well_while_it_waits_for_it(self):
+        self.tell('hang', 'check_stock')
+        own = {'JOBS_TIMEOUT_SECONDS': '2', 'JOBS_STALE_SECONDS': '13', 'JOBS_CHECK_TIMEOUT_SECONDS': '18'}
+        self.start(**own)
+        until(lambda: (self.dir / 'stand-in' / 'pids.check_stock').exists(), WAIT, 'the check under way')
+        alive = self.dir / 'state' / 'jobs.alive'
+        past = until(lambda: time.time() - alive.stat().st_mtime > 14 and self.health(**own), WAIT, 'the check past the staleness')
+        self.assertEqual(past, (0, 'ok'))                        # 14 s without a turn, and the loop is not said to be stuck
+        found = until(lambda: self.health(**own)[0] and self.health(**own)[1], WAIT, 'the check ended at its own time')
+        self.assertIn('check_stock: timed out after 18 s, at ', found)
+        self.assertFalse((self.dir / 'state' / 'jobs.waits').exists())
 
     def test_a_closing_of_probe_days_past_its_time_names_its_step_as_the_cause_and_the_cure(self):
         # Review 4, R4-7: a step of the probe days' catch-up longer than the time limit is rolled back at every turn
@@ -204,6 +253,10 @@ class JobsLoopTests(SimpleTestCase):
             ({'JOBS_BROKER_SECONDS': '0'}, f"JOBS_BROKER_SECONDS {WHOLE}, not '0'"),
             ({'JOBS_TASKS_SECONDS': '08'}, f"JOBS_TASKS_SECONDS {WHOLE}, not '08'"),        # no octal, no leading 0
             ({'JOBS_STALE_SECONDS': 'ten'}, f"JOBS_STALE_SECONDS {WHOLE}, not 'ten'"),
+            ({'JOBS_CHECK_TIMEOUT_SECONDS': '0'}, f"JOBS_CHECK_TIMEOUT_SECONDS {WHOLE}, not '0'"),
+            ({'BACKUP_PROOF_HOUR': '24'}, 'BACKUP_PROOF_HOUR (24) is not an hour of the day (0 to 23)'),
+            ({'BACKUP_PROOF_MINUTES': '3h'}, 'BACKUP_PROOF_MINUTES (3h) is not a number of minutes'),
+            ({'BACKUP_PROOF_MINUTES': '1440'}, "BACKUP_PROOF_MINUTES (1440) leave no hour of the day for the records' checks"),
         ]
         for env, why in cases:
             with self.subTest(env=env):

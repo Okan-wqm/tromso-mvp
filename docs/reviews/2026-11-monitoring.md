@@ -1,5 +1,6 @@
 # Review notes: wip/fix-monitoring
 
+**Working notes of November 2026; the branch has landed.** "Not fixed", "follow-ups" and the names of functions and settings are of those days. What holds today is in the README and in `docs/behaviour/`.
 The verified audit findings (scratchpad/audit-verify, against main b24de24) whose code is in `monitoring/`, `farm/water/`,
 `sensors/` (bindings and devices excepted), the card templates and the Deffeyes code. Each finding: its root cause, the
 fix, the tests that pin it, and what was left and why. Every behaviour was written as a test first and seen failing for

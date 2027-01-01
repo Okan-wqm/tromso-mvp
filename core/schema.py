@@ -26,6 +26,7 @@ from django.utils import formats
 from django.utils.translation import gettext, gettext_lazy as _
 
 from . import audit
+from .numbers import SIGN
 from .widgets import DayInput
 
 TYPES = ('text', 'textarea', 'number', 'select', 'multiselect', 'boolean', 'date')
@@ -90,6 +91,8 @@ class Schema:
         if kind == 'number':
             bounds = {'min_value': entry.get('min'), 'max_value': entry.get('max')}
             common['help_text'] = ' '.join(filter(None, [common['help_text'], _bounds_text(entry)]))
+            if entry.get('min') is None:                        # a warmest and a coldest water have no lowest value
+                attrs.update(SIGN)
             if entry.get('integer'):
                 return forms.IntegerField(widget=forms.NumberInput(attrs=attrs), **bounds, **common)
             attrs['inputmode'] = 'decimal'

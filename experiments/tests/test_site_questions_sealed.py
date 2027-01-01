@@ -131,6 +131,6 @@ class SiteQuestionsTests(TestCase):
                         'units': [str(self.open_tank.pk)], 'method': 'in_feed', 'medicine': str(self.other.pk), 'reason': 'sea_lice',
                         'start_date': self.today.isoformat(), 'end_date': self.today.isoformat(), **brought_data()})
                     self.assertEqual(response.status_code, 422)
-                    text = re.sub(r'\\u([0-9a-f]{4})', lambda found: chr(int(found[1], 16)), unescape(response.content.decode()))
+                    text = re.sub(r'\\u([0-9a-f]{4})', lambda found: chr(int(found[1], 16)), unescape(world.page_text(response)))
                     self.assertIn(f'Not treated: {shown}', text)
                     self.assertNotIn(hidden, text)

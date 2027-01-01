@@ -38,7 +38,7 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 ## Settings and secrets
 
-- [ ] `farm.env` filled in, no placeholder left (`grep -n 'example' farm.env` shows nothing), mode 600.
+- [ ] `farm.env` filled in, no placeholder left (`grep -n '^[^#].*example' farm.env` shows nothing), mode 600.
       <!-- machine: settings -->
 - [ ] `SECRETS_DIR` outside the checkout, folder 0700, made by `make-secrets.sh` on this server.
       <!-- machine: secrets -->
@@ -50,16 +50,17 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 ## Running
 
-- [ ] `dc ps`: every service healthy; `release` exited 0 with "release: done".
+- [ ] `dc ps -a`: every service healthy; `release` exited 0 with "release: done".
       <!-- machine: heartbeat service; heartbeat release -->
 - [ ] The farm knows the harvest rule of this release (11-G4): a harvest for food inside a medicine withdrawal is refused;
       only a harvest whose fish are destroyed or sent to ensilage goes ahead, logged as critical. The facility a
-      destruction or an ensilage goes to is entered under Slaughter facilities. A live delivery of held fish is still
+      destruction or an ensilage goes to, when it goes to one, is entered under Slaughter facilities. A live delivery of held fish is still
       warned and ticked (the owner's decision 12): confirm that with the owner and the vet.
 - [ ] `sh scripts/check-roles.sh`: "every role holds". <!-- machine: roles -->
-- [ ] The records add up on this release, after any data was brought in: `dc exec jobs python manage.py check_stock`
-      and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The release never rewrites history:
-      every store operation written before it is read exactly as before (inventory 0004 places them in main's order:
+- [ ] The records add up on this release, after any data was brought in: the six checks that the jobs run every day from now on
+      (`dc exec jobs python manage.py check_stock`, `check_inventory`, `check_withdrawal --check`, `check_hr`, `check_reports`,
+      `check_experiments`; what to do with what they name: [incident.md](incident.md), "A check of the records is red"). The
+      release never rewrites history: every store operation written before it is read exactly as before (inventory 0004 places them in main's order:
       a day's moves, then its counts, in the order typed; their feeding before their counts), so `check_inventory`'s
       comparison of the old and the new reading (rows placed on the other side of a count, balances, variances,
       feeding beyond the book) lists nothing for them; anything it lists is a fault to report, not a correction to
@@ -68,6 +69,11 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
       a write that makes a shortfall, or deepens one, is refused), so it is noted in the farm's record rather than
       repaired. The owner's decision on entries back-dated after a count (Q-S7) is recorded in the farm's record.
       <!-- machine: records -->
+- [ ] Where experiments were brought in: `dc run --rm manage python manage.py experiments_sealing_preflight --announcement` read
+      with the owner before their people sign in. Experiments are confidential from the first day: it says which have no lead
+      (nobody can share them; [incident.md](incident.md), What only a command does), which hold a whole system without booking it,
+      whose approval has ended, who still has a share with an account switched off, and how many entries of the activity log name
+      a confidential tank; each is put right on the experiment's page. Its last paragraph is the message to send the people.
 - [ ] `curl -sI https://<SITE_HOST>/accounts/login/`: 200, `Strict-Transport-Security`, `Content-Security-Policy`.
       <!-- machine: page -->
 - [ ] `http://<SITE_HOST>/` answers 301 to https (or is closed, with Cloudflare). <!-- machine: redirect -->

@@ -16,7 +16,6 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -210,7 +209,7 @@ def _movements(request, context):
     # A day in the order its operations happened (the order the book reads them in, REVIEW-2 of core-fixes-3), the
     # newest first.
     operations = operations.distinct().order_by('-date', '-ordered_at', '-entered')
-    page = Paginator(operations, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = query.paged(operations, PAGE_SIZE, request.GET.get('page'))
     # The page's operations read now, as the person: a queryset's seal is compiled when its statement runs, so the lazy
     # page first read inside the system's block below was the system's, a taking for confidential work among its rows
     # with its time and who recorded it (found by PastCellStayTests, CI run 49160667947).
@@ -348,7 +347,7 @@ def _feeding_days(params, url):
 def _counts(request, context):
     counts = (InventoryOperation.all_objects.filter(kind=OperationKind.COUNT)
               .select_related('location__site', 'created_by', 'deleted_by').order_by('-date', '-created_at'))
-    page = Paginator(counts, COUNTS_PAGE).get_page(request.GET.get('page'))
+    page = query.paged(counts, COUNTS_PAGE, request.GET.get('page'))
     here = request.get_full_path()
     variances = read.variances_of(page.object_list)
     return {'page': page, 'pager_query': urlencode({'tab': 'counts'}), 'counts': [

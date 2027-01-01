@@ -13,6 +13,7 @@ from core import listprops as L
 
 from .. import words
 from ..feeding.ration import SPECIES_OPTIMUM
+from ..feeding.read import FED_HIDDEN
 from ..models.harvest import PlanKind, PlanStatus
 from ..templatetags.feeding import fed_on
 from ..templatetags.health import harvest_from
@@ -236,7 +237,7 @@ def production_plans(view, objects, context):
             'target': target,
             'forecast': _forecast(row),
             'expected': L.cell(_day(row['expected'])),
-            'fed': L.cell(fed_on(row['last_fed'], row['today'])),
+            'fed': L.cell(fed_on(row['last_fed'], row['today']), sub=[str(FED_HIDDEN) if row['last_fed_hidden'] else '']),
             'withdrawal': _withdrawal(row),
         }, actions + delete, status='critical' if row['withdrawal'] else None))
     return {

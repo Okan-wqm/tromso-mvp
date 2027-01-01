@@ -2,6 +2,7 @@
 dialogs are of theirs (farm/forms/stock.py: the token, the farm's today, the service's reasons on their
 fields, the acknowledgement offered once asked for)."""
 import uuid
+from dataclasses import replace
 
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
@@ -13,14 +14,15 @@ from core.widgets import DayInput
 
 from ..feeding import read as feeding_read
 from ..feeding import services
+from ..feeding.said import fed_said
 from ..models import Equipment, Feed, FeedingRecord
 from ..models.feeding import MAX_MEALS, FeedTarget, feeders_for
 from ..stock import read as stock_read, unusual
-from ..stock.dates import earliest, local_today
+from ..stock.dates import earliest, local_today, shown_date
 from ..stock.services import GUARD
 from ..templatetags.feeding import amount
 from ..templatetags.stock import grams
-from .stock import DATE, DECIMAL, NOTES, Acknowledged, FiguresAsked, ServiceErrors
+from .stock import DATE, DECIMAL, NOTES, Acknowledged, FiguresAsked, LooksWrong, ServiceErrors
 
 
 def feed_label(feed):
@@ -110,12 +112,15 @@ class FeedChoice(forms.ModelChoiceField):
         return feed_label(feed)
 
 
-class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
+class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
     """Feed given to the unit: the day (the farm's today), the feed (active feeds, those that suit the
     unit's fish first), the kilos to the gram, and optionally the meals, the time, the feeder (one of
-    the unit's site) and notes."""
+    the unit's site) and notes. What is recorded of its fish on the day stands beside the amount (`say`) and travels
+    with the dialog (`shown_mark`), so that a meal somebody else recorded meanwhile is asked about, as a round's row asks."""
 
     token = forms.UUIDField(widget=forms.HiddenInput)
+    # the day whose feedings the dialog showed, then each of them as "whose fish:its id" (`read_day`)
+    shown_mark = forms.CharField(required=False, widget=forms.HiddenInput)
     feed = FeedChoice(label=_('Feed'), queryset=Feed.objects.none())
     feeder = FeederChoice(label=_('Feeder'), queryset=Equipment.objects.none(), required=False,
                           help_text=_('Optional: the feeder that gave it, on the unit’s site.'))
@@ -129,9 +134,9 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
     # one's place in the store's book (farm.feeding.services.record_feeding, the coordinator's call after REVIEW-3).
     replaces = forms.ModelChoiceField(queryset=feeding_read.voided(), required=False, widget=forms.HiddenInput)
 
-    ack_fields = ('high_rate_ack',)
+    ack_fields = ('unusual_ack', 'high_rate_ack')
     # A change of these draws the dialog again from what was entered, nothing saved: the day's fish decide the feeds that suit,
-    # the split and the fast, and the feed's note (`say_feed`) is of the feed and of whom it is for (A6).
+    # the split and the fast, and the feed's note (`say`) is of the feed and of whom it is for (A6).
     refresh_on = ('date', 'feed', 'target')
     service_fields = {'unit': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
 
@@ -149,10 +154,11 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
             'time': _('Optional: the time of the feeding, or of its last meal: a fast is counted from it.'),
         }
 
-    def __init__(self, *args, unit, stock=None, draft=None, **kwargs):
-        """`draft`: what was entered so far (a POST), for the form drawn again and nothing saved."""
+    def __init__(self, *args, unit, reads, stock=None, draft=None, **kwargs):
+        """`draft`: what was entered so far (a POST), for the form drawn again and nothing saved. `reads`: whether the person may
+        read the feeding records; who may only record them is shown none, and asked about none."""
         if draft is not None:
-            kwargs['initial'] = draft.dict()
+            kwargs['initial'] = {**draft.dict(), 'unusual_ack': ''}        # a question drawn away is asked again, in its words
         super().__init__(*args, instance=FeedingRecord(unit=unit), **kwargs)
         self.unit = unit
         # A new record: its own empty date would win over the field's. The unit's today while it holds fish; no day for
@@ -163,8 +169,12 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         elif not self.initial.get('replaces'):
             self.initial['date'] = local_today(unit) if stock is not None else None
         self.fields['token'].initial = uuid.uuid4()
+        self.fields['opened_on'].initial = local_today(unit)
         self.fields['feed'].queryset = active_feeds()
         self.fish, self.suiting, self.suiting_for = None, set(), {}
+        self.reads, self.recorded = reads, {}
+        if not reads:
+            del self.fields['shown_mark']
         if not self.is_bound:                    # what was sent is read on the day it names (`clean_date`)
             self._read_offered_day()
         self.fields['feeder'].queryset = feeders_for(unit).order_by(
@@ -194,6 +204,13 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         them first."""
         self.fish = DaysFish(self.unit, day) if day is not None else None
         self.fields['feed'].choices = self._feed_choices()
+        self.recorded = feeding_read.recorded_on([self.unit.pk], day) if self.reads and day is not None else {}
+        # Drawn again for another feed or other fish, the mark stays what it was when the dialog was opened: what came since is
+        # asked about. Another day's feedings are shown for the first time.
+        shown = day.isoformat() if day is not None else ''
+        if self.initial.get('shown_mark', '').partition(',')[0] != shown:
+            self.initial['shown_mark'] = ','.join([shown, *(
+                f'{target}:{record.pk}' for (_unit_id, target), records in self.recorded.items() for record in records)])
 
     def _feed_choices(self):
         """The active feeds (`feed_choices`), those that suit the day's production fish or its cleaner fish first."""
@@ -239,17 +256,27 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         return None if ours == theirs else FeedTarget.CLEANER_FISH if ours else FeedTarget.PRODUCTION
 
     def unlisted_said(self, feed, target):
-        """`DaysFish.unlisted_said` of the day's fish: said at the field before the save (`say_feed`) and after it
+        """`DaysFish.unlisted_said` of the day's fish: said at the field before the save (`say`) and after it
         (views.record_feeding)."""
         return self.fish.unlisted_said(feed, target, self.suiting_for.get(target)) if self.fish is not None else ''
 
-    def say_feed(self):
-        """The feed's own note under the field, for the feed the dialog is drawn with: the one filled in, chosen or sent (A6)."""
+    def say(self):
+        """What the dialog as it is drawn, with the feed filled in, chosen or sent, says at two of its fields: the feed's own note
+        (A6), and beside the amount what is recorded of its fish on the day already: of both kinds while whose feed it is has
+        still to be said."""
         chosen = str(self['feed'].value() or '')
         feed = next((each for each in self.fields['feed'].queryset if str(each.pk) == chosen), None)
-        target = str(self['target'].value() or '') if 'target' in self.fields else ''
-        said = self.unlisted_said(feed, target or self._whose(feed))
-        self.fields['feed'].help_text = self['feed'].help_text = said       # on the field and on its drawn copy
+        target = (str(self['target'].value() or '') if 'target' in self.fields else '') or self._whose(feed)
+        self._help('feed', self.unlisted_said(feed, target))
+        site, both = self.unit.production_department.site, self.fish is not None and len(self.fish.of) > 1
+        for whose in [target] if target else FeedTarget.values:
+            if records := self.recorded.get((self.unit.pk, whose)):
+                said = '; '.join(fed_said(record, site) for record in records)
+                self._help('amount_kg', f'{self.fields["amount_kg"].help_text} ' + _('Recorded already on %(date)s: %(said)s') % {
+                    'date': shown_date(self.fish.day), 'said': f'{FeedTarget(whose).label}: {said}' if both else said})
+
+    def _help(self, name, text):
+        self.fields[name].help_text = self[name].help_text = text           # on the field and on its drawn copy
 
     @property
     def fed_to(self):
@@ -258,13 +285,24 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         return (getattr(self, 'cleaned_data', self.initial).get('target')
                 or (there[0] if len(there) == 1 else FeedTarget.PRODUCTION))
 
+    @property
+    def answer(self):
+        """What the person says to the service's questions: with the ids of the feedings of these fish the dialog showed of the day
+        it is sent for; none of a day it did not show, and None (nothing is asked) from a dialog without the mark."""
+        sent, shown = self.data.get(self.add_prefix('shown_mark')) if self.reads else None, None
+        if sent is not None:
+            day, *recorded = sent.split(',')
+            shown = frozenset(each.partition(':')[2] for each in recorded if day == self.cleaned_data['date'].isoformat()
+                              and each.partition(':')[0] == self.cleaned_data['target'])
+        return replace(super().answer, shown=shown)
+
     def save(self, user):
         data = self.cleaned_data
         return services.record_feeding(
             user, unit=self.unit, day=data['date'], feed=data['feed'], amount_kg=data['amount_kg'],
             time=data['time'], meals=data['meals'], feeder=data['feeder'], notes=data['notes'],
             ack=data['high_rate_ack'], target=data['target'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], replaces=data.get('replaces'))
+            withdrawal_ack=data['withdrawal_ack'], replaces=data.get('replaces'), answer=self.answer)
 
 
 # ---- the feeding round (farm/feeding/feeding_round.py) --------------------------------------------------------------

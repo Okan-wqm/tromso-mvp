@@ -58,7 +58,8 @@ export function fieldsOf(body: string, type: string): URLSearchParams {
  * product's server answers a form the page sends itself (X-Stay): what a
  * browser really sent, whatever the engine (a request the browser cancelled before sending is not there), a multipart body
  * written as a URL-encoded one. A draft (a body with the `_draft` marker) is answered two seconds late, as on a slow
- * floor network, with the page `drawn` makes of it. */
+ * floor network, with the page `drawn` makes of it; a save with `_refused` in it is answered the same way at once. The
+ * classic look's scripts are served under /js/ (the test build). */
 export function serve(page: (theme: string, language: string) => string, posts?: string[],
   drawn?: (body: URLSearchParams) => string | Promise<string>): Promise<Server> {
   const server = createServer((request, response) => {
@@ -72,7 +73,7 @@ export function serve(page: (theme: string, language: string) => string, posts?:
         posts.push(fields.toString());
         const draft = fields.has('_draft');
         setTimeout(() => {
-          if (!draft || !drawn) {
+          if (!drawn || (!draft && !fields.has('_refused'))) {
             response.writeHead(204, { ...headers, 'X-Go-To': '/posted' }).end();
             return;
           }
@@ -89,6 +90,7 @@ export function serve(page: (theme: string, language: string) => string, posts?:
     let file = '';
     if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/img/')) file = resolve('static', `.${url.pathname}`);
     else if (url.pathname.startsWith('/gallery/')) file = join(GALLERY, url.pathname.slice('/gallery/'.length));
+    else if (url.pathname.startsWith('/js/')) file = join(resolve('.build/test'), url.pathname.slice('/js/'.length));
     else if (url.pathname === '/axe.js') file = resolve('node_modules/axe-core/axe.min.js');
     if (url.pathname === '/posted') {
       response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });

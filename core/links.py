@@ -5,7 +5,7 @@ record that can be linked, a radio button for the primary link and the detail in
 box, and cleans them into unsaved rows of the through model; the form saves them with the record.
 
 Which records are offered can depend on another field of the form, like DependentSelect: each row
-carries `data-group`, the values of that field it fits (frontend/components.ts, data-depends-on).
+carries `data-group`, the values of that field it fits (frontend/link-list.ts, data-depends-on).
 The browser only guides; the field and the through model's own rules decide."""
 from django import forms
 from django.core.exceptions import ValidationError

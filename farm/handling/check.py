@@ -156,6 +156,8 @@ def last_fed_said(fed, unit, today):
     another one (`fed_at`). What a feeding without an hour counts from is a fast's matter, said there (`fed_when`)."""
     if fed is None:
         return _('no feeding recorded')
+    if fed.hidden:                     # (FED-LATE-2) in a cell the person may not read: neither its day nor its unit
+        return _('last fed in confidential work')
     if fed.record.date == today:
         return _('last fed today (%(at)s)') % {'at': fed_at(fed, unit)}
     return _('last fed %(date)s (%(at)s)') % {'date': _date(fed.record.date), 'at': fed_at(fed, unit)}
@@ -501,7 +503,10 @@ def _fasting(result, batches, fish, at=None):
     # fast stopped early or a plan handled late in its day may run longer than the sources allow. Before the
     # question of a fast too short: a purge in degree-days is short and past its hours at once in cold water (HLT-4).
     maximum = requirement.rule.max_fasting_hours if requirement is not None and requirement.rule is not None else None
-    if maximum is not None and done.hours > maximum:
+    if maximum is not None and done.hours > maximum and fed.hidden:
+        result.notes.append(_('The fish have fasted longer than the %(kind)s rule’s maximum of %(maximum)s.')
+                            % {'kind': label, 'maximum': hours_text(maximum)})
+    elif maximum is not None and done.hours > maximum:
         result.notes.append(_('The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximum of %(maximum)s.')
                             % {'fasted': hours_text(done.hours), 'kind': label, 'maximum': hours_text(maximum)})
     if requirement is not None and not done.ok:
@@ -511,6 +516,12 @@ def _fasting(result, batches, fish, at=None):
         result.warnings.append(HandlingWarning(
             AcknowledgedWarning.FASTING, result.kind, unit, day, last_fed_at=fed.moment, fasted_hours=done.hours,
             rule=requirement.rule, fasted_degree_days=done.degree_days, accrual=done.accrual, fed=fed))
+        return
+    if fed.hidden:                     # (FED-LATE-2) when, where and how long before is the cell's; that the rule is met is not
+        result.notes.append(
+            _('The fish were last fed inside confidential work that is not shared with you.') if requirement is None else
+            _('The fish were last fed inside confidential work that is not shared with you: their fast is as long as the '
+              '%(kind)s rule asks, %(asked)s.') % {'kind': label, 'asked': requirement.text()})
         return
     if fed.record.date >= day:
         result.notes.append(_('Fed on the day of the handling itself (%(at)s).') % {'at': fed_at(fed, unit)})
@@ -686,7 +697,8 @@ def _earliest_from(unit, batch, today, kind, blocks, requirement, fed, water):
                         degrees_unknown=degrees_unknown, kind=kind, **unfed)
     if purge_day is not None:
         start = fasting.start_of_fast(unit, purge_day, requirement, water, batch.pk, since=fed.record.date + DAY)
-        stop_by, stop_at = stop_of(unit, start, fed)
+        # of a last feeding in a cell the person may not read the day feeding stopped is its day: the date alone is said
+        stop_by, stop_at = (None, None) if fed.hidden else stop_of(unit, start, fed)
         return Earliest(batch, purge_day, PURGING, latest.until if latest else None,
                         latest.approximate if latest else False, stop_by=stop_by, stop_at=stop_at,
                         degrees_unknown=degrees_unknown, kind=kind)
@@ -801,3 +813,11 @@ def acknowledge(record, assessment):
                 rule=warning.rule))
     HandlingAcknowledgement.objects.bulk_create(rows)
     return rows
+
+
+def withdrawals_gone_past(operations):
+    """What the operations of `operations` (ids) went on past, of the withdrawals their own check asked about: [(operation,
+    the batch held, the withdrawal's source, the end it was given for)] by ids."""
+    return HandlingAcknowledgement.objects.filter(
+        operation_id__in=operations, warning=AcknowledgedWarning.WITHDRAWAL, batch__isnull=False).values_list(
+        'operation_id', 'batch_id', 'withdrawal_source', 'withdrawal_until')

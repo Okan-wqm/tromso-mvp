@@ -281,8 +281,13 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
     held, todays, profiles, protocols, stand_ins, gaps = [], [], [], [], [], []
     boards_today = start == today and estimate is not None and estimate.calculated_kg is not None
     going, departures, kept = leaving.of(unit, batch, today) if leaving is not None else (None, [], ())
+    withheld = past and feeding_read.table_withheld(policy, unit.pk, batch.pk, start + timedelta(days=1),
+                                                    start + timedelta(days=horizon_days))
 
     def terms_of(day, weight):
+        if withheld:                 # no day of it: where it stopped would tell the day
+            return growth.Stop(_('A feeding table or temperature profile of these days is not shown to you, so the plan over '
+                                 'them is not.'))
         board = boards_today and day == today
         planned = None if board else policy.planned_temperature(unit.pk, batch.pk, day, weight)
         if isinstance(planned, ration.ProfileGap):

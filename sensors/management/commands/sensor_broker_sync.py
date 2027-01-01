@@ -22,6 +22,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from core.management.files import text_of
 from sensors.models import Connection, Credential, Device
 
 LINE = re.compile(r'^[A-Za-z0-9_.@-]+:\$7\$[0-9]+\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$')
@@ -99,7 +100,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         extra = []
         if options['extra']:
-            for number, line in enumerate(Path(options['extra']).read_text(encoding='utf-8').splitlines(), 1):
+            for number, line in enumerate(text_of(options['extra']).splitlines(), 1):
                 if not line.strip():
                     continue
                 if not LINE.match(line.strip()):

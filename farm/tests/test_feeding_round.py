@@ -25,6 +25,7 @@ from inventory import read as store_read, services as store_services
 from inventory.models import StorageLocation
 
 from ..feeding import read, services, views
+from ..handling import check
 from ..health.withdrawal import WithdrawalChanged
 from ..models import (
     Feed, FeedingRecord, FeedSuitability, HandlingPlanItem, ProductionDepartment, Site, Supplier, System, Tank,
@@ -148,6 +149,31 @@ class PageTests(RoundCase):
         self.assertIsNone(self.row(self.opened(), self.t2)['feed'].value())
         self.record('6', days_ago=0)
         self.assertEqual(self.row(self.opened(), self.t1).ration[0], 'Next meal: ration given')
+
+    def test_the_temperature_a_ration_is_read_at_is_said_with_it(self):
+        """Also of a ration that is given and of a day that is over: its source, or the warning of a stand-in; and what these
+        fish ate elsewhere that day, which is why a ration is given where nothing is recorded."""
+        self.ration()
+        type(self.salmon).objects.filter(pk=self.salmon.pk).update(optimum_temperature_c=D(13))
+        ProtocolTestCase.assign(self, self.protocol, unit=self.t2)                              # no water there, and no profile
+        ProtocolTestCase.assign(self, self.protocol, unit=self.t3)
+        page = self.opened()
+        self.assertRegex(' '.join(self.row(page, self.t1).source), rf'^{self.batch.code}: at 13\.0 °C, measured')
+        self.assertEqual(self.row(page, self.t1).warnings, [])
+        stand_in = rf'^{self.second.code}: no temperature measured: ration at 13\.0 °C, the species optimum — record a temperature$'
+        self.record('9', days_ago=0, unit=self.t2)
+        yesterday = {**self.sent(page, date=self.day(1).isoformat()), '_draft': 'date'}
+        for drawn, said in ((self.opened(), 'Next meal: ration given'), (self.post(yesterday), '2 kg left')):
+            row = self.row(drawn, self.t2)
+            self.assertEqual((row.ration, row.source), ([said], []))
+            self.assertRegex(' '.join(row.warnings), stand_in)
+            self.assertContains(drawn, 'no temperature measured')
+        stock_services.record_transfer(self.other, source=self.t2, batch=self.second, day=self.today, legs=[(self.t3, 2000)],
+                                       reason='density', handling_ack=check.assess('transport', self.t2, self.today, self.second).fingerprint)
+        row = self.row(page := self.opened(), self.t3)
+        self.assertEqual((row.ration, row.recorded, row.source), (
+            ['Next meal: ration given'], [], [f'{self.second.code}: 9 kg eaten in T-02 before the move']))
+        self.assertContains(page, '9 kg eaten in T-02 before the move')
 
     def test_a_row_says_the_ration_the_board_says(self):
         """Every unit of every site, with a ration and without, fed and not: the figures of the two pages are one reading."""

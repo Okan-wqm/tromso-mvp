@@ -23,7 +23,7 @@ may do it, what it logs, both looks and three languages, and the gaps. Read from
 | Change password (`/accounts/password_change/`) | old password + new twice; stays signed in | every signed-in person, no right needed (the routes sweep's named exception, README "Every page asks for a right") | Django's `PasswordChangeView` via config/urls.py:34; templates/registration/password_change_form.html; menu link templates/app_base.html:113 |
 | Forgot your password? (`/accounts/password_reset/`) | an address; the same answer for every address | everyone | config/urls.py:30-31, core/forms.py:137-148, core/accountmail.py:518-533 |
 | Set password (`/accounts/reset/<uid>/<token>/`) | the link of an invitation or a reset mail; new password twice | the holder of the link | core/views.py:19-45 (`SetPasswordView`), config/urls.py:33 |
-| Roles (`/roles/`) | list (each role's number of users and its rights), create, edit, delete | platform admin | core/resources.py:19-55, core/urls.py:17, templates/core/role_list.html:15, templates/core/role_list.html |
+| Roles (`/roles/`) | list (each role's number of users and its rights), create (also from a ready role, `/roles/ready/`), edit, delete | platform admin | core/resources.py:19-55, core/urls.py:17, templates/core/role_list.html:15, templates/core/role_list.html |
 | Users (`/users/`) | list (username, name, address, roles, active, invitation, last sign-in, platform-admin badge), create, edit; no delete | platform admin | core/resources.py:79-217 (`actions = ('add', 'change')` line 69), templates/core/user_list.html |
 | Send invitation (again) (`/users/<id>/invite/`) | POST only; the person's row is locked while it is written | platform admin (`change`) | core/resources.py:58-76, 160-162 |
 | Language switch (`/language/`) | POST a language; saved on the account when signed in | everyone | core/views.py:48-56 |
@@ -87,10 +87,10 @@ No page registers a new account, and no page deletes one (people are deactivated
 ### Roles (the permission matrix)
 - A role is a Django `Group`: a name and the ticked boxes of the matrix (core/forms.py:44-73). The areas and the
   actions each offers are data (config/access.py:7-184; core/access.py:43-62). Columns: Read, Create, Edit, Delete, and
-  the row-wideners Crew, All production, Oversee, Everyone where an area offers them (core/access.py:29-31).
+  the row-wideners Crew, All production, Oversee, Everyone and Names on site where an area offers them (core/access.py:29-31).
 - **Create, Edit and Delete include Read**: saving adds Read on the area (core/access.py:82-89, core/forms.py:70-73);
-  the browser ticks it too (`data-requires`, core/forms.py:30-33). The widening columns include nothing
-  (core/access.py:34-40). Worked number: nine boxes ticked in `Story.chapter_00` are stored as eleven permissions.
+  the browser ticks it too (`data-requires`, core/forms.py:30-33). Names on site includes Read too; the other widening columns
+  include nothing (core/access.py:34-40). Worked number: nine boxes ticked in `Story.chapter_00` are stored as eleven permissions.
 - Only what the matrix offers can be saved (core/forms.py:62-65): a permission of no area (Users: Read) is refused on the
   field (walked in step 0.3).
 - The name is stripped and unique ("Another role already uses this name.", core/forms.py:56, 67-68).
@@ -171,7 +171,7 @@ Users and Roles pages are the platform admin's alone, which keeps the risk small
 
 ## 0.8 Tests that hold the chapter
 
-core/tests.py (sign-in, roles, users: lines 35-509), core/tests_account_mail.py (68 tests: invitation, reset, language,
+core/tests.py (sign-in, roles, users: lines 35-509), core/tests_signin.py (the wait after wrong passwords), core/tests_account_mail.py (invitation, reset, language,
 the row, resend, set password), core/tests_routes.py (every route asks for sign-in and a right), core/test_languages.py,
 core/tests_matrix_notes.py, and the walk `core/tests_e2e_ch00_01.py`.
 
@@ -182,7 +182,7 @@ Severity: **high** = a real farm can be hurt by it before go-live; **medium** = 
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 0-G1 | **high** unless a VPN (WireGuard) or Cloudflare Access with its own second factor is a required go-live step | **No second factor (2FA)** for any account, the platform admin included. Only a password; the proxy's rate limit and a VPN or Cloudflare Access in front are the protection, and nothing enforces that front (no deploy check refuses a public bind). The platform admin can, for example, switch off the default "No fresh value" alarm rules. | docs/ops/first-admin.md:14-18; templates/registration/login.html:9-14 (asserted in step 0.2: the form has `username` and `password` only) |
+| 0-G1 | **high** unless a VPN (WireGuard) or Cloudflare Access with its own second factor is a required go-live step | **No second factor (2FA)** for any account, the platform admin included. Only a password; the wait after wrong passwords (0-G2), the proxy's rate limit and a VPN or Cloudflare Access in front are the protection; the deploy check refuses an address anyone on the internet may reach (`core.E011`) unless the farm says it means it (`PUBLIC_ACCESS_ACCEPTED=1`). The platform admin can, for example, switch off the default "No fresh value" alarm rules. | docs/ops/first-admin.md:14-18; templates/registration/login.html:9-14 (asserted in step 0.2: the form has `username` and `password` only) |
 | 0-G2 | closed (audit) | There was no wait after failed sign-ins in the application itself. Now wrong passwords wait, 30 seconds growing to 15 minutes, on the console's sign-in and Django's admin's; a right password clears the count, and a browser the person has signed in on counts its own tries, so nobody else can keep them out of it. Figures in Platform settings › Sign-in. | core/signin.py, core/tests_signin.py |
 | 0-G3 | closed (audit) | A password changed on the change page was not in the activity log (a password set through a link was), and the Users row kept saying "Password set <date of the link>" after a later change. The change is logged now and the row says when the person changed it. | core/views.py `ChangePasswordView`; core/accountmail.py `password_changed` |
 | 0-G4 | closed (audit) | Sign-ins, wrong passwords, waits and sign-outs were kept nowhere. Now a table of their own (`core_sign_ins`), on the person's page, tab Sign-in, for the platform admin; not in the activity log, because it is never cleared: rows go after 365 days (Platform settings › Sign-in). | core/signin.py, core/models.py `SignIn` |
@@ -195,5 +195,5 @@ Severity: **high** = a real farm can be hurt by it before go-live; **medium** = 
 | 0-G12 | closed (audit) | User and role entries of the activity log (e-mail addresses, roles, "Sent to", "Link sent to") were readable by every holder of Activity log: Read. They are the platform admin's now. | core/apps.py, core/tests_scope.py `RestrictedLogTests` |
 | 0-G13 | closed (audit) | A password reset request leaves no row in the activity log, on purpose: anybody at the sign-in page can ask for one, and the log can never be cleared. The mails sent to a person (when, to where, who asked, what became of each) are on their page, tab Sign-in, for the platform admin. | core/templatetags/accounts.py `mail_rows`; core/resources.py `UserResource.next_panels` |
 | 0-G14 | low | **A password change or reset ends every other session of the account** (Django's session hash), which is right but not catalogued before nor asserted: the story checks only that the changing browser stays signed in. | Django `update_session_auth_hash` |
-| 0-G15 | low | **The password change page has no proxy rate limit** (the sign-in, reset and admin pages do): someone holding a stolen session may guess the old password without limit. | deploy/proxy/templates/farm.conf.template:100-120 |
+| 0-G15 | closed | The password change page had no proxy rate limit. It has the sign-in page's (`PROXY_SIGNIN_PER_MINUTE`). | deploy/proxy/templates/farm.conf.template |
 | 0-G11 | low | Rule without a test before this branch: the password change page was only opened (GET), never posted (old password checked, new validated, session kept). Now walked in step 0.6. | core/tests.py:95-97 |

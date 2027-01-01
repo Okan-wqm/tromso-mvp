@@ -19,6 +19,7 @@ from django.utils import formats
 from django.utils.encoding import force_str
 from django.utils.translation import gettext as _, pgettext
 
+from . import numbers
 from .formpanels import list_words
 from .formpayload import kind_of, widget_payload
 from .links import LinkList
@@ -37,10 +38,7 @@ def value(text=None, *, items=None, href=None):
 
 def _number(number):
     """A stored number in the language of the page: no zeros at its end (12.500 is 12.5), a whole one as it is typed."""
-    if isinstance(number, Decimal):
-        number = Decimal(format(number.normalize(), 'f'))
-        return formats.number_format(number, use_l10n=True, force_grouping=True)
-    return formats.localize(number)
+    return numbers.said(number) if isinstance(number, Decimal) else formats.localize(number)
 
 
 def _labels(choices, values):
@@ -94,8 +92,12 @@ def _rights(bound):
 
 
 def said_of(bound):
-    """The value of one field of a form that is not sent, in words (`value`); None for a box that holds no value."""
+    """The value of one field of a form in words (`value`); None for a box that holds no value. The number of a form that was
+    sent and is right is the one it was read as, not the text that was typed (a printed report says 7,2 for a typed 7.2)."""
     field, widget, stored = bound.field, bound.field.widget, bound.value()
+    sent = getattr(bound.form, 'cleaned_data', {}).get(bound.name) if bound.form.is_bound else None
+    if isinstance(sent, (int, float, Decimal)) and not isinstance(sent, bool):
+        stored = sent
     kind = kind_of(widget)
     if kind in NOT_A_VALUE:
         return None

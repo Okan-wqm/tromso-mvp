@@ -1,5 +1,6 @@
 # The optional phosphate (PO₄-P): what it does, how it was checked (2026-11-13)
 
+Written for formula 3; formula 4, the application's since 2026-11-19, takes the phosphate the same way (README, Water-chemistry core).
 The independent check of 2026-11-09 (`F:\dev\balik-notes\verify-science\VERIFY.md`, hypothesis 12a) ranked this first by
 its effect on live fish: phosphate is part of the alkalinity a titration measures, the core did not know it, and in a
 RAS (3 to 10 mg/L PO₄-P and more) the CO₂ after a base dose or a degassing came out 57 to 71 % too low. The owner approved

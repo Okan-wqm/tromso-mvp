@@ -91,7 +91,7 @@ WRITES_ALLOWED = {
     'core/language.py': (1, "a person's language, their own profile's one field (core.language.set_language)"),
     'core/readlog.py': (2, 'the read log (core.AccessEvent): who read which confidential record, its one write path, '
                            'called by core.sealing where a read happens (one row, or one statement for a page)'),
-    'core/roles.py': (1, 'the ready roles of manage.py ready_roles, hr_roles and experiments_roles, each logged as the roles '
+    'core/roles.py': (1, 'the ready roles of manage.py ready_roles, each logged as the roles '
                          'tab logs a new role (L-3)'),
     'core/rev.py': (2, "the revision counters' repair (manage.py core_rev_*): the database moves them, these "
                        'restore them'),
@@ -158,8 +158,6 @@ READS_ALLOWED = {
     ('farm/health/withdrawal.py', 'HandlingAcknowledgement'): 1,
     ('farm/health/withdrawal.py', 'StockMovement'): 6,
     ('farm/management/commands/check_withdrawal.py', 'Batch'): 2,
-    ('farm/management/commands/check_withdrawal.py', 'HandlingAcknowledgement'): 2,
-    ('farm/management/commands/check_withdrawal.py', 'WithdrawalAcknowledgement'): 1,
     ('farm/management/commands/fix_seed_size_mix.py', 'Batch'): 4,
     ('farm/models/harvest.py', 'HarvestRecord'): 1,
     ('farm/models/site.py', 'StockMovement'): 2,

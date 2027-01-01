@@ -631,9 +631,15 @@ class HandOverTests(WorkerCase):
 class SmallerThingsTests(WorkerCase):
     def test_a_connection_that_will_not_close_does_not_leave_the_worker_counting_a_job_for_good(self):
         # (S5) the job is counted as done before the connections are closed: drain() is true again, the worker goes on
-        done = threading.Event()
-        with mock.patch.object(accountmail.connections, 'close_all', side_effect=[RuntimeError('will not close'), None,
-                                                                                  None, None]), \
+        done, tried, close_all = threading.Event(), [], accountmail.connections.close_all
+
+        def once_it_will_not():
+            tried.append(True)
+            if len(tried) == 1:
+                raise RuntimeError('will not close')
+            close_all()                     # the next one closes it: a connection left open here was the next test's (run 53104599761)
+
+        with mock.patch.object(accountmail.connections, 'close_all', once_it_will_not), \
                 self.assertLogs('core.accountmail', 'ERROR') as logged:
             self.assertTrue(accountmail.background(int))
             self.rested()

@@ -39,7 +39,8 @@ class Check:
 
 
 GROUPS = (('backups', gettext_lazy('Backups')), ('called', gettext_lazy('Who is called')),
-          ('program', gettext_lazy('The program')), ('sensors', gettext_lazy('Sensors')))
+          ('program', gettext_lazy('The program')), ('sensors', gettext_lazy('Sensors')),
+          ('records', gettext_lazy('The farm’s records')))
 NO_CALL = gettext_lazy('It is not set up as it should be, or the watch outside the server did not take it: a failure may call nobody.')
 CHECKS = {
     'backup': Check('backups', gettext_lazy('Backups and their copies off the server'), gettext_lazy(
@@ -119,6 +120,32 @@ JOBS = {
     'clear_kept_sendings': gettext_lazy('Scheduled job: clearing of old copies of sent forms'),
 }
 JOB_FAILED = gettext_lazy('Its last run failed. It is tried again at its next turn.')
+# `jobs check_...`: the records' own daily checks (CHECKS there), each with what the farm does about it.
+RECORDS = {
+    'check_stock': (gettext_lazy('Records of the fish'), gettext_lazy(
+        'The records of the fish do not add up somewhere, or this check did not finish. Ask whoever runs the server for its '
+        'list: it names each tank, batch and day. Put each right on the batch’s page, and do not rely on the numbers of '
+        'those fish until then.')),
+    'check_inventory': (gettext_lazy('Records of the store'), gettext_lazy(
+        'What came into the store, was used and was counted does not add up somewhere, or this check did not finish. Ask '
+        'whoever runs the server for its list: it names each item and day. Put each right in the store, and until then go '
+        'by what stands on the shelf, not by the figure shown.')),
+    'check_withdrawal': (gettext_lazy('Medicine withdrawal of the fish that left'), gettext_lazy(
+        'Fish that may have gone to food left the farm inside a medicine withdrawal and nobody has answered for it, or this '
+        'check did not finish. Ask whoever runs the server which fish and when, decide at once with the vet and the '
+        'responsible manager what is to be done about them, and have the decision recorded.')),
+    'check_hr': (gettext_lazy('Records of the staff'), gettext_lazy(
+        'Something in the records of the staff does not agree, or this check did not finish. Ask whoever runs the server '
+        'for its list: it names each person and record. Put each right under Company › HR.')),
+    'check_reports': (gettext_lazy('Filed reports'), gettext_lazy(
+        'A filed report is no longer what it was when it was filed, or does not fit the one it corrects, or this check did '
+        'not finish. Ask whoever runs the server which report it is, and compare it with the copy that was sent in before '
+        'you use it or correct it.')),
+    'check_experiments': (gettext_lazy('Records of the experiments'), gettext_lazy(
+        'A started experiment does not agree with its design somewhere, or this check did not finish. Ask whoever runs the '
+        'server for its list: it names each experiment. Its lead puts it right on the experiment’s page before the results '
+        'are used.')),
+}
 # The facts no check judges: (name, label, the check that judges what it is about).
 FACTS = (('last dump', gettext_lazy('Last backup'), 'backup'), ('last ship', gettext_lazy('Last copy off the server'), 'backup'),
          ('last proof', gettext_lazy('Last proven restore'), 'backup proof'),
@@ -132,6 +159,8 @@ def check_of(name):
         return Check(*SERVICES[which], NOT_RUNNING)
     if kind == 'jobs' and which in JOBS:
         return Check('program', JOBS[which], JOB_FAILED)
+    if kind == 'jobs' and which in RECORDS:
+        return Check('records', *RECORDS[which])
     return CHECKS.get(name) or Check('program', name)
 
 

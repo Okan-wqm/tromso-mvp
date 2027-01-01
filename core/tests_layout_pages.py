@@ -1,9 +1,23 @@
 """The parts the browser layout test lays out are what the templates print now (core/layout_pages.py): a template changed
 without `manage.py layout_pages` fails here, so the browser test never checks markup the pages no longer have."""
-from django.core.management import call_command
-from django.test import TestCase
+from unittest import mock
+
+from django.core.management import CommandError, call_command
+from django.test import SimpleTestCase, TestCase
 
 from . import layout_pages
+
+
+class NotBuiltTests(SimpleTestCase):
+    def test_without_the_browser_build_it_asks_for_the_build_and_never_for_a_commit(self):
+        """The shell then prints no scripts: what it says would be "out of date", and following it would commit a page that
+        has none (OPS-18)."""
+        for how in ((), ('--check',)):
+            with (self.subTest(how=how), mock.patch('core.checks.build_problems', return_value=['js/shell.js is missing']),
+                  mock.patch('pathlib.Path.write_text') as written,
+                  self.assertRaisesMessage(CommandError, 'js/shell.js is missing. Run `npm ci && npm run build`')):
+                call_command('layout_pages', *how, verbosity=0)
+            written.assert_not_called()
 
 
 class LayoutPagesTests(TestCase):

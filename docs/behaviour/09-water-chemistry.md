@@ -1,8 +1,7 @@
 # Chapter 9: water chemistry — samples, rounds, voids, the values judged, freshness, the ration's temperature
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 014a9424 (chapters 6-8 landed), on the branch
-`wip/behaviour-ch09-10`; every claim cites the file and line it was
-read from. The end-to-end walk of this chapter is `WaterHealthStory.chapter_09` in `farm/tests/story_ch09_10.py`, run by
+Part of the behaviour catalogue (owner, 2026-11-27). Every claim cites the file it was read from; a line number is that of
+`main` 014a9424 (December 2026), so today the named function is further up or down. The end-to-end walk of this chapter is `WaterHealthStory.chapter_09` in `farm/tests/story_ch09_10.py`, run by
 `farm/tests/test_e2e_ch09_10.py` after chapters 0-8.
 
 The catalogue's plan gives chapter 9 "water, sensors and alarms" (BEHAVIOUR-CATALOGUE.md). This chapter is the water a
@@ -31,6 +30,7 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
 | Water chemistry (`/operations/water/`) | **Latest**: one row per unit's middle point (a unit without one is a row of its own that says so), and the other points of an owner with a sample in the last 30 days; each value judged, and the critical and warning points counted. Filters by site and by the point's status (critical, warning). **History** (`?view=history`, or an owner or a point in the address): the samples of 30 days back by default, at most 366 (the page says when it cut), 50 a page, each judged; "alerts only" judges the whole span first. | farm/water/views.py:150-170, 181-228, 235-278; farm/water/views.py:51-54; farm/water/read.py:98 |
 | Record water sample (`/operations/water/record/`) | One sample at one point. Opened from a unit, a loop or a piece of equipment it offers that owner's active points, the middle one chosen; opened from nothing, every active point grouped by owner. The time defaults to now on the site's clock, to the minute; each value's help shows the fish's limits there. | farm/water/views.py:751-778; farm/forms/water.py:251-317, 100-102 |
 | Water round (`/operations/water/round/`) | The middle points of a site's units and loops (a production department or a system narrows it), one row each, at one time and from one source; other kinds of point and the equipment's when asked. The columns default to the morning round's: temperature, oxygen in mg/L and in %. Empty rows are skipped; the rest are recorded together or not at all. | farm/water/views.py `record_round`; farm/forms/water.py `RoundScopeForm`, `RoundForm`, `RoundRowForm`; what every round shares: farm/rounds.py, farm/forms/rounds.py, templates/farm/round.html |
+| Temperature days (`/operations/water/temperature-days/`) | The days closed with a probe's temperature for the withdrawals' degree-days, newest first: the place, the day's figure, who closed or corrected it; filters, 50 a page. | Water chemistry: Read; farm/water/days_page.py |
 | Void water sample (`/operations/water/void/<pk>/`) | Voids a sample with a reason. The history offers it only for a sample inside the window. | farm/water/views.py:848-867, 267-271 |
 | Tank › Water (`/operations/units/<pk>/water/`) | New look only: every parameter on one time axis, sensors and samples together, the fish's limits as bands, the NH₃-N per sample, gaps and events. In the classic look the address redirects to the unit's history on Water chemistry. | farm/water/views.py:708-723 |
 | System › Water (`/operations/systems/<pk>/water/`) | The same for a recirculating system, each of its points side by side, loop first. Classic: its history. | farm/water/system_page.py:1-6, 21-30 |
@@ -109,7 +109,7 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
 ### The temperature a ration is read at
 - From the unit's own-water points first, then its system's loop, then the loops of the systems that system is nested
   in; sensors and samples together (farm/feeding/temperature.py:1-14).
-- **The newest fresh value wins.** With nothing fresh, the newest of all, **however old** (owner amendment A11), and
+- **The newest fresh value wins.** With nothing fresh, the newest of all (owner amendment A11), and
   the board says so: "Based on the temperature from 09.12.2026 08:00 (2 days old)" (farm/feeding/temperature.py:15-17,
   53-65, 90-107). Past the platform owner's limit (48 hours: Platform settings) a temperature profile in force for the
   fish gives the ration instead, said with why: "at 10.2 °C, temperature profile Test salmon water; the measured 11.0 °C
@@ -192,5 +192,4 @@ System › Water exist in the new look only (farm/water/views.py:710-716; farm/w
 
 ## Bugs (sure of)
 
-None in the product's behaviour. A stale docstring: farm/feeding/temperature.py:13 says the temperature's freshness is
-24 hours in farm/water/parameters.py; it is reference data (WaterFreshness), as parameters.py itself says (10-11).
+None in the product's behaviour.

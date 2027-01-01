@@ -1,5 +1,6 @@
 # Review notes: wip/owner-settings
 
+**Working notes of November 2026; the branch has landed.** "Not fixed", "weak points" and the names of functions and settings are of those days. What holds today is in the README and in `docs/behaviour/`.
 The owner's platform settings, opening balances, the alarms app (F-091) and the alarm plan's defects (§2.3) and rules as
 user data (§7c), then an independent cross review of round 2 (8b1f576) and its fixes. Every behaviour was written as a
 test first and seen failing for the right reason (the `Test:` commits), then fixed in its own commit.

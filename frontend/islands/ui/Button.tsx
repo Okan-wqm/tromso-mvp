@@ -52,19 +52,3 @@ export function LinkButton({ href, variant = 'secondary', icon, children }: Link
     </a>
   );
 }
-
-export interface IconButtonProps extends Omit<AriaButtonProps, 'className' | 'style' | 'children'> {
-  icon: IconName;
-  /** what it does, for a screen reader and the tooltip: "Edit Test Site North" */
-  label: string;
-  tone?: 'danger';
-}
-
-/** The square icon button (a row's pencil, a dialog's close): its name is its label. */
-export function IconButton({ icon, label, tone, ...rest }: IconButtonProps) {
-  return (
-    <AriaButton {...rest} className={tone === 'danger' ? 'icon-button icon-button-danger' : 'icon-button'} aria-label={label}>
-      <Icon name={icon} />
-    </AriaButton>
-  );
-}

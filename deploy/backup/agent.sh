@@ -380,6 +380,10 @@ restore_dump() {
     die "pg_restore failed ($status)"
   fi
   if [ "$status" != 0 ]; then log "pg_restore: TimescaleDB's installation row was already there (kept the new one)"; fi
+  # the release step, before anything serves, then has every stored figure built again and takes the mark off (core/rev.py
+  # RESTORED); a dump from before the revisions has no such table, and no stored figure
+  psql -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF to_regclass('public.core_rev') IS NOT NULL THEN
+    COMMENT ON TABLE public.core_rev IS 'restored: every stored figure is to be built again'; END IF; END \$\$" > /dev/null
   psql -X -v ON_ERROR_STOP=1 -c 'ANALYZE' > /dev/null
   log "restore done"
 }

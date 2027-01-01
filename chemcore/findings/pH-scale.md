@@ -1,5 +1,6 @@
 # The scale of a pH: the selector, its conversion and its check (2026-11-12)
 
+The numbers below are formula 3's. The application converts by **formula 4** (since 2026-11-19), whose offset between the free and the NBS scale is another one (README, The NBS pH in salt water): the selector, its refusals and what is stored are as written here, and `manage.py rederive_ph` puts the samples stored before on the NBS scale by the new formula.
 The K_NH4 panel (2026-11-10, decision row 6) found the largest single hazard of the ammonia chemistry not in a constant
 but in the pH: every pH the application takes is on the NBS scale, and a seawater pH is often measured on another (a
 sensor or an indicator calibrated with TRIS reads on the total scale). The panel decided the label and proposed "an

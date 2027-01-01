@@ -22,11 +22,13 @@ import json
 import re
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import cache
 from itertools import product
 from unittest import mock
 
 from django.core.serializers.json import DjangoJSONEncoder
+from django.db import transaction
 from django.test import Client, TestCase
 from django.urls import URLResolver, get_resolver, reverse
 from django.urls.converters import IntConverter, UUIDConverter
@@ -382,7 +384,9 @@ STOCK_FIGURES = ('inventory:storage',)
 #     cells' text), a chart's drawn values and the need it says in words, the file's need_kg and projected_stock_kg;
 #     each must still read as kilos (`kilos`: a quantity or a dash, a number, the file's decimal), never a word, date or
 #     count (F4-3);
-#   - one anonymous line at most per list, of its fixed shape (`anonymous`): its kilos alone free (F4-2).
+#   - one anonymous line at most per list, of its fixed shape (`anonymous`): its kilos alone free (F4-2);
+#   - the amount to order of a feed the work eats (ORDER; package 10, D6): a dash and that same line's words in its place,
+#     fixed too, and no kilo: the amount would be right only for who can read all it is worked out from.
 # What follows from the kilo sums alone is within the decision too: the day a feed runs out, its order-by day, so its
 # status and the rows' order (and a row's last day eaten). The guard's world (world.build_feed) is built so that the
 # work's kilos move none of these (5,000 kg on hand, every batch counted the same days), so here every other row, day,
@@ -395,6 +399,11 @@ KILOS_ONLY = ('inventory:feed_plan', 'inventory:feed_plan_line')
 KILOS = (re.compile(r'\.cells\.(today|need|stock)\.text$'), re.compile(r'\.series\[\d+\]\.values\[\d+\]$'),
          re.compile(r'\.file\[\d+\]\.(need_kg|projected_stock_kg)$'))
 KILOS_SAID = 'Need to the horizon'                          # the chart's words: [term, text]
+# The amount to order with the work's feed in it (inventory/feed_plan_page.py order_cell, _file_rows): [(where, what it reads)].
+ORDER = ((re.compile(r'\.cells\.order$'), {'text': '\u2014', 'href': None, 'strong': False, 'chip': None, 'chips': [],
+                                            'sub': ['No amount: difference from confidential work.']}),
+         (re.compile(r'\.file\[\d+\]\.(order_kg|order_arrives_on|order_covers_to|missing_before_it_arrives_kg)$'), ''),
+         (re.compile(r'\.file\[\d+\]\.order_note$'), 'confidential_work'))
 # One quantity as the pages write it in English, signed or not (inventory's `quantity` and `delta`: "4,997.32 kg",
 # "0.525 kg", "-1.5 kg", "+56.16 kg"), or a dash: one number by the amount rule (under a kilogram to three decimals,
 # else two; no leading zero, so "01.12" or "12.2026" is no amount) and its unit, no other word or number (F4-3, F6-6);
@@ -518,7 +527,9 @@ def anonymous(rows, path):
 
 def apart(before, after, path=''):
     """Every place `after` (the answer with X) differs from `before` (without) beyond the feed plan's allowance (KILOS,
-    KILOS_SAID, ANONYMOUS): ['path: before / after']."""
+    KILOS_SAID, ANONYMOUS, ORDER): ['path: before / after']."""
+    if any(after == said and rule.search(path) for rule, said in ORDER):
+        return []
     if any(rule.search(path) for rule in KILOS):
         return [] if kilos(before) and kilos(after) else [f'{path}: not kilos: {before!r:.200} / {after!r:.200}']
     if isinstance(before, dict) and isinstance(after, dict):
@@ -649,6 +660,9 @@ class NonInterferenceTests(TestCase):
         drill = reverse('inventory:feed_plan_line', args=[self.site.pk, self.plan_feed.pk])
         drill = eating[f':inventory:feed_plan_line {drill}'].drawn['props']['sections']
         self.assertIn('confidential', [row['key'] for section in drill for row in section['rows']], 'the anonymous line')
+        amounts = [answers[':inventory:feed_plan'].drawn['props']['table']['rows'] for answers in (without, eating)]
+        self.assertEqual([[row['cells']['order']['text'] for row in rows if row['cells']['order']['sub']] for rows in amounts],
+                         [['0\xa0kg'], ['\u2014']], 'an amount without X, and none with it')
         with self.subTest('X eating'):
             found = self.differences(without, eating, kilos=True)
             self.assertFalse(found, f'{len(found)} differences with X eating:\n' + '\n'.join(found))
@@ -709,6 +723,52 @@ class NonInterferenceTests(TestCase):
                          named['sections'][0]['rows'][0]['cells']['need'])
         self.assertIn('confidential', [row['key'] for row in outsider['sections'][1]['rows']])
         self.assertIn(f'T-09 · {self.ahead_batches[0].code}', str(named))
+
+    def standing_answers(self, user=None):
+        """What `user` (the outsider when none) reads in both looks of build_standing's tank and its tables: every list, and
+        the pages and dialogs of the tank, its batch and its two rows."""
+        tank, batch = self.standing_tank.pk, self.standing_batch.pk
+        start = (self.today - timedelta(days=30)).isoformat()
+        paths = [(name, reverse(name, args=args) + query) for name, args, query in (
+            ('farm:production_plan', [tank, batch], ''), ('farm:production_plan', [tank, batch], f'?from={start}'),
+            ('farm:batch_plan', [], f'?batch={batch}'), ('farm:stock_batch', [batch], ''), ('farm:feeding_record', [tank], ''),
+            *((f'farm:{model}_{page}', [row.pk], '') for page in ('detail', 'edit', 'delete') for model, row in (
+                ('protocolassignment', self.standing_row), ('temperatureprofileassignment', self.standing_profile_row))),
+            ('farm:feedingprotocol_detail', [self.protocol.pk], ''), ('farm:temperatureprofile_detail', [self.profile.pk], ''),
+            ('farm:tank_detail', [tank], ''))]
+        found = {}
+        for look in ('', 'next'):
+            client = in_look(Client(), look)
+            client.force_login(user or self.researcher)
+            for name, path in paths:
+                found[f'{look}:{name} {path}'] = self.answer(client, name, path)
+            found.update({f'{look}:{name}': page for name, page in self.lists(user or self.researcher, look).items()})
+        return found
+
+    def test_a_trial_without_a_diet_takes_no_table_from_an_open_tank(self):
+        # EXP-LATE-1: a tank fed by the farm's own open-ended table is booked by a confidential trial that has no diet.
+        # Before its day 0 and after its last day the tank is open, and who is not in the trial reads of it, on every
+        # page that shows a ration, a table or a plan, what they would read without the trial. Their table was hidden
+        # from them whole: "No protocol is assigned", no ration on the meal board, for fish they feed.
+        still = mock.patch(CLOCK, return_value=timezone.now())
+        still.start()
+        self.addCleanup(still.stop)
+        world.build_open(self)
+        world.build_feed(self)
+        world.build_standing(self)
+        without = self.standing_answers()
+        board = without[':farm:meal_board'][1].decode()
+        self.assertIn('T-07', board)
+        for when, first, last in (('booked ahead', 3, 30), ('ended', -20, -5)):
+            with self.subTest(when), transaction.atomic():
+                world.build_standing_trial(self, self.today + timedelta(days=first), self.today + timedelta(days=last))
+                with_z = self.standing_answers()
+                found = self.differences(without, with_z)
+                self.assertFalse(found, f'{len(found)} differences with a trial {when}:\n' + '\n'.join(found))
+                met = [name for name, answer in sorted(with_z.items())
+                       if world.CANARY.encode() in (answer.data if isinstance(answer, Drawn) else answer[1])]
+                self.assertFalse(met, 'the canary')
+                transaction.set_rollback(True)
 
     def test_a_share_of_the_water_or_the_systems_alone_reads_the_feed_plan_as_kilos(self):
         # Review REVIEW-5 F5-2: X's lead shares one part of X: its water with one person, its systems with another.

@@ -498,13 +498,14 @@ class PageTests(FeedPlanWorld, TestCase):
         rows = list(csv.reader(io.StringIO(response.content.decode())))
         self.assertEqual(rows[0], ['site', 'feed_code', 'feed', 'date', 'need_kg', 'projected_stock_kg', 'on_hand_kg',
                                    'reorder_level_kg', 'lead_time_days', 'lead_time_source', 'runs_out_on', 'order_by',
-                                   'status'])
+                                   'status', 'runs_out_without_expiring_lots_on', 'order_kg', 'order_arrives_on',
+                                   'order_covers_to', 'missing_before_it_arrives_kg', 'order_note'])
         f3 = [row for row in rows[1:] if row[1] == 'GR-6']
         self.assertEqual([(row[3], row[4], row[5]) for row in f3], [
             (self.ahead(0).isoformat(), '0.000', '0.000'), (self.ahead(1).isoformat(), '11.000', '-11.000'),
             (self.ahead(2).isoformat(), '12.088', '-23.088'), (self.ahead(3).isoformat(), '13.283', '-36.371')])
-        self.assertEqual(f3[0][8:], ['2', 'supplier', self.ahead(1).isoformat(), self.ahead(-2).isoformat(),
-                                     'critical'])
+        self.assertEqual(f3[0][8:13], ['2', 'supplier', self.ahead(1).isoformat(), self.ahead(-2).isoformat(),
+                                       'critical'])
         self.assertEqual(len(rows) - 1, 4 + 4 + 1)       # Tromso: Grower 6 and Grower 4 to D3, Start 2 today only
         unknown = self.client.get(self.url, {'ui': 'classic', 'site': 'not-a-site'})
         self.assertEqual(len(unknown.context['lines']), 5)    # an unknown site is no filter
@@ -697,6 +698,25 @@ class KeptPagesTests(FeedPlanWorld, TestCase):
         html = render_next(self.client, reverse('inventory:feed_plan_line', args=[self.bergen.pk, self.f2.pk]),
                            language='en')
         keep('feeding-feed-plan-line-en', {'island': 'list-page', 'props': props_of(html, 'list-page')})
+
+    def test_the_widest_table_is_kept_in_both_looks(self):
+        """A long feed and a long site, a lot that expires, an amount with its reorder level, a feed without a delivery time and
+        a batch not counted far enough: what the table of an office screen has to hold (prodrest.pages.ts, 1280 px)."""
+        PlatformSettings.objects.update(feed_plan_cover_days=3)
+        Site.objects.filter(pk=self.bergen.pk).update(name='Bergen Hatchery and Research Station')
+        Feed.objects.filter(pk=self.f1.pk).update(name='Trial diet EPA+DHA 1.0 % 3 mm')
+        Feed.objects.filter(pk=self.f3.pk).update(manufacturer=None)
+        services.receive(self.user, supplier=self.mill, day=self.day(1),
+                         lines=[(self.f2, 'TONIGHT', self.today, self.bergen_store, D(30), None, '')])
+        self.user.groups.add(role('Feed editor', 'change_feed'))
+        url = reverse('inventory:feed_plan')
+        for language in ('en', 'nb', 'tr'):
+            props = props_of(render_next(self.client, url, language=language), 'list-page')
+            self.assertEqual(len(props['table']['rows']), 5)
+            keep(f'feeding-feed-plan-wide-{language}', {'island': 'list-page', 'props': props})
+            html = self.client.get(url, {'ui': 'classic'}).content.decode()
+            keep(f'feeding-feed-plan-classic-{language}', {
+                'look': 'classic', 'html': re.search(r'<main.*?</main>', html, re.S).group(0)})
 
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)

@@ -3,8 +3,9 @@ the shortest path from the rules (inventory/fold.py says them; README: Store). T
 of the product's folds or readers, and begins nowhere but at the beginning. Slow, and meant to be."""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from math import ceil
 from zoneinfo import ZoneInfo
 
 from django.db.models import Q
@@ -202,3 +203,27 @@ def left_by_departures(item, without=None, also=None):
             if index < len(counts):
                 kilos = listed.get(counts[index][1], ZERO)
     return left
+
+
+def planned(today, need, lots, level, lead, cover):
+    """What the feed plan says ahead of lots on hand ([(expiry day or None, kilos)]) and of what is eaten from today on (`need`, a
+    list of kilos), read the other way round than the plan does: lot after lot, the one that expires first first, each filling the
+    earliest days still empty up to its expiry. (the first day something is missing; the kilos to order so that `cover` days from
+    the arrival after `lead` days are fed and `level` is there after them; the kilos missing before it arrives.)"""
+    arrives, last = today + timedelta(days=lead), today + timedelta(days=lead + cover - 1)
+
+    def eaten(until):
+        empty, left = {day: kilos for index, kilos in enumerate(need) if (day := today + timedelta(days=index)) <= until}, ZERO
+        for expiry, kilos in sorted(lots, key=lambda lot: lot[0] or date.max):
+            for day in sorted(empty):
+                if expiry is None or day <= expiry:
+                    given = min(kilos, empty[day])
+                    kilos, empty[day] = kilos - given, empty[day] - given
+            if expiry is None or expiry > until:
+                left += kilos
+        return {day: kilos for day, kilos in empty.items() if kilos}, left
+
+    missing, left = eaten(last)
+    early = sum(kilos for day, kilos in missing.items() if day < arrives)
+    short = sum(missing.values()) - early + max((level or ZERO) - left, ZERO)
+    return min(eaten(today + timedelta(days=len(need)))[0], default=None), ceil(short), early

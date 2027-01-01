@@ -4,11 +4,9 @@ the page cannot show another rule."""
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.translation import gettext_lazy
 
-from core import access, audit
+from core import access, audit, copies
 from farm.models import TemperatureProfile, TemperatureProfilePoint
 from farm.models.assignment import ProtocolStatus
 
@@ -25,25 +23,15 @@ def describe(profile):
                      for point in profile.points.order_by('weight_g')) or None
 
 
-def copy_name(name):
-    """The first free name of a copy: "Smolt RAS (copy)", then "(copy 2)" and so on."""
-    import re
-    base = re.sub(r' \(copy(?: \d+)?\)$', '', name)
-    taken = {item.lower() for item in TemperatureProfile.objects.values_list('name', flat=True)}
-    for number in range(1, 1000):
-        candidate = f'{base} (copy)' if number == 1 else f'{base} (copy {number})'
-        if candidate.lower() not in taken and len(candidate) <= TemperatureProfile._meta.get_field('name').max_length:
-            return candidate
-    raise ValidationError(_('Rename the profile first: its copies have used every name.'))
-
-
 def duplicate(user, profile, snapshot):
-    """A draft copy of the profile and its points, to change and assign from a date; logged as created."""
+    """A draft copy of the profile and its points, to change and assign from a date; logged as created. Its name is a copy's
+    (core.copies)."""
     access.require(user, ADD)
-    with transaction.atomic():
-        source = TemperatureProfile.objects.get(pk=profile.pk)
-        copy = TemperatureProfile(name=copy_name(source.name), status=ProtocolStatus.DRAFT, created_by=user,
-                                  updated_by=user, **{name: getattr(source, name) for name in COPIED})
+    source = TemperatureProfile.objects.get(pk=profile.pk)
+
+    def create(name):
+        copy = TemperatureProfile(name=name, status=ProtocolStatus.DRAFT, created_by=user, updated_by=user,
+                                  **{field: getattr(source, field) for field in COPIED})
         copy.full_clean()
         copy.save()
         TemperatureProfilePoint.objects.bulk_create([
@@ -52,6 +40,8 @@ def duplicate(user, profile, snapshot):
         with audit.source_language():
             audit.record_create(user, copy, {**snapshot(copy), str(POINTS): describe(copy)})
         return copy
+
+    return copies.make(TemperatureProfile, source.name, create)
 
 
 @dataclass(frozen=True)

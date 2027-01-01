@@ -53,14 +53,18 @@ function initPaint(table: HTMLTableElement, form: HTMLFormElement): void {
   form.hidden = false;
   const chosen = form.querySelector<HTMLInputElement>('input[name="shift"]');
   const buttons = [...form.querySelectorAll<HTMLButtonElement>('button[data-shift]')];
+  const apply = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   const selected = new Set<HTMLTableCellElement>();
   if (!chosen) return;
+  // Nothing to apply without a shift and a day, and the button says so (the new look's: ui/RosterGrid.tsx).
+  const fit = (): void => { if (apply) apply.disabled = !chosen.value || selected.size === 0; };
 
   const mark = (cell: HTMLTableCellElement, on: boolean): void => {
     cell.classList.toggle(SELECTED, on);
     cell.setAttribute('aria-selected', String(on));
     if (on) selected.add(cell);
     else selected.delete(cell);
+    fit();
   };
   const clear = (): void => [...selected].forEach((cell) => mark(cell, false));
 
@@ -70,9 +74,11 @@ function initPaint(table: HTMLTableElement, form: HTMLFormElement): void {
       chosen.value = same ? '' : (button.dataset.shift ?? '');
       for (const other of buttons) other.setAttribute('aria-pressed', String(other === button && !same));
       if (same) clear();
+      fit();
     });
   }
   form.querySelector<HTMLElement>('[data-roster-clear]')?.addEventListener('click', clear);
+  fit();
 
   // While something is chosen, a click on a cell selects it; the cell's own link (its plan in a dialog) is not followed.
   table.addEventListener('click', (event) => {
@@ -84,12 +90,8 @@ function initPaint(table: HTMLTableElement, form: HTMLFormElement): void {
     mark(cell, !selected.has(cell));
   }, true);
 
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', () => {
     form.querySelectorAll('input[name="cells"]').forEach((input) => input.remove());
-    if (!chosen.value || selected.size === 0) {
-      event.preventDefault();
-      return;
-    }
     for (const cell of selected) {
       const input = document.createElement('input');
       input.type = 'hidden';

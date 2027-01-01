@@ -28,6 +28,8 @@ interface Entry {
 interface KnowledgeRow { key: string; text: string; source: string; href: string; kind: ChipKind; chip: string }
 
 export interface CompanyProps {
+  /** what a person whose role opens none of the figures is told, in place of the board */
+  empty: { title: string; text: string } | null;
   today: { title: string; meta: string; tiles: TileData[] };
   sites: { title: string; link: Link; columns: Record<string, string>; rows: SiteRow[]; none: string; empty: string | null } | null;
   alarms: { title: string; link: Link; safety: string | null; columns: Record<string, string>; rows: AlarmRow[];
@@ -51,7 +53,8 @@ function TileOf({ tile }: { tile: TileData }) {
   );
 }
 
-export function Company({ today, sites, alarms, people, upcoming, feed, messages, activity, knowledge }: CompanyProps) {
+export function Company({ empty, today, sites, alarms, people, upcoming, feed, messages, activity, knowledge }: CompanyProps) {
+  if (empty) return <EmptyState title={empty.title}>{empty.text}</EmptyState>;
   return (
     <Plates>
       <Plate title={today.title} meta={today.meta} span={12}>

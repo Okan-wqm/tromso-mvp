@@ -31,9 +31,9 @@ D = Decimal
 CELL_FROM, CELL_UNTIL = 15, 8          # days ago
 
 
-def build(cls):
-    """T-05, batch E fed 0.4 kg every day for 19 days, and trial X's cell on T-05 from 15 to 8 days ago; `cls.protocol`
-    is E's table (FCR 1.00, 4 and 20 °C), `cls.experiment` X."""
+def build(cls, until=CELL_UNTIL):
+    """T-05, batch E fed 0.4 kg every day for 19 days, and trial X's cell on T-05 from 15 to `until` (8) days ago;
+    `cls.protocol` is E's table (FCR 1.00, 4 and 20 °C), `cls.experiment` X."""
     world.build_open(cls)
     cls.tank = make_unit('T-05', cls.hall)
     cls.batch = stock_fish(cls.boss, cls.tank, 1000, '50', days_ago=20, species=cls.salmon, name='E')
@@ -44,7 +44,7 @@ def build(cls):
     for column, sfr in (('4', '1.00'), ('20', '2.00')):
         ProtocolRate.objects.create(band=band, temperature_c=D(column), sfr_pct=D(sfr))
     ProtocolAssignment.objects.create(protocol=protocol, batch=cls.batch, valid_from=cls.today - timedelta(days=20))
-    began, ended = cls.today - timedelta(days=CELL_FROM), cls.today - timedelta(days=CELL_UNTIL)
+    began, ended = cls.today - timedelta(days=CELL_FROM), cls.today - timedelta(days=until)
     cls.experiment = experiment = Experiment.objects.create(
         code=next_code(Experiment, f'E-{cls.today.year}-'), name='Diet trial', site=cls.site, species=cls.salmon,
         duration_days=(ended - began).days, starts_on=began, hypothesis='More protein', primary_endpoint='bfcr')

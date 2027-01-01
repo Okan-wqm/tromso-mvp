@@ -3,7 +3,8 @@ change is never stored without its log row (or the other way round).
 
 The log is language-neutral at rest: labels, record types and enumerated values are stored as their
 English msgids whatever language the person who made the change was using, an enumerated value with the
-context of its label, and shown translated (AuditLog.shown_changes). Build every snapshot inside
+context of its label, and shown translated (AuditLog.shown_changes); a date is stored ISO and a number with a
+point, and shown the way the reader's language writes them (`spoken`). Build every snapshot inside
 `source_language()` (core.crud does); a person's own text (names, descriptions) is stored as written and
 never translated."""
 import contextvars
@@ -25,7 +26,8 @@ from django.utils.functional import Promise
 from django.utils.text import capfirst
 from django.utils.translation import gettext, gettext_lazy as _, gettext_noop, pgettext
 
-from . import sealing
+from . import numbers, sealing
+from .dates import logged_dates
 from .models import AuditLog
 
 
@@ -203,7 +205,7 @@ def _hidden_entries(model, found, only=None):
         # An entry is hidden when its record is hidden for the record's part or for any part its entries hold
         # (`log_parts`: an experiment's entries hold its design and its places, review L6).
         for part in dict.fromkeys((seal.part, *seal.log_parts)):
-            rows = sealing.hidden(seal, part, depth=sealing.seal_depth(seal.model))
+            rows = sealing.hidden(seal, part, depth=sealing.seal_depth(seal.model), said=True)
             if rows is None:
                 continue
             each = (models.Q(entity_type__in=entity_types(seal.model))
@@ -519,20 +521,77 @@ def in_words(value):
 
 
 @functools.cache
-def _named_with_a_context():
-    """{(kind of record, label): (context, msgid)}: the columns whose name says what it is a word of (a site's "State" is a
-    county, not a status). An entry's labels are its keys, plain words that others search it by, so the context of one is
-    found here when it is shown."""
+def _logged_fields():
+    """{(kind of record, label): (the label as it is translated, its field)}: what the keys of the log's entries name. An
+    entry's keys are plain English words that others search it by; the field behind one is found here when it is shown:
+    how its name is written (a site's "State" is a county, not a status; "pH" keeps its small p) and what its values are
+    (`spoken`). A tab's own labels (Meta.labels) beside the fields' names."""
+    from .crud import Resource      # core.crud writes the log
+    found = {}
     with source_language():
-        return {(str(model._meta.verbose_name), capfirst(str(field.verbose_name))): (context, str(field.verbose_name))
-                for model in apps.get_models() for field in model._meta.fields
-                if (context := context_of(field.verbose_name))}
+        for model in apps.get_models():
+            for field in (*model._meta.fields, *model._meta.many_to_many):
+                found.setdefault((str(model._meta.verbose_name), capfirst(str(field.verbose_name))), (field.verbose_name, field))
+        for tab in Resource.registry:
+            labels = getattr(getattr(tab.form_class, 'Meta', None), 'labels', None) or {}
+            for field in (*tab.model._meta.fields, *tab.model._meta.many_to_many):
+                if field.name in labels:
+                    found.setdefault((tab.entity_type(), str(labels[field.name])), (labels[field.name], field))
+    return found
+
+
+# What a label calls its unit, in brackets at its end: "Feed given (kg)".
+_UNIT_OF_A_LABEL = re.compile(r'\(([^()]+)\)$')
+
+
+@functools.cache
+def _logged_labels():
+    """({label: {whether a field of that name holds decimal numbers}}, {the units the names of such fields end in}): what the
+    label alone says of a value whose field is gone (renamed or removed since the entry was written)."""
+    kinds, units = {}, set()
+    for (_kind, label), (_words, field) in _logged_fields().items():
+        kinds.setdefault(label, set()).add(_is_decimal(field))
+        if _is_decimal(field) and (unit := _UNIT_OF_A_LABEL.search(label)):
+            units.add(unit[1])
+    return kinds, units
+
+
+def _is_decimal(field):
+    return isinstance(getattr(field, 'output_field', field), (models.DecimalField, models.FloatField))
 
 
 def label_in_words(entity_type, label):
-    """The name of a changed value in the active language."""
-    context, msgid = _named_with_a_context().get((entity_type, label), (None, label))
-    return capfirst(pgettext(context, msgid)) if context else gettext(label)
+    """The name of a changed value in the active language: its field's own name, or the plain word where no field has it
+    (a value a service words itself, a field gone since)."""
+    words, _field = _logged_fields().get((entity_type, label), (None, None))
+    if words is None:
+        return gettext(label)
+    words = str(words) if isinstance(words, Promise) else gettext(words)
+    return words if words[1:2].isupper() else capfirst(words)         # pH, not PH
+
+
+_PLAIN_NUMBER = re.compile(r'-?[0-9]+(?:\.[0-9]+)?')
+
+
+def spoken(entity_type, label, value):
+    """A stored text or number of an entry in the active language. The field behind its label decides: a decimal number is
+    said as the field's pages say it (12.000 is 12 kg: with a point it read as twelve thousand in Turkish),
+    never what only looks like one (a serial number 12.000, a version); where the field is gone its label does (a name that
+    other records' decimal fields alone have, or one that ends in the unit of such a field: "(kg)"). A date or moment that
+    is the whole value, or a part of a record's name, is dd.mm.yyyy; in what no field holds, a sentence the product wrote,
+    each date and each number with its unit."""
+    _words, field = _logged_fields().get((entity_type, label), (None, None))
+    kinds, units = _logged_labels()
+    if field is not None:
+        decimal = _is_decimal(field)
+    elif label in kinds:
+        decimal = kinds[label] == {True}
+    else:
+        decimal = (unit := _UNIT_OF_A_LABEL.search(label)) is not None and unit[1] in units
+    if decimal and not isinstance(value, bool) and _PLAIN_NUMBER.fullmatch(str(value)):
+        return numbers.said(str(value), getattr(field, 'said_at', 0))
+    sentence = field is None and label not in kinds
+    return numbers.logged_numbers(logged_dates(value, sentence), sentence) if sentence else logged_dates(value)
 
 
 def _display(instance, field):

@@ -1,13 +1,12 @@
 # Chapter 5: storage and inventory
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 22beb99d (2026-12-06), on the branch
-`wip/behaviour-ch04-05`; every claim cites the file and line it was read from. The end-to-end walk of this chapter is
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 22beb99d (2026-12-06);
+every claim cites the file and line it was read from, as the lines stood then. The end-to-end walk of this chapter is
 `StoreStory.chapter_05` in `farm/tests/story_ch04_05.py`, run by `farm/tests/test_e2e_ch04_05.py` after chapters 0-4.
 
-**The store keeps feed and, since slice 1 of plan/medicine-stock (wip/medicine-stock-1), medicines.** A store item links
+**The store keeps feed and medicines.** A store item links
 to a feed or to a medicine; chemicals and consumables are not kept. What follows is the feed store as it was walked, and
-section 5.6 says what medicines add (5-G1: the owner decided on 2026-12-06 that medicine stock and lots are in the MVP;
-the taking of a medicine for a treatment is slice 2). What the store's book draws from the feeding records (the days of cover, the feeding
+section 5.6 says what medicines add, the taking of a medicine for a treatment among it. What the store's book draws from the feeding records (the days of cover, the feeding
 beyond the book, which lot was fed first) needs fish and feedings; it is described here from the code and held by
 inventory/tests. Chapter 8 walks the days of cover and the lot fed first; the feeding beyond the book and a draw from an
 expired lot are not walked (8.3).
@@ -52,7 +51,7 @@ There is no export (5-G6). `manage.py check_inventory` checks the whole ledger f
 ### Items and lots
 
 - **An item is a feed in the store**, made the first time the feed is delivered or given a reorder level; a person never
-  picks an item (inventory/models.py:149-191; inventory/services.py:81-92). It links to a feed only (5-G1).
+  picks an item (inventory/models.py:149-191; inventory/services.py:81-92). A medicine is the other kind of item (5.6).
 - **A lot** is the number and expiry printed on the bag, both optional for feed; a lot without a number is one per expiry
   date. The delivery (or count) that first names a lot makes it; a known number with another expiry is refused; a lot
   whose every line is voided goes with them (inventory/models.py:194-226; inventory/services.py:95-134, 497-501). Walked:
@@ -80,7 +79,7 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   delivery (`supplier_ack`, `expired_ack`, `no_lot_ack`), shown in Movements, and the log's entry is critical with the
   words. Walked: the vet not offered; a cost
   without its currency refused; two lots delivered, the flash and the log's lines word for word.
-- **Issue** (for a use other than feeding: treatment, samples, maintenance, other) and **write-off** (expired, damaged,
+- **Issue** (for a use other than feeding: samples, maintenance, other; a medicine for a treatment is taken from the treatment, 5.6) and **write-off** (expired, damaged,
   contaminated, spilled, other): one lot out of one location; "other" needs its words (inventory/models.py:246-259;
   inventory/services.py:428-441; farm/stock/services.py:1044-1046). Walked: an issue with "other" and no notes refused; a
   write-off of 700 kg from 600 refused ("Only 600 kg of Test Grower 3 mm (TG-3), lot L-2612, are in TSI-1 on
@@ -141,7 +140,7 @@ lot in a location below 0 on its day or later; then it writes the activity log.
 - **A row at nothing:** an item with a reorder level at a live location of the site, and a feed of the store fed there in
   the last 7 days, keep their row at 0 kg (inventory/read.py `overview`); the company overview names every location of the
   site below its level.
-- **Expiring** within 30 days (up to today + 30), **expired** before today (inventory/read.py:371-378). Walked: L-2612
+- **Expiring** within the platform setting's days (30 unless changed, 5.6), **expired** before today (inventory/read.py:371-378). Walked: L-2612
   expiring on today + 30; L-2599 expired.
 - **Value** = on hand × the lot's average delivered cost, per currency, never added across currencies; a lot delivered in
   two currencies has a value in each, by what was paid in it (inventory/read.py `costs`, `Bucket.value`). Walked: L-2611 (1500 × 18.40 + 500 × 19.00) ÷ 2000 =
@@ -175,7 +174,7 @@ templates/inventory/storage_next.html:59). The looks
 test opens the issue dialog in the new look from the feed store's row of L-2611 (the lot in its location chosen from the
 row) and reads the Storage page's menu word in English, Norwegian and Turkish (Storage, Lager, Depo).
 
-## 5.6 Medicines in the store (slice 1 of plan/medicine-stock/SPEC.md)
+## 5.6 Medicines in the store
 
 - **A medicine is a second kind of item**, in the same ledger, fold and write path (inventory/models.py `InventoryItem`:
   `medicine`, the exactly-one check, `category` → `medicines`). It is counted as the product in **kg or L**, said once
@@ -225,14 +224,14 @@ row) and reads the Storage page's menu word in English, Norwegian and Turkish (S
 
 ## GAPS
 
-Owner decisions of 2026-12-06 that bear on this chapter: medicine stock and lots are in the MVP (5-G1, to be built); and
+Owner decisions of 2026-12-06 that bear on this chapter: medicine stock and lots are in the MVP (5-G1, built: 5.6); and
 for the feeding the store draws (chapter 8): feed given outside the temperature table counts as growth at the nearest
 row of the table, shown as "fed outside the table" (8-G1), and the 10 % acknowledgement of a feeding reads the
 estimated current biomass, not the book's (8-G2).
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 5-G1 | **high: DECIDED, in the MVP** (owner, 2026-12-06: medicine stock and lots are in the MVP). Slice 1 (the store half, 5.6) on wip/medicine-stock-1; the taking for a treatment is slice 2 (plan/medicine-stock/SPEC.md) | **No medicine stock.** The store keeps feed only: an item links to a feed and nothing else, the supplier categories the store offers are feed's, and the rule that a medicine's lot needs its number and expiry (owner decision Q-S5) cannot be reached. A medicine cabinet can be made as a location, but holds nothing a treatment draws from: a treatment's amount used is not taken from any lot, and a treatment has no field for the medicine's lot at all (farm/models/health.py:316-363), so which lot of a medicine treated which fish cannot even be typed. Chemicals and consumables are not stocked either. | inventory/models.py:149-191; inventory/forms.py:29-30, 174-175; inventory/services.py:55-57, 104-107 |
+| 5-G1 | closed (owner, 2026-12-06: medicine stock and lots are in the MVP) | The store kept feed only. Medicines are kept with their lots, and a treatment's medicine is taken from a lot (5.6), so which lot treated which fish is known. Chemicals and consumables are not stocked. | inventory/models.py `InventoryItem`, `TreatmentDraw`; inventory/services.py `draw_for_treatment` |
 | 5-G2 | **medium** (FIXED for a delivery, audit of 2026-12-26: asked with a tick, stored as `supplier_ack`, logged critical, never refused; a return to one is not asked: the goods leave) | **A delivery or a return from a blocked or suspended supplier was accepted** without a word (the store's side of 4-G1). | inventory/forms.py:165-175; inventory/services.py:301-309 |
 | 5-G3 | **medium-high** (stock integrity) (FIXED on wip/core-fixes-3, red in run 47685328132: a day is cut at each count of a location in the order entered; what is entered after a count comes after it, from what it counted; the story's walk above is the fixed one. Left for the owner (Q-S7's mirror): a departure entered before a count and covered only by an arrival entered after it is now refused, and a delivery back-dated or re-entered after a same-day count adds to what was counted) | **A same-day operation entered after a count of its location is taken in by the count, without a word.** By decision a count sets the location at the end of its day (owner decision Q-S7; README.md:3118-3121; held by inventory/tests/test_fold.py:113), but nothing says so when a later entry is swallowed, and the write path checks only that nothing goes below 0. Walked as it is, each voided again: a delivery of 10 kg recorded after the count vanishes into a −10 kg variance; **a transfer of 400 kg out of the counted store makes stock**: the store stays at the counted 1490 kg while the sea store goes from 400 to 800 kg (the farm's total from 2490 to 2890 kg, 400 kg that do not exist, counted in the sea site's days of cover and value), and the count's L-2611 variance turns from −30 into +370; **the expired lot the count found cannot be written off the same day** (the Stock tab offers its 20 kg; the write-off is refused with "Only 0 kg ... in TFS-1 on 20.11.2026", since a day's departures come before its counts). Not fixed here: on the core bugs list. Fix at one layer: refuse an operation in a counted location dated on or before the count's day and entered after it ("void the count first"), or ask. | inventory/fold.py:5-30, 170-238; inventory/services.py:312-337 |
 | 5-G4 | low-medium (FIXED for a delivery, audit of 2026-12-26: a lot expired on the day it came is asked with a tick, stored as `expired_ack`, logged critical, never refused; one a count finds is recorded, it is on the shelf) | **An expired lot was delivered or counted without a word**; it shows as expired on the overview afterwards. | inventory/services.py:104-129; inventory/read.py:374-378 |

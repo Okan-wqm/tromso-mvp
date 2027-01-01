@@ -76,10 +76,10 @@
   },
   "rows": [
    {
-    "key": "0e0633e7-773f-4720-b7e5-98c19e9602cb",
+    "key": "96b24c25-c11b-4757-be69-b7c51c71eca9",
     "name": "Test Site North",
     "code": "TSN",
-    "href": "/sites/0e0633e7-773f-4720-b7e5-98c19e9602cb/",
+    "href": "/sites/96b24c25-c11b-4757-be69-b7c51c71eca9/",
     "type": "Land-based facility",
     "status": "critical",
     "units": "1",
@@ -95,10 +95,10 @@
     "onSite": "3"
    },
    {
-    "key": "33e1e15b-4a4f-4581-b8b5-0125662978ea",
+    "key": "935716dd-78fc-4c5b-80bc-ee322fa3ad8b",
     "name": "Test Site South",
     "code": "TSS",
-    "href": "/sites/33e1e15b-4a4f-4581-b8b5-0125662978ea/",
+    "href": "/sites/935716dd-78fc-4c5b-80bc-ee322fa3ad8b/",
     "type": "Sea cage",
     "status": "critical",
     "units": "1",
@@ -237,7 +237,7 @@
   },
   "rows": [
    {
-    "key": "0e0633e7-773f-4720-b7e5-98c19e9602cb-5c84b1c5-b9b2-4640-aec4-17b405078a3e",
+    "key": "96b24c25-c11b-4757-be69-b7c51c71eca9-104badcb-e06c-4018-bbf3-3ff8b169acb7",
     "item": "Test Feed (TFE)",
     "site": "Test Site North",
     "onHand": "0.00 kg",
@@ -246,7 +246,7 @@
     "note": "TS-01, below the reorder level of 600 kg"
    },
    {
-    "key": "0e0633e7-773f-4720-b7e5-98c19e9602cb-fa0b35e7-ed01-48d5-916a-45da61c547da",
+    "key": "96b24c25-c11b-4757-be69-b7c51c71eca9-83458133-1c08-4d3f-9132-52765f281c6f",
     "item": "Test Grower 4 (TG-4)",
     "site": "Test Site North",
     "onHand": "1,475 kg",
@@ -266,23 +266,23 @@
   },
   "rows": [
    {
-    "key": "39e82ca8-a8a6-41a9-afda-62fbe883eb33",
+    "key": "9a630e80-e076-48fb-8a61-efaf63837089",
     "title": "Test long channel",
-    "href": "/messages/39e82ca8-a8a6-41a9-afda-62fbe883eb33/",
+    "href": "/messages/9a630e80-e076-48fb-8a61-efaf63837089/",
     "text": "Test message 60 of 60.",
     "when": "23.11.2026 13:41"
    },
    {
-    "key": "f4c09194-f3fd-467c-abc2-99bae57f3745",
+    "key": "d6bd9b74-ef22-4a24-a1f0-c82175061323",
     "title": "Test channel",
-    "href": "/messages/f4c09194-f3fd-467c-abc2-99bae57f3745/",
+    "href": "/messages/d6bd9b74-ef22-4a24-a1f0-c82175061323/",
     "text": "A test message to the channel.",
     "when": "23.11.2026 12:41"
    },
    {
-    "key": "0735277e-461e-4c8b-983c-a03eddc2d37d",
+    "key": "4ea3e96c-04c2-42d8-975f-55d485748701",
     "title": "Test Writer",
-    "href": "/messages/0735277e-461e-4c8b-983c-a03eddc2d37d/",
+    "href": "/messages/4ea3e96c-04c2-42d8-975f-55d485748701/",
     "text": "A second test answer,\non two lines.",
     "when": "23.11.2026 12:40"
    }
@@ -298,7 +298,7 @@
   "critical": "Critical",
   "entries": [
    {
-    "key": "d3b26518-de63-4493-96ab-63e1bde75bb2",
+    "key": "64a8bcdf-30c4-40da-b706-a9b58d702e79",
     "action": "Changed",
     "critical": false,
     "record": "Channel · TEST-2 › TEST-P",
@@ -310,7 +310,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "0d4783e0-7fe2-4acf-bb68-c8602559d562",
+    "key": "121b3c96-e719-48a8-8cf3-dc68a6abec36",
     "action": "Changed",
     "critical": false,
     "record": "Channel · TEST-2 › TEST-P",
@@ -322,7 +322,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "d1e453d4-e7fb-4193-8f1f-61fb3395e2aa",
+    "key": "44e35852-5eec-4b21-9852-8f1b5d35afa8",
     "action": "Changed",
     "critical": false,
     "record": "Knowledge entry · A reviewed test statement.",
@@ -334,7 +334,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "3e591598-7646-41db-ad96-fdc9d8229932",
+    "key": "4a484681-7377-4726-b08f-83ae3d45176e",
     "action": "Created",
     "critical": false,
     "record": "Knowledge entry · A reviewed test statement.",
@@ -346,7 +346,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "d513e67e-b021-4eac-a130-d6b4ab3e2074",
+    "key": "0ff99b8a-0d23-4bff-a7d9-57c59a67abc0",
     "action": "Changed",
     "critical": false,
     "record": "Feeding protocol · Test assigned protocol",
@@ -368,22 +368,23 @@
   },
   "rows": [
    {
-    "key": "67e61218-477b-47ab-a226-9175ec82fdf3",
+    "key": "0d8338dc-dcb9-4a74-be2d-74257a49bde2",
     "text": "A reviewed test statement.",
     "source": "Test document (n.d.)",
-    "href": "/knowledge/entries/67e61218-477b-47ab-a226-9175ec82fdf3/view/",
+    "href": "/knowledge/entries/0d8338dc-dcb9-4a74-be2d-74257a49bde2/view/",
     "kind": "ok",
     "chip": "Reviewed"
    },
    {
-    "key": "540293ce-6a71-417c-b177-98df104a48ca",
+    "key": "125eac0a-3404-4a53-9dee-00d4c530973b",
     "text": "A test statement.",
     "source": "Test document (n.d.)",
-    "href": "/knowledge/entries/540293ce-6a71-417c-b177-98df104a48ca/view/",
+    "href": "/knowledge/entries/125eac0a-3404-4a53-9dee-00d4c530973b/view/",
     "kind": "neutral",
     "chip": "Draft"
    }
   ],
   "empty": null
- }
+ },
+ "empty": null
 }

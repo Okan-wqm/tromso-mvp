@@ -19,7 +19,7 @@ from .crud import is_modal
 from .dates import company_zone, read_day
 from . import accountmail, audit, sealing, signin
 from .find import matching
-from .language import account_language, is_supported, save_account_language
+from .language import account_language, is_supported, remember_in_browser, save_account_language
 from .middleware import sent_from, stays
 from .models import AuditLog
 
@@ -54,6 +54,9 @@ class SetPasswordView(auth_views.PasswordResetConfirmView):
                          {accountmail.LINK_SENT_TO_LABEL: [None, self.user.email]},
                          entity_type=audit.entity_type_of(type(self.user)))
         signin.remember(self.request, self.user.get_username())     # the way in past others' wrong passwords
+        language = account_language(self.user)
+        if language:                       # the pages that follow, "Password saved" and the sign-in, know nobody yet
+            remember_in_browser(response, language)
         return response
 
     def get_form(self, form_class=None):

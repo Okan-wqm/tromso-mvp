@@ -13,6 +13,7 @@
 //     signed in now. Nothing is ever sent again by itself: it may be another person;
 //   - refused in any other way: the server's words, above the buttons.
 import { label, required, SAID } from './dom.js';
+import { heldLinks } from './link-list.js';
 
 const SAVE_WAIT = 60_000;       // ms a sending may take before it counts as unanswered
 const UPLOAD_WAIT = 600_000;    // the same with a file, on a slow network
@@ -122,18 +123,19 @@ export function showMessages(page: Document): void {
   else document.querySelector('main')?.prepend(...said);
 }
 
-/** The files chosen in a form: no page of the server's brings them back. */
-export function filesOf(form: HTMLFormElement): Map<string, FileList> {
-  return new Map([...form.querySelectorAll<HTMLInputElement>('input[type="file"]')]
+/** What a form holds that no page of the server's brings back, and how it is put into the same fields of the form drawn
+ * since: the files chosen, but not in a field the server says is wrong, and the links held back (link-list.ts). */
+export function unsentOf(form: HTMLFormElement): (drawn: HTMLFormElement) => void {
+  const files = new Map([...form.querySelectorAll<HTMLInputElement>('input[type="file"]')]
     .flatMap((input) => (input.name && input.files?.length ? [[input.name, input.files] as const] : [])));
-}
-
-/** Puts them into the same fields of the form drawn since, but one the server says is wrong. */
-export function putFiles(files: Map<string, FileList>, form: HTMLFormElement): void {
-  for (const input of form.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
-    const chosen = files.get(input.name);
-    if (chosen && !input.closest('.has-error') && input.getAttribute('aria-invalid') !== 'true') input.files = chosen;
-  }
+  const links = heldLinks(form);
+  return (drawn) => {
+    for (const input of drawn.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
+      const chosen = files.get(input.name);
+      if (chosen && !input.closest('.has-error') && input.getAttribute('aria-invalid') !== 'true') input.files = chosen;
+    }
+    links(drawn);
+  };
 }
 
 /** Closes a form while it is out, so that what is shown is what is saved, and gives what opens it again. */

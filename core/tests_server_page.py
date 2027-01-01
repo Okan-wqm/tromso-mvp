@@ -136,6 +136,9 @@ class NamesTests(SimpleTestCase):
             yield 'bad', f'certificate {name}'
         for name in re.findall(r'^ +run ([a-z_]+)', (BASE / 'deploy' / 'web' / 'jobs.sh').read_text(encoding='utf-8'), re.M):
             yield 'bad', f'jobs {name}'
+        for names in re.findall(r'^CHECKS="([a-z_ ]+)"$', (BASE / 'deploy' / 'web' / 'jobs.sh').read_text(encoding='utf-8'), re.M):
+            for name in names.split():
+                yield 'bad', f'jobs {name}'
 
     def test_every_check_the_heartbeat_names_has_its_words(self):
         found = {name: kind for kind, name in sorted(self.names(), reverse=True)}        # a `bad` of a name wins
@@ -145,8 +148,15 @@ class NamesTests(SimpleTestCase):
                     if server.check_of(name).label == name or (kind == 'bad' and not server.check_of(name).wrong)}
         self.assertEqual(nameless, {'server page'})
 
+    def test_a_failing_check_of_the_records_stands_with_the_records_and_says_what_to_do_next(self):
+        for name in server.RECORDS:
+            with self.subTest(name=name):
+                check = server.check_of(f'jobs {name}')
+                self.assertEqual(check.group, 'records')
+                self.assertRegex(str(check.wrong), 'did not finish. Ask whoever runs the server ')
+
     def test_no_words_are_kept_for_a_check_that_is_gone(self):
-        known = {*server.CHECKS, *(f'service {name}' for name in server.SERVICES), *(f'jobs {name}' for name in server.JOBS)}
+        known = {*server.CHECKS, *(f'service {name}' for name in server.SERVICES), *(f'jobs {name}' for name in [*server.JOBS, *server.RECORDS])}
         self.assertEqual(known - {name for _kind, name in self.names()}, set())
         self.assertEqual({judge for _name, _label, judge in server.FACTS} - known, set())
 

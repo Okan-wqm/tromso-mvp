@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
 from .dates import logged_dates, moment_name
+from .numbers import logged_numbers
 from .ranges import InstantRange
 from .sealing import SealedMixin
 
@@ -327,8 +328,9 @@ class AuditLog(models.Model):
         return gettext(self.entity_type)
 
     def shown_label(self):
-        """The record's name as a page shows it, its dates dd.mm.yyyy (the stored row keeps them ISO)."""
-        return logged_dates(self.entity_label)
+        """The record's name as a page shows it, its dates dd.mm.yyyy and its amounts in the language's own writing (the
+        stored row keeps them ISO and with a point)."""
+        return logged_numbers(logged_dates(self.entity_label))
 
     def shown_changes(self):
         """[(label, old, new)] in the active language. The stored rows stay in English. A private value is shown as
@@ -336,19 +338,19 @@ class AuditLog(models.Model):
         one place a stored value becomes text on a page (the activity log and a record's History tab), so no page
         prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; ". A value that names
         records some readers may not see (core.audit.sealed: a withdrawal's warnings gone past) is said for whoever is
-        reading (core.audit.said)."""
-        from .audit import SEALED, in_words, label_in_words, said
+        reading (core.audit.said). A number is said as its field's pages say it, never as it is stored (core.audit.spoken)."""
+        from .audit import SEALED, in_words, label_in_words, said, spoken
 
-        def shown(value):
+        def shown(label, value):
             if isinstance(value, list):
                 nested = bool(value) and all(isinstance(item, list) for item in value)
-                return ('; ' if nested else ', ').join(shown(item) for item in value)
+                return ('; ' if nested else ', ').join(shown(label, item) for item in value)
             if isinstance(value, dict) and SEALED in value:
-                return shown(said(value))
+                return shown(label, said(value))
             if isinstance(value, dict):
                 return in_words(value)
-            return logged_dates(value)
-        return [(label_in_words(self.entity_type, label), shown(old), shown(new))
+            return spoken(self.entity_type, label, value)
+        return [(label_in_words(self.entity_type, label), shown(label, old), shown(label, new))
                 for label, (old, new) in self.changes.items()]
 
 
@@ -464,12 +466,13 @@ RATION_TEMPERATURE = (0, 40)         # °C a ration may be read at without a mea
 RATION_TEMPERATURE_AGE = (1, 8760)   # hours a measured temperature gives a ration for: an hour at least, a year at most
 PLAN_BATCH_CELLS = (1, 5000)         # days of the shift schedule planned in one go: one at least; a bound on one request
 # The feed plan (inventory/feed_plan.py): the days a batch is fed on after its target is reached, the days a batch without
-# a target is counted over, how soon an order-by day is a warning, and how many days before the stock runs out a delivery
-# should arrive.
+# a target is counted over, how soon an order-by day is a warning, how many days before the stock runs out a delivery
+# should arrive, and how many days from the day it arrives an order is to cover (a day at least; a year at most).
 FEED_PLAN_MARGIN_DAYS = (0, 365)
 FEED_PLAN_DEFAULT_DAYS = (1, 3650)
 FEED_PLAN_WARNING_DAYS = (0, 365)
 FEED_PLAN_ORDER_MARGIN_DAYS = (0, 365)
+FEED_PLAN_COVER_DAYS = (1, 365)
 # Feeding: above which share (%) of the fish's estimated biomass a day's feed is asked again (farm/feeding/services.py), and
 # after how many days since the last measured weight the pages say "weigh soon" and "weigh now" (farm/feeding/read.py).
 FEEDING_ACK_PERCENT = (1, 100)
@@ -540,7 +543,9 @@ class PlatformSettings(AuditedModel):
     - The feed plan (inventory/feed_plan.py, the owner's decisions of 30.11.2026): how many days a batch is fed on after
       the day its target weight is reached (a safety margin, 10), over how many days a batch without a target is
       counted (90), how many days before an order-by day the plan warns (7), and how many days before the stock runs out a
-      delivery should arrive (2; the owner's answer of 30.11.2026: order by = runs out − delivery time − these days).
+      delivery should arrive (2; the owner's answer of 30.11.2026: order by = runs out − delivery time − these days), and
+      how many days from the day it arrives an order is to cover (30: an order a month, and well inside the 90 days a
+      batch without a target is counted over, past which no amount can be said).
     - The store (inventory/read.py): how many days before a lot's expiry, a medicine's or a feed's, the Storage overview
       lists it as expiring (30, the value the code held; plan/medicine-stock/SPEC.md 2.3).
     - Signing in (core/signin.py): how many wrong passwords before the next try waits (5), how long it waits first (30 s,
@@ -617,6 +622,9 @@ class PlatformSettings(AuditedModel):
     feed_plan_order_margin_days = models.PositiveSmallIntegerField(
         _('Feed plan: a delivery arrives this many days before the stock runs out'), default=2,
         validators=[MinValueValidator(FEED_PLAN_ORDER_MARGIN_DAYS[0]), MaxValueValidator(FEED_PLAN_ORDER_MARGIN_DAYS[1])])
+    feed_plan_cover_days = models.PositiveSmallIntegerField(
+        _('Feed plan: an order covers this many days from the day it arrives'), default=30,
+        validators=[MinValueValidator(FEED_PLAN_COVER_DAYS[0]), MaxValueValidator(FEED_PLAN_COVER_DAYS[1])])
     feeding_ack_percent = models.PositiveSmallIntegerField(
         _('Feeding: a day’s feed above this much of the biomass is asked again (%)'), default=10,
         validators=[MinValueValidator(FEEDING_ACK_PERCENT[0]), MaxValueValidator(FEEDING_ACK_PERCENT[1])])
@@ -754,6 +762,7 @@ class PlatformSettings(AuditedModel):
                                         ('feed_plan_default_days', FEED_PLAN_DEFAULT_DAYS),
                                         ('feed_plan_warning_days', FEED_PLAN_WARNING_DAYS),
                                         ('feed_plan_order_margin_days', FEED_PLAN_ORDER_MARGIN_DAYS),
+                                        ('feed_plan_cover_days', FEED_PLAN_COVER_DAYS),
                                         ('feeding_ack_percent', FEEDING_ACK_PERCENT), ('weigh_soon_days', WEIGH_DAYS),
                                         ('weigh_now_days', WEIGH_DAYS),
                                         ('expiry_warning_days', EXPIRY_WARNING_DAYS), ('signin_tries', SIGNIN_TRIES),

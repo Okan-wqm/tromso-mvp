@@ -13,7 +13,6 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -120,7 +119,7 @@ def feeding_records(request):
     if request.GET.get('format') in export.FILES:
         return export.answer(records, request.GET['format'] == 'excel')
     totals = records.aggregate(count=Count('pk'), kilos=read.given(), **export.FIRST_AND_LAST)
-    page = Paginator(records, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = query.paged(records, PAGE_SIZE, request.GET.get('page'))
     rows = list(page.object_list)
     fed = read.batches_fed(rows)
     outside = read.fed_outside(rows)                     # counted at the table's nearest column (8-G1)
@@ -248,7 +247,7 @@ def _by_day(request):
                         'fast': share.end.fast.why(day) if share.end.until is not None else ''} for share in shares],
             'corrections': [{'correction': correction, 'batch': batches[correction.batch_id]}
                             for correction in corrections.get((unit_id, day), [])]})
-    page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = query.paged(rows, PAGE_SIZE, request.GET.get('page'))
     kept = {key: value for key, value in params.items() if value}
     calculated = [row['unit_day'].calculated_kg for row in rows if row['unit_day'] is not None]
     return _page(request, 'farm/feeding_list.html', _context(
@@ -404,7 +403,8 @@ def noticed(record, unlisted):
     # is, from their last feeding; a cleaner fish's feeding is not the salmon's (the handling check's rule, D-1)
     broken = fast_broken(record.unit, record.date, read.fed_moment(record), record.target)
     if broken is not None:
-        found.append(broken.broken_text(read.last_fed_at(record.unit, broken.on, batch=broken.item.batch).moment))
+        last = read.last_fed_at(record.unit, broken.on, batch=broken.item.batch)
+        found.append(broken.broken_text(None if last.hidden else last.moment))
     if record.feed.feed_type == Feed.Type.MEDICATED and not health_withdrawal.covered(record):
         # Medicated feed holds the fish with an unknown withdrawal until its treatment is recorded.
         found.append(_('No in-feed treatment covers this day: record it under Health › '
@@ -421,6 +421,7 @@ def record_feeding(request, pk):
     withheld = bool(stock_read.withheld([unit]))
     context = _context(unit=unit, stock=stock, heading=_('Record feeding'), back_url=back, withheld=withheld)
     draft = request.method == 'POST' and DRAFT in request.POST
+    reads = request.user.has_perm(VIEW)
     if withheld and (request.method == 'GET' or draft):
         return dialogs.page(request, 'farm/stock_operation.html', context)        # says why nothing is recorded here
 
@@ -428,14 +429,14 @@ def record_feeding(request, pk):
         return next_meal(unit) if request.GET.get('meal') == 'next' else None
 
     def shown(form, meal, **kwargs):
-        form.say_feed()
+        form.say()
         return dialogs.page(request, 'farm/feeding_form.html', {
             **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to), **_fasting(unit, form.fish)}, **kwargs)
     if draft:
         # The day, the feed or whom it is for changed: the dialog again for them, nothing saved.
-        return shown(FeedingForm(unit=unit, stock=stock, draft=request.POST), meal_asked())
+        return shown(FeedingForm(unit=unit, reads=reads, stock=stock, draft=request.POST), meal_asked())
     if request.method == 'POST':
-        form = FeedingForm(request.POST, unit=unit, stock=stock)
+        form = FeedingForm(request.POST, unit=unit, reads=reads, stock=stock)
         if form.is_valid():
             try:
                 with already.sending(form):
@@ -459,7 +460,7 @@ def record_feeding(request, pk):
     replaced = _replaced(request, unit)
     # Enter again (the list's): the voided record's feeding, on its day and of its fish, its place in the store's book kept
     # on its day
-    form = FeedingForm(unit=unit, stock=stock, initial={} if replaced is None else {
+    form = FeedingForm(unit=unit, reads=reads, stock=stock, initial={} if replaced is None else {
         'replaces': replaced.pk, 'date': replaced.date, 'feed': replaced.feed_id, 'amount_kg': replaced.amount_kg,
         'meals': replaced.meals, 'time': replaced.time, 'feeder': replaced.feeder_id, 'notes': replaced.notes,
         'target': replaced.target})

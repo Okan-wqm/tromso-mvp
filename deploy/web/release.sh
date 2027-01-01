@@ -6,6 +6,7 @@
 #   2. every CHECK constraint the unapplied migrations add, tried against the rows there are (a broken row is named
 #      before anything is migrated, never found by a migration stopping half-way)
 #   2b. the migrations
+#   2c. after a restore of a dump (agent.sh restore-dump marks it), and only then: every stored figure is built again
 #   3. the app role's rights on what the migrations made (deploy/db/sql/grants.sql)
 #   4. the uploaded files readable for the proxy, which sends them (an installation from before, a restore)
 #   5. the static files of this image, with hashed names, copied to the volume the proxy serves; the files of the
@@ -18,6 +19,8 @@ echo "release: the unapplied migrations' CHECK constraints against the rows ther
 python manage.py check_pending_constraints
 echo "release: migrate"
 python manage.py migrate --no-input
+echo "release: after a restore, the stored figures"
+python manage.py core_rev_rebuild --after-restore
 echo "release: the app role's rights"
 python - <<'PY'
 import os

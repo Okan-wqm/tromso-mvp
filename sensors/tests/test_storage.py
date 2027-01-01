@@ -98,6 +98,30 @@ class StorageTests(TestCase):
             'the daily job sensors_refresh_late is missing: readings written before the refresh window would not reach '
             'the rollups'])
 
+    def test_a_job_switched_off_or_run_less_often_than_it_was_made_is_named(self):
+        """A job that is there and never runs is no better than one that is missing (FBK-2): each of the six the migrations
+        make, switched off and then set to once a year, is named with the way back; one run more often is the farm's own."""
+        made = rows("SELECT job_id, proc_name, schedule_interval FROM timescaledb_information.jobs WHERE job_id >= 1000 "
+                    'ORDER BY job_id')
+        self.assertEqual(len(made), 6, made)
+        self.assertEqual(len(storage.EVERY), 6)
+        for job, proc, every in made:
+            with self.subTest(job=job, proc=proc):
+                one('SELECT count(*) FROM alter_job(%s, scheduled => false)', [job])
+                off = storage.problems()
+                self.assertEqual(len(off), 1, off)
+                self.assertRegex(off[0], rf'^job {job} \({proc}( of sensors_\w+)?\) is switched off: .*'
+                                         rf'alter_job\({job}, scheduled => true\)$')
+                one("SELECT count(*) FROM alter_job(%s, scheduled => true, schedule_interval => INTERVAL '365 days')", [job])
+                seldom = storage.problems()
+                self.assertEqual(len(seldom), 1, seldom)
+                self.assertRegex(seldom[0], rf'^job {job} \({proc}( of sensors_\w+)?\) runs every 365 days, 0:00:00, not '
+                                            rf'every {every} as it was made: ')
+                one(seldom[0].split('SELECT ', 1)[1].join(('SELECT count(*) FROM ', '')))        # what it says to type
+                self.assertEqual(storage.problems(), [])
+                one("SELECT count(*) FROM alter_job(%s, schedule_interval => INTERVAL '1 minute')", [job])
+                self.assertEqual(storage.problems(), [])
+
     def test_the_late_limit_must_end_a_day_inside_the_rollups_refresh_window(self):
         """L + 1 < W (the consensus' hard CHECK L < W), checked against the policies as they stand: here as if their
         window were 60 days, against the late limit of 60 (the hour's policy is the older job, listed first)."""

@@ -670,6 +670,7 @@ class TemperatureProfileTests(PlanTestCase):
             # the feed plan's page of the unit's feed at its site: the batches that eat it, each with its temperatures
             'feed plan': lambda look: self.client.get(reverse('inventory:feed_plan_line', args=[
                 unit.production_department.site.pk, self.feed.pk]), {'ui': look}),
+            'feeding round': lambda look: self.client.get(reverse('farm:feeding_round'), {'site': self.bergen.pk, 'ui': look}),
         }
         from .test_ration_source_said import RATION_PAGES
         self.assertEqual(set(pages), RATION_PAGES)
@@ -714,7 +715,7 @@ class TemperatureProfileTests(PlanTestCase):
         plan = 'no temperature measured: plan at 12.0 °C, the species optimum — record a temperature'
         said = {name: plan if name in ('growth plan', 'batch plan', 'production plans', 'feed plan') else ration
                 for name in ('meal board', 'drawer', 'feeding days', 'record meal', 'growth plan', 'batch plan',
-                             'production plans', 'monitor card', 'feed plan')}
+                             'production plans', 'monitor card', 'feed plan', 'feeding round')}
         self.assert_says(self.ration_pages(self.t2), said)
         profile = {name: 'temperature profile Hall A' for name in said}
         self.assert_says(self.ration_pages(self.t1), profile)
@@ -872,6 +873,9 @@ class TemperatureProfileTests(PlanTestCase):
         copy = TemperatureProfile.objects.get(name='Hall A (copy)')
         self.assertEqual((copy.status, sorted(copy.points.values_list('weight_g', 'temperature_c'))),
                          ('draft', [(D('0.00'), D('10.0')), (D('100.00'), D('12.0'))]))
+        TemperatureProfile.objects.filter(pk=copy.pk).update(name='H' * 100)            # any length is copied (FBK-1)
+        self.client.post(reverse('farm:temperatureprofile_duplicate', args=[copy.pk]))
+        self.assertEqual(TemperatureProfile.objects.get(name=f'{"H" * 92}… (copy)').points.count(), 2)
         twice = self.client.post(reverse('farm:temperatureprofile_points', args=[copy.pk]), rows_data(
             'points', [{'weight_g': '0', 'temperature_c': '9'}, {'weight_g': '0', 'temperature_c': '11'}],
             record=copy))

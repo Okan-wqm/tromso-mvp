@@ -95,7 +95,7 @@ def _sites(user, now, attention, asked=None):
         for site_id, row in rows.items():
             row['attention'] = by_site[site_id] if site_id in by_site else alarms.attention(asked, site=site_id)
     return {'rows': list(rows.values()), 'count': len(sites),
-            'by_status': [(label, sum(1 for site in sites if site.status == value)) for value, label in Site.Status.choices
+            'by_status': [(value, sum(1 for site in sites if site.status == value)) for value in Site.Status.values
                           if any(site.status == value for site in sites)]}
 
 

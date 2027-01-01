@@ -464,10 +464,11 @@ class Fast:
         farm.feeding.read.last_fed_at, whichever was entered last; review 4 of core-fixes-2, L1): This feeding is after the
         fast began (02.12.2026 12:00): the fish fast 35.5 h before 04.12.2026, and the rule asks for 36 h. A rule that asks
         degree-days says the rule alone (they are not hours): … the fast before 04.12.2026 now counts from the last
-        feeding, and the rule asks for 20 degree-days."""
+        feeding, and the rule asks for 20 degree-days; and so do the words where the last one lies in confidential work the
+        person may not read (`last` None: LastFed.hidden)."""
         params = {'start': shown_moment(self.starts_at, self.item.unit),
                   'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text()}
-        if self.requirement.degree_days:
+        if self.requirement.degree_days or last is None:
             return _('This feeding is after the fast began (%(start)s): the fast before %(date)s now counts from the '
                      'last feeding, and the rule asks for %(asks)s.') % params
         return _('This feeding is after the fast began (%(start)s): the fish fast %(hours)s before %(date)s, and the '

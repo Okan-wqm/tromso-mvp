@@ -38,7 +38,7 @@ class SealedPlaceTestCase(NoMidnightInside, TestCase):
         cls.sealed_tank = cls.sealed_tanks[2]
 
     def said(self, response):
-        return html.unescape(response.content.decode())
+        return html.unescape(world.page_text(response))
 
     def save(self, user, url, data):
         self.client.force_login(user)

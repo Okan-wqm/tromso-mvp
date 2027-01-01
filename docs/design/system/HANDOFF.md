@@ -1,6 +1,8 @@
 # Suderra Platform design system: hand-off for the implementer
 
-This folder is the design system for the Suderra app. Apply it to the Django templates and `static/css` as described below. `README.md` is the brand book (rules); this file says how to get there from today's code.
+**Carried out: nothing here is left to do.** This is the instruction the first release was built from (the shell and three Production pages, November 2026), kept to explain the previews and the old variables' new names. What holds today is `README.md` (the brand book): six themes, not five (Industry came later and is the new look's default), the fonts served by the app itself, the language switch in the top bar, every colour in `tokens.json`.
+
+This folder is the design system for the Suderra app. `README.md` is the brand book (rules); this file says how the app's code of that time was brought to it.
 
 ## What is in this folder
 

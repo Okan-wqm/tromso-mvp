@@ -1,9 +1,8 @@
 # Chapter 8: feeding — records, meal board, rations, acknowledgements, the estimate between weighings
 
-Part of the behaviour catalogue (owner, 2026-11-27). Drafted read-only at `main` 2793ce7d, its citations moved to
-`main` 16656f18 (2026-12-07) on the branch `wip/behaviour-ch06-08`; every claim cites the file and line it was read
-from. What the walk does is checked by it; the claims on code changed since the draft (fasting, the first day's ration,
-the estimate's credit, a Closed site, the backdating window) were read again; the rest is the draft's reading, cited.
+Part of the behaviour catalogue (owner, 2026-11-27). Every claim cites the file it was read from; a line number is that of
+`main` 16656f18 (2026-12-07), so today the named function is further up or down. What the walk does is checked by it; the rest
+is a reading of the code.
 The end-to-end walk of this chapter is `FeedingStory.chapter_08` in `farm/tests/story_ch06_08.py`, run by
 `farm/tests/test_e2e_ch06_08.py` after chapters 0-7.
 
@@ -44,6 +43,10 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
 - **The feeding round** records many at once, each as its own dialog does: all or none, every refusal and question on its own row, a
   row without an amount or with 0 skipped. What is recorded of the day already stands in the row, and what came after the page was
   opened is asked about (farm/feeding/services.py `_not_as_shown`). It asks nothing of the store, as no feeding does.
+- **Two people and one meal**: a unit's own dialog (Record meal, Record feeding, Enter again) says beside the amount what is recorded of
+  the fish it feeds on its day, and asks the round's question when somebody recorded or voided one since it was opened; also when it
+  was opened on an earlier day and is still dated that day. The tick is logged as critical ("Unusual figures confirmed"). Not shown
+  nor asked: what the person may not read (farm/forms/feeding.py `say`, `answer`).
 - **The feed must be active and not deleted** (farm/feeding/services.py:66-69). The feeds that suit the fish of the feeding's day are offered first. Another
   active feed gives a notice, not a refusal (farm/feeding/views.py:388-394).
 - **The feeder must be equipment of the Feeding category on the unit's site** (farm/models/feeding.py:20-26, 116-119).
@@ -86,9 +89,11 @@ Computed on read, never stored (farm/feeding/ration.py:1-36).
 - The table: the assignment that wins (chapter 6).
 - The band at the fish's **estimated** average (owner decision Q7).
 - The temperature, by one rule (farm/feeding/temperature.py:1-28):
-  1. the unit's own newest fresh value (24 h), else the nearest system's;
-  2. with nothing fresh, the newest of all, **however old** (owner amendment A11), saying "Based on the temperature from
-     … (5 days old)" (farm/feeding/temperature.py:57-74);
+  1. the unit's own newest fresh value (Water freshness, 24 h unless changed), else the nearest system's;
+  2. with nothing fresh, the newest of all, saying "Based on the temperature from … (5 days old)"
+     (farm/feeding/temperature.py:57-74); older than the platform owner's limit (48 h unless changed) it gives way to the
+     temperature profile in force, when there is one, and the pages say so (8-G10); without a profile it stays, **however old**
+     (owner amendment A11);
   3. with none ever recorded, the temperature profile in force at the fish's weight;
   4. else the species' optimum;
   5. else the platform's default, said: "no temperature measured: ration at 10.0 °C, the default setting — record a
@@ -105,8 +110,8 @@ Computed on read, never stored (farm/feeding/ration.py:1-36).
 - Cleaner fish without a table of their own beside production fish have no ration and **no warning** (farm/feeding/ration.py:7-11, 584-587).
 
 ### The estimate between weighings (owner requirement 2)
-Kept by the feeding walk and never written back. FCR, density and capacity read the measured book; the acknowledgement
-and the size check read the threshold's estimate, the same walk with no growth above the day's ration at any temperature,
+Kept by the feeding walk and never written back. FCR and the feed rate read the measured book; density, capacity (7-G12), the
+acknowledgement and the size check read the threshold's estimate, the same walk with no growth above the day's ration at any temperature,
 a stand-in's included (REVIEW-06-08 M5: farm/feeding/projection.py `Track.capped`, `ShareDay.capped_start_g`), so feed
 can never raise the biomass it is rationed or questioned on (FP-01) (farm/feeding/projection.py:1-7).
 - **Restart points.** It restarts at every measured point: a stocking, a weighing, a grading's remainder, fish graded

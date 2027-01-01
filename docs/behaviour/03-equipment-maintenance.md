@@ -1,7 +1,7 @@
 # Chapter 3: equipment, equipment types, maintenance
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` f3794bf8 (2026-12-04), on the branch
-`wip/behaviour-ch02-03`; every claim cites the file and line it was read from. The end-to-end walk of this chapter is
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` f3794bf8 (2026-12-04);
+every claim cites the file and line it was read from, as the lines stood then. The end-to-end walk of this chapter is
 `FarmStory.chapter_03` in `farm/tests/story_ch02_03.py`, run by `farm/tests/test_e2e_ch02_03.py` after chapters 0-2.
 
 ## 3.1 Pages and actions
@@ -98,5 +98,5 @@ farm/tests/test_setup_lists_next.py, tasks/tests/test_series.py, and the walk `f
 |---|---|---|---|
 | 3-G1 | medium (for a real farm) | **No maintenance log of equipment.** Planned maintenance is a recurring task placed on the equipment, and that works. What is missing: a service record (what was done, parts, hours, cost), operating hours, and "last service / next due" on the equipment's own page. The model says the source's maintenance schedule and operating hours were not ported, and units lost their maintenance dates. A completed maintenance task is the only trace. | farm/models/equipment.py:89-91; farm/models/tank.py:340-342; tasks/models.py:177, 345 |
 | 3-G2 | low | **A farm cannot add an equipment type**: a type missing from the catalogue needs a code change and a migration. That goes against the rule that reference data a farm would change is editable. | farm/models/equipment.py:19-28; farm/equipment_types.py:1-5 |
-| 3-G3 | low | **No sensor link on equipment** (the source had one). Sensors are bound to places through the Sensors panel (chapter 9), where equipment is not a place: to be checked in chapter 9. | farm/models/equipment.py:89-91 |
+| 3-G3 | closed | No sensor is chosen on a piece of equipment's own form (the source had one). In the Sensors panel a channel is bound to a sampling point, a system or a piece of equipment, and a device may say which piece of equipment it is. | sensors/models/binding.py `Binding.equipment`; sensors/models/device.py `Device.equipment` |
 | 3-G4 | low | **No price or location on equipment** (not ported; operating hours: 3-G1). | farm/models/equipment.py:89-91 |

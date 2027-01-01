@@ -10,7 +10,6 @@ Harvested); the void link needs the stock's void permission."""
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import permission_required
-from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -118,7 +117,7 @@ def harvests(request):
     lines = every if since is None else every.filter(operation__date__gte=since)
     # The totals count every live harvest chosen (one fold); the page is cut in the database and only its rows are built.
     live, moved = read.summary(lines)
-    page = Paginator(read.with_related(lines), PAGE_SIZE).get_page(request.GET.get('page'))
+    page = query.paged(read.with_related(lines), PAGE_SIZE, request.GET.get('page'))
     page.object_list = read.harvests(page.object_list, moved)
     grand = {total.for_food: total for total in read.totals(live, key=lambda row: 'all', label=lambda row: '')}
     can_void = request.user.has_perm(VOID)

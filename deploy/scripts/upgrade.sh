@@ -2,7 +2,7 @@
 # One command to move a farm to a new release, and one to go back (docs/ops/upgrade.md, whose steps it runs in their
 # order). As root, from deploy/:
 #
-#   sh scripts/upgrade.sh to <release tag> [--anyway]
+#   sh scripts/upgrade.sh to <release tag> [--anyway] [--withdrawals-end-earlier "<who says so, and why>"]
 #       The refusals first (nothing is touched): not root, no such release, one older than what runs, a file of the
 #       checkout changed by hand, another upgrade at work, a line of the heartbeat that fails already (--anyway goes on
 #       past those lines, and past kept messages that wait to be written). Then, stopping at the first that fails:
@@ -11,16 +11,24 @@
 #         3 settings  what its farm.env.example changed is shown; the four images of farm.env get the release's name
 #         4 images    built; then, with everything still running: the database's own version, the deploy check, the new
 #                     CHECK constraints against the rows there are
-#         5 stop      web, jobs, alarms and ingest; the moment to go back to is written down, its WAL archived, shipped
-#         6 start     the release step (migrations, rights, files), then everything
+#         5 stop      web, jobs, alarms and ingest; the end of every open medicine withdrawal is written down as the release
+#                     that ran until now works it out (its own image); the moment to go back to, its WAL archived, shipped
+#         6 start     the release step (migrations, rights, files); the withdrawals' ends as the new release works them out
+#                     against those, while nobody can harvest by them yet; then everything
 #         7 health    every service healthy
 #         8 checks    what only the superuser may set (deploy/db/sql/functions.sql, limits.sql: idempotent, every time),
 #                     the roles, the project's check, and the heartbeat's lines against those of before
 #       A stop says which step, what state the farm is in and what to do. The same command goes on from there, after a
 #       restart of the server too; with another release (a corrected one) it goes forward to that one, and the moment to
 #       go back to stays the first one's while the database holds migrations.
+#       A withdrawal that would end earlier on the new release stops step 6: fish the farm was told to hold would be free.
+#       It names them with both days, and the two ways on: keep the longer ends (manage.py withdrawal_ends compare --floor),
+#       or --withdrawals-end-earlier, which goes past the very lines that were shown and is kept in the record. A release
+#       from before that command cannot be compared: said there and again at the end, never passed over.
 #   sh scripts/upgrade.sh back
-#       To the release before. While no migration ran: the old code and images, nothing lost. After one it is a restore:
+#       To the release before. While no migration ran: the old code and images, nothing lost. It looks at the database first:
+#       one that was moved to another TimescaleDB or migrated by hand (step 4 may send a person there) is none the old release
+#       can run on, and it refuses, with nothing touched, and names the way back. After a migration it is a restore:
 #       step 1's base backup and the WAL up to the moment of step 5. It says from when everything is lost and wants that
 #       moment typed. The data it replaces is not deleted: it stays in a volume of its own, named at the end.
 #   sh scripts/upgrade.sh state
@@ -84,12 +92,13 @@ stamp() { date -u +%Y%m%dT%H%M%SZ; }
 # ---- what state the farm is in, from the record alone
 
 farm_now() {
-  case "$(get database)" in
+  case "$(get past)$(get database)" in
     going) data="its database is being put back to $(get moment)" ;;
     restored) data="its database is as it was at $(get moment)" ;;
     changed) data="its database holds migrations of the new release, all or a part of them: the release before must not be started on it" ;;
     same) data="its database is as the release before knows it: there was no migration to run" ;;
-    *) data="nothing was changed in its database" ;;
+    '') data="nothing was changed in its database" ;;
+    *) data="its database was changed by hand: $(get past). The release before must not be started on it" ;;
   esac
   case "$(get services)" in
     stopped) echo "the console, the jobs, the alarm worker and the ingest are STOPPED: nobody can sign in, no alarm is raised, and the broker keeps the sensors' messages meanwhile; $data" ;;
@@ -104,11 +113,17 @@ commands() {
   fi
   say "To go on, after that:  sh $DIR/upgrade.sh to $(get to_name)"
   say "                       (or to a corrected release, by its own tag)"
-  if [ "$(get database)" = changed ]; then
+  if [ -n "$(get past)" ]; then
+    say "To go back:            not with this script, $(get from_name) cannot run on the database: $(way_back)"
+  elif [ "$(get database)" = changed ]; then
     say "To go back:            sh $DIR/upgrade.sh back      everything since $(local_time "$(get moment)") would be lost; it asks first"
   else
-    say "To go back:            sh $DIR/upgrade.sh back      nothing is lost by it"
+    say "To go back:            sh $DIR/upgrade.sh back      nothing is lost by it (it looks first whether the database was changed by hand)"
   fi
+}
+way_back() {
+  made_at=$(get backup)
+  echo "a restore on its images, to the moment written down before that was done, or of the dump from before it (docs/ops/upgrade.md, \"When it fails\"${made_at:+; step 1 of this upgrade made a backup at $made_at})"
 }
 stopped() {  # stopped WHY WHAT-TO-DO: the end of a run that cannot go on
   trap '' INT TERM HUP
@@ -186,6 +201,22 @@ holds() { docker run --rm --entrypoint sh "$1" -c 'echo "PostgreSQL $(postgres -
 HOLDS="SELECT format('PostgreSQL %s TimescaleDB %s', current_setting('server_version_num')::int / 10000, extversion)
   FROM pg_extension WHERE extname = 'timescaledb'"
 
+made() { git ls-tree -r --name-only --full-tree "$1" | grep '/migrations/[0-9][^/]*\.py$'; }
+# What keeps the release before from being started on the database as it is, though no migration of this upgrade does: a move to
+# another TimescaleDB, or the new release's `migrate`, by hand. Asked of the image and of the code of both releases, never of
+# what the database was when the upgrade began: it may have been done by then.
+past_it() {  # in words; nothing when nothing does; 1 when it cannot be asked
+  image=$(sed -n 's/^DB_IMAGE=//p' "$DIR/images.before" | tail -n 1)
+  old=$(holds "${image:-balik-db:local}") && there=$(ask "$HOLDS") \
+    && $PSQL -c "SELECT app || '/migrations/' || name || '.py' FROM django_migrations" > "$DIR/applied" 2>> "$LOG" \
+    && made "$(get from)" > "$DIR/made.before" && made "$(get to)" > "$DIR/made.after" || return 1
+  words=''
+  [ "$old" = "$there" ] || words="it holds $there, and the image of $(get from_name) is $old"
+  only=$(grep -xFf "$DIR/made.after" "$DIR/applied" | grep -vxFf "$DIR/made.before" | LC_ALL=C sort | tr '\n' ' ')
+  [ -z "$only" ] || words="${words:+$words; }it holds migrations $(get from_name) does not have: ${only% }"
+  [ -z "$words" ] || echo "$words"
+}
+
 step_images() {
   begin "4 images" "built, and tried against the farm while it still runs"
   run dc build || stopped "an image could not be built" "read the build's last lines above (no room? no network?)"
@@ -199,6 +230,11 @@ step_images() {
     stopped "the release's database image holds $new, the farm's database $old" \
       "move it first, by hand: docs/ops/upgrade.md, \"A new TimescaleDB\" (a new PostgreSQL major is a restore into a new server)"
   fi
+  if [ "$(get database)" != changed ]; then        # else the migrations there are this upgrade's own, and its moment is from before
+    past=$(past_it) || stopped "whether $(get from_name) could run on the database again could not be asked" \
+      "is its database image still here (docker image ls), and the database healthy? See the log"
+    put past "$past"
+  fi
   run dc run --rm --no-deps -T release python manage.py check --deploy --fail-level WARNING \
     || stopped "the deploy check refuses a setting" "correct what its id above names in $ENV_FILE or in the secrets"
   run dc run --rm --no-deps -T manage python manage.py check_pending_constraints \
@@ -206,22 +242,77 @@ step_images() {
       "correct the rows named above, if any, in the console, or as the release's notes say (when the console is stopped, go back first)"
 }
 
-step_stop() {
-  begin "5 stop" "nothing writes any more; the moment to go back to"
-  if [ "$(get database)" = changed ]; then
-    say "   the database holds migrations already: the moment to go back to stays $(get moment)"
-    return
-  fi
-  if [ "$(get services)" != stopped ] && [ "$(get anyway)" != 1 ]; then
-    lines_of_heartbeat lines.now
-    if grep -q '^ok    kept waiting: WARNING' "$DIR/lines.now"; then
-      grep '^ok    kept waiting: WARNING' "$DIR/lines.now"
-      stopped "the ingest holds messages that are nowhere else, and stopping it would lose them" \
-        "wait until the heartbeat says \"no kept message waiting to be written\" (docs/ops/incident.md)"
+stop_what_writes() {
+  if [ "$(get services)" != stopped ]; then
+    if [ "$(get anyway)" != 1 ]; then
+      lines_of_heartbeat lines.now
+      if grep -q '^ok    kept waiting: WARNING' "$DIR/lines.now"; then
+        grep '^ok    kept waiting: WARNING' "$DIR/lines.now"
+        stopped "the ingest holds messages that are nowhere else, and stopping it would lose them" \
+          "wait until the heartbeat says \"no kept message waiting to be written\" (docs/ops/incident.md)"
+      fi
     fi
+    # the image the console ran on until now, by its id: farm.env has the new release's name by now
+    old=$(docker inspect -f '{{.Image}}' "$(dc ps -aq web | head -n 1)" 2>> "$LOG") || old=$(sed -n 's/^WEB_IMAGE=//p' "$DIR/images.before")
+    echo "WEB_IMAGE=${old:-balik-web:local}" > "$DIR/web.before"
   fi
   put services stopped
   run dc stop web jobs alarms ingest || stopped "a service could not be stopped" "see docker compose ps"
+}
+
+# The ends of the medicine withdrawals, by the release that ran until now and by the new one, on the same records (README,
+# Landing a change of the withdrawal rule). As root in its container: the folder is root's, and the file names the farm's fish.
+ends_before() {
+  mkdir -p "$DIR/ends" && rm -f "$DIR/ends/before.json"
+  todo="see the lines above, and the log"
+  there=$(dc --env-file "$DIR/web.before" run --rm --no-deps -T manage \
+    sh -c 'test -f farm/management/commands/withdrawal_ends.py && echo there || echo missing' 2>> "$LOG" | tail -n 1)
+  case "$there" in
+    there) ;;
+    missing) say "   NOT COMPARED: the release that ran until now cannot say where the medicine withdrawals end (it has no withdrawal_ends)"
+      return ;;
+    *) stopped "the release that ran until now could not be asked for the ends of the medicine withdrawals" "$todo" ;;
+  esac
+  run dc --env-file "$DIR/web.before" run --rm --no-deps -T -u root -v "$DIR/ends:/ends" manage \
+    python manage.py withdrawal_ends dump --out /ends/before.json \
+    || stopped "the ends of the medicine withdrawals could not be written down" "$todo"
+}
+ends_after() {
+  put not_compared ''
+  if [ ! -s "$DIR/ends/before.json" ]; then put not_compared 1; say_not_compared; return; fi
+  compare="run --rm --no-deps -T -u root -v $DIR/ends:/ends:ro manage python manage.py withdrawal_ends compare /ends/before.json"
+  run dc $compare && return
+  earlier=$(grep '^EARLIER' "$DIR/answer")
+  [ -n "$earlier" ] || stopped "the ends of the medicine withdrawals could not be compared" \
+    "see the lines above: until they are, nobody knows whether fish would be let go too early"
+  shown=$(printf '%s\n' "$earlier" | cksum)
+  if [ -n "$(get ends_taken_by)" ] && [ "$(get ends_taken)" = "$shown" ]; then
+    say "   gone past, as said on the command line: $(get ends_taken_by)"
+    return
+  fi
+  put ends_shown "$shown"
+  stopped "$(printf '%s\n' "$earlier" | wc -l) medicine withdrawal(s) would end EARLIER on $(get to_name) than the farm was told: the lines EARLIER above say which fish, until when they were held and until when they would be" \
+    "ask who answers for the fish's medicines. Then one of two, and the same upgrade again:
+  keep the longer ends (each stays as it was until a person lifts it, manage.py withdrawal_floors):
+    $COMPOSE $compare --floor --reason \"<what changed, and who said to keep them>\"
+  or let them end earlier, which the record of this upgrade keeps with who said so:
+    sh $DIR/upgrade.sh to $(get to_name) --withdrawals-end-earlier \"<who says so, and why>\""
+}
+say_not_compared() {
+  say "   NOT COMPARED: whether a medicine withdrawal ends earlier on this release than the farm was told is not known. Before"
+  say "   the next harvest or delivery, look at the end of every open withdrawal (Treatments) against what was written down before"
+}
+
+step_stop() {
+  begin "5 stop" "nothing writes any more; the withdrawals' ends as they were; the moment to go back to"
+  if [ "$(get database)" = changed ]; then
+    say "   the database holds migrations already: the moment to go back to stays $(get moment)"
+    # the farm is in use on a release that stopped later, and goes forward to another: what it was told since counts
+    if [ "$(get services)" = new ] && [ "$(get runs)" != "$(get to)" ]; then stop_what_writes; ends_before; fi
+    return
+  fi
+  stop_what_writes
+  ends_before
   todo="see the database: docker compose logs db"
   run $PSQL -c "SELECT clock_timestamp()" && date -d "$answer" > /dev/null || stopped "the database does not say its time" "$todo"
   moment=$answer
@@ -244,13 +335,12 @@ step_stop() {
   run dc exec -T backup sh $AGENT ship || stopped "the ship off the server failed" "see docs/ops/backup-and-restore.md"
 }
 
-step_start() {
-  begin "6 start" "the release step, then every service"
+release_step() {  # the release's own step alone: nothing that serves, or that closes a day, runs before the ends are compared
   before=$(get database)
   began=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   put database changed                     # until its own words say otherwise: a server may stop in the middle of it
-  run dc up -d
-  up=$?
+  run dc up -d release && run docker wait "$(dc ps -aq release | head -n 1)" && [ "$answer" = 0 ]
+  ended=$?
   words=$(dc logs --no-log-prefix --since "$began" release 2>&1) || words="release: migrate (its log cannot be read)"
   printf '%s\n' "$words" >> "$LOG"
   if [ "$before" != changed ]; then
@@ -260,17 +350,27 @@ step_start() {
       *) put database "$before" ;;
     esac
   fi
-  case "$words" in *"release: done"*) put services new ;; esac
-  if [ "$up" != 0 ]; then
+  if [ "$ended" != 0 ]; then
     printf '%s\n' "$words" | tail -n 25
     case "$words" in
-      *"release: done"*) stopped "a service did not start" "docker compose ps, and docker compose logs of the one it names" ;;
       *"release: migrate"*) stopped "the release step failed at the migrations, or after them" \
         "read its lines above. Go forward to a corrected release, or go back: what failed is not repaired by hand" ;;
       *) stopped "the release step refused before the migrations" \
         "correct what its lines above name; rows are corrected with the release before running, so go back first" ;;
     esac
   fi
+}
+
+step_start() {
+  begin "6 start" "the release step, the withdrawals' ends, then every service"
+  if [ "$(get services)" != new ]; then release_step; ends_after; fi
+  began=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  run dc up -d                             # the release step once more, which finds nothing left to do
+  up=$?
+  case "$up $(dc logs --no-log-prefix --since "$began" release 2>> "$LOG")" in
+    0*|*"release: done"*) put services new runs "$(get to)" ;;
+  esac
+  [ "$up" = 0 ] || stopped "a service did not start" "docker compose ps, and docker compose logs of the one it names"
 }
 
 healthy() {  # healthy: every service of the stack there and running, and well where it says how it is; else `unwell`
@@ -327,10 +427,17 @@ to() {
   put state done ended "$(date -u '+%Y-%m-%d %H:%M UTC')"
   say ""
   say "DONE: the farm runs on $ref."
-  if [ "$(get database)" = changed ]; then
-    say "Going back loses everything since $(local_time "$(get moment)"), and is possible from here until the next base backup:"
-  else say "Going back loses nothing (the release had no migration):"; fi
-  say "  sh $DIR/upgrade.sh back"
+  [ -z "$(get not_compared)" ] || say_not_compared
+  if [ -n "$(get past)" ]; then
+    say "There is no going back with this script: the database was changed by hand, and $(get from_name) cannot run on it"
+    say "($(get past))."
+    say "The way back is $(way_back)."
+  else
+    if [ "$(get database)" = changed ]; then
+      say "Going back loses everything since $(local_time "$(get moment)"), and is possible from here until the next base backup:"
+    else say "Going back loses nothing (the release had no migration):"; fi
+    say "  sh $DIR/upgrade.sh back"
+  fi
   say "Now sign in, look at what the release changed, record one thing, see that new readings arrive, and write the"
   say "release and the date in the farm's record. The log: $LOG"
 }
@@ -395,6 +502,18 @@ back_code() {
 back() {
   restores=0
   case "$(get database)" in changed|going) restores=1 ;; esac
+  if [ "$(get swap)" = '' ]; then
+    past=$(get past)                       # of the moment a restore goes back to; without one it is the database as it is now
+    if [ "$restores" = 0 ]; then
+      if past=$(past_it); then put past "$past"
+      elif grep -q '^past=' "$RECORD"; then  # a database the new release cannot start is a reason to go back
+        past=$(get past)
+        say "The database or its old image does not answer: gone by what step 4 found."
+      else die "whether $(get from_name) can run on the database cannot be asked: is the database running (docker compose up -d db), and the database image of before still here (docker image ls)?"; fi
+    fi
+    [ -z "$past" ] || die "$(get from_name) cannot run on the database: $past.
+The way back is $(way_back)."
+  fi
   if [ "$restores" = 1 ] && [ "$(get swap)" = '' ]; then
     say_loss
     since=$(local_time "$(get moment)")
@@ -524,8 +643,20 @@ if [ "$command" = back ]; then
   exit 0
 fi
 
-ref=$2 anyway=0
-case "${3:-}" in '') ;; --anyway) anyway=1 ;; *) usage ;; esac
+ref=$2 anyway=0 taken_by=''
+shift 2
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --anyway) anyway=1; shift ;;
+    --withdrawals-end-earlier)
+      taken_by=$(printf '%s' "${2:-}" | tr '\n' ' ' | sed 's/^ *//; s/ *$//')
+      case "$taken_by" in ''|--*) die "--withdrawals-end-earlier wants who says so, and why, in quotes" ;; esac
+      [ -n "$(get ends_shown)" ] && [ -z "$(get state)" ] \
+        || die "no list of withdrawals that would end earlier was shown by an upgrade under way: run it without --withdrawals-end-earlier first"
+      shift 2 ;;
+    *) usage ;;
+  esac
+done
 if [ -z "${UPGRADE_COPY:-}" ]; then
   [ "$(get swap)" = '' ] || [ "$(get state)" = back ] || die "going back to $(get from_name) has begun and must end first: sh $DIR/upgrade.sh back"
   git fetch --tags || die "git could not fetch the releases (is the network there?)"
@@ -545,7 +676,10 @@ $changed"
     || die "$ref has no deploy/scripts/upgrade.sh: go to it by hand (docs/ops/upgrade.md)"
   mv "$DIR/upgrade.sh.new" "$DIR/upgrade.sh"
   export UPGRADE_COPY="$commit"
-  exec sh "$DIR/upgrade.sh" to "$ref" $([ $anyway = 0 ] || echo --anyway)
+  set -- to "$ref"
+  [ $anyway = 0 ] || set -- "$@" --anyway
+  [ -z "$taken_by" ] || set -- "$@" --withdrawals-end-earlier "$taken_by"
+  exec sh "$DIR/upgrade.sh" "$@"
 fi
 
 commit=$UPGRADE_COPY
@@ -571,5 +705,7 @@ else
   say "From $(get from_name) to $ref. All of it is written to $LOG"
 fi
 put to "$commit" to_name "$ref" anyway "$anyway"
+# it goes past the lines that were shown, and no others: another release, or another day, asks again
+[ -z "$taken_by" ] || put ends_taken_by "$taken_by" ends_taken "$(get ends_shown)" ends_taken_at "$(date -u '+%Y-%m-%d %H:%M UTC')"
 trap 'stopped "interrupted" "nothing more: it can go on from here"' INT TERM HUP
 to

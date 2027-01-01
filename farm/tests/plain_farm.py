@@ -12,8 +12,7 @@ is not a quotient multiplied, and the last digit of a stored or compared figure 
 - `Holds` (plain_holds.py): the medicine withdrawals.
 
 What the rows of a random farm never hold is not here, and refused where it is met (`Rows.__init__`): probe days and sensors,
-planned harvests and their fasts, temperature profiles without points, a system nested in another, a unit moved to another
-system."""
+planned harvests and their fasts, temperature profiles without points, a system nested in another."""
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -22,7 +21,7 @@ from decimal import Decimal
 from fractions import Fraction
 from zoneinfo import ZoneInfo
 
-from django.db.models import Q
+from django.db.models import F, Q
 
 from core import sealing
 from core.models import PlatformSettings
@@ -127,11 +126,33 @@ class Rows:
                 is_deleted=False, temperature_c__isnull=False).order_by('measured_at').values_list(
                 'point_id', 'measured_at', 'temperature_c'):
             point = places[point_id]
-            self.water[point.unit_id or point.system_id].append((at, value))
+            self.water[point.unit_id or point.system_id].append((at, value, point.inactive_since))
             self.samples[point.unit_id or point.system_id][point_id].append((at, value))
+        # the systems a unit was in: [(from, None: always; until, None: still; the system, None: in none)], the first one first
+        self.within = defaultdict(list)
+        for unit, *stay in m.UnitSystemPeriod._base_manager.order_by(F('valid_from').asc(nulls_first=True)).values_list(
+                'unit_id', 'valid_from', 'valid_to', 'system_id'):
+            self.within[unit].append(tuple(stay))
+        for pk, unit in self.units.items():
+            assert self.within[pk][-1][1:] == (None, unit.system_id), f'{unit.code}: the system it is in is not its last'
         for model in (m.ProbeDay, m.HandlingPlanItem):
             assert not model._base_manager.exists(), f'{model.__name__}: the plain reading does not know it'
         assert not any(unit.system_id and unit.system.parent_id for unit in self.units.values())
+
+    def system_at(self, unit, moment):
+        """The system a unit was in at a moment, or None."""
+        return next(system for since, until, system in self.within[unit]
+                    if (since is None or since <= moment) and (until is None or moment < until))
+
+    def systems_on(self, unit, day):
+        """[the systems a unit was in some of the day, None for in none], the first one first."""
+        begins, ends = midnight(day, self.zone[unit]), midnight(day + DAY, self.zone[unit])
+        return list(dict.fromkeys(system for since, until, system in self.within[unit]
+                                  if (since is None or since < ends) and (until is None or begins < until)))
+
+    def moves(self, unit):
+        """[day]: the days a unit was put into another system or taken out of one."""
+        return [since.astimezone(self.zone[unit]).date() for since, _until, _system in self.within[unit] if since is not None]
 
     def daily(self, owner, zone):
         """{day: the lowest of the points' means of that day} of a unit's or a system's own points."""
@@ -158,6 +179,7 @@ class Fish:
     came_in: int = 0
     dead: int = 0
     culled: int = 0
+    lived: list = field(default_factory=list)          # [(the day, fish in, fish dead, fish taken as samples)] of the stay
     stay: object = None
 
 
@@ -400,10 +422,13 @@ class Books:
             stay.lost += gone
         if line.kind == 'mortality':
             fish.dead += count
+            fish.lived.append((op.day, 0, count, 0))
         elif line.kind == 'cull':
             fish.culled += count
+            fish.lived.append((op.day, 0, 0, count if line.reason == 'sampling' else 0))
         elif line.reason == 'count_correction':
             fish.came_in -= count
+            fish.lived.append((op.day, -count, 0, 0))
         elif line.kind == 'harvest':
             points[key] = 'close'
         # the estimate: they leave with its own average, graded fish as weighed
@@ -438,13 +463,14 @@ class Books:
         if not here:
             fish.stay = Stay(line.unit, line.batch, op.day)
             self.stays[key].append(fish.stay)
-            fish.since, fish.came_in, fish.dead, fish.culled = op.stocked_on or op.day, 0, 0, 0
+            fish.since, fish.came_in, fish.dead, fish.culled, fish.lived = op.stocked_on or op.day, 0, 0, 0, []
             fish.measured, fish.as_stocked = (op.day, op.stocked_on is None) if line.kind == 'input' else source[2]
             if line.kind == 'input' or op.kind == 'grading':
                 points[key] = 'start'
         else:
             fish.stay.added += grams
         fish.count, fish.grams, fish.came_in = here + count, fish.grams + grams, fish.came_in + count
+        fish.lived.append((op.day, count, 0, 0))
         if source:
             for place, last in source[5]:
                 fish.stay.been.setdefault((place, last), op.day)
@@ -723,7 +749,9 @@ class Books:
         rows, unit, zone = self.rows, self.rows.units[key[0]], self.rows.zone[key[0]]
         today = self.now.astimezone(zone).date()
         moment = self.now if day >= today else (midnight(day + DAY, zone).astimezone(UTC) - timedelta(microseconds=1))
-        places = [[(at, value) for at, value in rows.water.get(owner, ()) if at <= moment][-1:] for owner in (unit.pk, unit.system_id)]
+        # a day gone by reads the system of then, and a point made inactive since (`gone`) as it stood
+        places = [[(at, value) for at, value, gone in rows.water.get(owner, ()) if at <= moment and (gone is None or moment < gone)][-1:]
+                  for owner in (unit.pk, rows.system_at(unit.pk, moment))]
         fresh = [found for place in places for found in place if moment - found[0] <= timedelta(hours=24)]
         found = fresh[0] if fresh else max((each for place in places for each in place), default=None, key=lambda each: each[0])
         if found is not None and moment - found[0] <= timedelta(hours=rows.settings.ration_temperature_max_age_hours):
@@ -763,6 +791,20 @@ class Books:
                           max(datetime.combine(meal.day, meal.time, tzinfo=zone).replace(fold=fold).astimezone(UTC) for fold in (0, 1)))
                 found.append((moment.astimezone(UTC), meal.recorded, meal.id))
         return (max(found)[0], max(found)[2]) if found else None
+
+
+def survival(lived):
+    """% of the fish that came in that did not die, of [(the day, fish in, dead, taken as samples)]: fish taken on a day are left out
+    of it from the next one on, themselves and their part of the deaths up to then, as if they had come and gone beside it."""
+    came = dead = Fraction(0)
+    for day in sorted({day for day, *_rest in lived}):
+        here = [sum(each) for each in zip(*(rest for on, *rest in lived if on == day))]
+        came, dead = came + here[0], dead + here[1]
+        if here[2] and (here[2] < came - dead or here[2] == came - dead and not dead):
+            left = 1 - here[2] / (came - dead)
+            came, dead = came * left, dead * left
+    share = 100 * (1 - dead / came) if came else Fraction(100)
+    return Decimal(share.numerator) / share.denominator
 
 
 def conversion(stay):

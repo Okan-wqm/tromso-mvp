@@ -1,5 +1,6 @@
 #!/bin/sh
-# What is missing before this server goes live, in about a minute. As root, once the stack runs:
+# What is missing before this server goes live, in about a minute (longer where years of records were brought in). As root,
+# once the stack runs:
 #
 #   cd /opt/balik/deploy && sh scripts/go-live.sh
 #
@@ -11,7 +12,7 @@
 #   look   to be looked at by a person: the checklist has the whole of it
 # The missing ones again at the end. It exits 1 when one is missing. It only asks: nothing is started, changed or written on
 # the server, and no monitor is pinged. It asks what is there already (scripts/heartbeat.sh, scripts/check-roles.sh,
-# scripts/docker-user-rules.sh --check, manage.py check, check_stock, check_inventory); only what none of them sees, the
+# scripts/docker-user-rules.sh --check, manage.py check, the records' daily checks of web/jobs.sh); only what none of them sees, the
 # host itself and the settings' own files, is looked at here.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -29,16 +30,19 @@ T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 trap 'exit 1' INT TERM
 tab=$(printf '\t')
+RECORDS=$(sed -n 's/^CHECKS="\(.*\)"$/\1/p' web/jobs.sh)           # what the jobs check every day (deploy/web/jobs.sh)
 ok() { echo "ok    $*"; }
 bad() { echo "FAIL  $*"; }
-manage() { timeout -k 5 120 $COMPOSE exec -T jobs python manage.py "$@" 2>&1; }
+manage() { timeout -k 5 "${LIMIT:-120}" $COMPOSE exec -T jobs python manage.py "$@" 2>&1; }
 
 # The slow questions, side by side. From go-live on a dead man and the kept loss's own check are asked for.
 HEARTBEAT_REQUIRE_DEADMAN=1 HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1 sh scripts/heartbeat.sh --say > "$T/heartbeat" 2>&1 &
 sh scripts/check-roles.sh > "$T/roles" 2>&1 && : > "$T/roles.ok" &
-for name in check_stock check_inventory; do
-  { manage "$name" > "$T/$name" && : > "$T/$name.ok"; } &
-done
+# the records' checks, one after the other as the jobs run them every day, each with the time it has there
+for name in $RECORDS; do
+  case "$name" in check_withdrawal) set -- "$name" --check ;; *) set -- "$name" ;; esac
+  if LIMIT=$(setting JOBS_CHECK_TIMEOUT_SECONDS 1800) manage "$@" > "$T/$name"; then : > "$T/$name.ok"; fi
+done &
 { manage check --database default --fail-level WARNING > "$T/database" && : > "$T/database.ok"; } &
 manage shell -v 0 -c "
 from django.contrib.auth import get_user_model
@@ -68,8 +72,7 @@ say_roles() {
   else grep '^FAIL' "$T/roles" || bad "database roles: $(tail -n 1 "$T/roles")"; fi
 }
 say_records() {
-  answered check_stock "check_stock: the stock adds up"
-  answered check_inventory "check_inventory: the store adds up"
+  for name in $RECORDS; do answered "$name" "$name: $(grep -v '^ *$' "$T/$name" | tail -n 1)"; done
 }
 say_database() { answered database "manage.py check --database default: quiet"; }
 say_admins() {

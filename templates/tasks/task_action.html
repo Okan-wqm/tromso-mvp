@@ -1,6 +1,5 @@
 {% extends base_template %}
-{% load i18n tasks assets %}
-{% block extra_head %}<link rel="stylesheet" href="{% asset 'css/tasks.css' %}">{% endblock %}
+{% load i18n tasks %}
 {% comment %} Completing or cancelling a task (tasks.views.complete, cancel): the question, the one field (a note, a
    reason) and the button; back to the page it came from.{% endcomment %}
 {% block title %}{{ heading }}{% endblock %}

@@ -14,7 +14,6 @@ from urllib.parse import urlencode
 
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
 from django.db import models
 from django.db.models import FETCH_PEERS, F, Q
 from django.db.models.functions import Cast
@@ -158,7 +157,7 @@ class Grid:
     def queryset(self):
         # Soft-deleted rows included: this is the database. Rows the person may not see are not (core.sealing: a private
         # experiment's records, owner amendment C4).
-        rows = sealing.narrow(self.table.model._base_manager.all())
+        rows = sealing.narrow(self.table.model._base_manager.all(), said=True)
         if self.deleted != 'show':
             rows = rows.filter(is_deleted=self.deleted == 'only')
         for name, term in self.filters.items():
@@ -173,7 +172,7 @@ class Grid:
 
     @cached_property
     def page(self):
-        return Paginator(self.queryset(), PAGE_SIZE).get_page(self.page_number)
+        return query.paged(self.queryset(), PAGE_SIZE, self.page_number)
 
     @cached_property
     def rows(self):

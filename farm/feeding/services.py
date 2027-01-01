@@ -64,8 +64,9 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
     `replaces`: the voided record it is entered again in place of, once; on its day in its unit it keeps that one's
     place in the store's book (`placed_by`), and one written before farm 0063, its time the same, is drawn where it
     was, before its day's counts (its mark, `legacy`: R4-M1 of REVIEW-4).
-    `answer` (farm.stock.unusual.Answer): what the person at a page that shows the day's feedings says of them
-    (`_not_as_shown`); None: nothing is asked. `held`: what a round did once for all its rows (`Held`)."""
+    `answer` (farm.stock.unusual.Answer): what the person at a page says of the day it was opened on (`unusual.left_open`) and
+    of the day's feedings it showed (`_not_as_shown`); None: nothing is asked. `held`: what a round does once for all its rows
+    (`Held`)."""
     access.require(user, RECORD)
     with transaction.atomic():
         if held is None:
@@ -109,7 +110,10 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         # the first day of a fast needs the last meal's time, after the fish and the feed are known (review 4, N6)
         if time is None and (needed := fasting.time_needed(unit, day, target)) is not None:
             raise ValidationError({'time': needed})
-        passed = [] if answer is None else [*answer.passed, *_not_as_shown(unit, day, target, answer)]
+        asked = [] if answer is None else [*unusual.left_open(day, answer.opened, local_today(unit)),
+                                           *_not_as_shown(unit, day, target, answer.shown)]
+        _answered(asked, '' if answer is None else answer.ack)
+        passed = asked if answer is None else [*answer.passed, *asked]
         record = FeedingRecord(unit=unit, date=day, time=time, feed=feed, target=target, amount_kg=amount_kg,
                                meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user)
         record.full_clean()
@@ -119,10 +123,11 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                                   meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user,
                                   replaces=replaces, placed_by=placed_by, legacy=legacy)
             saved.save()
-            refuse_withheld(user, [unit.pk], [(FeedingRecord, [saved.pk])])
+            if held is None:
+                refuse_withheld(user, [unit.pk], [(FeedingRecord, [saved.pk])])
             # Q-F5 reads the estimate of the day: only once the guard of the record just written has passed (REVIEW-2
             # H1: a feeding dated inside a confidential cell the person may not read, in a unit open today, is refused
-            # there, never asked first with the cell's biomass of that day)
+            # there, never asked first with the cell's biomass of that day); a round has asked it of its units and day before all else
             if _high_rate(user, unit, day, target, book, ack, None if held is None else held.biomass_kg[unit.pk, target]):
                 saved.high_rate_ack = True
                 saved.save(update_fields=['high_rate_ack'])
@@ -153,21 +158,19 @@ def _check_time(unit, day, at):
         raise ValidationError({'time': _('The time cannot be in the future.')})
 
 
-def _not_as_shown(unit, day, target, answer):
+def _not_as_shown(unit, day, target, shown):
     """[the question] of a page whose feedings of the day for these fish, as the person may read them, are not those it showed
-    (`answer.shown`): somebody recorded or voided one since, so the same meal is not entered by two people. Asked until the
-    person's tick answers this very question; [] when they are, or when the page shows none."""
-    if answer.shown is None:
+    (`shown`: their ids, Answer.shown): somebody recorded or voided one since, so the same meal is not entered by two people; []
+    when they are, or when the page showed none (None)."""
+    if shown is None:
         return []
     records = read.recorded_on([unit.pk], day).get((unit.pk, target), [])
-    if {str(record.pk) for record in records} == answer.shown:
+    if {str(record.pk) for record in records} == shown:
         return []
     site = unit.production_department.site
-    asked = [lambda: _('What is recorded as fed in %(unit)s on %(date)s is no longer what this page showed you. Recorded now: '
+    return [lambda: _('What is recorded as fed in %(unit)s on %(date)s is no longer what this page showed you. Recorded now: '
                        '%(now)s. Enter only feed that is not among them.') % {
         'unit': unit.code, 'date': shown_date(day), 'now': '; '.join(fed_said(record, site) for record in records) or _('nothing')}]
-    _answered(asked, answer.ack)
-    return asked
 
 
 def _answered(asked, ack):
@@ -226,9 +229,10 @@ class FedRow:
 
 @dataclass(frozen=True)
 class Held:
-    """What a round did once for all its rows, so that `record_feeding` does it again for none of them: its units asked of the
-    guard of confidential work (`refuse_withheld`) and their fish locked, in the one order, those fish on the day (`books`:
-    fold.Day) and the biomass the question of a high rate is asked of ({(unit id, target): kg}). A row written with it stands inside the round's own medicine-withdrawal guard."""
+    """What a round does once for all its rows, so that `record_feeding` does it again for none of them: its units and its day,
+    and then the rows written, asked of the guard of confidential work (`refuse_withheld`), their fish locked, in the one order,
+    those fish on the day (`books`: fold.Day) and the biomass the question of a high rate is asked of ({(unit id, target): kg}).
+    A row written with it stands inside the round's own medicine-withdrawal guard."""
     units: dict
     books: dict
     biomass_kg: dict
@@ -247,8 +251,8 @@ def record_feeding_round(user, *, day, rows, time=None, meals=None, token=None, 
     transfer, take turns. `opened`: the day the page was opened on, asked about once for the round when it is still dated that
     day later; `ack`: the answer.
 
-    Once for the round and not once a row: the locks, the books and the estimates (`Held`), and the medicine-withdrawal guard:
-    feed without a medicine holds and frees no fish. With medicated feed among the rows each is written in a guard of its own, so
+    Once for the round and not once a row: the guard of confidential work, the locks, the books and the estimates (`Held`), and the
+    medicine-withdrawal guard: feed without a medicine holds and frees no fish. With medicated feed among the rows each is written in a guard of its own, so
     its question stands on its row."""
     access.require(user, RECORD)
     if not rows:
@@ -282,7 +286,11 @@ def record_feeding_round(user, *, day, rows, time=None, meals=None, token=None, 
                 return record_feeding(user, unit=row.unit, day=day, feed=row.feed, amount_kg=row.amount_kg, time=time, meals=meals,
                                       notes=row.notes, ack=row.ack, target=row.target, token=key,
                                       withdrawal_ack=row.withdrawal_ack, answer=answer, held=held)
-            return write_rows(keyed, fed)
+            written = write_rows(keyed, fed)
+            if held is not None:
+                # the rows written, as record_feeding asks of its own; the guard above, asked first, is the same rule of their day
+                refuse_withheld(user, ids, [(FeedingRecord, [record.pk for record in written])])
+            return written
 
         if not any(row.withdrawal_ack or row.feed.feed_type == Feed.Type.MEDICATED for row in rows):
             books, biomass_kg = read.books_on(ids, day), {}

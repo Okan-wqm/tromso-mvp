@@ -1,7 +1,8 @@
 """manage.py withdrawal_ends: the ends of every open withdrawal and fast, before and after a change of the rule.
 
-`dump` is written to run UNCHANGED on the code before the change as well (the landing copies this one file into the old
-checkout): it reads only what both have (`withdrawal.of_units`, `stock.read.stock_of`, `fasting.fasts`)."""
+`dump` is run by the code before the change, its own (scripts/withdrawal_ends_old.sh in development, the image that ran
+until now in deploy/scripts/upgrade.sh), `compare` by the code after it: what the file holds stays readable from one release
+to the next."""
 import json
 import uuid
 from datetime import timedelta
@@ -10,6 +11,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import translation
 
 from core.dates import read_day
+from core.management.files import text_of, writable
 
 from farm.handling import fasting
 from farm.health import withdrawal
@@ -72,8 +74,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         with translation.override('en'):
             if options['action'] == 'dump':
+                out = writable(options['out'])
                 found = dump()
-                with open(options['out'], 'w', encoding='utf-8') as file:
+                with open(out, 'w', encoding='utf-8') as file:
                     json.dump(found, file, indent=1, sort_keys=True)
                 self.stdout.write(f'{len(found["withdrawals"])} withdrawals and {len(found["fasts"])} fasts written '
                                   f'to {options["out"]}.')
@@ -85,12 +88,21 @@ class Command(BaseCommand):
         from farm.models.health import FloorOrigin
         if options['floor'] and not options['reason'].strip():
             raise CommandError('--floor needs --reason: what changed the rule (it is kept with every floor).')
-        with open(options['file'], encoding='utf-8') as file:
-            before = json.load(file)
-        was = {}
-        for key, row in before['withdrawals'].items():
-            treatment_id, batch_id = key.split('|')
-            was[(treatment_id, batch_id)] = read_day(row['until']) if row['until'] else None
+        written, was = text_of(options['file']), {}
+        try:
+            before = json.loads(written)
+            for key, row in before['withdrawals'].items():
+                treatment_id, batch_id = key.split('|')
+                was[(treatment_id, batch_id)] = read_day(row['until']) if row['until'] else None
+            before['fasts'].items()
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise CommandError(f'{options["file"]} is not what "withdrawal_ends dump" writes: nothing was compared.') from None
+        # which fish: the unit of then and the batch (the dump of an older release does not name it)
+        codes = {str(pk): batch.code for pk, batch in read.batches_of({batch_id for _treatment, batch_id in was}).items()}
+
+        def fish(key):
+            return f'{before["withdrawals"]["|".join(key)]["unit"]}\t{codes.get(key[1], "a batch that is gone")}'
+
         now = withdrawal.ends_now()
         # the keys as the file holds them (text): the readers' are ids
         ends = {(str(treatment_id), str(batch_id)): held for (treatment_id, batch_id), held in now.items()}
@@ -101,13 +113,13 @@ class Command(BaseCommand):
             after = ('no withdrawal of these fish any more' if each.now is None
                      else _day(each.now.settled) or 'unknown')
             self.stdout.write(self.style.ERROR(
-                f'EARLIER\t{row["unit"]}\t{row["medicine"]}\tlast day {row["last_day"]}\twas {row["until"] or "unknown"}'
+                f'EARLIER\t{fish((str(each.treatment.pk), str(each.batch_id)))}\t{row["medicine"]}\tlast day {row["last_day"]}\twas {row["until"] or "unknown"}'
                 f'\tnow {after}'))
         for key, day in sorted(was.items()):
             held = ends.get(key)
             if held is not None and day is not None and (held.settled is None or held.settled > day):
                 row = before['withdrawals']['|'.join(key)]
-                self.stdout.write(f'later\t{row["unit"]}\t{row["medicine"]}\tlast day {row["last_day"]}\t'
+                self.stdout.write(f'later\t{fish(key)}\t{row["medicine"]}\tlast day {row["last_day"]}\t'
                                   f'was {row["until"]}\tnow {_day(held.settled) or "unknown"}')
         fasts = dump()['fasts']
         for key, row in sorted(before['fasts'].items()):
@@ -128,7 +140,7 @@ class Command(BaseCommand):
             row = before['withdrawals'][f'{each.treatment.pk}|{each.batch_id}']
             why = ('the course no longer reaches these fish' if each.now is None
                    else f'it ends {_day(each.now.settled)}')
-            lost.append(f'NOT HELD\t{row["unit"]}\t{row["medicine"]}\tlast day {row["last_day"]}\twas '
+            lost.append(f'NOT HELD\t{fish((str(each.treatment.pk), str(each.batch_id)))}\t{row["medicine"]}\tlast day {row["last_day"]}\twas '
                         f'{row["until"] or "unknown"}\t{why}')
         self.stdout.write(self.style.WARNING(
             f'{len(floors)} floors set, {len(floors) - len(lost)} of them hold: each of those withdrawals ends no '

@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -22,13 +23,14 @@ from core.models import AuditLog, PlatformSettings
 from core.testing import CLOCK
 from experiments.models import Experiment, ExperimentGroup, Member, Replicate, ReplicateUnit
 from experiments.tests.world import area_perms, person
-from farm import withdrawal_gate as gate
+from farm import loops, withdrawal_gate as gate
 from farm.feeding import assignments, services as feeding_services
 from farm.handling import check
 from farm.health import read as health_read, services as health_services, withdrawal
 from farm.models import (Batch, Feed, FeedingProtocol, FeedingRecord, Medicine, MedicineWithdrawal, ProductionDepartment,
-                         ProtocolAssignment, ProtocolBand, ProtocolRate, Site, StockMovement, StockOperation, System, Tank,
-                         TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint, Treatment, WaterMeasurement, WithdrawalFloor)
+                         ProtocolAssignment, ProtocolBand, ProtocolRate, SamplingPoint, Site, StockMovement, StockOperation, System, Tank,
+                         TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint, Treatment, UnitSystemPeriod, WaterMeasurement,
+                         WithdrawalFloor)
 from farm.models.handling import KIND_OF_OPERATION, WithdrawalAcknowledgement
 from farm.resources.feed import FeedResource
 from farm.resources.medicine import MedicineWithdrawalList
@@ -76,7 +78,7 @@ class RandomFarm:
     # what a step does, and how often of a hundred
     DOES = {'stocking': 7, 'operation': 15, 'tour': 9, 'void': 9, 'again': 5, 'feedings': 18, 'water': 10, 'assignment': 4,
             'treatment': 9, 'corrected': 3, 'floor': 2, 'reference': 2.5, 'rule': 3.5, 'gone_or_back': 3, 'first_cold': 4,
-            'round': 4}
+            'round': 4, 'other_loop': 5}
     MEDICATED = .07                                   # the share of the runs of feedings that are of medicated feed
 
     def __init__(self, seed, steps=60, days=700, begins=date(2024, 9, 16)):
@@ -92,7 +94,8 @@ class RandomFarm:
 
     @contextmanager
     def running(self):
-        """The farm's clock, its ids, and what its writes lock."""
+        """The farm's clock, its ids, and what its writes lock. The ids are drawn where `uuid4` takes its chance from: a model's default
+        holds the function itself."""
         ids, real = random.Random(f'ids {self.seed}'), services.locked
 
         def locked(model, pks, **given):
@@ -100,8 +103,8 @@ class RandomFarm:
             if model is Batch:
                 self.locks |= pks
             return real(model, pks, **given)
-        with mock.patch(CLOCK, side_effect=lambda: self.now), mock.patch(
-                'uuid.uuid4', side_effect=lambda: uuid.UUID(int=ids.getrandbits(128), version=4)), mock.patch.object(
+        with mock.patch(CLOCK, side_effect=lambda: self.now), mock.patch.object(
+                uuid, 'os', SimpleNamespace(urandom=ids.randbytes)), mock.patch.object(
                 services, 'locked', locked):
             yield self
 
@@ -116,6 +119,8 @@ class RandomFarm:
         cages = ProductionDepartment.objects.create(site=self.sea, name='Cages', code='CA')
         self.loops = [System.objects.create(site=self.land, production_department=hall, name=f'Loop {n}', code=f'LO-{n}')
                       for n in (1, 2)]
+        for loop in self.loops:
+            point_of(loop)                            # every loop has its point, as one made on its tab has
         some = {'max_density_kg_m3': D(12)}
         self.halls = [make_unit('H-1', hall, system=self.loops[0], **some), make_unit('H-2', hall, system=self.loops[0], **some),
                       make_unit('H-3', hall, system=self.loops[1], **some), *(make_unit(f'H-{n}', hall, **some) for n in (4, 5))]
@@ -342,7 +347,7 @@ class RandomFarm:
             unit, batch = next(each for each in self.units if each.pk == line.unit_id), line.batch
             day = replaces.date if rng.random() < .8 else self.back(unit)
         that_day = self.books(growth=False).at_end(day).get((unit.pk, batch.pk), (0,))[0]
-        kinds = {'mortality': 2, 'cull': 1, 'escape': 1, 'delivery': 1, 'harvest': 2, 'count': 2, 'weighing': 5, 'transfer': 6, 'grading': 3}
+        kinds = {'mortality': 2, 'cull': 2, 'escape': 1, 'delivery': 1, 'harvest': 2, 'count': 2, 'weighing': 5, 'transfer': 6, 'grading': 3}
         if batch.species.is_cleaner_fish:
             kinds.update(harvest=.2, cull=3)
         kind = rng.choices(list(kinds), list(kinds.values()))[0]
@@ -362,7 +367,8 @@ class RandomFarm:
             weighed = rng.choice([None, D(rng.randint(1, 900)) / 100])
             call = lambda **more: services.record_mortality(user, count=some, cause='disease', measured_weight_kg=weighed, **place, **more)
         elif kind == 'cull':
-            call = lambda **more: services.record_cull(user, count=some, reason='sick', notes='x', **place, **more)
+            reason = 'sampling' if rng.random() < .6 and 'sampling' in services.cull_reasons(batch) else 'sick'
+            call = lambda **more: services.record_cull(user, count=some, reason=reason, notes='x', **place, **more)
         elif kind == 'escape':
             lines = [(unit, batch, 'adjustment', -some, None, None, 'escape')]
             call = lambda **more: services.record_escape(user, count=some, cause='hole', **place, **more)
@@ -617,10 +623,35 @@ class RandomFarm:
             at = self.now - timedelta(hours=rng.choice([rng.uniform(0, 30), rng.uniform(0, 24 * 30)]))
             season = 8 + 6 * (abs((at.timetuple().tm_yday + 160) % 365 - 182) / 91 - 1)       # coldest in winter
             degrees = (D(season) + D(rng.randint(-35, 35)) / 10).quantize(D('0.1'))
-            step = Step(f'water {where.code} {at:%d.%m.%Y %H:%M} {degrees}', day=at.date(), units=tuple(
-                unit for unit in self.units if unit.pk == where.pk or unit.system_id == where.pk))
-            yield self.go(step, lambda **more: water_services.record(
-                self.user, point=point_of(where), measured_at=at, source='manual', values={'temperature_c': degrees}, **more))
+            yield self._sample(where, at, degrees)
+
+    def _sample(self, where, at, degrees, another=False, said=''):
+        """A temperature of a unit or a loop: of a unit at one of its points, or, `another`, at one it had not until now."""
+        units = tuple(unit for unit in self.units if where.pk in (unit.pk, unit.system_id)) or tuple(self.halls[:1])   # all have left the loop
+        point = self._new_point(where) if another else self.rng.choice(list(self._points(where))) if where in self.units else point_of(where)
+        return self.go(Step(f'water {where.code} {point.name} {at:%d.%m.%Y %H:%M} {degrees}{said}', day=at.date(), units=units),
+                       lambda **more: water_services.record(self.user, point=point, measured_at=at, source='manual',
+                                                            values={'temperature_c': degrees}, **more))
+
+    def _points(self, unit):
+        """The points of a unit its water is measured at now: the middle one, and those put there since."""
+        if not SamplingPoint.all_objects.filter(unit=unit).exists():
+            point_of(unit)
+        return SamplingPoint.objects.filter(unit=unit, is_active=True, kind__in=['middle', 'depth']).order_by('name')
+
+    def _new_point(self, unit):
+        """A point a unit had not before: one more, deeper, or a middle one in the place of the one it had."""
+        old, number = self._points(unit).filter(kind='middle').first(), SamplingPoint.all_objects.filter(unit=unit).count() + 1
+        self.tally['point new'] += 1
+        if self.rng.random() < .5:
+            return SamplingPoint.objects.create(unit=unit, kind='depth', name=f'Depth {number}', depth_m=D(number) / 10)
+
+        def retire():
+            old.is_active = False
+            old.save()
+            return old
+        withdrawal.guarded_units(self.user, {unit.pk}, None, retire)          # it asks nothing: the days it stood for keep its water
+        return SamplingPoint.objects.create(unit=unit, kind='middle', name=f'Middle {number}')
 
     def assignment(self):
         """A feeding table or a temperature profile given to a unit, a batch or a batch in a unit; one ended, deleted, restored."""
@@ -676,17 +707,20 @@ class RandomFarm:
 
     def first_cold(self):
         """A course in degree-days in a unit nobody has measured since; days later some of its fish are harvested and some or all go to
-        another unit; then the first sample there, cold: fish that left before it counted their days there as warm as was assumed."""
+        another unit; then the first sample there, cold: fish that left before it counted their days there as warm as was assumed. Often
+        the unit was measured before the course, and the cold one is taken at another point than that."""
         rng, books, short = self.rng, self.books(growth=False), next(each for each in self.medicines if each.name == 'Few degrees')
         for (unit_id, batch_id), _have in rng.sample(self.stocked, len(self.stocked)):
             unit = next(unit for unit in self.units if unit.pk == unit_id)
             today = self.today(unit)
-            start = today - DAY * rng.randint(14, WINDOW - 2)
+            start = today - DAY * rng.randint(14, WINDOW - 6)
             sampled = WaterMeasurement.objects.filter(Q(point__unit=unit) | Q(point__system=unit.system_id, point__unit=None), is_deleted=False,
                                                       temperature_c__isnull=False, measured_at__gte=midnight(start, self.zone[unit.pk]))
             if unit.pk in self.out or (unit_id, batch_id) not in books.at_end(start - DAY) or sampled.exists():
                 continue
             batch = Batch.all_objects.select_related('species').get(pk=batch_id)
+            if another := rng.random() < .6:
+                yield self._sample(unit, datetime.combine(start - DAY * rng.randint(1, 4), time(8, 15), tzinfo=self.zone[unit.pk]), D(rng.randint(40, 140)) / 10)
             yield self._course([unit], short, start, start)
             day = start + DAY * rng.randint(8, 12)
             have = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
@@ -705,10 +739,85 @@ class RandomFarm:
                 yield self.transfer(unit, batch, day, [(target, have if rng.random() < .75 else rng.randint(1, have))], lambda: check.assess(
                     KIND_OF_OPERATION['transfer'], unit, day, batch, with_earliest=False, operation='transfer').fingerprint)
             at, degrees = datetime.combine(day + DAY * rng.randint(1, (today - day).days), time(0, 5), tzinfo=self.zone[unit.pk]), D(rng.randint(2, 25)) / 10
-            step = Step(f'water {unit.code} {at:%d.%m.%Y %H:%M} {degrees}, the first', day=at.date(), units=(unit,))
-            yield self.go(step, lambda **more: water_services.record(
-                self.user, point=point_of(unit), measured_at=at, source='manual', values={'temperature_c': degrees}, **more))
+            yield self._sample(unit, at, degrees, another=another, said=', the first')
             return
+
+    def other_loop(self):
+        """A unit put into another loop or taken out of its own: now, on a moment gone by, or because it was entered wrongly. Often its
+        fish had a course in degree-days some days before the move, and some of them left it, before or after; then the loop it left, the
+        one it came into or both are measured, cold, for the first time since. Or the loop it left is measured once the fish are gone, which
+        says nothing of the unit any more, and the unit itself after that, cold."""
+        rng, short = self.rng, next(each for each in self.medicines if each.name == 'Few degrees')
+        here = [unit for unit in self.halls if unit.pk not in self.out]
+        if not here:
+            return
+        for (unit_id, batch_id), _have in rng.sample(self.stocked, len(self.stocked)):
+            unit, batch = next(unit for unit in self.units if unit.pk == unit_id), Batch.all_objects.select_related('species').get(pk=batch_id)
+            if unit not in here or batch.species.is_cleaner_fish:
+                continue
+            today = self.today(unit)
+            start = today - DAY * rng.randint(14, WINDOW - 6)
+            since, own = UnitSystemPeriod.objects.get(unit=unit, valid_to=None).valid_from, WaterMeasurement.objects.filter(
+                point__unit=unit, temperature_c__isnull=False, measured_at__gte=midnight(start, self.zone[unit_id]))
+            moved = datetime.combine(start + DAY * rng.randint(1, 11), time(rng.randint(0, 23), 30), tzinfo=self.zone[unit_id])
+            if own.exists() or (since is not None and since >= moved) or (unit_id, batch_id) not in self.books(growth=False).at_end(start - DAY):
+                continue
+            was = next((loop for loop in self.loops if loop.pk == unit.system_id), None)
+            to = rng.choice([loop for loop in [None, *self.loops] if loop is not was])
+            if was is not None and rng.random() < .5:
+                yield self._sample(was, datetime.combine(start - DAY * rng.randint(1, 4), time(8, 15), tzinfo=self.zone[unit_id]), D(rng.randint(40, 140)) / 10)
+            yield self._course([unit], short, start, start)
+            first = rng.random() < .6
+            if first:
+                yield self._into(unit, to, at=moved)
+            day = start + DAY * rng.randint(8, 11)
+            have = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
+            if have > 1:
+                some = rng.randint(1, have - 1)
+                yield self._operation(
+                    f'harvest {unit.code} {batch.code} {some}', 'harvest', day, [(unit, batch, 'harvest', -some, None, None, '')],
+                    lambda **more: services.record_harvest(self.user, count=some, measured_weight_kg=D(rng.randint(100, 9000)) / 10,
+                                                           facility=self.facility, unit=unit, batch=batch, day=day, **more),
+                    lambda: check.assess(KIND_OF_OPERATION['harvest'], unit, day, batch, with_earliest=False, operation='harvest').fingerprint)
+            have = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
+            if have and self.near(unit) and rng.random() < .6:
+                yield self.transfer(unit, batch, day, [(rng.choice(self.near(unit)), have)], lambda: check.assess(
+                    KIND_OF_OPERATION['transfer'], unit, day, batch, with_earliest=False, operation='transfer').fingerprint)
+            if not first:
+                yield self._into(unit, to, at=moved)
+            if was is not None and first and rng.random() < .6:
+                since_gone = (today - day).days - 2                            # the days between the fish's leaving and yesterday
+                between = rng.randint(1, max(1, since_gone))
+                for where, later, degrees in ((was, between, rng.randint(40, 140)), (unit, rng.randint(between + 1, since_gone + 1), rng.randint(2, 25))):
+                    yield self._sample(where, datetime.combine(day + DAY * later, time(0, 5), tzinfo=self.zone[unit_id]), D(degrees) / 10)
+                return
+            for loop in rng.sample(both := [loop for loop in (was, to) if loop is not None], rng.randint(1, len(both))):
+                at = datetime.combine(start + DAY * rng.randint(1, (today - start).days - 1), time(0, 5), tzinfo=self.zone[unit_id])
+                yield self._sample(loop, at, D(rng.randint(2, 25)) / 10, said=', the first')
+            return
+        unit = rng.choice(here)
+        at = rng.choice([None, self.now - timedelta(minutes=rng.randint(60, 60 * 24 * 40)), 'wrong'])
+        yield self._into(unit, rng.choice([loop for loop in [None, *self.loops] if (loop.pk if loop is not None else None) != unit.system_id]),
+                         at=at if at != 'wrong' else None, wrong=at == 'wrong')
+
+    def _into(self, unit, system, at=None, wrong=False):
+        """The unit put into a system (None: out of its own) as its form does it: now, `at` a moment gone by, or for having been entered
+        `wrong`."""
+        within = system.pk if system is not None else None
+        since = UnitSystemPeriod.objects.get(unit=unit, valid_to=None).valid_from
+
+        def save():
+            row = Tank.all_objects.get(pk=unit.pk)
+            row.system_id, row.loop_move = within, loops.Move(within, at, wrong) if at is not None or wrong else None
+            row.save()
+            return row
+        when = 'wrongly entered' if wrong else 'now' if at is None else f'{at.astimezone(self.zone[unit.pk]):%d.%m.%Y %H:%M}'
+        step = self.go(Step(f'loop {unit.code} into {system.code if system is not None else "none"} {when}',
+                            'before it came where it is' if at is not None and since is not None and at <= since else None, units=(unit,)),
+                       lambda withdrawal_ack=None: withdrawal.guarded_units(self.user, {unit.pk}, None, save, withdrawal_ack))
+        unit.system_id = Tank.all_objects.values_list('system_id', flat=True).get(pk=unit.pk)
+        self.tally[f'loop {"wrong" if wrong else "now" if at is None else "gone by"}'] += step.done is not None
+        return step
 
     def left(self):
         """[([unit], day)]: the days of the correction window the last fish of a batch left a unit on."""
@@ -729,7 +838,8 @@ class RandomFarm:
         course = rng.choice(courses)
         chosen = [unit for unit in self._units(course) if unit.pk not in self.out]
         if not chosen or rng.random() < .3:
-            chosen = [unit for unit in [next(unit for unit in self.units if unit.pk == rng.choice(self.stocked)[0][0])] if unit.pk not in self.out]
+            there = rng.choice(self.stocked)[0][0]
+            chosen = [unit for unit in self.units if unit.pk == there and unit.pk not in self.out]
         if not chosen:
             return []
         today = min(self.today(each) for each in chosen)
@@ -850,7 +960,7 @@ class RandomFarm:
             step.units = (next(unit for unit in self.units if unit.pk == record.unit_id),)
         elif what == 'WaterMeasurement':
             owner = record.point.unit_id or record.point.system_id
-            step.units = tuple(unit for unit in self.units if owner in (unit.pk, unit.system_id))
+            step.units = tuple(unit for unit in self.units if owner in (unit.pk, unit.system_id)) or tuple(self.halls[:1])
         if isinstance(record, StockOperation):
             lines = list(record.movements.select_related('batch__species').order_by('pk'))
             step.stock, step.day, step.order = True, record.date, (record.place or lines[0].pk, lines[0].pk)

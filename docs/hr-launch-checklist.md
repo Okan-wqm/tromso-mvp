@@ -36,8 +36,8 @@ labelled starting values that follow the Working Environment Act, for HR to conf
 ## 3. Who sees what
 
 The software enforces this; HR confirms it is what the company wants and sets the roles accordingly (Company ›
-Administration › Roles). `manage.py hr_roles` creates two starting roles, **Production manager** and **Production worker**,
-once; it never changes a role an administrator has edited.
+Administration › Roles). Two of the ready roles there, **Production manager** and **Production worker**, are made for
+this; making one again never changes a role an administrator has edited.
 
 | Who | Sees | Never sees |
 |---|---|---|

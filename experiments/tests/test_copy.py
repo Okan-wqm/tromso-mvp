@@ -141,6 +141,14 @@ class CopyPageTests(PageTestCase):
         self.assertContains(page, 'It has no tanks, no allocation and no team but you')
         self.assertEqual(self.client.get(self.url + '?as=template').context['form']['kind'].value(), 'template')
 
+    def test_the_name_offered_fits_and_is_the_next_one(self):
+        # FBK-1: the name of an experiment may have 150 characters, and the one offered had seven more
+        Experiment.objects.filter(pk=self.trial.pk).update(name='T' * 150)
+        offered = self.client.get(self.url).context['form']['name'].value()
+        self.assertEqual(offered, f'{"T" * 142}… (copy)')
+        self.assertEqual(self.post(name=offered).status_code, 302)
+        self.assertEqual(self.client.get(self.url).context['form']['name'].value(), f'{"T" * 140}… (copy 2)')
+
     def test_a_copy_is_made_led_by_the_copier_logged_and_opened(self):
         response = self.post(starts_on=self.today.isoformat())
         new = Experiment.objects.get(name='Repeat')

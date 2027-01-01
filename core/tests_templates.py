@@ -132,6 +132,25 @@ class StyleSheetTests(SimpleTestCase):
         self.assertEqual(found, [])
 
 
+class TagTests(SimpleTestCase):
+    def test_every_tag_and_filter_is_used_by_a_template(self):
+        """FBK-16: one that no template uses is code only its tests run. A function Python alone calls is a function."""
+        from importlib import import_module
+        texts = [path.read_text(encoding='utf-8') for directory in [*settings.TEMPLATES[0]['DIRS'],
+                                                                    *Path(settings.BASE_DIR).glob('*/templates')]
+                 for path in Path(directory).rglob('*.html')]
+        filters = {name for text in texts for name in re.findall(r'\|\s*(\w+)', text)}
+        tags = {name for text in texts for name in re.findall(r'\{%-?\s*(\w+)', text)}
+        unused = []
+        for path in sorted(Path(settings.BASE_DIR).glob('*/templatetags/*.py')):
+            if path.stem == '__init__':
+                continue
+            library = import_module(f'{path.parts[-3]}.templatetags.{path.stem}').register
+            unused += [f'{path.parts[-3]}/{path.stem}: {kind} {name}' for kind, known, used in (
+                ('filter', library.filters, filters), ('tag', library.tags, tags)) for name in known if name not in used]
+        self.assertEqual(unused, [])
+
+
 # A date or a time on the page is said in the language's own formats (config/formats/<language>/formats.py, else Django's):
 # the date, the date and time, the time, a day and month, a weekday's name. A spelled format ("m/d/Y", "H:i") or a short one
 # (English's SHORT_DATE_FORMAT is 10/26/2026, its TIME_FORMAT 9:04 p.m.) is a second style; the number of an ISO week (W) is

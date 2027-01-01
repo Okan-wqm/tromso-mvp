@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -92,7 +93,8 @@ class RandomFarm:
 
     @contextmanager
     def running(self):
-        """The farm's clock, its ids, and what its writes lock."""
+        """The farm's clock, its ids, and what its writes lock. The ids are drawn where `uuid4` takes its chance from: a model's default
+        holds the function itself."""
         ids, real = random.Random(f'ids {self.seed}'), services.locked
 
         def locked(model, pks, **given):
@@ -100,8 +102,8 @@ class RandomFarm:
             if model is Batch:
                 self.locks |= pks
             return real(model, pks, **given)
-        with mock.patch(CLOCK, side_effect=lambda: self.now), mock.patch(
-                'uuid.uuid4', side_effect=lambda: uuid.UUID(int=ids.getrandbits(128), version=4)), mock.patch.object(
+        with mock.patch(CLOCK, side_effect=lambda: self.now), mock.patch.object(
+                uuid, 'os', SimpleNamespace(urandom=ids.randbytes)), mock.patch.object(
                 services, 'locked', locked):
             yield self
 

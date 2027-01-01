@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from time import perf_counter
+from types import SimpleNamespace
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -438,8 +439,8 @@ class RandomStores:
 
     def run_store(self, seed):
         store, ids, compared, began = RandomStore(seed, STEPS), random.Random(f'ids {seed}'), 0, perf_counter()
-        with mock.patch(CLOCK, side_effect=lambda: store.now), mock.patch(
-                'uuid.uuid4', side_effect=lambda: uuid.UUID(int=ids.getrandbits(128), version=4)):
+        with mock.patch(CLOCK, side_effect=lambda: store.now), mock.patch.object(
+                uuid, 'os', SimpleNamespace(urandom=ids.randbytes)):
             store.build()
             for number in range(1, STEPS + 1):
                 store.judged, found = [], Differences(f'store {seed}, step {number}')

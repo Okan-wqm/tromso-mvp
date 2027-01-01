@@ -8739,12 +8739,14 @@ there was then (`core_rev_ensure`). A reader ensures its keys, then stamps them,
   It drops the triggers of every tracked table that is a hypertable (found from `TRACKED`, the chunks follow), in one
   transaction, and drops nothing and names it when another constraint trigger sits on a hypertable. `core_rev_repair`
   makes them again after the update. `deploy/scripts/timescaledb-move.sh` runs both (docs/ops/upgrade.md).
-- `manage.py core_rev_rebuild` after a restore of the database, a load run with the triggers off, or a session run with
-  `session_replication_role = replica` (which skips ordinary triggers): every revision moves past every stored figure's
-  stamp and a floor is set for keys seen later, so every stored figure is built again. It locks `core_rev` first (SHARE
-  ROW EXCLUSIVE: readers go on, the commits of writes to tracked tables wait until it ends, a second or less) and reads
-  the largest revision only then, so a committing writer neither deadlocks with it nor has its revision set back (a
-  deterministic test holds both).
+- `manage.py core_rev_rebuild` after a load run with the triggers off or a session run with
+  `session_replication_role = replica` (which skips ordinary triggers), and after a restore of a dump, where nobody
+  has to think of it: `agent.sh restore-dump` leaves a mark on `core_rev` (`rev.RESTORED`, the table's comment), and
+  the release step, which runs before anything serves, rebuilds when it finds it and takes it off
+  (`--after-restore`). Every revision moves past every stored figure's stamp and a floor is set for keys seen later,
+  so every stored figure is built again. It locks `core_rev` first (SHARE ROW EXCLUSIVE: readers go on, the commits
+  of writes to tracked tables wait until it ends, a second or less) and reads the largest revision only then, so a
+  committing writer neither deadlocks with it nor has its revision set back (a deterministic test holds both).
 - A migration that writes a tracked table and then alters it in the same transaction must run `SET CONSTRAINTS ALL
   IMMEDIATE` first (a table with pending deferred trigger events cannot be altered), as farm 0019 and 0021 already do.
 
@@ -8762,8 +8764,9 @@ there was then (`core_rev_ensure`). A reader ensures its keys, then stamps them,
   data-layering audit, M-1). A READ ONLY evaluator can read them.
 - **What bypasses the triggers**, after which `manage.py core_rev_rebuild` must run: TimescaleDB's `drop_chunks` (it
   drops chunks, no row trigger fires), `session_replication_role = replica`, `ALTER TABLE ... DISABLE TRIGGER ALL` on a
-  plain table, a rewrite of a table outside the ORM and SQL (`pg_restore`, a load with `--disable-triggers`, a copy
-  of the files). The reader must also call `core.rev.missing()` and compute live while it names anything, so a dropped
+  plain table, a rewrite of a table outside the ORM and SQL (`pg_restore`, a load with `--disable-triggers`). Not a
+  whole server taken back to a moment (`upgrade.sh back`, a point-in-time restore): its figures and its revisions are of
+  the same moment. The reader must also call `core.rev.missing()` and compute live while it names anything, so a dropped
   trigger never lets a stale row through. `core.rev.STAMPED` gets the stored table's largest stamp, so a rebuild moves
   every revision past it.
 
@@ -10620,6 +10623,7 @@ release step (`deploy/web/release.sh`, as the database's owner role) runs, stopp
 ```
 python manage.py check --deploy --fail-level WARNING   # an unsafe or missing production setting, the chemistry core, the mail
 python manage.py migrate
+python manage.py core_rev_rebuild --after-restore      # after a restore only: every stored figure is built again
 <deploy/db/sql/grants.sql>                             # the app role's rights on what the migrations made
 cp -R /app/staticfiles/. /srv/static/                  # the hashed static files to the proxy's volume
 ```
@@ -10949,7 +10953,7 @@ under the wrong kind, fails.
 | `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator, as the tables' owner (docs/erasure.md) |
 | `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator; `--apply` as the tables' owner (docs/erasure.md, step 8) |
 | `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`, as the tables' owner; `core_rev_repair` after it (Revisions) |
-| `core_rev_rebuild` | core | product | Moves every revision of `core_rev` past every stored figure's stamp and sets the floor for keys seen later, so every stored figure is built again; names a missing or disabled revision trigger | The database administrator, after a restore, a load with the triggers off or a session in replica mode (Revisions) |
+| `core_rev_rebuild` | core | product | Moves every revision of `core_rev` past every stored figure's stamp and sets the floor for keys seen later, so every stored figure is built again (`--after-restore`: only when a restored dump still waits for it); names a missing or disabled revision trigger | The database administrator, after a restore, a load with the triggers off or a session in replica mode (Revisions) |
 | `core_rev_repair` | core | product | Makes the missing, disabled or replica-only revision and version triggers (core.W005) again as their migrations made them, then rebuilds every revision and brings a kept table's versions in step with its rows (Row versions); does nothing when none is missing; fails, naming them, when a trigger is still missing after it | The database administrator, as the tables' owner, on core.W005 (Revisions) |
 | `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `loop_changes` | farm | product | Lists the moves to another system, and the changes of a system's parent, that the activity log holds from before they were kept with their moment (farm 0081), for fish on the farm now, so a person puts each right on the unit's page; reads only | An operator, once after the upgrade that brings farm 0081 |

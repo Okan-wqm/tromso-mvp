@@ -961,6 +961,12 @@ restore() {
   "${RC[@]}" run --rm -T --no-deps restore verify-counts "$dump.counts"
   say "the application on the restored database: every migration applied (migrate --check)"
   "${RC[@]}" run --rm -T manage python manage.py migrate --check
+  say "what the release does after a restore: every stored figure built again, once"
+  "${RC[@]}" run --rm -T --no-deps release python manage.py core_rev_rebuild --after-restore > "$T/rebuilt.out"
+  "${RC[@]}" run --rm -T --no-deps release python manage.py core_rev_rebuild --after-restore >> "$T/rebuilt.out"
+  cat "$T/rebuilt.out"
+  grep -q '^Every revision is now' "$T/rebuilt.out" || { echo "FAIL: the restore left no mark for the release"; exit 1; }
+  grep -q '^No restored dump waits for it' "$T/rebuilt.out" || { echo "FAIL: the mark is still there after the rebuild"; exit 1; }
   say "the stack's mark not carried by the restore (pg_restore without --create applies no database comment): seeder refused"
   refused "does not carry the stack's mark" "${RC[@]}" run --rm -T manage python manage.py seed_stack_proof --by ci-admin
   say "a repository that cannot be read fails the prune check and records no success: missing, wrong password, no network"

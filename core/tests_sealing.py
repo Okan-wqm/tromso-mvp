@@ -472,6 +472,8 @@ RAW_SQL = {
     'core/rev.py:mark_built': 'the revision counters of core_rev',
     'core/rev.py:missing': 'the revision counters of core_rev',
     'core/rev.py:rebuild': 'the revision counters of core_rev',
+    'core/rev.py:rebuild_after_restore': 'the restored dump’s mark taken off core_rev (the table’s comment), no row',
+    'core/rev.py:restored': 'the restored dump’s mark on core_rev (the table’s comment), no row',
     'core/rev.py:rev': 'the revision counters of core_rev',
     'core/rev.py:settle': 'the revision counters of core_rev',
     'core/rev.py:stamp': 'the revision counters of core_rev',

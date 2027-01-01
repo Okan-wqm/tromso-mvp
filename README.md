@@ -6282,8 +6282,8 @@ date dd.mm.yyyy, a notice's **Found at** on the site's clock as dd.mm.yyyy HH:MM
 the farm's own (a batch's biomass basis, a loss's cause, the harvest's condition, a feed's type, a cleaner fish's provenance and
 the reason it was culled for, a diagnosis: `labels.CODES`) in words, in a report's own table and in a filed report's differences too (HRP-12); a
 code of the authority (a species, a lice treatment's type) as it is typed in its form. The days in a report's title, its problems
-and its warnings are dd.mm.yyyy (`farm.stock.dates.shown_date`, `titled`), while the activity log keeps a record's name with its day
-in ISO. The content keeps the machine form, and so does the **CSV export**: the
+and its warnings are dd.mm.yyyy (`farm.stock.dates.shown_date`; in its name by `core.dates.day_name`, as in every record's). The
+content keeps the machine form, and so does the **CSV export**: the
 authority's field names, dates in ISO and an instant as ISO with its UTC offset (`2026-10-25T06:15:00+00:00`), so the file
 says its zone.
 
@@ -9538,7 +9538,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
   the activity log stores its labels and values with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`,
-  `core.audit.spoken`).
+  `core.audit.spoken`), where the product wrote them: a person's words are as typed (`core/logwords.py`).
   A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `sign-key.ts` the "±" button of a number box that takes a value below 0 (`input[data-sign]`, `core.numbers.SIGN`), shown on a
   touch screen only (`.ui-sign` in `ds.css`): it changes the sign of what is typed, or puts the minus in an empty box, and keeps
@@ -11287,7 +11287,9 @@ development-only tools and their licences are in [`THIRD_PARTY.md`](THIRD_PARTY.
 
 **Warnings are errors.** In every test run a `DeprecationWarning`, a `PendingDeprecationWarning` (so every Django
 `RemovedInDjango*Warning`) and Django's "received a naive datetime" `RuntimeWarning` fail the test that raised them, in every
-worker (`config.test_runner.strict_warnings`; its tests are `config/tests.py`). They fail wherever they are raised, so a
+worker (`config.test_runner.strict_warnings`; its tests are `config/tests.py`), and so does an entry of the activity log
+under a label nobody has said who writes (`core.logwords.Undecided`: name it in `core/logwords.py`). They fail wherever they
+are raised, so a
 warning a library attributes to its own frame while our call caused it fails too; a library's warning about its own
 internals goes, with its reason, in `THIRD_PARTY_WARNINGS` beside it, where it is reported but does not fail (the list is
 empty: the whole suite raises none). `scripts/test.sh` also runs every command with deprecations as errors from the first

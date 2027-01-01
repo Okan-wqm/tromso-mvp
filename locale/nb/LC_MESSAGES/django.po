@@ -851,6 +851,12 @@ msgstr[0] "%(count)d tilbakeholdelsesrad lagret."
 msgstr[1] "%(count)d tilbakeholdelsesrader lagret."
 
 #, python-format
+msgid "%(count)d year"
+msgid_plural "%(count)d years"
+msgstr[0] "%(count)d år"
+msgstr[1] "%(count)d år"
+
+#, python-format
 msgid "%(count)s (voided, not entered again yet)"
 msgstr "%(count)s (annullert, ikke registrert på nytt ennå)"
 
@@ -1464,7 +1470,7 @@ msgstr "%(field)s «%(record)s» er slettet."
 
 #, python-format
 msgid "%(filed)s; a correction is started"
-msgstr "%(filed)s; en rettelse er påbegynt"
+msgstr "%(filed)s; en korrigering er startet"
 
 #, python-format
 msgid "%(first)s and %(second)s"
@@ -3760,7 +3766,7 @@ msgstr ""
 "hvilke emner."
 
 msgid "A correction cannot have been filed before the report it corrects."
-msgstr "En korreksjon kan ikke være sendt inn før rapporten den korrigerer."
+msgstr "En korrigering kan ikke være sendt inn før rapporten den korrigerer."
 
 msgid "A correction of it has been started: discard that first."
 msgstr "En korrigering av den er startet: forkast den først."
@@ -8711,7 +8717,7 @@ msgstr "Korrigering"
 
 #, python-format
 msgid "Correction of a report filed on %(day)s"
-msgstr "Korreksjon av en rapport sendt inn %(day)s"
+msgstr "Korrigering av en rapport sendt inn %(day)s"
 
 msgid "Correction started: check it against the records and file it again."
 msgstr "Korrigering startet: kontroller den mot registreringene og send den inn på nytt."
@@ -13803,6 +13809,9 @@ msgstr "Slutten den hadde da"
 msgid "Its feed conversion leaves out %(tanks)s: no weighing at the move."
 msgstr "Fôrfaktoren utelater %(tanks)s: ingen veiing ved flyttingen."
 
+msgid "Its feeding assignment ends with it."
+msgstr "Fôringstildelingen av karet avsluttes samtidig."
+
 msgid "Its first day has not come yet."
 msgstr "Den første dagen har ikke kommet ennå."
 
@@ -16583,9 +16592,9 @@ msgid ""
 " setting or a rule they are computed by changed. Check the figures below before filing a "
 "correction."
 msgstr ""
-"Ingen av registreringene denne rapporten leste er endret siden den ble levert: tallene er "
+"Ingen av registreringene denne rapporten leste er endret siden den ble sendt inn: tallene er "
 "annerledes fordi en innstilling eller en regel de beregnes etter er endret. Kontroller tallene "
-"under før du leverer en korrigering."
+"under før du sender inn en korrigering."
 
 msgid "None on hand here"
 msgstr "Ingenting på lager her"
@@ -22774,12 +22783,10 @@ msgstr "De talte dagene gir"
 
 msgid ""
 "The days it has been in the experiment stay as they are, and what it gave up to its last day "
-"stays in the figures. The replicate keeps its number. Its feeding assignment ends with it, and "
-"the new tank gets the diet of the group for its days."
+"stays in the figures."
 msgstr ""
 "Dagene karet har vært i forsøket blir stående som de er, og det det ga fram til siste dag blir "
-"stående i tallene. Replikatet beholder nummeret sitt. Fôringstildelingen avsluttes med det, og "
-"det nye karet får gruppens fôrregime for sine dager."
+"stående i tallene."
 
 msgid "The days of its tanks have run out."
 msgstr "Dagene for karene er utløpt."
@@ -24520,6 +24527,13 @@ msgid ""
 msgstr ""
 "Referansen til dyreforsøksgodkjenningen (FOTS) forsøket kjøres under. En som har tilsyn med "
 "karene ser den sammen med lederens navn og telefon."
+
+msgid ""
+"The replicate keeps its number. Its feeding assignment ends with it, and the new tank gets the "
+"diet of the group for its days."
+msgstr ""
+"Replikatet beholder nummeret sitt. Fôringstildelingen avsluttes med det, og det nye karet får "
+"gruppens fôrregime for sine dager."
 
 msgid "The report is computed in a newer way than when it was filed."
 msgstr "Rapporten beregnes på en nyere måte enn da den ble sendt inn."

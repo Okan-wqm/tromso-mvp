@@ -15619,9 +15619,12 @@
           "how": "system",
           "why": "reference data from the migrations; the form shows the type's name and its fields",
           "read_by": [
+            "core",
             "farm/models"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "core"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -25631,6 +25634,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_log_numbers.py",
         "core/tests_workspaces.py",
         "farm/tests/closed_years.py",
         "farm/tests/random_farm.py",
@@ -30199,6 +30203,7 @@
         "core/tests_folded.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
+        "core/tests_log_numbers.py",
         "core/tests_log_words.py",
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
@@ -31981,6 +31986,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_log_numbers.py",
         "core/tests_log_words.py",
         "core/tests_rev.py",
         "core/tests_scope.py",
@@ -40516,6 +40522,7 @@
         "core/tests_data_access.py",
         "core/tests_date_inputs.py",
         "core/tests_entry_key.py",
+        "core/tests_log_numbers.py",
         "core/tests_ready_roles.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
@@ -67591,6 +67598,7 @@
       "tests": [
         "core/test_datamap.py",
         "core/test_world.py",
+        "core/tests_log_numbers.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",

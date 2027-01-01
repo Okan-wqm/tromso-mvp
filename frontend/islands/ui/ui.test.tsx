@@ -256,7 +256,7 @@ test('a list page: one GET form for the search and the filters, the table with i
   assert.match(page, /<a class="ui-tab" href="\?tab=pending" aria-current="page">Pending<span class="ui-count">2<\/span><\/a>/);
   assert.match(page, /<a class="ui-btn" data-variant="primary" href="\/hr\/team\/new\/">/);
   assert.doesNotMatch(page, /data-modal/, 'a list link opens the record\'s page, never the classic dialog');
-  assert.match(page, /<span class="ui-cell-strong"><a href="\/hr\/team\/1\/">Ann Alfa<\/a><\/span><span class="ui-cell-sub">E-1<\/span>/);
+  assert.match(page, /<span class="ui-cell-strong"><a href="\/hr\/team\/1\/">Ann Alfa<\/a><\/span><span class="ui-cell-sub"><span class="ui-whole">E-1<\/span><\/span>/);
   assert.match(page, /<tr data-status="warning">/);
   assert.match(page, /<td class="num" data-label="Days"><span>0\.5<\/span><\/td>/);
   assert.match(page, /<form action="\/hr\/leave\/1\/cancel\/" method="post"><input type="hidden" name="csrfmiddlewaretoken" value="test-token"\/><input type="hidden" name="next" value="\/hr\/leave\/"\/><button type="submit" class="icon-button icon-button-danger" aria-label="Cancel the request"/);
@@ -273,7 +273,7 @@ test('a list page: one GET form for the search and the filters, the table with i
 test('a gauge: the bar as long as the share (full from 100), the share in words beside it, the bar hidden, no style', async () => {
   const { Gauge } = await import('./index.js');
   const gauge = html(<Gauge value={12.5} text="12 % of capacity" />);
-  assert.match(gauge, /^<span class="ui-gauge"><svg class="ui-gauge-track" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ui-gauge-fill" width="12\.5" height="1"><\/rect><\/svg><span class="ui-gauge-text">12 % of capacity<\/span><\/span>$/);
+  assert.match(gauge, /^<span class="ui-gauge"><svg class="ui-gauge-track" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ui-gauge-fill" width="12\.5" height="1"><\/rect><\/svg><span class="ui-gauge-text"><span class="ui-whole">12 %<\/span> of capacity<\/span><\/span>$/);
   const over = html(<Gauge value={124} text="124 % of capacity" status="critical" />);
   assert.match(over, /<span class="ui-gauge" data-status="critical">/);
   assert.match(over, /width="100"/, 'a share above the whole fills the bar; its text says it whole');
@@ -298,8 +298,8 @@ test('a list cell with pips draws them before its text; a check filter is a tick
     columns: [{ key: 'name', label: 'Unit' }, { key: 'today', label: 'Today' }] }} />);
   const big = html(<ListPage {...LIST_PROPS} table={{ ...LIST_PROPS.table, columns: [{ key: 'next', label: 'Next meal' }],
     rows: [{ key: '1', cells: { next: { text: '0.40 kg', figure: true, sub: ['TF-3, 3 mm'] } }, actions: [] }] }} />);
-  assert.match(big, /<span><span class="ui-readout">0\.40 kg<\/span><\/span><span class="ui-cell-sub">TF-3, 3 mm<\/span>/);
-  assert.match(page, /<td><span class="ui-pips" role="img" aria-label="1 meal done, 2 planned">[^]*?<\/span><span>0\.40 kg left<\/span><\/td>/);
+  assert.match(big, /<span><span class="ui-readout">0\.40 kg<\/span><\/span><span class="ui-cell-sub"><span class="ui-whole">TF-3<\/span>, <span class="ui-whole">3 mm<\/span><\/span>/);
+  assert.match(page, /<td><span class="ui-pips" role="img" aria-label="1 meal done, 2 planned">[^]*?<\/span><span><span class="ui-whole">0\.40 kg<\/span> left<\/span><\/td>/);
   assert.match(page, /<label class="ui-check"><input type="checkbox" name="voided" checked="" value="1"\/> Show voided<\/label>/);
 });
 
@@ -310,7 +310,7 @@ test('a list cell with a gauge draws its text and sub-lines, then the gauge unde
     density: { text: '7.4 kg/m³', sub: ['Over'], gauge: { value: 12, text: '12 % of capacity', status: null } } }, actions: [] }];
   const page = html(<ListPage {...LIST_PROPS} table={{ ...LIST_PROPS.table, rows,
     columns: [{ key: 'name', label: 'Unit' }, { key: 'density', label: 'Density · capacity' }] }} />);
-  assert.match(page, /<td><span>7\.4 kg\/m³<\/span><span class="ui-cell-sub">Over<\/span><span class="ui-cell-sub"><span class="ui-gauge">[^]*?<span class="ui-gauge-text">12 % of capacity<\/span><\/span><\/span><\/td>/);
+  assert.match(page, /<td><span><span class="ui-whole">7\.4 kg\/m³<\/span><\/span><span class="ui-cell-sub">Over<\/span><span class="ui-cell-sub"><span class="ui-gauge">[^]*?<span class="ui-gauge-text"><span class="ui-whole">12 %<\/span> of capacity<\/span><\/span><\/span><\/td>/);
 });
 
 test('a list page with a section draws its plate, lines and table above the list, also over an empty list', async () => {
@@ -507,7 +507,7 @@ test('a list page as cards: a card per row of one grid, its title and chip, its 
   assert.doesNotMatch(page, /<table/, 'cards, no table');
   const cards = page.split('<li class="ui-list-card"').slice(1);
   assert.equal(cards.length, 2);
-  assert.match(cards[0] ?? '', /<h2 class="ui-list-card-title"><a href="\/sites\/1\/edit\/">Site 1<\/a><span class="ui-cell-sub">S-1<\/span><\/h2><span><span class="ui-chip" data-status="ok">[^]*?Active/);
+  assert.match(cards[0] ?? '', /<h2 class="ui-list-card-title"><a href="\/sites\/1\/edit\/">Site 1<\/a><span class="ui-cell-sub"><span class="ui-whole">S-1<\/span><\/span><\/h2><span><span class="ui-chip" data-status="ok">[^]*?Active/);
   assert.match(cards[0] ?? '', /<dt>Type<\/dt><dd><span>Sea<\/span><\/dd><\/div><div><dt>Contact<\/dt><dd><span>a@example\.com<\/span><\/dd>/);
   assert.doesNotMatch(cards[1] ?? '', /<dt>Contact<\/dt>/, 'a fact with nothing to say is left out');
   assert.doesNotMatch(cards[0] ?? '', /<dt>Created<\/dt>|<dt>Status<\/dt>/, 'the chip and the foot are not facts');

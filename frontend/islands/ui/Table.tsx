@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 
 import { widen } from '../../cards.js';
 import { Icon } from './Icon.js';
+import { Whole } from './Whole.js';
 
 export interface Column<Row> {
   key: string;
@@ -89,8 +90,8 @@ export function Table<Row>({ label, columns, rows, rowKey, rowStatus, statusLabe
 export function CellLines({ main, sub, strong }: { main: ReactNode; sub?: ReactNode; strong?: boolean }) {
   return (
     <>
-      <span className={strong ? 'ui-cell-strong' : undefined}>{main}</span>
-      {sub ? <span className="ui-cell-sub">{sub}</span> : null}
+      <span className={strong ? 'ui-cell-strong' : undefined}><Whole>{main}</Whole></span>
+      {sub ? <span className="ui-cell-sub"><Whole>{sub}</Whole></span> : null}
     </>
   );
 }

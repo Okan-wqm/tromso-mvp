@@ -26,8 +26,3 @@ export function Chip({ kind, children }: { kind: ChipKind; children: ReactNode }
     </span>
   );
 }
-
-/** A row of chips (a page head's summary: "12 sites", "1 inactive"). */
-export function Chips({ children, label }: { children: ReactNode; label?: string }) {
-  return <div className="ui-chips" role={label ? 'group' : undefined} aria-label={label}>{children}</div>;
-}

@@ -476,7 +476,6 @@
 [data-ui="next"] .ui-chip[data-status="ok"] > span { color: var(--ok-text); }
 [data-ui="next"] .ui-chip[data-state="stale"] { border-color: transparent; background: var(--surface-sunken); color: var(--text-2); }
 .ui-chip[data-status="accent"] { border-color: var(--action); background: none; color: var(--action); }
-.ui-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Tabs: Barlow 600, the action underline 3 px across the tab; a count in a square. */
 [data-ui="next"] :is(.ui-tab, .tab, .view-tab) { padding: 0 var(--space-4); font-family: var(--font-display); font-size: var(--fs-tab); }
@@ -709,10 +708,9 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-notice-items { margin: var(--space-1) 0 0; padding-left: 1.2em; }
 .ui-notice > .icon-button { width: 32px; height: 32px; margin: -6px -6px -6px 0; border-color: transparent; color: inherit; }
 
-/* ======================================================================================= Empty, loading, error ===
+/* ============================================================================================== Empty, loading ===
    ui-empty: a dashed box that says what is not there yet and why, with the one action that fills it. ui-loading: what
-   is being fetched, in words (never a bare spinner), over skeleton rows that can never read as values. ui-error: what
-   could not be read and what to do (a critical notice with Try again). */
+   is being fetched, in words (never a bare spinner), over skeleton rows that can never read as values. */
 .ui-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-5); border: 1px dashed var(--line-control); border-radius: var(--radius-object); }
 .ui-empty-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-h2); font-weight: 600; line-height: 1.2; }
 .ui-empty-text { margin: 0; max-width: 70ch; color: var(--text-2); font-size: var(--fs-small); text-wrap: pretty; }
@@ -724,7 +722,6 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-skeleton:nth-child(3n+1) { width: 90%; }
 @keyframes ui-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .ui-skeleton { animation: none; } }
-.ui-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 
 /* ================================================================================================= Chart frame ===
    ui-chart: a figure: its head (title, the latest value at the right), the drawing (an svg, or the canvas of an
@@ -937,14 +934,14 @@ a.ui-chart-mark { cursor: pointer; }
 /* A tile grid whose tiles are all the same size (data-fixed): a secondary line too long for its tile ends in an ellipsis
    and keeps its whole text in its title, and on a phone wraps whole; the label, the figure and a state are never cut
    (owner, 2026-11-24). */
+.ui-tiles[data-fixed] { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); }
+.ui-tiles[data-fixed][data-columns="4"] { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
+.ui-tiles[data-fixed] :is(.ui-tile-sub, .ui-tile-sub2, .ui-tile-source) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 40rem) {
   .ui-tiles[data-fixed] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* a touch has no title to read the rest of a tile's words in: they wrap, whole (FPG-19) */
   :is(.ui-tile, .ui-tiles[data-fixed]) :is(.ui-tile-label-text, .ui-tile-sub, .ui-tile-sub2, .ui-tile-source) { display: block; overflow: visible; white-space: normal; overflow-wrap: anywhere; -webkit-line-clamp: none; line-clamp: none; }
 }
-.ui-tiles[data-fixed] { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); }
-.ui-tiles[data-fixed][data-columns="4"] { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
-.ui-tiles[data-fixed] :is(.ui-tile-sub, .ui-tile-sub2, .ui-tile-source) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* A shift's code (Today, the Shift schedule, Scheduling settings): its tone from the shift (Shift.tone, 1 to 6, the
    tokens --tone-1..6 the classic schedule uses), the code in capitals on a hairline. */

@@ -8,7 +8,7 @@ import { mount } from '../../islands/ui/mount.js';
 import { SeriesChart } from '../../islands/ui/SeriesChart.js';
 import { ROSTER_PROPS } from '../pages/roster-props.js';
 import {
-  Acknowledge, AuditItem, Button, CellLines, Checkbox, FileField, LinkList, PermissionMatrix, RadioGroup, RemoveBox, RowGrid, ChartFrame, CheckboxGroup, Chip, Chips, EmptyState, ErrorState, FixedField, Gauge, Pips, IconButton, Timeline, LinkButton,
+  Acknowledge, AuditItem, Button, CellLines, Checkbox, FileField, LinkList, PermissionMatrix, RadioGroup, RemoveBox, RowGrid, ChartFrame, CheckboxGroup, Chip, EmptyState, FixedField, Gauge, Pips, Timeline, LinkButton,
   LinkTabs, List, ListItem, LoadingState, Notice, OrgTree, Plate, Plates, RosterGrid, SelectField, ServerForm, StackedBar, Table, Tabs, TextField, Tile, Tiles,
 } from '../../islands/ui/index.js';
 
@@ -37,8 +37,6 @@ function Gallery({ rows, errors }: GalleryProps) {
           <output id="b-busy-presses" className="sr-only">{presses}</output>
           <Button size="coarse" variant="primary" id="b-coarse">Record meal</Button>
           <LinkButton href="#here" icon="pencil">Edit</LinkButton>
-          <IconButton icon="pencil" label="Edit Test Site North" />
-          <IconButton icon="trash" label="Delete Test Site North" tone="danger" />
         </div>
       </Plate>
       <Plate title="Company today" meta="Worked out 23.11.2026, 13:42" link={{ href: '#alarms', label: 'Alarms' }} span={12}>
@@ -61,11 +59,11 @@ function Gallery({ rows, errors }: GalleryProps) {
       </Plate>
       <Plate title="Statuses" badge={<Chip kind="critical">1 overdue</Chip>} span={12} safety="Nothing is sent yet: the push transport is not connected.">
         <div className="ui-plate-body">
-          <Chips label="Statuses">
+          <div className="ui-head-status">
             <Chip kind="ok">Active</Chip><Chip kind="warning">Warning</Chip><Chip kind="critical">Critical</Chip>
             <Chip kind="hold">Pending</Chip><Chip kind="stale">No recent data · 3 d ago</Chip><Chip kind="nodata">Not measured</Chip>
             <Chip kind="neutral">Inactive</Chip><Chip kind="accent">Open</Chip>
-          </Chips>
+          </div>
         </div>
       </Plate>
       <Plate title="Storage locations" span={12} foot={`Showing 1 to ${rows.length} of ${rows.length}`}>
@@ -81,7 +79,7 @@ function Gallery({ rows, errors }: GalleryProps) {
           rowKey={(row) => row.code}
           rowStatus={(row) => (row.status === 'warning' ? 'warning' : undefined)}
           statusLabels={{ critical: 'Critical', warning: 'Warning' }}
-          actions={(row) => <><IconButton icon="pencil" label={`Edit ${row.name}`} /><IconButton icon="trash" tone="danger" label={`Delete ${row.name}`} /></>}
+          actions={(row) => <LinkButton href={`#${row.code}`} icon="pencil">Edit</LinkButton>}
           actionsLabel="Actions"
         />
       </Plate>
@@ -101,7 +99,6 @@ function Gallery({ rows, errors }: GalleryProps) {
           <Notice tone="warning" title="Safety notice">Nothing is sent yet.</Notice>
           <EmptyState title="No alarm recipients yet" action={<Button icon="plus">Add alarm recipient</Button>}>Nobody is notified until a rule says who.</EmptyState>
           <LoadingState label="Loading the cards…" />
-          <ErrorState title="The cards cannot be read" retryLabel="Try again" onRetry={() => undefined}>The server did not answer.</ErrorState>
         </div>
       </Plate>
       <Plate title="Add site" span={8}>

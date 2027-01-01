@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { FLOOR, dock, fillUnit, legibleUnit, pageOf, slots, worst, worstPage } from './slots.js';
+import { FLOOR, dock, fillUnit, legibleUnit, pageOf, slots, worst } from './slots.js';
 import { mulberry32 } from '../test/random.js';
 
 interface Case {
@@ -105,10 +105,10 @@ test('a page holds the same cards whatever happens: the page of a card, and the 
   assert.deepEqual([0, 19, 20, 39, 40].map((index) => pageOf(index, 20)), [1, 1, 2, 2, 3]);
   const order = ['critical', 'warning', 'blind'];
   const states = ['ok', 'ok', 'warning', 'ok', 'ok', 'critical', 'ok'];
-  assert.equal(worstPage(states, 2, order), 3);                // the critical card, not the warning before it
-  assert.equal(worstPage(['ok', 'note', 'blind'], 2, order), 2);
-  assert.equal(worstPage(['ok', 'note', 'empty'], 2, order), 1);
-  assert.equal(worstPage([], 5, order), 1);
+  assert.equal(worst(states, 2, order)?.page, 3);              // the critical card, not the warning before it
+  assert.equal(worst(['ok', 'note', 'blind'], 2, order)?.page, 2);
+  assert.equal(worst(['ok', 'note', 'empty'], 2, order), null);
+  assert.equal(worst([], 5, order), null);
 });
 
 test('the pane beside the cards is one cell of the wall of full-height cards, or lies over them', () => {

@@ -57,6 +57,7 @@ GAPS = {
 }
 
 RESTYLED = {
+    'core:deleted': 'one server-drawn table for both looks, in the new class names (README, Control centre and Deleted records)',
     'farm:water_calculator': 'its UI_NEXT branches and the [data-ui="next"] .calc-* rules (NEXT-P)',
     'monitoring:monitor': 'monitor-next.css and the next cards (NEXT-P; the Big card and wall on wip/ui-big-card)',
 }

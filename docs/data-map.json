@@ -58787,6 +58787,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_rounding.py",
         "core/tests_workspaces.py",
         "experiments/tests/test_moved_out.py",
         "monitoring/tests/test_band.py",

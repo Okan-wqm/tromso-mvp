@@ -11,7 +11,7 @@ from django.utils.translation import gettext as _, ngettext, pgettext
 from core import ui
 from core.dates import company_zone
 from core.formprops import by, when
-from farm.templatetags.stock import fish as whole, kilos, tonnes
+from farm.templatetags.stock import fish as whole, kilos, number, tonnes
 from farm.words import ESTIMATED_SINCE
 
 from .company import overview
@@ -257,7 +257,7 @@ def _feed(feed):
                  if location.site_id == row.site.pk and item.pk == row.item.pk]
         rows.append({'key': f'{row.site.pk}-{row.item.pk}', 'item': str(row.item), 'site': row.site.name,
                      'onHand': kilos(row.on_hand),
-                     'cover': formats.number_format(row.cover_days, 1, use_l10n=True) if row.cover_days is not None else None,
+                     'cover': number(row.cover_days, 1) if row.cover_days is not None else None,
                      'status': 'warning' if short else None,
                      'note': ' · '.join(text for text in (cover_base(row), *short) if text) or None})
     return {'title': _('Feed on hand'), 'link': {'href': reverse('inventory:storage'), 'label': _('Storage')},

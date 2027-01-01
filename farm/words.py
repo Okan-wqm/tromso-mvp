@@ -81,8 +81,10 @@ THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES = _('The ration is the estimated bioma
                                               'the next ration follows it. Outside the table, feed counts as growth up '
                                               'to the ration of the table’s nearest column, and the estimate says it '
                                               'was fed outside the table. After each meal the next one is worked '
-                                              'out again. Over- and underfeeding are not flagged yet: compare the '
-                                              'fed and remaining amounts.')
+                                              'out again. What is left counts each meal given at the ration of its '
+                                              'time, so it can be less than the ration, worked out now, less the feed '
+                                              'given. Over- and underfeeding are not flagged yet: compare the fed and '
+                                              'remaining amounts.')
 NO_DATA = _('no data')
 RECORDS = _('Records')
 NO_UNIT_HELD_FISH_ON_THESE_DAYS = _('No unit held fish on these days.')

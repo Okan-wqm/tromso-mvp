@@ -241,7 +241,9 @@ def overview(experiment, today=None):
             row.conversion = feeding_read.Conversion([])
         return rows
     units = {cell.unit.pk: cell.unit for row in rows for cell in row.cells}
-    presence = stock_read.Presence.of_units(list(units))
+    # the days of its tanks alone: a tank had other fish for years before it, and after
+    first, last = min(cell.first for row in rows for cell in row.cells), max(cell.last for row in rows for cell in row.cells)
+    presence = stock_read.Presence.of_units(list(units), first, last, since=first)
     found = {batch_id for unit_id in units for batch_id in presence.batches.get(unit_id, ())}
     batches = Batch.all_objects.select_related('species').in_bulk(found)
     mine = {pk for pk, batch in batches.items() if batch.species_id == experiment.species_id}
@@ -610,7 +612,8 @@ def deviations(experiment, today=None):
         return []
     order = {cell.id: index for index, cell in enumerate(placed)}
     units = {cell.unit.pk: cell.unit for cell in placed}
-    presence = stock_read.Presence.of_units(list(units))
+    first = min(cell.first for cell in placed)
+    presence = stock_read.Presence.of_units(list(units), first, max(cell.last for cell in placed), since=first)
     batches = Batch.all_objects.in_bulk({batch_id for unit_id in units for batch_id in presence.batches.get(unit_id, ())})
     mine = {pk for pk, batch in batches.items() if batch.species_id == experiment.species_id}
     protocols = _diet_protocols(experiment)

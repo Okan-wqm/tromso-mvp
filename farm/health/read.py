@@ -187,7 +187,11 @@ def count_stocked(weeks):
     for unit_id, site_id in Tank.objects.filter(production_department__site__in=sites).values_list(
             'pk', 'production_department__site'):
         units[site_id].add(unit_id)
-    presence = stock_read.Presence.of_units({unit_id for each in units.values() for unit_id in each})
+    mondays = [week_start(week.year, week.week) for week in weeks if week.site is not None]
+    if not mondays:
+        return
+    first, last = min(mondays), max(mondays) + timedelta(days=6)
+    presence = stock_read.Presence.of_units({unit_id for each in units.values() for unit_id in each}, first, last, since=first)
     cleaner = {pk for pk, batch in stock_read.batches_of(presence.units).items() if batch.species.is_cleaner_fish}
     for week in weeks:
         if week.site is None:

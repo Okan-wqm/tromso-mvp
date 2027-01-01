@@ -857,8 +857,8 @@ asked, the units they were in since it begins and the batches beside them there 
 split by the book weight of all its fish, and a batch's book is the fold of its own lines, so nothing further is
 needed; what the walk would say of the batches beside them is not whole and is not said). When fish were last fed is asked of the
 newest day of each stay, not of every feeding in it. A page's GET reads the lines of a batch once, however many of its
-readers fold them (`read_once`, `ReadOnceMiddleware`); a request that may write keeps nothing, and a write reads
-its fish anew after its locks. **Nothing is stored beside the books**, so nothing can disagree with them. The feed of a day is summed by
+readers fold them, and where fish are now from one sum of every unit (`read_once`, `ReadOnceMiddleware`); a request that may write
+keeps nothing, and a write reads its fish anew after its locks. **Nothing is stored beside the books**, so nothing can disagree with them. The feed of a day is summed by
 the database for one figure alone, the feed conversion of the units list and the drawer (shown with two decimals and used
 nowhere else); whatever is stored, filed, exported or held against a limit splits each feeding by itself.
 `farm/tests/test_reads_of_the_days_asked.py` holds the figures to those of the whole history, and THE guard: years of

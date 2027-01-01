@@ -198,17 +198,37 @@ def present(*by, **where):
     a change of its meaning (a quarantine state, a date cut) is made here once. The live lines are asked for as "not of a
     voided operation": few operations are voided, and joining every line to its own made this read a second on a ten-year
     ledger."""
+    return _summed(*by, **where).filter(fish__gt=0)
+
+
+def _summed(*by, **where):
     voided_op = sealing.unsealed(StockOperation).filter(pk=OuterRef('operation'), is_deleted=True)
     return (StockMovement.objects.filter(~Exists(voided_op), **where).order_by().values(*by)
-            .annotate(fish=Sum('count_delta')).filter(fish__gt=0))
+            .annotate(fish=Sum('count_delta')))
+
+
+# From how many units on a page's question where fish are is answered from the sum of every unit, read once: a page of the farm
+# asks it for its units, for those of a loop, for those a hold can have come through, each a sum of every line there ever was.
+MANY = 12
 
 
 def fish_now(*by, **where):
     """[`present`], as stored whoever looks: where fish are is a fact a rule or a page starts from, and the lines a person
     may not read (those of a trial's days, on a tank it has left) still put fish there. What is told of them is judged after:
     `withheld`, `batches_in_stock`, the managers of the units and the batches. The same question is asked once a page
-    (`read_once`): it sums every line there ever was in the units."""
+    (`read_once`), and those about many units (`MANY`) from one sum of every unit."""
     kept = _KEPT.get()
+    if kept is not None and set(by) <= {'unit_id', 'batch_id'} and where.keys() <= {'unit_id__in'}:
+        asked = None if not where else set(where['unit_id__in'])
+        if 'shares' in kept or asked is None or len(asked) >= MANY:
+            if 'shares' not in kept:
+                with sealing.system('where fish are now, as stored'):
+                    kept['shares'] = list(_summed('unit_id', 'batch_id').exclude(fish=0))
+            found = Counter()
+            for row in kept['shares']:
+                if asked is None or row['unit_id'] in asked:
+                    found[tuple(row[each] for each in by)] += row['fish']
+            return [{**dict(zip(by, key)), 'fish': fish} for key, fish in found.items() if fish > 0]
     key = by, frozenset((name, frozenset(value) if isinstance(value, (list, set, tuple)) else value) for name, value in where.items())
     if kept is not None and key in kept:
         return list(kept[key])

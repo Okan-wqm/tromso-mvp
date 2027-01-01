@@ -10,7 +10,8 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -70,7 +71,6 @@ class ThereSinceTests(StockTestCase):
                     self.assertEqual(since.batches_in(self.t1.pk, self.day(on)), whole.batches_in(self.t1.pk, self.day(on)))
                     self.assertEqual(since.batches_during(self.t1.pk, self.day(on)),
                                      whole.batches_during(self.t1.pk, self.day(on)))
-
 
     def test_whether_fish_were_there_is_said_as_from_every_line(self):
         """`Presence.whether`: one row a stay from the database, for the fish that never came back; here also some that did,
@@ -298,6 +298,23 @@ class ReadOnceTests(MixedFarm):
                 self.assertEqual(sorted(found, key=str), sorted(set(found), key=str))
         self.assertIsNone(read._KEPT.get())
 
+    def test_where_fish_are_is_summed_once_for_many_units(self):
+        """The same answers as each question's own sum, by unit, by batch and by both, for every set of units asked."""
+        asked = [{}, *({'unit_id__in': [unit.pk for unit in some]} for some in ([], self.units, self.units[:1], self.units[1:3]))]
+        by = (('unit_id',), ('batch_id',), ('unit_id', 'batch_id'))
+
+        def answers():
+            return [sorted(map(str, ({key: row[key] for key in (*fields, 'fish')} for row in read.fish_now(*fields, **where))))
+                    for fields in by for where in asked]
+        each = answers()
+        self.assertTrue(any(each))
+        with mock.patch.object(read, 'MANY', 2), read.read_once(), CaptureQueriesContext(connection) as queries:
+            self.assertEqual(answers(), each)
+        self.assertEqual(len(queries), 1)
+        with read.read_once(), CaptureQueriesContext(connection) as queries:            # one unit's page sums its own lines alone
+            read.fish_now('batch_id', unit_id__in=[self.t1.pk])
+        self.assertIn(self.t1.pk.hex, queries[0]['sql'])
+
     def test_the_lines_kept_are_never_handed_out_to_be_changed(self):
         with read.read_once():
             read.ledger([self.b.pk]).clear()
@@ -327,11 +344,9 @@ class ClosedYearsTests(MixedFarm):
     """THE guard: a page of daily work and a save read no more rows on a farm with years of closed batches behind it. The
     farm has two such years from the start (its lists are full), and three older ones are added."""
 
-    # The readers that still go back through the years, each with the page that shows it: what is left of the speed work, taken
-    # from here as it is done. A new one is a page or a save that costs more every year: ask `batches_since`, not `batches_ever_in`.
-    LATER = {
-        'farm/feeding/pages.py:_batch_choices for ',                    # the list's filter names every batch there ever was
-    }
+    # A list's filter names every batch there ever was, a row each. Nothing else goes back through the years: a new reader here
+    # is a page or a save that costs more every year. Ask `batches_since`, not `batches_ever_in`.
+    NAMED = ('farm/feeding/pages.py:_batch_choices for ',)
 
     # The reports due are asked for every week and month since the site reports: they read a row a stay and its batch, never a
     # row a line or a day (Presence.whether).
@@ -375,7 +390,7 @@ class ClosedYearsTests(MixedFarm):
         stays = len(self.close(years=(3, 4, 5)))
         more = {}
         for name, rows in count().items():
-            grown = {reader: count for reader, count in (rows - before[name]).items() if not reader.startswith((*self.LATER, *but))
+            grown = {reader: count for reader, count in (rows - before[name]).items() if not reader.startswith((*self.NAMED, *but))
                      and count > stays * next((each for start, each in self.A_STAY.items() if reader.startswith(start)), 0)}
             if grown:
                 more[name] = grown
@@ -398,7 +413,8 @@ class ClosedYearsTests(MixedFarm):
             'feed plan': opened('inventory:feed_plan'), 'production plans': opened('farm:productionplan_list'),
             'planned harvests': opened('farm:handlingplanitem_list'), 'new batch': opened('farm:stock_input'),
             'record a feeding': opened('farm:feeding_record', t4), 'record deaths': opened('farm:stock_mortality', t4),
-            'weigh': opened('farm:stock_weighing', t4), 'move': opened('farm:stock_transfer', t4)})
+            'weigh': opened('farm:stock_weighing', t4), 'move': opened('farm:stock_transfer', t4),
+            'lice counts': opened('farm:lice_counts'), 'harvested': opened('farm:harvests'), 'water': opened('farm:water')})
 
     def test_the_saves_of_daily_work(self):
         def saved(save, *args, **fields):

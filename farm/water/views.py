@@ -41,7 +41,7 @@ from ..forms.water import (CalculatorForm, RoundForm, RoundRowForm, RoundScopeFo
 from ..models import Equipment, SamplingPoint, Site, System, Tank, WaterMeasurement
 from ..models.site import zone_of
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, owner_type_of, site_of
-from ..stock.read import unit_counts
+from ..stock.read import fish_now
 from ..stock.services import AlreadyRecorded
 from . import calculation, due, messages as words, parameters, read, services
 from .evaluate import ALERTS, Status
@@ -984,7 +984,7 @@ def overview(user):
     for row in latest['rows']:
         if isinstance(row['owner'], Tank):
             rows_of[row['owner']].append(row)
-    stocked = {unit_id for unit_id, fish in unit_counts([unit.pk for unit in rows_of]).items() if fish > 0}
+    stocked = {row['unit_id'] for row in fish_now('unit_id', unit_id__in=[unit.pk for unit in rows_of])}
     unmeasured = [unit for unit, rows in rows_of.items()
                   if unit.pk in stocked and not any(row['water'].readings for row in rows)]
     return {'points': latest['point_count'], 'critical': latest['critical_count'], 'warning': latest['warning_count'],

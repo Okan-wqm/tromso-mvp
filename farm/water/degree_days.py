@@ -141,7 +141,8 @@ class Temperatures:
             for target, _origin in tier.targets:
                 if target not in self.clocks:              # a system's own sensors
                     self.clocks[target] = zone_key(tier.owner.site)
-        self.samples, self.probes, self.rowed, self.closed = {}, defaultdict(list), set(), {}
+        # by the place, then the day (`_read`): years of days, asked a place at a time
+        self.samples, self.probes, self.rowed, self.closed = defaultdict(dict), defaultdict(dict), defaultdict(set), {}
         self._empty = []                     # [(low, high)]: sorted, disjoint: days found empty (`last_measured`)
         self._newest = None                  # (low, high, {place: its newest day from low to before high})
         last_closed = {}
@@ -184,34 +185,37 @@ class Temperatures:
 
     def _read(self, first, last, closings=()):
         """Reads the samples and the closed probe days of `first` to `last` (and of the EXPECTED_DAYS last closed days
-        of `closings`, what says whether a probe is still expected): `samples` {(point id, day): mean}, `probes`
-        {(target, day): [the means that count]}, `rowed` the (target, day) with any live row."""
+        of `closings`, what says whether a probe is still expected): `samples` {point id: {day: mean}}, `probes` {target:
+        {day: the lowest mean that counts}}, `rowed` {target: {the days with any live row}}."""
         if first > last:
             return
         if self.points:
-            values = defaultdict(list)
             series = Series(self.points.values(), TEMPERATURE, *span(self.units, first, last))
             for point_id, point in self.points.items():
+                values, zone = defaultdict(list), zone_of(site_of(point))
                 for moment, value in zip(series.moments[point_id], series.values[point_id]):
-                    day = local_time(moment, point).date()
-                    if first <= day <= last:
-                        values[(point_id, day)].append(value)
-            self.samples.update({key: sum(found, ZERO) / len(found) for key, found in values.items()})
+                    values[moment.astimezone(zone).date()].append(value)
+                self.samples[point_id].update({day: sum(found, ZERO) / len(found) for day, found in values.items()
+                                               if first <= day <= last})
         if not self.clocks:
             return
         days = Q(day__gte=first, day__lte=last)
         for closed in closings:                       # and the last closed days a probe is expected after
             days |= Q(day__gt=closed - EXPECTED_DAYS * DAY, day__lte=closed)
-        for point_id, system_id, day, mean, counts in self._probe_days().filter(days).order_by(
-                'day', 'point_id', 'system_id', 'channel_no').values_list('point_id', 'system_id', 'day', 'mean_c',
-                                                                         'counts'):
-            target = (sources.POINT, point_id) if point_id else (sources.SYSTEM, system_id)
+        of_place = {}                                 # a point's or a system's id: its days in `rowed` and in `probes`
+        for point_id, system_id, day, mean, counts in self._probe_days().filter(days).order_by().values_list(
+                'point_id', 'system_id', 'day', 'mean_c', 'counts'):
+            place = point_id or system_id
+            if place not in of_place:
+                target = (sources.POINT, point_id) if point_id else (sources.SYSTEM, system_id)
+                of_place[place] = self.rowed[target], self.probes[target]
+            rowed, lowest = of_place[place]
             # Every row of a place and day counts with every other (two channels at a place: the lowest, whatever the
             # order of the rows); a row of a last closed day outside the range only says a probe is expected there, and
             # its mean is read when a read of its day comes (REVIEW-3, R3-1).
-            self.rowed.add((target, day))
+            rowed.add(day)
             if counts and first <= day <= last:
-                self.probes[(target, day)].append(mean)
+                lowest[day] = min(mean, lowest.get(day, mean))
 
     def _probe_days(self):
         point_ids = [pk for kind, pk in self.clocks if kind == sources.POINT]
@@ -327,8 +331,10 @@ class Temperatures:
         closed for, the place had a probe day row on one of the EXPECTED_DAYS last closed days, and has none for the
         day itself (a backfilled or corrected one counts as it stands)."""
         closed = self.closed.get(target)
-        return (closed is not None and day > closed and (target, day) not in self.rowed
-                and any((target, closed - back * DAY) in self.rowed for back in range(EXPECTED_DAYS)))
+        if closed is None or day <= closed:
+            return False
+        rowed = self.rowed.get(target, ())
+        return day not in rowed and any(closed - back * DAY in rowed for back in range(EXPECTED_DAYS))
 
     def of(self, unit_id, day):
         """The unit's day: a Measured (the lowest of the probe days and the samples of the first tier that has any:
@@ -383,8 +389,8 @@ class Temperatures:
         """What was measured on `day` at one tier's points and sensors: a Measured, NOT_CLOSED or None (`of`)."""
         if any(self._expected(target, day) for target in targets):
             return NOT_CLOSED
-        probes = [mean for target in targets for mean in self.probes.get((target, day), ())]
-        samples = [self.samples[(point.pk, day)] for point in points if (point.pk, day) in self.samples]
+        probes = [days[day] for days in (self.probes.get(target, {}) for target in targets) if day in days]
+        samples = [days[day] for days in (self.samples.get(point.pk, {}) for point in points) if day in days]
         if probes and samples:
             probe, sample = min(probes), min(samples)
             differs = abs(probe - sample) if abs(probe - sample) > self.tolerance else None

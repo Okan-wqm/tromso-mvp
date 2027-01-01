@@ -305,7 +305,7 @@ def meal_board(request):
         read.with_estimates({unit.pk: stock[unit.pk] for unit in stocked},
                             {unit.pk: projection.days.get((unit.pk, today[unit.pk])) for unit in stocked})
     # when the fish of each unit were last fed, by the one reader, from the ledger lines the walk holds (the suggestions, A4)
-    fed = read.last_fed_in({unit.pk: stock[unit.pk] for unit in stocked}, lines=projection.walked.lines) if stocked else {}
+    fed = read.last_fed_in({unit.pk: stock[unit.pk] for unit in stocked}, lines=projection.lines) if stocked else {}
     can_record, can_sample, here = (request.user.has_perm(RECORD), request.user.has_perm('farm.add_watermeasurement'),
                                     request.get_full_path())
     rows = []

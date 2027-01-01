@@ -4610,6 +4610,12 @@ msgstr "Bir kural ya bir bölge ya da bir saha içindir: ikisinden birini seçin
 msgid "A rule is on one channel or on every channel of a quantity."
 msgstr "Bir kural tek bir kanal ya da bir parametrenin tüm kanalları için geçerlidir."
 
+#, python-format
+msgid ""
+"A rule on “%(kind)s” cannot be tried: it goes by when readings and messages came, and that is not"
+" kept."
+msgstr "“%(kind)s” kuralı denenemez: okumaların ve mesajların ne zaman geldiğine bakar, bu ise saklanmaz."
+
 msgid ""
 "A rule says when a channel needs a look: no fresh value, its device offline, a value above or "
 "below a threshold, or a change too fast."
@@ -7273,6 +7279,10 @@ msgid ""
 "counts."
 msgstr "Buradaki kayıtlara göre hafta içinde sayım gerekmedi: sıcaklıkla birlikte, sayım olmadan sunulur."
 
+#, python-format
+msgid "By the stored values: %(count)s"
+msgstr "Saklanan değerlere göre: %(count)s"
+
 msgid "By unit and day"
 msgstr "Birim ve güne göre"
 
@@ -9038,6 +9048,9 @@ msgstr "Çalışma günü olmayan günler, tüm sahalar ya da bir saha için."
 msgid "Days to add"
 msgstr "Eklenecek günler"
 
+msgid "Days with readings"
+msgstr "Okuma olan günler"
+
 msgid "Dead"
 msgstr "Ölü"
 
@@ -9393,6 +9406,9 @@ msgstr "Tanı"
 
 msgid "Diameter (m)"
 msgstr "Çap (m)"
+
+msgid "Did open (times)"
+msgstr "Açtı (kez)"
 
 msgid "Died"
 msgstr "Öldü"
@@ -13557,6 +13573,13 @@ msgstr[1] "%(count)d kesimhaneyi işletiyor: “%(category)s” işaretli kalsı
 msgid "It reaches records you may not see: ask the experiment’s lead, who may see them."
 msgstr "Göremediğiniz kayıtlara ulaşıyor: onları görebilen deney yürütücüsüne sorun."
 
+msgid ""
+"It says nothing of days without readings. Each reading is taken to have come when it was "
+"measured, and the channel’s settings to have been what they are now."
+msgstr ""
+"Okuma olmayan günler hakkında bir şey söylemez. Her okumanın ölçüldüğü anda geldiği ve kanal "
+"ayarlarının hep şimdiki gibi olduğu varsayılır."
+
 #, python-format
 msgid ""
 "It sends every %(seconds)s seconds, and nothing has arrived since its last message. Look at its "
@@ -14046,6 +14069,9 @@ msgstr "Son hareket"
 
 msgid "Last name"
 msgstr "Soyad"
+
+msgid "Last opened"
+msgstr "Son açılış"
 
 #, python-format
 msgid "Last opened %(moment)s"
@@ -16434,6 +16460,9 @@ msgstr "Verilmedi"
 msgid "None has come yet since the listening began."
 msgstr "Dinleme başladığından beri henüz mesaj gelmedi."
 
+msgid "None in these days"
+msgstr "Bu günlerde yok"
+
 msgid ""
 "None of the records this report read has changed since it was filed: the figures differ because a"
 " setting or a rule they are computed by changed. Check the figures below before filing a "
@@ -16533,6 +16562,9 @@ msgid ""
 msgstr ""
 "Yapılmadı: bir yeniden yakalamanın başlangıcı ve sonu için bildirim türü yok. Rapor, kaçış "
 "bildirimidir (Kaçış sekmesi)."
+
+msgid "Not certain"
+msgstr "Kesin değil"
 
 msgid "Not checked"
 msgstr "Denetlenmedi"
@@ -16655,6 +16687,9 @@ msgstr "Yerleştirilmemiş"
 
 msgid "Not placed in any department."
 msgstr "Hiçbir departmana yerleştirilmemiş."
+
+msgid "Not placed in these days"
+msgstr "Bu günlerde yerleştirilmemiş"
 
 msgid "Not placed: out of the water, its readings belong to no place."
 msgstr "Yerleştirilmemiş: sudan çıkarıldı, okumaları hiçbir yere ait değil."
@@ -17615,6 +17650,9 @@ msgstr "Konuşmayı aç"
 msgid "Open health events"
 msgstr "Açık sağlık olayları"
 
+msgid "Open in all"
+msgstr "Toplam açık kalma"
+
 msgid "Open ones"
 msgstr "Açık olanlar"
 
@@ -18516,6 +18554,13 @@ msgstr "Platform yöneticisi"
 
 msgid "Platform settings"
 msgstr "Platform ayarları"
+
+msgid ""
+"Plays the stored readings of the last 7 days as the alarms judge them, as if the rule as it "
+"stands here had been made then. Nothing is saved."
+msgstr ""
+"Son 7 günün saklanan okumalarını, kural buradaki hâliyle o zaman oluşturulmuş gibi, alarmların "
+"değerlendirdiği şekilde yeniden oynatır. Hiçbir şey kaydedilmez."
 
 msgid "Plumbing"
 msgstr "Tesisat"
@@ -20983,6 +21028,9 @@ msgstr "Sodyum hidroksit"
 msgid "Solar"
 msgstr "Güneş"
 
+msgid "Some readings came late, and when they came is not kept."
+msgstr "Bazı okumalar geç geldi ve ne zaman geldikleri saklanmaz."
+
 msgid "Some records you may not see are affected too."
 msgstr "Göremediğiniz bazı kayıtlar da etkilenir."
 
@@ -22978,6 +23026,14 @@ msgstr[1] "Son tartım %(days)s gün önceydi"
 msgid "The first %(count)d by title:"
 msgstr "Başlığa göre ilk %(count)d belge:"
 
+#, python-format
+msgid ""
+"The first %(shown)s of %(all)s channels, in the order of their codes. Choose one channel to try "
+"another."
+msgstr ""
+"%(all)s kanaldan kod sırasına göre ilk %(shown)s kanal. Başka bir kanalı denemek için tek bir "
+"kanal seçin."
+
 msgid "The first and last proof of salt must fit in the window: fewer hours apart than its days hold."
 msgstr "İlk ve son tuz kanıtı pencereye sığmalıdır: aradaki saat, günlerin tuttuğundan az olmalıdır."
 
@@ -24343,6 +24399,13 @@ msgid ""
 msgstr ""
 "Satırlar %(date)s tarihinden beri oldukları gibi saklanıyor: bundan önceki bir başlangıçta bir "
 "satır %(date)s tarihindeki haliyle, ilk ve son günleri etkinlik kaydının verdiği gibi okunur."
+
+#, python-format
+msgid "The rule cannot be tried yet. %(what)s"
+msgstr "Kural henüz denenemez. %(what)s"
+
+msgid "The rule covers no active channel now."
+msgstr "Kural şu anda hiçbir etkin kanalı kapsamıyor."
 
 msgid "The rule holds from this number of fish on the site, until the next rule of the form."
 msgstr "Kural, sahadaki bu balık sayısından itibaren, aynı biçimin bir sonraki kuralına kadar geçerlidir."
@@ -26487,6 +26550,10 @@ msgid "Too many mails are waiting to be sent."
 msgstr "Gönderilmeyi bekleyen çok fazla e-posta var."
 
 #, python-format
+msgid "Too many readings lie near the threshold to play all 7 days: only the last %(span)s were played."
+msgstr "Eşiğe yakın okumalar 7 günün tamamını oynatmak için çok fazla: yalnızca son %(span)s oynatıldı."
+
+#, python-format
 msgid ""
 "Too many wrong passwords for this username. The password was not tried: wait %(wait)s and try "
 "again."
@@ -26583,6 +26650,9 @@ msgstr "Yeniden dene"
 
 msgid "Try another search."
 msgstr "Başka bir arama deneyin."
+
+msgid "Try it on the last 7 days"
+msgstr "Son 7 günde dene"
 
 msgid "Tuesday"
 msgstr "Salı"
@@ -27565,6 +27635,14 @@ msgstr "Ne için yapıldığı. İlaçlı yem veteriner reçetesiyle verilir."
 msgid "What it is, and how far its weights can be trusted."
 msgstr "Ne olduğu ve ağırlıklarına ne kadar güvenilebileceği."
 
+#, python-format
+msgid ""
+"What it read between two stored values is not kept (they lay closer than its deadband, "
+"%(deadband)s), and it may have crossed the threshold there."
+msgstr ""
+"Saklanan iki değer arasında okudukları tutulmaz (ölü bandından, %(deadband)s, daha yakındılar) ve"
+" eşiği orada geçmiş olabilir."
+
 msgid "What it sets"
 msgstr "Neyi belirler"
 
@@ -27724,6 +27802,9 @@ msgstr ""
 
 msgid "What was wrong"
 msgstr "Neyin yanlış olduğu"
+
+msgid "What would it have done?"
+msgstr "Ne yapmış olurdu?"
 
 msgid "What you are about to record as filed"
 msgstr "Bildirildi olarak kaydetmek üzere olduğunuz içerik"
@@ -28414,6 +28495,9 @@ msgstr "Bakmaya değer"
 
 msgid "Worth checking:"
 msgstr "Kontrol etmeye değer:"
+
+msgid "Would have opened (times)"
+msgstr "Açmış olurdu (kez)"
 
 msgid "Wounds or ulcers"
 msgstr "Yara veya ülser"
@@ -31051,6 +31135,9 @@ msgstr "yedek sıcaklık"
 msgid "starts later"
 msgstr "daha sonra başlıyor"
 
+msgid "still open"
+msgstr "hâlâ açık"
+
 msgid "stock line"
 msgstr "stok satırı"
 
@@ -31731,6 +31818,9 @@ msgid ""
 msgstr ""
 "“Yanıtlandı: farklı”: rapor, makamın yanıtından farklı bir şey yapıyor. Rapor değiştirilene "
 "kadar, açık bir soru gibi her sunumda sorulur."
+
+msgid "“Did open” is how often this rule opened an alarm in these days, as it was set then."
+msgstr "“Açtı”, bu kuralın o günlerde, o zamanki ayarıyla kaç kez alarm açtığıdır."
 
 msgid "“Weigh soon” comes before “Weigh now”."
 msgstr "“Yakında tartın”, “Şimdi tartın”dan önce gelir."

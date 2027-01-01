@@ -5127,7 +5127,10 @@ not a dated record: its guard reads from the day it reaches the fish, however lo
 puts inside a withdrawal is asked about; a dated record's guard reads from the first day of the correction window.
 **A temperature reaches back.** The days nobody measured before it count no more than it does, for the fish that were in
 the tank on them, there still or not: a sample, its void and a probe day backfilled or corrected are asked about, and lock,
-those that have left since the last day measured at the place too (`farm.water.services.were_there`).
+those that have left since the last day measured in the tank too, at whichever of its places
+(`farm.water.services.were_there`, `farm.water.degree_days.unmeasured_since`). So a tank that is measured asks nothing of
+the years before. The first temperature of a tank nobody ever measured does, once: it counts for every day before it, so it
+can bring a harvest of years ago inside its withdrawal, and no age ends that (after ten years it took some ten seconds).
 **What blocks a delete** (`held_reached`): a unit, a loop or a species waits while a lot held today would be moved
 by it: the unit holds such a lot; the withdrawal's batch was exposed in it (without the unit the course reached
 nobody); or, for a degree-day withdrawal, its batch was in the unit since the course's last day (its water counts for
@@ -6813,7 +6816,7 @@ What works:
   same as the classic one: the Default chip, "at the channel's freshness", the reason under Inactive, no Delete, and
   that warning. Going back past sensors 0015 leaves the rules as ordinary ones (their
   alarms are history); going forward again marks them the default once more.
-  **How long "For" lasts** (audit of 2026-12-26, ALM-3, MON-5, `sensors.alarms._past_for`): an above or below rule holds
+  **How long "For" lasts** (audit of 2026-12-26, ALM-3, MON-5, `sensors.judging`): an above or below rule holds
   once the value has been past its threshold for the time, by the values' own times: the value holds from one reading to
   the next (a probe that reports only changes, or once in 15 min, is judged as one that reports every second), and one
   reading back inside begins the time again. A state written over between two passes is still found in the readings. Per
@@ -6822,6 +6825,22 @@ What works:
   says the gap. A rate compares with a value that was fresh then. A deactivated device's channels raise nothing, by a
   rule of the channel's own too (ALM-10, MON-8), and a rate's furthest value is the one furthest from where the move
   began (MON-11).
+  **What a rule would have done** (`sensors/tryout.py`, `sensors/rehearsal.py`): the button "Try it on the last 7
+  days" under an alarm rule's fields, in both looks, plays the stored readings of the last 7 days through the judging
+  the alarm passes ask (`sensors/judging.py`: one function for both), with the rule as it is typed, saved or not, as
+  if it had been made when those days began, and says for each channel how many times it would have opened, how long
+  it would have stood open in all, when last, and the days that had readings (it says nothing of the others); for a
+  saved rule how often it did open beside it. Nothing is written and what is typed stays (the form's own draft).
+  Above, below and "Changes faster than" only: "No fresh value" and "Device offline" go by when readings and messages
+  came, which is not kept. Where the stored readings cannot say it, "Not certain" stands there and why, and what the
+  stored values alone give is named as that ("By the stored values: 3"), never as the answer:
+  a deadband channel that may have crossed the threshold between two stored values (the passes saw values nobody
+  kept), a reading that came late. A reading is taken to have come when it was measured and the channel's settings to
+  have been today's, which the page says. The readings are first summed up by the database in slices of five minutes
+  and only the stretches where something may change are played, so a quiet week of a probe read every second costs
+  tenths of a second; at most 100,000 readings are played for one press, else fewer days, said; at most 20 channels
+  (five read every second), said. A channel that a confidential trial hides is neither shown nor counted to a person
+  outside it.
   **One alarm per silent probe** (the review of 2026-11-23, F4, the coordinator's call): where the farm has its own
   active "No fresh value" rule of the quantity, or of the channel, the default stands aside there (`sensors.alarms._aside`;
   an open event of the default closes), so the farm's rule is the one alarm; switched off, the default comes back. An
@@ -7760,7 +7779,7 @@ from which device, how late) is logged. The server side is built; the push trans
   its time in the list, in the cause's one name (`ClearCause`; the database keeps no clearance without one). The timers are each subject's row
   (`alarm_subject_state`), so a restart loses none; its open alarm is a unique column set by one compare-and-set
   statement, so a subject never has two open alarms (defect 6). A warning is not notified while its critical is open.
-  A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.alarms._over_for`,
+  A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.judging.step`,
   `AlarmEvent.clear_since`; audit of 2026-12-26, section D: a flow between 49.9 and 50.1 made 20 alarms in 200 s): one
   alarm for a value on its threshold. Raising never waits, nor does an event whose place, fish, device or rule is gone.
 - **The rules are the user's reference data** (owner, alarm plan §7c): per severity the on-delay, the off-delay, the
@@ -9556,7 +9575,8 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   form, buttons that say which was pressed, a field that changes the grid posting a draft), and lists
   saved apart (`core.crud.RowList`: its own form to its own address, the record's version with it, the formset's rows
   named by a heading row, a row added from the empty form taking the focus, one primary contact at a time, a refused
-  list opening its tab with its errors). The record's own form and Save stand with the record's tabs only. The
+  list opening its tab with its errors). What the template says after the fields, inside the form (`after_fields`: an
+  alarm rule's Try it), is worded in `Resource.next_after`. The record's own form and Save stand with the record's tabs only. The
   withdrawal guard's question (`core.formpanels.question`: its warnings and the box whose value is their fingerprint, or
   why a second person must approve) is drawn above the record's tabs on a refused save (`question_template`: a feed, a
   species, a unit, a sampling point, the platform settings) and above a medicine's withdrawal list. The card designer
@@ -10810,7 +10830,7 @@ runs the server:
 | `experiments/` | Experiments (its own app, reading the farm): the design, the placements and the team (`models.py`), the endpoints (`variables.py`), the tab, its design view and its team list (`resources.py`, `forms.py`), what is wrong with a design (`design.py`), the seeded deal (`allocation.py`), the reads that every figure goes through and the deviations (`read.py`), the check of every started experiment (`integrity.py`, `manage.py check_experiments`), the write path of the design and the places (`services.py`), the constraints and composite keys (`migrations/0001_initial.py`), the triggers that freeze a started design (`migrations/0002_design_frozen.py`), `templates/experiments/`, tests, `docs/experiments.md` |
 | `hr/` | Human resources (Company › HR, its own app): people, departments, placements, shifts, leave and attendance (`models/`), the rules and the scope (`rules.py`, `scope.py`, `roles.py`), the write path (`services.py`), the reads (`read.py`), what the database cannot hold (`checks.py`, `manage.py check_hr`), the tabs (`resources/`, `forms/`), `templates/hr/`, tests (README, Human resources) |
 | `monitoring/` | Operations › Monitoring: the one card read and its state ladder with its words (`read.py`), the copy of a card template (`services.py`), the band above the cards (`read.band`), the card templates' catalogue, validator, resolution, drawing and the wall's slot rule (`cards/`, `cards/slots.py`), boards and templates (`models.py`, `resources.py`, `forms.py`), the page, the fragment and the designer's preview (`views.py`), `templates/monitoring/`, `static/css/monitor.css`, `frontend/poll.ts`, `frontend/announce.ts`, `frontend/designer.ts`, `frontend/windows.ts`, `frontend/wall.ts`, tests (README, Monitoring) |
-| `sensors/` | The Sensors panel: devices, channels and their bindings (`models/`, `bindings.py`), the live water source the farm reads through `farm/water/sources.py` (`provider.py`, `read.py`), alarms and quality (`alarms.py`, `quality.py`), a credential's rotation (`credentials.py`) and a dead letter's resolution (`services.py`), the charts and the trail (`chart.py`, `trail.py`), `sensors/CONTRACT.md`, tests (README, Sensors) |
+| `sensors/` | The Sensors panel: devices, channels and their bindings (`models/`, `bindings.py`), the live water source the farm reads through `farm/water/sources.py` (`provider.py`, `read.py`), alarms and quality (`alarms.py`, the one judging of a rule `judging.py`, what a rule would have done `rehearsal.py`, `quality.py`), a credential's rotation (`credentials.py`) and a dead letter's resolution (`services.py`), the charts and the trail (`chart.py`, `trail.py`), `sensors/CONTRACT.md`, tests (README, Sensors) |
 | `sensors-ingest/` | The ingest service (Rust): reads the broker's sensor messages and writes the readings (`CONTRACT-REQUESTS.md`, `BENCH.md`) |
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |
 | `core/versions.py`, `core/operations.py` (`version_triggers`, `KeepVersions`, `RewriteVersions`), `core/migrations/0022_row_versions.py`, `farm/migrations/0056_row_versions.py` | Row versions (`core_row_versions`): every version of the rows a production plan from a past start reads, kept by triggers, read by identity at a moment (`as_of`; README, Row versions) |
@@ -11256,6 +11276,40 @@ in one test also stopped the run's clock, and that worker went on without its mi
 refuses it). Two tests are left out of the check, each by its exact id and with why
 (`core.testing.MIDNIGHT_EXEMPT`, which may only shrink: `MIDNIGHT_EXEMPT_MOST`): the two that run makemigrations, which
 reads migration files that name `django.utils.timezone.now` as a value, under the check a mock it cannot deconstruct.
+
+### Farms and stores run at random, read twice
+
+The stock, the feeding, the withdrawals and the store are read by readers that ask only what the days shown need. What such a
+reader may get wrong is a case nobody thought of, so two tests make farms nobody thought of and read each twice:
+
+- `farm/tests/test_random_farms.py`: nine units of two sites (one on Oslo's clock, one on Santiago's), several batches that stand
+  together for years, everything the program lets a farm do (stockings, opening balances, moves, splits, gradings, fish sent on
+  through up to nine units and back, deaths, culls, escapes, harvests, deliveries, weighings, feedings, water, tables, treatments in
+  days and in degree-days, corrected in their place, floors, a medicine's rows and the platform's ceiling changed, units deleted and
+  restored, voids, records dated back and entered again, a confidential trial), all of it through the program's own services: what is
+  refused is refused, and asserted to be. `random_farm.py` makes the farm; `plain_farm.py` and `plain_holds.py` read it plainly, everything from the first
+  day by the shortest path, written from the rules and using none of the product's folds. Compared to the last digit: the stock,
+  presence, estimates, rations, the last meal, the feed conversion (to twenty digits), who is held until when and
+  why, and what a write asks before it is saved. Every batch whose withdrawal a write changed was locked by it, wherever its fish
+  are by then, and a harvest already recorded that it brings inside one was asked about: the first cold sample of a tank, after the
+  fish of a course in degree-days have left it, is drawn on purpose. A mortality round leaves and asks what the same records do,
+  made one by one. Somebody outside the trial reads the same weights, and the rations of the tables they may read.
+- `inventory/tests/test_random_stores.py` with `plain_store.py`: three silos counted together, one by one, in part or never, emptied,
+  deleted and made again with the same code, and a site of one store on another clock; a medicine cabinet, and what is taken from it
+  for the treatments of a confidential trial's tank. The book is asked from any day on, another at each site, of every item or of
+  some (`folds_since`), at moments past, and as somebody outside the trial: the figures of the store are the same whoever looks. A
+  write is refused as short when the whole history says so, and not otherwise.
+
+**A failure names its farm** (the seed), the step and the figure; the same seed and steps make the same farm again. The suite runs a
+few short ones. After a change to a reader, more and longer ones are run by hand:
+
+```
+RANDOM_FARMS=100-139 RANDOM_FARM_STEPS=250 scripts/test.sh farm.tests.test_random_farms
+RANDOM_STORES=100-139 RANDOM_STORE_STEPS=400 scripts/test.sh inventory.tests.test_random_stores
+```
+
+A rule that changes on purpose changes in the plain reading too, by hand and from the rule: copied from the reader, it proves
+nothing.
 
 ### The behaviour catalogue and the end-to-end story
 

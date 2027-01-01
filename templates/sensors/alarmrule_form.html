@@ -1,0 +1,27 @@
+{% extends "crud/form.html" %}
+{% load readpage %}
+{% comment %} An alarm rule's form (sensors.resources.AlarmRuleResource): after its fields, inside the form, what the rule would have done
+   on the last days' readings, asked for by a button (sensors/tryout.py; the form again as a draft, nothing saved); none for a
+   default rule. {% endcomment %}
+{% block after_fields %}{% with tried=form.tryout %}{% if tried %}
+<div data-worked-out>
+  <h3 class="ui-form-group">{{ tried.title }}</h3>
+  <p class="panel-help">{{ tried.help }}</p>
+  <div aria-live="polite">
+    {% for tone, text in tried.notices %}{% if tone == "warning" %}{% notice "warning" %}{{ text }}{% endnotice %}{% else %}{% notice "info" %}{{ text }}{% endnotice %}{% endif %}{% endfor %}
+    {% if tried.table %}
+    <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ tried.title }}">
+      <table class="ui-table">
+        <thead><tr>{% for column in tried.table.columns %}<th scope="col"{% if column.numeric %} class="num"{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for cells in tried.rows %}
+          <tr>{% for cell, numeric in cells %}<td{% if numeric %} class="num"{% endif %}>{% if cell.chip %}{% include "ui/_chip.html" with kind=cell.chip.kind text=cell.chip.text only %}{% elif cell.strong %}<span class="row-title">{{ cell.text }}</span>{% else %}{{ cell.text }}{% endif %}{% for line in cell.sub %}<span class="row-sub">{{ line }}</span>{% endfor %}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    {% for text in tried.notes %}<p class="panel-help">{{ text }}</p>{% endfor %}
+  </div>
+  <p><button type="submit" class="ui-btn" name="{{ tried.name }}" value="{{ tried.value }}">{{ tried.button }}</button></p>
+</div>{% endif %}{% endwith %}{% endblock %}

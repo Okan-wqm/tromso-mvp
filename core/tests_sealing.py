@@ -477,6 +477,8 @@ RAW_SQL = {
     'reports/compute/common.py:fingerprints': 'a hash of the rows a filed report reads, worked out by the database: a hash '
                                               'per report, no row, as the system (as `fingerprint` takes it)',
     'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
+    'sensors/rehearsal.py:_rows': 'the readings of the bindings the sealed Binding manager returned (`_stays`)',
+    'sensors/rehearsal.py:_slices': 'the same bindings’ readings, summed up in slices of time',
     'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
     'sensors/services.py:ack_kept_loss': 'the advisory lock of an acknowledgement of kept messages lost, no rows',

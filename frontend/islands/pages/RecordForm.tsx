@@ -72,8 +72,8 @@ export interface RecordFormProps {
   grid?: GridPart | null;
   /** a dialog's fields after its rows, next to the submit (the box that goes on past a check's warnings) */
   last?: Field[];
-  /** what a dialog says after its fields and rows, before its submit (what the fields will do: Move device's landing),
-   * in a polite live region a draft's answer fills */
+  /** what a dialog or a record's form says after its fields and rows, before its submit (what the fields will do: Move
+   * device's landing; what an alarm rule would have done), in a polite live region a draft's answer fills */
   after?: Block[];
   /** the field to give the focus to: the one whose change asked for the draft this whole page answers (a draft drawn in place
    * leaves the focus where the person is) */
@@ -104,6 +104,7 @@ export type Block =
   | { kind: 'post'; action: string; label: string; primary: boolean; fields: { name: string; value: string }[] }
   | { kind: 'link'; href: string; label: string; icon: IconName | null }
   | LiveBlock
+  | ButtonPart
   | { kind: 'notices'; title: string; tone: 'warning' | 'critical'; texts: string[] }
   | ({ kind: 'charts' } & ChartsProps)
   | FormBlock
@@ -466,6 +467,8 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
       return <p><LinkButton href={block.href} {...(block.icon ? { icon: block.icon } : {})}>{block.label}</LinkButton></p>;
     case 'live':
       return <LivePart block={block} />;
+    case 'button':
+      return <p>{buttonOf(block)}</p>;
     case 'rows':
       return <RowsForm block={block} label={label} csrfToken={csrfToken} optional={optional} />;
     case 'notices':

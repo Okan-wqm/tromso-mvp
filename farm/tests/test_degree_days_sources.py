@@ -564,6 +564,13 @@ class LandingTests(SourcesCase):
                     with self.subTest(args=args), self.assertRaisesMessage(CommandError, said):
                         self.run_command(*args)
 
+    def test_a_list_with_nothing_on_it_says_so(self):
+        for args, said in ((('withdrawal_floors', 'list'), 'No floor holds a withdrawal.'),
+                           (('probe_days', 'list', '--units', 'T-01'), 'No closed probe day for T-01.')):
+            out = io.StringIO()
+            call_command(*args, stdout=out)
+            self.assertEqual(out.getvalue().strip(), said)
+
     def test_an_end_that_would_move_earlier_stops_the_landing_or_is_floored(self):
         for days_ago in range(1, 6):
             self.temperature(self.t1, days_ago, '4')

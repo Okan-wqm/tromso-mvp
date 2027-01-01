@@ -106,6 +106,8 @@ class DocumentResource(Resource):
             L.choice('year', _('Year'), context['chosen_year'], [('', _('All years')), *((year, year) for year in context['years'])]),
         ]
 
+    list_sorts = {'document': 'title', 'year': 'year', 'entries': 'entry_count'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         """Each document: its short title (its read page, the search kept), its citation and venue, the best page of a

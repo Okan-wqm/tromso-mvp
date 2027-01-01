@@ -34,6 +34,8 @@ class LeaveTypeResource(Resource):
     search_placeholder = _('Search by name or code')
     empty_text = _('A leave type is a kind of leave, such as annual or parental leave. Add the types the company uses.')
 
+    list_sorts = {'type': 'name', 'days': 'annual_days', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         return {'columns': [L.column('type', _('Leave type')), L.column('days', _('Days a year'), numeric=True),
@@ -79,6 +81,8 @@ class LeaveAllowanceResource(services.PersonFirst, Resource):
     def search(cls, objects, query):
         return objects.filter(person_match(query, 'employee__'))
 
+    list_sorts = {'employee': by_name('employee__'), 'type': 'leave_type__name', 'year': 'year', 'days': 'days'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         return {'columns': [L.column('employee', _('Employee')), L.column('type', _('Leave type')),
@@ -100,6 +104,9 @@ class OnePage:
 
     def __len__(self):
         return self.records.count()
+
+    def sorted_by(self, sorting):
+        return OnePage(sorting.applied(self.records), self.rows_of)
 
     def __getitem__(self, piece):
         return self.rows_of(list(self.records[piece]))
@@ -230,6 +237,8 @@ class LeaveRequestResource(services.PersonFirst, Resource):
     all_at = 'tab=all'              # it opens on those waiting for a decision
     STATUS_CHIPS = {LeaveStatus.PENDING: 'hold', LeaveStatus.APPROVED: 'ok', LeaveStatus.REJECTED: 'critical'}
 
+    list_sorts = {'employee': by_name('employee__'), 'days': 'first_day', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from django.urls import reverse
@@ -247,7 +256,7 @@ class LeaveRequestResource(services.PersonFirst, Resource):
             decided = (item.decided_by.get_full_name() or item.decided_by.get_username()) if item.decided_by                 else _('Granted at once') if item.decided_at else '–'
             actions = []
             if row['can_decide']:
-                actions += [L.link(route('approve', item.pk), _('Approve'), 'user-check'),
+                actions += [L.link(route('approve', item.pk), _('Approve'), 'user-check', labelled=True),
                             L.link(route('reject', item.pk), _('Reject'), 'x', danger=True)]
             if row['can_cancel']:
                 actions.append(L.link(route('cancel', item.pk), _('Cancel the request'), 'calendar-off', danger=True))

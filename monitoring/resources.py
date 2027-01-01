@@ -92,6 +92,8 @@ class MonitorBoardResource(Resource):
         'A board is a named wall screen: the units it shows and how each card is drawn. Everyone who may read '
         'Monitoring can open it.')
 
+    list_sorts = {'board': 'name', 'cards': 'cards', 'refresh': 'refresh_seconds'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         """Monitoring boards (monitoring/board_list.html): a board, how its cards are drawn, its cards, its refresh, its
@@ -123,7 +125,7 @@ class MonitorBoardResource(Resource):
                 'refresh': L.cell(localize(board.refresh_seconds) if board.refresh_seconds else '–'),
                 'screen': screen(board),
             }, [*([L.link(f"{context['monitor_url']}?{urlencode({'board': board.pk})}",
-                          gettext('Open %(name)s') % {'name': board.name}, 'monitor')] if context['monitor_url'] else []),
+                          gettext('Open %(name)s') % {'name': board.name}, 'monitor', word=gettext('Open'))] if context['monitor_url'] else []),
                 *L.edit_delete(view, context, board, board.name)]) for board in objects],
         }
 
@@ -220,13 +222,13 @@ class CardTemplateResource(Resource):
         def actions(template):
             name = template.shown_name
             done = [L.post(reverse('monitoring:cardtemplate_copy', args=[template.pk]),
-                           gettext('Copy %(name)s') % {'name': name}, 'plus')] if context.get('can_add') else []
+                           gettext('Copy %(name)s') % {'name': name}, 'plus', word=gettext('Copy'))] if context.get('can_add') else []
             if not template.is_builtin:
                 if context.get('can_change'):
-                    done.append(L.link(view.url('edit', template.pk), gettext('Edit %(name)s') % {'name': name}, 'pencil'))
+                    done.append(L.link(view.url('edit', template.pk), gettext('Edit %(name)s') % {'name': name}, 'pencil', word=gettext('Edit')))
                 if context.get('can_delete'):
                     done.append(L.link(view.url('delete', template.pk), gettext('Delete %(name)s') % {'name': name}, 'trash',
-                                       danger=True))
+                                       danger=True, word=gettext('Delete')))
             return done
 
         return {
@@ -279,11 +281,11 @@ class CardTemplateAssignmentResource(Resource):
 
         def actions(rule):
             name = rule.scope_label
-            done = [L.link(view.url('edit', rule.pk), gettext('Edit %(name)s') % {'name': name}, 'pencil')] \
+            done = [L.link(view.url('edit', rule.pk), gettext('Edit %(name)s') % {'name': name}, 'pencil', word=gettext('Edit'))] \
                 if context.get('can_change') else []
             if context.get('can_delete') and not rule.is_global:
                 done.append(L.link(view.url('delete', rule.pk), gettext('Delete %(name)s') % {'name': name}, 'trash',
-                                   danger=True))
+                                   danger=True, word=gettext('Delete')))
             return done
 
         return {

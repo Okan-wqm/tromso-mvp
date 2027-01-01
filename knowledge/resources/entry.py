@@ -106,6 +106,8 @@ class KnowledgeEntryResource(Resource):
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 
+    list_sorts = {'source': 'source_kind', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         """Each entry: its statement (its read page) with who added it and when, its topics, species, its source and the

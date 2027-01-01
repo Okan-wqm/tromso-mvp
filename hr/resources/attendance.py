@@ -16,7 +16,7 @@ from .. import clock, read, rules, scope, services
 from ..templatetags.hr import on_clock
 from ..forms.attendance import AttendanceRecordForm
 from ..models import AttendanceRecord, ClockOutProposal, SchedulingSettings
-from ..names import person_match
+from ..names import by_name, person_match
 
 
 class AttendanceRecordResource(services.PersonFirst, Resource):
@@ -122,6 +122,8 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
     def list_filters(cls, view, context):
         return [L.day('from', _('From'), context['first']), L.day('to', _('To'), context['last'])]
 
+    list_sorts = {'employee': by_name('employee__'), 'in': 'clock_in', 'out': 'clock_out', 'how': 'via'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         def moment(value, record):
@@ -149,7 +151,7 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
                 # the reason a time was typed by hand, or corrected: the evidence for hours that are paid and inspected
                 'how': L.cell(record.get_via_display(), sub=[record.note] if record.note and services.may_read_note(
                     view.request.user, record, context.get('can_change')) else ()),
-            }, [*([L.link(f'{reverse(confirm, args=[record.pk])}?list', _('Close with this time'), 'user-check')]
+            }, [*([L.link(f'{reverse(confirm, args=[record.pk])}?list', _('Close with this time'), 'user-check', labelled=True)]
                   if record.said_left and not record.clock_out and may('change') else []),
                 *([L.link(view.url('edit', record.pk), _('Correct'), 'pencil')] if may('change') else []),
                 *([L.link(view.url('delete', record.pk), _('Void'), 'trash', danger=True)] if may('delete') else [])],

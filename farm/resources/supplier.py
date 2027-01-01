@@ -73,6 +73,8 @@ class SupplierResource(Resource):
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 
+    list_sorts = {'supplier': 'name', 'place': ('city', 'country'), 'rating': 'rating', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         def contact(supplier):

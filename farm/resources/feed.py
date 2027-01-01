@@ -108,6 +108,9 @@ class FeedResource(WithdrawalInput, Resource):
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 
+    list_sorts = {'feed': 'name', 'manufacturer': 'manufacturer__name', 'type': 'feed_type', 'pellet': 'pellet_size_mm',
+                  'analysis': 'protein_pct', 'energy': 'gross_energy_mj_kg', 'price': 'price_per_kg', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from django.template.defaultfilters import floatformat

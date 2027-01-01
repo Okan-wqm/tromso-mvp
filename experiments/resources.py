@@ -202,6 +202,9 @@ class ExperimentResource(Resource):
                      [('', _('All species')), *((species.pk, species.shown_name) for species in context['species_list'])]),
         ]
 
+    list_sorts = {'experiment': 'name', 'status': 'status', 'site': 'site__name', 'species': 'species__common_name',
+                  'day0': 'starts_on', 'days': 'duration_days', 'groups': 'group_count', 'replicates': 'replicate_count'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         rows = []
@@ -209,10 +212,10 @@ class ExperimentResource(Resource):
             actions = []
             if context.get('can_change'):
                 actions.append(L.link(view.url('edit', experiment.pk), gettext('Edit %(name)s') % {'name': experiment.name},
-                                      'pencil'))
+                                      'pencil', word=gettext('Edit')))
             if context.get('can_delete') and experiment.status == Status.DRAFT:
                 actions.append(L.link(view.url('delete', experiment.pk),
-                                      gettext('Delete %(name)s') % {'name': experiment.name}, 'trash', danger=True))
+                                      gettext('Delete %(name)s') % {'name': experiment.name}, 'trash', danger=True, word=gettext('Delete')))
             chips = [L.chip('note', gettext('Template'))] if experiment.is_template else []
             rows.append(L.row(experiment.pk, {
                 'experiment': L.cell(experiment.name, href=view.url('detail', experiment.pk), strong=True,

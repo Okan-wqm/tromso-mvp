@@ -105,6 +105,9 @@ class SpeciesResource(WithdrawalInput, Resource):
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 
+    list_sorts = {'species': 'common_name', 'scientific': 'scientific_name', 'code': 'code', 'official': 'official_code',
+                  'category': 'category', 'size': 'max_weight_ratio', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from ..templatetags.stock import times
@@ -112,10 +115,10 @@ class SpeciesResource(WithdrawalInput, Resource):
         def official(species):
             if species.official_code:
                 return L.cell(species.official_code)
-            return L.cell(chip=L.chip('warning', _('Missing')), sub=[_('Reports for this species cannot be filed without it.')])
+            return L.cell(chip=L.chip('warning', _('Missing')), sub=[_('Reports for this species cannot be filed without it.')], keep=0)
 
         return {
-            'columns': [L.column('species', pgettext('singular', 'Species')), L.column('scientific', _('Scientific name')),
+            'columns': [L.column('species', pgettext('singular', 'Species')), L.column('scientific', _('Scientific name'), phone=False),
                         L.column('code', _('Code')), L.column('official', _('Official code')),
                         L.column('category', _('Category')), L.column('water', _('Water')),
                         L.column('cleaner', _('Cleaner fish')), L.column('size', _('Size limit')),

@@ -194,6 +194,7 @@ class WithoutFacilityTests(HarvestTestCase):
         for look in LOOKS:
             url = f'{self.url}?plan={plan.pk}&ui={look}'
             opened = self.client.get(url).context['form']
+            self.assertEqual(opened['facility'].value(), self.facility.pk)
             typed = self.data(count='8000', plan_item=str(plan.pk), facility=str(opened['facility'].value()), vessel='')
             drafted = self.client.post(url, {**typed, '_draft': 'purpose'})
             form = drafted.context['form']
@@ -212,6 +213,51 @@ class WithoutFacilityTests(HarvestTestCase):
         self.assertEqual(harvest_read.day_loads([later])[later.pk].kg, 700)              # it is slaughtered nowhere
         for look in LOOKS:
             self.assertContains(self.client.get(reverse('farm:handlingplanitem_list'), {'ui': look}), 'Fjord Slakteri')
+
+    def test_the_plans_facility_is_offered_for_food_and_no_facility_for_the_rest_until_the_person_chooses(self):
+        other = make_facility('Nord Slakteri', 'N9')
+        plan = HandlingPlanItem.objects.create(kind='harvest', date=self.today, unit=self.t1, batch=self.batch,
+                                               planned_count=100, facility=self.facility)
+        planned, elsewhere = str(self.facility.pk), str(other.pk)
+        for look in LOOKS:
+            url = f'{self.url}?plan={plan.pk}&ui={look}'
+
+            def after(purpose, facility, **fields):
+                """The facility the dialog shows once `purpose` was chosen; `loss_reason` is sent when it was asked."""
+                data = self.data(purpose=purpose, facility=facility, plan_item=str(plan.pk), _draft='purpose')
+                del data['loss_reason']
+                page = self.client.post(url, {**data, **fields})
+                if look == 'next':
+                    shown_there = fields_of(page)['facility']
+                    self.assertIn(str(page.context['form']['facility'].value()), json.dumps(shown_there))
+                return page.context['form']['facility'].value()
+
+            with self.subTest(look=look):
+                for purpose in ('destruction', 'ensilage'):
+                    self.assertEqual(after(purpose, planned), '')                        # from food: the plan's was offered
+                    self.assertEqual(after(purpose, elsewhere), elsewhere)               # the person's own
+                    self.assertEqual(after(purpose, planned, loss_reason=''), planned)   # chosen again: it stays
+                    self.assertEqual(after(purpose, '', loss_reason='sick'), '')
+                self.assertEqual(after('food', '', loss_reason='sick'), planned)
+                self.assertEqual(after('food', elsewhere, loss_reason=''), elsewhere)
+                # a refusal keeps what was chosen in a dialog that asked why; the plan's again, or none
+                for facility in (planned, ''):
+                    refused = self.client.post(url, self.data(facility=facility, plan_item=str(plan.pk), loss_reason=''))
+                    self.assertEqual(refused.status_code, 422)
+                    self.assertEqual(refused.context['form']['facility'].value(), facility)
+                # saved while the redraw could not come (the network down): refused for the reason, and offered the same
+                unasked = self.data(facility=planned, plan_item=str(plan.pk))
+                del unasked['loss_reason']
+                refused = self.client.post(url, unasked)
+                self.assertEqual((refused.status_code, list(refused.context['form'].errors)), (422, ['loss_reason']))
+                self.assertEqual(refused.context['form']['facility'].value(), '')
+                # food without a facility is refused, never saved at the plan's behind the person's back
+                refused = self.client.post(url, self.data(purpose='food', loss_reason='', plan_item=str(plan.pk)))
+                self.assertEqual(list(refused.context['form'].errors), ['facility'])
+        self.assertFalse(HarvestRecord.objects.exists())
+        kept = figures_right(self.client, url, self.data(facility=planned, plan_item=str(plan.pk)))
+        self.assertEqual(kept.status_code, 302)
+        self.assertEqual(HarvestRecord.objects.get().facility, self.facility)
 
     def test_entered_again_it_says_what_the_voided_one_said_not_what_its_plan_offers(self):
         plan = HandlingPlanItem.objects.create(

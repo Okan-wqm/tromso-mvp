@@ -974,10 +974,26 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
         if self.plan is not None:
             self.initial.update({'count': self.plan.planned_count, 'facility': self.plan.facility_id,
                                  'transport': self.plan.transport_id, 'vessel': self.plan.vessel})
+        if self.is_bound and not self.for_food:       # saved before it was drawn again (the network down): the same, and refused
+            self.data = self.data.copy()
+            self.data['facility'] = self._facility_after(self.data)
 
     def starts_from(self, values):
         super().starts_from(values)
         self._ask_for(self.initial.get('purpose'))
+        if DRAFT in values:
+            self.initial['facility'] = self._facility_after(values)
+
+    def _facility_after(self, values):
+        """The facility the dialog goes on with once the person has said where the fish go. The plan's was offered for fish for
+        food: fish now said to be destroyed or ensiled are offered "No facility" in its place, once (a dialog that asked why
+        they do not go to food has done so, and what is chosen there stays), and fish for food after all the plan's again.
+        Another facility than the plan's stays."""
+        chosen = values.get('facility') or ''
+        planned = str(self.plan.facility_id or '') if self.plan is not None else ''
+        if self.for_food:
+            return chosen or planned
+        return '' if chosen == planned and 'loss_reason' not in values else chosen
 
     def _ask_for(self, purpose):
         """What the dialog asks for fish of this `purpose`. Fish for food need their facility (needs_facility), and no reason is

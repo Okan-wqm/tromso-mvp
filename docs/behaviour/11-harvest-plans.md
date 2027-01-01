@@ -76,7 +76,8 @@ logistics (config/navigation.py:215-218).
 - Cleaner fish are not harvested: their cull says so (farm/stock/services.py:1164-1166).
 - **Where they went**: the facility is required of fish for food and of fish sorted out at the slaughterhouse (active, taking
   the species); for other fish destroyed or sent to ensilage it is kept when given and said as "No facility" when not, and
-  the dialog says so once that is chosen, before the save (HRV-LATE-1; farm/models/harvest.py `needs_facility`, farm 0096;
+  the dialog says so once that is chosen, before the save; the facility a plan offered gives way to "No facility" then, and is
+  offered again for food (HRV-LATE-1; farm/models/harvest.py `needs_facility`, farm 0096;
   farm/tests/test_harvest_without_facility.py). The transport supplier and the wellboat
   are optional; and whether the fish go to food: For food (the default), Destroyed or Ensilage, not for food
   (HarvestRecord.purpose, farm 0065; farm/forms/stock.py HarvestForm). Not for food, the dialog requires **why** (sorted

@@ -4084,8 +4084,9 @@ facility, and a harvest that named one all the same was a false record. One rule
 held by the dialog, the stock service and the database (`chk_harvest_records_facility`, farm 0096): fish for food name their
 facility, and so do fish "Sorted out at the slaughterhouse"; for the other fish destroyed or sent to ensilage it is kept
 when given. Choosing where the fish go draws the dialog again (`HarvestForm.refresh_on`, what was entered kept, nothing
-saved): the facility then offers "No facility" and says when to choose it. A facility the plan gave stays chosen until the
-person changes it. Where it is said that fish went to none: "No facility" with where they went instead, on Harvested, in the
+saved): the facility then offers "No facility" and says when to choose it. Recorded from a plan, the plan's facility was offered for
+fish for food: said to be destroyed or ensiled, the fish are offered "No facility" in its place, once, and back to food the
+plan's again; what the person chooses after that, the plan's or another, stays (`HarvestForm._facility_after`). Where it is said that fish went to none: "No facility" with where they went instead, on Harvested, in the
 drawer, on Stock records and in the activity log, and `no facility (destruction)` or `no facility (ensilage)` in the file
 of the stock records. A plan recorded so counts at no facility (`farm.harvest.read.placed`), and its dialog says that the
 planned-slaughter notice does not hold it. No row recorded before is changed; voided and entered again, a harvest says what

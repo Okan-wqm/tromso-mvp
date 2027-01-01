@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
 
-from core import already, dialogs, elapsed, navigation
+from core import already, dialogs, elapsed, navigation, query
 from core.crud import DRAFT, done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -33,7 +33,7 @@ from ..forms.stock import VoidForm
 from ..handling import check
 from ..handling.fasting import fast_broken, fasting_on, feeding_stops
 from ..health import withdrawal as health_withdrawal
-from ..models import Batch, Feed, FeedingRecord, Site, Tank
+from ..models import Batch, Feed, FeedingRecord, ProductionDepartment, Site, System, Tank
 from ..models.feeding import FeedTarget
 from ..models.site import zone_of
 from ..stock import read as stock_read, views as stock_views
@@ -83,7 +83,7 @@ def _with_next(url, request):
 # ---- the list ------------------------------------------------------------------------------------
 def _filtered(params, request):
     """The records the filters choose, voided ones only when asked for, newest first; and the filters'
-    values that name something (a stale link shows everything, as the other pages do)."""
+    choices. A value that names nothing is dropped (core.query.named)."""
     records = FeedingRecord.all_objects.select_related(
         'unit__production_department__site', 'feed', 'feeder', 'created_by', 'deleted_by')
     if params['voided'] != '1':
@@ -97,20 +97,18 @@ def _filtered(params, request):
         'feed': Feed.all_objects.filter(pk__in=FeedingRecord.objects.values('feed')).order_by('name'),
         'batch': Batch.objects.order_by('-input_date', '-code'),
     }
+    chosen = query.chosen(params, choices, {'site': Site.all_objects, 'unit': Tank.all_objects, 'feed': Feed.all_objects,
+                                            'batch': Batch.all_objects})
     for key, lookup in (('site', 'unit__production_department__site'), ('unit', 'unit'), ('feed', 'feed')):
-        if params[key] in {str(pk) for pk in choices[key].values_list('pk', flat=True)}:
-            records = records.filter(**{lookup: params[key]})
-        else:
-            params[key] = ''
+        if chosen[key] is not None:
+            records = records.filter(**{lookup: chosen[key]})
     for key, lookup in (('from', 'date__gte'), ('to', 'date__lte')):
         day = read_day(params[key], request)
         params[key] = day or ''          # a date: the input shows it as the language writes it
         if day:
             records = records.filter(**{lookup: day})
-    batch = choices['batch'].filter(pk=params['batch']).first() if stock_views._is_uuid(params['batch']) else None
-    params['batch'] = str(batch.pk) if batch else ''
-    if batch is not None:
-        records = records.filter(pk__in=read.records_of_batch(batch, records))
+    if chosen['batch'] is not None:
+        records = records.filter(pk__in=read.records_of_batch(chosen['batch'], records))
     return records, choices
 
 
@@ -205,16 +203,12 @@ def _by_day(request):
                               key=lambda site: site.name),
                'unit': [unit for unit in units if not unit.is_deleted or str(unit.pk) == params['unit']],
                'batch': Batch.objects.order_by('-input_date', '-code')}
-    if params['site'] in {str(site.pk) for site in choices['site']}:
-        units = [unit for unit in units if str(unit.production_department.site_id) == params['site']]
-    else:
-        params['site'] = ''
-    if params['unit'] in {str(unit.pk) for unit in units}:
-        units = [unit for unit in units if str(unit.pk) == params['unit']]
-    else:
-        params['unit'] = ''
-    batch = choices['batch'].filter(pk=params['batch']).first() if stock_views._is_uuid(params['batch']) else None
-    params['batch'] = str(batch.pk) if batch else ''
+    chosen = query.chosen(params, choices, {'site': Site.all_objects, 'unit': Tank.all_objects, 'batch': Batch.all_objects})
+    site, batch = chosen['site'], chosen['batch']
+    if site is not None:
+        units = [unit for unit in units if unit.production_department.site_id == site.pk]
+    if chosen['unit'] is not None:
+        units = [unit for unit in units if unit.pk == chosen['unit'].pk]
     if batch is not None:
         visited = set(batch.movements.filter(operation__is_deleted=False).values_list('unit_id', flat=True))
         units = [unit for unit in units if unit.pk in visited]
@@ -294,12 +288,12 @@ def meal_board(request):
         'department': sorted({unit.production_department for unit in stocked}, key=lambda item: item.name),
         'system': sorted({unit.system for unit in stocked if unit.system}, key=lambda system: system.name),
     }
+    chosen = query.chosen(params, choices, {'site': Site.objects, 'department': ProductionDepartment.objects,
+                                            'system': System.objects})
     for key, attribute in (('site', 'production_department.site_id'), ('department', 'production_department_id'),
                            ('system', 'system_id')):
-        if params[key] in {str(item.pk) for item in choices[key]}:
-            stocked = [unit for unit in stocked if str(_attribute(unit, attribute)) == params[key]]
-        else:
-            params[key] = ''
+        if chosen[key] is not None:
+            stocked = [unit for unit in stocked if _attribute(unit, attribute) == chosen[key].pk]
     today = {unit.pk: local_today(unit) for unit in stocked}
     chips = placements.of(stocked, request.user)
     projection = None

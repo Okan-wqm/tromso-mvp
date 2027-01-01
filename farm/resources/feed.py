@@ -1,7 +1,7 @@
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core import formpanels, listprops as L
-from core.crud import Resource, RowList, filter_by
+from core.crud import Resource, RowList, filter_by, offered
 
 from ..forms import FeedForm, FeedSuitabilityFormSet
 from ..models import Feed, FeedingRecord, Species, Supplier
@@ -77,9 +77,9 @@ class FeedResource(WithdrawalInput, Resource):
     @classmethod
     def filter_list(cls, request, objects):
         objects, chosen_type = filter_by(request, objects, 'type', Feed.Type.choices, 'feed_type')
-        manufacturers = Supplier.objects.filter(feeds__is_deleted=False).distinct()
+        manufacturers = offered(request, 'manufacturer', Supplier.objects.filter(feeds__is_deleted=False).distinct())
         objects, chosen_manufacturer = filter_by(request, objects, 'manufacturer', manufacturers, 'manufacturer_id')
-        species = Species.objects.filter(feed_suitability__feed__is_deleted=False).distinct()
+        species = offered(request, 'species', Species.objects.filter(feed_suitability__feed__is_deleted=False).distinct())
         objects, chosen_species = filter_by(request, objects, 'species', species, 'suitability__species')
         if chosen_species:
             objects = objects.distinct()    # a feed suits a species at several stages

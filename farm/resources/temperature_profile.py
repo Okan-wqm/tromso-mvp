@@ -9,7 +9,7 @@ from django.urls import path, reverse
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core import formpanels, listprops as L
-from core.crud import Resource, ResourceView, RowList, done, filter_by
+from core.crud import Resource, ResourceView, RowList, done, filter_by, offered
 
 from .. import words
 from ..feeding import lists, profiles
@@ -102,7 +102,7 @@ class TemperatureProfileResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        species = Species.objects.filter(temperature_profiles__is_deleted=False).distinct().order_by('common_name')
+        species = offered(request, 'species', Species.objects.filter(temperature_profiles__is_deleted=False).distinct().order_by('common_name'))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', ProtocolStatus.choices, 'status')
         return objects, {'species_list': species, 'chosen_species': chosen_species,

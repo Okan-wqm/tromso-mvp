@@ -2,7 +2,7 @@ from django.db.models import Count, Q
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy, pgettext
 
 from core import audit, formpanels, listprops as L, sealing
-from core.crud import NONE, Resource, RowList, filter_by
+from core.crud import NONE, Resource, RowList, filter_by, offered
 from core.models import in_tree_order
 
 from ..forms import EquipmentForm, FeederCalibrationFormSet
@@ -99,7 +99,7 @@ class EquipmentResource(Resource):
         sites = Site.objects.all()
         departments = ProductionDepartment.objects.select_related('site').order_by('site__name', 'name')
         systems = System.objects.select_related('site').order_by('site__name', 'name')
-        types = EquipmentType.objects.filter(Q(is_active=True) | Q(equipment__isnull=False)).distinct()
+        types = offered(request, 'type', EquipmentType.objects.filter(Q(is_active=True) | Q(equipment__isnull=False)).distinct())
         # Through the links' sealed manager: a pump whose only link is to a loop hidden from the person serves no system
         # they may see (a join would read the hidden link).
         unlinked = Equipment.objects.filter(
@@ -120,7 +120,7 @@ class EquipmentResource(Resource):
                    .prefetch_related('system_links__system')
                    .annotate(parts=Count('children', filter=Q(children__is_deleted=False)))
                    .order_by('production_department__site__name', 'name'))
-        used = set(types.values_list('category', flat=True))
+        used = {kind.category for kind in types}
         return in_tree_order(records, objects), {
             'sites': sites, 'chosen_site': chosen_site,
             'departments': departments, 'chosen_department': chosen_department,

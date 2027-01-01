@@ -10016,6 +10016,11 @@ What one tab needed and the next ones will too lives in `core/`:
 - `core/query.py`: the numbers and years a page reads from its address (`?page=`, `?before=`, `?year=`), one rule for
   every page (F-006, F-176, F-120): a number in ASCII digits within its bounds, a year of the calendar `core.dates`
   reads; anything else is taken as not given and the page shows its default, as for a stale link, never a server error.
+  A list's filter that names a record is one rule too (`query.named`, several at once `query.chosen`, a tab's
+  `core.crud.offered`): a list often offers only the records with a row on it, and a unit, site, feed or batch that has
+  none stays chosen, is shown chosen and gives an empty list that says so. Dropped, a link to a tank never treated showed
+  every tank's treatments (and the CSV held every tank's feedings). A value that names nothing is dropped, and a record
+  hidden from the person is one that names nothing (`experiments/tests/test_filters_named.py`, both looks).
   Days, moments and periods are `core.dates`' (`read_day`, `read_moment`, `read_period`); `core/tests_query_pages.py`
   asks every page with malformed values of both. `query.starting` is what a link that opens a form filled in gives it
   ("Plan harvest", a roster cell): the numbers and days the address carries as numbers and days, so the form writes them

@@ -15,14 +15,14 @@ from django.db.models import Prefetch, Q
 from django.urls import reverse
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import csvfile, sealing
+from core import csvfile, query, sealing
 from core.crud import render_page
 from core.dates import read_day
 from core.ui import is_next
 
 from ..handling import passed
 from ..harvest import read as harvest_read
-from ..models import Batch, EscapeRecord, OpeningBalance, StockMovement, StockOperation, Supplier, Tank
+from ..models import Batch, EscapeRecord, OpeningBalance, Site, StockMovement, StockOperation, Supplier, Tank
 from ..models.stock import MovementKind, OperationKind
 from . import again, read, said, services
 from .dates import earliest
@@ -84,18 +84,23 @@ def links(user, operations, query, sealed=False, first=None):
 
 
 # ---- the page ----------------------------------------------------------------------------------------------------------
-def _choices():
-    """What the filters offer: the units, batches, sites, suppliers and strains of the lines the person may read."""
+def _choices(params):
+    """What the filters offer: the units, batches, sites, suppliers and strains of the lines the person may read, and the one
+    chosen in `params` when it has no line (core.query.chosen)."""
     units = list(Tank.all_objects.filter(sealing.visible_exists(StockMovement, 'unit'))
                  .select_related('production_department__site').order_by('code'))
     batches = list(Batch.all_objects.filter(sealing.visible_exists(StockMovement, 'batch'))
                    .order_by('-input_date', '-code'))
-    sites = {unit.production_department.site for unit in units} - {None}
-    return {'site': sorted(((str(site.pk), site.name) for site in sites), key=lambda choice: choice[1]),
-            'unit': [(str(unit.pk), f'{unit.code} · {unit.name}') for unit in units],
-            'batch': [(str(batch.pk), f'{batch.code} · {batch.name}' if batch.name else batch.code) for batch in batches],
-            'supplier': [(str(supplier.pk), supplier.name) for supplier in Supplier.all_objects.filter(
-                pk__in={batch.supplier_id for batch in batches if batch.supplier_id}).order_by('name')],
+    found = {'unit': units, 'batch': batches,
+             'site': sorted({unit.production_department.site for unit in units} - {None}, key=lambda site: site.name),
+             'supplier': Supplier.all_objects.filter(
+                 pk__in={batch.supplier_id for batch in batches if batch.supplier_id}).order_by('name')}
+    query.chosen(params, found, {'site': Site.all_objects, 'unit': Tank.all_objects, 'batch': Batch.all_objects,
+                                 'supplier': Supplier.all_objects})
+    return {'site': [(str(site.pk), site.name) for site in found['site']],
+            'unit': [(str(unit.pk), f'{unit.code} · {unit.name}') for unit in found['unit']],
+            'batch': [(str(batch.pk), f'{batch.code} · {batch.name}' if batch.name else batch.code) for batch in found['batch']],
+            'supplier': [(str(supplier.pk), supplier.name) for supplier in found['supplier']],
             'strain': [(strain, strain) for strain in sorted({batch.strain for batch in batches if batch.strain})],
             'kind': [(kind, str(label)) for kind, label in KINDS.items()]}
 
@@ -112,11 +117,10 @@ def _of_kind(kind):
 
 
 def _filtered(params, request):
-    """The operations the filters choose, and the filters' choices. A value that names nothing there is dropped (a stale
-    link shows everything)."""
-    choices = _choices()
-    for key, offered in choices.items():
-        if params[key] not in {value for value, _label in offered}:
+    """The operations the filters choose, and the filters' choices. A value that names nothing is dropped."""
+    choices = _choices(params)
+    for key in ('strain', 'kind'):
+        if params[key] not in dict(choices[key]):
             params[key] = ''
     lookups = {'site': 'unit__production_department__site', 'unit': 'unit', 'batch': 'batch', 'supplier': 'batch__supplier',
                'strain': 'batch__strain'}

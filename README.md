@@ -5002,6 +5002,12 @@ question names the batch and the unit ("B-2026-002 in T-03 is held today (…) a
 move the write itself records or voids is followed, so a move dated before the course that takes fish out of its
 reach, and the void of the move that had brought fish beside held fish, are asked about where the fish are after it;
 a move of fish that were never held asks nothing.
+
+What the Treatments list says of a course **never depends on the other courses of the page**, and it is the person's: a course
+given in a tank that is in a confidential trial today says the fish of it that stand under its withdrawal where the person may see them, a
+batch whose fish are all in the trial's tanks as one whose fish are nowhere any more, and fish a trial left in a tank as "a restricted
+batch" (`experiments/tests/test_treatments_company_sealed.py`).
+
 **The spread is said at the move** (the owner's decisions 7 and 8 of 16.11.2026: fish moved into a tank that holds
 fish are one group with them, whoever is combined waits for the others' withdrawal, wherever those fish go; it is
 said when it is made, and the move is allowed). A transfer, a split, a grading or a stocking that combines held fish

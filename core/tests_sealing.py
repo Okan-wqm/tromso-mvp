@@ -419,6 +419,7 @@ RAW_SQL = {
     'alarms/worker.py:Worker._holds': 'the worker’s backend pid, no rows',
     'alarms/worker.py:Worker._lead': 'the worker’s advisory lock and backend pid, no rows',
     'alarms/worker.py:Worker._session': 'the worker’s application name, no rows',
+    'core/atomic.py:snapshot': 'the isolation of an answer read as one moment (a read-only snapshot), no rows',
     'core/audit.py:_written.read': 'the record types, or the people, the log has an entry of, from its index: they are only '
                                    'looked for among the entries the person may read (`values_told`), or pick the seals '
                                    'that say anything of the log',
@@ -448,7 +449,6 @@ RAW_SQL = {
     'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '
                                               'over the rows now and over their versions (the ABOUT rule)',
     'core/versions.py:resync': 'the repair bringing a kept table’s versions in step with its rows, as the system',
-    'inventory/feed_plan.py:snapshot': 'the isolation of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/extraction.py:_place': 'the advisory locks that are the places of the PDFs being read, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',

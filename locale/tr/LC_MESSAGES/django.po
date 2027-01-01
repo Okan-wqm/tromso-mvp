@@ -8014,6 +8014,12 @@ msgstr "Şekli seçin; hacmin hesaplandığı ölçüler onunla birlikte görün
 msgid "Choose the site first."
 msgstr "Önce sahayı seçin."
 
+msgid "Choose the slaughter facility the fish go to: fish for food always have one."
+msgstr "Balıkların gideceği kesimhaneyi seçin: gıdaya giden balıklar her zaman bir kesimhaneye gider."
+
+msgid "Choose the slaughterhouse the fish were sorted out at."
+msgstr "Balıkların ayrıldığı kesimhaneyi seçin."
+
 msgid "Choose the substance as the lice report names it."
 msgstr "Etken maddeyi bit raporundaki adıyla seçin."
 
@@ -8040,6 +8046,13 @@ msgstr "Görevlerin kimin için olduğunu seçin: Görevler’i okuyabilen biri.
 
 msgid "Choose who weighs, or untick the tasks."
 msgstr "Kimin tartacağını seçin ya da görevlerin işaretini kaldırın."
+
+msgid ""
+"Choose “No facility” when the fish went to no slaughterhouse: destroyed at the site, or taken to "
+"an ensilage tank. Fish sorted out at a slaughterhouse name it."
+msgstr ""
+"Balıklar hiçbir kesimhaneye gitmediyse “Kesimhaneye gitmedi” seçin: sahada imha edildi ya da "
+"silaj tankına götürüldü. Kesimhanede ayrılan balıklar için o kesimhane seçilir."
 
 msgid "Christmas Day"
 msgstr "Noel"
@@ -11133,6 +11146,9 @@ msgstr "İncelenen balık"
 msgid "Fish farm"
 msgstr "Balık çiftliği"
 
+msgid "Fish for food, and fish sorted out at the slaughterhouse, name their slaughter facility."
+msgstr "Gıdaya giden ve kesimhanede ayrılan balıklar için kesimhane belirtilir."
+
 msgid "Fish freed from a withdrawal"
 msgstr "Arınma süresinden çıkan balık"
 
@@ -12253,6 +12269,14 @@ msgstr "Arınma süresi içinde hasat"
 #, python-format
 msgid ""
 "Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this "
+"withdrawal (%(end)s). It is recorded as “%(purpose)s”."
+msgstr ""
+"%(unit)s biriminden %(date)s tarihli hasat (%(batch)s, %(fish)s balık, gittiği yer: %(facility)s)"
+" bu ilaç arınma süresinin içinde kalıyor (%(end)s). “%(purpose)s” olarak kayıtlı."
+
+#, python-format
+msgid ""
+"Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this "
 "withdrawal (%(end)s): medicated fish may have gone to food."
 msgstr ""
 "%(unit)s biriminden %(date)s tarihli hasat (%(batch)s, %(facility)s tesisine %(fish)s balık) bu "
@@ -12614,6 +12638,13 @@ msgstr ""
 "bir sıcaklık profili (Operasyonlar › Yemleme › Sıcaklık profilleri) rasyonu belirler ve öğün "
 "panosu ölçülen sıcaklığın çok eski olduğunu söyler; profil yoksa ölçülen sıcaklık, ne kadar eski "
 "olursa olsun, kalır. 1 ile 8760 saat arası; siz başka bir değer girene kadar 48."
+
+msgid ""
+"How long a value must hold before it is an alarm, and how far back it must come before the alarm "
+"clears, are set for all of them:"
+msgstr ""
+"Bir değerin alarm olması için ne kadar sürmesi, alarmın kapanması için ne kadar geri dönmesi "
+"gerektiği hepsi için birlikte ayarlanır:"
 
 msgid "How long after a failed attempt the notification is tried again. 1 to 3600."
 msgstr "Başarısız bir denemeden ne kadar sonra bildirimin yeniden deneneceği. 1 ile 3600 arası."
@@ -15589,6 +15620,9 @@ msgstr "Bu balıklar için bugün tahmin yok."
 msgid "No expiry date recorded."
 msgstr "Son kullanma tarihi kaydedilmemiş."
 
+msgid "No facility"
+msgstr "Kesimhaneye gitmedi"
+
 msgid "No feed is needed by a batch in stock, and none is on hand at a site."
 msgstr "Stoktaki hiçbir partinin yem ihtiyacı yok ve hiçbir sahada stok yok."
 
@@ -18351,6 +18385,14 @@ msgstr "Planlandığı gün"
 #, python-format
 msgid "Planned for %(date)s"
 msgstr "%(date)s için planlandı"
+
+#, python-format
+msgid ""
+"Planned for %(date)s to %(facility)s: fish that do not go to food are not in the planned-"
+"slaughter notice; correct the notice if it was filed."
+msgstr ""
+"%(date)s için %(facility)s tesisine planlandı: gıdaya gitmeyen balıklar planlı kesim bildiriminde"
+" yer almaz; bildirim sunulduysa düzeltin."
 
 #, python-format
 msgid ""
@@ -24558,10 +24600,10 @@ msgstr ""
 "gerektirmiyorsa Stoklama sekmesinde boşaltın."
 
 msgid ""
-"The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest names"
-" its facility."
+"The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest for "
+"food names its facility."
 msgstr ""
-"Hasat edilen balığın gittiği kesimhaneler, Mattilsynet onay numaralarıyla: her hasat "
+"Hasat edilen balığın gittiği kesimhaneler, Mattilsynet onay numaralarıyla: gıda için her hasat "
 "kesimhanesini belirtir."
 
 msgid "The snooze ended; the alarm is still open"
@@ -26073,6 +26115,9 @@ msgid ""
 msgstr ""
 "Bunlar form güncellenirken yazıldı ve artık formda yok, çünkü form orada şimdi başka bir şey "
 "soruyor. Ait olduğu yere yeniden girin:"
+
+msgid "Those who may read that work can see whether they did."
+msgstr "Gidip gitmediğini, o çalışmayı okuyabilenler görebilir."
 
 msgid "Three letters, e.g. NOK."
 msgstr "Üç harf, örn. NOK."
@@ -30253,6 +30298,9 @@ msgstr "%(site)s sahasında hiç salmonid bulunmadı"
 #, python-format
 msgid "no salmonids in the sea at %(site)s since %(date)s"
 msgstr "%(date)s tarihinden beri %(site)s sahasında denizde salmonid yok"
+
+msgid "no slaughter facility"
+msgstr "hiçbir kesimhane"
 
 msgid "no such row"
 msgstr "böyle bir satır yok"

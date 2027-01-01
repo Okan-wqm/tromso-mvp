@@ -22,9 +22,12 @@ function names(table: HTMLTableElement): string[] | null {
 /** A row's own name needs no column's name over it. */
 const isTitle = (cell: HTMLTableCellElement): boolean => cell.tagName === 'TH' || cell.querySelector('.row-title, .row-link, .unit-code, .ui-cell-strong') !== null;
 
-/** Words of more than a few lines in half a card's width (a withdrawal's reason) have the whole width. */
+/** Words of more than a few lines in half a card's width (a withdrawal's reason) have the whole width, and so has a cell the
+ *  page says it of itself (`data-wide`), whatever its words. */
 export function widen(cell: HTMLTableCellElement | null): void {
-  cell?.toggleAttribute('data-wide', (cell.textContent?.trim().length ?? 0) > 90);
+  if (!cell || (cell.hasAttribute('data-wide') && cell.dataset.wide !== 'long')) return;
+  if ((cell.textContent?.trim().length ?? 0) > 90) cell.dataset.wide = 'long';
+  else delete cell.dataset.wide;
 }
 
 function draw(table: HTMLTableElement): void {

@@ -25,7 +25,7 @@ function lists(look: Look): string {
   return `<h1>Lists</h1><div class="table-wrap" id="list"><table class="${own}">${heads}<tbody>${row('Hall one', 'critical')}${row('Hall two', 'ok')}</tbody></table></div>
 <div class="table-wrap" id="across"><table class="${own}" data-across>${across}</table></div>
 <div class="table-wrap" id="spans"><table class="ui-table"><thead><tr><th scope="col">Unit</th><th scope="col">Batch</th><th scope="col">Water</th></tr></thead><tbody>
-<tr><th scope="rowgroup" rowspan="2">T-01</th><td>B-1</td><td rowspan="2">8.1 °C</td></tr><tr><td>B-2</td></tr><tr><td>T-02</td><td id="why">${'The end cannot be worked out: record the water temperature. '.repeat(3)}</td><td>7.9 °C</td></tr><tr><td colspan="3">Nothing more.</td></tr></tbody></table></div>`;
+<tr><th scope="rowgroup" rowspan="2">T-01</th><td>B-1</td><td rowspan="2">8.1 °C</td></tr><tr><td>B-2</td></tr><tr><td>T-02</td><td id="why">${'The end cannot be worked out: record the water temperature. '.repeat(3)}</td><td id="own" data-wide>7.9 °C</td></tr><tr><td colspan="3">Nothing more.</td></tr></tbody></table></div>`;
 }
 
 /** What of a list lies past its frame's right edge, before anyone scrolls: chips, buttons, links, any cell. */
@@ -43,9 +43,11 @@ test('on a phone a list\'s warning, its words and its actions are in sight witho
     assert.deepEqual(await hidden(tab, 'list', 'tbody td, a, button'), [], `${look}: a value or an action is past the edge`);
     assert.deepEqual(await tab.evaluate(() => [...document.querySelectorAll('#list tbody tr:first-child > td')].map((cell) => getComputedStyle(cell, '::before').content.replace(/ \/ .*$/, ''))),
       ['none', ...HEADS.slice(1).map((head) => `"${head}"`), 'none'], `${look}: each value stands under its column's name`);
-    // a coloured row's edge is whole, and words of many lines have the card's whole width
+    // a coloured row's edge is whole, and words of many lines have the card's whole width, as a cell that asks for it has
     assert.ok(await tab.evaluate(() => [...document.querySelectorAll('#list tbody tr:first-child > td')].every((cell) => getComputedStyle(cell).backgroundColor === 'rgba(0, 0, 0, 0)')), `${look}: a cell covers its row's coloured edge`);
-    assert.deepEqual(await tab.evaluate(() => { const [cell, line] = ['#why', '#spans tbody tr:last-child'].map((each) => (document.querySelector(each) as Element).getBoundingClientRect().width); return Math.round((cell as number) - (line as number)); }), 0, `${look}: long words in half a card`);
+    for (const wide of ['#why', '#own']) {
+      assert.deepEqual(await tab.evaluate((own) => { const [cell, line] = [own, '#spans tbody tr:last-child'].map((each) => (document.querySelector(each) as Element).getBoundingClientRect().width); return Math.round((cell as number) - (line as number)); }, wide), 0, `${look}: ${wide} in half a card`);
+    }
     // rows that come later (a part that refreshes itself, a row that is added)
     await tab.evaluate(() => {
       const body = document.querySelector('#list tbody') as HTMLElement;

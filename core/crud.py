@@ -676,6 +676,8 @@ class Resource:
     search_fields = []
     list_template = ''    # extends crud/list.html and fills the `items` block
     form_template = 'crud/form.html'
+    form_page = False     # its form is always a page, never the dialog: a dialog takes a page's content without its head, so
+                          # a form that needs a script or a sheet of its own (the card designer) would be empty there
     icon = 'plus'         # shown in the empty list
     namespace = ''        # URL namespace; defaults to the model's app label
     actions = ('add', 'change', 'delete')   # what this tab offers besides the list
@@ -1112,6 +1114,8 @@ class FormView(ResourceView):
         (a refused row list, a protocol's table, an experiment's team: `UpdateView.as_page`), and the record's Save
         then went to that address and failed (flow fault B-04)."""
         r = self.resource
+        if r.form_page and is_modal(self.request) and self.request.method == 'GET':
+            return HttpResponse(status=204, headers={'X-Modal-Redirect': self.request.get_full_path()})
         history, read_url = {'history': [], 'history_url': ''}, ''
         if obj is not None:
             history = self.history(obj)

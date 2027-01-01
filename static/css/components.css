@@ -176,10 +176,19 @@ td.invitation form { margin-top: .375rem; }
 .link-row:not(:has(.link-name input:checked)) :is(.link-primary, .link-detail) { opacity: .45; }
 .link-none { margin: 0; color: var(--text-3); }
 
+/* A list of plain lines (a read page's list of words, an alarm's history, a schedule's shifts), and a task's checklist:
+   here, not in a page's own sheet, because a dialog and every read page draw them. */
+.plain-list { margin: 0; padding: 0; list-style: none; display: grid; gap: .375rem; }
+.task-checklist { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
+.task-checklist li { display: grid; gap: .125rem; }
+.task-checklist li.is-done { color: var(--text-3); }
+.task-checklist form { margin: 0; }
+
 /* Rows on a tab of their own with a heading row (crud/_row_list.html), like the contacts; each list gives
    its heading and its rows the same columns through one class */
 .row-list-head { display: grid; gap: .625rem; padding: 0 .75rem .375rem; color: var(--text-2); font-size: var(--fs-small); font-weight: 600; }
 .row-error { grid-column: 1 / -1; margin: 0; }
+.checklist-row { grid-template-columns: minmax(0, 1fr) 5.5rem; }
 .calibration-row {
   grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, 1.4fr) 5.5rem;
 }

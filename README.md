@@ -10358,6 +10358,9 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
    A form that names `copied` fields gives the tab a **Copy** (`Resource.copies`): the New form filled in from a record
    (`?copy=<id>`), saved by the same create. Name only what the record is, never what happened to it, and say on the form
    what is to be looked at again (Tanks, ponds & cages).
+   A form opens in the classic look's dialog, which takes a page's content without its head; one that needs a script or a
+   sheet of its own (the card designer) says `form_page = True` and is a page from every link. A class a dialog or a read
+   page draws has its rule in `static/css/components.css`, never in one page's own sheet (`core/tests_page_sheets.py`).
 3. **The permission matrix**: the area in `config/access.py`, so a role can be given it.
 4. **The menu entry** in `config/navigation.py`, in the right panel, under the right main heading
    (Setup for structure and reference lists, Operations for daily records) and group, with the read

@@ -84,6 +84,7 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import elapsed, platform, sealing
+from core.sentences import joined, say
 from farm import loops
 from farm.models import Batch, EquipmentSystem, SamplingPoint, Species, System, Tank, WaterLimit, WaterMeasurement
 from farm.models.site import zone_of
@@ -568,11 +569,11 @@ class Observation:
         ph = None
         if value.code == parameters.PH and (value.ph_scale or value.ph_scale_from is not None):
             if value.ph_scale_from is not None and value.at < value.ph_scale_from:
-                ph = SensorPh(value.ph_scale, found, value.ph_scale_from, refused=str(messages.ph_scale_changed(
-                    local_time(value.ph_scale_from, point))))
+                ph = SensorPh(value.ph_scale, found, value.ph_scale_from, refused=messages.ph_scale_changed(
+                    local_time(value.ph_scale_from, point)))
             elif value.ph_scale:
                 ph = SensorPh(value.ph_scale, found, value.ph_scale_from,
-                              refused=str(messages.ph_sensor_refused('unconverted', value.ph_scale)))
+                              refused=messages.ph_sensor_refused('unconverted', value.ph_scale))
             if ph is not None:
                 found = None
         return cls(point, value.at, origin, {value.code: found}, channel_no=value.channel_no, role=value.role,
@@ -1173,8 +1174,8 @@ class Reading:
             return self.refused
         if self.through is not None and self.through.unevaluated:
             if self.limits:                     # a row of its own unit judged it: the other unit's cannot be checked
-                return str(messages.limit_unchecked(self.through.code, self.through.refusal))
-            return str(messages.limit_in_other_unit(self.through.code, self.through.refusal))
+                return messages.limit_unchecked(self.through.code, self.through.refusal)
+            return messages.limit_in_other_unit(self.through.code, self.through.refusal)
         return ''
 
     @property
@@ -1988,7 +1989,7 @@ class Context:
             return observation
 
         def refused(why, error=''):
-            return replace(observation, ph=replace(ph, refused=str(messages.ph_sensor_refused(why, ph.scale, error))))
+            return replace(observation, ph=replace(ph, refused=messages.ph_sensor_refused(why, ph.scale, error)))
 
         if not is_fresh(parameters.get(parameters.PH), observation.at, now, observation.fresh_for):
             fresh_live = at_moment(observation.at) if at_moment is not None else {}
@@ -2100,7 +2101,7 @@ class Context:
         """Why the salinity of an observation is not known: a conductivity beyond PSS-78 (review 7, N4), else the
         refusal of its place on its day (`_salinity_refused`)."""
         if source == BEYOND_PSS78:
-            return str(messages.CONDUCTIVITY_BEYOND_PSS78)
+            return say(messages.CONDUCTIVITY_BEYOND_PSS78)
         return self._salinity_refused(observation.point, local_time(observation.at, observation.point).date())
 
     def _salinity_refused(self, place, day=None):
@@ -2121,8 +2122,8 @@ class Context:
             if salted and not salt_added(served):
                 unstated = [self._systems[system_id].code for system_id in sorted(systems, key=str)
                             if self._systems[system_id].water_flow_unstated]
-            self._refusals[key, day] = str(messages.salinity_not_assumed(
-                freshness.fresh_for(parameters.SALINITY).days, salted, unsalted, unstated))
+            self._refusals[key, day] = messages.salinity_not_assumed(
+                freshness.fresh_for(parameters.SALINITY).days, salted, unsalted, unstated)
         return self._refusals[key, day]
 
     @staticmethod
@@ -2489,8 +2490,8 @@ class Context:
             max(parameters.get(parameters.TEMPERATURE).low, freezing_point(fresh)),
             parameters.get(parameters.TEMPERATURE).high)
         voided = self._voided_said(observation)
-        why = '; '.join([*([str(messages.NO_TEMPERATURE_AT_ITS_TIME)] if temperature is None else []),
-                         *([self._salinity_why(observation, source)] if salinity is None else [])])
+        why = joined('; ', [*([messages.NO_TEMPERATURE_AT_ITS_TIME] if temperature is None else []),
+                            *([self._salinity_why(observation, source)] if salinity is None else [])])
         note = ((_('Needs a fresh temperature from the sensors with the sensor’s oxygen.') if observation.live
                  else _('Needs the temperature of the same sample.')) if temperature is None
                 else self._salinity_missing())
@@ -3795,6 +3796,12 @@ def said_value(reading):
     return figure_past(reading) or number_format(reading.value, reading.parameter.decimals)
 
 
+def said_figure(reading):
+    """The number `said_value` writes, for a sentence of parts (core.sentences.say)."""
+    from farm.templatetags.water import figure_of        # it imports this module
+    return figure_of(reading, reading.parameter.decimals)
+
+
 def _values_at(targets, moment, codes=parameters.COLUMNS):
     """The live sources' values of every measured parameter (or of `codes`) at a past moment, as one answer
     (sources.Answer)."""
@@ -4247,7 +4254,7 @@ def history_events(user, owner, start, end):
     if user.has_perm('alarms.view_alarm'):
         for alarm in alarm_read.opened_at(points_for(owner), start, end, system=owner if isinstance(owner, System) else None):
             found.append({'at': alarm.opened_at, 'until': None, 'all_day': False, 'when': moment(alarm.opened_at),
-                          'kind': 'alarm', 'severity': alarm.severity, 'label': alarm.summary,
+                          'kind': 'alarm', 'severity': alarm.severity, 'label': alarm.said,
                           'url': reverse('alarms:alarm_detail', args=[alarm.pk])})
     found.sort(key=lambda event: event['at'])
     return [{**event, 'at': int(event['at'].timestamp()),

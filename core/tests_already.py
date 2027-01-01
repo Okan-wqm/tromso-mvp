@@ -28,6 +28,7 @@ from django.utils.html import escape
 
 from core import already, audit, database
 from core.crud import ENTRY_KEY
+from core.dates import company_zone
 from core.island_props import props_of
 from core.models import AuditLog, EntryKey
 from core.resources import UserResource
@@ -285,8 +286,8 @@ class RecordedPageTests(TestCase):
         self.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
         self.client.force_login(self.admin)
         self.key = uuid.uuid4()
-        created = self.client.post(reverse('farm:site_create'), {**site_data(name='Test Site North', code='TSN'),
-                                                                  ENTRY_KEY: str(self.key)})
+        created = self.client.post(reverse('farm:site_create'), {
+            **site_data(name='Test Site North', code='TSN', latitude='69.6489', longitude='18.9551'), ENTRY_KEY: str(self.key)})
         self.assertEqual(created.status_code, 302)
         self.site = Site.objects.get(code='TSN')
         self.url = f"{already.recorded_page(self.key, '/sites/', 'farm:site_delete')}"
@@ -303,6 +304,21 @@ class RecordedPageTests(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'Test Site North')
         self.assertContains(page, f'href="{reverse("farm:site_delete", args=[self.site.pk])}?next=%2Fsites%2F"')
+
+    def test_it_says_when_on_the_companys_clock_and_the_numbers_as_the_page_does(self):
+        """FPG-5: the page said the server's UTC, an hour (in summer two) behind the activity log's time of the same entry;
+        FPG-1: and the number as it is stored, with a point."""
+        entry = AuditLog.objects.get(entity_type='site', entity_id=str(self.site.pk), action='create')
+        stored = entry.changes['Latitude'][1]
+        self.assertIn('.', stored)
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = 'nb'
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(f'{self.url}&ui={look}')
+                self.assertContains(page, f'{entry.created_at.astimezone(company_zone()):%d.%m.%Y %H:%M}')
+                self.assertNotContains(page, f'{entry.created_at:%d.%m.%Y %H:%M}')
+                self.assertContains(page, stored.rstrip('0').replace('.', ','))
+                self.assertNotContains(page, stored)
 
     def test_who_may_record_but_not_void_reads_it_and_is_told_to_ask(self):
         self.client.force_login(self.person('add_site'))

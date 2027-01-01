@@ -47,7 +47,7 @@ def alarm_list_props(request, page, state, label, can_acknowledge):
     def what(alarm):
         snoozed = (_('Snoozed until %(until)s') % {'until': moment(alarm.snoozed_until, alarm.site)}
                    if alarm.snoozed_until else '')
-        return L.cell(alarm.summary, href=reverse('alarms:alarm_detail', args=[alarm.pk]), strong=True,
+        return L.cell(alarm.said, href=reverse('alarms:alarm_detail', args=[alarm.pk]), strong=True,
                       sub=[alarm.get_source_display(), snoozed])
 
     def cleared(alarm):
@@ -128,7 +128,7 @@ def most_lines(user, rows, limited):
             return f'{judged} · {place.code}'
         if row.rule is not None and (row.rule.channel_id or row.channel is not None):
             return str(row.rule) if row.rule.channel_id else f'{row.rule} · {row.channel}'
-        return alarm.summary
+        return alarm.said
 
     def lead(row):
         """What it comes from: (address, name, icon), the address '' where there is none to open."""
@@ -224,7 +224,7 @@ def snoozes_props(request, page, in_force, label):
     columns = [L.column('alarm', _('Alarm')), L.column('by', _('Snoozed by')), L.column('at', _('Snoozed at')),
                L.column('until', _('Snoozed until')), L.column('why', _('Why')), L.column('state', _('State'))]
     rows = [L.row(snooze.pk, {
-        'alarm': L.cell(snooze.alarm.summary, href=reverse('alarms:alarm_detail', args=[snooze.alarm_id]), strong=True,
+        'alarm': L.cell(snooze.alarm.said, href=reverse('alarms:alarm_detail', args=[snooze.alarm_id]), strong=True,
                         sub=[snooze.alarm.get_severity_display()]),
         'by': L.cell(person(snooze.user)),
         'at': L.cell(moment(snooze.shelved_at, snooze.alarm.site)),

@@ -12,14 +12,17 @@ alarm rules (sensors/alarms.py); this app keeps what follows, append-only:
 A database trigger refuses UPDATE and DELETE on these tables (`APPEND_ONLY`), as on the activity log: the history of
 an alarm cannot be edited, not even by the platform admin. Who is notified is configuration (`RecipientRule`, an ordinary
 tab: edited, soft-deleted, logged)."""
+import logging
+
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
-from django.utils.translation import gettext, gettext_lazy as _, pgettext_lazy
+from django.utils.translation import get_language, gettext, gettext_lazy as _, pgettext_lazy
 
+from core import sentences
 from core.dates import moment_name
 from core.models import AuditedModel, SealedManager
 from farm.models import ProductionDepartment, SamplingPoint, Site, System, Tank
@@ -27,6 +30,7 @@ from farm.water.parameters import LIMIT_CHOICES
 from sensors.models import AlarmEvent, Device
 from sensors.models.alarm import Severity
 
+logger = logging.getLogger(__name__)
 # How serious a severity is, for "at least" (a rule's least severity).
 RANK = {Severity.WARNING: 1, Severity.CRITICAL: 2}
 LEVEL_BOUNDS = (0, 9)                       # level 0 is notified first; nine escalations at most
@@ -72,7 +76,9 @@ class Alarm(models.Model):
     """One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEvent, which the sensors' check keeps),
     or a water value past a species' limit at a sampling point (`point`; none for a unit read at its system's probes
     where the system has no loop point: alarms/sources.py `_water_subjects`). `site` and `production_department` are where it is, set
-    when it opens, for the recipient rules; `summary` says what it is, in English at rest (a value and a limit)."""
+    when it opens, for the recipient rules; `summary` says what it is, in English at rest (a value and a limit): for the
+    log, a flood's kind and a search. What a person reads is `said`: the same sentence in their language, from the parts
+    it is made of (`words`, core.sentences)."""
 
     id = models.BigAutoField(primary_key=True)
     source = models.CharField(_('Source'), max_length=12, choices=Source.choices)
@@ -91,6 +97,9 @@ class Alarm(models.Model):
                                               related_name='alarms', verbose_name=_('Production department'))
     opened_at = models.DateTimeField(_('Opened at'), db_index=True)
     summary = models.CharField(_('What'), max_length=300)
+    # What the summary is made of: its msgids and their values (core.sentences; never more than the sentence says, so a
+    # value it keeps back is not here). Empty for an alarm written before the parts were kept: that one is said in English.
+    words = models.JSONField(_('What, in parts'), null=True, blank=True, editable=False)
     # Where it is, decided when it opens (alarms/place.py: its point, its subject's unit, or its sensor channel's place
     # then): what its seal, the log's stamp and the keepers of its fish read. Empty for an alarm about no unit.
     unit = models.ForeignKey(Tank, null=True, blank=True, on_delete=models.PROTECT, related_name='alarms',
@@ -118,6 +127,24 @@ class Alarm(models.Model):
 
     def __str__(self):
         return self.summary
+
+    @property
+    def said(self):
+        """What it is, in the language in force: what every page and every message tells a person. An alarm of before its
+        parts were kept says its English summary, and so does one whose parts cannot be said (a catalog with a broken
+        line must never keep an alarm from being read or sent)."""
+        if not self.words:
+            return self.summary
+        try:
+            return sentences.again(self.words)
+        except Exception:
+            logger.exception('What alarm %s says could not be said in %s; its English summary is.', self.pk, get_language())
+            return self.summary
+
+    @property
+    def about(self):
+        """`said` inside a longer sentence that goes on after it: without the full stop a sentence of it ends with."""
+        return self.said.rstrip('.')
 
 
 class OpenAlarm(models.Model):

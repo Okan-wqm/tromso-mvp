@@ -61,8 +61,8 @@ class RuleWordsTests(AlarmCase):
 
     def test_a_value_past_a_threshold_says_the_quantity_the_value_the_threshold_and_the_place(self):
         self.assertEqual(self.said(49.96, kind='low', threshold=50),
-                         f'Flow (m³/h): 49.96, below 50 · {self.flow}: {self.ras}, {self.site.name}')
+                         f'{self.ras}, {self.site.name} · Flow (m³/h): 49.96, below 50 · {self.flow}')
 
     def test_no_fresh_value_says_the_quantity(self):
         self.assertEqual(self.said(60, 7200, kind='no_data'),
-                         f'Flow (m³/h): No fresh value · {self.flow}: {self.ras}, {self.site.name}')
+                         f'{self.ras}, {self.site.name} · Flow (m³/h): No fresh value · {self.flow}')

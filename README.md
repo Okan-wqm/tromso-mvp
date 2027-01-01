@@ -7877,7 +7877,7 @@ The owner's answer (2026-11-06, F-091): alarms reach everyone's phone as push no
 from which device, how late) is logged. The server side is built; the push transport plugs in with the app.
 
 - **What raises an alarm** is judged where it is judged today (`alarms/sources.py`): the sensor alarm rules (each event of
-  `sensors/alarms.py` is mirrored as an alarm and cleared when it closes, saying the rule, the channel and its place;
+  `sensors/alarms.py` is mirrored as an alarm and cleared when it closes, saying its place, what the rule found and the channel;
   among them the default "No fresh value" rule of every water quantity the limits judge, so a probe that stops sending
   is a warning (critical for the dissolved oxygen) whatever its pH scale: Sensors) and the water limits: one read of every live
   unit's water (`farm/water/read.py` `unit_water`: its middle point, its other own points and its system standing in, the
@@ -7979,6 +7979,18 @@ from which device, how late) is logged. The server side is built; the push trans
   critical (or warning), its last own value is shown marked stale beside the loop's value with "last own value 0.8924
   critical on dd.mm.yyyy hh:mm, no recent data: measure this unit" (`read.last_own`, `messages.last_own`; nb, tr),
   and a level raised in that state says the same in its summary.
+- **What an alarm says is said in the language of who reads it** (finding LATE-40): an alarm is raised once, by a worker
+  that runs in one language, and read by people of three. So each keeps what its sentence is made of beside it
+  (`Alarm.words`, alarms 0035: the msgids with their values, a sentence inside a sentence as deep as it goes, the activity
+  log's own form of a word, `core/sentences.py`), and `Alarm.said` says it in the language in force: on the alarms' pages,
+  the company overview, a tank's water track and a flood's line, and in every message, in its recipient's language,
+  whatever language the worker runs in (its limit in bytes is counted in the language sent). A figure is written as the
+  language writes one (5,50 in Norwegian and Turkish), a place, a device and a unit as they are. Each says the place
+  first, then what is wrong, then how bad: a message cut short keeps its tank. `Alarm.summary` stays the same sentence in
+  English at rest: for the log's name of it, a search and a person in the database; an alarm of before 0035 has only
+  that, and says it. Nothing a sentence does not say is among its parts, so a value kept back (an alarm handed over
+  from a trial) is kept nowhere. A new producer builds its sentence with `say`, `small`, `joined` or `age`:
+  `alarms/tests/test_words.py` walks every producer and fails on plain words.
 - A system alarm reaches its site's recipient rules; a farm-wide one the
   company-wide rules, and where no rule reaches it by site, every rule its severity reaches: it never reaches nobody (F8).
 - **Who is notified**: the alarm recipient rules (a tab: a site or every site, a production department or every one, the
@@ -10356,6 +10368,8 @@ What one tab needed and the next ones will too lives in `core/`:
   asks every page with malformed values of both. `query.starting` is what a link that opens a form filled in gives it
   ("Plan harvest", a roster cell): the numbers and days the address carries as numbers and days, so the form writes them
   the page's way and they save as what they are.
+- `core/sentences.py`: a sentence kept as what it is made of (its msgids and their values) and said again in any language: an
+  alarm's words, and the same sentence in the activity log (`core.audit.message`).
 - `core/numbers.py`: the one reader of a typed number, installed on every form's number field: the language's own way of
   writing it (a thousand is `1.000` in Turkish), or a refusal in words when it can be read two ways (docs/i18n.md,
   Numbers and dates). `SIGN` is the "±" button a box that takes a value below 0 has on a touch screen.

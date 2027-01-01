@@ -143,10 +143,13 @@ def water_world(admin, parts):
     days back; the salmon's temperature and pH limits (the oxygen's is the company world's); a critical water-limit alarm
     on its oxygen three days back. The pH's last value is PH_SILENT back; the channels' state is the ingest's
     (`channel_states`). Then the fish's events of the week: a harvest, a treatment and a feeding."""
-    from alarms.models import Alarm
+    from alarms.models import Alarm, Severity
+    from alarms.sources import measured
+    from core import audit
+    from core.sentences import small
     from farm.models import WaterLimit
     from farm.tests.helpers import point_of
-    from farm.water import services as water
+    from farm.water import parameters, services as water
     from sensors import bindings
     from sensors.tests import make_channel, make_connection, make_device, make_format
     from sensors.tests.test_read import insert
@@ -181,8 +184,10 @@ def water_world(admin, parts):
                                              'alkalinity_mg_l': '85'})):
         water.record(admin, point=middle, measured_at=MOMENT - timedelta(days=days), source=source,
                      values={key: D(value) for key, value in values.items()})
+    # Worded as the alarm pass words one, in parts: the pages say it in their reader's language.
+    said = measured(f'{tank.code} · {middle.name}', parameters.get('oxygen_mg_l').label, D('5.80'), small(Severity.CRITICAL.label))
     Alarm.objects.create(source='water_limit', point=middle, parameter='oxygen_mg_l', severity='critical', site=site,
-                         opened_at=MOMENT - timedelta(days=3), summary='O₂ 5.8 mg/L, below 6.00 (critical)')
+                         opened_at=MOMENT - timedelta(days=3), summary=audit.english(said), words=said.made_of)
     channel_states(channels)
     harvest_world(admin, tank)
     treatment_world(admin, tank)

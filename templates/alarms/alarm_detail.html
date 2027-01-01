@@ -5,9 +5,9 @@
    acknowledgements (who, when, from which device and app, how late) with their notes and each correction, and when and why it cleared. Nothing here is ever edited.
    In the new look its two parts are plates and its notices ui-notices (core/templatetags/readpage.py), under the
    page's safety lines. {% endcomment %}
-{% block title %}{{ alarm.summary }}{% endblock %}
+{% block title %}{{ alarm.said }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }} · {{ title }}{% endblock %}
-{% block heading %}{{ alarm.summary }}{% endblock %}
+{% block heading %}{{ alarm.said }}{% endblock %}
 {% block content %}
 {% alarm_watch live=True %}
 {% include "alarms/_not_sent.html" %}

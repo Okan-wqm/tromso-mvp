@@ -327,10 +327,16 @@ class AuditLog(models.Model):
         return gettext(self.entity_type)
 
     def shown_label(self):
-        """The record's name as a page shows it: of a kind of record the product names, its date dd.mm.yyyy and its amount in
-        the language's own writing (the stored row keeps them ISO and with a point); a name a person gave, as they gave it
-        (core.logwords)."""
+        """The record's name as a page shows it: a sentence the entry itself keeps in parts (an alarm's opening: core.sentences)
+        in the active language; of a kind of record the product names, its date dd.mm.yyyy and its amount in the language's own
+        writing (the stored row keeps them ISO and with a point); a name a person gave, as they gave it (core.logwords)."""
+        from .audit import bounded, english
         from .logwords import name
+        from .sentences import again
+        for value in self.changes.values():
+            new = value[1] if isinstance(value, list) and len(value) == 2 else None
+            if isinstance(new, dict) and 'with' in new and bounded(english(again(new))) == self.entity_label:
+                return str(again(new))
         return name(self.entity_type, self.entity_label)
 
     def shown_changes(self):

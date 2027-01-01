@@ -214,7 +214,7 @@ def _alarms(alarms):
             'waits in the outbox on the Alarms page, with its recipient and level, and is sent once it is.'),
         'columns': {'severity': _('Severity'), 'what': _('What')},
         'rows': [{'key': str(alarm.pk), 'severity': str(alarm.get_severity_display()),
-                  'kind': 'critical' if alarm.severity == 'critical' else 'warning', 'what': alarm.summary,
+                  'kind': 'critical' if alarm.severity == 'critical' else 'warning', 'what': alarm.said,
                   'href': reverse('alarms:alarm_detail', args=[alarm.pk]),
                   'where': ' · '.join(filter(None, [str(alarm.point) if alarm.point_id else '',
                                                     alarm.site.name if alarm.site_id else '', when(alarm.opened_at)]))}

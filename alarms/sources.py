@@ -31,20 +31,27 @@
   - The unit's own bad value gone stale while its system's value stands in (decision of 2026-11-19 on F3-9): the reading
     keeps that status (read.last_own), so the page, the card and the level agree, and all say "last own value …, no
     recent data: measure this unit"; only the unit's own fresh value ends it.
-Where an alarm is (its site, its production department) is set when it opens, for the recipient rules."""
+Where an alarm is (its site, its production department) is set when it opens, for the recipient rules.
+
+WHAT AN ALARM SAYS is a sentence of parts (core.sentences), never words put together here in one language: every producer
+below builds it with `say`, the place first, then what is wrong, then how bad (a message cut short keeps its tank). The
+alarm keeps the parts (`Alarm.words`, and its `summary` in English at rest), and each page and each message says them in
+its reader's language (`Alarm.said`). A value that is not to be said is not among the parts (`_kept_back`)."""
 import logging
 from dataclasses import dataclass
 from datetime import timedelta
+from decimal import Decimal
 from functools import partial
 
 from django.db import transaction
 from django.db.models import Q
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core import audit, elapsed, platform, sealing
+from core.sentences import joined, say, small
 from farm.models import SamplingPoint, Tank, WaterLimit
 from farm.stock import read as stock_read
-from farm.templatetags.water import figure_past
+from farm.templatetags.water import figure_of
 from farm.models.water_point import site_of
 from farm.water import judge as water_judge, messages as water_messages, parameters, read as water_read
 from farm.water.read import LIMITED, OXYGEN
@@ -59,7 +66,8 @@ from .routing import NO_CHANNEL, NO_RULES, QUEUES_REPAIRED, TO_OVERSEERS, UNREAC
 from .models import OPEN, Alarm, AlarmSubjectState, ClearCause, Severity, Source
 
 logger = logging.getLogger(__name__)
-SUMMARY_LENGTH = Alarm._meta.get_field('summary').max_length
+# A place, and what is wrong there; nothing of it is a word, so no language writes it otherwise.
+PLACED = '%(place)s: %(what)s'
 
 
 # ---- the sensor rules ------------------------------------------------------------------------------------------------
@@ -80,32 +88,35 @@ def _department_at(binding):
 
 
 def _rule_said(event):
-    """What a sensor rule's event is about, in words a person at the tank can act on (its message is only these and when
-    it opened): the quantity with its unit, and for a threshold the value it opened with and the threshold. The rule's
-    own name said "PROBE-1 › FLOW: Below"."""
+    """What a sensor rule's event is about, in words a person at the tank can act on (its message is only these, where,
+    and when it opened): the quantity with its unit, and for a threshold the value it opened with and the threshold. The
+    rule's own name said "PROBE-1 › FLOW: Below"."""
     rule = event.rule
-    said = {'quantity': quantities.get(rule.quantity_code).label, 'seconds': rule.for_s}
+    quantity = quantities.get(rule.quantity_code).label
     if rule.kind not in THRESHOLD_KINDS or event.peak is None:
-        return f"{said['quantity']}: {rule.get_kind_display()}"
-    said |= {'value': f'{event.peak:g}', 'threshold': f'{rule.threshold:g}'}
+        return say('%(quantity)s: %(kind)s', quantity=quantity, kind=AlarmKind(rule.kind).label)
+    said = {'quantity': quantity, 'value': Decimal(f'{event.peak:g}'), 'threshold': Decimal(f'{rule.threshold:g}')}
     if rule.kind == AlarmKind.RATE:
-        return _('%(quantity)s: %(value)s, changed by more than %(threshold)s in %(seconds)d s') % said
-    return (_('%(quantity)s: %(value)s, above %(threshold)s') if rule.kind == AlarmKind.HIGH
-            else _('%(quantity)s: %(value)s, below %(threshold)s')) % said
+        return say(_('%(quantity)s: %(value)s, changed by more than %(threshold)s in %(seconds)d s'), seconds=rule.for_s,
+                   **said)
+    return say(_('%(quantity)s: %(value)s, above %(threshold)s') if rule.kind == AlarmKind.HIGH
+               else _('%(quantity)s: %(value)s, below %(threshold)s'), **said)
 
 
 def mirror(event):
     """The alarm of a sensor rule's event, opened at the event's moment where its channel's device is (and cleared at once
-    when the event has closed already). It says what the rule found (`_rule_said`), the channel and the place it was bound
-    to ('pH (NBS scale): No fresh value · PROBE-1 › PH: S-01 › Middle'), in English at rest; of a system its site too: two
-    sites may have a system of the same code, a unit's or an equipment's code is one."""
+    when the event has closed already). It says the place its channel was bound to, what the rule found (`_rule_said`) and
+    the channel ('S-01 › Middle · pH (NBS scale): No fresh value · PROBE-1 › PH'); of a system its site too: two sites may
+    have a system of the same code, a unit's or an equipment's code is one. Of a channel bound nowhere, its device."""
     channel = Channel.all_objects.select_related('device__site').filter(channel_no=event.channel_no).first()
     with audit.source_language():
-        where = (str(event.binding) if event.binding is not None
-                 else channel.device.code if channel is not None else f'#{event.channel_no}')
-        if event.binding is not None and event.binding.system_id:
-            where = f'{where}, {event.binding.system.site.name}'
-        summary = f'{_rule_said(event)} · {where}'[:SUMMARY_LENGTH]
+        found, binding = _rule_said(event), event.binding
+        if binding is None:
+            summary = say('%(device)s · %(what)s', what=found,
+                          device=channel.device.code if channel is not None else f'#{event.channel_no}')
+        else:
+            place = f'{binding.target}, {binding.system.site.name}' if binding.system_id else str(binding.target)
+            summary = say('%(place)s · %(what)s · %(channel)s', place=place, what=found, channel=str(binding.channel))
     alarm = services.open_alarm(
         at=event.opened_at, severity=event.rule.severity, summary=summary,
         site=channel.device.site if channel is not None else None,
@@ -181,7 +192,7 @@ def hand_over(now, works):
             'at': now, 'severity': alarm.severity, 'source': alarm.source, 'point': alarm.point, 'device': alarm.device,
             'parameter': alarm.parameter, 'site': alarm.site, 'production_department': alarm.production_department,
             'place': spot, 'summary': (_still(alarm, states.get(alarm.pk)) if works.of_other(*spot, alarm.opened_at, now)
-                                       else alarm.summary)}))
+                                       else alarm.said)}))
     services.raise_many([(key, spec) for key, spec in anew if key])
     services.open_alarms([spec for key, spec in anew if not key])
     return len(moved), len(moved)
@@ -192,7 +203,7 @@ def _still(alarm, state):
     system that states a measured value's age or refusal says that one is missing; the others' texts hold no value."""
     if alarm.source == Source.SYSTEM and not (state is not None and any(
             part in (NO_FRESH_OXYGEN, VALUE_UNEVALUATED) for part in state.key.split(':'))):
-        return alarm.summary
+        return alarm.said
     what = parameters.get(alarm.parameter).label
     if alarm.source == Source.SYSTEM:
         what = _without(alarm.parameter, state.key.endswith(NO_FRESH_OXYGEN))
@@ -205,8 +216,13 @@ HOLDS = {Severity.WARNING: ALERTS, Severity.CRITICAL: (Status.CRITICAL,)}
 UNJUDGED = (Status.NO_LIMIT, Status.NOT_MEASURED)
 
 
+def measured(place, label, value, status):
+    """'T-01 · Middle: pH (NBS scale) 5.50 (critical)': a measured value past a limit, where, and how bad."""
+    return say('%(place)s: %(label)s %(value)s (%(status)s)', place=place, label=label, value=value, status=status)
+
+
 def _summary(point, reading, unit=None):
-    """'T-01 · Middle: pH (NBS scale) 5.50 (critical)', in English at rest: the value that decided the level and the point
+    """'T-01 · Middle: pH (NBS scale) 5.50 (critical)' (`measured`): the value that decided the level and the point
     it was measured at (`Reading.worse`: another value of the unit's water judged worse than the one shown, audit UI-V2;
     a reading without a value of its own), never a healthy figure beside "critical". A refused one judged on its limits'
     basis says "at least" before it, as the page does; one whose status the unit's own stale value keeps says "last own
@@ -215,49 +231,49 @@ def _summary(point, reading, unit=None):
     if reading.worse is not None:
         at = shown.point if isinstance(shown.point, SamplingPoint) else None
         point = at if at is None or not shown.sample.live or water_read.bound_at(shown) == at.pk else None
-    owner = point.owner if point is not None else None
     with audit.source_language():
-        label = str(parameters.get(reading.code).label)
-        status = str(Status(reading.judged).label).lower()
-        value = figure_past(shown) or shown.value        # a value judged past a bound says the decimals that prove it
+        status = small(Status(reading.judged).label)
+        value = figure_of(shown)                         # a value judged past a bound says the decimals that prove it
         if shown.refused and shown.derived:                                     # its limits' basis alone (F3-5)
-            value = _('at least %(value)s') % {'value': value}
+            value = say(_('at least %(value)s'), value=value)
         elif shown.bounds is not None and shown.bounds_why:
             # known only within bounds (an NH₃ whose salinity is not known): never its least as the value (R5-6)
-            value = (f"{_('at least %(value)s') % {'value': value}} "
-                     f"({water_messages.judged_within(shown.bounds, shown.parameter.decimals, 'mg/L')})")
+            value = say('%(value)s (%(why)s)', value=say(_('at least %(value)s'), value=value),
+                        why=water_messages.judged_within(shown.bounds, shown.parameter.decimals, 'mg/L'))
         through = shown.through
         if through is not None and (through.value is not None or through.bounds is not None):
             # judged in its other unit (read.Context.judge): its figure, or its range within bounds (reviews 3 and 4, nits)
             unit_said = 'mg/L' if through.code == parameters.OXYGEN_MG_L else '%'
-            value = (f'{value} ({figure_past(through) or through.value} {unit_said})' if through.value is not None else
-                     f'{value} ({water_messages.judged_within(through.bounds, through.parameter.decimals, unit_said)})')
+            value = say('%(value)s (%(why)s)', value=value, why=(
+                say('%(value)s %(unit)s', value=figure_of(through), unit=unit_said) if through.value is not None
+                else water_messages.judged_within(through.bounds, through.parameter.decimals, unit_said)))
         if shown.may_be:
-            status = str(water_messages.may_be_worse(shown.judged, shown.may_be, (shown.through or shown).bounds_for))
+            status = water_messages.may_be_worse(shown.judged, shown.may_be, (shown.through or shown).bounds_for)
         if point is None:                       # its system's own probes, which hang at no point (M1)
-            said = f'{unit.code}, from its system: {label} {value} ({status})'
+            place = say(_('%(unit)s, from its system'), unit=unit.code)
         else:
-            said = f'{getattr(owner, "code", owner)} · {point.name}: {label} {value} ({status})'
+            place = _place_said(point)
             if unit is not None and getattr(point, 'unit_id', None) != unit.pk:   # a unit without a point: its system's
-                said = f'{unit.code}, from {said}'
+                place = say(_('%(unit)s, from %(place)s'), unit=unit.code, place=place)
+        said = measured(place, parameters.get(reading.code).label, value, status)
         if reading.last_own is not None:        # the unit's own stale value keeps the level (read.last_own, F3-9)
-            said = f'{said}; {water_messages.last_own(reading.last_own)}'
-        return said[:SUMMARY_LENGTH]
+            said = joined('; ', [said, water_messages.last_own(reading.last_own)])
+        return said
 
 
 def _without(code, silent):
     """What the alarm system says of a value that is missing (`silent`) or refused, without its age or its figures."""
     with audit.source_language():
-        return (_('%(label)s: no recent data') if silent else _('%(label)s cannot be evaluated')) % {
-            'label': parameters.get(code).label}
+        return say(_('%(label)s: no recent data') if silent else _('%(label)s cannot be evaluated'),
+                   label=parameters.get(code).label)
 
 
 def _kept_back(where, what, severity):
     """An alarm's text where what was measured is confidential work's that is over there: its place, its quantity and its
-    level, never the value."""
+    level, never the value: it is not among the parts the alarm keeps either."""
     with audit.source_language():
-        return (_('%(place)s: %(what)s, %(severity)s (what was measured during confidential work is not shown)') % {
-            'place': where, 'what': what, 'severity': str(Severity(severity).label).lower()})[:SUMMARY_LENGTH]
+        return say(_('%(place)s: %(what)s, %(severity)s (what was measured during confidential work is not shown)'),
+                   place=where, what=what, severity=small(Severity(severity).label))
 
 
 def _place_said(point, unit=None, system=None):
@@ -570,9 +586,9 @@ def system_subject(name, holds, severity, summary, now, *, parameter=None, where
 
 
 def _text(message, **values):
-    """A system alarm's summary, in English at rest."""
+    """What an alarm of the alarm system says."""
     with audit.source_language():
-        return str(message) % values if values else str(message)
+        return say(message, **values)
 
 
 SENSORS_FAILED = 'sensors_failed'
@@ -597,6 +613,12 @@ REFUSABLE_SLOTS = {}
 for _code in REFUSABLE:
     REFUSABLE_SLOTS.setdefault(slot_of(_code), []).append(_code)
 DEVICE_CLOCK = 'device_clock'
+# The steps an alarm pass and the worker beside it have (alarms/engine.py, alarms/worker.py), as an alarm names a failed one.
+STEP_NAMES = {
+    'sensor rules': pgettext_lazy('alarm step', 'sensor rules'), 'sensor events': pgettext_lazy('alarm step', 'sensor events'),
+    'water': pgettext_lazy('alarm step', 'water'), 'device clocks': pgettext_lazy('alarm step', 'device clocks'),
+    'handed over': pgettext_lazy('alarm step', 'handed over'), 'notify': pgettext_lazy('alarm step', 'notify'),
+    'send': pgettext_lazy('alarm step', 'send'), 'queues': pgettext_lazy('alarm step', 'queues')}
 
 
 def _read_nowhere(found):
@@ -786,7 +808,7 @@ def _refused_subjects(units, found_water, unevaluated, failed, now, works):
                 with audit.source_language():
                     summary = (_kept_back(unit.code, _without(code, silent=False), Severity.WARNING)
                                if _of_a_trial(reading, unit, now, works)
-                               else f'{unit.code}: {water_messages.unevaluated(reading)}'[:SUMMARY_LENGTH])
+                               else say(PLACED, place=unit.code, what=water_messages.unevaluated(reading)))
             worked_out = (reading is not None and reading.value is not None and not reading.refused
                           and not reading.unevaluated)
             subject = system_subject(
@@ -979,8 +1001,7 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
             bad_at = proofs[0] if holds else None
         summary = ''
         if holds:
-            with audit.source_language():
-                summary = f'{unit.code}: {water_messages.LOOKS_SALTED}'[:SUMMARY_LENGTH]
+            summary = _text(PLACED, place=unit.code, what=water_messages.LOOKS_SALTED)
         subject = system_subject(
             unit_subject(unit.pk, LOOKS_SALTED), holds, Severity.WARNING, summary, now,
             parameter=parameters.SALINITY, where=_unit_where(unit), bad_at=bad_at,
@@ -1029,7 +1050,7 @@ def _silent_subjects(units, found_water, unevaluated, failed, now, works, oxygen
             with audit.source_language():
                 summary = (_kept_back(unit.code, _without(parameters.OXYGEN_MG_L, silent=True), Severity.CRITICAL)
                            if _of_a_trial(silence.reading, unit, now, works)
-                           else f'{unit.code}: {found.why_silent[0]}'[:SUMMARY_LENGTH])
+                           else say(PLACED, place=unit.code, what=found.why_silent[0]))
         subject = system_subject(
             unit_subject(unit.pk, NO_FRESH_OXYGEN), holds, Severity.CRITICAL, summary, now,
             parameter=parameters.OXYGEN_MG_L, where=_unit_where(unit), bad_at=silence.since if holds else None,
@@ -1057,7 +1078,7 @@ def _probe_subjects(oxygen_pass, failed, now):
     department of its place): a default rule's probe that sent no fresh value at its place while the oxygen of the units
     holding fish there is fresh all the same (a typed sample, another probe: sensors.alarms.silent_probes,
     read.oxygen_known), which its default rule then leaves to this warning (review 2 of the branch, R3 p3: the card
-    follows the fresh value): "PROBE-T › O2: T-02 › Middle: the oxygen probe is silent; the oxygen is measured otherwise
+    follows the fresh value): "T-02 › Middle: the oxygen probe PROBE-T › O2 is silent; the oxygen is measured otherwise
     (by hand or by another probe)". Every such probe, wherever it is bound: a unit's own point, its loop, an inlet or a
     piece of equipment no unit's water reads (review 3, N2). Once nothing else is fresh the rule's critical says it and
     this one ends "restored", as it does once the probe sends again, is moved or taken out (its open row is visited
@@ -1070,8 +1091,8 @@ def _probe_subjects(oxygen_pass, failed, now):
             holds = place in known
             summary = ''
             if holds:
-                summary = _text(_('%(probe)s: the oxygen probe is silent; the oxygen is measured otherwise (by hand or by '
-                                  'another probe).'), probe=str(binding))[:SUMMARY_LENGTH]
+                summary = _text(_('%(place)s: the oxygen probe %(probe)s is silent; the oxygen is measured otherwise (by '
+                                  'hand or by another probe).'), place=str(binding.target), probe=str(channel))
             # where it is: read with the probes (sensors.alarms.silent_probes: the device's site, the place's
             # department), and only for a warning that holds (review 4 of the branch, L2)
             subjects.append(system_subject(
@@ -1164,8 +1185,7 @@ def device_clocks(now, rules):
                 lambda device=device, skew=skew, severity=severity: {
                     'at': now, 'severity': severity, 'source': Source.SYSTEM, 'parameter': DEVICE_CLOCK,
                     'device': device, 'site': device.site, 'farm_wide': True,         # a device is plant, no unit
-                    'summary': _text(_('%(device)s: %(skew)s of the platform’s (its values still count; their alarms '
-                                       'are never delayed).'), device=device.code, skew=_clock_text(skew))},
+                    'summary': _clock_said(device, skew)},
                 on_delay=clock.on_delay(skew, severity, rules)))
     there = {str(device.pk) for device in devices}
     for key, severity in AlarmSubjectState.objects.filter(key__startswith='clock:', open_alarm__isnull=False).values_list(
@@ -1175,9 +1195,13 @@ def device_clocks(now, rules):
     return settle(subjects, now, rules)
 
 
-def _clock_text(skew):
-    with audit.source_language():
-        return str(clock.describe(skew))
+def _clock_said(device, skew):
+    """What a device's clock alarm says: how far off it is and that its values count all the same; of a device whose
+    messages are refused as too old, that alone (they count for nothing until the clock or the backlog is right)."""
+    if skew.at_least and skew.seconds < 0:
+        return _text('%(place)s: %(what)s.', place=device.code, what=clock.describe(skew))
+    return _text(_('%(device)s: %(skew)s of the platform’s (its values still count; their alarms are never delayed).'),
+                 device=device.code, skew=clock.describe(skew))
 
 
 def _clock(moment):
@@ -1205,10 +1229,10 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
     - `unlooked`: steps outside the pass not looked at yet (the queues before their first check under a lead): their
       alarm is neither raised nor cleared (the pass could not look).
     (opened, cleared)"""
-    missing = ', '.join(sorted(rules.missing))
+    missing = [small(Severity(severity).label) for severity in sorted(rules.missing)]
     subjects = [system_subject(ALARM_RULES, bool(rules.missing), Severity.CRITICAL, _text(_(
         'The alarm rules are incomplete (no rule row for: %(severities)s): the safest values are used until the rows '
-        'are restored.'), severities=missing or '-'), now, farm_wide=True)]
+        'are restored.'), severities=joined(', ', missing) if missing else '-'), now, farm_wide=True)]
     # Nothing of the alarm in the text (review 4, R3; review 3, S8): everyone the rules reach sees this one.
     unreached = _text(_(
         'A critical alarm reached nobody at its level: no recipient rule names a person who may see it, or its '
@@ -1251,7 +1275,7 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
     subjects.append(said)
     subjects += [system_subject(f'step:{name.replace(" ", "_")}', name in failed_steps, Severity.CRITICAL, _text(_(
         'The alarm step "%(step)s" failed: what it does (raising, clearing, notifying or sending alarms) is not done '
-        'until it passes again.'), step=name), now, parameter=STEP_FAILED, farm_wide=True,
+        'until it passes again.'), step=STEP_NAMES.get(name, name)), now, parameter=STEP_FAILED, farm_wide=True,
         clear_ok=False if name in unlooked else None) for name in steps]
     return settle(subjects, now, rules)
 

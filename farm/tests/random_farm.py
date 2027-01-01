@@ -6,7 +6,7 @@ import random
 import uuid
 from collections import Counter
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from unittest import mock
@@ -18,7 +18,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from core import softdelete
-from core.models import PlatformSettings
+from core.models import AuditLog, PlatformSettings
 from core.testing import CLOCK
 from experiments.models import Experiment, ExperimentGroup, Member, Replicate, ReplicateUnit
 from experiments.tests.world import area_perms, person
@@ -27,9 +27,9 @@ from farm.feeding import assignments, services as feeding_services
 from farm.handling import check
 from farm.health import read as health_read, services as health_services, withdrawal
 from farm.models import (Batch, Feed, FeedingProtocol, FeedingRecord, Medicine, MedicineWithdrawal, ProductionDepartment,
-                         ProtocolAssignment, ProtocolBand, ProtocolRate, Site, StockOperation, System, TemperatureProfile,
-                         TemperatureProfileAssignment, TemperatureProfilePoint, Treatment, WaterMeasurement, WithdrawalFloor)
-from farm.models.handling import KIND_OF_OPERATION
+                         ProtocolAssignment, ProtocolBand, ProtocolRate, Site, StockMovement, StockOperation, System, Tank,
+                         TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint, Treatment, WaterMeasurement, WithdrawalFloor)
+from farm.models.handling import KIND_OF_OPERATION, WithdrawalAcknowledgement
 from farm.resources.feed import FeedResource
 from farm.resources.medicine import MedicineWithdrawalList
 from farm.resources.species import SpeciesResource
@@ -66,6 +66,8 @@ class Step:
     record: object = None                            # the feeding, or the operation voided
     before: object = None                            # the withdrawals read plainly before it (Holds), when it can change one
     locked: frozenset = frozenset()                  # the batches the write that stood took the locks of
+    alone: dict = None                               # a round: what its rows leave and ask, recorded one by one
+    together: dict = None                            # and what the round left and asked
     floors: object = None                            # a treatment entered again: the floors of the one before, {(batch, day)}
 
 
@@ -73,7 +75,8 @@ class RandomFarm:
     """`steps` of a farm that begins on `begins` and goes on for about `days` days."""
     # what a step does, and how often of a hundred
     DOES = {'stocking': 7, 'operation': 15, 'tour': 9, 'void': 9, 'again': 5, 'feedings': 18, 'water': 10, 'assignment': 4,
-            'treatment': 9, 'corrected': 3, 'floor': 2, 'reference': 2.5, 'rule': 3.5, 'gone_or_back': 3, 'first_cold': 4}
+            'treatment': 9, 'corrected': 3, 'floor': 2, 'reference': 2.5, 'rule': 3.5, 'gone_or_back': 3, 'first_cold': 4,
+            'round': 4}
     MEDICATED = .07                                   # the share of the runs of feedings that are of medicated feed
 
     def __init__(self, seed, steps=60, days=700, begins=date(2024, 9, 16)):
@@ -408,6 +411,111 @@ class RandomFarm:
                                                               remainder_avg_weight_g=left, **more)
         of = lines[0][2] if kind == 'escape' else 'adjustment' if kind == 'count' else kind
         return self._operation(said, of, day, lines, call, handling, replaces, **about)
+
+    def _joined(self):
+        """Fish treated in a unit, and a batch stocked beside them some days later: [(unit, batch, a day between, the fish there)]."""
+        rng, books = self.rng, self.books(growth=False)
+        for (unit_id, batch_id), _have in rng.sample(self.stocked, len(self.stocked)):
+            unit, batch = next(unit for unit in self.units if unit.pk == unit_id), Batch.all_objects.select_related('species').get(pk=batch_id)
+            start = self.today(unit) - DAY * rng.randint(8, 20)
+            if unit.pk in self.out or batch.species_id != self.salmon.pk or (unit_id, batch_id) not in books.at_end(start - DAY):
+                continue
+            yield self._course([unit], next(each for each in self.medicines if each.name == 'Long'), start, start)
+            came = start + DAY * rng.randint(2, 7)
+            lines = [(unit, rng.randint(150, 900), D(rng.randint(20000, 4000000)) / 10000)]
+            yield self._operation('stocking', 'input', came, [(unit, None, 'input', fish, weight, None, '') for unit, fish, weight in lines],
+                                  lambda **more: services.record_input(self.user, species=self.salmon, input_stage='fry', origin='own_hatchery',
+                                                                       day=came, lines=lines, medicine_before='none', **more), species=self.salmon)
+            day = came - DAY * rng.randint(1, (came - start).days - 1)
+            fish = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
+            return [(unit, batch, day, fish)] if fish else []
+        return []
+
+    def round(self):
+        """The dead of a day in several units in one write. The same records are made one by one before it and undone: what each
+        leaves and asks is kept beside what the round leaves and asks. Often a batch under a withdrawal is said to have died out before
+        others were stocked beside it: it never held them, and the round is asked about that."""
+        rng, rows, met = self.rng, [], []
+        if rng.random() < .5:
+            met = yield from self._joined()
+        there = [(next(unit for unit in self.units if unit.pk == key[0]), key[1], fish) for key, fish in self.stocked if key[0] not in self.out]
+        for unit, batch_id, have in rng.sample(there, min(len(there), rng.randint(2, 7))):
+            some = have if rng.random() < .25 else rng.randint(1, max(1, have // 12))
+            rows.append((unit, Batch.all_objects.get(pk=batch_id), some, rng.choice(['disease', 'oxygen', 'other'])))
+        if not rows:
+            return
+        day = min(self.back(unit) for unit, *_rest in rows)
+        if met:
+            (unit, batch, day, some), = met
+            rows = [(unit, batch, some, 'disease'), *(row for row in rows if (row[0].pk, row[1].pk) != (unit.pk, batch.pk))]
+        rows = [services.DeadRow(*row, notes='x' if row[3] == 'other' else '') for row in rows]
+        entries = {model: set(model.objects.values_list('pk', flat=True)) for model in (WithdrawalAcknowledgement, AuditLog, StockMovement)}
+
+        def left(asked, refused):
+            """The records of the day's round and what was asked and logged, without what tells one try from another."""
+            lines = StockMovement.objects.exclude(pk__in=entries[StockMovement])
+            return {
+                'asked': asked, 'refused': refused,
+                'lines': sorted((each.unit.code, each.batch.code, each.count_delta, each.avg_weight_g, each.measured_weight_kg, each.reason,
+                                 each.operation.notes, each.operation.kind) for each in lines.select_related('unit', 'batch', 'operation')),
+                'fish': {self._name(key): found[:2] for key, found in sorted(self.books(growth=False).at_end(date.max - DAY).items(), key=str)},
+                'acknowledged': sorted((str(each.batch_id), each.warning, str(each.until), each.record_label) for each in
+                                       WithdrawalAcknowledgement.objects.exclude(pk__in=entries[WithdrawalAcknowledgement])),
+                'log': sorted((each.action, each.severity, str(each.entity_type), each.entity_label, str(sorted(
+                    (name, str(value)) for name, value in each.changes.items()))) for each in AuditLog.objects.exclude(pk__in=entries[AuditLog])),
+                'units': dict(Tank.objects.values_list('code', 'status'))}
+
+        def one_by_one():
+            asked, refused = {}, {}
+            for index, row in enumerate(rows):
+                for ack in (None, 'asked'):
+                    try:
+                        with transaction.atomic():
+                            services.record_mortality(self.user, unit=row.unit, batch=row.batch, day=day, count=row.count, cause=row.cause,
+                                                      notes=row.notes, withdrawal_ack=ack and asked[index][0])
+                        break
+                    except withdrawal.WithdrawalChanged as error:
+                        asked[index] = error.change.fingerprint, error.change.messages()
+                    except ValidationError as error:
+                        refused[index] = error.messages
+                        break
+            return left({index: messages for index, (_ack, messages) in asked.items()}, refused)
+
+        def together():
+            """The round, its questions ticked as they come."""
+            acks, changes, given = {}, {}, rows
+            while True:
+                self.locks.clear()
+                try:
+                    done = services.record_mortality_round(self.user, day=day, rows=given)
+                    break
+                except services.RowsRefused as error:
+                    found = {index: each.change for index, each in error.rows.items() if isinstance(each, withdrawal.WithdrawalChanged)}
+                    refused = {index: each.messages for index, each in error.rows.items() if index not in found}
+                    if refused or all(acks.get(index) == change.fingerprint for index, change in found.items()):
+                        step.together = {'refused': refused}
+                        raise
+                    changes.update(found)
+                    acks.update({index: change.fingerprint for index, change in found.items()})
+                    given = [replace(row, withdrawal_ack=acks.get(index)) for index, row in enumerate(rows)]
+            self.tally['round asked'] += bool(changes)
+            if changes:
+                asked = [changes[index] for index in sorted(changes)]
+                step.changed.append(withdrawal.Change(*([each for change in asked for each in getattr(change, name)]
+                                                        for name in ('harvested', 'released', 'combined', 'held_again'))))
+            step.together = left({index: change.messages() for index, change in changes.items()}, {})
+            return done[0]
+        step = Step(f'round {day:%d.%m.%Y} {[(row.unit.code, row.batch.code, row.count) for row in rows]}', 'maybe', stock=True, day=day,
+                    units=tuple({row.unit.pk: row.unit for row in rows}.values()))
+        with transaction.atomic():
+            step.alone = one_by_one()
+            transaction.set_rollback(True)
+        self.go(step, together)
+        if step.alone['refused'] and step.together:               # nothing of it stands: what each row is refused for is said
+            step.alone = {'refused': step.alone['refused']}
+        elif step.done is None and step.together is None:         # refused whole: each row is refused
+            step.alone, step.together = {'refused': len(rows)}, {'refused': len(step.alone['refused'])}
+        yield step
 
     def transfer(self, unit, batch, day, legs, handling, replaces=None):
         lines = [line for pair, (target, fish) in enumerate(legs, 1) for line in (

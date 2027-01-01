@@ -348,20 +348,26 @@ class Comparison:
 
     # ---- as a person who may not read a trial ----------------------------------------------------------------------------
     def outside(self):
-        """The same farm to who may not read a running trial: every unit but its tank, whose fish are counted all the same where
-        they are open, and the feed given in it from its first day left out of every estimate, conversion and last meal."""
+        """The same farm to who may not read a running trial: every unit but its tank. The fish weigh what the stock has them weigh,
+        whoever looks, the feed of the trial in them; the ration is what the tables they may read say at that weight, and a last meal
+        and a conversion are of the feed they may read."""
         if self.farm.trial is None or self.farm.now.astimezone(self.farm.zone[self.farm.trial[0]]).date() < self.farm.trial[1]:
             return
         closed, first = self.farm.trial
         full, today = self.books, [(unit.pk, self.today[unit.pk]) for unit in self.units]
         rows = Rows()
         rows.meals = [meal for meal in rows.meals if not (meal.unit == closed and meal.day >= first)]
-        # A table or a profile the tank was given is hidden with its days, so fish fed in it before the trial and moved out since
-        # are told here without that growth ("… days without a table"). It is what the program does today, not what its rule says
-        # (farm.feeding.read.project: "that growth for everyone"); told, and to be read whole here once it is mended.
+        # a table or a profile the tank was given is hidden with its days: the whole batch's too, when it was given there
         rows.given_tables, rows.given_profiles = ([row for row in given if not (
             row.unit_id == closed and (row.valid_until is None or row.valid_until >= first))] for given in (rows.given_tables, rows.given_profiles))
-        self.books = Books(rows, self.farm.now, set(self.today.values()))
+        self.books = theirs = Books(rows, self.farm.now, set(self.today.values()))
+
+        def told(unit, day, batch):
+            """The day of a batch in the full books, and its ration by the rows they may read."""
+            figures = full.figures[(unit, day, batch)]
+            beside = {other for where, other in full.at_end(day) if where == unit}
+            share = theirs._ration((unit, batch), day, figures.average, any(other not in rows.cleaner for other in beside)).pct
+            return {**self.day_plainly(figures), 'ration': None if share is None else figures.guess.grams / 1000 * share / 100}
         try:
             with sealing.as_viewer(self.farm.outsider):
                 stock = read.stock_of(self.units)
@@ -377,7 +383,7 @@ class Comparison:
                         continue
                     for share in getattr(found.days.get((unit, day)), 'shares', ()):
                         self.found.table(f'an outsider: projected {self.name(unit, share.batch_id)}', self.day_of(share),
-                                         self.day_plainly(self.books.figures[(unit, day, share.batch_id)]))
+                                         told(unit, day, share.batch_id))
                 figures = feeding_read.figures(stock)
                 self.found.table('an outsider: the feed conversion', {
                     self.name(unit, share.batch.pk): rounded(share.window and (share.window.feed_kg, share.window.gain_kg, share.window.economic_gain_kg))
@@ -519,6 +525,8 @@ class RandomFarms:
             if step.refusal != 'maybe':
                 found.same(f'whether it is refused ({step.refusal or "nothing against it"}; {step.error})', step.done is None,
                            step.refusal is not None)
+            if step.alone is not None:
+                found.table('a round beside the same records one by one', step.together, step.alone)
             if step.done is None:
                 continue
             if step.before is not None:

@@ -34,6 +34,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import already, navigation, readable, ui
 from core.crud import done, render_page
 from core.dates import on_clock, on_clock_or_earlier, read_day, read_moment
+from core.durations import window_said
 from core.widgets import EXAMPLE
 
 from ..forms.water import (CalculatorForm, RoundForm, RoundRowForm, RoundScopeForm, SampleVoidForm, WaterSampleForm,
@@ -779,8 +780,8 @@ def window_props(request, data, here, zone):
     request's language for the figures."""
     words = _history_words()
     return {
-        'ranges': [{'key': key, 'label': key, 'href': f'{here}?{urlencode({"range": key})}',
-                    'current': data['range'] == key} for key in HISTORY_RANGES],
+        'ranges': [{'key': key, 'label': window_said(span), 'href': f'{here}?{urlencode({"range": key})}',
+                    'current': data['range'] == key} for key, span in HISTORY_RANGES.items()],
         'custom': {'action': here, 'current': data['range'] == 'custom',
                    'start': formats.localize_input(datetime.fromtimestamp(data['start'], tz=zone).replace(tzinfo=None)),
                    'end': formats.localize_input(datetime.fromtimestamp(data['end'], tz=zone).replace(tzinfo=None)),

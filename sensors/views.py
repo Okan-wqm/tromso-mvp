@@ -25,6 +25,7 @@ from alarms import read as alarms_read, services as alarm_services, sources as a
 from core import dialogs, followed, navigation, ui
 from core.crud import DRAFT, Crossed, done, refusal_text, render_page
 from core.dates import read_moment
+from core.durations import window_said, window_said_lazy
 from farm.models import Equipment, System, Tank
 from farm.models.site import zone_of
 from farm.water import deffeyes
@@ -117,7 +118,7 @@ class ChartForm(forms.Form):
     target = forms.ChoiceField(label=gettext_lazy('Place'))
     quantity = forms.ChoiceField(label=gettext_lazy('Quantity'), choices=quantities.CHOICES)
     range = forms.ChoiceField(label=gettext_lazy('Time'), required=False,
-                              choices=[('', gettext_lazy('From and to')), *[(key, key) for key, _span in RANGES]])
+                              choices=[('', gettext_lazy('From and to')), *[(key, window_said_lazy(span)) for key, span in RANGES]])
     start = forms.DateTimeField(label=gettext_lazy('From'), required=False, widget=DATETIME)
     end = forms.DateTimeField(label=gettext_lazy('To'), required=False, widget=DATETIME)
 
@@ -177,7 +178,7 @@ def _charts_props(request, form):
     return {
         'action': reverse('sensors:charts'), 'locale': request.LANGUAGE_CODE,
         'places': _options(form.fields['target'].choices), 'quantities': _options(quantities.CHOICES),
-        'ranges': [key for key, _span in RANGES],
+        'ranges': [{'key': key, 'label': window_said(span)} for key, span in RANGES],
         'values': {name: query.get(name, '') for name in ('target', 'quantity', 'range', 'start', 'end', 'compare',
                                                           'compare_quantity')},
         'errors': payload.get('errors', {}), 'chart': payload.get('chart'), 'now': payload.get('now'),
@@ -318,7 +319,7 @@ def target_charts(request):
         drawn.append({'quantity': found.quantity, 'svg': mark_safe(chart.draw(found, str(target))),
                       'notes': chart.notes(found)})
     base = f'{reverse("sensors:target_charts")}?{urlencode({"target": request.GET["target"]})}'
-    links = [{'key': each, 'url': f'{base}&range={each}', 'current': each == key} for each, _span in RANGES]
+    links = [{'label': window_said(span), 'url': f'{base}&range={each}', 'current': each == key} for each, span in RANGES]
     return render(request, 'sensors/_target_charts.html', {'target': target, 'charts': drawn, 'links': links})
 
 

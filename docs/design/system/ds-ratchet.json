@@ -54,9 +54,9 @@
     }
   },
   "legacy": {
-    "button": 226,
+    "button": 225,
     "button-inline": 66,
-    "button-ghost": 152,
+    "button-ghost": 151,
     "button-danger": 5,
     "data-table": 106,
     "table-wrap": 114,
@@ -66,7 +66,7 @@
     "view-tabs": 0,
     "view-tab": 0,
     "view-count": 0,
-    "toolbar": 15,
+    "toolbar": 14,
     "filter-bar": 1,
     "filter-button": 0,
     "card": 1,

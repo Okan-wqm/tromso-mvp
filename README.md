@@ -9928,9 +9928,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   with `core.listprops` helpers; `listprops.title` and `edit_delete` give the usual name link and Edit and Delete) and
   `list_filters` (selects and day boxes from the values `filter_list` returns); a tab without `list_rows` keeps its
   classic list in the new look. A row's title and its actions open the record's own page (the record form island), never
-  the classic dialog. A row's actions stay at the table frame's right edge while a wide table scrolls; under 640 px they
-  scroll with their row, so labelled actions never cover a row's name on a phone (ds.css, Table;
-  `frontend/test/listactions.browser.test.ts`). Drawn now: the HR lists (Team, Departments, Attendance, Leave requests, Shifts, Holidays, Leave
+  the classic dialog. What every list does alike is below (How a list reads). Drawn now: the HR lists (Team, Departments, Attendance, Leave requests, Shifts, Holidays, Leave
   types, Extra leave, Working time groups), under both mounts; Production's Recurring tasks (the Tasks page's views as its link tabs), Questions for the
   authority and Experiments (its three views; the rows are the ones the list view read, so an experiment the classic
   list does not show is not shown, and no field of it the classic list leaves out), and Roles, Users, Library, Knowledge
@@ -9938,6 +9936,42 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   three languages; the search, the filters and the pager are the address's); `frontend/islands/ui/ui.test.tsx` (the
   markup); `frontend/test/listpage.browser.test.ts` (the GET form sends what the server reads; CSP and axe in every theme
   at 1440 and 390) and `listpages.browser.test.ts` (every recorded list in three languages at both widths).
+- **How a list reads** (the new look; one rule for the island's lists and for those the server draws). A list is read at a glance and
+  asked for the rest:
+  - **A cell is a value and one line under it** (`listprops.cell`). The items that do not fit the line (or those past `keep`), a
+    text longer than 80 characters past its start, and `more` (how a water value was worked out) stand in the **row's own
+    fold-out** ("Details": a button with `aria-expanded`, by press and by key), each under its column's name; on paper every
+    fold-out is open. A column that only says how a figure came about is `column(..., folded=True)`: it stands in the fold-out,
+    unless one of its cells has something to be seen at once. **What must not be missed is never folded**: it is a `chip`, one
+    of `chips` or the `alert`, in a kind of `AT_ONCE` (critical, warning, stale, hold), never an item of `sub`.
+  - **Widths go by what the columns hold**: the two columns with the longest words get the room (`wide` says otherwise), figures
+    never wrap, a unit stands in the head. At 1280 px no list's last columns lie under its actions; a table wider than its
+    frame scrolls in it, its actions at the frame's right edge (under 640 px they stand in the row's card).
+  - **On a phone a card has its name and four values**, or those the list names (`column(..., phone=)`), and whatever is in
+    `AT_ONCE`; the others open with the same "Details".
+  - **A row's actions**: the one that comes next with its word (`labelled`), every other in one menu with words (`word`), what
+    deletes or voids last and apart (`ui/Menu.tsx`, `templates/ui/_menu.html`, `frontend/menu.ts`: the browser's own popover,
+    so no frame cuts it).
+  - **The toolbar is one line** (`listprops.bar`): the search, the two or three filters used most (`often` of a `choice`, `day`
+    or `check`; a list that names none has all of them up to two, else its first two choices), the others behind "Filters
+    (n)". What is in force stands under it as chips, each the link to the same address without it, and "Clear". The address
+    stays the only state. `frontend/filters.ts` sends a choice made by hand at once; one made by key waits for Enter or Apply,
+    for the arrow keys go through the choices. The main action is in the page's head.
+  - **How many there are, and how many are filtered away** (`listprops.counted`): a list narrowed by its own default says so too.
+    Both are counted among what the person may reach (`Resource.counted`), so no figure tells of a record hidden from them.
+  - **Sorting** (`core.query.Sorting`): `?sort=name`, `?sort=-name`, by the columns `Resource.list_sorts` names ({column: a
+    field's path, an expression, several in a tuple}) and no others; a page that is no tab makes its own `Sorting`. Rows that
+    tie keep the list's own order, rows without the value come last either way, a field of choices goes by the order of its
+    choices, and a day withheld from the reader (`core.sealing.withheld_days`) is sorted as none, or its place would tell it.
+    The head is a link with `aria-sort`; on a phone, whose cards have no heads, it is a choice among the filters. A list whose
+    order has a meaning (a tree, a ladder of limits) names none.
+  - **The heads stay in sight** down a long list whose table fits its frame (`frontend/scrolls.ts`, `data-fits`).
+  - **A list the server draws** (Tasks, Reports, Storage, the activity log) has the same by tags
+    (`core/templatetags/folded.py`): `{% list_bar %}` around its form, `{% sort_head %}` for a head, `{% row_actions %}` in the
+    row's last cell, and `data-more` on its table with `data-later` on the heads a phone's card leaves for later
+    (`frontend/cards.ts`).
+  Held by `core/tests_lists.py` (every tab sorted by every column it names; the cells, the counts, the toolbar and the server's
+  tags), `frontend/test/lists.browser.test.ts` (by hand, by key, on a phone, on paper) and `frontend/islands/ui/ui.test.tsx`.
 - **HR's own pages** (behind `?ui=next`; the classic pages stay as they are). Today & attendance, Team overview and
   Scheduling settings are drawn by the server with the design system's classes (`hr/today_next.html`,
   `_board_next.html`, `overview_next.html`, `settings_next.html`; a tab whose list is not a table names its page in
@@ -10621,6 +10655,7 @@ shows the current tab, the charts' text size):
   the Add link stay outside. One rule for both looks, `core/folded.py`: an island's toolbar is made by `core/listprops.bar`,
   a form the server draws stands in `{% folded_filters %}`, which reads the filters back from the form's own markup (a new
   form without it fails `core/tests_folded.py`; `templates/crud/list.html` has it around every tab's block `filters`).
+  A list of the new look has its own toolbar (How a list reads): chips in place of the words, and `{% list_bar %}` around a form.
   The button is a `<details>` that holds nothing: ds.css hides what follows it while it is closed, so it needs no script, the
   keyboard and a screen reader know it, and from 640 px no box is another than before. An introduction is cut
   from 240 characters (`info` and `neutral` notices of words alone, a tab's block `notice` or `{% folded_intro %}`); a
@@ -10717,6 +10752,8 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
    page draws has its rule in `static/css/components.css`, never in one page's own sheet (`core/tests_page_sheets.py`).
    A list that opens on a part of its records (Leave on those waiting, Attendance on the last days) says so with `all_at`,
    the query that shows them all: its empty part then never reads "No leave requests yet" (`Resource.filtered_out`).
+   The list says what it is sorted by (`list_sorts`), gives its filters in the order of their use, and words each cell as one
+   value and one line (How a list reads).
 3. **The permission matrix**: the area in `config/access.py`, so a role can be given it.
 4. **The menu entry** in `config/navigation.py`, in the right panel, under the right main heading
    (Setup for structure and reference lists, Operations for daily records) and group, with the read

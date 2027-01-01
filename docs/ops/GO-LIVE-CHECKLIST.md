@@ -38,7 +38,7 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 ## Settings and secrets
 
-- [ ] `farm.env` filled in, no placeholder left (`grep -n 'example' farm.env` shows nothing), mode 600.
+- [ ] `farm.env` filled in, no placeholder left (`grep -n '^[^#].*example' farm.env` shows nothing), mode 600.
       <!-- machine: settings -->
 - [ ] `SECRETS_DIR` outside the checkout, folder 0700, made by `make-secrets.sh` on this server.
       <!-- machine: secrets -->
@@ -50,11 +50,11 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 ## Running
 
-- [ ] `dc ps`: every service healthy; `release` exited 0 with "release: done".
+- [ ] `dc ps -a`: every service healthy; `release` exited 0 with "release: done".
       <!-- machine: heartbeat service; heartbeat release -->
 - [ ] The farm knows the harvest rule of this release (11-G4): a harvest for food inside a medicine withdrawal is refused;
       only a harvest whose fish are destroyed or sent to ensilage goes ahead, logged as critical. The facility a
-      destruction or an ensilage goes to is entered under Slaughter facilities. A live delivery of held fish is still
+      destruction or an ensilage goes to, when it goes to one, is entered under Slaughter facilities. A live delivery of held fish is still
       warned and ticked (the owner's decision 12): confirm that with the owner and the vet.
 - [ ] `sh scripts/check-roles.sh`: "every role holds". <!-- machine: roles -->
 - [ ] The records add up on this release, after any data was brought in: the six checks that the jobs run every day from now on

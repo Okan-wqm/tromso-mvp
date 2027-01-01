@@ -105,7 +105,7 @@ dc up -d                                                           #    then eve
 dc exec -T db psql -X -At -U postgres -d balik -f /etc/balik/sql/functions.sql -f /etc/balik/sql/limits.sql   # 8.
 sh scripts/check-roles.sh                                          #    the roles hold on the new tables
 dc run --rm --no-deps -T manage python manage.py check --database default --fail-level WARNING   # quiet: core.W003
-                                                                   #    to core.W008, alarms.W001, W002, sensors.W003, W004
+                                                                   #    to core.W008, alarms.W001, W002, farm.W001, sensors.W001 to W004
 sh scripts/heartbeat.sh --say                                      #    no line that did not fail before
 ```
 
@@ -195,7 +195,8 @@ The same by hand, and why:
   except on a partitioned table's index). Do not start the old code on the new schema. Either fix forward (a corrected
   release), or go back:
   1. `dc down` (volumes stay);
-  2. `git checkout <old tag>`, build the old images (or set the old `WEB_IMAGE` tags);
+  2. `git checkout <old tag>`, and the four image lines of `farm.env` (`WEB_IMAGE`, `DB_IMAGE`, `BACKUP_IMAGE`,
+     `INGEST_IMAGE`) back to the old tag; `dc build` when those images are no longer on the server;
   3. put the database back to the moment of step 5: step 1's base backup and the archived WAL up to it, both still on
      the server. Not step 1's dump: what was recorded between steps 1 and 5 is not in it, and its counts would agree.
      ```
@@ -218,7 +219,8 @@ The same by hand, and why:
 
 ## Afterwards
 
-- Old images: `docker image ls balik-web` and remove the release before last (`docker image rm balik-web:<tag>`);
+- Old images: `docker image ls 'balik-*'` and remove the release before last, all four of it
+  (`docker image rm balik-web:<tag> balik-db:<tag> balik-backup:<tag> balik-ingest:<tag>`);
   never `docker system prune` or `docker volume prune` on a farm's server: they remove what nobody named, and a
   stopped service's volume can be the database's.
 - The old static files stay in the `static` volume (pages still open in a browser load their own); they are small.
@@ -257,30 +259,36 @@ Revisions); the update stops with `constraint "..." does not exist` and leaves t
 2.17.2 to 2.32.1). The script takes those triggers off with the project's own
 `manage.py core_rev_drop_hypertable_triggers` (found from `core/rev.py`'s registry), updates every database, makes
 them again with `manage.py core_rev_repair` and needs `manage.py check --database default` quiet; a stop half-way is
-recorded and is finished with `resume`. On a farm's server, from `deploy/`, after `dc build` with the new
-`deploy/db/Dockerfile` (`dc` as above; the superuser `postgres`; `manage.py` as the owner role, in the `release`
-service):
+recorded and is finished with `resume`. On a farm's server `upgrade.sh to` stops in step 4 with "move it first, by hand":
+the release is checked out, its images are built, and the farm still runs on the old one. Then, from `deploy/`, steps 1 and 5
+of "By hand" (a backup; the services stopped, the moment written down and its WAL shipped), and (the superuser `postgres`;
+`manage.py` as the owner role, in the `release` service; the script refuses while a migration is not applied, and
+`TARGET_VERSION` is the release it moves to, 2.32.1 when it is not said):
 
 ```
+dc="docker compose --env-file farm.env"
+$dc run --rm -T --no-deps release python manage.py migrate
 DB_EXEC="$dc exec -T db" DB_USER=postgres RECREATE="$dc up -d db" MANAGE="$dc run --rm -T --no-deps release python manage.py" \
-  sh scripts/timescaledb-move.sh move /var/backups/balik-timescaledb <the new TimescaleDB release>
+  TARGET_VERSION=<the new TimescaleDB release, e.g. 2.33.0> \
+  sh scripts/timescaledb-move.sh move /var/backups/balik-timescaledb <a name for this move>
+sh scripts/upgrade.sh to <release tag>        # goes on from step 4
 ```
 
-(with `dc="docker compose --env-file farm.env"`). Its way back on a farm is going back on the old
-images as in "When it fails" above (so write down the moment of step 5 before the move). The go-live stack workflow tests the script on the development
+Its way back on a farm is a restore on the old images, by hand, as in "When it fails" above, to the moment written down
+before the move. Not `upgrade.sh back`: it does not know of a move made by hand. The go-live stack workflow tests the script on the development
 database's setup (below), not yet on a farm's stack: the first farm to move does it on a restored copy first.
 
-**One release everywhere (24.11.2026):** TimescaleDB **2.32.1**, the same image by the same digest
+**One release everywhere:** TimescaleDB **2.32.1**, the same image by the same digest
 (`timescale/timescaledb:2.32.1-pg17@sha256:2f5e6969...`), in production (`deploy/db/Dockerfile`), development
-(`docker-compose.yml`), the tests (`scripts/test.sh`) and every CI job that starts a database; this branch
-(`wip/go-live`) made the move, and `sensors.tests.test_timescale` fails when any of them pins another image. What
+(`docker-compose.yml`), the tests (`scripts/test.sh`) and every CI job that starts a database;
+`sensors.tests.test_timescale` fails when any of them pins another image. What
 changed from 2.17.2, found by running the whole suite on each release with CI's `pg_image` input (kept for the next
 bisect): a conflicting row of a multi-row `INSERT ... ON CONFLICT DO NOTHING` into a compressed chunk no longer drops
 the rest of the statement (the ingest keeps writing one row per statement); a continuous aggregate's jobs are listed
 under the aggregate's own name. The tests pin 2.32.1's behaviour only.
 
-**Moving the shared development database at the landing of `wip/go-live`** (the coordinator, nobody else). The same
-PostgreSQL major, so the data volume moves as it is: only the container (the new image) and the extension change.
+**Moving a development database that is still on 2.17.2** (the shared one is moved by the coordinator, nobody else; a
+farm's database, above). `<branch>` is the branch that brings the new image. The same PostgreSQL major, so the data volume moves as it is: only the container (the new image) and the extension change.
 `deploy/scripts/timescaledb-move.sh` holds the exact steps. The go-live stack workflow runs the same script, with the
 same settings, on the development database's setup (steps `tsmove`, `tsback`, `tshalf`, `tsearly`): the 2.17.2 image as
 `docker-compose.yml` starts it (role, database and password `balik`), every migration of the project run on it by the
@@ -321,7 +329,7 @@ docker system df; df -h /c /f                                 # room (below)
 
 **Room, and where everything goes.** Per move, in the backup folder (the script's first argument; for the development
 database `F:/dev/balik-backups/timescaledb`, outside iCloud, so a sync never takes half a dump): two dumps, each about
-the size of the landing backup (`pg_dump -Fc`; the dev `balik` database itself is about 5.7 GB on 25.11.2026,
+the size of the landing backup (`pg_dump -Fc`; the dev `balik` database itself is several GB,
 almost all `sensors_reading`), the facts and check records (a few KB) and
 the roles (a few KB, with password hashes: mode 600, never committed or synced). The way back needs more: a second whole
 copy of the database in a new Docker volume (about `pg_database_size('balik')` above) and the old image (about 1 GB)
@@ -337,13 +345,13 @@ carries the old release's library, so its dump is still one of the old release; 
 included), but nothing gains from it. In this order, in Git Bash, from the main checkout:
 
 ```
-git merge-base --is-ancestor main wip/go-live                 # main must fast-forward: merge main into the branch first
+git merge-base --is-ancestor main <branch>                    # main must fast-forward: merge main into the branch first
 docker stop balik-dev-web                                     # nothing writes from here to the end of the move:
 docker compose --profile alarms stop alarms                   #   between its steps 3 and 6 the revision triggers are off
 docker compose --profile sensors stop sensors-ingest node-red # (mosquitto and db stay up; step 4 recreates db)
-git merge --ff-only wip/go-live                               # main holds this branch (CLAUDE.md, How work lands)
+git merge --ff-only <branch>                                  # main holds the branch (CLAUDE.md, How work lands)
 export MSYS_NO_PATHCONV=1
-IMG=$(sh scripts/testrunner/image.sh build)                   # built the day before: requirements.txt changed (gunicorn)
+IMG=$(sh scripts/testrunner/image.sh build)                   # built the day before
 MANAGE="docker run --rm -i --network balik-ciftligi_default -e DB_HOST=db -e DB_PORT=5432 -v F:/dev/balik-ciftligi:/app -w /app $IMG python manage.py"
 $MANAGE migrate && $MANAGE compile_catalogs && npm run build  # before the move: its check is refused by core.W002
                                                               # (catalogs older than the merged .po files) otherwise

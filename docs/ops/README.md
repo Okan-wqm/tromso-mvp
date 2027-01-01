@@ -53,7 +53,6 @@ Each farm has **its own server, its own installation and its own database**; not
   real failures and green again, the alarm worker as the app role (stopped and started again), MQTT over TLS, a backup
   shipped and restored with every table's row count, the backup's own proof, what is missing before going live by
   name, a point-in-time restore. Run it before every release:
-  `gh workflow run ci.yml --ref <branch> -f stack=true` (or `gh workflow run go-live-stack.yml` once that file is on
-  `main`).
+  `gh workflow run ci.yml --ref <branch> -f stack=true` (or `gh workflow run go-live-stack.yml --ref <branch>`).
 - The commands below run from the `deploy/` folder of the checkout on the server, with `--env-file farm.env`; for
   short, `dc` stands for `docker compose --env-file farm.env`.

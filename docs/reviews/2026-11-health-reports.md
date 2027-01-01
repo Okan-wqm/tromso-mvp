@@ -1,5 +1,6 @@
 # Review notes: wip/fix-health-reports
 
+**Working notes of November 2026; the branch has landed.** "Not fixed", "to do" and the names of functions and settings are of those days (the second person's approval, for one, is built: README, Platform settings). What holds today is in the README and in `docs/behaviour/`.
 Branch from main b24de24; main 6bf9a78 (organization chart) merged in 0868d4f. Area: farm/health (treatments,
 withdrawal, lice), handling/withdrawal checks, harvest and harvest plans, feeding, reports/. Every behaviour is test
 first: a `Test:` commit (seen failing for the right reason), then the fix commit with its README/docs lines. The

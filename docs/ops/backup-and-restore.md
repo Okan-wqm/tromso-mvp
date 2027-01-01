@@ -137,7 +137,7 @@ One small server for all farms, at another provider or data centre than any farm
    Its firewall lets in 8000 from the farms' servers' addresses only (and ssh from the owner's).
 3. **TLS:** a public certificate (Let's Encrypt, then remove `RESTIC_CACERT` from the farms' `farm.env`), or one from the
    owner's own CA (`sh scripts/certs.sh proxy-internal <backup host>` on the owner's machine makes both): its CA
-   certificate goes into each farm's `SECRETS_DIR/backup-ca.crt`, which compose hands to the backup and restore services
+   certificate goes into each farm's `SECRETS_DIR/backup-ca.crt`, which compose hands to the backup, proof and restore services
    as `/run/secrets/backup_ca`, and `RESTIC_CACERT=/run/secrets/backup_ca` in `farm.env`.
 4. **A farm's user:** on the backup machine, `htpasswd -B /srv/restic/.htpasswd farm-a` (bcrypt: rest-server refuses
    an `$apr1$` line; `htpasswd` is in the `apache2-utils` package; the `create_user` script does the same but ships only

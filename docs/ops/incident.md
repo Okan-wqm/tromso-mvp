@@ -13,8 +13,8 @@ list; write every step with its time in the farm's record as you go. `dc` is `do
 
 ## Break glass (prepared at installation, used only when the normal way is gone)
 
-When ssh, the VPN or the platform admin's own account cannot be used (a lost key, the only admin away, an account
-locked out), these are the way in. They are made at installation and kept sealed in the owner's safe, apart from the
+When ssh, the VPN or the platform admin's own account cannot be used (a lost key, the only admin away, a
+forgotten password), these are the way in. They are made at installation and kept sealed in the owner's safe, apart from the
 daily credentials:
 
 - an **ssh key** for the server, of its own (`ssh-keygen -t ed25519`), its public half in root's `authorized_keys`
@@ -113,7 +113,8 @@ dc run --rm manage python manage.py withdrawal_acknowledge --by <user> --reason 
 - [ ] The web server was broken into: put the database role it signs in as right again
       ([database-roles.md](database-roles.md), After a break-in).
 - [ ] Keep the evidence before changing more: `dc logs --since 72h > /root/incident-<date>.log` (copy it off the
-      server), the activity log export, the list of accounts and their last sign-in.
+      server), the activity log (Administration › Database › `audit_log` › Export CSV: at most 50,000 rows, and without what
+      changed, so keep the newest dump too), the list of accounts and their last sign-in (Users).
 - [ ] Do not restore over the evidence: restore into a new server if the data must be checked.
 
 ## 3. Recover

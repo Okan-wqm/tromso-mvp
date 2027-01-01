@@ -6299,7 +6299,7 @@ dyrehelseforskriften § 7 second paragraph; a welfare notice), from their record
 notice told by telephone counts). The days are Oslo's calendar, whatever
 clock the site keeps, and the ISO week of 28 December to 3 January is 2026-W53. The page also lists the **filed reports whose
 records changed**: only the rows a report read are compared with the ones it was filed from (never a ledger folded again), and a
-report of a period older than the last 31 days, the backdating window, is not read again. The database takes the hash of those rows
+report of a period older than the backdating window (Platform settings, 31 days unless changed) is not read again. The database takes the hash of those rows
 for all the reports in one statement (`compute.fingerprints`, the same hash as `fingerprint`), and only a report whose hash differs
 has its rows read, before anything is said of it.
 
@@ -6667,7 +6667,7 @@ into `document_pages` (the page's number and, when the PDF labels its pages as t
 number, so a citation can say "p. 237"), normalised to NFKC (the ligatures of PDFs, "ﬁ", read as "fi"; "CO₂" as
 "CO2") but for raised digits and fractions ("10⁶ cells" is not "106 cells"), and without control characters. The outcome is on the document: **Text found** (with the page count),
 **No text found** (a scan: pages that are images; not an error, its text needs OCR, which is not done yet;
-(a file without any page is said to have none), or **Could not be read** with the reason (a damaged PDF; one protected by a password; one with only an owner
+a file without any page is said to have none), or **Could not be read** with the reason (a damaged PDF; one protected by a password; one with only an owner
 password is read, with `cryptography`; one over a limit). The PDF is kept whatever the outcome.
 
 *Limits of the reading* (`KNOWLEDGE_READ_*` in `config/settings.py`): 2,000 pages, 10 million characters, 60 seconds, 512 MB.
@@ -6802,8 +6802,8 @@ page's text before it is shown, so an agent cannot cite words the document does 
 **Warnings cite their source.** An evaluator, next to the water's (`farm/water/evaluate.py`), applies the
 accepted rules of reviewed entries to the values read now (a unit's latest water, its batches' average weight
 from the stock ledger): a match is a warning on the unit and in the drawer, "CO₂ 17 mg/L: risk of
-nephrocalcinosis in salmon under 50 g. Olsen et al. (2019), p. 4", linked to the entry. As for the water,
-nothing is sent yet; the MVP alerts nobody. A proposed action (the purchase order) is a proposal a person
+nephrocalcinosis in salmon under 50 g. Olsen et al. (2019), p. 4", linked to the entry. Whether such a warning also
+becomes an alarm (Alarms), as a water value past its limit does, is to be decided with it. A proposed action (the purchase order) is a proposal a person
 accepts, written through the tab's own write path as that person, as the Messages' assistants will do.
 
 **Owner decision open:** whether a person may review their own entry (four eyes). Today anyone with Edit may;
@@ -6818,8 +6818,8 @@ DOI (Crossref), versions of a document's file, phrase search ("…" in the query
 
 Live values from field devices over MQTT, stored in TimescaleDB, drawn as charts, and joined to the water of the tanks,
 ponds, cages and systems. A panel of its own, chosen from the panel switcher like Production, offered to people who can
-use something in it. Django owns every table, view, trigger and page; a Rust service (`sensors-ingest/`, its own branch
-and README) subscribes to the brokers, decodes, validates, reduces and writes. The contract between the two is
+use something in it. Django owns every table, view, trigger and page; a Rust service (`sensors-ingest/`, with a README
+of its own) subscribes to the brokers, decodes, validates, reduces and writes. The contract between the two is
 `sensors/CONTRACT.md`, held by the database itself and checked by `sensors/tests/test_contract.py`.
 
 What works:
@@ -6946,7 +6946,9 @@ What works:
   the activity log).
 - **Overview**: the ingest alive, down (no heartbeat within 90 s) or not connected to its broker
   ("Not connected to the broker", critical, however fresh the heartbeat), devices online, channels without a fresh value,
-  dead letters of the last day, open alarms, devices not placed; each tile for the right that may read it. One function
+  dead letters of the last day, open alarms, devices not placed, probes to calibrate, and the messages lost while only the
+  ingest held them, until a person with Connections: Edit acknowledges the total (the tile leads to the page that does it;
+  the heartbeat fails until then); each tile for the right that may read it. One function
   answers whether the ingest works (`sensors.read.ingest_state`): the tile, the State of each connection on Connections
   (with its last heartbeat, the service's version and the messages waiting, `sensors.words.ingest_said`) and the alarm
   worker's dead man read it. Since when a connection is cut is stored nowhere: its row says when its last message was
@@ -7056,7 +7058,7 @@ a unit's point on the diagram is `sensors:trail` (JSON, from the hour rollup: `p
 the hours `impossible`, whose pH and alkalinity cannot go together, and the hours `unworkable` with the core's refusal
 of each, none of them drawn). The monitoring card's own buttons for
 these, for a place's charts (`sensors:target_charts`) and for binding a channel from a card (`sensors:binding_create`
-with `?channel=&target=`) are left to the card-template designer.
+with `?channel=&target=`), are not built: the addresses answer, and no page leads to them.
 
 ### The Deffeyes replay (owner amendments A6, A7, A8)
 
@@ -7107,7 +7109,7 @@ the device.
   of the device that is not retired moves from one moment, in one transaction (`sensors/bindings.py` `move_device`,
   through the same steps as a single channel's move: its open binding closed at the moment, the next opened). Each
   channel goes where its kind goes at the place chosen (`landing`): a water value to a unit's middle point, to the
-  sampling point chosen or to the system (its water as a whole); a process value to the system or the piece of
+  sampling point chosen or to the system (its water as a whole); a process value goes to the system or the piece of
   equipment (or the system or piece of equipment a chosen point is on). The dialog shows each channel's place now and
   from then before anything moves; one that cannot go there (a process value to a unit, a water value to a piece of
   equipment, a place that already has a primary of that quantity, two channels of one quantity, a moment before a
@@ -7319,14 +7321,14 @@ the device.
 - 4 channels × 30 days at one row a minute: one replay page of 2 000 frames at one minute, the readings in one query,
   69-218 ms. At one stored row a second (4 channels × 3 days) the same page takes 1.2-2.1 s (its 33 hours hold 480 000
   rows); a lookup per frame and channel is 0.6-0.9 s. Neither meets 300 ms at that rate.
-- **The page's diagrams (A8) do not meet 300 ms**: the whole diagram of a frame takes 18-26 ms to compute in Python, so
-  2 000 frames at the readings' resolution (every frame a different water) take 38-53 s and 28 MB as JSON; at the
-  parameters' decimals, as the replay reads the values, 903 different waters of 2 000 in 15-17 s and 12.6 MB. This is the
-  measured trigger the owner named for moving the water chemistry core to Rust; nothing is approximated to go faster.
+- **The page's diagrams (A8)** were the measured trigger the owner named for moving the water chemistry core to Rust: in Python
+  a frame's diagram took 18-26 ms, so 2 000 different waters took 38-53 s (28 MB as JSON). In the core a diagram takes 1 to
+  3 ms and such a page 2 to 3 s (Water-chemistry core, The replay, measured), still over 300 ms; nothing is approximated to
+  go faster.
 
 ## Human resources (Company › HR: `/hr/`)
 
-The company's people, where they work and, as the pages arrive, their time. It is one piece of the Company
+The company's people, where they work and their time. It is one piece of the Company
 panel, not a module of its own: the same roles, delete plans, activity log, database viewer and languages. It is
 built by reading the source platform's HR service and listing what was wrong with it
 ([docs/aquaculture-platform-bugs.md](docs/aquaculture-platform-bugs.md), "Human resources"). The rules it holds:
@@ -7432,7 +7434,7 @@ who reads the log sees everything else but not the people. The rows about the ac
 ### Time & shifts › Scheduling settings (`/hr/settings/scheduling/`), Shifts and Holidays
 
 **Scheduling settings** is the one row of limits and defaults (table `scheduling_settings`; a unique `singleton` column
-with a check keeps it one; the migration makes it, the only seed: no shift, holiday or leave type is seeded). It is
+with a check keeps it one; the migration makes it. Beside it only the working time groups below are seeded: no shift, holiday or leave type is). It is
 changed, never added or deleted. The standard week and the longest working day (the plan's rules and the Team overview,
 for everyone in no working time group), the minimum rest with its rule, warn or block, the shortest weekly rest, the most
 days in a row and the hour from which the evening before a holiday counts (the plan's rules), when a shift needs a break
@@ -7805,7 +7807,7 @@ production people in Production, with the same permission.
   a forgotten clock-out). A Production manager role made before it gets the three rights from migration
   `hr/0012_production_manager_rights`, one activity-log row per right given (by `system`); a right the role held already
   is not said, what an administrator changed otherwise stays, and going back takes away exactly what it gave.
-- **Not built here** (decided with the owner): a minimum crew per shift and an on-site count. The legal items (information and
+- **Not built here** (decided with the owner): a minimum crew per shift. The legal items (information and
   discussion on attendance recording, impact assessment, working-time figures, retention, the undeletable log) are on
   [docs/hr-launch-checklist.md](docs/hr-launch-checklist.md) for HR and the data-protection officer: nothing there is encoded as law.
 
@@ -8210,7 +8212,7 @@ from which device, how late) is logged. The server side is built; the push trans
   left out), cleaned when it is written and again when it is shown; the whole of it is in the worker's log.
 - **The dead man: the farm is told when the worker stops** (owner decision of 2026-11-15, item H; `alarms/watch.py`, one
   query). Every Alarms page (the alarms, snoozes, recipients, severity rules, deadbands, the sensors' alarm rules and
-  events), the water page, the monitoring wall and the Sensors overview say "The alarms are NOT being checked since
+  events), the water page, the monitoring wall, Production › Overview, the shift schedule and the Sensors overview say "The alarms are NOT being checked since
   hh:mm" (no worker has ever run, it stopped, no pass for longer than its `stale_after` of 45 s, or its steps fail), "The
   alarm notifications are NOT being sent" (its sender silent that long) or "N critical notifications cannot be
   delivered", and nothing while all is well; the water page says when they were last checked; the wall and the Sensors
@@ -8318,6 +8320,12 @@ The rules the platform owner (the customer the platform is given to) sets for th
     would turn the warning off without a word).
   - **Sensors**: how many of its expected intervals a device may miss before it is offline (1 to 100, 3;
     `device_offline_intervals`, `sensors/read.py`).
+- **Withdrawals and degree-days** (Operations › Health, where each is explained): **An unknown withdrawal end holds for (days)**, 1 to
+  3650, 180 until the owner sets another (`unknown_withdrawal_days`); **Minimum withdrawal without one in the product text
+  (degree-days)**, 0 to 5000, 500 (`minimum_withdrawal_degree_days`); and on the Degree-days tab when a probe's day counts as
+  measured: **A probe day needs readings in (hours)**, 12 to 24, 20 (`sensor_day_hours`), **A probe reading stands for
+  (seconds)**, 60 to 3600, 3600 (`sensor_hold_seconds`), **Days before a gap that cap an assumed temperature**, 1 to
+  30, 7 (`assumption_cap_days`), and **Probe and samples may differ by (°C)**, 0 to 10, 1.0 (`probe_sample_tolerance_c`).
 - **A probe's calibration is said ahead (days)**, 0 to 90, 7 until the owner sets another (`calibration_soon_days`, on the
   Sensors tab; `sensors/read.py`): a week is a choice, not a source, so that somebody can be planned and the buffers bought.
 - **The server is silent after (minutes)**, 10 to 1440, 20 until the owner sets another (`server_silent_minutes`,
@@ -8376,7 +8384,12 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   use Messages, create = also create channels), Sea-lice limits and Health controls (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
   also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = Today & attendance and the Attendance page, create = enter presence by hand, edit = correct, delete = void, Names on site = every name on the list for an evacuation), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
   Platform settings (read, edit: the platform owner's right), Opening balances (read; registering one is the platform owner's
-  right), Activity log (read) and Server (read).
+  right), Activity log (read) and Server (read). Also Water freshness and pH window scales (read, edit), Weight sources, Temperature profiles, Profile
+  assignments, Monitoring boards, Card templates and Card template rules (read, create, edit, delete), Questions for the
+  authority and Loss categories (read, create, edit, delete), Causes of loss (read, edit), Extra leave and Working time groups
+  (read, create, edit, delete), Experiments (read, create, edit, delete, Oversee), and the Sensors panel's: Connections,
+  Payload formats, Devices, Channels, Channel bindings, Alarm rules and Sensor credentials (read, create, edit, delete),
+  Sensor readings and Alarm events (read) and Dead letters (read, edit).
   A new tab appears in the matrix by
   adding its line there. The matrix groups the areas where the menu puts their pages (e.g.
   `Production · Setup · Facility structure`); the grouping is not written a second time. Roles and
@@ -8560,8 +8573,9 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   other site for anything, so no reader's address leaves the farm with a page, and the farm's own network shows them.
 - **Personal data is private in the activity log** (owner decision F-059 / F-061 / F-179 / F-050, 2026-11-10; review
   R1 to R7). The log is append-only (a trigger): no page and no ordinary statement changes or removes a row, so what
-  is written into it stays. Two pieces of code set the trigger aside, each inside its own transaction and for its own
-  updates only: the conversion below (`core/0011`), and the erasure of a stranger's address on request
+  is written into it stays. Only these set the trigger aside, each for its own
+  updates only and back at once: the conversion below (`core/0011`), two migrations that sealed the words written about
+  confidential work (`farm/0066`, `experiments/0016`), and the erasure of a stranger's address on request
   (`manage.py erase_stranger_address`, at the end of this list).
   - **What is private**, in the code (the tabs' `private_fields`, `ContactList.PRIVATE`, `tasks.services.PRIVATE`,
     `SERIES_PRIVATE`, `add_note`) and in the conversion's list, which a test holds together: a contact person's e-mail
@@ -8660,7 +8674,7 @@ is not in the access matrix, so no role can be given it.
   sorted and filtered as the number it holds. A link the database does not check (`db_constraint=False`, like `audit_log.user_id`) says so.
 
 Tables are not listed one by one: they come from the models of the apps in `config/database.py`
-(`farm`, `knowledge`, `inventory`, `messaging`, `reports`, `tasks`, `hr`, `experiments`, `monitoring`, `sensors`, `core`, `auth`; the
+(`farm`, `knowledge`, `inventory`, `messaging`, `reports`, `tasks`, `hr`, `experiments`, `monitoring`, `sensors`, `alarms`, `core`, `auth`; the
 sensor readings, billions of rows, stay out), so a tab that is ported later appears with no new code, in the section its
 app belongs to. The tables of other apps (sessions, the Django admin's log) are not shown at all.
 Everything the query string names is checked against the table's real columns and the rows come
@@ -8669,7 +8683,9 @@ through the ORM.
 **Sensitive data.** `config/database.py` lists the masked columns (`auth_user.password`,
 `messages.body`: what people write to each other, see Messages, and `audit_log.changes`: it holds the digests of
 private values, and what changed is read on the activity log page; `core_row_versions.data`: what a kept row was, the
-rows of a sealed unit's records too, see Row versions). A masked
+rows of a sealed unit's records too, see Row versions; the notes and reasons people write in HR's plans, leave and
+attendance; a broker credential's hash; a message that could not be stored; what holds fish a person went on past; the whole
+list is in that file, each with why). A masked
 column is never read from the database: its cells show a placeholder, it cannot be sorted, filtered or
 searched (that would reveal it a character at a time) and the export leaves it out. A column that
 holds a secret belongs in that list; a test fails when a column named like a password, secret, token
@@ -8792,8 +8808,8 @@ A ledger line moves its batch and its unit with its operation's day; an operatio
 every batch and unit it has lines of, with the earlier of its two days; a batch given another species moves itself and
 every unit it was ever in, with the whole history. A table-level key moves on any change of its table: reference data
 changes rarely, and a stored row then is simply built again. **Never tracked:** the tables the ingest writes
-(`sensors_reading`, `sensors_channel_state`, `sensors_device_state`, `sensors_ingest_status`, `sensors_dead_letter`:
-`core.rev.NEVER_TRACKED`). A test holds it against the ingest's database role itself: the tables `sensors_ingest` may
+(`sensors_reading`, `sensors_channel_state`, `sensors_device_state`, `sensors_ingest_status`, `sensors_dead_letter`,
+`sensors_device_listening`: `core.rev.NEVER_TRACKED`). A test holds it against the ingest's database role itself: the tables `sensors_ingest` may
 write are exactly these, none has a revision trigger and none is tracked. A trigger there would slow every reading and
 could stall the ingest's commits. A live value is proved by its channel's
 state, which the stored row snapshots, never by a revision.
@@ -8969,15 +8985,23 @@ npm install && npm run build                 # compiles frontend/*.ts into stati
                                              # then builds static/css/tw.css (Tailwind; commit it when it changed)
 docker compose up -d                         # TimescaleDB on localhost:5433, this machine only (5432 is often a local PostgreSQL)
 C:\Python312\python.exe -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python.exe manage.py migrate   # also enables the timescaledb extension (core/migrations)
-.venv\Scripts\python.exe manage.py compile_catalogs   # builds the translations (.mo, not committed); redo after pulling .po changes
-.venv\Scripts\python.exe manage.py createsuperuser
-.venv\Scripts\python.exe manage.py runserver 8047
+.venv\Scripts\pip install -r requirements.txt    # for an editor and small scripts only (below)
 ```
 
 The water chemistry needs the `chemcore` module, which is built only in the container image (see
-[Water-chemistry core](#water-chemistry-core-chemcore)); a plain virtual environment does not start without it.
+[Water-chemistry core](#water-chemistry-core-chemcore)): a plain virtual environment runs no `manage.py` command: the
+import of the module fails. They run in the test runner's image, on the compose project's
+network (its name is the folder's: `balik-ciftligi_default` here), from Git Bash:
+
+```
+IMG=$(sh scripts/testrunner/image.sh build)      # this checkout's image; built only when it is missing
+export MSYS_NO_PATHCONV=1
+MANAGE="docker run --rm -it --network balik-ciftligi_default -e DB_HOST=db -e DB_PORT=5432 -v $(pwd -W 2>/dev/null || pwd):/app -w /app"
+$MANAGE $IMG python manage.py migrate            # also enables the timescaledb extension (core/migrations)
+$MANAGE $IMG python manage.py compile_catalogs   # builds the translations (.mo, not committed); redo after pulling .po changes
+$MANAGE $IMG python manage.py createsuperuser
+$MANAGE -p 8047:8047 $IMG python manage.py runserver 0.0.0.0:8047 --noreload
+```
 
 A development database that ran a branch's migration before the branch landed under another name keeps that name in
 `django_migrations` and the tables it made, so `migrate` stops on "relation ... already exists" at the landed one. A farm
@@ -9005,8 +9029,7 @@ in front sends them; it is the stack's alone, and refused on a development serve
 The chemistry of the Water Quality Management Chart, the calculator and the replay has moved, function by function,
 from `farm/water/*.py` into a Rust core, `chemcore/`, that runs **only on the server**, called from Django through
 PyO3. Nothing of it is ever shipped to the browser (owner amendment B2: no calculation, formula or constant is
-reachable there, no WebAssembly); the browser receives finished results. The plan, the owner's amendments and the
-steps are in the scratchpad plan `chemcore/PLAN.md`; the state of each step is below.
+reachable there, no WebAssembly); the browser receives finished results. The state of each step is below.
 
 - `chemcore/core`: the chemistry, `#![no_std]`, `unsafe` forbidden, its only dependency `libm` (every exp, log,
   pow comes from it, never from the platform, so a result never moves with the server's C library).
@@ -9046,11 +9069,11 @@ steps are in the scratchpad plan `chemcore/PLAN.md`; the state of each step is b
 development machine has no MSVC linker, and the owner chose container-only development):
 
 ```
-docker build -f docker/testrunner.Dockerfile -t balik-testrunner-chemcore .          # tools, wheel, runner
+IMG=$(sh scripts/testrunner/image.sh build)          # tools, wheel, runner, tests: balik-testrunner-chemcore:req-<hash>
 docker build -f docker/testrunner.Dockerfile --target chemcore-tools -t chemcore-tools .
 docker run --rm -v "$PWD:/repo" -w /repo chemcore-tools sh chemcore/scripts/test.sh     # every gate
-docker run --rm -v "$PWD:/app" -w /app balik-testrunner-chemcore sh chemcore/scripts/gen_expected.sh   # after a core change
-docker run --rm --network balik-ciftligi_default -e DB_HOST=db -e DB_PORT=5432 -v "$PWD:/app" balik-testrunner-chemcore python manage.py test
+docker run --rm -v "$PWD:/app" -w /app "$IMG" sh chemcore/scripts/gen_expected.sh       # after a core change
+scripts/test.sh                                                                         # the suite (Tests)
 ```
 
 The image's stages: `chemcore-tools` (`rust:1.88.0-slim-bookworm` by digest, rustfmt and clippy, maturin 1.16.0 by
@@ -9088,7 +9111,7 @@ temperature (a synthetic page: 54 different temperatures, 99 to 164 ms, 128 KB c
   `chemcore/scripts/record_golden.py` records it, only in the runner image (the last bits are glibc's); its manifest
   names the formula modules' git blobs. `farm/tests/test_golden.py`: the recorder reproduces itself byte for byte and
   today's Python reproduces v1 bit for bit. v1 is never re-recorded silently; a version that changes results is v2,
-  after the owner decides. `chemcore/tolerances.toml` holds the parity classes the Rust core will be held to.
+  after the owner decides. `chemcore/tolerances.toml` holds the parity classes the Rust core is held to.
 - *Formula 4 and golden v4* (`chemcore/golden/v4`; **the application's since 2026-11-19**, `FORMULA_VERSION` 4): formula 3
   with another conversion of the pH in salt water, another ammonium constant and another basis to judge on (the water
   chemistry section above says each with its source). `farm/tests/test_golden_v4.py` holds the core to it bit for bit.
@@ -9196,9 +9219,8 @@ so does a name a door gives that nothing outside the tests calls (the dead doors
 `ISOLINE_PHS`, `LABELLED_PHS`, `OMEGA_SALINITY`; chemistry's `AIR_CO2`, `KELVIN`, `SOLVER_PH`). Left in Python on
 purpose, outside the doors: `farm/water/read.py` works out a reading's NH₃-N and NH₄-N as the TAN times the core's NH₃
 share, and the other oxygen unit as 100 × mg/L ÷ the core's solubility (and back), in Decimal at the parameter's
-decimals. They are definitions over the core's chemistry, not a model, and `wip/fix-monitoring` rewrites that code
-(the oxygen basis); moving them into the core would change Decimal into float arithmetic before quantising, so it is
-a step of its own after that branch lands. The plan's differential run of 20 000 fresh waters against the Python
+decimals. They are definitions over the core's chemistry, not a model; moving them into the core would change Decimal into float
+arithmetic before quantising, so it would be a step of its own. The plan's differential run of 20 000 fresh waters against the Python
 formulas was not made: the formulas were deleted function by function at each switch (S4 to S7), each switch held to
 golden v1 by class, which the suite runs on every change (`farm/tests/test_golden.py`); the uncommitted tier 2 of the
 golden was never made, so there is nothing to replace with snapshot hashes.
@@ -9207,8 +9229,8 @@ golden was never made, so there is nothing to replace with snapshot hashes.
 `chemcore/guard-list.txt` (the public names and coefficients of the core and of `chemcore/experimental`, generated by `chemcore/scripts/gen_guard_list.py`
 and never stale) and fails if anything shipped (frontend/, static/, a template's script, the calculator's pages as
 rendered) holds an entry, a `.wasm` or a source map. `core/test_lean_endpoints.py` works out from the code which views
-compute on values from the request and holds them to a reviewed list of four (the calculator's three pages and a
-unit's chart), each refusing a user without its permission.
+compute on values from the request and holds them to a reviewed list (the calculator's three pages, a unit's and a
+system's chart, Tank › Water and the replay), each refusing a user without its permission.
 
 | Step | State |
 |---|---|
@@ -9223,17 +9245,17 @@ unit's chart), each refusing a user without its permission.
 | S7 the dosing, the small charts, the simulator's judging: dosing.py, charts.py and calculation.judge_step are doors to the core | done |
 | S9 (part) a replay page shares one diagram among frames equal but for pH, alkalinity and oxygen (proved invariant on random waters), its point left out (each frame carries its own); the page is sent gzipped | done |
 | S8 the SVG scene in the core | deferred (owner direction, 2026-11-09): the scene stays Python (`deffeyes.render`, `charts.draw`), drawing from the core's figures |
-| S9 the rest: the readings read per frame (`replay_window`) | done (see the measured table below) |
+| S9 the rest: the readings read per frame (`sensors/read.py` `replay_rows`, `SPAN_STEP`) | done (see the measured table below) |
 | S9 the rest: one batch call for a page's analyses and figures | open |
 | S9 the rest: a binary encoding of the figures | not needed now: a real 60 s page is 0.4 to 0.76 MB gzipped, under the 2 MB at which it would be built (the plan's 400 KB target is passed at 60 s) |
-| S10 the retirement audit: no formula left in a door (a test holds it), the dead doors gone, the docs | done; two definitions over the core's values stay in `farm/water/read.py` until `wip/fix-monitoring` lands (see Retired) |
+| S10 the retirement audit: no formula left in a door (a test holds it), the dead doors gone, the docs | done; two definitions over the core's values stay in `farm/water/read.py` (see Retired) |
 | I2 fresh-water ionic strength (golden v3 beside v1, the owner sees it before any switch) | switched (owner, 2026-11-09): formula 3 with I1 (A of the temperature), the band from 1 to 5 ‰, the conductivity at 25 °C and the hardness as water parameters; the comparison for the owner is `chemcore/findings/I2-comparison.md` |
 
 **The replay, measured** (development database, read only, 2000-frame pages on three units with live demo readings at
 about 1 Hz). Distinct (temperature, salinity, TAN), and so figures, per page: 140 to 215 at a 1 s step, 219 to 362 at
 5 s, 927 to 1 158 at 60 s; a figure takes about 1 to 3 ms in the core (21 to 23 ms in Python before). The readings
 query (`replay_rows`) was the bottleneck at long steps: below an hour it read and sorted every raw reading of the page's
-span. Since `replay_window` (2026-11-09) it reads at a step over 5 s one indexed reading per frame and channel. Measured
+span. Now it reads at a step over 5 s (`SPAN_STEP`) one indexed reading per frame and channel. Measured
 the same way, old and new code back to back on the same data (the machine shared with other test runs, so the
 spread is wide):
 
@@ -9271,16 +9293,17 @@ translations that need a native speaker's review are in [`docs/i18n.md`](docs/i1
 ## Look and themes
 
 The console follows the Suderra Platform design system in [`docs/design/system/`](docs/design/system/README.md) (the
-brand book) and its hand-off ([`HANDOFF.md`](docs/design/system/HANDOFF.md)). So far the shell and four Production
-pages are drawn in it: the Overview, Meal board, Production units and Water chemistry; the other pages run on its tokens
-without a redesign yet, and are redesigned one page at a time.
+brand book). It has two looks. In the **classic look**, which opens until the owner switches, the shell and four Production
+pages are drawn in the design system (the Overview, Meal board, Production units and Water chemistry) and the other pages
+run on its tokens. The **new look** (`?ui=next`, `core/ui.py`) draws every page but the few that `GAPS` in
+`core/tests_newlook_coverage.py` names.
 
 - **Tokens.** `static/css/tokens.css` is the design system's `tokens.css` plus a short block of the app's own (the
   rail's overlays), loaded first. **`docs/design/system/tokens.json` is the one source**: `scripts/tokens.mjs` builds
   both CSS files from it (`npm run build:tokens`, part of `npm run build`; `npm run check:tokens`, CI and `npm test`
   fail when either is not what it builds), and `core.tests_design_shell.TokenSourceTests` fails when the served file is
   not the design system's with only the app's block after it, or when the app's block sets a name the design system
-  sets. Tokens v2 (2026-11-21) adds, in all five themes, the status roles `note` and `stale` (no hue: a note is told by
+  sets. Tokens v2 (2026-11-21) adds, in every theme, the status roles `note` and `stale` (no hue: a note is told by
   its square, stale by a hatch), the area hues `area-farm`, `-water`, `-feed`, `-stock` and `-neutral` (each with a
   tint and a rail variant), `shadow-raised` (elevation 1) and the type scale as `--fs-*` variables, chart text included (`--fs-chart-*`: a
   chart drawn in a viewBox divides them by its own scale, so its labels keep their size on screen: a pH plot at every card width, the Deffeyes chart from a 768 px window to 5120 px, and below that its text shrinks with the window, 6 px at 390 px, see docs/design/system/README.md, Type) and
@@ -9319,7 +9342,8 @@ without a redesign yet, and are redesigned one page at a time.
   series or text on zone fills (`--text-3` on `--zone-safe` is 4.24 to 4.26:1 in Polarnatt and Nordlys); `.sensor-chart`
   keeps `max-width: 960px`; the Deffeyes chart's text is 6 to 11 px below a 768 px window; a Big card's chart text is 11.2 to
   15 px, its smallest step never under 11.2 px (0.8 of the card's least unit, 14 px), not wall legibility (the wall slice); Safari and iOS, screen readers and a real wall TV were not tested.
-- **Parts.** `static/css/ui.css` is the design system's `components.css` (the `ui-*` classes) with the app's additions
+- **Parts.** `static/css/ui.css` holds the `ui-*` classes of the shell and of single parts (the rail, the top bar, the gauge, the
+  value face), started from the design system's `components.css`; the patterns are in `ds.css` (above). It ends with the app's additions
   at its end; the shell's layout is `app.css`.
 - **Tailwind.** A redesigned page may be drawn with Tailwind v4 utilities beside the `ui-*` parts
   ([`tailwind.md`](docs/design/system/tailwind.md), "In this app"): every class carries the `tw:` prefix
@@ -9352,8 +9376,8 @@ say the same, and the company's home page too: `farm/tests/test_overview_truth.p
   (`farm/tests/test_production_overview.py`, OldFiguresTests). Read once by the areas' own functions
   (`farm.water.views.overview` reads the water page's rows, so the two never disagree); each part only for a person
   whose role reads its area. The one primary action is Record water sample, for a person who may record one.
-- **Themes.** Fjord (the default), Polarnatt, Nordlys (for the monitoring wall), Tang and Laks, picked in the user menu
-  beside the language. The choice is a cookie (`theme`, kept a year, `core/theme.py`) that the server writes on
+- **Themes.** Industry (the new look's default), Fjord (the classic look's), Polarnatt, Nordlys (for the monitoring wall),
+  Tang and Laks, picked in the user menu beside the language. The choice is a cookie (`theme`, kept a year, `core/theme.py`) that the server writes on
   `<html data-theme>`, so the first paint has it; never the system's colour scheme.
 - **Fonts.** Atkinson Hyperlegible Next (text) and Bricolage Grotesque (h1, h2, the wordmark) are served from
   `static/fonts/` (SIL OFL 1.1, THIRD_PARTY.md): no page asks another server for anything, and the console reads the
@@ -9725,7 +9749,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   the classic dialog. A row's actions stay at the table frame's right edge while a wide table scrolls; under 640 px they
   scroll with their row, so labelled actions never cover a row's name on a phone (ds.css, Table;
   `frontend/test/listactions.browser.test.ts`). Drawn now: the HR lists (Team, Departments, Attendance, Leave requests, Shifts, Holidays, Leave
-  types), under both mounts; Production's Recurring tasks (the Tasks page's views as its link tabs), Questions for the
+  types, Extra leave, Working time groups), under both mounts; Production's Recurring tasks (the Tasks page's views as its link tabs), Questions for the
   authority and Experiments (its three views; the rows are the ones the list view read, so an experiment the classic
   list does not show is not shown, and no field of it the classic list leaves out), and Roles, Users, Library, Knowledge
   entries and the three alarm settings lists (below). Held: `hr/tests/test_list_next.py` (each list against its classic page on the test world in
@@ -10024,7 +10048,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   on the new shell at every address opened), not a page (a redirect, a file, a fragment, a 405), or in one of four
   exact lists, each route with its reason: `GAPS` (a page still drawn classic, with the component that closes it; it only
   shrinks: a closed gap must leave it, a new classic page fails), `RESTYLED` (a classic template restyled in place: the
-  water calculator, the monitor, the report's print) and `UNREACHED` (a POST action, checked to answer a GET with 405;
+  water calculator and the monitor) and `UNREACHED` (a POST action, checked to answer a GET with 405;
   a fragment, a file, a page no link of the test world leads to), and `REFUSED` (a seed's own address that answers a
   refusal, listed with why; empty today). Any other 4xx but 405, any 5xx and any server error met on the walk fails it
   with its address: a broken link.
@@ -10085,11 +10109,11 @@ log in the same transaction, an outdated `version` is refused, models with soft 
 rather than erased, and forms and confirmations open in a dialog (`templates/modal_base.html`) or,
 opened directly, as a page. The menu is data (`config/navigation.py`: panels, main headings, groups,
 entries) and shows each entry only to people allowed to read it; an entry can carry a number (a `Badge`, the
-unread messages) that the page polls. Production's menu has two main headings, as in the platform: **Setup** (the farm's structure under Facility structure, the
-reference lists the production side picks from under Reference data, and the suppliers under
-Purchasing) and **Operations** (the daily
-production records; it appears with its first tab), then **Reports** (Regulatory reports) and **Communication** (Messages). The source calls the reference lists "Records";
-the prototype does not, because Operations holds the daily records. The menu is the one place that says
+unread messages) that the page polls. Production's menu has, in this order, **Operations** (the daily production records, with Feeding, Harvest and Health),
+**Research** (Experiments), **Reports** (Regulatory reports), **Communication** (Messages), **Team** and, last and folded,
+**Setup** (the farm's structure under Facility structure, the reference lists the production side picks from under Reference
+data, the slaughter facilities under Harvest and logistics, and the suppliers under Purchasing). The source calls the
+reference lists "Records"; this console does not, because Operations holds the daily records. The menu is the one place that says
 where a page sits: the role matrix and the small heading above a tab's title follow it
 (`core.navigation.place`). There are no built-in roles: the platform admin creates roles
 and grants permissions.
@@ -10620,8 +10644,9 @@ waiting count for the hour, one that failed for five minutes (a mail server that
 hour); the account's row is locked while its mails are counted, so two server processes cannot both read "none
 yet". An account held back is one warning in the server's log an hour. The admin's "Send invitation again" is not
 limited (it is the admin's, and logged). An invited person who has not set a password yet can ask for a link here
-too. **There is no limit per client**: the reverse proxy in front of the server must limit
-`/accounts/password_reset/` (for nginx, `limit_req`), or one script can send three mails an hour to every account.
+too. **The application has no limit per client**: the production proxy has one
+(`PROXY_SIGNIN_PER_MINUTE`, `deploy/proxy`); any other reverse proxy in front of the server must limit
+`/accounts/password_reset/` too (for nginx, `limit_req`), or one script can send three mails an hour to every account.
 A reset is not in the activity log (anyone can ask for one); its row is in `account_mails`.
 
 **Where the mail goes** is the environment's alone; no address, user or password is in the repository. They are
@@ -10852,7 +10877,8 @@ runs the server:
 | `/operations/monitoring/cards/` | The grid's children for the same address; `&after=<token>` answers 204 while nothing changed, `X-Poll-Next` is the next address |
 | `/operations/units/round/` | The mortality round: the day's dead of a site, a production department or a system on one page |
 | `/operations/units/new-batch/` | A new batch (`?unit=<id>` chooses the unit) |
-| `/operations/units/<id>/<operation>/` | An operation on a unit's fish: `mortality`, `weighing`, `transfer`, `grading`, `cull`, `harvest` |
+| `/operations/units/<id>/<operation>/` | An operation on a unit's fish: `mortality`, `weighing`, `transfer`, `grading`, `cull`, `escape`, `count`, `delivery`, `harvest` |
+| `/operations/units/records/` | The records of the fish: what was done in the units between two days |
 | `/operations/units/void/<id>/` | Voids a stock operation |
 | `/operations/units/<id>/feeding/` | Records a feeding of a unit (`?next=` goes back to the page it came from) |
 | `/operations/feeding/board/` | Operations › Feeding › Meal board |
@@ -10863,6 +10889,7 @@ runs the server:
 | `/operations/feeding/protocols/` | Operations › Feeding › Protocols; `<id>/table/` saves a protocol's feeding table, `<id>/duplicate/` copies it |
 | `/operations/feeding/assignments/` | Operations › Feeding › Assignments |
 | `/operations/feeding/void/<id>/` | Voids a feeding |
+| `/operations/feed-plan/` | Operations › Feeding › Feed plan: until when the feed in stock lasts, and what to order by which day |
 | `/sampling-points/` | Setup › Facility structure › Sampling points: the points of the units, loops and equipment; `?unit=<id>`, `?system=<id>` or `?equipment=<id>` one owner's, filters by site, owner and kind |
 | `/operations/water/` | Operations › Water chemistry: the latest water per point (`?status=critical` or `warning` those points alone); `?view=waiting` the places that wait for a sample today; `?view=history` the samples, `?unit=<id>`, `?system=<id>` or `?equipment=<id>` an owner's history (every point of it), `?point=<id>` one point's; `from`/`to` choose the days (a day that is no day is the default 30 days, a day is held to the last century up to today so 9999-12-31 is today; a span longer than 366 days starts later and says so; the samples are paged in the database and only the shown page is judged, F-019, F-176) |
 | `/operations/water/calculator/` | Water chemistry › Calculator: the Water Quality Management Chart, the small charts, the results and the dosing of the water in the address (a GET form); `?point=tank:<id>` or `system:<id>` puts that unit's or loop's values in |
@@ -10891,7 +10918,8 @@ runs the server:
 | `/operations/water/temperature-days/` | Water chemistry › Temperature days: the days a probe's temperature was closed for the withdrawals |
 | `/lice-limits/` | Reference data › Sea-lice limits |
 | `/health-controls/` | Reference data › Health controls: how many a year, by production form and fish |
-| `/water-limits/` | Reference data › Water limits |
+| `/water-limits/`, `/water-freshness/` | Reference data › Water limits and Water freshness |
+| `/ph-window-scales/` | Reference data › pH window scales |
 | `/storage-locations/` | Company › Facility › Storage locations; `<id>/reorder/` saves a location's reorder levels |
 | `/operations/storage/` | Operations › Storage; `?tab=stock`, `movements` or `counts` |
 | `/operations/storage/receive/`, `issue/`, `write-off/`, `return/`, `transfer/` | Receive a delivery; a lot leaving a location (`?location=<id>&lot=<id>` chooses it) |
@@ -10907,6 +10935,8 @@ runs the server:
 | `/reports/year/` | A site's reports of a year (`?site=&year=`): each period with where it stands and the way into it, what is still to do |
 | `/reports/<id>/view/`, `<id>/`, `<id>/delete/` | A report's page (the figures as filed, or as the records give them now, the differences and the records that changed since), its form, discarding a draft; `<id>/treatments/`, `resistance/`, `sensitivity/`, `units/` save the answers of its kind |
 | `/loss-categories/`, `/loss-causes/` | Production › Reports › Loss categories (`new/`, `<id>/`, `<id>/delete/`) and Causes of loss (`<id>/`: one row per cause, only edited) |
+| `/authority-questions/` | Production › Reports › Questions for the authority |
+| `/reports/duties/` | Duties outside this system: what the farm owes the authorities elsewhere, and where the yearly ones stand for each site |
 | `/reports/<id>/submit/`, `correct/`, `export.<csv or json>`, `print/` | Records the filing (POST); starts a correction (POST); the exports; the printable page |
 | `/messages/` | Communication › Messages: the person's conversations |
 | `/messages/<id>/` | A conversation (`?before=<message>`: the messages before one); `post/` sends, `new/?after=<message>` is its poll |
@@ -10925,6 +10955,7 @@ runs the server:
 | `/administration/server/` | Administration › Server: what the farm's server said of itself last, and how long ago; `now/` its body again, for the poll |
 | `/administration/platform-settings/` | Administration › Platform settings (the platform owner's rules) |
 | `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too, `?state=most` counts what opens most); `<id>/` an alarm's history, `<id>/acknowledge/` and `<id>/note/` (POST) |
+| `/alarms/snoozes/` | Alarms › Alarm snoozes: who snoozed which alarm, until when and why |
 | `/alarms/recipients/` | Alarms › Alarm recipients (who is notified of which alarms) |
 | `/alarms/severity-rules/`, `/alarms/deadbands/` | Alarms › Alarm severity rules and Alarm deadbands (the alarm rules, the user's reference data) |
 | `/administration/opening-balances/` | Administration › Opening balances; `new/` registers one (the platform owner's right) |
@@ -10933,6 +10964,8 @@ runs the server:
 | `/database/` | Administration › Database: every table (platform admin) |
 | `/database/<table>/` | One table: Data and Structure tabs; `export.csv` below it downloads the filtered rows |
 | `/language/` | Language switch (POST; sets the cookie and the account's language) |
+| `/hr/`, `/production/team/` | Company › HR and Production › Team (Human resources) |
+| `/sensors/` | The Sensors panel (Sensors) |
 | `/accounts/login/` | Sign in |
 | `/accounts/logout/` | Sign out (POST) |
 | `/accounts/password_reset/` | Forgot password |
@@ -10958,7 +10991,7 @@ runs the server:
 | `core/schema.py` | Fields described by a schema (a type's specifications): the form fields and the check of stored values |
 | `farm/equipment_types.py` | The equipment type catalogue, written into the database by migrations |
 | `alarms/` | Alarms: the append-only rows (`models.py`), what raises them (`sources.py`), who is notified (`routing.py`), the write path (`services.py`), the pass (`engine.py`), the worker (`worker.py`, `manage.py run_alarm_worker`) with its look at what changed (`changes.py`), the outbox's delivery (`outbox.py`) and floods (`floods.py`), whether the alarms are checked (`watch.py`, `{% alarm_watch %}`), the transports (`transports.py`), the pages (`views.py`) |
-| `core/platform.py` | The platform owner's settings as the code reads them: the correction window, second approval and the production plan's horizon |
+| `core/platform.py` | The platform owner's settings as the code reads them, one reader for each (Platform settings) |
 | `farm/models/stock.py`, `farm/stock/` | The stock ledger: batches, operations and their lines; the fold (`fold.py`), reading it (`read.py`), the one write path (`services.py`), the integrity check (`integrity.py`, `manage.py check_stock`), the Production units page and dialogs (`views.py`, `farm/forms/stock.py`, `farm/templatetags/stock.py`) |
 | `farm/models/feeding.py`, `farm/feeding/` | The feeding records: the walk of the feed along the stock's timeline (`fold.py`), reading it for the pages, FCR and the feed rate (`read.py`), the one write path (`services.py`), the Meal board, Records and the dialogs (`views.py`, `farm/forms/feeding.py`, `farm/templatetags/feeding.py`); the farm's dates shared with the stock (`farm/stock/dates.py`) |
 | `farm/models/feeding_protocol.py`, `farm/feeding/` | Feeding protocols and assignments: the one rule that turns feed into growth, pure (`growth.py`), the ration on read (`ration.py`), the estimated weight kept along the walk (`projection.py`), the measured points of a batch in a unit (`read.measured_points`), the temperature a ration reads (`temperature.py`), the table's write path and Duplicate (`protocols.py`), the assignments' rows and write path that the dialog and an experiment's start share (`assignments.py`); the tabs (`farm/resources/feeding_protocol.py`, `farm/forms/feeding_protocol.py`) |
@@ -10999,6 +11032,7 @@ runs the server:
 | `core/theme.py` | The theme cookie and the context processor that writes it on `<html data-theme>` |
 | `templates/auth_base.html`, `templates/registration/` | Sign-in and password pages |
 | `templates/app_base.html`, `templates/icons/` | Console shell (rail, top bar, user menu, page head, bottom bar), Lucide icons |
+| `static/css/ds.css`, `frontend/islands/`, `vite.config.mjs`, `scripts/islands.mjs` | The new look's parts: their CSS, the React islands and their build (Browser code, Islands) |
 | `static/css/base.css` | Reset and form controls shared by every page, on the tokens |
 | `static/css/auth.css` | Sign-in layout |
 | `static/css/app.css` | Console shell layout |
@@ -11211,11 +11245,8 @@ The parallel and the serial run pass the same tests (2828, 3 skipped by both: th
 image, and the load check, which runs with `MONITOR_LOAD=1`). More workers than 8 did not help on this machine (12 workers: 2116 s under load): the test database and the workers
 share the same CPUs, and half of all test time is the migration tests.
 
-Without Docker the suite still runs on the development server, one process:
-
-```
-.venv\Scripts\python.exe manage.py test
-```
+Without Docker the suite does not run: the water chemistry's module is built into the image only (Local setup). In the
+image, `manage.py test` on the development server runs it in one process.
 
 Tests build the catalogs first and hash passwords quickly (`config/test_runner.py`); the TypeScript is
 type-checked by a test when Node and `npm install` are there, and its unit tests run by another (`npm test`: `tsconfig.test.json`
@@ -11465,7 +11496,7 @@ nothing.
 
 `docs/behaviour/NN-<chapter>.md` is the behaviour catalogue (owner, 27.11.2026), one file per chapter in the farm's own
 order (0 sign-in and members, 1 the company, roles and people, 2 sites and units, ... 11 the harvest, 12a the reports,
-12b tasks, messages and knowledge; 12c experiments to come): every page and action, every rule and computed number,
+12b tasks, messages and knowledge; the experiments have no chapter: `docs/experiments.md`): every page and action, every rule and computed number,
 who may do it, what it logs, both looks and the three languages, each claim with the file and line it was read from,
 and a GAPS list with a severity per gap. Its executable half is the story
 (`core/tests_e2e_story.py`): one farm's life walked through the real pages (the test client's real POSTs; at least one form a
@@ -11488,8 +11519,7 @@ the story is asserted by `_saved` (core/tests_e2e_story.py): its redirect, never
 that ended loses what was sent: 7-G9); or, for a post followed to its page (in every chapter: such as a new member, a
 restore, the store's entries, a report's filing, a refusal), by the message it shows and the record it left. The one
 redirect not checked so is the sign-in's own, which checks instead that the browser is signed in. A gap a chapter walks
-as it is today (the store's same-day count, 5-G3; the harvest inside a withdrawal, 11-G4) says so beside its assertion,
-so the fix turns it red first.
+as it is today says so beside its assertion, so the fix turns it red first.
 
 ## CI and dependency updates
 
@@ -11500,8 +11530,7 @@ inside the job. When it runs (the owner's decision, 2026-11-08):
 - **A pull request into `main`**: the fast jobs only, minutes each: `plan`, `checks` (the project checks without the
   suite), `frontend`, `rust`, `chemcore`, `security`, and the landing check `python` ("Django checks"). A newer push to
   the pull request cancels the older run.
-- **The whole Python suite**, in seven shards (below): on every push to `main`, nightly at 06:30 UTC (after 06:00: until
-  the golden-card fix G-03 lands, six subtests of `monitoring.tests.test_golden` fail before 06:00 UTC) and by hand
+- **The whole Python suite**, in seven shards (below): on every push to `main`, nightly at 06:30 UTC and by hand
   (Actions, CI, Run workflow, or `F:\dev\balik-notes\tools\ci_run.sh`). These runs carry the other jobs too and are never
   cancelled.
 
@@ -11530,7 +11559,7 @@ a pull request, so run `scripts/test.sh` on the branch before asking for a merge
 | `rust` | in `sensors-ingest/`, on the toolchain of `rust-toolchain.toml` (1.88.0, the release image's and the crate's `rust-version`): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked --all-targets` against a TimescaleDB service migrated by Django (`manage.py migrate` in the test runner's image, the server's own packages) and a Mosquitto broker (`REQUIRE_DB=1`: the database and broker tests run, never skip), `cargo deny --locked check --deny index-failure` (licences, bans, sources, RustSec advisories, and yanked crates against a crates.io index fetched anew in the step: the cached copy removed, then `cargo fetch --locked`; a crate without an index entry fails instead of skipping its yank check), `THIRD_PARTY` equal to what `Cargo.lock` says | `sensors-ingest/tests/run.sh` (its yank check reads the index kept in its `si-cargo` volume) |
 | `chemcore` | `chemcore/scripts/test.sh` in the `chemcore-tools` stage of `docker/testrunner.Dockerfile` (its layers cached): rustfmt, clippy, `cargo test`, libm the chemistry's only dependency, no WebAssembly, `cargo deny` with advisories, `chemcore/THIRD_PARTY`, `docker/requirements.lock` naming the pins of `requirements.txt`; the built module's handshake with `chemcore/EXPECTED` (core.E001) is the checks job's `check`. | the same `docker run` as the script's header |
 | `security` | `pip-audit --strict` on `requirements.txt` and the test runner's, and with `--require-hashes` on what the runner image installs (`docker/requirements.lock`) and the chemcore wheel's build tool (`docker/chemcore-build.lock`, maturin); the Python licence gate (`pip-licenses --allow-only`, the licences [`THIRD_PARTY.md`](THIRD_PARTY.md) allows: AGPL, SSPL, BUSL, non-commercial or any unreviewed licence fails); the banned components, MinIO and rodbus, whatever licence a client library carries (a Python or npm package, or an image a compose file or Dockerfile names; the crates are denied in `deny.toml`); `npm audit --omit=dev --audit-level=high` | see below |
-| `go-live-stack` | by hand only (`gh workflow run ci.yml --ref <branch> -f stack=true`, calling `.github/workflows/go-live-stack.yml`, which is also dispatched on its own once it is on `main`): the production stack of `deploy/compose.yml` built and started on a throwaway runner with throwaway secrets and synthetic data (`deploy/ci/stack.sh`): every service healthy, the database roles (`deploy/scripts/check-roles.sh`), HTTPS, headers, hashed static files, sign-in and a crawl of the pages (`deploy/ci/smoke.py`), MQTT over TLS with client certificates, the heartbeat (`deploy/scripts/heartbeat.sh`), green and then red for each real failure made (a failing WAL archiver, a job of the jobs' loop failing, named, and its service unhealthy, a failed, a late and an overlong TimescaleDB job, a dead man missing once required) and green again, the alarm worker as the app role (holding its lock, the stack's own alarms raised, stopped and red, started again with the alarm naming the stretch), the probe days of 60 days without the jobs closed by one run, timed, a backup taken while a writer adds readings (its row counts in its own snapshot) and shipped to a runner folder, the backup's own proof (`deploy/backup/agent.sh proof`), green, then red for no room and for a row missing, what is missing before going live by name (`deploy/scripts/go-live.sh`), a restore into a second installation with every table's row count, the owner's prune and check, a point-in-time restore, a database password rotated (`docs/ops/`). On the production database image (TimescaleDB 2.32.1); `-f pg_image=<that image>` runs the whole suite on it too | none: no local Docker runs of the stack; on a farm's server `docs/ops/install.md`, step 7 |
+| `go-live-stack` | by hand only (`gh workflow run ci.yml --ref <branch> -f stack=true`, calling `.github/workflows/go-live-stack.yml`, which is also dispatched on its own): the production stack of `deploy/compose.yml` built and started on a throwaway runner with throwaway secrets and synthetic data (`deploy/ci/stack.sh`): every service healthy, the database roles (`deploy/scripts/check-roles.sh`), HTTPS, headers, hashed static files, sign-in and a crawl of the pages (`deploy/ci/smoke.py`), MQTT over TLS with client certificates, the heartbeat (`deploy/scripts/heartbeat.sh`), green and then red for each real failure made (a failing WAL archiver, a job of the jobs' loop failing, named, and its service unhealthy, a failed, a late and an overlong TimescaleDB job, a dead man missing once required) and green again, the alarm worker as the app role (holding its lock, the stack's own alarms raised, stopped and red, started again with the alarm naming the stretch), the probe days of 60 days without the jobs closed by one run, timed, a backup taken while a writer adds readings (its row counts in its own snapshot) and shipped to a runner folder, the backup's own proof (`deploy/backup/agent.sh proof`), green, then red for no room and for a row missing, what is missing before going live by name (`deploy/scripts/go-live.sh`), a restore into a second installation with every table's row count, the owner's prune and check, a point-in-time restore, a database password rotated (`docs/ops/`). On the production database image (TimescaleDB 2.32.1); `-f pg_image=<that image>` runs the whole suite on it too | none: no local Docker runs of the stack; on a farm's server `docs/ops/install.md`, step 7 |
 
 The ingest's tests, bench and end-to-end runs make their configuration in SQL of their own (`sensors-ingest/tests/common/mod.rs`,
 `bench/seed.sql`, `bench/multisource_setup.py`, `e2e/seed.sql`) on the schema Django migrates, so a migration breaks them
@@ -11594,7 +11623,7 @@ takes a shard's whole time on its own, and the rest fills the other six to about
   runs (Tests, Why the run is shaped so): without it the walks of every route held one shard for 40 minutes.
 - **The timing file** comes from a run's records (each worker writes the seconds of every class it ran, its set-up
   included): `gh run download <run> -p 'shard-*' -D runs/<run>`, then
-  `python3 config/test_shards.py times "CI run <run>, 6 shards" runs/<run> > config/test_times.json` (or with the shards'
+  `python3 config/test_shards.py times "CI run <run>, 7 shards" runs/<run> > config/test_times.json` (or with the shards'
   job logs there as `*.log`: each ends with the same lines, `test-seconds:`), and commit it when
   the shards drift apart (the landing check prints each shard's tests and worker seconds). A stale file only makes the
   shards uneven; it never loses a test.
@@ -11631,7 +11660,7 @@ first. The shards' artifacts live one day: re-running only the landing check or 
 ("left no record"), so re-run all the jobs then.
 
 **Dependency updates** come from Dependabot (`.github/dependabot.yml`): every Monday for pip (the requirements and the
-test runner's), npm, cargo (`sensors-ingest` grouped, `chemcore` one pull request per crate, its pins exact: a libm move is a re-recorded golden), the GitHub actions and the Dockerfiles' images (`docker/`, `sensors-ingest/`); minor and patch releases
+test runner's), npm, cargo (`sensors-ingest` grouped, `chemcore` one pull request per crate, its pins exact: a libm move is a re-recorded golden), the GitHub actions, the Dockerfiles' images (`docker/`, `sensors-ingest/`, `deploy/db/`) and the compose files' (`docker-compose.yml`, `deploy/compose.yml`); minor and patch releases
 grouped into one pull request per ecosystem, each major in a pull request of its own, at most 5 open per ecosystem. Django's
 feature releases (6.1 to 6.2) never come in the group, and a new Python or Rust (minor) is not proposed at all: they are
 planned moves. Nor is a new nginx minor: the proxy runs nginx's stable branch (even minor, 1.30), whose patches come in the

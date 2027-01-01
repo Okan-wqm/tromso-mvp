@@ -25,8 +25,8 @@ everyone else gets a role.
 
 Signed in as the platform admin (`https://<SITE_HOST>`):
 
-1. Company › Administration › Platform settings: the correction window, second approvals. Company › Alarms › Alarm severity
-   rules: how soon an alarm escalates.
+1. Company › Administration › Platform settings: the correction window, the withdrawal rules, second approvals, the
+   farm’s other limits. Company › Alarms › Alarm severity rules: when an alarm that nobody acknowledges goes on to the next level.
 2. The roles: Company › Administration › Roles › Start from a ready role. Each is said there in plain words and named in the
    language you read the page in: the production manager and worker, site manager, fish keeper, fish health, store keeper,
    HR, visitor, research collaborator. Each is looked through and changed before it is saved.

@@ -1,6 +1,6 @@
-Suderra Platform is the design system of the Suderra fish-farm platform: a fish farm's whole day in one calm, legible console that a newcomer reads at a glance and an operator trusts with wet hands at the tank side. Its colour comes from the design console of 2026-11-23 — Industry, steel on a light technical ground, the default — and from the Norwegian coast — fjord water, the polar night, the northern lights, kelp and salmon — as six themes that share one grammar: a dark rail, a pale or deep canvas, slate greys, and a single brand accent on the rail. Colour runs in two channels that never mix: the area hues say where you are (navigation, page heads, module icons), the status colours say what is wrong (and only that).
+Suderra Platform is the design system of the Suderra fish-farm platform: a fish farm's whole day in one calm, legible console that a newcomer reads at a glance and an operator trusts with wet hands at the tank side. Its colour comes from the design console of 2026-11-23 — Industry, steel on a light technical ground, the new look's default — and from the Norwegian coast — fjord water, the polar night, the northern lights, kelp and salmon — as six themes that share one grammar: a dark rail, a pale or deep canvas, slate greys, and a single brand accent on the rail. Colour runs in two channels that never mix: the area hues say where you are (navigation, page heads, module icons), the status colours say what is wrong (and only that).
 
-This release covers the **shell** (rail sidebar and top bar) and three **Production** screens: Meal board, Production units and Water chemistry. Login and the other panels are out of scope for now.
+The app has two looks over the same tokens. The **classic look** draws the shell, the production overview, Meal board, Production units and Water chemistry by this book and the other pages on its tokens; the **new look** (below) draws nearly every page.
 
 ## Principles
 
@@ -26,7 +26,7 @@ This release covers the **shell** (rail sidebar and top bar) and three **Product
 - One name per action from label to confirmation: "Record meal" → "Meal recorded".
 - Units live in the column head ("Biomass (kg)"), with a non-breaking space before a unit in cells ("1,045 kg"). One precision per column.
 - Write in three real languages (EN, TR, NB) and design for +50 % label length: heads wrap, buttons size by padding, tabs scroll.
-- Numbers: 1,234.5 (EN), 1.234,5 (TR), 1 234,5 (NB). Dates: "3 Nov 2026, 19:21", 24-hour, Monday first.
+- Numbers: 1,234.5 (EN), 1.234,5 (TR), 1 234,5 (NB). Dates the European way in every language: 03.11.2026, 03.11.2026 19:21, 24-hour, Monday first (docs/i18n.md).
 - Authority terms stay Norwegian with a gloss ("Lokalitetsnummer").
 
 ## Logo
@@ -285,7 +285,7 @@ Only four things move: drawer, dialog and movable window open in 180ms; recordin
 ## Do and do not
 
 - Do make the next meal the largest figure on the board (`readout`).
-- Do keep a safety sentence visible: "Nobody is alerted: critical values are shown here, not sent."
+- Do keep a safety sentence visible where the system does not watch something ("Over- and underfeeding are not flagged yet."), and never one that is no longer true.
 - Do not use red for brand, link or button; do not put the brand accent on data; do not colour a normal value.
 - Do not put eyebrows over every block or arrows on buttons.
 - Do make the production overview a dashboard (the owner's decision, over the earlier "no KPI tile row"): its figures are metric cards on one sheet, several to a row (five from 768 px, two on a phone), each the figure large with its label, one sub-line and its source and time, the whole card the link. A card is grey; only an abnormal figure gets the 4px `edge-crit` / `edge-warn`, its glyph and the status word in its label. No figure as a label | figure | link bar across the page.

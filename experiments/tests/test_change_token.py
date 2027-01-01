@@ -104,11 +104,20 @@ class CostTests(TokenCase):
         # hidden (farm.stock.read.withheld, EXP-17: a tank a trial left with its fish in it read as empty): one statement,
         # however many experiments and tanks (above), and none on the unchanged poll; the batches there now the page has
         # read already, once for all who ask (farm.stock.read.read_once).
+        # And the weight of the fish is the stock's, the same whoever looks, while the ration said at it is the person's
+        # (farm.feeding.read.project, FED-LATE-1): for a person from whom work is hidden the walk reads two policies, every
+        # row and those they may read. The assignments, the species of the batches, the fasts and where the water is read and
+        # what was measured there (nine statements) are each a question of the seal: a place, a sample and a sensor's channel
+        # are hidden each by a rule of its own, so they are asked for both. Then which days and which batches of the walk are
+        # hidden; and the walk itself, read as stored, asks that of no batch (two statements fewer). What is hidden from
+        # nobody is not read twice (the protocols' tables), nor are the feedings.
+        walk = 3 + 9 + 2 - 2
         asks = {}
         for name, user in people.items():
             with sealing.as_viewer(user):
-                asks[name] = 1 if any(sealing.reach().hidden.values()) else 0
-        self.assertEqual((asks['outsider'], asks['lead']), (1, 0))
+                reach = sealing.reach()
+                asks[name] = (1 + (0 if reach.oversee else walk)) if any(reach.hidden.values()) else 0
+        self.assertEqual((asks['outsider'], asks['lead']), (1 + walk, 0))
         for name, (fill, unchanged) in plain.items():
             with self.subTest(person=name):
                 self.assertIn(after[name][0] - asks[name], (fill, fill + 1))

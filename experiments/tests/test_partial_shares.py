@@ -21,6 +21,8 @@ from core import sealing
 from farm.models import FeedingRecord, StockMovement, StockOperation, Tank
 from farm.stock import read as stock_read, services as stock_services
 from farm.tests.helpers import may_record, stock_fish
+from farm.tests.test_stock import make_unit
+from farm.water import read as water_read
 
 from ..models import ExperimentShare
 from . import world
@@ -287,3 +289,38 @@ class SealedWriteTests(PartialShareCase):
         self.feed_it(self.lead)
         with sealing.system('a test: the stock as stored'):
             self.assertEqual(stock_read.stock_of([self.tank])[self.tank.pk].count, 292)
+
+
+class WaterWithoutTheFishTests(PartialShareCase):
+    """The water page of a tank whose water is shared and whose fish are not: it said "No fish in the unit" of a tank with
+    fish in it. Nothing is judged for that person (no limit, no missing oxygen), so the page says why."""
+    WITHHELD = 'The fish here are in confidential work that is not shared with you: nothing is judged for them.'
+    NO_FISH = 'No fish in the unit: nothing to judge the water against.'
+
+    def waters(self, user):
+        with world.as_person(user):
+            return water_read.unit_water(list(Tank.objects.filter(pk__in=[tank.pk for tank in self.sealed_tanks])))
+
+    def test_a_grantee_of_the_water_is_told_that_the_fish_are_not_shared(self):
+        water = self.waters(self.holders[0])
+        self.assertEqual(len(water), 3)
+        # The third tank's fish were stocked before the trial, in the open: they are theirs to read, so its water is judged.
+        self.assertEqual({pk: str(each.why_no_limit) for pk, each in water.items()},
+                         {self.sealed_tanks[0].pk: self.WITHHELD, self.sealed_tanks[1].pk: self.WITHHELD, self.tank.pk: ''})
+        for look in ('', 'next'):
+            with self.subTest(look=look):
+                text = page(self, self.holders[0], 'farm:water', look).content.decode()
+                self.assertTrue(says(text, self.WITHHELD))
+                self.assertFalse(says(text, self.NO_FISH))
+
+    def test_whoever_reads_the_fish_reads_the_judgement(self):
+        for user in (self.keeper, self.lead):
+            water = self.waters(user)
+            self.assertFalse(any(each.fish_withheld for each in water.values()))
+            self.assertTrue(water[self.tank.pk].silent_oxygen)
+            self.assertFalse(says(page(self, user, 'farm:water').content.decode(), self.WITHHELD))
+
+    def test_an_empty_tank_is_still_empty(self):
+        empty = make_unit('T-09', self.hall)
+        with world.as_person(self.holders[0]):
+            self.assertFalse(water_read.unit_water([empty])[empty.pk].fish_withheld)

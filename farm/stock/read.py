@@ -1366,7 +1366,11 @@ def withheld(units):
     tank now, so their batch is read there (farm/sealing.py `_in_an_open_unit`; before it such a tank read as empty, and
     fish were stocked on top, EXP-17, then as closed to the people who were to tend it). None for the system and a person
     from whom nothing is hidden, with no query; read once a request for the same units otherwise (sealing.memo)."""
-    ids = [unit.pk for unit in units]
+    return withheld_ids([unit.pk for unit in units])
+
+
+def withheld_ids(ids):
+    """`withheld` of units named by their ids."""
     if not ids or not any(sealing.reach().hidden.values()):
         return frozenset()
 

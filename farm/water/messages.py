@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.dates import pass_of
 from core.sentences import age, joined, say, small
+from core.text import lower
 
 from . import native, parameters
 
@@ -99,6 +100,9 @@ BASIS_ONLY = _('at least: the safe-side basis')
 
 # A fish's "critical above" of 0 for NH₃-N or CO₂ (parameters.BORDERS; WAT-5): why the chart has no border for it.
 NO_BORDER_AT_0 = _('critical above 0: every water is above it, so no border can be drawn')
+
+# Why nothing is judged for a person who reads the water of a trial and not its fish (read.Context.fish_withheld).
+FISH_WITHHELD = _('The fish here are in confidential work that is not shared with you: nothing is judged for them.')
 
 # Whose water the volume the calculator was given is (calculation.volume_of).
 UNIT_VOLUME = _('the unit’s water volume, from its size and water depth')
@@ -607,7 +611,7 @@ def last_at_point(reading):
     from .read import said_value
     return _('Last value at %(point)s %(value)s %(status)s on %(time)s, no recent data: measure there') % {
         'point': reading.point.shown_name, 'value': said_value(reading),
-        'status': str(Status(reading.judged).label).lower(),
+        'status': lower(Status(reading.judged).label),
         'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M')}
 
 
@@ -690,7 +694,7 @@ def result_said(word, value, newer):
         return local_time(moment, point).strftime('%d.%m.%Y %H:%M')
 
     return RESULT_SAID[word] % {
-        'status': str(Status(value.judged).label).lower(), 'value': said_value(value), 'point': value.point.shown_name,
+        'status': lower(Status(value.judged).label), 'value': said_value(value), 'point': value.point.shown_name,
         'time': when(value.at, value.point), 'until': when(value.fresh_until, value.point),
         'newer': said_value(newer), 'newer_time': when(newer.at, newer.point)}
 
@@ -718,7 +722,7 @@ def older_at_system(older, shown):
     from .read import said_value
     return _('Older value at %(point)s: %(status)s %(value)s on %(time)s, before this unit’s own %(newer)s of '
              '%(newer_time)s.') % {
-        'point': older.point.shown_name, 'status': str(Status(older.judged).label).lower(), 'value': said_value(older),
+        'point': older.point.shown_name, 'status': lower(Status(older.judged).label), 'value': said_value(older),
         'time': local_time(older.at, older.point).strftime('%d.%m.%Y %H:%M'), 'newer': said_value(shown),
         'newer_time': local_time(shown.at, older.point).strftime('%d.%m.%Y %H:%M')}
 

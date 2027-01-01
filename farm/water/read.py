@@ -91,7 +91,7 @@ from farm.models.site import zone_of
 from farm.models.water import BASIS, BASIS_SAMPLE, BASIS_VALUE, LIVE_POINT, BasisSource, ProbeDay
 from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time, owner_key, owner_type_of, site_of
 from farm.stock.dates import local_today
-from farm.stock.read import Presence
+from farm.stock.read import Presence, withheld_ids
 
 from . import chemistry, judge, messages, parameters, sources, unshown
 from . import freshness
@@ -1291,6 +1291,7 @@ class PointWater:
     for_unit: bool = False      # the point stands for its unit (its middle point, or its anchor without one)
     future: list = field(default_factory=list)       # readings stamped more than MAX_AHEAD ahead: a data error
     holds_fish: bool = False    # a point that stands for its unit: the unit holds fish on its own day (`latest`)
+    fish_withheld: bool = False     # the fish it concerns are not for whoever is looking (Context.fish_withheld)
     silent_oxygen: object = None    # Silence: the unit holds fish and its oxygen has no fresh value (`latest`)
     targets: frozenset = frozenset()    # the sensor targets its place reads (own, then its system's)
     system_point: object = None     # a unit without a point of its own: its system's loop point it is read at, if any
@@ -1356,7 +1357,10 @@ class PointWater:
 
     @property
     def why_no_limit(self):
-        """Why the point's values have no limit, when that is its status."""
+        """Why the point's values have no limit, when that is its status; and why nothing of a unit is judged, its missing
+        oxygen included, for a person its fish are not shared with (`fish_withheld`)."""
+        if self.fish_withheld:
+            return messages.FISH_WITHHELD
         if self.status != Status.NO_LIMIT:
             return ''
         return next((reading.why_no_limit for reading in self.readings.values() if reading.why_no_limit), '')
@@ -1477,6 +1481,12 @@ class SpeciesBook:
         """The species ids in the unit on `day`."""
         self._reach(day)
         return {self.species[batch_id] for batch_id in self.presence.batches_in(unit_id, day)}
+
+    @cached_property
+    def withheld(self):
+        """The units of the book whose fish the person looking may not read today (farm.stock.read.withheld): `on` and `holds`
+        answer none for them, which is not "no fish". Asked once, and only where a place reads none."""
+        return withheld_ids(self.unit_ids)
 
     def _reach(self, day):
         if self.first is not None and day < self.first:
@@ -1662,13 +1672,21 @@ class Context:
         they all say the same, else '' (not said: a salinity of 1 to 5 permil is taken as diluted sea water)."""
         return common_origin(self.served_on(point, day))
 
-    @staticmethod
-    def _why_no_limit(exposures):
-        """Why a value has no limit: no fish where it was taken that day, or no limit row for the fish there. The species
-        is not named: a page that may read the water need not be one that may read the stock."""
-        if not exposures:
-            return _('No fish in the unit: nothing to judge the water against.')
-        return _('No water limit is set for the fish in the unit.')
+    def _why_no_limit(self, point, day, exposures):
+        """Why a value has no limit: no fish where it was taken that day, fish whoever is looking may not read, or no limit
+        row for the fish there. The species is not named: a page that may read the water need not be one that may read the
+        stock."""
+        if exposures:
+            return _('No water limit is set for the fish in the unit.')
+        if self.fish_withheld(point, day):
+            return messages.FISH_WITHHELD
+        return _('No fish in the unit: nothing to judge the water against.')
+
+    def fish_withheld(self, point, day):
+        """Whether the fish a point's water concerns on `day` are not for whoever is looking (the water of a trial shared
+        without its fish): nothing is judged then, and that is said, never "no fish"."""
+        hidden = self.book.withheld
+        return bool(hidden) and any(unit.pk in hidden for unit in self.served_on(point, day)) and not self.exposures(point, day)
 
     def holds_fish(self, point, day):
         """Whether a unit the point's water concerns holds fish now, on `day` (SpeciesBook.holds)."""
@@ -2611,7 +2629,7 @@ class Context:
             reading.note = f'{reading.note} {said}' if reading.note else said
         reading.status = reading.judged
         if reading.judged == Status.NO_LIMIT:
-            reading.why_no_limit = self._why_no_limit(exposures)
+            reading.why_no_limit = self._why_no_limit(for_point or reading.sample.point, day, exposures)
         if now is not None and not reading.fresh(now):
             reading.status = Status.STALE
             self._say_ended(reading)
@@ -3282,6 +3300,7 @@ def latest(points, now=None, at=None, own=None, units=(), again=True):
                                                                                  *where.system_targets))
         if where.for_unit:
             _silence(point_water, context.holds_fish(place, day), moment)
+        point_water.fish_withheld = context.fish_withheld(place, day)
         hidden = unshown.times(place, since, moment)
         if hidden:
             point_water.unshown, point_water.unshown_until = unshown.sentence(hidden, zone_of(site_of(place))), hidden[-1][1]

@@ -25,6 +25,7 @@ from farm.feeding import assignments
 from farm.models import FeedingRecord, ProtocolAssignment, TemperatureProfileAssignment
 from farm.tests.helpers import may_record, recorded_at
 
+from .. import design
 from ..models import Experiment, ReplicateUnit
 from . import world
 from .test_deviations import DeviationCase
@@ -33,6 +34,10 @@ RIGHTS = tuple(f'{action}_{model}' for model in ('protocolassignment', 'temperat
                for action in ('view', 'add', 'change', 'delete'))
 NO_PROTOCOL = 'No protocol is assigned'
 TAKEN = 'Another protocol is assigned to this unit on some of these days.'
+
+
+def day_format(day):
+    return formats.date_format(day, 'DATE_FORMAT')
 
 
 class StandingCase(TestCase):
@@ -214,6 +219,20 @@ class WithheldDayTests(StandingCase):
     def test_a_row_that_ended_inside_is_not_opened_again(self):
         self.assertEqual(self.edit(self.standing_row, valid_until='', notes='over'), [])
         self.assertEqual((self.standing_row.valid_until, self.standing_row.notes), (self.ended, 'over'))
+
+    def test_a_draft_that_finds_it_in_the_way_of_its_diet_says_it_without_the_day(self):
+        """Another trial's team starts on the tank after: what stands in the way of its diet is named with its days."""
+        entries = [('Group 1', self.standing_tank, self.today, self.day(10))]
+        ahead = day_format(self.day(2))
+        began = day_format(self.began)
+        for until, outside, inside in (
+                (None, 'first day not shown, with no last day', f'from {began}, with no last day'),
+                (self.day(2), f'first day not shown, until {ahead}', f'{began} to {ahead}')):
+            ProtocolAssignment.objects.filter(pk=self.since.pk).update(valid_until=until)
+            for user, period in ((self.researcher, outside), (self.lead, inside)):
+                with self.subTest(until=until, user=user.username), sealing.as_viewer(user):
+                    [finding] = design.feeding_conflicts(entries)
+                    self.assertIn(f'assigned ({period}): end it first', finding.text)
 
     def test_a_day_of_the_trial_is_neither_given_a_table_nor_taken_one(self):
         """A trial that ended yesterday: its last day is as near as a row may end, or start."""

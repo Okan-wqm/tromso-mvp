@@ -3868,7 +3868,8 @@
           "how": "system",
           "why": "the alarm worker, on the database clock",
           "read_by": [
-            "alarms"
+            "alarms",
+            "alarms/management/commands"
           ],
           "shown_at": [
             "alarms"
@@ -5035,6 +5036,7 @@
             "core",
             "experiments",
             "farm/calculator",
+            "farm/resources",
             "farm/stock",
             "farm/water",
             "hr",
@@ -5053,6 +5055,7 @@
             "core",
             "experiments",
             "farm/calculator",
+            "farm/resources",
             "farm/stock",
             "farm/water",
             "hr",
@@ -5285,7 +5288,8 @@
             "monitoring",
             "reports",
             "sensors",
-            "tasks"
+            "tasks",
+            "templates"
           ],
           "shown_at": [
             "config",
@@ -5299,7 +5303,8 @@
             "monitoring",
             "reports",
             "sensors",
-            "tasks"
+            "tasks",
+            "templates"
           ],
           "unread": "",
           "unseen": ""
@@ -5365,11 +5370,13 @@
           "read_by": [
             "core",
             "core/management/commands",
-            "experiments"
+            "experiments",
+            "reports"
           ],
           "shown_at": [
             "core",
-            "experiments"
+            "experiments",
+            "reports"
           ],
           "unread": "",
           "unseen": ""
@@ -5517,6 +5524,7 @@
         "core/tests_entry_key.py",
         "core/tests_erasure.py",
         "core/tests_formprops.py",
+        "core/tests_log_numbers.py",
         "core/tests_log_words.py",
         "core/tests_noop_edits.py",
         "core/tests_platform.py",
@@ -5956,7 +5964,7 @@
           "why": "written by core.sealing.log_access when the record is read",
           "read_by": [],
           "shown_at": [],
-          "unread": "elsewhere: the read log’s rows are listed in the admin and the database viewer",
+          "unread": "elsewhere: the read log’s rows are listed in the database viewer, and an experiment’s on its Who looked tab",
           "unseen": ""
         }
       ],
@@ -14207,6 +14215,7 @@
         "core/test_world.py",
         "core/tests_already.py",
         "core/tests_data_access.py",
+        "core/tests_log_numbers.py",
         "core/tests_log_words.py",
         "core/tests_sealing.py",
         "core/tests_versions.py",
@@ -19660,6 +19669,7 @@
         "core/tests_data_access.py",
         "core/tests_erasure.py",
         "core/tests_formpanels.py",
+        "core/tests_log_numbers.py",
         "core/tests_pagesays.py",
         "core/tests_private_log.py",
         "core/tests_sealing.py",
@@ -19792,7 +19802,6 @@
             "farm/handling",
             "farm/harvest",
             "farm/health",
-            "farm/management/commands",
             "farm/models",
             "farm/stock"
           ],
@@ -19850,7 +19859,6 @@
           "read_by": [
             "farm/handling",
             "farm/health",
-            "farm/management/commands",
             "farm/models",
             "farm/stock"
           ],
@@ -19881,7 +19889,6 @@
             "farm/handling",
             "farm/harvest",
             "farm/health",
-            "farm/management/commands",
             "farm/models",
             "farm/stock"
           ],
@@ -19907,11 +19914,12 @@
           "why": "what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it",
           "read_by": [
             "farm/handling",
-            "farm/management/commands",
+            "farm/health",
             "farm/models"
           ],
           "shown_at": [
-            "farm/handling"
+            "farm/handling",
+            "farm/health"
           ],
           "unread": "",
           "unseen": ""
@@ -19928,11 +19936,12 @@
           "why": "what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it",
           "read_by": [
             "farm/handling",
-            "farm/management/commands",
+            "farm/health",
             "farm/models"
           ],
           "shown_at": [
-            "farm/handling"
+            "farm/handling",
+            "farm/health"
           ],
           "unread": "",
           "unseen": ""
@@ -26500,7 +26509,6 @@
           "how": "computed",
           "why": "what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with",
           "read_by": [
-            "core",
             "farm",
             "farm/feeding",
             "farm/management/commands",
@@ -26511,7 +26519,6 @@
             "sensors"
           ],
           "shown_at": [
-            "core",
             "farm",
             "farm/feeding",
             "farm/stock",
@@ -30289,6 +30296,7 @@
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_random_stores.py",
         "reports/tests/helpers.py",
+        "reports/tests/test_check_filed.py",
         "reports/tests/test_due.py",
         "reports/tests/test_duties.py",
         "reports/tests/test_filed_early.py",
@@ -33148,6 +33156,7 @@
             "experiments",
             "farm",
             "farm/handling",
+            "farm/health",
             "farm/models",
             "farm/stock",
             "inventory",
@@ -33156,6 +33165,7 @@
           "shown_at": [
             "experiments",
             "farm/handling",
+            "farm/health",
             "farm/stock",
             "inventory",
             "reports/compute"
@@ -39201,6 +39211,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_copies.py",
         "core/tests_versions.py",
         "core/tests_workspaces.py",
         "farm/tests/plain_farm.py",
@@ -44220,10 +44231,11 @@
           "why": "what the withdrawal guard found and the person was shown, stored when they went on",
           "read_by": [
             "farm/handling",
-            "farm/management/commands"
+            "farm/health"
           ],
           "shown_at": [
-            "farm/handling"
+            "farm/handling",
+            "farm/health"
           ],
           "unread": "",
           "unseen": ""
@@ -44239,10 +44251,12 @@
           "how": "computed",
           "why": "what the withdrawal guard found and the person was shown, stored when they went on",
           "read_by": [
-            "farm/handling"
+            "farm/handling",
+            "farm/health"
           ],
           "shown_at": [
-            "farm/handling"
+            "farm/handling",
+            "farm/health"
           ],
           "unread": "",
           "unseen": ""
@@ -44285,7 +44299,6 @@
           "read_by": [
             "farm/handling",
             "farm/health",
-            "farm/management/commands",
             "farm/models",
             "farm/stock"
           ],
@@ -44315,7 +44328,6 @@
             "farm",
             "farm/handling",
             "farm/health",
-            "farm/management/commands",
             "farm/models",
             "farm/stock"
           ],
@@ -44346,7 +44358,6 @@
             "farm",
             "farm/handling",
             "farm/health",
-            "farm/management/commands",
             "farm/stock"
           ],
           "shown_at": [
@@ -44370,8 +44381,7 @@
           "why": "what the withdrawal guard found and the person was shown, stored when they went on",
           "read_by": [
             "farm/handling",
-            "farm/health",
-            "farm/management/commands"
+            "farm/health"
           ],
           "shown_at": [
             "farm/handling",
@@ -44392,8 +44402,7 @@
           "why": "what the withdrawal guard found and the person was shown, stored when they went on",
           "read_by": [
             "farm/handling",
-            "farm/health",
-            "farm/management/commands"
+            "farm/health"
           ],
           "shown_at": [
             "farm/handling",
@@ -44644,7 +44653,7 @@
           "why": ""
         }
       },
-      "note": "One row for each warning of the withdrawal guard (farm.health.withdrawal.guarded) the person went on past: a harvest or a live delivery already recorded brought inside a withdrawal, fish held today freed by the write, or fish held again by a longer ceiling.",
+      "note": "One row for each warning of the withdrawal guard (farm.health.withdrawal.guarded) the person went on past: a harvest or a live delivery already recorded brought inside a withdrawal, fish held today freed by the write, or fish held again by a longer ceiling. A harvest found inside one afterwards (the daily check) is acknowledged by `manage.py withdrawal_acknowledge`.",
       "forms": [],
       "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
       "soft_delete": false,
@@ -45687,7 +45696,8 @@
             "knowledge",
             "reports",
             "sensors",
-            "tasks"
+            "tasks",
+            "templates"
           ],
           "shown_at": [
             "core",
@@ -45705,7 +45715,8 @@
             "hr",
             "hr/resources",
             "inventory",
-            "sensors"
+            "sensors",
+            "templates"
           ],
           "unread": "",
           "unseen": ""
@@ -50572,6 +50583,7 @@
             "monitoring/widgets",
             "reports",
             "sensors",
+            "templates",
             "ui"
           ],
           "shown_at": [
@@ -50586,6 +50598,7 @@
             "monitoring/widgets",
             "reports",
             "sensors",
+            "templates",
             "ui"
           ],
           "unread": "",
@@ -59700,6 +59713,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_newlook_coverage.py",
+        "core/tests_page_sheets.py",
         "core/tests_workspaces.py",
         "core/tests_written_once.py",
         "monitoring/tests/test_copy_service.py",
@@ -62848,6 +62862,7 @@
       },
       "tests": [
         "reports/tests/test_changed.py",
+        "reports/tests/test_check_filed.py",
         "reports/tests/test_due.py",
         "reports/tests/test_filed_settings.py",
         "reports/tests/test_migration_settings_in_force.py",
@@ -64524,6 +64539,7 @@
         "reports/tests/test_at_once.py",
         "reports/tests/test_capped_estimate.py",
         "reports/tests/test_changed.py",
+        "reports/tests/test_check_filed.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_correction_answers.py",

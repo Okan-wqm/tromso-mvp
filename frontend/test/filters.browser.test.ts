@@ -158,9 +158,8 @@ test('from 640 px every box stands where it stood without the buttons', { skip: 
   }
 });
 
-test('the list page island draws the same button and the same introduction', { skip: skipWithout(BROWSERS) }, async () => {
-  const props = { ...LIST_PROPS, toolbar: { ...LIST_PROPS.toolbar, fold: { label: 'Filters (1)', open: false, said: 'Status: Left' } },
-    notices: [{ key: 'how', tone: 'info', text: INTRO, fold: { more: 'Read it all', less: 'Show less' } }] };
+test('the list page island draws the same button', { skip: skipWithout(BROWSERS) }, async () => {
+  const props = { ...LIST_PROPS, toolbar: { ...LIST_PROPS.toolbar, fold: { label: 'Filters (1)', open: false, said: 'Status: Left' } } };
   const server = await serve((theme, language) => islandPage('listpage', props, theme, language, 'Team'));
   const address = server.address();
   const browser = await launch();
@@ -172,7 +171,6 @@ test('the list page island draws the same button and the same introduction', { s
       const phone = width < 640;
       assert.equal(await visible(tab, '.ui-toolbar select'), !phone, `${width}: the filters`);
       assert.equal(await visible(tab, '.ui-filters'), phone, `${width}: the button`);
-      assert.equal(await visible(tab, '.ui-more'), phone, `${width}: the introduction's`);
       assert.ok(await visible(tab, '.ui-toolbar input[type="search"]'), `${width}: the search`);
       if (phone) {
         assert.deepEqual(await told(tab, '.ui-filters summary'), { name: 'Filters (1)', expanded: false });

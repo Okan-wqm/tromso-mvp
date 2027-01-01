@@ -658,6 +658,20 @@ class AmendNextTests(DialogPages, AmendTestCase):
             replace = self.assert_dialog_says_all('experiment-replace', self.replace_url)
         self.assertEqual((release['cancel']['href'], replace['cancel']['href']), (self.data_url, self.data_url))
 
+    def test_a_release_speaks_of_no_new_tank(self):
+        """FPG-20: Release said "the new tank gets the diet of the group for its days", and there is no new tank; both looks."""
+        kept = 'The days it has been in the experiment stay as they are'
+        ends = 'Its feeding assignment ends with it'
+        for look in ('classic', 'next'):
+            release, replace = (self.client.get(f'{url}?ui={look}').content.decode() for url in (self.release_url, self.replace_url))
+            with self.subTest(look=look):
+                for html in (release, replace):
+                    self.assertIn(kept, html)
+                    self.assertIn(ends, html)
+                self.assertNotIn('new tank', release)
+                self.assertNotIn('keeps its number', release)
+                self.assertIn('the new tank gets the diet of the group for its days', replace)
+
     def test_a_release_through_the_new_page(self):
         response = self.client.post(f'{self.release_url}?ui=next', {
             'version': Experiment.objects.get(pk=self.trial.pk).version, 'last_day': self.day(1).isoformat(),

@@ -9530,7 +9530,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
   the activity log stores its labels and values with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`,
-  `core.audit.spoken`).
+  `core.audit.spoken`), where the product wrote them: a person's words are as typed (`core/logwords.py`).
   A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `sign-key.ts` the "±" button of a number box that takes a value below 0 (`input[data-sign]`, `core.numbers.SIGN`), shown on a
   touch screen only (`.ui-sign` in `ds.css`): it changes the sign of what is typed, or puts the minus in an empty box, and keeps
@@ -11279,7 +11279,9 @@ development-only tools and their licences are in [`THIRD_PARTY.md`](THIRD_PARTY.
 
 **Warnings are errors.** In every test run a `DeprecationWarning`, a `PendingDeprecationWarning` (so every Django
 `RemovedInDjango*Warning`) and Django's "received a naive datetime" `RuntimeWarning` fail the test that raised them, in every
-worker (`config.test_runner.strict_warnings`; its tests are `config/tests.py`). They fail wherever they are raised, so a
+worker (`config.test_runner.strict_warnings`; its tests are `config/tests.py`), and so does an entry of the activity log
+under a label nobody has said who writes (`core.logwords.Undecided`: name it in `core/logwords.py`). They fail wherever they
+are raised, so a
 warning a library attributes to its own frame while our call caused it fails too; a library's warning about its own
 internals goes, with its reason, in `THIRD_PARTY_WARNINGS` beside it, where it is reported but does not fail (the list is
 empty: the whole suite raises none). `scripts/test.sh` also runs every command with deprecations as errors from the first

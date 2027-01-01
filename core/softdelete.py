@@ -29,6 +29,7 @@ every record it touches gets its own activity-log row, written in English like e
 back the record and what that delete took along (`restore`), never what was deleted on its own before.
 """
 import contextvars
+import copy
 import functools
 from dataclasses import dataclass, field
 from operator import or_
@@ -449,7 +450,41 @@ def taken_with(record):
     return found
 
 
-def restore(record, user):
+def missing_parents(records):
+    """[(the link, the deleted record it points at)] of `records` (a delete's record and what it took along), for what does not
+    come back with them: each has to be brought back first. Read as it is, seen or not: `may_see` says which to name."""
+    coming = {(type(item), item.pk) for item in records}
+    for item in records:
+        for link in item._meta.concrete_fields:
+            target = getattr(item, link.name) if link.is_relation else None
+            if isinstance(target, AuditedModel) and target.is_deleted and (type(target), target.pk) not in coming:
+                yield link, target
+
+
+def may_see(record):
+    """Whether the viewer of the moment may see `record`, one a link of another led to."""
+    return not _any_hidden({(type(record), record.pk): record})
+
+
+def taken_names(record):
+    """The text fields (a name, a code) of the deleted `record` whose value a live record has taken since, by the model's own
+    rules of what is unique: what a person can give a new value as they bring it back (`restore`, `renamed`)."""
+    trial = copy.copy(record)
+    trial.is_deleted = False
+    found = []
+    for constraint in record._meta.constraints:
+        if not isinstance(constraint, models.UniqueConstraint):
+            continue
+        try:
+            constraint.validate(type(record), trial)
+        except ValidationError:
+            found += [*constraint.fields, *(part.name for expression in constraint.expressions
+                                            for part in expression.flatten() if isinstance(part, models.F))]
+    fields = [record._meta.get_field(name) for name in dict.fromkeys(found)]
+    return [field for field in fields if isinstance(field, models.CharField) and not field.choices and field.editable]
+
+
+def restore(record, user, renamed=None):
     """Brings a deleted record back with what its delete took along (taken_with), each checked like a new one:
     refused when a record one of them points at is deleted and does not come back with them (bring that back first),
     when a code was taken meanwhile, or when another restore was first. They are locked the deepest first and the
@@ -459,7 +494,10 @@ def restore(record, user):
     those (DetachedLink) and the restore puts them back (`_relink`), each logged, but one changed since, which stays as
     it is; one of a record the person may not see is refused to them, unnamed (`reaches_hidden`), and kept. A link the
     person may not give does not come back by them (AuditedModel.withheld_on_restore: a department's manager). Returns
-    what was not put back, and why, in the reader's language (the admin's action shows it)."""
+    what was not put back, and why, in the reader's language (the page Deleted records and the admin's action show it).
+
+    `renamed`: {field: the value to come back with}, for a name or a code of the record itself that a live one has taken
+    meanwhile (`taken_names`); any other field is not the restore's to change."""
     model = type(record)
     with transaction.atomic():
         read = model.all_objects.filter(pk=record.pk).first() or record
@@ -489,13 +527,12 @@ def restore(record, user):
                                         'page: it is not restored here; enter it again there.'),
                                       params={'kind': capfirst(item._meta.verbose_name), 'record': item})
         lock_parents(*records)
-        coming = {(type(item), item.pk) for item in records}
-        for item in records:
-            for link in item._meta.concrete_fields:
-                target = getattr(item, link.name) if link.is_relation else None
-                if isinstance(target, AuditedModel) and target.is_deleted and (type(target), target.pk) not in coming:
-                    raise ValidationError(_('%(field)s “%(record)s” is deleted.'),
-                                          params={'field': capfirst(link.verbose_name), 'record': target})
+        for link, target in missing_parents(records):
+            if not may_see(target):
+                raise ValidationError(reaches_hidden())
+            raise ValidationError(_('%(field)s “%(record)s” is deleted.'),
+                                  params={'field': capfirst(link.verbose_name), 'record': target})
+        given = _rename(record, renamed or {})
         withheld = []
         for item in records:
             for name, why in item.withheld_on_restore(user).items():
@@ -524,7 +561,7 @@ def restore(record, user):
         for item in records:
             item.clean_fields()
             item.clean()       # the model's own rules, with everything that comes back live again
-            audit.record(user, AuditLog.Action.RESTORE, item)
+            audit.record(user, AuditLog.Action.RESTORE, item, given if item is record else None)
         notes, used = [], []
         for item, link, was, why in withheld:
             with audit.source_language():
@@ -543,6 +580,20 @@ def restore(record, user):
                 notes.extend(_relink(row, each.link, target, user))
         DetachedLink.objects.filter(pk__in=used).delete()
         return notes
+
+
+def _rename(record, renamed):
+    """Gives `record` the values it comes back with (`restore`), only for what a live record has taken; its changes for the log."""
+    if not renamed:
+        return None
+    fields = {field.name: field for field in taken_names(record)}
+    given = {}
+    for name in fields.keys() & renamed.keys():
+        value = fields[name].clean(' '.join(str(renamed[name]).split()), record)
+        with audit.source_language():
+            given[str(capfirst(fields[name].verbose_name))] = [getattr(record, name), value]
+        setattr(record, name, value)
+    return given
 
 
 def _any_hidden(rows):

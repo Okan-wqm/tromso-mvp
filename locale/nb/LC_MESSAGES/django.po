@@ -1009,10 +1009,28 @@ msgstr[0] "%(count)s inaktiv"
 msgstr[1] "%(count)s inaktive"
 
 #, python-format
+msgid "%(count)s item below its reorder level"
+msgid_plural "%(count)s items below their reorder level"
+msgstr[0] "%(count)s vare under bestillingsnivået"
+msgstr[1] "%(count)s varer under bestillingsnivået"
+
+#, python-format
 msgid "%(count)s last day to confirm"
 msgid_plural "%(count)s last days to confirm"
 msgstr[0] "%(count)s siste dag å bekrefte"
 msgstr[1] "%(count)s siste dager å bekrefte"
+
+#, python-format
+msgid "%(count)s leave request to decide"
+msgid_plural "%(count)s leave requests to decide"
+msgstr[0] "%(count)s permisjonssøknad å avgjøre"
+msgstr[1] "%(count)s permisjonssøknader å avgjøre"
+
+#, python-format
+msgid "%(count)s lot past its expiry date"
+msgid_plural "%(count)s lots past their expiry date"
+msgstr[0] "%(count)s parti over holdbarhetsdatoen"
+msgstr[1] "%(count)s partier over holdbarhetsdatoen"
 
 #, python-format
 msgid "%(count)s member"
@@ -1051,6 +1069,12 @@ msgid "%(count)s notice due at once"
 msgid_plural "%(count)s notices due at once"
 msgstr[0] "%(count)s melding som skal sendes straks"
 msgstr[1] "%(count)s meldinger som skal sendes straks"
+
+#, python-format
+msgid "%(count)s notice to file at once"
+msgid_plural "%(count)s notices to file at once"
+msgstr[0] "%(count)s varsel som må sendes straks"
+msgstr[1] "%(count)s varsler som må sendes straks"
 
 #, python-format
 msgid "%(count)s of them for the whole farm"
@@ -1111,6 +1135,12 @@ msgstr[0] "%(count)s utstyrsenhet er ikke knyttet til noe system."
 msgstr[1] "%(count)s utstyrsenheter er ikke knyttet til noe system."
 
 #, python-format
+msgid "%(count)s place over its capacity"
+msgid_plural "%(count)s places over their capacity"
+msgstr[0] "%(count)s sted over kapasiteten"
+msgstr[1] "%(count)s steder over kapasiteten"
+
+#, python-format
 msgid "%(count)s place waits for a water sample today"
 msgid_plural "%(count)s places wait for a water sample today"
 msgstr[0] "%(count)s sted venter på en vannprøve i dag"
@@ -1127,6 +1157,12 @@ msgid "%(count)s production department is not on any site."
 msgid_plural "%(count)s production departments are not on any site."
 msgstr[0] "%(count)s produksjonsavdeling tilhører ingen lokalitet."
 msgstr[1] "%(count)s produksjonsavdelinger tilhører ingen lokalitet."
+
+#, python-format
+msgid "%(count)s record went along"
+msgid_plural "%(count)s records went along"
+msgstr[0] "%(count)s post fulgte med"
+msgstr[1] "%(count)s poster fulgte med"
 
 #, python-format
 msgid "%(count)s record you may not see"
@@ -1844,6 +1880,10 @@ msgid "%(kind)s “%(record)s” came back without its %(field)s “%(was)s”. 
 msgstr "%(kind)s «%(record)s» kom tilbake uten %(field)s «%(was)s». %(why)s"
 
 #, python-format
+msgid "%(kind)s “%(record)s” is back."
+msgstr "%(kind)s «%(record)s» er tilbake."
+
+#, python-format
 msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
 msgstr "%(kind)s «%(record)s» er slettet: %(field)s settes ikke tilbake."
 
@@ -1866,6 +1906,10 @@ msgstr "%(kind)s «%(record)s» beholder %(field)s «%(now)s», satt etter slett
 #, python-format
 msgid "%(kind)s: %(left)s of %(allowed)s days left in %(year)s"
 msgstr "%(kind)s: %(left)s av %(allowed)s dager igjen i %(year)s"
+
+#, python-format
+msgid "%(kind)s: show all that match"
+msgstr "%(kind)s: vis alle treff"
 
 #, python-format
 msgid ""
@@ -2481,6 +2525,10 @@ msgstr "«%(reason)s» er ikke en grunn til å avlive %(batch)s."
 #, python-format
 msgid "%(record)s is the primary one"
 msgstr "%(record)s er den primære"
+
+#, python-format
+msgid "%(record)s was not brought back: %(reasons)s"
+msgstr "%(record)s ble ikke hentet tilbake: %(reasons)s"
 
 #, python-format
 msgid "%(record)s was not restored: %(reasons)s"
@@ -3796,6 +3844,9 @@ msgid "A connection is an MQTT broker the ingest service listens to. Its devices
 msgstr ""
 "En tilkobling er en MQTT-broker som innhentingstjenesten lytter til. Apparatene dens bestemmer "
 "hvilke emner."
+
+msgid "A conversation is not deleted: a person leaves it, and what was written stays."
+msgstr "En samtale slettes ikke: en person forlater den, og det som er skrevet, blir stående."
 
 msgid "A correction cannot have been filed before the report it corrects."
 msgstr "En korrigering kan ikke være sendt inn før rapporten den korrigerer."
@@ -5595,6 +5646,10 @@ msgstr "Legg til enhet"
 msgid "Added"
 msgstr "Lagt til"
 
+msgctxt "on a page"
+msgid "Added"
+msgstr "Legges til"
+
 #, python-format
 msgid "Added by %(who)s, %(when)s"
 msgstr "Lagt til av %(who)s, %(when)s"
@@ -5829,6 +5884,9 @@ msgstr "Alle handlinger"
 msgid "All adult female lice found on the fish examined, with or without egg strings."
 msgstr "Alle voksne hunnlus funnet på fisken som ble undersøkt, med eller uten eggstrenger."
 
+msgid "All areas"
+msgstr "Alle områder"
+
 msgid "All batches"
 msgstr "Alle fiskegrupper"
 
@@ -5840,6 +5898,9 @@ msgstr "Alle årsaker"
 
 msgid "All conversations"
 msgstr "Alle samtaler"
+
+msgid "All deleted records"
+msgstr "Alle slettede poster"
 
 msgid "All departments"
 msgstr "Alle avdelinger"
@@ -6361,6 +6422,9 @@ msgstr "En annen publisert kilde"
 msgid "Another question has this number."
 msgstr "Et annet spørsmål har dette nummeret."
 
+msgid "Another record has this name now. Give this one a new name to bring it back."
+msgstr "En annen post har dette navnet nå. Gi denne et nytt navn for å hente den tilbake."
+
 msgid "Another replicate of this group has this number."
 msgstr "Et annet replikat i denne gruppen har dette nummeret."
 
@@ -6468,6 +6532,9 @@ msgstr "Antibakterielt"
 
 msgid "Antifungal"
 msgstr "Soppmiddel"
+
+msgid "Any"
+msgstr "Alle"
 
 msgid "Any active location, on this site or another."
 msgstr "Hvilken som helst aktiv lagerplass, på denne lokaliteten eller en annen."
@@ -6614,8 +6681,14 @@ msgstr "Område ikke satt: den strengeste grensen gjelder (Anlegg › Lokalitete
 msgid "Area or site"
 msgstr "Område eller lokalitet"
 
+msgid "Areas"
+msgstr "Områder"
+
 msgid "Areas and sites"
 msgstr "Områder og lokaliteter"
+
+msgid "Areas that need a look"
+msgstr "Områder som trenger oppmerksomhet"
 
 msgid "Arrival of sensor readings"
 msgstr "Mottak av sensormålinger"
@@ -7365,6 +7438,12 @@ msgstr "Pauser"
 msgid "Brief description of the site"
 msgstr "Kort beskrivelse av lokaliteten"
 
+msgid "Bring back"
+msgstr "Hent tilbake"
+
+msgid "Bring these back first; this record belongs to them:"
+msgstr "Hent disse tilbake først; denne posten hører til dem:"
+
 msgid "Broker"
 msgstr "Broker"
 
@@ -7640,6 +7719,9 @@ msgstr "Kalibreringer kan legges til når kanalen er opprettet."
 
 msgid "Calibrations can be added once the equipment is created."
 msgstr "Kalibreringer kan legges til når utstyret er opprettet."
+
+msgid "Can be brought back"
+msgstr "Kan hentes tilbake"
 
 #, python-format
 msgid "Can no longer read tasks: %(names)s"
@@ -8746,6 +8828,9 @@ msgstr "Innleid"
 msgid "Control"
 msgstr "Kontroll"
 
+msgid "Control centre"
+msgstr "Kontrollsenter"
+
 msgid "Control group"
 msgstr "Kontrollgruppe"
 
@@ -8839,6 +8924,13 @@ msgstr "Rett vannprøven"
 
 msgid "Corrected"
 msgstr "Rettet"
+
+msgctxt "on a page"
+msgid "Corrected"
+msgstr "Rettes"
+
+msgid "Corrected on its page"
+msgstr "Rettes på siden sin"
 
 msgid "Correction"
 msgstr "Korrigering"
@@ -9460,6 +9552,13 @@ msgstr "Slettet"
 msgid "Deleted by"
 msgstr "Slettet av"
 
+msgctxt "on a page"
+msgid "Deleted or voided"
+msgstr "Slettes eller annulleres"
+
+msgid "Deleted records"
+msgstr "Slettede poster"
+
 msgid "Deleted row"
 msgstr "Slettet rad"
 
@@ -10065,6 +10164,9 @@ msgstr ""
 "Hvert element trenger et kort navn: en liten bokstav, deretter opptil 15 bokstaver, sifre, - "
 "eller _."
 
+msgid "Each with its way back"
+msgstr "Hver med veien tilbake"
+
 #, python-format
 msgid ""
 "Earlier result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on "
@@ -10379,6 +10481,9 @@ msgstr "Registreres på nytt i stedet for den annullerte %(operation)s fra %(dat
 msgid "Entered again in place of the voided treatment with %(what)s of %(date)s."
 msgstr "Registreres på nytt i stedet for den annullerte behandlingen med %(what)s fra %(date)s."
 
+msgid "Entered again on its page"
+msgstr "Registreres på nytt på siden sin"
+
 #, python-format
 msgid ""
 "Entered as %(value)s mg/L as PO₄; stored as phosphorus (PO₄-P), divided by %(factor)s (the molar "
@@ -10517,6 +10622,9 @@ msgstr "Hvert aktive punkt"
 
 msgid "Every alarm"
 msgstr "Alle alarmer"
+
+msgid "Every area is being read…"
+msgstr "Alle områder leses…"
 
 msgid "Every band has an SFR in every temperature column."
 msgstr "Hvert bånd har en SFR i hver temperaturkolonne."
@@ -11412,6 +11520,9 @@ msgstr "Filtreringsfinhet"
 msgid "Fin damage"
 msgstr "Finneskader"
 
+msgid "Find a page, a kind of record or a record"
+msgstr "Finn en side, en posttype eller en post"
+
 msgid "Findings"
 msgstr "Funn"
 
@@ -11463,6 +11574,9 @@ msgstr ""
 "virkelige, eldre enn korreksjonsvinduet tillater for noen annen registrering; antallet og vekten "
 "er overtakelsesdagens. Bare plattformeieren registrerer dem, og hver står i aktivitetsloggen som "
 "kritisk."
+
+msgid "Fish and stock"
+msgstr "Fisk og beholdning"
 
 msgid "Fish are held in the tanks, ponds and cages of Setup."
 msgstr "Fisken holdes i karene, dammene og merdene i Oppsett."
@@ -13735,24 +13849,38 @@ msgid_plural "It carried %(count)d harvests: keep “%(category)s” ticked."
 msgstr[0] "Den fraktet %(count)d høsting: la «%(category)s» stå avkrysset."
 msgstr[1] "Den fraktet %(count)d høstinger: la «%(category)s» stå avkrysset."
 
+msgid "It comes back as it was, with what went along."
+msgstr "Den kommer tilbake slik den var, sammen med det som fulgte med."
+
+msgid "It comes back as it was."
+msgstr "Den kommer tilbake slik den var."
+
 msgid "It decides whose people a person sees: those whose role has Everyone on Employees choose it."
 msgstr "Det avgjør hvilke ansatte en person ser: det velges av dem som har Alle på Ansatte i rollen sin."
 
 msgid ""
 "It disappears from every list but is not erased: the record stays in the database and the "
-"activity log keeps its history. It is not restored from the admin: one deleted by mistake is "
-"entered again on its page."
+"activity log keeps its history. It does not come back: one deleted by mistake is entered again on"
+" its page."
 msgstr ""
-"Den forsvinner fra alle lister, men slettes ikke: registreringen blir stående i databasen, og "
-"aktivitetsloggen beholder historikken. Den gjenopprettes ikke fra administrasjonen: en som er "
-"slettet ved en feil, registreres på nytt på sin egen side."
+"Den forsvinner fra alle lister, men blir ikke slettet for godt: registreringen blir i databasen, "
+"og aktivitetsloggen beholder historikken. Den kommer ikke tilbake: en som er slettet ved en feil,"
+" registreres på nytt på siden sin."
 
 msgid ""
 "It disappears from every list but is not erased: the record stays in the database, the activity "
-"log keeps its history, and it can be restored from the admin."
+"log keeps its history, and the platform admin can bring it back on the page Deleted records."
 msgstr ""
-"Den forsvinner fra alle lister, men blir ikke slettet: posten blir i databasen, aktivitetsloggen "
-"beholder historikken, og den kan gjenopprettes fra administrasjonspanelet."
+"Den forsvinner fra alle lister, men blir ikke slettet for godt: posten blir i databasen, "
+"aktivitetsloggen beholder historikken, og plattformadministratoren kan hente den tilbake på siden"
+" Slettede poster."
+
+msgid ""
+"It does not come back: it is entered again on its page, where the checks run, and what was "
+"recorded first stays readable here."
+msgstr ""
+"Den kommer ikke tilbake: den registreres på nytt på siden sin, der kontrollene kjøres, og det som"
+" ble registrert først, kan fortsatt leses her."
 
 msgid "It ends soon, or cannot be read. Once it has ended, browsers refuse to open the console."
 msgstr "Det utløper snart, eller kan ikke leses. Når det er utløpt, nekter nettlesere å åpne konsollen."
@@ -14056,6 +14184,9 @@ msgstr "Fôringstildelingen av karet avsluttes samtidig."
 msgid "Its first day has not come yet."
 msgstr "Den første dagen har ikke kommet ennå."
 
+msgid "Its last changes"
+msgstr "De siste endringene i den"
+
 msgid "Its last run failed. It is tried again at its next turn."
 msgstr "Siste kjøring mislyktes. Den prøves igjen neste gang den står for tur."
 
@@ -14249,6 +14380,15 @@ msgstr "Alarmslag"
 msgid "Kind of loss"
 msgstr "Type tap"
 
+msgid "Kind of record"
+msgstr "Posttype"
+
+msgid "Kinds of record"
+msgstr "Posttyper"
+
+msgid "Kinds of record on a page"
+msgstr "Posttyper på en side"
+
 msgid "Kinds of report"
 msgstr "Rapporttyper"
 
@@ -14333,6 +14473,9 @@ msgstr "Siste sikkerhetskopi"
 
 msgid "Last calibration"
 msgstr "Siste kalibrering"
+
+msgid "Last changes"
+msgstr "Siste endringer"
 
 msgid "Last commit at"
 msgstr "Siste commit"
@@ -14828,6 +14971,9 @@ msgstr "Lengdegrad"
 
 msgid "Longitude is required for a sea cage."
 msgstr "Lengdegrad er påkrevd for en merd."
+
+msgid "Look"
+msgstr "Se"
 
 msgid "Look at it"
 msgstr "Se på den"
@@ -16108,6 +16254,9 @@ msgstr "Ingen dag er planlagt."
 msgid "No dead letters."
 msgstr "Ingen ulagrede meldinger."
 
+msgid "No deleted record matches these filters."
+msgstr "Ingen slettet post passer med disse filtrene."
+
 msgid "No delivery time: set one on the feed or its manufacturer."
 msgstr "Ingen leveringstid: sett en på fôret eller produsenten."
 
@@ -16478,6 +16627,9 @@ msgid ""
 msgstr ""
 "Ingen av eierne av denne kanalen kan bruke Meldinger lenger. Du har vært medlem lengst, så nå "
 "styrer du den."
+
+msgid "No page does it yet"
+msgstr "Ingen side gjør det ennå"
 
 msgid ""
 "No parameter has a sampling interval (Reference data › Water freshness), so no unit is said to "
@@ -17103,6 +17255,9 @@ msgstr "Trengs ikke"
 msgid "Not needed for a notice given by telephone."
 msgstr "Trengs ikke for et varsel gitt på telefon."
 
+msgid "Not on a page yet"
+msgstr "Ikke på en side ennå"
+
 #, python-format
 msgid ""
 "Not one card a page can be read from %(distance)s m on this screen: read it from %(farthest)s m "
@@ -17341,6 +17496,9 @@ msgstr ""
 "nøyaktig dette emnet, også store og små bokstaver: brokeren forkaster en melding på et annet emne"
 " uten et ord."
 
+msgid "Nothing has been deleted yet."
+msgstr "Ingenting er slettet ennå."
+
 #, python-format
 msgid "Nothing has been heard from the server for %(age)s."
 msgstr "Ingenting er hørt fra serveren på %(age)s."
@@ -17363,6 +17521,10 @@ msgstr "Ingenting antas for en manglende verdi."
 msgid "Nothing is bound here now."
 msgstr "Ingenting er koblet hit nå."
 
+#, python-format
+msgid "Nothing is called “%(q)s”."
+msgstr "Ingenting heter «%(q)s»."
+
 msgid "Nothing is filled in for a missing value."
 msgstr "Ingenting fylles inn for en manglende verdi."
 
@@ -17371,6 +17533,13 @@ msgstr "Ingen beholdning: registrer et varemottak først."
 
 msgid "Nothing is known to be missing: the site is not set up for its reports."
 msgstr "Det er ikke kjent at noe mangler: lokaliteten er ikke satt opp for rapportene sine."
+
+msgid ""
+"Nothing is lost when it is deleted. A record that was deleted comes back with what went along; "
+"one that was voided stays readable and is entered again on its page, where the checks run."
+msgstr ""
+"Ingenting går tapt når det slettes. En slettet post kommer tilbake med det som fulgte med; en "
+"annullert kan fortsatt leses og registreres på nytt på siden sin, der kontrollene kjøres."
 
 msgid "Nothing is owed there: it was filed, closed already or is not due."
 msgstr "Ingenting skal sendes der: det er sendt inn, allerede lukket eller ikke aktuelt."
@@ -17442,6 +17611,9 @@ msgstr "Ingenting på det er datert i dag eller senere."
 msgid "Nothing recorded for this item yet"
 msgstr "Ingenting registrert for denne varen ennå"
 
+msgid "Nothing recorded yet"
+msgstr "Ingenting registrert ennå"
+
 msgid "Nothing to compare"
 msgstr "Ingenting å sammenligne"
 
@@ -17486,6 +17658,9 @@ msgstr "Ingenting ennå"
 
 msgid "Nothing: every report owed for the year so far is filed or closed."
 msgstr "Ingenting: alle rapporter som er aktuelle hittil i året, er sendt inn eller lukket."
+
+msgid "Nothing: everything the program keeps and a person should change has its page."
+msgstr "Ingenting: alt programmet lagrer og en person skal kunne endre, har sin side."
 
 msgid "Notifiable diagnosis"
 msgstr "Meldepliktig diagnose"
@@ -18085,6 +18260,10 @@ msgid "Open %(name)s"
 msgstr "Åpne %(name)s"
 
 #, python-format
+msgid "Open %(page)s"
+msgstr "Åpne %(page)s"
+
+#, python-format
 msgid "Open %(unit)s"
 msgstr "Åpne %(unit)s"
 
@@ -18629,6 +18808,9 @@ msgstr "Siden med det verste kortet (Home)"
 
 msgid "Page(s)"
 msgstr "Side(r)"
+
+msgid "Page, kind or name"
+msgstr "Side, type eller navn"
 
 msgid "Pages"
 msgstr "Sider"
@@ -20232,6 +20414,9 @@ msgstr "Rader %(first)s–%(last)s av %(total)s"
 msgid "Rows %(first)s–%(last)s of %(total)s match"
 msgstr "Rader %(first)s–%(last)s av %(total)s samsvarer"
 
+msgid "Rows in the database"
+msgstr "Rader i databasen"
+
 msgid "Rows of the table, scrolls sideways"
 msgstr "Tabellens rader, rulles sidelengs"
 
@@ -20901,6 +21086,10 @@ msgstr "Se dem under Overvåking"
 
 msgid "Seed"
 msgstr "Frø"
+
+msgctxt "on a page"
+msgid "Seen"
+msgstr "Vises"
 
 msgid "Seen by the person; it is not written to the log."
 msgstr "Sett av personen; den skrives ikke til loggen."
@@ -21970,6 +22159,9 @@ msgstr "Status og notater"
 msgid "Status since"
 msgstr "Status siden"
 
+msgid "Stays as it was written"
+msgstr "Blir stående slik den ble skrevet"
+
 msgid "Steel"
 msgstr "Stål"
 
@@ -22816,6 +23008,9 @@ msgstr "Godkjenningen %(ref)s gikk ut %(day)s."
 msgid "The approval %(ref)s ends on %(day)s, before the last day of the experiment (%(last)s)."
 msgstr "Godkjenningen %(ref)s går ut %(day)s, før den siste dagen av forsøket (%(last)s)."
 
+msgid "The areas could not be read. They are asked for again by themselves."
+msgstr "Områdene kunne ikke leses. De hentes på nytt av seg selv."
+
 msgid "The areas’ rules"
 msgstr "Områdenes regler"
 
@@ -22832,6 +23027,9 @@ msgid ""
 msgstr ""
 "Artskoden i rapportene til myndighetene, tre store bokstaver, f.eks. SAL for laks. Rapportene "
 "sender denne koden, aldri deres egen kode."
+
+msgid "The assistant is not part of the program yet: nobody can make one."
+msgstr "Assistenten er ikke en del av programmet ennå: ingen kan opprette en."
 
 #, python-format
 msgid ""
@@ -23774,6 +23972,17 @@ msgid "The form changed while it was being updated, so nothing is saved yet. Loo
 msgstr ""
 "Skjemaet ble endret mens det ble oppdatert, så ingenting er lagret ennå. Se over det, og lagre "
 "det så."
+
+msgid ""
+"The four columns after the kinds count those a page shows, adds, corrects, and deletes or voids. "
+"A kind that is not corrected is not missing it: a stocking or a feeding is voided and entered "
+"again, so what was recorded first stays readable, and what the program writes itself nobody "
+"changes."
+msgstr ""
+"De fire kolonnene etter posttypene teller dem en side viser, legger til, retter, og sletter eller"
+" annullerer. En type som ikke rettes, mangler ikke noe: en utsetting eller en fôring annulleres "
+"og registreres på nytt, så det som ble registrert først, kan fortsatt leses, og det programmet "
+"selv skriver, endrer ingen."
 
 msgid "The global rule is never deleted: every unit must get a template. Change its template instead."
 msgstr "Den globale regelen slettes aldri: hver enhet må få en mal. Endre malen i stedet."
@@ -24837,6 +25046,9 @@ msgstr ""
 
 msgid "The program"
 msgstr "Programmet"
+
+msgid "The program writes it"
+msgstr "Programmet skriver den"
 
 msgid "The protocol is assigned, so its table is fixed: duplicate it to change it."
 msgstr "Protokollen er tildelt, så tabellen er låst: dupliser den for å endre den."
@@ -26047,6 +26259,9 @@ msgid "The weight measured %(date)s, %(days)s day ago, with no estimate since"
 msgid_plural "The weight measured %(date)s, %(days)s days ago, with no estimate since"
 msgstr[0] "Vekten målt %(date)s, for %(days)s dag siden, uten estimat siden"
 msgstr[1] "Vekten målt %(date)s, for %(days)s dager siden, uten estimat siden"
+
+msgid "The whole program"
+msgstr "Hele programmet"
 
 msgid "The width cannot be more than the length."
 msgstr "Bredden kan ikke være større enn lengden."
@@ -27344,6 +27559,9 @@ msgstr "Trend"
 msgid "Trial restore of the newest backup"
 msgstr "Prøvegjenoppretting av nyeste sikkerhetskopi"
 
+msgid "Try a part of the name or the code. Deleted records are found on their own page."
+msgstr "Prøv en del av navnet eller koden. Slettede poster finnes på sin egen side."
+
 msgid "Try again"
 msgstr "Prøv igjen"
 
@@ -27905,6 +28123,9 @@ msgstr "Annullerte fôringer er ikke listet her: se fôringsregistreringene."
 msgid "Voided stock operation"
 msgstr "Annullert beholdningsoperasjon"
 
+msgid "Voided, and entered again"
+msgstr "Annulleres og registreres på nytt"
+
 msgid "Voltage"
 msgstr "Spenning"
 
@@ -28101,6 +28322,9 @@ msgstr "Vannvolum"
 
 msgid "Water volume (m³)"
 msgstr "Vannvolum (m³)"
+
+msgid "Way back"
+msgstr "Veien tilbake"
 
 msgid "Web address"
 msgstr "Nettadresse"
@@ -28368,6 +28592,12 @@ msgstr "Hva som kan gjøres"
 msgid "What measured the weight, as the pages name it: a sample weighed by hand, a biomass camera."
 msgstr "Hva som målte vekten, slik sidene kaller det: en prøve veid for hånd, et biomassekamera."
 
+msgid "What needs a look comes first"
+msgstr "Det som trenger oppmerksomhet, står først"
+
+msgid "What no page does yet"
+msgstr "Det ingen side gjør ennå"
+
 msgid ""
 "What only the authority can answer, and on which a rule of a report rests. Until a question is "
 "answered the rule is unverified: the report says so when it is filed. Send the questions, write "
@@ -28494,6 +28724,9 @@ msgstr "Det denne listen ikke kan vite"
 msgid "What time was it counted?"
 msgstr "Hva var klokken da det ble telt?"
 
+msgid "What was deleted"
+msgstr "Det som ble slettet"
+
 msgid "What was delivered"
 msgstr "Det som ble levert"
 
@@ -28512,6 +28745,9 @@ msgstr ""
 
 msgid "What was wrong"
 msgstr "Hva som var galt"
+
+msgid "What went along"
+msgstr "Det som fulgte med"
 
 msgid "What would it have done?"
 msgstr "Hva ville den ha gjort?"
@@ -28578,6 +28814,9 @@ msgstr "Når det ble funnet, på lokalitetens klokke."
 
 msgid "When it was observed or said, if it matters."
 msgstr "Når det ble observert eller sagt, om det betyr noe."
+
+msgid "When one is wrong"
+msgstr "Når en er feil"
 
 msgid "When received"
 msgstr "Mottatt"
@@ -28991,6 +29230,9 @@ msgstr "Hvorfor denne kategorien"
 msgid "Why you export it"
 msgstr "Hvorfor du eksporterer"
 
+msgid "Why, and what went along"
+msgstr "Hvorfor, og hva som fulgte med"
+
 msgid "Wider than the parameter’s whole range."
 msgstr "Bredere enn hele parameterens område."
 
@@ -29073,6 +29315,9 @@ msgstr "Villfanget"
 
 msgid "Winter ulcer"
 msgstr "Vintersår"
+
+msgid "With deleted records"
+msgstr "Med slettede poster"
 
 msgid ""
 "With the status Closed: the first day the site takes no fish; until that day it is open. If fish "
@@ -29418,6 +29663,9 @@ msgstr "Du har ingen glemt utstempling å oppgi tidspunkt for. Den kan ha blitt 
 msgid "You left %(channel)s."
 msgstr "Du har forlatt %(channel)s."
 
+msgid "You may not change this kind of record, so you cannot bring it back."
+msgstr "Du kan ikke endre denne posttypen, så du kan ikke hente den tilbake."
+
 msgid "You may not open this page"
 msgstr "Du kan ikke åpne denne siden"
 
@@ -29746,6 +29994,12 @@ msgid "and %(count)s earlier change"
 msgid_plural "and %(count)s earlier changes"
 msgstr[0] "og %(count)s tidligere endring"
 msgstr[1] "og %(count)s tidligere endringer"
+
+#, python-format
+msgid "and %(count)s more"
+msgid_plural "and %(count)s more"
+msgstr[0] "og %(count)s til"
+msgstr[1] "og %(count)s til"
 
 #, python-format
 msgid "and %(count)s more: all alarms"
@@ -31467,6 +31721,12 @@ msgid "now %(value)s, %(source)s"
 msgstr "nå %(value)s, %(source)s"
 
 #, python-format
+msgid "of %(total)s area"
+msgid_plural "of %(total)s areas"
+msgstr[0] "av %(total)s område"
+msgstr[1] "av %(total)s områder"
+
+#, python-format
 msgid "of %(total)s sampling point"
 msgid_plural "of %(total)s sampling points"
 msgstr[0] "av %(total)s prøvepunkt"
@@ -31477,6 +31737,10 @@ msgid "of %(total)s unit"
 msgid_plural "of %(total)s units"
 msgstr[0] "av %(total)s enhet"
 msgstr[1] "av %(total)s enheter"
+
+#, python-format
+msgid "of %(total)s; the others are kept for the program itself"
+msgstr "av %(total)s; de andre lagres for programmet selv"
 
 msgid "of sea water of this salinity"
 msgstr "sjøvannets ved denne saliniteten"
@@ -32765,6 +33029,9 @@ msgstr "«Åpnet» er hvor ofte denne regelen åpnet en alarm i disse dagene, sl
 
 msgid "“Weigh soon” comes before “Weigh now”."
 msgstr "«Veg snart» kommer før «Vei nå»."
+
+msgid "“–”: the area has nothing of its own to watch, or you may not read it."
+msgstr "«–»: området har ikke noe eget å følge med på, eller du kan ikke lese det."
 
 msgid "‰"
 msgstr "‰"

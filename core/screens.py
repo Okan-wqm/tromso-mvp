@@ -40,7 +40,7 @@ SCREENS = {
         edit=no('a kept link belongs to the delete that cleared it'),
         delete=no('removed by the code: the restore of that delete puts the link back and removes the row '
                   '(core.softdelete.restore)'),
-        read=no('read only by the restore of a delete (the admin\'s Restore), to put back what the delete cleared'),
+        read=no('read only by the restore of a delete (Deleted records), to put back what the delete cleared'),
         note='A system\'s delete takes its units out of it; its restore puts them back (behaviour catalogue 2-G9).',
         columns={'*': system('written by core.softdelete.execute when a delete clears the link')},
     ),

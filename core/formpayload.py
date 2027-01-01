@@ -329,17 +329,18 @@ def unshown_visible_fields(form):
 
 def delete_outcome(obj, plan):
     """What deleting does, said on the delete confirmation in both looks (the one place it is chosen): erased outright,
-    or soft deleted and restored from the admin, or, for a record its service alone writes (`service_written`), soft
-    deleted with no restore: one removed by mistake is entered again on its page (the data map says the same)."""
+    or soft deleted and brought back on the page Deleted records, or, for one that page does not bring back
+    (core.datamap.restorable: a record its service alone writes), entered again on its page (the data map says the same)."""
     from django.utils.translation import gettext as _
+
+    from .datamap import restorable
     if plan is None:
         return _('This removes it permanently. The activity log keeps a record that it was deleted.')
-    if getattr(obj, 'service_written', False):
+    if not restorable(type(obj)):
         return _('It disappears from every list but is not erased: the record stays in the database and the activity '
-                 'log keeps its history. It is not restored from the admin: one deleted by mistake is entered again on '
-                 'its page.')
+                 'log keeps its history. It does not come back: one deleted by mistake is entered again on its page.')
     return _('It disappears from every list but is not erased: the record stays in the database, the activity log keeps '
-             'its history, and it can be restored from the admin.')
+             'its history, and the platform admin can bring it back on the page Deleted records.')
 
 
 def delete_payload(obj, plan, name, *, action, cancel, losing=()):

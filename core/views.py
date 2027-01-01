@@ -1,5 +1,3 @@
-from datetime import datetime, time
-
 from django.conf import settings
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required, permission_required
@@ -9,14 +7,14 @@ from django.db import transaction
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 from django.urls import Resolver404, resolve
-from django.utils import timezone, translation
+from django.utils import translation
 from django.utils.formats import number_format
 from django.utils.functional import cached_property
 from django.utils.translation import gettext
 from django.views import i18n
 
 from .crud import is_modal
-from .dates import company_zone, read_day
+from .dates import edge, read_day
 from . import accountmail, audit, logsaid, sealing, signin
 from .find import matching
 from .language import account_language, is_supported, remember_in_browser, save_account_language
@@ -83,9 +81,7 @@ def set_language(request):
 def _day(request, value, end=False):
     """The start (or the end) of the day typed in a filter, in the language's format or ISO (core.dates.read_day)."""
     day = read_day(value, request)
-    if day is None:
-        return None
-    return timezone.make_aware(datetime.combine(day, time.max if end else time.min), company_zone())
+    return None if day is None else edge(day, end)
 
 
 class CountedPages(Paginator):

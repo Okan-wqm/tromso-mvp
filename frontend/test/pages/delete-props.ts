@@ -3,7 +3,7 @@
 const BASE = {
   action: '/hr/settings/leave-types/7/delete/', cancel: '/hr/settings/leave-types/', cancelLabel: 'Cancel', csrfToken: 'test-token',
   question: 'Delete “Test annual leave”?', heading: 'Delete leave type', submit: 'Delete leave type',
-  outcome: 'It disappears from every list but is not erased: the record stays in the database, the activity log keeps its history, and it can be restored from the admin.',
+  outcome: 'It disappears from every list but is not erased: the record stays in the database, the activity log keeps its history, and the platform admin can bring it back on the page Deleted records.',
 };
 
 export const BLOCKED_PROPS = {

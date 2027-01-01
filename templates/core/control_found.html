@@ -1,0 +1,38 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} What the Control centre's search found (core.control.search): pages, kinds of record, and records by their kind. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+{% include "core/_control_search.html" %}
+<p><a href="{% url 'core:control' %}">{% trans "All areas" %}</a></p>
+{% if not pages and not kinds and not records %}
+<div class="ui-empty"><p class="ui-empty-title">{% blocktrans trimmed %}Nothing is called “{{ q }}”.{% endblocktrans %}</p><p>{% trans "Try a part of the name or the code. Deleted records are found on their own page." %} <a href="{% url 'core:deleted' %}?q={{ q|urlencode }}">{% trans "Deleted records" %}</a></p></div>
+{% else %}
+<div class="ui-plates">
+{% if records %}
+<section class="ui-plate" data-span="6" aria-labelledby="found-records">
+  <div class="ui-plate-head"><h2 id="found-records">{% trans "Records" %}</h2></div>
+  <ul class="ui-list" role="list">
+    {% for group in records %}{% for record in group.records %}<li class="ui-list-item"><span class="ui-list-main"><a href="{{ record.url }}">{{ record.name }}</a><span class="ui-cell-sub">{{ group.kind }}</span></span></li>
+    {% endfor %}{% if group.more %}<li class="ui-list-item"><a href="{{ group.url }}?q={{ q|urlencode }}">{% blocktrans trimmed with kind=group.kind %}{{ kind }}: show all that match{% endblocktrans %}</a></li>
+    {% endif %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if pages %}
+<section class="ui-plate" data-span="6" aria-labelledby="found-pages">
+  <div class="ui-plate-head"><h2 id="found-pages">{% trans "Pages" %}</h2></div>
+  <ul class="ui-list" role="list">{% for page in pages %}<li class="ui-list-item"><a href="{{ page.url }}">{{ page.label }}</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if kinds %}
+<section class="ui-plate" data-span="6" aria-labelledby="found-kinds">
+  <div class="ui-plate-head"><h2 id="found-kinds">{% trans "Kinds of record" %}</h2></div>
+  <ul class="ui-list" role="list">{% for kind in kinds %}<li class="ui-list-item"><span class="ui-list-main">{% if kind.page %}<a href="{{ kind.page.url }}">{{ kind.name }}</a>{% else %}<a href="{% url 'core:database_table' kind.table.name %}">{{ kind.name }}</a>{% endif %}<span class="ui-cell-sub">{{ kind.table.description }}</span></span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+</div>
+{% endif %}
+{% endblock %}

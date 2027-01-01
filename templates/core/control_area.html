@@ -1,0 +1,46 @@
+{% extends base_template %}
+{% load i18n l10n %}
+{% comment %} An area of the Control centre (core.control.control_area): its kinds of record, each with the page it is on, its Add, what is
+   done when one is wrong, and its table in the database viewer. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'core:control' %}">{% trans "All areas" %}</a>{% if total.deleted %} · <a href="{% url 'core:deleted' %}?area={{ area.key }}">{% trans "Deleted records" %}</a>{% endif %}</p>
+{% if signs or status == "ok" %}<p>{% include "core/_control_signs.html" %}</p>{% endif %}
+<nav class="ui-tabs" aria-label="{% trans "Kinds of record" %}">
+  {% for key, label, count, current in tabs %}<a class="ui-tab{% if current %} is-current{% endif %}" href="{% url 'core:control_area' area.key %}{% if key %}?show={{ key }}{% endif %}"{% if current %} aria-current="page"{% endif %}>{{ label }} <span class="count">{{ count }}</span></a>{% endfor %}
+</nav>
+<div class="ui-plates">
+<section class="ui-plate" aria-labelledby="area-kinds">
+  <div class="ui-plate-head"><h2 id="area-kinds">{% trans "Kinds of record" %}</h2></div>
+  {% if kinds %}
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="area-kinds">
+    <table class="ui-table">
+      <thead><tr><th scope="col">{% trans "Kind of record" %}</th><th scope="col">{% trans "Where" %}</th><th scope="col">{% trans "When one is wrong" %}</th><th scope="col" class="num">{% trans "Rows" %}</th><th scope="col" class="num">{% trans "Deleted" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
+      <tbody>
+        {% for kind in kinds %}<tr>
+          <th scope="row">{{ kind.name }}<span class="ui-cell-sub">{{ kind.table.description }}</span></th>
+          <td>{% if kind.page %}<a href="{{ kind.page.url }}">{{ kind.page.name }}</a><span class="ui-cell-sub">{{ kind.page.path }}</span>{% else %}{% trans "Database" %}{% endif %}</td>
+          <td>{{ kind.mended }}</td>
+          <td class="num">{% if kind.counts.estimated %}≈ {% endif %}{{ kind.counts.rows|localize }}</td>
+          <td class="num">{% if kind.deleted %}<a href="{% url 'core:deleted' %}?kind={{ kind.table.name }}">{{ kind.deleted|localize }}</a>{% else %}{{ kind.deleted|default_if_none:"–" }}{% endif %}</td>
+          <td class="ui-actions"><div class="ui-row-actions">{% if kind.add %}<a class="ui-btn" data-variant="link" href="{{ kind.add }}">{% trans "Add" %}<span class="sr-only"> {{ kind.name }}</span></a>{% endif %}<a class="ui-btn" data-variant="link" href="{% url 'core:database_table' kind.table.name %}">{% trans "Table" %}<span class="sr-only"> {{ kind.name }}</span></a></div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<div class="ui-empty"><p class="ui-empty-title">{% trans "Nothing to show." %}</p></div>{% endif %}
+</section>
+{% if missing %}
+<section class="ui-plate" aria-labelledby="area-missing">
+  <div class="ui-plate-head"><h2 id="area-missing">{% trans "What no page does yet" %}</h2></div>
+  <ul class="ui-list" role="list">
+    {% for each in missing %}<li class="ui-list-item"><span class="ui-list-main"><span>{{ each.kind.name }}</span><span class="ui-cell-sub">{{ each.words }}</span></span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+</div>
+{% endblock %}

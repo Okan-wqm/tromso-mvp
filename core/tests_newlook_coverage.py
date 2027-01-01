@@ -57,6 +57,7 @@ GAPS = {
 }
 
 RESTYLED = {
+    'core:deleted': 'one server-drawn table for both looks, in the new class names (README, Control centre and Deleted records)',
     'farm:water_calculator': 'its UI_NEXT branches and the [data-ui="next"] .calc-* rules (NEXT-P)',
     'monitoring:monitor': 'monitor-next.css and the next cards (NEXT-P; the Big card and wall on wip/ui-big-card)',
 }
@@ -76,6 +77,7 @@ UNREACHED = {
     'alarms:alarm_note': POST,
     'alarms:alarm_list_part': FRAGMENT,
     'alarms:alarm_watch_notice': FRAGMENT,
+    'core:control_board': FRAGMENT,
     'core:database_export': FILE,
     'core:recorded': 'the link of the flash a create form sent twice is answered with (core.already): the walk sends no form twice',
     'core:set_language': POST_BACK,

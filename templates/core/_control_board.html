@@ -1,0 +1,47 @@
+{% load i18n l10n dates readpage %}{% comment %} The Control centre's board (core.control.control_board), asked for by the page once it stands (every area is read and every table
+   counted: seconds, after ten years): the whole in four figures, every area with what of it needs a look first, what no page does yet,
+   and the last changes. {% endcomment %}<section class="ui-plate" aria-labelledby="control-whole">
+  <div class="ui-plate-head"><h2 id="control-whole">{% trans "The whole program" %}</h2><span class="ui-plate-meta"><time datetime="{{ now|date:'c' }}">{{ now|company_clock|date:"DATETIME_FORMAT" }}</time></span></div>
+  <div class="ui-tiles">
+    <div class="ui-tile"{% if looks %} data-status="{{ looks.0.status }}"{% endif %}><span class="ui-tile-label">{% if looks %}{% include "icons/_icon.html" with name="alert" %}{% endif %}<span class="ui-tile-label-text">{% trans "Areas that need a look" %}</span></span><span class="ui-tile-value">{{ looks|length }}</span><span class="ui-tile-sub">{% blocktrans trimmed count total=lines|length %}of {{ total }} area{% plural %}of {{ total }} areas{% endblocktrans %}</span></div>
+    <div class="ui-tile"><span class="ui-tile-label"><span class="ui-tile-label-text">{% trans "Kinds of record on a page" %}</span></span><span class="ui-tile-value">{{ total.read }}</span><span class="ui-tile-sub">{% blocktrans trimmed with total=total.kinds %}of {{ total }}; the others are kept for the program itself{% endblocktrans %}</span></div>
+    <a class="ui-tile" href="{% url 'core:database' %}"><span class="ui-tile-label"><span class="ui-tile-label-text">{% trans "Rows in the database" %}</span></span><span class="ui-tile-value">{% if total.estimated %}≈ {% endif %}{{ total.rows|localize }}</span><span class="ui-tile-sub">{% trans "Database" %}</span></a>
+    <a class="ui-tile" href="{% url 'core:deleted' %}"><span class="ui-tile-label"><span class="ui-tile-label-text">{% trans "Deleted records" %}</span></span><span class="ui-tile-value">{{ total.deleted|localize }}</span><span class="ui-tile-sub">{% trans "Each with its way back" %}</span></a>
+  </div>
+</section>
+<section class="ui-plate" aria-labelledby="control-areas">
+  <div class="ui-plate-head"><h2 id="control-areas">{% trans "Areas" %}</h2><span class="ui-plate-meta">{% trans "What needs a look comes first" %}</span></div>
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="control-areas">
+    <table class="ui-table">
+      <thead><tr><th scope="col">{% trans "Area" %}</th><th scope="col">{% trans "Needs a look" %}</th><th scope="col" class="num">{% trans "Kinds of record" %}</th><th scope="col" class="num ui-not-phone">{% trans "Seen" context "on a page" %}</th><th scope="col" class="num ui-not-phone">{% trans "Added" context "on a page" %}</th><th scope="col" class="num ui-not-phone">{% trans "Corrected" context "on a page" %}</th><th scope="col" class="num ui-not-phone">{% trans "Deleted or voided" context "on a page" %}</th><th scope="col" class="num">{% trans "Rows" %}</th><th scope="col" class="num">{% trans "Deleted" %}</th></tr></thead>
+      <tbody>
+        {% for line in lines %}<tr{% if line.status == "critical" or line.status == "warning" %} data-status="{{ line.status }}"{% endif %}>
+          <th scope="row"><a class="ui-with-icon" href="{% url 'core:control_area' line.area.key %}">{% include "icons/_icon.html" with name=line.area.icon %}{{ line.area.label }}</a></th>
+          <td data-wide>{% include "core/_control_signs.html" with status=line.status signs=line.signs %}</td>
+          <td class="num">{{ line.kinds }}</td><td class="num ui-not-phone">{{ line.read }}</td><td class="num ui-not-phone">{{ line.create }}</td><td class="num ui-not-phone">{{ line.edit }}</td><td class="num ui-not-phone">{{ line.delete }}</td>
+          <td class="num">{% if line.estimated %}≈ {% endif %}{{ line.rows|localize }}</td>
+          <td class="num">{% if line.deleted %}<a href="{% url 'core:deleted' %}?area={{ line.area.key }}">{{ line.deleted|localize }}</a>{% else %}0{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="ui-plate-body"><p class="panel-help"><span class="ui-not-phone">{% trans "The four columns after the kinds count those a page shows, adds, corrects, and deletes or voids. A kind that is not corrected is not missing it: a stocking or a feeding is voided and entered again, so what was recorded first stays readable, and what the program writes itself nobody changes." %}</span> {% trans "“–”: the area has nothing of its own to watch, or you may not read it." %}</p></div>
+</section>
+<section class="ui-plate" data-span="6" aria-labelledby="control-missing">
+  <div class="ui-plate-head"><h2 id="control-missing">{% trans "What no page does yet" %}</h2></div>
+  {% if missing %}<ul class="ui-list" role="list">
+    {% for each in missing %}<li class="ui-list-item"><span class="ui-list-main"><span>{{ each.kind.name }}</span><span class="ui-cell-sub">{{ each.words }}</span></span></li>
+    {% endfor %}
+  </ul>{% else %}<div class="ui-plate-body"><p class="panel-help">{% trans "Nothing: everything the program keeps and a person should change has its page." %}</p></div>{% endif %}
+</section>
+{% if changes is not None %}
+<section class="ui-plate" data-span="6" aria-labelledby="control-changes">
+  <div class="ui-plate-head"><h2 id="control-changes">{% trans "Last changes" %}</h2><a href="{% url 'core:activity_log' %}">{% trans "Activity log" %}</a></div>
+  <ul class="ui-list" role="list">
+    {% for entry in changes %}<li class="ui-list-item"{% if entry.severity == "critical" %} data-status="critical"{% endif %}><span class="ui-list-main"><span>{{ entry.get_action_display }} · {{ entry.shown_type|capfirst }} · {{ entry.shown_label }}</span><span class="ui-cell-sub">{{ entry.recorder }} · <time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|company_clock|date:"DATETIME_FORMAT" }}</time></span></span>{% if entry.severity == "critical" %}{% trans "Critical" as critical %}{% include "ui/_chip.html" with kind="critical" text=critical %}{% endif %}</li>
+    {% empty %}<li class="ui-list-item">{% trans "Nothing to show." %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

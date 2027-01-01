@@ -21,6 +21,7 @@ from . import sealing
 from .text import capfirst
 
 PERMISSION = 'core.browse_database'
+QUICK_FROM = 100_000        # rows: a page that counts every table says more than this as the database's estimate
 
 
 @dataclass(frozen=True)
@@ -123,14 +124,24 @@ class Table:
         is read from the models and asks the database nothing)."""
         return self.name in hypertables()
 
-    def counts(self):
+    def counts(self, quick=False):
         """{'rows': n, 'deleted': n, 'estimated': bool}, the soft-deleted rows counted among the rows; 'deleted' is None
         for a table that does not soft-delete. A hypertable's rows are the database's estimate from its statistics
-        (approximate_row_count; counting a hypertable reads every chunk), its deleted rows not counted."""
+        (approximate_row_count; counting a hypertable reads every chunk), its deleted rows not counted. `quick`, for a page
+        that counts every table at once: one of more than QUICK_FROM rows is said as the database's estimate too, to two
+        figures (ten years of the activity log took four seconds to count), its deleted rows counted all the same."""
         if self.hypertable:
             with connection.cursor() as cursor:
                 cursor.execute('SELECT approximate_row_count(%s::regclass)', [connection.ops.quote_name(self.name)])
                 return {'rows': cursor.fetchone()[0], 'deleted': None, 'estimated': True}
+        if quick and estimates().get(self.name, 0) > QUICK_FROM:
+            about = estimates()[self.name]
+            rounded = round(about, 2 - len(str(about)))
+            deleted = (sealing.narrow(self.model._base_manager.filter(is_deleted=True), said=True).count()
+                       if self.soft_deletable else None)
+            return {'rows': rounded, 'deleted': deleted, 'estimated': True}
+        if quick and not self.model._base_manager.exists():             # nothing there, for whoever looks: no seal to ask
+            return {'rows': 0, 'deleted': 0 if self.soft_deletable else None, 'estimated': False}
         counted = {'rows': Count('pk')}
         if self.soft_deletable:
             counted['deleted'] = Count('pk', filter=Q(is_deleted=True))
@@ -268,8 +279,20 @@ def find(name):
     return next((table for _, tables in sections() for table in tables if table.name == name), None)
 
 
+def estimates():
+    """{table: its rows by the database's own statistics}, asked once a request."""
+    def read():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT relname, reltuples::bigint FROM pg_class WHERE relkind = 'r' "
+                           'AND relnamespace = current_schema()::regnamespace')
+            return dict(cursor.fetchall())
+    return sealing.memo('estimates', read)
+
+
 def hypertables():
-    """The names of the TimescaleDB hypertables, from the catalogue."""
-    with connection.cursor() as cursor:
-        cursor.execute('SELECT hypertable_name FROM timescaledb_information.hypertables')
-        return {name for name, in cursor.fetchall()}
+    """The names of the TimescaleDB hypertables, from the catalogue: asked once a request (a page counts every table)."""
+    def read():
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT hypertable_name FROM timescaledb_information.hypertables')
+            return {name for name, in cursor.fetchall()}
+    return sealing.memo('hypertables', read)

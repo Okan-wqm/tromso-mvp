@@ -46,6 +46,11 @@ def company_today():
     return timezone.localdate(timezone=company_zone())
 
 
+def edge(day, end=False):
+    """The first moment of `day` on the company's clock, or with `end` its last: what a list's filter of days starts and ends at."""
+    return timezone.make_aware(datetime.combine(day, time.max if end else time.min), company_zone())
+
+
 def read_day(text, request=None):
     """The one day parser: the date in `text` (dd.mm.yyyy or ISO in ASCII digits, inside the window), or None. With `request`, a text that is not such a date
     is said back to the person (a list still answers, unfiltered by it)."""

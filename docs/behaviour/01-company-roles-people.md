@@ -17,15 +17,15 @@ views served under two mounts, the rows split by where a person is placed, hr/sc
 | Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:220-239, core/forms.py:151-240, core/models.py:413-510 |
 | Roles, Users | chapter 0 | platform admin only | core/resources.py:19-217 |
 | Activity log (`/activity/`) | read, filter by text, person, record type, action, severity, dates; 50 a page | Activity log: Read (config/access.py:183) | core/views.py:67-108 |
-| Departments (`/hr/departments/`) | list (tree order, head count today), search, status filter, create, edit, delete; restore in the admin | Departments: Read, Create, Edit, Delete (config/access.py:99) | hr/resources/department.py:13-72, hr/forms/office_department.py, hr/models/office_department.py |
+| Departments (`/hr/departments/`) | list (tree order, head count today), search, status filter, create, edit, delete; brought back on Deleted records | Departments: Read, Create, Edit, Delete (config/access.py:99) | hr/resources/department.py:13-72, hr/forms/office_department.py, hr/models/office_department.py |
 | Organization chart (`/hr/organization/`) | read | Departments: Read (config/navigation.py:76) | hr/views.py:312-326, hr/read.py:658 |
 | Team list (`/hr/team/`) and a person's page | list (50 a page), search, filters (department, type, status), read page, create, edit; **no delete** (a last day) | Employees: Read, Create, Edit, All production, Everyone (config/access.py:98) | hr/resources/employee.py:17-141, hr/forms/employee.py, hr/services.py:194-376 |
 | Scheduling settings (`/hr/settings/scheduling/`) | read, edit (one row) | Scheduling settings: Read, Edit (config/access.py:116) | hr/resources/scheduling.py:67-83, hr/models/scheduling.py:134-190 |
-| Shifts (`/hr/settings/shifts/`, no menu line) | list, create, edit, delete; restore in the admin | Shifts (config/access.py:102) | hr/resources/scheduling.py:11-37, hr/models/scheduling.py:32-90 |
-| Holidays (`/hr/settings/holidays/`, no menu line) | list, create, edit, delete; restore in the admin | Holidays (config/access.py:115) | hr/resources/scheduling.py:39-65, hr/models/scheduling.py:93-116 |
-| Leave types (`/hr/settings/leave-types/`, no menu line) | list, create, edit, delete; restore in the admin | Leave types (config/access.py:114) | hr/resources/leave.py:22-45, hr/models/leave.py:15-45 |
-| Extra leave (`/hr/settings/extra-leave/`, no menu line) | list, create, edit, delete: days on top of a type's yearly allowance for one person and year; restore in the admin | Extra leave, and Everyone on Employees | hr/resources/leave.py, hr/leave.py `allowed` |
-| Working time groups (`/hr/settings/working-time/`, no menu line) | list, create, edit, delete; restore in the admin; chosen on the person form | Working time groups | hr/resources/scheduling.py, hr/rules.py `limits_of` |
+| Shifts (`/hr/settings/shifts/`, no menu line) | list, create, edit, delete; brought back on Deleted records | Shifts (config/access.py:102) | hr/resources/scheduling.py:11-37, hr/models/scheduling.py:32-90 |
+| Holidays (`/hr/settings/holidays/`, no menu line) | list, create, edit, delete; brought back on Deleted records | Holidays (config/access.py:115) | hr/resources/scheduling.py:39-65, hr/models/scheduling.py:93-116 |
+| Leave types (`/hr/settings/leave-types/`, no menu line) | list, create, edit, delete; brought back on Deleted records | Leave types (config/access.py:114) | hr/resources/leave.py:22-45, hr/models/leave.py:15-45 |
+| Extra leave (`/hr/settings/extra-leave/`, no menu line) | list, create, edit, delete: days on top of a type's yearly allowance for one person and year; brought back on Deleted records | Extra leave, and Everyone on Employees | hr/resources/leave.py, hr/leave.py `allowed` |
+| Working time groups (`/hr/settings/working-time/`, no menu line) | list, create, edit, delete; brought back on Deleted records; chosen on the person form | Working time groups | hr/resources/scheduling.py, hr/rules.py `limits_of` |
 | Leave requests (`/hr/leave/`) | tabs Pending / Approved / Rejected / All (50 a page), search, file, change a pending one, approve, reject (with a note), cancel, shorten; **no delete** | Leave requests: Read, Create, Edit (= also approve, reject, cancel) (config/access.py:110-113) | hr/resources/leave.py:47-213, hr/views.py:104-197, hr/services.py:552-802 |
 | Shift schedule (`/hr/schedule/`) | the week grid, plan a cell (dialog), plan a batch (`/hr/schedule/plan/`, POST), copy a week (`/hr/schedule/copy/`), change, clear | Shift schedule: Read, Create, Edit, Delete, Crew (config/access.py:103-106) | hr/resources/roster.py, hr/views.py:58-102, hr/services.py:380-550 |
 | Team overview (`/hr/overview/`) | read a week in numbers | Shift schedule: Read; under Production > Team only for someone who leads production people (`LEADERS`, config/navigation.py:172); under Company > HR anyone with that Read whose HR is not all in Production (`OFFICE`, config/navigation.py:80), who sees their own row at least. The view asks only for the Read (hr/views.py:285-288) | hr/views.py:285-301, hr/read.py:598-623 |
@@ -95,7 +95,7 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
   ("A department cannot be nested under itself or under one of its own departments.", hr/forms/office_department.py:52-60).
 - **A department with a department under it is not deleted** (`parent` is PROTECT, hr/models/office_department.py:24-27),
   and one with people placed in it is made inactive, not deleted (`Posting` links are PROTECT, hr/models/posting.py:30-41).
-- Deleted: hidden, kept, logged; restored by the platform admin in the admin, checked like a new one
+- Deleted: hidden, kept, logged; brought back by the platform admin on Deleted records, checked like a new one
   (core/admin.py:26-55, core/softdelete.py:355-432); what its delete took that does not come back is said
   (core/admin.py:51-52). Walked: delete Test Accounts, restore it (version: created 1, deleted 2, restored 3).
 - The list: tree order, the head count the viewer may see today (hr/read.py:78-86), "No manager" / "No site" chips in the
@@ -188,7 +188,7 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
 |---|---|---|---|---|---|
 | platform settings | — | every field, old → new | — | — | Activity log: Read |
 | role, user | chapter 0 | | | | |
-| office department, shift, holiday, leave type, scheduling settings | form fields | changed fields | yes (soft) | in the admin, logged | Activity log: Read |
+| office department, shift, holiday, leave type, scheduling settings | form fields | changed fields | yes (soft) | on Deleted records, logged | Activity log: Read |
 | employee, placement | `add_employee` (hr/services.py:207) | `change_employee`, `move`, `leave_company` | — (a last day) | — | Everyone only (hr/apps.py:13-14) |
 | plan | `plan_day` / `plan_shifts` with any rule warnings (hr/services.py:518-550) | yes | clear (soft, logged) | — | Everyone only |
 | leave request | `file_leave` (reason masked) | change, approve, reject, cancel, shorten | — | — | Everyone only |

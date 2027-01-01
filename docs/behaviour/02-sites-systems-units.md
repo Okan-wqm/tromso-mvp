@@ -99,7 +99,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   delete puts them back**: the delete keeps each cleared link it may put back (`AuditedModel.relinked_on_restore`,
   `core.models.DetachedLink`), and the restore puts each back, logged on the unit, unless the unit was deleted, put
   into another loop or moved to another site since, or a medicine withdrawal its loop would change: it stays as it is,
-  and the restore says why, in the reader's language and in the admin's Restore (core/softdelete.py `restore`,
+  and the restore says why, in the reader's language and on the page Deleted records (core/softdelete.py `restore`,
   `_relink`; farm/tests/test_tanks.py `TankDeletePlanTests`).
 - **A system fish on the farm lived in is not deleted once their units were moved out of it** (FAC-1; farm/models/system.py
   `_lived_in`): the water of that time is read from it. The refusal says to set it to Offline instead.

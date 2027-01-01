@@ -1,0 +1,16 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} Company › Administration › Control centre (core.control.control), drawn by the server in both looks: the search, and the board
+   (core/_control_board.html), which the page asks for as soon as it stands (frontend/poll.ts); until then the areas by name, each a way in. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+{% include "core/_control_search.html" %}
+<div class="ui-plates" data-poll="{% url 'core:control_board' %}" data-poll-every="60" data-poll-state="loading" data-unread-text="{% trans "The areas could not be read. They are asked for again by themselves." %}">
+<section class="ui-plate" aria-labelledby="control-areas">
+  <div class="ui-plate-head"><h2 id="control-areas">{% trans "Areas" %}</h2><span class="ui-plate-meta" role="status">{% trans "Every area is being read…" %}</span></div>
+  <ul class="ui-list" role="list">{% for area in areas %}<li class="ui-list-item"><span class="ui-list-main"><a class="ui-with-icon" href="{% url 'core:control_area' area.key %}">{% include "icons/_icon.html" with name=area.icon %}{{ area.label }}</a></span></li>{% endfor %}</ul>
+</section>
+</div>
+{% endblock %}

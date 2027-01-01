@@ -1,0 +1,47 @@
+{% extends base_template %}
+{% load i18n l10n dates folded %}
+{% comment %} Company › Administration › Deleted records (core.deleted.deleted), drawn by the server in both looks: one line per deletion,
+   newest first, with its way back. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<div class="ui-toolbar">
+  <form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="deleted-q">{% trans "Name or code" %}</label><input id="deleted-q" type="search" name="q" value="{{ asked.q }}" placeholder="{% trans "Name or code" %}"></div>{% folded_filters %}
+    <label><span>{% trans "Area" %}</span><select name="area"><option value="">{% trans "All areas" %}</option>{% for key, label in areas %}<option value="{{ key }}"{% if key == asked.area %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label><span>{% trans "Kind of record" %}</span><select name="kind"><option value="">{% trans "All kinds" %}</option>{% for key, label in kinds %}<option value="{{ key }}"{% if key == asked.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label><span>{% trans "Way back" %}</span><select name="back"><option value="">{% trans "Any" %}</option>{% for key, label in ways %}<option value="{{ key }}"{% if key == asked.back %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label><span>{% trans "Deleted by" %}</span><select name="user"><option value="">{% trans "Anyone" %}</option>{% for person in people %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"s" == asked.user %} selected{% endif %}>{{ person|recorder }}</option>{% endfor %}</select></label>
+    <label><span>{% trans "From" %}</span>{% day_input "from" asked.from %}</label>
+    <label><span>{% trans "To" %}</span>{% day_input "to" asked.to %}</label>
+    <button type="submit" class="ui-btn" data-variant="ghost">{% trans "Filter" %}</button>
+    {% if filtered %}<a class="ui-btn" data-variant="ghost" href="{% url 'core:deleted' %}">{% trans "Clear" %}</a>{% endif %}{% endfolded_filters %}
+  </form>
+</div>
+<p class="muted">{% trans "Nothing is lost when it is deleted. A record that was deleted comes back with what went along; one that was voided stays readable and is entered again on its page, where the checks run." %}</p>
+{% if rows %}
+<div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
+  <table class="ui-table">
+    <thead><tr><th scope="col">{% trans "Record" %}</th><th scope="col">{% trans "When" %}</th><th scope="col">{% trans "Who" %}</th><th scope="col">{% trans "Why, and what went along" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
+    <tbody>
+      {% for row in rows %}<tr>
+        <th scope="row"><a href="{% url 'core:deleted_record' row.table row.record.pk %}{% if kept %}?{{ kept }}{% endif %}">{{ row.name }}</a><span class="ui-cell-sub">{{ row.kind }}</span></th>
+        <td>{% if row.record.deleted_at %}<time datetime="{{ row.record.deleted_at|date:'c' }}">{{ row.record.deleted_at|company_clock|date:"DATETIME_FORMAT" }}</time>{% else %}–{% endif %}</td>
+        <td>{{ row.record.deleted_by|recorder }}</td>
+        <td>{{ row.reason|default:"–" }}{% if row.along %}<span class="ui-cell-sub">{% blocktrans trimmed count count=row.along %}{{ count }} record went along{% plural %}{{ count }} records went along{% endblocktrans %}</span>{% endif %}</td>
+        <td class="ui-actions"><div class="ui-row-actions"><a class="ui-btn" data-variant="link" href="{% url 'core:deleted_record' row.table row.record.pk %}{% if kept %}?{{ kept }}{% endif %}">{% if row.back %}{% trans "Bring back" %}{% else %}{% trans "Look" %}{% endif %}<span class="sr-only"> {{ row.name }}</span></a></div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}<div class="ui-empty"><p class="ui-empty-title">{% if filtered %}{% trans "No deleted record matches these filters." %}{% else %}{% trans "Nothing has been deleted yet." %}{% endif %}</p></div>{% endif %}
+{% if page.paginator.num_pages > 1 %}
+<nav class="pager list-pager" aria-label="{% trans "Pages" %}"><span class="pager-links">
+  {% if page.has_previous %}<a class="ui-btn" data-variant="ghost" href="?{% if kept %}{{ kept }}&amp;{% endif %}page={{ page.previous_page_number }}">{% trans "Previous" %}</a>{% endif %}
+  <span>{% blocktrans trimmed with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktrans %}</span>
+  {% if page.has_next %}<a class="ui-btn" data-variant="ghost" href="?{% if kept %}{{ kept }}&amp;{% endif %}page={{ page.next_page_number }}">{% trans "Next" %}</a>{% endif %}
+</span></nav>
+{% endif %}
+{% endblock %}

@@ -33,7 +33,7 @@ def shown_table(name):
 @platform_admin_only
 def overview(request):
     # by the name shown first, in the reader's own alphabet
-    sections = [{'label': label, 'tables': [{'table': table, **table.counts()}
+    sections = [{'label': label, 'tables': [{'table': table, **table.counts(quick=True)}
                                             for table in sorted(tables, key=lambda table: alphabetical(table.label))]}
                 for label, tables in database.sections() if tables]
     if ui.is_next(request):

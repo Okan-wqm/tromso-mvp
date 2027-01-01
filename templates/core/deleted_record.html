@@ -1,0 +1,52 @@
+{% extends base_template %}
+{% load i18n dates readpage %}
+{% comment %} One deleted record (core.deleted.deleted_record): who deleted it, when and why, what went along, its last changes, and its way
+   back: brought back from here, or entered again on its page. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'core:deleted' %}{% if kept %}?{{ kept }}{% endif %}">{% trans "All deleted records" %}</a></p>
+<div class="ui-plates">
+<section class="ui-plate" data-span="6" aria-labelledby="deleted-what">
+  <div class="ui-plate-head"><h2 id="deleted-what">{% trans "What was deleted" %}</h2></div>
+  <div class="ui-plate-body"><dl class="facts">
+    <div><dt>{% trans "Kind of record" %}</dt><dd>{{ eyebrow }}</dd></div>
+    <div><dt>{% trans "Deleted by" %}</dt><dd>{{ record.deleted_by|recorder }}</dd></div>
+    <div><dt>{% trans "When" %}</dt><dd>{% if record.deleted_at %}<time datetime="{{ record.deleted_at|date:'c' }}">{{ record.deleted_at|company_clock|date:"DATETIME_FORMAT" }}</time>{% else %}–{% endif %}</dd></div>
+    <div><dt>{% trans "Why" %}</dt><dd>{{ reason|default:"–" }}</dd></div>
+  </dl></div>
+</section>
+<section class="ui-plate" data-span="6" aria-labelledby="deleted-back">
+  <div class="ui-plate-head"><h2 id="deleted-back">{% trans "Way back" %}</h2></div>
+  <div class="ui-plate-body">
+  {% if back %}
+    {% if missing %}{% notice "warning" %}{% trans "Bring these back first; this record belongs to them:" %}<ul class="ui-notice-items">{% for each in missing %}<li><a href="{{ each.url }}">{{ each.kind }}: {{ each.name }}</a></li>{% endfor %}</ul>{% endnotice %}{% endif %}
+    {% for said in unseen %}{% notice "warning" %}{{ said }}{% endnotice %}{% endfor %}
+    {% if may %}<form method="post" class="ui-form-panel" action="{{ request.path }}{% if kept %}?{{ kept }}{% endif %}">{% csrf_token %}
+      {% if taken %}{% notice "warning" %}{% trans "Another record has this name now. Give this one a new name to bring it back." %}{% endnotice %}
+      {% for field in taken %}<div class="field"><label for="new-{{ field.name }}">{{ field.label }}</label><input id="new-{{ field.name }}" type="text" name="new-{{ field.name }}" value="{{ field.value }}"{% if field.most %} maxlength="{{ field.most }}"{% endif %} required></div>{% endfor %}
+      {% else %}<p>{% if along %}{% trans "It comes back as it was, with what went along." %}{% else %}{% trans "It comes back as it was." %}{% endif %}</p>{% endif %}
+      <div class="ui-form-actions"><button type="submit" class="ui-btn" data-variant="primary">{% trans "Bring back" %}</button></div>
+    </form>{% else %}<p>{% trans "You may not change this kind of record, so you cannot bring it back." %}</p>{% endif %}
+  {% else %}
+    <p>{% trans "It does not come back: it is entered again on its page, where the checks run, and what was recorded first stays readable here." %}</p>
+    {% if page_of %}<p><a class="ui-btn" data-variant="primary" href="{{ page_of.url }}">{% blocktrans trimmed with page=page_of.name %}Open {{ page }}{% endblocktrans %}</a></p>{% endif %}
+  {% endif %}
+  </div>
+</section>
+{% if along %}
+<section class="ui-plate" aria-labelledby="deleted-along">
+  <div class="ui-plate-head"><h2 id="deleted-along">{% trans "What went along" %}</h2></div>
+  <ul class="ui-list" role="list">
+    {% for kind, count, rows, more in along %}<li class="ui-list-item"><span class="ui-list-main"><span>{{ kind }} ({{ count }})</span><span class="ui-cell-sub">{% for row in rows %}{{ row }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if more %} {% blocktrans trimmed count count=more %}and {{ count }} more{% plural %}and {{ count }} more{% endblocktrans %}{% endif %}</span></span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="ui-plate" aria-labelledby="deleted-changes">
+  <div class="ui-plate-head"><h2 id="deleted-changes">{% trans "Its last changes" %}</h2></div>
+  {% trans "Its last changes" as list_label %}{% include "core/_audit_entries.html" with show_record=False %}
+</section>
+</div>
+{% endblock %}

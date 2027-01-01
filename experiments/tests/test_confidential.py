@@ -80,7 +80,9 @@ ROUTE_RECORDS = {
         # a feed at a site, neither of them X's: what the page says of the plan is NonInterferenceTests' (`beside`)
         'inventory:feed_plan_line',
         'sensors:credential_rotate', 'sensors:alarm_event_acknowledge', 'sensors:dead_letter_resolve',
-        'core:database_table', 'core:database_export', 'core:recorded')},
+        'core:database_table', 'core:database_export', 'core:recorded',
+        # the platform admin's only too, and what of a hidden trial they see: test_deleted_sealed
+        'core:control_area', 'core:deleted_record')},
 }
 # The farm's records X's records lie on, which everyone reads (world.touched_ids): the store's item and lot X's taking
 # is drawn from. Their pages show the taking as one anonymous amount (plan/medicine-stock/SPEC.md v2, 7.2): each is opened

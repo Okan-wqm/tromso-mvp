@@ -523,6 +523,11 @@
 .ui-row-status .icon { width: var(--icon-inline); height: var(--icon-inline); stroke-width: 2; }
 tr[data-status="critical"] .ui-row-status { color: var(--crit); }
 tr[data-status="warning"] .ui-row-status { color: var(--warn); }
+.ui-with-icon { display: inline-flex; align-items: center; gap: var(--space-2); }
+.ui-with-icon .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); color: var(--text-3); }
+.ui-signs { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }        /* what needs a look, each a chip that leads on */
+.ui-signs > a { text-decoration: none; }
+.ui-signs > a:hover .ui-chip { text-decoration: underline; }
 .ui-cell-sub { display: block; color: var(--text-3); font-size: var(--fs-small); font-weight: 400; white-space: normal; }
 .ui-cell-alert { font-weight: 600; }
 .ui-cell-alert[data-tone="critical"] { color: var(--crit-text); }
@@ -560,6 +565,7 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   .ui-table .ui-row-actions:has(.ui-btn) { flex-wrap: wrap; }
   .ui-table :is(.ui-row-actions, .sticky-end) .ui-btn { padding-inline: var(--space-3); white-space: normal; overflow-wrap: normal; }
   .ui-table tbody th[scope="row"]:not(:has(.ui-cell-sub)) { min-width: 5rem; }              /* a number or a code alone */
+  .ui-table .ui-row-actions:not(:has(.ui-btn ~ .ui-btn)) .ui-btn { white-space: nowrap; }     /* one alone: its words on one line */
   .ui-table .ui-row-actions .ui-btn .icon { display: none; }
   .ui-table .ui-readout { font-size: var(--fs-h2); }
   .data-table td.row-actions:has(.button, .ui-btn) { white-space: normal; }
@@ -573,6 +579,7 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
    plan, Plan harvest, Delete) covered most of every row at 390 px and hid its name (COVERAGE.md backlog;
    frontend/test/listactions.browser.test.ts). From 640 px they stay at the edge while a wide table scrolls. */
 @media (max-width: 639px) { .ui-table :is(th, td).ui-actions { position: static; box-shadow: none; } }
+@media screen and (max-width: 639px) { .ui-not-phone { display: none !important; } }     /* what the next page says too */
 /* the older tables' actions, the same from 640 px (a tablet hid Edit, Record and Delete of some 25 lists past the frame's edge) */
 @media screen and (min-width: 640px) {
   .data-table > tbody > tr > .row-actions { position: sticky; right: 0; background: var(--surface-sheet); box-shadow: -1px 0 0 var(--line-hair); }

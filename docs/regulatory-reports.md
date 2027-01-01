@@ -721,7 +721,7 @@ tab shows them; severity normal (critical is for going past a fish or food-safet
 
 ### 5.9 Delete plan
 
-A draft is soft-deleted (the delete plan) and can be restored in the admin; a restore re-checks the constraints,
+A draft is soft-deleted (the delete plan) and can be brought back on the page Deleted records; a restore re-checks the constraints,
 so it is refused while another live original exists. A submitted report is never deleted, not even softly
 (`delete_blockers()`: "It was submitted: start a correction instead", the check, the trigger). Its site,
 facility, health event and escape are PROTECT: a site with filed reports is closed, not deleted (which also keeps

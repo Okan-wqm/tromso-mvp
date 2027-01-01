@@ -488,7 +488,7 @@ class SpeciesDeleteAndRestoreTests(SpeciesTestCase):
         self.assertEqual((plan.cascade, plan.detach, plan.unlinked), ([], [], []))
         page = self.client.get(reverse('farm:species_delete', args=[species.pk]))
         self.assertContains(page, 'Delete “Nile tilapia (TLN)”?')
-        self.assertContains(page, 'restored from the admin')
+        self.assertContains(page, 'can bring it back on the page Deleted records')
         delete_confirmed(self.client, reverse('farm:species_delete', args=[species.pk]))
         self.assertEqual(list(AuditLog.objects.values_list('action', 'entity_type', 'entity_label')),
                          [('delete', 'species', 'Nile tilapia (TLN)')])

@@ -111,6 +111,18 @@ def from_address(text):
     return Decimal(text) if isinstance(text, str) and _MACHINE.fullmatch(text) else None
 
 
+# The spoken name of the ± button a box that takes a value below 0 has on a touch screen (frontend/sign-key.ts): the decimal
+# keypad of a telephone may have no minus. A field whose lowest value is below 0 gets it by itself (`install`); a form names
+# it for a box without a lowest value of its own whose record may hold one (a sensor's offset, a limit of the temperature):
+# `forms.TextInput(attrs={'inputmode': 'decimal', **SIGN})`. Never where a negative value is refused.
+SIGN = {'data-sign': _('Change the sign (+/−)')}
+
+
+def takes_negative(field):
+    """Gives the box of a form's number field its ± button: the value may be below 0."""
+    field.widget.attrs.update(SIGN)
+
+
 def _is_whole(field):
     return not isinstance(field, (forms.DecimalField, forms.FloatField))
 
@@ -132,7 +144,7 @@ def _reading(read, to_python):
 def install():
     """The rules of every form's number field (called once, from core apps): what is typed is read by the one reader, what
     is shown is written the page's way, in a text box: a browser's own number box (type="number") throws a sign it does
-    not know away before anything is sent, so 1,5 arrives as 15."""
+    not know away before anything is sent, so 1,5 arrives as 15. A box that takes a value below 0 has a ± button (SIGN)."""
     init, show = forms.IntegerField.__init__, forms.IntegerField.prepare_value
 
     def number_field(self, *args, **kwargs):
@@ -141,6 +153,8 @@ def install():
         if isinstance(self.widget, forms.NumberInput):
             self.widget.input_type = 'text'
             self.widget.attrs.setdefault('inputmode', 'numeric' if _is_whole(self) else 'decimal')
+        if isinstance(self.widget, (forms.NumberInput, forms.TextInput)) and not callable(self.min_value) and (self.min_value or 0) < 0:
+            takes_negative(self)
 
     def prepare_value(self, value):
         """A whole number held as a decimal (500.000) is shown as the whole number it is, which reads back."""

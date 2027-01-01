@@ -449,6 +449,17 @@
 [data-ui="next"] .errorlist { margin: 0; font-size: var(--fs-small); font-weight: 400; }
 .ui-field-error { display: flex; align-items: flex-start; gap: 6px; }
 .ui-field-error .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); margin-top: 1px; }
+/* the ± button inside a number box that takes a value below 0 (frontend/sign-key.ts): on a touch screen only, whose decimal
+   keypad may have no minus; with a mouse there is a keyboard, and neither the button nor its holder is there */
+.ui-sign { display: contents; }
+.ui-sign-key { display: none; }
+@media (pointer: coarse) {
+  .ui-sign { position: relative; display: flex; flex: 1; min-width: 0; }
+  .ui-sign.ui-sign.ui-sign > input:not([type="hidden"]) { width: 100%; min-width: 7rem; padding-right: 52px; }
+  .ui-sign-key { position: absolute; inset: 1px 1px 1px auto; display: flex; align-items: center; justify-content: center; width: 48px; min-height: 44px; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line-hair); border-radius: 0 var(--radius-control) var(--radius-control) 0; background: transparent; color: var(--text-1); font: inherit; font-size: var(--fs-body-coarse); cursor: pointer; }
+  .ui-sign-key:active { background: var(--surface-sunken); }
+  .ui-sign > :is(:disabled, [readonly]) + .ui-sign-key { display: none; }
+}
 /* a control with its unit inside the frame (Capacity [120,000 | kg]) */
 .ui-unit { display: flex; min-height: var(--h, var(--control-h)); border: 1px solid var(--line-control); border-radius: var(--radius-control); background: var(--surface-sheet); }
 .ui-unit:focus-within { outline: 2px solid var(--action); outline-offset: -1px; }
@@ -1003,7 +1014,7 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
   :is(.content, .modal) :is(.ui-seg, .ui-segmented) > :is(a, button), .topbar .user-trigger { justify-content: center; min-width: 44px; min-height: 44px; }
   .icon-button.icon-button, :is(.content, .modal) :is(.ui-btn[data-variant="link"], .roster-add, .roster-paint .shift-chip), :is(.reveal, .language-switch button, .theme-switch button):is(button) { min-width: 44px; min-height: 44px; }
   :is(.content, .modal) label.check.check { min-width: 44px; min-height: 44px; }
-  .content .calc-fields.calc-fields > .field > input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
+  .content .calc-fields.calc-fields > :is(.field, .field > .ui-sign) > input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
   /* a box that stands by itself (the question before an unusual loss is saved) was 18 px, its words above it: its words stand
      beside it, and the whole row ticks it */
   .field:has(> label + input[type="checkbox"]) { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; }

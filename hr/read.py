@@ -22,7 +22,7 @@ from core.navigation import Badge
 from core.people import person_name, who_can
 from core.query import paged
 from farm.clocks import clocks
-from farm.models import ProductionDepartment
+from farm.models import ProductionDepartment, Site
 from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
@@ -106,6 +106,17 @@ def site_on(employee, day):
     then; None (the company's clock) when they have none or it has no site."""
     posting = placement_on(employee, day)
     return site_of_posting(posting) if posting is not None else None
+
+
+def site_of_user(user):
+    """(site, words): the site a form starts with for the person, and why: the one they are placed on today, else the only one
+    there is; (None, '') when neither says."""
+    employee = Employee.objects.filter(user=user).first()
+    site = site_on(employee, site_today(None)) if employee is not None else None
+    if site is not None:
+        return site, _('Your site')
+    sites = list(Site.objects.all()[:2])
+    return (sites[0], _('The only site')) if len(sites) == 1 else (None, '')
 
 
 # ---- which day and which site govern a person's moment -----------------------------------------------------------------

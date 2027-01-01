@@ -480,8 +480,8 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
     });
 
     await t.test('a box the draft makes required keeps what is typed: the mark after its label is not what it is', async () => {
-      const optional: unknown = JSON.parse(JSON.stringify(weighing()).replaceAll('"required":true', '"required":false'));
-      const page = await opened(browser, optional, false, (html) => html.replaceAll('"required":false', '"required":true'));
+      const optional: unknown = JSON.parse(JSON.stringify(weighing()).replaceAll('"required":true', '"required":false,"optional":true'));
+      const page = await opened(browser, optional, false, (html) => html.replaceAll('"required":false,"optional":true', '"required":true'));
       try {
         assert.equal(await page.tab.locator('label:has-text("Average weight") .ui-field-mark').count(), 1, 'optional at first');
         await typed(page.tab, 'input[name="sample_count"]', '20');

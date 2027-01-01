@@ -22,9 +22,9 @@ from django.core.exceptions import NON_FIELD_ERRORS, ImproperlyConfigured
 from django.forms.models import ModelChoiceIteratorValue
 from django.utils.functional import Promise
 from django.utils.safestring import SafeData
-from django.utils.translation import gettext, pgettext
+from django.utils.translation import gettext, ngettext, pgettext
 
-from . import navigation
+from . import asking, navigation
 from .confirmed import confirmation
 from .widgets import DayInput, DependentSelect, MomentInput, Output
 
@@ -264,16 +264,34 @@ def none_yet(bound, offers):
         gettext('There is none to choose yet.')
 
 
+def _asked(bound, widget):
+    """How the field is asked (core/asking.py), said only where there is something to say: `optional`; a figure's `unit` and
+    the label without it (`words`); the rest of a long help (`more`), its first sentence being the `help`; a short picklist
+    drawn as buttons; what was filled in for the person (`suggested`); `rare`, and whether a person `filled` it."""
+    words, unit = asking.unit_of(bound)
+    said = {'optional': asking.may_be_empty(bound), 'unit': unit, 'words': words, 'more': str(asking.help_parts(bound)[1]),
+            'suggested': asking.suggested(bound), 'rare': asking.is_rare(bound)}
+    if widget['kind'] == 'select':
+        options = [option for group in widget['groups'] for option in group['options']]
+        chosen = [option for option in options if option['value'] != '']
+        said['buttons'] = ((bound.field.required or len(chosen) == len(options)) and not any(group['label'] for group in widget['groups'])
+                           and asking.as_buttons(bound.field, [(option['value'], option['label']) for option in chosen]))
+    if said['rare'] or getattr(getattr(bound.form, 'instance', None), '_state', None) is None or bound.form.instance._state.adding:
+        said['filled'] = not widget['kind'].startswith('hidden') and asking.filled(bound)
+    return {key: value for key, value in said.items() if value}
+
+
 def field_payload(bound):
-    """One field: what the old page's field template (registration/_field.html) says of it, and its widget."""
+    """One field: what the server's own field template (registration/_field.html) says of it, and its widget."""
     widget = widget_payload(bound)
     none = none_yet(bound, any(option['value'] for group in widget.get('groups', ()) for option in group['options'])) \
         if widget['kind'] in ('select', 'multiselect') else ''
     return {
         **({'noneYet': none} if none else {}),
+        **_asked(bound, widget),
         'name': bound.html_name,
         'label': plain(bound.label),
-        'help': _text(bound.help_text),
+        'help': _text(asking.help_parts(bound)[0]),
         'required': bool(bound.field.required),
         'disabled': bool(bound.field.disabled),
         'fieldset': bool(bound.use_fieldset),
@@ -289,6 +307,7 @@ def _sections(form):
         return [{'key': tab['key'], 'label': plain(tab['label']), 'help': _text(tab['help']),
                  'hasErrors': bool(tab['has_errors']),
                  'fieldsets': [{'label': plain(fieldset['label']) or '', 'help': _text(fieldset['help']),
+                                **({'rare': True} if fieldset.get('rare') else {}),
                                 'fields': [field_payload(bound) for bound in fieldset['fields']]}
                                for fieldset in tab['fieldsets']]}
                 for tab in form.tab_list()]
@@ -317,6 +336,97 @@ def form_payload(form, *, action):
         'errors': [str(error) for error in form.errors.get(NON_FIELD_ERRORS, [])],
         'tabs': tabs,
     }
+
+
+def _value_said(field):
+    """What a box that starts with a value holds, in words, for the fold it lies in; '' for an empty one."""
+    widget = field['widget']
+    if 'groups' in widget:
+        return ', '.join(option['label'] for group in widget['groups'] for option in group['options']
+                         if option['selected'] and option['value'] != '')
+    if widget['kind'] == 'checkbox':
+        return '✓' if widget['attrs'].get('checked') else ''
+    value = widget['value']
+    return str(value) if isinstance(value, (str, int, float)) and not isinstance(value, bool) else ''
+
+
+# What a label says in brackets at its end, its unit and its basis: said at the box, left out of a fold's list of names.
+_BASIS = re.compile(r'(?<=\S)\s*\([^()]*\)$')
+NAMED = 4         # as many names as a fold says; the others are counted
+
+
+def _fold(fields, label):
+    """A closed part of a form: its `label`, the names of what is in it (`holds`), a name with its value where the box starts
+    with one, and whether it stands open: something in it is wrong, or a person filled it in."""
+    words = [_BASIS.sub('', field.get('words') or field['label']) for field in fields]
+    values = [_value_said(field) for field in fields]
+    said = [f'{word}: {value}' if value else word for word, value in zip(words, values)]
+    valued = [each for each, value in zip(said, values) if value]            # never left out: it is saved with the form
+    named = [each for index, each in enumerate(said) if values[index] or index < NAMED]
+    left = len(said) - len(named)
+    optional = all(field.get('optional') for field in fields)
+    for field in fields if optional else ():
+        field.pop('optional')                                               # said once, on the fold
+    return {**({'optional': True} if optional else {}), 'label': str(label), 'holds': ' · '.join(named) + (f' · +{left}' if left else ''), 'valued': bool(valued),
+            'open': any(field['errors'] or field.get('filled') for field in fields)}
+
+
+def arrange(tabs, flow=False):
+    """Folds what is rarely asked, in place, once a form's fields stand in their groups (core.formprops): a group its tab
+    calls rare (core.crud.Fieldset) under its own name, a tab's rare fields (core/asking.py) under "More", last in the tab.
+    `flow`: the tabs follow one another on one page, as a new record's do; one after the first with nothing that must be
+    answered is folded under its name. And a group whose every box may stay empty says so once, over them."""
+    for index, tab in enumerate(tabs):
+        fields = [field for fieldset in tab['fieldsets'] for field in fieldset['fields']]
+        if flow and index and fields and not any(field['required'] and not field['disabled'] for field in fields):
+            tab['fold'] = _fold(fields, tab['label'])
+        rare = []
+        for fieldset in tab['fieldsets']:
+            own = fieldset['fields']
+            if fieldset.pop('rare', False) and own:
+                fieldset['fold'] = _fold(own, fieldset['label'])
+                for field in own:
+                    field.pop('rare', None)
+            elif not tab.get('fold'):
+                rare += [field for field in own if field.get('rare')]
+            asked = [field for field in own if not field.get('rare')]
+            if fieldset['label'] and len(asked) > 1 and all(field.get('optional') for field in asked):
+                fieldset['optional'] = True
+                for field in asked:
+                    field.pop('optional')
+        if tab.get('fold'):
+            for field in fields:
+                field.pop('rare', None)
+        elif rare:
+            tab['more'] = _fold(rare, gettext('More'))
+        for field in fields:
+            field.pop('filled', None)
+    return tabs
+
+
+def folded(fields, card=True):
+    """{'more': the fold} of a row drawn as a card, over the fields its form calls rare; {} for one without. A row of a table
+    (`card` False) has a column for each and folds none."""
+    rare = [field for field in fields if field.get('rare')] if card else []
+    found = {'more': _fold(rare, gettext('More'))} if rare else {}
+    for field in fields:
+        field.pop('filled', None)
+        if not card:
+            field.pop('rare', None)
+    return found
+
+
+def wrong(fields, others=0):
+    """What the page says over a form that was refused: how many things are to be put right, and each box it is about, by its
+    name. `fields`: every field the page draws, a row's with its row's name (`at`); `others`: what is said over the form of no
+    one box. None when nothing is wrong."""
+    boxes = [{'name': field['name'], 'label': f"{at}: {field['label']}" if at else field['label']}
+             for field, at in fields if field['errors']]
+    count = len(boxes) + others
+    if not boxes:
+        return None
+    return {'said': ngettext('%(count)d thing to put right:', '%(count)d things to put right:', count) % {'count': count},
+            'boxes': boxes}
 
 
 def unshown_visible_fields(form):

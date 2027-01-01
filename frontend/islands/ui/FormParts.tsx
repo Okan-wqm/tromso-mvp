@@ -7,31 +7,11 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { offerLinks, watchLinks } from '../../link-list.js';
-import { FieldMark } from './Field.js';
+import { Described, describedBy, FieldMark, type Said as SaidUnder } from './Field.js';
 import { Icon } from './Icon.js';
 
-interface Said {
-  help?: ReactNode | undefined;
-  errors?: string[] | undefined;
+interface Said extends SaidUnder {
   mark?: ReactNode | undefined;
-}
-
-function Described({ id, help, errors }: { id: string; help?: ReactNode | undefined; errors?: string[] | undefined }) {
-  return (
-    <>
-      {help ? <div className="help" id={`${id}-help`}>{help}</div> : null}
-      {errors && errors.length ? (
-        <ul className="errorlist" id={`${id}-errors`}>
-          {errors.map((message) => <li key={message} className="ui-field-error"><Icon name="octagon" />{message}</li>)}
-        </ul>
-      ) : null}
-    </>
-  );
-}
-
-function described(id: string, help?: ReactNode, errors?: string[]): string | undefined {
-  const ids = [help ? `${id}-help` : '', errors && errors.length ? `${id}-errors` : ''].filter(Boolean);
-  return ids.length ? ids.join(' ') : undefined;
 }
 
 export interface CheckboxProps extends Said {
@@ -45,17 +25,17 @@ export interface CheckboxProps extends Said {
 }
 
 /** One box (Active, Only while on shift): the label beside it, as the old field's `label.check`. */
-export function Checkbox({ name, label, value, defaultChecked, disabled, required, help, errors, mark }: CheckboxProps) {
+export function Checkbox({ name, label, value, defaultChecked, disabled, required, help, more, suggested, errors, mark }: CheckboxProps) {
   const id = useId();
   const invalid = Boolean(errors && errors.length);
   return (
     <div className={invalid ? 'field has-error' : 'field'}>
       <label className="check">
         <input type="checkbox" id={id} name={name} value={value ?? 'on'} defaultChecked={defaultChecked} disabled={disabled}
-          required={required} aria-invalid={invalid || undefined} aria-describedby={described(id, help, errors)} />
+          required={required} aria-invalid={invalid || undefined} aria-describedby={describedBy(id, { help, suggested, errors })} />
         {' '}{label}<FieldMark mark={mark} />
       </label>
-      <Described id={id} help={help} errors={errors} />
+      <Described id={id} help={help} more={more} suggested={suggested} errors={errors} />
     </div>
   );
 }
@@ -70,26 +50,28 @@ export interface RadioGroupProps extends Said {
   required?: boolean | undefined;
   disabled?: boolean | undefined;
   wide?: boolean | undefined;
+  /** a short list of choices as buttons side by side, the chosen one pressed: one press, all in sight */
+  buttons?: boolean | undefined;
 }
 
 /** One of several, each a radio button: a fieldset named by its legend. */
-export function RadioGroup({ name, label, options, defaultValue, required, disabled, wide, help, errors, mark }: RadioGroupProps) {
+export function RadioGroup({ name, label, options, defaultValue, required, disabled, wide, buttons, help, more, suggested, errors, mark }: RadioGroupProps) {
   const id = useId();
   const invalid = Boolean(errors && errors.length);
   return (
     <fieldset className={invalid ? 'field field-set has-error' : 'field field-set'} data-wide={wide ? '' : undefined}
-      disabled={disabled} aria-invalid={invalid || undefined} aria-describedby={described(id, help, errors)}>
+      disabled={disabled} aria-invalid={invalid || undefined} aria-describedby={describedBy(id, { help, suggested, errors })}>
       <legend>{label}<FieldMark mark={mark} /></legend>
-      <div className="ui-checks">
+      <div className={buttons ? 'ui-choice' : 'ui-checks'}>
         {options.map((option) => (
-          <label key={option.value} className="ui-check">
+          <label key={option.value} className={buttons ? undefined : 'ui-check'}>
             <input type="radio" name={name} value={option.value} defaultChecked={option.value === defaultValue}
               required={required} disabled={option.disabled} />
-            {option.label}
+            <span>{option.label}</span>
           </label>
         ))}
       </div>
-      <Described id={id} help={help} errors={errors} />
+      <Described id={id} help={help} more={more} suggested={suggested} errors={errors} />
     </fieldset>
   );
 }
@@ -113,7 +95,7 @@ export interface FileFieldProps extends Said {
 }
 
 /** A file to send (a library document's PDF): the record's file by its own name, a box to remove it, the input. */
-export function FileField({ name, label, accept, required, disabled, wide, current, help, errors, mark }: FileFieldProps) {
+export function FileField({ name, label, accept, required, disabled, wide, current, help, more, suggested, errors, mark }: FileFieldProps) {
   const id = useId();
   const invalid = Boolean(errors && errors.length);
   return (
@@ -129,8 +111,8 @@ export function FileField({ name, label, accept, required, disabled, wide, curre
         </>
       ) : null}
       <input type="file" id={id} name={name} accept={accept} required={required} disabled={disabled}
-        aria-invalid={invalid || undefined} aria-describedby={described(id, help, errors)} />
-      <Described id={id} help={help} errors={errors} />
+        aria-invalid={invalid || undefined} aria-describedby={describedBy(id, { help, suggested, errors })} />
+      <Described id={id} help={help} more={more} suggested={suggested} errors={errors} />
     </div>
   );
 }
@@ -164,7 +146,7 @@ export function Acknowledge({ name, title, children, label, value, defaultChecke
         <div>{children}</div>
         <label className="check ui-ack-box">
           <input type="checkbox" id={id} name={name} value={value} defaultChecked={defaultChecked}
-            aria-invalid={invalid || undefined} aria-describedby={described(id, help, errors)} />
+            aria-invalid={invalid || undefined} aria-describedby={describedBy(id, { help, errors })} />
           {' '}{label}
         </label>
         <Described id={id} help={help} />
@@ -189,7 +171,7 @@ export interface PermissionMatrixProps extends Said {
 /** A role's rights, an area per row and an action per column, as the server's PermissionMatrix draws them. A Create,
  * Edit or Delete box needs its row's Read, as on the old page (frontend/components.ts, data-requires): ticking one ticks
  * Read, unticking Read unticks them (core.access.implied adds Read on save all the same). Posts one value per ticked box. */
-export function PermissionMatrix({ name, label, areaLabel, columns, sections, help, errors, mark }: PermissionMatrixProps) {
+export function PermissionMatrix({ name, label, areaLabel, columns, sections, help, more, suggested, errors, mark }: PermissionMatrixProps) {
   const id = useId();
   const initial: Record<string, boolean> = {};
   for (const section of sections) for (const area of section.areas) for (const cell of area.cells) if (cell) initial[cell.id] = cell.checked;
@@ -211,7 +193,7 @@ export function PermissionMatrix({ name, label, areaLabel, columns, sections, he
   const invalid = Boolean(errors && errors.length);
   return (
     <fieldset className={invalid ? 'field field-set has-error' : 'field field-set'} data-wide=""
-      aria-describedby={described(id, help, errors)} aria-invalid={invalid || undefined}>
+      aria-describedby={describedBy(id, { help, suggested, errors })} aria-invalid={invalid || undefined}>
       <legend>{label}<FieldMark mark={mark} /></legend>
       <div className="ui-table-wrap">
         <table className="matrix">
@@ -231,6 +213,7 @@ export function PermissionMatrix({ name, label, areaLabel, columns, sections, he
                           <input type="checkbox" name={name} value={cell.value} id={cell.id} checked={Boolean(ticked[cell.id])}
                             onChange={(event) => toggle(cell, event.currentTarget.checked)} />
                           <span className="sr-only">{cell.said}</span>
+                          <span className="matrix-word" aria-hidden="true">{columns[index]}</span>
                         </label>
                       ) : null}
                     </td>
@@ -246,7 +229,7 @@ export function PermissionMatrix({ name, label, areaLabel, columns, sections, he
           ))}
         </table>
       </div>
-      <Described id={id} help={help} errors={errors} />
+      <Described id={id} help={help} more={more} suggested={suggested} errors={errors} />
     </fieldset>
   );
 }
@@ -282,7 +265,7 @@ export interface LinkListProps extends Said {
 /** A record's links to records of another table (core.links: the systems a piece of equipment serves): a box per record,
  * the primary one marked, the link's details beside it. Only the rows of the chosen `group` are offered; the others are
  * held back with what they hold (link-list.ts, the classic form's rule too), as the browser guides; the server decides. */
-export function LinkList({ name, label, rows, columns, primary, primaryLabel, primaryWords, group, emptyText, help, errors, mark }: LinkListProps) {
+export function LinkList({ name, label, rows, columns, primary, primaryLabel, primaryWords, group, emptyText, help, more, suggested, errors, mark }: LinkListProps) {
   const id = useId();
   const invalid = Boolean(errors && errors.length);
   const list = useRef<HTMLDivElement>(null);
@@ -292,7 +275,7 @@ export function LinkList({ name, label, rows, columns, primary, primaryLabel, pr
   useLayoutEffect(() => { if (list.current) offerLinks(list.current, (row) => fits(row.dataset)); });
   return (
     <fieldset className={invalid ? 'field field-set has-error' : 'field field-set'} data-wide=""
-      aria-describedby={described(id, help, errors)} aria-invalid={invalid || undefined}>
+      aria-describedby={describedBy(id, { help, suggested, errors })} aria-invalid={invalid || undefined}>
       <legend>{label}<FieldMark mark={mark} /></legend>
       <div className="links" ref={list}>
         {shown ? (
@@ -316,7 +299,7 @@ export function LinkList({ name, label, rows, columns, primary, primaryLabel, pr
         ))}
         {shown ? null : <p className="link-none">{emptyText}</p>}
       </div>
-      <Described id={id} help={help} errors={errors} />
+      <Described id={id} help={help} more={more} suggested={suggested} errors={errors} />
     </fieldset>
   );
 }

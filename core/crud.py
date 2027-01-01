@@ -47,7 +47,7 @@ from django.utils.crypto import salted_hmac
 from django.utils.text import format_lazy
 from django.utils.translation import gettext as _, gettext_lazy
 
-from . import audit, formpanels, formpayload, formprops, listprops, navigation, query as address, readable, seeded, softdelete
+from . import asking, audit, formpanels, formpayload, formprops, listprops, navigation, query as address, readable, seeded, softdelete
 from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, not_saved, own_save_crossed,
                         unchanged)
 from .find import matching
@@ -132,14 +132,18 @@ ENTRY_KEY = 'entry_key'
 SHOWN = 'shown_mark'
 # The parameter of the New address that names the record its form starts as a copy of (`…/new/?copy=<id>`, Resource.copies).
 COPY = 'copy'
+# The parameter of the New address that names the record made just before, in a row of new ones (TabbedForm.again).
+AFTER = 'after'
 
 
 @dataclass(frozen=True)
 class Fieldset:
-    """Fields of an inner tab shown together under a heading, e.g. an equipment type's "Performance"."""
+    """Fields of an inner tab shown together under a heading, e.g. an equipment type's "Performance"; `rare`: a group asked
+    now and then, folded under its name with what is in it (core.formpayload.arrange)."""
     label: str
     names: list = dataclass_field(default_factory=list)
     help: str = ''
+    rare: bool = False
 
 
 def bounded_inputs(form):
@@ -222,6 +226,11 @@ class TabbedForm(BoundedModelForm):
     record's form is handed the record as `copy_of` and starts from its values. What a form does not name there starts as
     on any new record; the form says what is to be looked at again (`tab_help`).
 
+    `again` names what the next new one keeps when records of the tab are entered one after another (a hall's points, a
+    store's places): with it the New form offers "Create and add another", and the next form is handed the record just made as
+    `after` and says of each box it filled that it is as the last one. `()`: offered, nothing is kept. A form with `copied`
+    offers it by itself: the next one starts as a copy.
+
     A new record's form gets a hidden key (ENTRY_KEY); `note_sent()` stores it with the record it created
     (core.models.EntryKey) and `sent_before()` finds the record a form with the same key already created (CreateView).
 
@@ -240,9 +249,10 @@ class TabbedForm(BoundedModelForm):
     refresh_on = ()
     words_only = {}
     copied = ()
+    again = None
     version = forms.IntegerField(widget=forms.HiddenInput, required=False)
 
-    def __init__(self, *args, draft=None, copy_of=None, **kwargs):
+    def __init__(self, *args, draft=None, copy_of=None, after=None, **kwargs):
         self.draft, self.copy_of = draft, copy_of
         self.tab_help = {}
         if copy_of is not None:
@@ -260,6 +270,12 @@ class TabbedForm(BoundedModelForm):
             del self.fields['version']
         elif not self.instance._state.adding and not self.is_bound:
             self.initial['version'] = self.instance.version
+        if after is not None:
+            kept = forms.model_to_dict(after, fields=self.again)
+            self.initial.update(kept)
+            for name, value in kept.items():
+                if value not in (None, '', []) and name in self.fields:
+                    asking.say_filled(self, name, value, _('As the last one'))
         if self.instance._state.adding:
             self.fields[ENTRY_KEY] = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4, required=False)
         elif 'version' not in self.fields:
@@ -305,6 +321,10 @@ class TabbedForm(BoundedModelForm):
             return text
         said = self.words_only.get(name, INFORMATION)
         return format_lazy('{} {}', text, said) if text else said
+
+    def note_of(self, name):
+        """That sentence of a field that is only words, '' for another: it stays in sight (core.asking.help_parts)."""
+        return str(self.words_only.get(name, INFORMATION)) if self.is_words_only(name) else ''
 
     @classmethod
     def is_words_only(cls, name):
@@ -377,7 +397,7 @@ class TabbedForm(BoundedModelForm):
             fieldsets = []
             for item in names:
                 if isinstance(item, Fieldset):
-                    fieldsets.append({'label': item.label, 'help': item.help,
+                    fieldsets.append({'label': item.label, 'help': item.help, 'rare': item.rare,
                                       'fields': [self[n] for n in item.names if n in self.fields]})
                 elif item not in self.fields:
                     continue
@@ -770,6 +790,11 @@ class Resource:
         """Whether a new record can start as a copy of one: the New form filled in from it (`?copy=`), checked, saved and
         logged as any new record. The tab's form says which fields are taken over (TabbedForm.copied)."""
         return cls.allows('add') and bool(getattr(cls.form_class, 'copied', ()))
+
+    @classmethod
+    def goes_on(cls):
+        """Whether the New form offers to save and begin the next one (TabbedForm.again)."""
+        return cls.allows('add') and (cls.copies() or getattr(cls.form_class, 'again', None) is not None)
 
     @classmethod
     def entity_type(cls):
@@ -1175,6 +1200,7 @@ class FormView(ResourceView):
                     delete_url=self.url('delete', obj.pk) if obj is not None and obj.pk is not None and r.allows('delete')
                     and self.request.user.has_perm(r.perm('delete')) and r.allowed(self.request, obj, 'delete') else '',
                     **history, open_tab=extra.get('open_tab', ''), panels=panels, after=r.next_after(form),
+                    again=formprops.again(_('Create and add another')) if obj is None and r.goes_on() else None,
                     question=formpanels.question(extra.get('withdrawal_change')) if extra.get('question_template') else None)))
         # The words of the tab's row lists (RowList.words): one source for both looks, read by crud/_row_list.html and
         # farm/_contacts.html as `row_words.<key>`.
@@ -1195,12 +1221,20 @@ class CreateView(FormView):
         source = self.copied()
         if source is None and self.resource.copies() and COPY in request.GET:
             raise Http404                    # deleted, hidden from the person or never there: one answer
+        if source is None and self.resource.goes_on():
+            last = self.named(AFTER)         # the one made just before; gone by now, the form starts as any new one
+            if last is not None:
+                return self.page(self.new_form(None, after=last))
         return self.page(self.new_form(source))
 
     def copied(self):
         """The record the address names for the new one to start as (`?copy=`), of those the person may read; else None."""
-        r, pk = self.resource, self.request.GET.get(COPY)
-        if not pk or not r.copies() or not self.request.user.has_perm(r.perm('view')):
+        return self.named(COPY) if self.resource.copies() else None
+
+    def named(self, parameter):
+        """The record a parameter of the address names, of those the person may read; else None."""
+        r, pk = self.resource, self.request.GET.get(parameter)
+        if not pk or not self.request.user.has_perm(r.perm('view')):
             return None
         try:
             return r.visible(self.request).filter(pk=pk).first()
@@ -1208,13 +1242,25 @@ class CreateView(FormView):
             return None
 
     def new_form(self, source, *args, **kwargs):
-        return self.resource.form(self.request, *args, **kwargs, **({'copy_of': source} if source is not None else {}))
+        """The form, blank, of a copy, drawn again from a draft or of what was sent; one that asks for a site first starts
+        with the person's own (core.asking.own_site)."""
+        r, blank = self.resource, source is None and not args
+        mine, said = asking.own_site(r.form_class, self.request.user) if blank else ({}, '')
+        form = r.form(self.request, *args, **kwargs, **({'initial': mine} if mine else {}),
+                      **({'copy_of': source} if source is not None else {}))
+        for name, value in mine.items():
+            if name in form.fields and name not in getattr(form, 'suggested', {}):
+                asking.say_filled(form, name, value, said)
+        return form
 
     def created(self, obj):
         """Where the person goes once the record exists: its edit page when they may edit it; else its read
         page. A person whose role creates and does not edit (a worker filing a leave request) was
-        sent to the edit page and met a refusal (flow fault M-18)."""
+        sent to the edit page and met a refusal (flow fault M-18). One who pressed "Create and add another": to the next New
+        form."""
         r, request = self.resource, self.request
+        if formprops.AGAIN in request.POST and r.goes_on():
+            return done(request, self.copy_url(obj) if r.copies() else f"{self.url('create')}?{urlencode({AFTER: obj.pk})}", stay=True)
         if r.allows('change') and request.user.has_perm(r.perm('change')) and r.allowed(request, obj, 'change'):
             return done(request, self.url('edit', obj.pk), stay=True)
         return done(request, self.url('detail', obj.pk))

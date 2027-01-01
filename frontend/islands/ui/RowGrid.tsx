@@ -4,12 +4,13 @@
 // its errors, a row may have its own heading (a replicate's name), a row added from the formset's empty form takes the
 // focus, and a row's Remove box (its DELETE field) is drawn as the design's x button, the row fading while it is ticked.
 // A list over four columns is cards under 640 px (the brief; static/css/ds.css, table[data-cards]): each cell under its
-// column's name, never a field past a sideways scroll on a phone; one whose rows are `labelled` (a delivery's line of ten
-// fields, which no width holds side by side) is cards at every width. Its legend is its name for a screen reader, and in sight
-// above it when asked (`caption`: a dialog's lines, as the classic dialog's legend).
+// column's name, never a field past a sideways scroll on a phone. One whose rows are `labelled` (a delivery's line of ten
+// fields, which no width holds side by side) is no table: each row is a group of its own, named by its number (`rowName`), its
+// fields drawn as the form's own, the ones asked now and then folded last (`more`). Its legend is its name for a screen reader,
+// and in sight above it when asked (`caption`: a dialog's lines, as the classic dialog's legend).
 // The caller draws each cell's fields (frontend/islands/pages/RecordForm.tsx with the form layer's field components);
 // every word comes from the server.
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Heading } from './Heading.js';
 import { Icon } from './Icon.js';
@@ -21,6 +22,8 @@ export interface GridRowOf {
   hidden: { name: string; value: string }[];
   errors: string[];
   cells: ReactNode[];
+  /** what a card's row folds last (the fields asked now and then) */
+  more?: ReactNode;
 }
 
 export interface RowGridProps {
@@ -31,8 +34,10 @@ export interface RowGridProps {
   legend: string;
   /** the legend in sight above the list too */
   caption?: boolean | undefined;
-  /** each row a card at every width, its fields under their names */
+  /** each row a group of its own, its fields under their names as the form's are */
   labelled?: boolean | undefined;
+  /** such a row's name, its number at %(number)s ("Row %(number)s") */
+  rowName?: string | undefined;
   /** the heads of the cells' columns; a last cell without a head (the Remove box) gets `removeLabel`, read only */
   columns: string[];
   removeLabel?: string | undefined;
@@ -54,9 +59,9 @@ export function RemoveBox({ name, label, defaultChecked }: { name: string; label
   );
 }
 
-export function RowGrid({ prefix, management, legend, caption, labelled, columns, removeLabel, rows, newRow, addLabel, emptyText, errors }: RowGridProps) {
+export function RowGrid({ prefix, management, legend, caption, labelled, rowName, columns, removeLabel, rows, newRow, addLabel, emptyText, errors }: RowGridProps) {
   const [added, setAdded] = useState(0);
-  const body = useRef<HTMLTableSectionElement>(null);
+  const body = useRef<HTMLTableSectionElement & HTMLDivElement>(null);
   const grown = useRef(false);
   useEffect(() => {
     if (!grown.current) return;
@@ -67,27 +72,40 @@ export function RowGrid({ prefix, management, legend, caption, labelled, columns
   const total = `${prefix}-TOTAL_FORMS`;
   const first = all[0];
   const width = first ? first.cells.length + (first.head !== null ? 1 : 0) : columns.length;
-  const cards = labelled || columns.length > 4;
+  const cards = columns.length > 4;
+  const hiddenOf = (row: GridRowOf) => row.hidden.map((each) => <input key={each.name} type="hidden" name={each.name} value={each.value} />);
+  const wrongOf = (row: GridRowOf) => (row.errors.length
+    ? <ul className="errorlist row-error" data-wide="">{row.errors.map((each) => <li key={each}>{each}</li>)}</ul> : null);
   return (
-    <div className="ui-form-grid-rows" data-wide="">
+    <div className={labelled ? 'ui-form-rows' : 'ui-form-grid-rows'} data-wide="">
       {caption ? <Heading className="ui-form-group">{legend}</Heading> : null}
       {errors.length ? <Notice tone="critical"><ul className="errorlist">{errors.map((each) => <li key={each}>{each}</li>)}</ul></Notice> : null}
       {management.map((each) => <input key={each.name} type="hidden" name={each.name} value={each.name === total ? String(all.length) : each.value} />)}
-      {all.length ? (
+      {all.length && labelled ? (
+        <div className="ui-form-cards" ref={body}>
+          {all.map((row, index) => (
+            <fieldset key={`row-${index}`} className="ui-form-card">
+              <legend>{row.head ?? (rowName ?? '%(number)s').replace('%(number)s', String(index + 1))}</legend>
+              {hiddenOf(row)}
+              <div className="ui-form-grid">{wrongOf(row)}{row.cells.map((cell, at) => <Fragment key={at}>{cell}</Fragment>)}{row.more}</div>
+            </fieldset>
+          ))}
+        </div>
+      ) : all.length ? (
         <div className="ui-table-wrap" tabIndex={0} role="group" aria-label={legend}>
-          <table className="ui-table grid-table" data-cards={labelled ? 'always' : cards ? '' : undefined}>
+          <table className="ui-table grid-table" data-cards={cards ? '' : undefined}>
             <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}
               {columns.length < width ? <th scope="col"><span className="sr-only">{removeLabel}</span></th> : null}</tr></thead>
             <tbody ref={body}>
               {all.map((row, index) => {
-                const hidden = row.hidden.map((each) => <input key={each.name} type="hidden" name={each.name} value={each.value} />);
+                const hidden = hiddenOf(row);
                 return (
                   <tr key={`row-${index}`}>
                     {row.head !== null ? <th scope="row" data-label={cards ? columns[0] : undefined}>{hidden}{row.head}</th> : null}
                     {row.cells.map((cell, at) => (
                       <td key={at} data-label={cards ? columns[at + (row.head !== null ? 1 : 0)] ?? '' : undefined}>
                         {at === 0 && row.head === null ? hidden : null}
-                        {at === 0 && row.errors.length ? <ul className="errorlist row-error">{row.errors.map((each) => <li key={each}>{each}</li>)}</ul> : null}
+                        {at === 0 ? wrongOf(row) : null}
                         {cell}
                       </td>
                     ))}

@@ -11,20 +11,25 @@ export const LIST_PROPS = {
     search: { name: 'q', value: 'Alfa', label: 'Search employees', placeholder: 'Search by name or number' },
     keep: [{ name: 'tab', value: 'pending' }],
     filters: [
-      { name: 'department', label: 'Department', value: '', options: [{ value: '', label: 'All departments' }],
+      { name: 'department', label: 'Department', value: '', often: true, options: [{ value: '', label: 'All departments' }],
         groups: [{ label: 'Production departments', options: [{ value: 'p:1', label: 'Hatchery A' }] }] },
-      { kind: 'day' as const, name: 'from', label: 'From', value: '', placeholder: '26.10.2026', options: [] },
-      { name: 'status', label: 'Status', value: 'current', options: [
+      { kind: 'day' as const, name: 'from', label: 'From', value: '', often: false, placeholder: '26.10.2026', options: [] },
+      { name: 'status', label: 'Status', value: 'current', often: true, options: [
         { value: '', label: 'Any status' }, { value: 'current', label: 'Working here' }, { value: 'left', label: 'Left' }] },
     ],
-    submit: 'Filter',
-    add: { href: '/hr/team/new/', label: 'Add employee' },
+    fold: {
+      label: 'Filters (1)', rest: 'Filters', chips: [{ label: 'Search: Alfa', href: '?tab=pending&status=current' }, { label: 'Status: Working here', href: null }],
+      clear: { href: '?tab=pending', label: 'Clear' }, takeOff: 'Take off', covered: 'Department: All departments · Status: Working here',
+    },
+    sort: { name: 'sort', label: 'Sort by', value: '-days', options: [{ value: '', label: 'The usual order' }, { value: 'days', label: 'Days ↑' }, { value: '-days', label: 'Days ↓' }] },
+    submit: 'Apply',
+    count: { text: 'Showing 2 of 3 (1 filtered away)', left: true },
   },
   notices: [{ key: 'n1', tone: 'warning' as const, text: 'Two people have no department.' }],
   lines: ['Showing 2 of 3 employees.'],
   table: {
     label: 'Team',
-    actionsLabel: 'Actions',
+    actionsLabel: 'Actions', moreLabel: 'More',
     columns: [{ key: 'employee', label: 'Employee' }, { key: 'department', label: 'Department' },
       { key: 'days', label: 'Days', numeric: true }, { key: 'status', label: 'Status' }],
     rows: [

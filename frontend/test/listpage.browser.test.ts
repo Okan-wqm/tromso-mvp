@@ -22,21 +22,23 @@ test('the list page in a browser', { skip: skipWithout(BROWSERS) }, async (t) =>
       const tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await tab.goto(`${origin}/page/industry/en`);
       await tab.waitForSelector('[data-island="listpage"][data-mounted] table');
-      await tab.selectOption('select[name="status"]', 'left');
+      await tab.selectOption('select[name="status"]', 'left');        // by the script, so as by the keyboard: it waits for Enter (frontend/filters.ts)
       await tab.fill('input[name="q"]', 'Bravo');
       const [request] = await Promise.all([
         tab.waitForRequest((each) => each.url().includes('/page/industry/en?')),
         tab.press('input[name="q"]', 'Enter'),
       ]);
       const sent = new URL(request.url()).searchParams;
-      assert.deepEqual([...sent.entries()], [['tab', 'pending'], ['q', 'Bravo'], ['department', ''], ['from', ''], ['status', 'left']]);
+      assert.deepEqual([...sent.entries()], [['tab', 'pending'], ['q', 'Bravo'], ['department', ''], ['status', 'left'], ['from', ''], ['sort', '-days']]);
       await tab.close();
     });
 
     await t.test('a day box follows the shared date rule: tidied when left, and before Enter sends the form', async () => {
       const tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await tab.goto(`${origin}/page/industry/en`);
-      await tab.waitForSelector('[data-island="listpage"][data-mounted] input[name="from"][data-date-input="day"]');
+      await tab.waitForSelector('[data-island="listpage"][data-mounted] input[name="from"][data-date-input="day"]', { state: 'attached' });
+      await tab.evaluate(async () => (await import(`/js/${'filters'}.js`)).bindFilters());       // what the shell does on every page
+      await tab.locator('.ui-filters-button summary').click();
       // two empty day boxes side by side: which is which is read over them, not only heard
       const label = tab.locator('label:has(> input[name="from"]) > span');
       assert.ok(((await label.boundingBox())?.width ?? 0) > 8, 'its label is seen');

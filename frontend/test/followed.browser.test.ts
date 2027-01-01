@@ -21,6 +21,7 @@ import { islandPage, watchCsp } from './island-page.js';
 
 const LOOKS = ['classic', 'next'] as const;
 type Look = typeof LOOKS[number];
+const FILTERS = { classic: '.ui-filters', next: '.ui-filters-button' };     // the button of the filters on a phone
 const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 interface Alarm { pk: number; severity: 'critical' | 'warning'; what: string; notified: number }
 
@@ -54,9 +55,9 @@ function classic(polled: boolean): string {
 
 const props = () => ({
   csrfToken: `token-${round}`, tabs: null, notices: [], lines: [], pager: null,
-  toolbar: { label: 'Alarms', search: { name: 'q', value: '', label: 'Search', placeholder: '' }, keep: [], submit: 'Filter', add: null, fold: { label: 'Filters', open: false, said: '' },
-    filters: [{ name: 'state', label: 'Show', value: 'open', options: [{ value: 'open', label: 'Open' }, { value: 'all', label: 'All' }] }] },
-  table: { label: 'Alarms', actionsLabel: 'Actions', columns: [{ key: 'what', label: 'What' }, { key: 'notified', label: 'Notified' }],
+  toolbar: { label: 'Alarms', search: { name: 'q', value: '', label: 'Search', placeholder: '' }, keep: [], submit: 'Apply', fold: { label: 'Filters', rest: null, chips: [], clear: null, takeOff: 'Take off', covered: '' },
+    filters: [{ name: 'state', label: 'Show', value: 'open', often: true, options: [{ value: 'open', label: 'Open' }, { value: 'all', label: 'All' }] }] },
+  table: { label: 'Alarms', actionsLabel: 'Actions', moreLabel: 'More', columns: [{ key: 'what', label: 'What' }, { key: 'notified', label: 'Notified' }],
     rows: alarms.map((each) => ({ key: String(each.pk), status: each.severity,
       cells: { what: { text: each.what, href: `/alarms/${each.pk}/` }, notified: { text: `${each.notified} notifications` } },
       actions: [{ kind: 'post', href: `/alarms/${each.pk}/acknowledge/`, label: 'Acknowledge', icon: 'check-circle', labelled: true }] })) },
@@ -277,10 +278,10 @@ test('on a phone the filters stay open or closed, as the person left them, while
       alarms = [T2];
       const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
       await tab.goto(`${origin}/page/${look}`);
-      await tab.waitForSelector('.ui-filters');
+      await tab.waitForSelector(FILTERS[look]);
       const filter = tab.locator('select[name="state"]');
       assert.equal(await filter.isVisible(), false, `${look}: closed`);
-      await tab.locator('.ui-filters summary').click();
+      await tab.locator(`${FILTERS[look]} summary`).click();
       await tab.selectOption('select[name="state"]', 'all');
       alarms = [T1, T2];
       await answered(tab);
@@ -288,7 +289,7 @@ test('on a phone the filters stay open or closed, as the person left them, while
       assert.ok(await filter.isVisible(), `${look}: still open`);
       assert.equal(await filter.inputValue(), 'all', `${look}: still chosen`);
       await tab.waitForTimeout(600);      // past the moment in which a press is taken for one at what stood there
-      await tab.locator('.ui-filters summary').click();
+      await tab.locator(`${FILTERS[look]} summary`).click();
       alarms = [T3, T1, T2];
       await answered(tab);
       await tab.waitForSelector(row(T3));

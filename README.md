@@ -700,10 +700,15 @@ them for every unit of the page in one grouped statement, and `said.dead_said` w
   or a recount above" of Settings asks about one typed entry), so the column does not either.
 
 **Whether a unit holds fish, and how many, is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
-in it never reads as empty to a person outside it, and its fish of a batch they may not see are said as "In confidential work
-— fish data not shared" (`withheld`), on Production units, the stock dialogs and the feeding dialog, never by batch or count.
-Such a unit is never stocked, resized, set to a status of a unit without fish or deleted as empty. The first line of the
-batch recorded in the open (a weighing, a count, a death) opens the unit's fish to everyone. A row
+in it never reads as empty to a person outside it, and is never resized, set to a status of a unit without fish or deleted as
+empty. **Fish a confidential trial stocked and left in a tank are read by whoever keeps the tank now**, from the day after the
+trial's last one in it (`farm/sealing.py` `_in_an_open_unit`, the batch's seal `there`): how many, what they weigh today by the
+same estimate as everyone's, the table that feeds them, their deaths and dialogs, and a medicine withdrawal with its end, which
+holds their harvest. Fish nobody is told of would be fed twice, or not at all, or harvested inside a withdrawal. What was done to
+them on the trial's days stays withheld in words: the day they were stocked and the name and notes written then ("not shown",
+`Batch.stocking_unseen`), the day they were last weighed ("weighed, the day not shown", `farm.stock.read.day_unread`), the
+records, the survival and the feed of those days; the batch's own row is corrected by nobody who may not read its stocking. While
+a cell holds the tank today nothing of them is told (`withheld`, "In confidential work — fish data not shared"). A row
 picked (accent tint and bar) and a row over its max biomass (amber, an "Over" mark, a rust bar) look
 different. A unit holding lots of one species further apart in weight than the species' size limit (stocked with the
 acknowledgement, or weighed apart since) has a warning chip by its code, on this page and on the Meal board, at the
@@ -5839,9 +5844,9 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   that was still ahead one that has begun, so that a replacement or an end may no longer take it back ("The day changed while
   you were saving"). Everything else a trigger holds is checked under the experiment's lock: a refusal of it is a fault and stays one.
 - **What a tank that leaves leaves behind** (`read.leaving`, said in the Release, Replace and End dialogs before they are
-  confirmed): the fish that stay in it, by batch; of a confidential experiment also that people outside it who do not hold
-  Oversee read the tank as being in confidential work, and cannot record a death in it, until something of those fish is
-  recorded after the last day; and the records on it dated today or later (counted by kind, tasks by title), which after the
+  confirmed): the fish that stay in it, by batch; of a confidential experiment also that everyone who may read the tank reads
+  those fish from the day after the last one (how many, their weight, the table that feeds them, a withdrawal with its end),
+  and that what was done to them on the experiment's days stays not shown; and the records on it dated today or later (counted by kind, tasks by title), which after the
   last day are the farm's and read by everyone who may read the tank. The kinds are every model the seal finds on a unit or a
   system on a day (`core.sealing.registry`), so a new kind of record is counted without a line here.
 - **End the experiment** (the button on the read page of a running experiment, for its team with the right to edit; the dialog
@@ -6241,9 +6246,6 @@ of a tank go to the people its rules name as if there were no trial.
 - The alarm "A critical alarm reached nobody" is seen by everyone its rules reach: an outsider who sees it and no such
   alarm on their own list learns that a hidden critical alarm is open, and by their number how many (review 3, S8):
   safety over secrecy.
-- A sensor rule and its channel stay sealed by the channel's history (any binding ever on a cell), while their events
-  and alarms are sealed by their own place: after a probe moves from a sealed tank to an open one, the open tank's people
-  get its alarms but cannot open the rule that raises them (review 3, S9).
 - Changing a site's time zone while a confidential experiment runs there moves every sealed day of its cells at once:
   rows at the old and new edges change visibility (review 4, L4).
 - alarms 0023 places only open silent-probe warnings: a closed one stays unplaced and readable by everyone, naming its
@@ -7193,6 +7195,20 @@ the device.
   now first, then those there before.
 - Readings taken while the probe is carried count for the place it left until the moment typed for the move: take it
   out of the water when it is lifted (Out of the water) and move it when it goes in.
+- **A probe in a tank a confidential trial has booked.** Where a probe is bound is a standing fact of the place, as the table
+  that feeds a tank is (Protocols and Assignments): outside the trial's days the binding, the channel, its rules, its
+  calibrations and the probe on the water page are the farm's as if there were no trial, before it and after it. While today
+  is one of the trial's days they are hidden with the tank, and a binding wholly inside those days stays the trial's; a
+  start or an end inside them is said as "start not shown", "end not shown". (One binding that had ever met a trial's days
+  used to hide the channel for good: the people of the tank got its alarms and could not open the rule that raised them.)
+  **A reading is a record of its moment**: what was measured while the channel held a place in a trial hidden from the person
+  is theirs on no page, for good. One place cuts it, the sensors' read layer (`sensors/withheld.py`, the stretches from
+  `core.sealing.hidden_times`), before anything is counted: the values, their count, mean, lowest and highest, the newest
+  value, the probe days, a rehearsed rule's answer. Every chart, table, file, monitoring card, water history and replay says
+  "Not shown: confidential work" for the stretch and never draws it as a probe that fell silent; a value only kept from the
+  stretch (a channel that stores changes) is cut with it. The calibrations and the alarms of those days are the trial's.
+  `sensors/tests/test_withheld.py` lists every module that reads the stores and fails on a new one. A person from whom
+  nothing is hidden, and the system (the alarms, the ingest), read as before with no further query.
 
 ### Storage
 

@@ -30,15 +30,15 @@ from django.db.models import Exists, OuterRef, Q
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import access, audit
+from core import access, audit, sealing
 from core.models import AuditLog
 from farm.models import Equipment, ProbeDay, SamplingPoint, System, Tank
 from farm.models.site import zone_of
 from farm.models.water_point import owner_key, site_of
-from farm.water import parameters
+from farm.water import parameters, unshown
 from farm.water.read import middle_points
 
-from . import alarms
+from . import alarms, withheld
 from .models import Binding, Channel, ChannelStatus, Device
 from .models.binding import place_site
 
@@ -77,18 +77,34 @@ def _open(channel, lock=True):
     return (found.select_for_update() if lock else found).first()
 
 
-def _moment_refusal(at, current):
+WITHHELD = gettext_lazy('Some of that time lies in confidential work that is not shared with you: where the channel was then is '
+                        'not changed by you.')
+
+
+def withheld_refusal(channel, since, until=None, place=None):
+    """'' or why whoever is looking may not change where the channel was from `since` to `until` (None: on): part of that time
+    it was, or `place` was, in confidential work whose values they may not read (sensors/withheld.py). A change of it would
+    take that work's values from its place, or give them to a place where everybody reads them."""
+    end = until or max(timezone.now(), since) + withheld.INSTANT
+    found = any(first < end and last > since for first, last in withheld.times().get(channel.channel_no, ())) or (
+        place is not None and bool(unshown.times(place, since, end)))
+    return str(WITHHELD) if found else ''
+
+
+def _moment_refusal(at, channel, current, place=None):
     if at > timezone.now():
         return _('A binding cannot start in the future.')
+    hidden = withheld_refusal(channel, at, place=place)
+    if hidden:
+        return hidden
     if current is not None and at <= current.valid_from:
-        return _('The channel is bound since %(moment)s: a move starts after that.') % {
-            'moment': formats.date_format(timezone.localtime(current.valid_from, clock(current.channel.device,
-                                                                                      current.target)), 'DATETIME_FORMAT')}
+        return _('The channel is bound since %(moment)s: a move starts after that.') % {'moment': current.said_from}
     return ''
 
 
-def _check_moment(at, current):
-    refusal = _moment_refusal(at, current)
+def _check_moment(user, at, channel, current, place=None):
+    with sealing.as_viewer(user):
+        refusal = _moment_refusal(at, channel, current, place)
     if refusal:
         raise ValidationError({'valid_from': refusal})
 
@@ -134,9 +150,7 @@ def refusals(channel, place, role, at, moving=(), alone=True):
             .select_related('channel__device__site').first())
     if past is not None:
         found.append(('valid_from', _('The channel was at %(place)s until %(moment)s: a move starts then or later.') % {
-            'place': past.target,
-            'moment': formats.date_format(timezone.localtime(past.valid_to, clock(channel.device, past.target)),
-                                          'DATETIME_FORMAT')}))
+            'place': past.target, 'moment': past.said_to}))
     clash = _clash(place, role, channel, at, moving=moving)
     if clash:
         found.append(('role', clash))
@@ -259,7 +273,7 @@ def move(user, channel, at, role=Binding.Role.PRIMARY, note='', closed_days_ack=
     with transaction.atomic():
         channel = _lock_channel(channel)
         current = _open(channel)
-        _check_moment(at, current)
+        _check_moment(user, at, channel, current, place)
         refused = refusals(channel, place, role, at)
         if refused:
             raise ValidationError({field: message for field, message in refused})
@@ -279,7 +293,7 @@ def unbind(user, channel, at, closed_days_ack=''):
         current = _open(channel)
         if current is None:
             raise ValidationError(_('The channel is not bound anywhere now.'))
-        _check_moment(at, current)
+        _check_moment(user, at, channel, current)
         left = _asked_closed_days([(current, at, None)], closed_days_ack)
         _close(user, current, at)
         _record_channel(user, channel, current, None, left)
@@ -330,13 +344,12 @@ def _plan(device, channels, target, at, role, lock):
     moving = [step.channel for step in steps]
     taken = {}
     for step in steps:
-        refusal = _moment_refusal(at, step.current) if step.current is not None or step.moves else ''
+        if step.moves and target is not None:
+            step.place, step.reason = landing(step.channel, target)
+        refusal = (_moment_refusal(at, step.channel, step.current, step.place)
+                   if step.current is not None or step.moves else '')
         if refusal:
-            step.reason = refusal
-            continue
-        if target is None or not step.moves:
-            continue
-        step.place, step.reason = landing(step.channel, target)
+            step.place, step.reason = None, refusal
         if step.place is None:
             continue
         refused = refusals(step.channel, step.place, role, at, moving=moving, alone=False)
@@ -368,8 +381,9 @@ def move_device(user, device, at, target, role=Binding.Role.PRIMARY, note='', cl
     access.require(user, BIND)
     with transaction.atomic():
         device = _lock_device(device)
-        steps = [step for step in _plan(device, _channels(device, lock=True), target, at, role, lock=True)
-                 if step.moves or step.current is not None]
+        with sealing.as_viewer(user):
+            steps = [step for step in _plan(device, _channels(device, lock=True), target, at, role, lock=True)
+                     if step.moves or step.current is not None]
         refused = [f'{step.channel.code}: {step.reason}' for step in steps if step.reason]
         if refused:
             raise ValidationError(refused)
@@ -409,10 +423,13 @@ def unbind_device(user, device, at, closed_days_ack=''):
 # ---- where devices are -------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Stay:
-    """A time a device's channels were bound somewhere: from `start` until `end` (None: now), at `places`."""
+    """A time a device's channels were bound somewhere: from `start` until `end` (None: now), at `places`; each as whoever is
+    looking may read it (`start_said`, `end_said`: Binding.said on the device's clock)."""
     start: object
     end: object
     places: list
+    start_said: str = ''
+    end_said: str = ''
 
 
 def _visible_of(devices):
@@ -456,5 +473,9 @@ def placement_history(device):
     """[Stay] of the device, newest first: its channels' bindings grouped by the time they held."""
     bindings = sorted(_visible_of([device]), key=lambda binding: (binding.valid_from, binding.valid_to is None,
                                                                   binding.valid_to or binding.valid_from), reverse=True)
-    return [Stay(start, end, _distinct(group))
-            for (start, end), group in groupby(bindings, key=lambda binding: (binding.valid_from, binding.valid_to))]
+    def on_clock(value):
+        return formats.date_format(timezone.localtime(value, clock(device)), 'DATETIME_FORMAT')
+    stays = [(start, end, list(group)) for (start, end), group in groupby(
+        bindings, key=lambda binding: (binding.valid_from, binding.valid_to))]
+    return [Stay(start, end, _distinct(group), group[0].said('valid_from', on_clock), group[0].said('valid_to', on_clock))
+            for start, end, group in stays]

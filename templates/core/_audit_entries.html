@@ -22,7 +22,7 @@
     {% endif %}
   </li>
   {% endfor %}
-</ol>{% else %}<div class="ui-empty"><p class="ui-empty-title">{{ empty_text|default:_("Nothing recorded yet.") }}</p></div>{% endif %}{% else %}
+</ol>{% else %}<div class="ui-empty"><p class="ui-empty-title">{{ empty_text|default:_("Nothing to show.") }}</p></div>{% endif %}{% else %}
 <ol class="audit" role="list">
   {% for entry in entries %}
   <li class="audit-entry audit-{{ entry.action }}{% if entry.severity == "critical" %} is-critical{% endif %}">
@@ -44,6 +44,6 @@
     {% endif %}
   </li>
   {% empty %}
-  <li class="audit-none">{{ empty_text|default:_("Nothing recorded yet.") }}</li>
+  <li class="audit-none">{{ empty_text|default:_("Nothing to show.") }}</li>
   {% endfor %}
 </ol>{% endif %}

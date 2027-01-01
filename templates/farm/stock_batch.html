@@ -21,7 +21,7 @@
   </form>
   {% else %}
   <dl class="facts">
-    <div><dt>{% trans "Name" %}</dt><dd>{{ batch.name|default:"–" }}</dd></div>
+    <div><dt>{% trans "Name" %}</dt><dd>{% if batch.stocking_unseen %}{% trans "not shown" %}{% else %}{{ batch.name|default:"–" }}{% endif %}</dd></div>
     <div><dt>{% trans "Supplier" %}</dt><dd>{{ batch.supplier|default:"–" }}</dd></div>
     <div><dt>{% trans "Supplier’s batch number" %}</dt><dd>{{ batch.supplier_batch_ref|default:"–" }}</dd></div>
     <div><dt>{% trans "Strain" %}</dt><dd>{{ batch.strain|default:"–" }}</dd></div>
@@ -29,7 +29,7 @@
     <div><dt>{% trans "Farmed or wild-caught" %}</dt><dd>{{ batch.get_provenance_display|default:"–" }}</dd></div>
     <div><dt>{% trans "Medicine before they came, withdrawal not over?" %}</dt><dd>{% if batch.medicine_before %}{{ batch.get_medicine_before_display }}{% else %}{% trans "Not asked" %}{% endif %}</dd></div>
     <div><dt>{% trans "Expected harvest" %}</dt><dd>{{ batch.expected_harvest_date|date:"DATE_FORMAT"|default:"–" }}</dd></div>
-    <div><dt>{% trans "Notes" %}</dt><dd>{{ batch.notes|default:"–"|linebreaksbr }}</dd></div>
+    <div><dt>{% trans "Notes" %}</dt><dd>{% if batch.stocking_unseen %}{% trans "not shown" %}{% else %}{{ batch.notes|default:"–"|linebreaksbr }}{% endif %}</dd></div>
   </dl>
   <div class="form-actions"><a class="ui-btn" href="{{ back_url }}" data-modal-close>{% trans "Close" %}</a></div>
   {% endif %}

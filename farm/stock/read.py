@@ -946,6 +946,11 @@ class BatchShare:
         return HUNDRED * self.count / self.unit_count
 
     @property
+    def since_unread(self):
+        """Whether the day the stay began is not for the person looking (`day_unread`)."""
+        return day_unread(self.batch.pk, self.since)
+
+    @property
     def stay_seen(self):
         return self.reads is None or self.reads.stay(self.unit_id, self.batch.pk, self.since)
 
@@ -989,6 +994,17 @@ class BatchLife:
     @property
     def survival(self):
         return survival(self.stocked, self.deaths, self.samples) if self.seen else None
+
+
+def day_unread(batch_id, day):
+    """Whether what was done to the batch on `day` is hidden from the person looking: a trial stocked, weighed or moved the fish
+    that day, and no line of the batch they may read bears the day. The fish, their number and their weight today are for
+    whoever keeps the tank they are in now; the day it was done is said as not shown."""
+    if day is None or (batch_id, day) not in sealing.hidden_values(
+            StockMovement, 'batch_id', 'operation__date', where=Q(operation__is_deleted=False)):
+        return False
+    return not sealing.memo(('a line read', batch_id, day), lambda: StockMovement.objects.filter(
+        batch=batch_id, operation__date=day, operation__is_deleted=False).exists())
 
 
 def seen_lines(batch_ids):
@@ -1276,6 +1292,9 @@ class UnitStock:
                           {share.batch.pk: share.batch for share in self.shares}, factors)
 
     def days(self, today):
+        """How many days its fish have been here; None when that is not known, or not for the person looking."""
+        if any(share.since_unread for share in self.counted or self.shares if share.since == self.since):
+            return None
         return (today - self.since).days if self.since else None
 
 
@@ -1333,22 +1352,18 @@ def withheld(units):
     confidential experiment's water or systems sees its tanks, never their fish: the fold reads every line of a batch as
     the system, so fish stocked before the cell were shown with the cell's own lines (a death, a harvest) folded in, more
     of the data than an outsider, who reads none of it (REVIEW-6 §4). Such a tank says so, never "empty", and takes no
-    stock or feeding write from them (sealing-hotfix REVIEW-1 M-2). So is a unit out of any cell that holds fish of a
-    batch hidden from the person: a trial's fish stay in the tank it leaves, or that its days have run out on, and no line
-    of them is the person's to read. It read as empty, and the next fish were stocked on top of them (EXP-17). The first line
-    of the batch recorded in the open (a weighing, a count, a death) opens it. The same sentence for both, so that it tells
-    neither from the other. None for the system and a person from whom nothing is hidden, with no query; read once a
-    request for the same units otherwise (sealing.memo)."""
+    stock or feeding write from them (sealing-hotfix REVIEW-1 M-2). A unit out of every such cell is none of them, whatever
+    fish it holds: those a trial stocked and left in it are fed, watched and held by their withdrawal by whoever keeps the
+    tank now, so their batch is read there (farm/sealing.py `_in_an_open_unit`; before it such a tank read as empty, and
+    fish were stocked on top, EXP-17, then as closed to the people who were to tend it). None for the system and a person
+    from whom nothing is hidden, with no query; read once a request for the same units otherwise (sealing.memo)."""
     ids = [unit.pk for unit in units]
     if not ids or not any(sealing.reach().hidden.values()):
         return frozenset()
 
     def read():
         shown = set(sealing.narrow(Tank.all_objects.filter(pk__in=ids), part='data').values_list('pk', flat=True))
-        held = [(row['unit_id'], row['batch_id']) for row in fish_now('unit_id', 'batch_id', unit_id__in=ids)]
-        unread = sealing.hidden_among(Batch, {batch_id for _unit_id, batch_id in held})
-        return frozenset([*(pk for pk in ids if pk not in shown),
-                          *(unit_id for unit_id, batch_id in held if batch_id in unread)])
+        return frozenset(pk for pk in ids if pk not in shown)
     return sealing.memo(('withheld', frozenset(ids)), read)
 
 

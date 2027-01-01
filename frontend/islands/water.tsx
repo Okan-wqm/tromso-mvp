@@ -11,7 +11,7 @@
 // the page works as a link and with the back button. Every word and value comes from the server. A page of several
 // points (System › Water: the loop and its tanks' points) heads each point's charts with the point's name, and each
 // chart's accessible name says its point.
-import { ChartFrame, Chip, EmptyState, Plate, Plates, Table } from './ui/index.js';
+import { ChartFrame, Chip, EmptyState, Notice, Plate, Plates, Table } from './ui/index.js';
 import { useDateInputs } from './lib/dates.js';
 import { DeffeyesChart, DeffeyesLegend, type DeffeyesDrawing, type DeffeyesWords } from './lib/deffeyes.js';
 import { mount } from './ui/mount.js';
@@ -34,6 +34,8 @@ interface Event {
 interface Place {
   point: string;
   kind: string;
+  /** the sentence of the times in confidential work hidden from the reader: only where there are any */
+  withheld?: string;
   charts: ChartData[];
   worked: Record<string, { label: string; decimals: number; band: Bands; values: Worked[] }>;
 }
@@ -225,9 +227,12 @@ function Water(props: WaterProps) {
   const markers = markersOf(props.events);
   const charts = props.places.flatMap((each) => each.charts);
   const worked = props.places.flatMap((each) => Object.entries(each.worked));
+  const hidden = props.places.flatMap((each) => (each.withheld
+    ? [props.places.length > 1 ? `${each.point}: ${each.withheld}` : each.withheld] : []));
   return (
     <>
       <Window props={props} />
+      {hidden.map((text) => <Notice key={text}>{text}</Notice>)}
       {charts.length || worked.length ? (
         <Plates>
           {props.places.map((each) => {

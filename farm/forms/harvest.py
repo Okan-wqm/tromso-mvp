@@ -94,7 +94,7 @@ PRODUCTION_PLAN_TABS = [('plan', _('Production plan'), ['batch', 'target_weight_
 
 class BatchChoice(forms.ModelChoiceField):
     def label_from_instance(self, batch):
-        name = f' · {batch.name}' if batch.name else ''
+        name = f' · {batch.called}' if batch.called else ''
         return f'{batch.code}{name} · {batch.species.common_name}'
 
 

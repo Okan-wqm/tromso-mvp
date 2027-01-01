@@ -50,7 +50,7 @@ def latest_props(request, context):
             'point': L.cell(owner.code, href=row['history_url'], strong=True,
                             sub=[f'{point.shown_name} · {point.get_kind_display()}' if point else _('No middle point'), place]),
             'status': L.cell(chip=L.chip(POINT_CHIP.get(water.status, 'neutral'), said),
-                             sub=[water.why_no_limit, *water.why_unevaluated, *water.why_silent]),
+                             sub=[water.why_no_limit, *water.why_unevaluated, *water.why_silent, *water.why_unshown]),
             **{parameter.code: value_cell(reading, whole=True)
                for parameter, reading in zip(context['columns'], row['cells'])},
         }
@@ -147,6 +147,7 @@ def history_props(request, context):
         notices.append(L.notice('clipped', 'warning', ngettext(
             'A page shows at most %(days)s day: the first day was moved.',
             'A page shows at most %(days)s days: the first day was moved.', context['span']) % {'days': context['span']}))
+    notices += [L.notice(f'unshown-{at}', 'neutral', line, whole=True) for at, line in enumerate(context['unshown'])]
     if rows:
         notices.append(L.notice('file', 'neutral', context['file_holds'], link=(context['files']['csv'], _('Download the samples (CSV)')),
                                 more=[(context['files']['excel'], str(words.FOR_EXCEL))]))

@@ -34,8 +34,8 @@ from django.db.models import Q
 from farm.models import Site
 from farm.models.site import zone_of
 
-from . import alarms, judging, read
-from .models import AlarmEvent, AlarmKind, Binding, ChannelState, Reduction
+from . import alarms, judging, read, withheld
+from .models import AlarmEvent, AlarmKind, Binding, Reduction
 from .models.alarm import THRESHOLD_KINDS
 from .models.binding import place_site
 from .quality import BAD_MASK, LATE
@@ -64,13 +64,15 @@ class Opening:
 class Played:
     """One channel's answer: what would have opened, `unsure` why that is not certain (UNSTORED, CAME_LATE; none: it is),
     `days` the days with readings on the clock of the channel's place (`zone`, its last one's; None: it had no place, where
-    no rule is judged), `opened` how many events the saved rule did open."""
+    no rule is judged), `opened` how many events the saved rule did open; `withheld`: part of the time it was in confidential
+    work hidden from whoever is looking, and is left out (sensors/withheld.py)."""
     channel: object
     openings: list = field(default_factory=list)
     unsure: set = field(default_factory=set)
     days: set = field(default_factory=set)
     zone: object = None
     opened: int | None = None
+    withheld: bool = False
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,8 @@ class _Row(NamedTuple):
 
 @dataclass
 class _Stay:
-    """A channel's time at one place within the time played; `to_the_end`: it is there still when that ends."""
+    """A channel's time at one place within the time played; `to_the_end`: it is there still when that ends. A time withheld
+    from whoever is looking cuts it in two."""
     played: Played | None
     binding: Binding
     start: datetime
@@ -101,6 +104,8 @@ class _Stay:
     to_the_end: bool
     since: datetime                              # when the time played begins: the sweeps are counted from it
     zone: object                                 # the clock of its place's site, else of its device's
+    floor: datetime                              # its readings are read from here on: it came then, or a withheld time ended
+    alone: datetime | None = None                # the first row after a withheld time: its run began inside (withheld.parts)
     slices: list = field(default_factory=list)   # [_Slice], those with readings, in order
     newest: _Row | None = None                   # the channel's newest value, when its state alone keeps it
 
@@ -128,7 +133,7 @@ def rehearse(rule, until, delay, saved=None, spans=SPANS):
     left_out -= len(channels)
     stays = _stays(channels, until - spans[0], until)
     sums = _slices(stays, rule, until - spans[0], until)
-    states = ChannelState.objects.in_bulk([channel.channel_no for channel in channels])
+    states = withheld.states(channel.channel_no for channel in channels)
     for stay, slices in zip(stays, sums):
         stay.newest = _newest(stay, states.get(stay.binding.channel.channel_no), until)
         stay.slices = slices + _open_run(stay, slices)
@@ -137,7 +142,8 @@ def rehearse(rule, until, delay, saved=None, spans=SPANS):
         plans = [_plan(rule, stay, max(stay.start, since), delay) for stay in stays]
         if sum(count for _pieces, count in plans) <= READINGS:
             break
-    found = {channel.pk: Played(channel) for channel in channels}
+    found = {channel.pk: Played(channel, withheld=any(
+        first < until and last > since for first, last in withheld.times().get(channel.channel_no, ()))) for channel in channels}
     playing = []
     for stay, (pieces, _count) in zip(stays, plans):
         if stay.end > since:
@@ -178,10 +184,13 @@ def _stays(channels, since, until):
     sites = Site.objects.in_bulk({binding.site or known[binding.channel_id].device.site_id for binding in bindings})
     stays = []
     for binding in bindings:
-        binding.channel = known[binding.channel_id]
-        stays.append(_Stay(None, binding, max(binding.valid_from, since), min(binding.valid_to or until, until),
-                           binding.valid_to is None or binding.valid_to > until, since,
-                           zone_of(sites.get(binding.site or binding.channel.device.site_id))))
+        channel = binding.channel = known[binding.channel_id]
+        end, zone = min(binding.valid_to or until, until), zone_of(sites.get(binding.site or channel.device.site_id))
+        for start, stop in withheld.without(max(binding.valid_from, since), end, withheld.times().get(channel.channel_no, ())):
+            floor = withheld.floor(channel.channel_no, start, binding.valid_from)
+            stays.append(_Stay(None, binding, start, stop,
+                               stop == end and (binding.valid_to is None or binding.valid_to > until), since, zone, floor,
+                               withheld.first_row(channel.channel_no, floor) if floor > binding.valid_from else None))
     return stays
 
 
@@ -197,7 +206,7 @@ def _slices(stays, rule, since, until):
         return []
     found = [[] for _stay in stays]
     reach = [_reach(rule, stay) + SLICE for stay in stays]
-    starts = [max(stay.binding.valid_from, stay.start - each) for stay, each in zip(stays, reach)]
+    starts = [max(stay.floor, stay.start - each) for stay, each in zip(stays, reach)]
     with connection.cursor() as cursor:
         cursor.execute(
             'SELECT s.ord, b.* FROM unnest(%s::int[], %s::timestamptz[], %s::timestamptz[]) '
@@ -310,11 +319,13 @@ def _rows(asks, until):
             'AND ts >= s.start AND ts < s.stop AND ts >= %s AND ts <= %s '
             f'AND (quality & {BAD_MASK}) = 0 OFFSET 0) r ORDER BY 1, 2',
             [[stay.binding.channel.channel_no for stay, _from, _to in asks],
-             [max(stay.binding.valid_from, start) for stay, start, _to in asks],
+             [max(stay.floor, start) for stay, start, _to in asks],
              [min(stop or _stop(stay, until), _stop(stay, until)) for stay, _from, stop in asks],
              min(start for _stay, start, _to in asks), until])
         for ordinal, at, value, n, low, high, quality in cursor.fetchall():
-            found[int(ordinal) - 1].append(_Row(at, value, n, low, high, bool(quality & LATE)))
+            ask = int(ordinal) - 1
+            found[ask].append(_Row(at, value) if at == asks[ask][0].alone else
+                              _Row(at, value, n, low, high, bool(quality & LATE)))
     return found
 
 
@@ -369,7 +380,7 @@ class _Now:
 def _play(rule, playing, delay, until):
     """Plays the pieces of each stay and puts what opens into its Played."""
     # each stay's rows begin with the reading standing there, however old: the passes look back to the stay's start
-    standing = read.newest([(stay.binding.channel.channel_no, pieces[0].rows_from, stay.binding.valid_from, None)
+    standing = read.newest([(stay.binding.channel.channel_no, pieces[0].rows_from, stay.floor, None)
                             for stay, pieces in playing])
     rows = iter(_rows([(stay, standing[number][0] if number in standing and not index else piece.rows_from, piece.rows_to)
                        for number, (stay, pieces) in enumerate(playing) for index, piece in enumerate(pieces)], until))
@@ -396,7 +407,8 @@ def _play(rule, playing, delay, until):
 def _newest(stay, state, until):
     """The channel's newest value as a row, when it is stored in its state only (a deadband channel's, since its last stored
     one); None without one of the stay's."""
-    if state is None or not state.run_n or not stay.binding.took(state.last_value_ts) or state.last_value_ts > until:
+    if state is None or not state.run_n or state.last_value_ts is None or state.last_value_ts > until or not (
+            stay.floor <= state.last_value_ts and (stay.to_the_end or state.last_value_ts < stay.end)):
         return None
     return _Row(state.last_value_ts, state.last_value, state.run_n, state.run_min, state.run_max, stored=False)
 

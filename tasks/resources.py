@@ -358,9 +358,6 @@ class TaskSeriesResource(Resource):
         for series in objects:
             place, names = series.place, people(series.assignees.all())
             unreached = [str(line) for line in out_of_reach(series.reached)]
-            span = [gettext('from %(first)s') % {'first': day(series.starts_on)}]
-            if series.ends_on:
-                span.append(gettext('until %(last)s') % {'last': day(series.ends_on)})
             actions = []
             if context.get('can_delete'):
                 actions.append(L.link(view.url('delete', series.pk), gettext('Delete %(name)s') % {'name': series.title},
@@ -372,7 +369,7 @@ class TaskSeriesResource(Resource):
             title['chips'] = [L.chip(marked, series.get_priority_display())] if marked else []
             rows.append(L.row(series.pk, {
                 'title': title,
-                'repeats': L.cell(rule_text(series), sub=[' · '.join(span)]),
+                'repeats': L.cell(rule_text(series), sub=[series.span_said]),
                 'place': L.cell(place_label(place), sub=[place_context(place)]),
                 'assignees': assignees(names, unreached, series.reached.seen_by),
                 'next': L.cell(day(series.next_on) if series.next_on else '—'),

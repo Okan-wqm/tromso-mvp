@@ -134,13 +134,14 @@ def assignment_constraints(table, unit_taken, batch_taken, pair_taken):
     ]
 
 
-class TargetedAssignment(AuditedModel):
+class TargetedAssignment(sealing.StandingRow, AuditedModel):
     """A row in force for a unit, a whole batch or a batch in one unit (the module's rules). A subclass declares its
     `subject` foreign key under the name `SUBJECT` (protocol, profile), `unit` and `batch`, and the messages that name
     what it assigns."""
 
     Scope = Scope
     SUBJECT = ''
+    WITHHELD_DAYS = WITHHELD_DAYS
     ONLY_ACTIVE = ''          # "Only an active protocol can be assigned; this one is %(status)s."
     OTHER_SPECIES = ''        # "%(batch)s is %(species)s; the protocol is for %(protocol_species)s."
     UNIT_SPECIES = ''         # "%(unit)s holds %(species)s on %(date)s; the protocol is for %(protocol_species)s."
@@ -168,22 +169,6 @@ class TargetedAssignment(AuditedModel):
         target = ' · '.join(part for part in (self.unit.code if self.unit_id else '',
                                                self.batch.code if self.batch_id else '') if part)
         return f'{self.subject} · {target} · {self.said("valid_from", day_name)}'
-
-    @property
-    def withheld(self):
-        """The names of its days that are not for whoever is looking (core.sealing.withheld_days)."""
-        return sealing.withheld_days(self)
-
-    def said(self, field, words=None):
-        """The row's `valid_from` or `valid_until` as whoever is looking may read it (`words` of the day; its usual date
-        without): the words of WITHHELD_DAYS where the day is not for them, '' where there is none. THE one way a page, a
-        message or a file says a day of a row."""
-        day = getattr(self, field)
-        if day is None:
-            return ''
-        if field in self.withheld:
-            return str(WITHHELD_DAYS[field])
-        return words(day) if words is not None else formats.date_format(day, 'DATE_FORMAT')
 
     @property
     def said_from(self):

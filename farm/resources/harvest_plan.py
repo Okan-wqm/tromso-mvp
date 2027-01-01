@@ -11,15 +11,17 @@ page of computed rows.
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from core import audit
-from core.crud import Resource
+from core.crud import Resource, matching
 from core.models import AuditLog
 from core.dates import read_day
 from core.find import matches
 from core.query import chosen as chosen_records, starting
+from core.sealing import made_unseen
 
 from ..feeding import read as feeding_read
 from ..forms.harvest import FROM_ADDRESS, HandlingPlanItemForm, ProductionPlanForm, planned_kg
@@ -63,6 +65,14 @@ class HandlingPlanItemResource(FromAddress, Resource):
     list_rows = staticmethod(lists.plan_items)
     list_filters = staticmethod(lists.plan_filters)
     list_above_next = 'farm/_harvest_tabs.html'
+
+    @classmethod
+    def search(cls, objects, query):
+        """By a batch's name only where the name is for whoever searches: one not shown to them (Batch.called) finds nothing."""
+        found, unseen = super().search(objects, query), made_unseen(Batch)
+        if not unseen:
+            return found
+        return found.filter(~Q(batch__in=unseen) | matching(query, *(name for name in cls.search_fields if name != 'batch__name')))
 
     @classmethod
     def form(cls, request, *args, **kwargs):
@@ -277,7 +287,7 @@ class ProductionPlanResource(FromAddress, Resource):
                 batch = share.batch
                 if chosen_batch and str(batch.pk) != chosen_batch:
                     continue
-                if query and not matches(query, unit.code, unit.name, batch.code, batch.name, batch.species.common_name,
+                if query and not matches(query, unit.code, unit.name, batch.code, batch.called, batch.species.common_name,
                                           batch.species.local_name):
                     continue
                 shown.append((unit, share))

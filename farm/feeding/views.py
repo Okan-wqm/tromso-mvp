@@ -38,7 +38,7 @@ from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.feeding import amount
-from ..templatetags.stock import tonnes
+from ..templatetags.stock import measured_unread, tonnes
 from . import export, pages, read, services
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -540,6 +540,7 @@ def drawer(request, unit, stock, feeding, query):
                      for record in recent],
         'feeding_list_url': f'{reverse("farm:feeding_records")}?{urlencode({"unit": unit.pk})}',
         'weighed_days': (feeding.today - stock.last_weighed).days if feeding and stock.last_weighed else None,
+        'weighed_unread': bool(stock and stock.last_weighed and measured_unread(stock)),
     }
 
 

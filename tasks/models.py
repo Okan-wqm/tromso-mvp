@@ -32,7 +32,7 @@ from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel, SealedManager
-from core.sealing import SealedMixin, sealed
+from core.sealing import SealedMixin, StandingRow, sealed
 from farm import recording
 from farm.models import Batch, Equipment, ProductionDepartment, Site, System, Tank
 from farm.stock.dates import site_today
@@ -169,7 +169,7 @@ class TaskManager(SealedMixin, models.Manager.from_queryset(TaskQuerySet)):
 
 
 # ---- recurring tasks ---------------------------------------------------------------------------------
-class TaskSeries(AtPlace, AuditedModel):
+class TaskSeries(StandingRow, AtPlace, AuditedModel):
     """A recurring task: the rule that plans a task at one place for its people, every N days, every N
     weeks on chosen weekdays or every N months on a day of the month, from its first day (and up to its
     last, if it has one). The source's templates drifted ("now + interval"), knew no weekday and ran on UTC
@@ -177,6 +177,8 @@ class TaskSeries(AtPlace, AuditedModel):
 
     Its links say what deleting its place does (core.softdelete): the recurring task goes with it, and so
     do the planned tasks nobody has touched; the others stay (Task.deleted_with)."""
+
+    WITHHELD_DAYS = {'starts_on': _('first day not shown'), 'ends_on': _('last day not shown')}
 
     title = models.CharField(_('Title'), max_length=200)
     description = models.TextField(_('Description'), blank=True)
@@ -252,6 +254,12 @@ class TaskSeries(AtPlace, AuditedModel):
             errors['ends_on'] = _('The last day cannot be before the first day.')
         if errors:
             raise ValidationError(errors)
+
+    @property
+    def span_said(self):
+        """"from 01.12.2026 · until 01.03.2027", as whoever is looking may read its days."""
+        return ' · '.join(str(said if name in self.withheld else words % {'first': said, 'last': said}) for name, words in (
+            ('starts_on', _('from %(first)s')), ('ends_on', _('until %(last)s'))) if (said := self.said(name)))
 
     def dates(self, first, last):
         """The days of the rule from `first` to `last`, both included, in order: never before its first day

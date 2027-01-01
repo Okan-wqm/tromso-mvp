@@ -286,7 +286,7 @@ def _activity(entries):
                          'record': f'{str(entry.shown_type())[:1].upper()}{str(entry.shown_type())[1:]} · {entry.shown_label()}',
                          'by': by(entry.user_name), 'when': when(entry.created_at)}
                         for entry in entries],
-            'empty': _('Nothing recorded yet.') if not entries else None}
+            'empty': _('Nothing to show.') if not entries else None}
 
 
 def _knowledge(entries):

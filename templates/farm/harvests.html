@@ -29,7 +29,7 @@
     <label class="sr-only" for="batch-filter">{{ fw.batch }}</label>
     <select id="batch-filter" name="batch" data-autosubmit>
       <option value="">{{ fw.all_batches }}</option>
-      {% for batch in choices.batch %}<option value="{{ batch.pk }}"{% if params.batch == batch.pk|stringformat:"s" %} selected{% endif %}>{{ batch.code }}{% if batch.name %} · {{ batch.name }}{% endif %}</option>{% endfor %}
+      {% for batch in choices.batch %}<option value="{{ batch.pk }}"{% if params.batch == batch.pk|stringformat:"s" %} selected{% endif %}>{{ batch.code }}{% if batch.called %} · {{ batch.called }}{% endif %}</option>{% endfor %}
     </select>
     <label class="sr-only" for="species-filter">{{ fw.species_singular }}</label>
     <select id="species-filter" name="species" data-autosubmit>

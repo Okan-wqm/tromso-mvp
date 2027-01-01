@@ -15,6 +15,6 @@
 {% if view.opts.figures == "full" %}
 <p class="row-sub monitor-fish-line"><span class="monitor-line-name">{% trans "Losses" %}</span> <span>{{ card.losses|fish }}</span> · <span title="{% trans "Dead and culled fish since they came into this unit. Fish taken as samples are among the culled here, as in the report to the authority, and are no loss in the survival" %}">{% if stock.stay_seen is False %}{% trans "part of this stay is in confidential work" %}{% else %}{% blocktrans trimmed with deaths=stock.deaths|fish culls=stock.culls|fish %}{{ deaths }} dead · {{ culls }} culled{% endblocktrans %}{% endif %}</span></p>
 <p class="row-sub monitor-fish-line"><span class="monitor-line-name">{% trans "Batches" %}</span> <span>{{ stock.batches|length }}</span> · <span>{{ stock.batches|join_codes }}</span></p>
-<p class="row-sub monitor-fish-line"><span class="monitor-line-name">{% trans "Last weighed" %}</span> <span>{% if stock.last_weighed and not stock.as_stocked %}{{ stock.last_weighed|date:"DATE_FORMAT" }}{% else %}{{ stock|weighed_said }}{% endif %}</span></p>
+<p class="row-sub monitor-fish-line"><span class="monitor-line-name">{% trans "Last weighed" %}</span> <span>{{ stock|last_weighed_said }}</span></p>
 {% if stock.cleaner %}{% with cleaner=stock.cleaner_stock %}<p class="row-sub">{% blocktrans trimmed with fish=cleaner.count|fish weight=cleaner.avg_weight_g|grams biomass=cleaner.biomass_kg|kilos %}Cleaner fish: {{ fish }} · {{ weight }} · {{ biomass }}{% endblocktrans %}</p>{% endwith %}{% endif %}
 {% endif %}</div>{% endwith %}

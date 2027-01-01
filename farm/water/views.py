@@ -47,7 +47,7 @@ from ..stock import views as stock_views
 from ..stock.dates import shown_date
 from ..stock.read import fish_now
 from ..stock.services import AlreadyRecorded
-from . import again, calculation, due, export, messages as words, parameters, read, services
+from . import again, calculation, due, export, messages as words, parameters, read, services, unshown
 from .evaluate import ALERTS, Status
 from .messages import rounded
 from .parameters import MEASURED, NH3_N
@@ -282,6 +282,8 @@ class Span:
     clipped: bool
     zone: object
     alerts_only: bool
+    since: datetime         # the first day's start and the last one's end, on the zone's clock
+    before: datetime
 
 
 def _span(request, site, place):
@@ -292,26 +294,33 @@ def _span(request, site, place):
     clipped = (end - start).days > HISTORY_MAX_DAYS
     if clipped:
         start = end - timedelta(days=HISTORY_MAX_DAYS)
+    since = timezone.make_aware(datetime.combine(start, time.min), zone)
+    before = timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min), zone)
     samples = read.samples_of(
         points=[place.point] if place.point is not None else None,
         owner=None if place.point is not None else place.owner,
         site=site if place.owner is None else None,
-        since=timezone.make_aware(datetime.combine(start, time.min), zone),
-        before=timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min), zone))
+        since=since, before=before)
     alerts_only, judged = request.GET.get('alerts') == '1', []
     if alerts_only:
         # A sample whose judged value cannot be evaluated is one of them (shown as a warning, never OK: the re-check of
         # 2026-11-18, RC-5, found it dropped here).
         judged = [row for row in read.history(list(samples))
                   if not row.sample.is_deleted and row.status in (*ALERTS, Status.UNEVALUATED)]
-    return Span(samples, judged, start, end, clipped, zone, alerts_only)
+    return Span(samples, judged, start, end, clipped, zone, alerts_only, since, before)
 
 
 def _history_file(request, site, place):
     """The history as a file: every sample the filters choose (farm/water/export.py)."""
     span = _span(request, site, place)
     chosen = [row.sample for row in span.judged] if span.alerts_only else span.samples.iterator(chunk_size=500)
-    return export.answer(chosen, span.start, span.end, request.GET['format'] == 'excel')
+    return export.answer(chosen, span.start, span.end, request.GET['format'] == 'excel', _unshown(span, site, place))
+
+
+def _unshown(span, site, place):
+    """The times of the span hidden from whoever is looking, by place (farm/water/unshown.py): what the page and the file say
+    where no sample stands."""
+    return unshown.places(span.since, span.before, place.point or place.owner, site)
 
 
 def _history(request, site, place):
@@ -339,6 +348,7 @@ def _history(request, site, place):
     return {'history': page.object_list, 'page': page, 'pager_query': kept.urlencode(), 'columns': columns,
             'start': span.start, 'end': span.end, 'clipped': span.clipped, 'span': HISTORY_MAX_DAYS,
             'alerts_only': span.alerts_only, 'zone': span.zone,
+            'unshown': unshown.lines(_unshown(span, site, place)),
             'files': {form: f"{reverse('farm:water')}?{kept.urlencode()}&format={form}" for form in export.FILES},
             'file_holds': _('Every sample chosen from %(start)s to %(end)s is in the file, as it was measured.') % {
                 'start': shown_date(span.start), 'end': shown_date(span.end)},
@@ -582,7 +592,8 @@ def _history_of(user, place, start, end, now, title):
     chart with its limit band, each sample with its status as the history page judges it (`status`, and `status_text`
     in words, and `point`, where it was taken, in a chart with samples of several points: a unit's middle and its drain),
     the NH₃-N worked out per sample with its status. The sensors' values only for a person who may read them
-    (otherwise the samples alone, and the chart says why)."""
+    (otherwise the samples alone, and the chart says why). `withheld`: the sentence of the times in confidential work hidden
+    from the person, samples and sensors alike (farm/water/unshown.py), where there are any."""
     from sensors import chart as sensor_chart, read as sensor_read
 
     found = sensor_read.water_history(place, start, end, now=now)
@@ -614,7 +625,8 @@ def _history_of(user, place, start, end, now, title):
                                  'status_text': str(Status(item.status).label) if item.status else '',
                                  'note': item.note} for item in items]}
               for code, items in found.worked.items()}
-    return {'charts': charts, 'worked': worked}
+    hidden = unshown.sentence(unshown.times(place, start, end), found.zone)
+    return {'charts': charts, 'worked': worked, **({'withheld': hidden} if hidden else {})}
 
 
 RANGE_FRAMES = 120     # about this many Deffeyes frames over a window (the step snapped up the replay's ladder)
@@ -741,7 +753,7 @@ def history_data(request, owner, now=None):
             # without an active loop point nothing above draws what is bound to the system itself (WAT-C5): the system
             # first, where it has anything
             own = {'point': str(owner), 'kind': 'system', **_history_of(user, owner, start, end, now, str(owner))}
-            places = [each for each in (own,) if each['charts']] + places
+            places = [each for each in (own,) if each['charts'] or each.get('withheld')] + places
     else:
         places = [{'point': str(owner), 'kind': 'unit', **_history_of(user, owner, start, end, now, str(owner))}]
     return {

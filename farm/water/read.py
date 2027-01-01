@@ -93,7 +93,7 @@ from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time,
 from farm.stock.dates import local_today
 from farm.stock.read import Presence
 
-from . import chemistry, judge, messages, parameters, sources
+from . import chemistry, judge, messages, parameters, sources, unshown
 from . import freshness
 from .native import practical_salinity
 from .evaluate import (ALERTS, MAX_AHEAD, RANK, Limits, Status, ahead, crossed as bound_crossed, is_fresh, judge_range,
@@ -1310,6 +1310,8 @@ class PointWater:
     # (judged for the place's fish). Never the value shown (review 4 of the branch, L5), but never silent: it is
     # "cannot be evaluated" on the pages and in the alarm system's warning (V-A; `unevaluated`).
     refused_newer: dict = field(default_factory=dict)
+    unshown: str = ''       # the sentence of the times of the read's window hidden from whoever is looking (farm/water/unshown.py)
+    unshown_until: datetime | None = None   # the end of the last of them
 
     @staticmethod
     def _rolled_up(counted):
@@ -1400,6 +1402,15 @@ class PointWater:
         """['O₂ (mg/L): no recent data, 3 hours old'] when the unit holds fish and its oxygen has no fresh value
         (`silent_oxygen`, critical: owner decision of 2026-11-23): what the card, the band and the alarm say."""
         return [messages.no_fresh_oxygen(self.silent_oxygen)] if self.silent_oxygen is not None else []
+
+    @property
+    def why_unshown(self):
+        """['Not shown: confidential work, from … to ….'] where one of its values is older than such a time hidden from whoever
+        is looking, or it has none: a newer one may stand that is not theirs, so an old value is no probe that died."""
+        if not self.unshown or self.readings and all(
+                reading.at is not None and reading.at >= self.unshown_until for reading in self.readings.values()):
+            return []
+        return [self.unshown]
 
     @property
     def alerts(self):
@@ -3271,6 +3282,9 @@ def latest(points, now=None, at=None, own=None, units=(), again=True):
                                                                                  *where.system_targets))
         if where.for_unit:
             _silence(point_water, context.holds_fish(place, day), moment)
+        hidden = unshown.times(place, since, moment)
+        if hidden:
+            point_water.unshown, point_water.unshown_until = unshown.sentence(hidden, zone_of(site_of(place))), hidden[-1][1]
     return water
 
 

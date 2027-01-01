@@ -1,6 +1,7 @@
 // The server's chart data (sensors/chart.py `data`, the one serialiser of the series reader) put on one time axis for
 // SeriesChart: no value is worked out here, only placed. Every bucket's mean at the middle of its bucket, its lowest and
-// highest as the envelope, a break (null) in the middle of every gap so a line never bridges it, the buckets that came
+// highest as the envelope, a break (null) in the middle of every gap and of every time hidden from the reader so a line
+// never bridges it, the buckets that came
 // from a backup channel or from the system's channel as points of their own (the classic chart's small circles: never
 // read as the place's own probe), the meter and lab samples and the values worked out per sample as points at their own
 // moments, the fish's limits as tinted zones and bound lines, the moves and calibrations as markers; and the chart in
@@ -41,6 +42,9 @@ export interface ChartData {
     role: string[]; origin: string[]; other: boolean[]; simulated: boolean[];
   };
   gaps: [number, number][];
+  /** the times in confidential work hidden from the reader, and what is said of them: only where there are any */
+  withheld?: [number, number][];
+  withheld_text?: string;
   /** a sample with its status as the history page judges it (Tank › Water; '' where it is not judged) and the name of
    *  its point when the chart holds samples of several */
   samples: { at: number; value: number; source: string; status?: string; status_text?: string; point?: string }[];
@@ -91,14 +95,15 @@ export function limitsOf(bands: Bands, words: SeriesWords, decimals: number, loc
     ...line(bands.warning_high, 'warning'), ...line(bands.critical_high, 'critical')];
 }
 
-export type Placed = Pick<SeriesChartProps, 'times' | 'series' | 'envelope' | 'zones' | 'limits' | 'gaps' | 'markers' | 'range'
+export type Placed = Pick<SeriesChartProps, 'times' | 'series' | 'envelope' | 'zones' | 'limits' | 'gaps' | 'spans' | 'markers' | 'range'
   | 'zone' | 'decimals' | 'unit'>;
 
 /** The chart on its own time axis; `worked` adds the values worked out per sample, hollow. */
 export function place(chart: ChartData, words: SeriesWords, locale: string, worked: Worked[] = []): Placed {
   const { buckets } = chart;
   const mids = buckets.start.map((start, index) => (start + (buckets.end[index] ?? start)) / 2);
-  const breaks = chart.gaps.map(([from, to]) => (from + to) / 2);
+  const hidden = chart.withheld ?? [];
+  const breaks = [...chart.gaps, ...hidden].map(([from, to]) => (from + to) / 2);
   const manual = chart.samples.filter((sample) => sample.source !== 'lab');
   const lab = chart.samples.filter((sample) => sample.source === 'lab');
   // A moment stands as many times as the series with the most values there: two samples of one minute are two dots, never
@@ -144,6 +149,7 @@ export function place(chart: ChartData, words: SeriesWords, locale: string, work
   return {
     times, series, unit: chart.quantity.unit, decimals: chart.quantity.decimals, zone: chart.zone,
     range: [chart.start, chart.end], gaps: chart.gaps, markers,
+    ...(hidden.length ? { spans: hidden.map(([from, to]) => ({ from, to, label: chart.withheld_text ?? '' })) } : {}),
     ...(mids.length ? { envelope: { low: withBreaks(at(mids, buckets.min)), high: withBreaks(at(mids, buckets.max)), series: 1 as const } } : {}),
     zones: zonesOf(chart.bands), limits: limitsOf(chart.bands, words, chart.quantity.decimals, locale),
   };

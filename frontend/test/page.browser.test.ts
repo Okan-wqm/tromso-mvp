@@ -94,12 +94,12 @@ test('a whole page of the new look, with an island, under the server\'s policy',
     const said = await tab.evaluate(() => getComputedStyle(document.querySelector('.ui-strip') as Element, '::before').content);
     assert.equal(said, '"Not updated: the alarms cannot be read"');
     assert.equal(await tab.locator('[data-strip="alarms"]').isVisible(), false);  // never "Reading…" for ever
-    // The page's name stands beside its mark, however long the name of its group over the two is.
+    // The page's name stands beside its mark, however long the way over the two is (on a phone).
     for (const group of ['Farm', 'Operasyonlar ve kayıtlar']) {
       for (const width of [390, 1440]) {
         await tab.setViewportSize({ width, height: 900 });
         const gap = await tab.evaluate((said) => {
-          (document.querySelector('.ui-head-group') as Element).textContent = said;
+          (document.querySelector('.ui-head-way') as Element).textContent = said;
           const [mark, name] = ['.ui-head .ui-area', '.ui-head h1'].map((part) => (document.querySelector(part) as Element).getBoundingClientRect());
           return (name?.left ?? 0) - (mark?.right ?? 0);
         }, group);

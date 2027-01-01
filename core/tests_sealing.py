@@ -508,7 +508,7 @@ RAW_SQL = {
                                  '(sensors/withheld.py)',
     'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned, over the same times',
     'sensors/read.py:replay_rows': 'the readings of the channels the sealed managers returned, over the same times',
-    'sensors/withheld.py:first_row': 'the time of the first reading after a stretch the person may not read (the value kept from '
+    'sensors/withheld.py:first_row.read': 'the time of the first reading after a stretch the person may not read (the value kept from '
                                      'that stretch is cut with it), of a channel they may read',
     'sensors/storage.py:_rows': 'the catalogue of the sensor data’s storage (jobs, compression, sizes) and the readings '
                                 'counted per channel and day, as the system (a database check, the heartbeat, an '

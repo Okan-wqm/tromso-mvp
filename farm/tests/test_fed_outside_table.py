@@ -117,7 +117,8 @@ class PagesTests(plans.PlanTestCase):
     def test_every_page_that_shows_the_feeding_and_its_growth_says_fed_outside_the_table(self):
         self.fed_cold()
         self.set_target('70')
-        pages = {key: html for key, html in self.ration_pages(self.t2).items() if key[0] != 'record meal'}
+        # of the pages with a ration, the meal's dialog and the feeding round show neither the fish's weight nor its growth
+        pages = {key: html for key, html in self.ration_pages(self.t2).items() if key[0] not in ('record meal', 'feeding round')}
         for look in ('classic', 'next'):
             response = self.client.get(reverse('farm:feeding_records'), {'unit': self.t2.pk, 'ui': look})
             self.assertEqual(response.status_code, 200)

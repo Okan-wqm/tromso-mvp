@@ -38,6 +38,7 @@ from core.widgets import EXAMPLE
 
 from ..forms.water import (CalculatorForm, RoundForm, RoundRowForm, RoundScopeForm, SampleVoidForm, WaterSampleForm,
                            find_owner, find_point, point_order)
+from .. import rounds
 from ..models import Equipment, SamplingPoint, Site, System, Tank, WaterMeasurement
 from ..models.site import zone_of
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, owner_type_of, site_of
@@ -897,32 +898,21 @@ def record_round(request):
                        waiting_url=page_url(view=WAITING, site=site.pk if site else ''),
                        back_url=page_url(site=site.pk if site else ''))
     if data is not None and points:
-        valid = header.is_valid() & all([row.is_valid() for row in rows])
-        if valid:
-            entered = [row for row in rows if row.entered()]
-            try:
-                # each sample's key keeps its own row, the first also the header (review D6-5)
-                token = header.cleaned_data['token']
-                with already.sending(header, parts={services.row_key(token, row.point): row for row in rows if row.entered()},
-                                     round_key=token):
-                    samples = services.record_round(
-                        request.user, measured_at=header.cleaned_data['measured_at'],
-                        source=header.cleaned_data['source'], token=header.cleaned_data['token'],
-                        withdrawal_ack=header.cleaned_data['withdrawal_ack'], unusual_ack=header.cleaned_data['unusual_ack'],
-                        rows=[(row.point, row.entered(), row.cleaned_data['notes']) for row in entered],
-                        require_basis=True, ph_scale=header.cleaned_data.get('ph_scale') or services.NBS,
-                        phosphate_unit=header.cleaned_data.get('phosphate_unit') or services.AS_P)
-            except AlreadyRecorded as recorded:
-                return already.answer(request, recorded, header, rows, back=context['back_url'], shown_at='farm:water_void',
-                                      keys=[services.row_key(header.cleaned_data['token'], row.point) for row in rows])
-            except ValidationError as error:
-                _round_errors(error, header, entered)
-            else:
-                messages.success(request, ' '.join(filter(None, [
-                    ngettext('%(count)d water sample recorded.', '%(count)d water samples recorded.', len(samples))
-                    % {'count': len(samples)}, words.pass_taken(header.cleaned_data['measured_at'], zone_of(site))])))
-                return done(request, context['back_url'])
-        return _refused(request, 'farm/water_round.html', context)
+        def record(entered):
+            samples = services.record_round(
+                request.user, measured_at=header.cleaned_data['measured_at'],
+                source=header.cleaned_data['source'], token=header.cleaned_data['token'],
+                withdrawal_ack=header.cleaned_data['withdrawal_ack'], unusual_ack=header.cleaned_data['unusual_ack'],
+                rows=[(row.point, row.entered(), row.cleaned_data['notes']) for row in entered],
+                require_basis=True, ph_scale=header.cleaned_data.get('ph_scale') or services.NBS,
+                phosphate_unit=header.cleaned_data.get('phosphate_unit') or services.AS_P)
+            return ' '.join(filter(None, [
+                ngettext('%(count)d water sample recorded.', '%(count)d water samples recorded.', len(samples))
+                % {'count': len(samples)}, words.pass_taken(header.cleaned_data['measured_at'], zone_of(site))]))
+
+        return rounds.save(request, header, rows, record=record, key=lambda token, row: services.row_key(token, row.point),
+                           refused=_round_errors, back=context['back_url'], shown_at='farm:water_void') \
+            or _refused(request, 'farm/water_round.html', context)
     return render_page(request, 'farm/water_round.html', context)
 
 

@@ -50,7 +50,6 @@ DESIGNER = 'owner decision: port the card designer or accept it as a tool page'
 
 GAPS = {
     'farm:water_record': WATER,
-    'farm:water_round': WATER,
     'farm:water_void': WATER,
     'inventory:count': COUNT,
     'monitoring:cardtemplate_create': DESIGNER,

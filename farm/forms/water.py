@@ -25,7 +25,7 @@ from core.crud import Fieldset, TabbedForm, tab_fields
 from core.dates import on_clock, on_clock_or_earlier, on_clock_or_later
 from core.widgets import MomentInput
 
-from ..models import (Equipment, ProductionDepartment, SamplingPoint, Site, Species, System, Tank, WaterFreshness,
+from ..models import (Equipment, SamplingPoint, Site, Species, System, Tank, WaterFreshness,
                       WaterLimit, WaterMeasurement)
 from .freshness import AsksLongerFresh
 from ..models.site import ALTITUDE_HIGH, ALTITUDE_LOW, zone_of
@@ -35,6 +35,7 @@ from ..templatetags.water import limit_text, source
 from ..water import (again, calculation, chemistry, deffeyes, dosing, effect as water_effect, messages, parameters, read,
                      services)
 from ..water.parameters import GROUPS, MEASURED
+from .rounds import PlacesForm
 from .stock import DECIMAL, Acknowledged, FiguresAsked, ServiceErrors, VoidForm
 
 NOTES = forms.Textarea(attrs={'rows': 2})
@@ -369,36 +370,16 @@ INCLUDE_CHOICES = [(kind.value, kind.label) for kind in PointKind if kind != Poi
     (EQUIPMENT, _('Points of equipment'))]
 
 
-class RoundScopeForm(forms.Form):
+class RoundScopeForm(PlacesForm):
     """Which points a round lists and which columns it shows (a GET form: the round's address). A round has one
     row per unit's middle point and per loop, and lists the other points of the same units and loops, and the
     equipment's, when asked."""
 
-    site = forms.ModelChoiceField(label=_('Site'), queryset=Site.objects.order_by('name'), required=False)
-    production_department = forms.ModelChoiceField(label=_('Production department'), required=False,
-                                                   queryset=ProductionDepartment.objects.none())
-    system = forms.ModelChoiceField(label=_('System'), required=False, queryset=System.objects.none())
     columns = forms.MultipleChoiceField(
         label=_('Parameters'), required=False, widget=forms.CheckboxSelectMultiple,
         choices=[(parameter.code, parameter.label) for parameter in MEASURED])
     include = forms.MultipleChoiceField(label=_('Also list'), required=False, widget=forms.CheckboxSelectMultiple,
                                         choices=INCLUDE_CHOICES)
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        site = self.chosen_site()
-        departments = ProductionDepartment.objects.filter(site=site) if site else ProductionDepartment.objects.none()
-        self.fields['production_department'].queryset = departments.order_by('name')
-        self.fields['system'].queryset = (System.objects.filter(site=site) if site else System.objects.none()).order_by(
-            'name')
-
-    def chosen_site(self):
-        value = self.data.get('site', '')
-        try:
-            uuid.UUID(value)
-        except ValueError:
-            return None
-        return Site.objects.filter(pk=value).first()
 
     def scope(self):
         """(site, department, system, columns, include) chosen; columns default to the morning round's."""
@@ -416,16 +397,14 @@ class RoundScopeForm(forms.Form):
         the equipment of the scope that `include` names; owners in code order, units first."""
         if site is None:
             return []
-        units = Tank.objects.filter(production_department__site=site).exclude(status=Tank.Status.INACTIVE)
+        units = PlacesForm.units(site, department, system).exclude(status=Tank.Status.INACTIVE)
         systems = System.objects.filter(site=site)
         equipment = (Equipment.objects.filter(production_department__site=site) if EQUIPMENT in include
                      else Equipment.objects.none())
         if department is not None:
-            units = units.filter(production_department=department)
             systems = systems.filter(production_department=department)
             equipment = equipment.filter(production_department=department)
         if system is not None:
-            units = units.filter(system=system)
             systems = systems.filter(pk=system.pk)
             equipment = equipment.filter(system_links__system=system)
         kinds = {PointKind.MIDDLE, *(kind for kind in include if kind != EQUIPMENT)}

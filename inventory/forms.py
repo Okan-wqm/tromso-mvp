@@ -13,7 +13,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.formsets import formset_factory, inlineformset_factory
-from core.widgets import EMPTY_CHOICE, DependentSelect
+from core.widgets import EMPTY_CHOICE, ClockInput, DependentSelect
 from farm.forms.equipment import WORKING_FIRST, FeederChoice
 from farm.forms.health import dose_acknowledgement
 from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
@@ -68,7 +68,9 @@ class ProductChoice(forms.ChoiceField):
 def unit_choice():
     """What a medicine the store never held is counted in (inventory.services.item_for): asked, no default."""
     return forms.ChoiceField(
-        label=_('Counted in'), required=False, choices=[('', '—'), *((unit.value, unit.label) for unit in MEDICINE_UNITS)],
+        label=_('Counted in'), required=False,
+        # said in the choice itself: a row of products shows no help, and a feed needs none chosen
+        choices=[('', _('Only for a new medicine')), *((unit.value, unit.label) for unit in MEDICINE_UNITS)],
         help_text=_('For a medicine the store has not held before: kg or L. Feed is in kg.'))
 
 
@@ -209,7 +211,7 @@ class Dialog(Acknowledged, ServiceErrors, forms.Form):
     date = forms.DateField(label=_('Date'), widget=DATE)
     # The time it happened (REVIEW-2 of core-fixes-3): never offered, so a time is always the person's (a time shown for
     # today would be sent for the counted day the date is changed to); the service asks it when the day has a count.
-    at = forms.TimeField(label=_('Time'), required=False, widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+    at = forms.TimeField(label=_('Time'), required=False, widget=ClockInput(),
                          help_text=_('On the site’s clock. Asked when the day has a count; left empty, it is now on '
                                      'today and the start of the day on another day.'))
     notes = forms.CharField(label=_('Notes'), max_length=2000, required=False, widget=NOTES)

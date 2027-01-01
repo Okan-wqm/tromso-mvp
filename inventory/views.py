@@ -655,7 +655,8 @@ def count(request):
         day = replaced.date                             # entered again in the voided count's place: its day
     else:
         day = site_today(location.site) if location else None
-    form = CountForm(initial={'location': location.pk if location else None, 'date': day or typed,
+    # opened without a location it stands on today, as every dialog of the store does (Dialog); what a person cleared stays so
+    form = CountForm(initial={'location': location.pk if location else None, **({'date': day or typed} if day or data else {}),
                               'at': data.get('at', ''), 'notes': data.get('notes', ''),
                               'replaces': data.get('replaces') or (replaced.pk if replaced else None)},
                      site=location.site if location else None)

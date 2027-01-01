@@ -12,6 +12,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from core import access, navigation
+from core.dates import company_today
 from core.models import AuditLog, Profile
 from farm.models import Equipment, EquipmentType, ProductionDepartment, Supplier
 from farm.tests.helpers import role, rows_data
@@ -249,6 +250,15 @@ class DialogTests(StoreTestCase):
                                           headers=MODAL).status_code, 204)
         self.assertEqual(self.on_hand(self.store, 'L2'), 40)
         self.assertStoreAddsUp()
+
+    def test_a_count_opened_without_a_place_stands_on_today(self):
+        """As every dialog of the store does; a day the person cleared is not filled in again behind them."""
+        url = reverse('inventory:count')
+        opened = self.client.get(url, headers=MODAL).context['form']
+        self.assertEqual(opened['date'].value(), company_today())
+        cleared = self.client.post(url, {'_draft': 'location', 'location': '', 'date': '', **rows_data('found', [])},
+                                   headers=MODAL).context['form']
+        self.assertFalse(cleared['date'].value())
 
     def test_a_count_of_more_lots_than_one_takes_says_so_with_every_lot_still_shown(self):
         for number in ('L1', 'L2', 'L3'):

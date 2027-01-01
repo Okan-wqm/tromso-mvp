@@ -93,7 +93,7 @@ html[data-ui="next"] .is-fit .w-value + .w-value > dl { border-left-color: var(-
 /* ---- the Big card (a FULL-HEIGHT fitted card, data-fill: the Big screen, a board's Big card, the pane of the unit gone
    into, a wall of them): the design's Big card ("Suderra Console", Monitoring, the Big card), on the classic card's
    markup and in its unit (--u), so the slot rule, the pane's width and the wall's pages hold as they are. In the
-   template's reading order (the four first values, the chart, the water, the three boxes: owner decisions 10 to 12;
+   template's reading order (the four first values, the chart, the water, the boxes: owner decisions 10 to 12;
    the design puts the chart first; the order stays the template's: what is read, what Tab visits and what is seen in
    one order). Nothing here judges or counts: what the card is, the server says (data-fill, data-state, data-tiles, the
    chart's in-co2, in-nh3, is-critical and is-old).

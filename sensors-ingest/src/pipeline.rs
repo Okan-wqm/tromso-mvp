@@ -73,12 +73,24 @@ pub struct DeadLetter {
     pub last_at: Ts,
 }
 
+/// The newest message of a device somebody listens to (`config::DeviceCfg::listen_until`), for its form to show: its
+/// first `DEAD_PAYLOAD_MAX` bytes, its whole size and when it came.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Heard {
+    pub device_id: Uuid,
+    pub payload: Vec<u8>,
+    pub payload_len: i32,
+    pub received_at: Ts,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Output {
     pub readings: Vec<Reading>,
     pub states: BTreeMap<i32, State>,
     pub devices: BTreeMap<Uuid, DeviceDelta>,
     pub dead: Vec<DeadLetter>,
+    /// Empty unless somebody listens; written apart from the rest, after it (`db::keep_heard`).
+    pub heard: Vec<Heard>,
 }
 
 /// Bounds the dead letters a flood can create: per connection and clock hour, at most `cap` distinct keys keep their
@@ -169,6 +181,7 @@ impl Batch<'_> {
 pub fn process(cfg: &Config, committed: &HashMap<i32, State>, limiter: &mut DeadLimiter, msgs: &[Msg]) -> Output {
     let limits = Limits { future_skew_s: cfg.contract.future_skew_s, late_limit_days: cfg.contract.late_limit_days };
     let mut b = Batch { committed, out: Output::default(), dead: BTreeMap::new() };
+    let mut heard: BTreeMap<Uuid, &Msg> = BTreeMap::new();
     for m in msgs {
         let Some(dev) = cfg.route(m.connection_id, &m.topic) else {
             b.dead_letter(Some(&mut *limiter), m, None, DeadReason::NoRoute);
@@ -236,6 +249,9 @@ pub fn process(cfg: &Config, committed: &HashMap<i32, State>, limiter: &mut Dead
         if !m.retained {
             // a stored copy does not say that its device is there
             d.last_message_at = Some(d.last_message_at.map_or(received_at, |t| t.max(received_at)));
+            if dev.listen_until.is_some_and(|until| m.received_at < until) {
+                heard.insert(dev.device_id, m); // the batch is in the order it came: the last one is the newest
+            }
         }
         if decoded.seq.is_some() {
             d.last_seq = decoded.seq;
@@ -245,6 +261,15 @@ pub fn process(cfg: &Config, committed: &HashMap<i32, State>, limiter: &mut Dead
         d.ignored += i64::from(duplicate);
         d.dead += i64::from(!faults.is_empty());
     }
+    b.out.heard = heard
+        .into_iter()
+        .map(|(device_id, m)| Heard {
+            device_id,
+            payload: m.payload.iter().take(DEAD_PAYLOAD_MAX).copied().collect(),
+            payload_len: i32::try_from(m.payload.len()).unwrap_or(i32::MAX),
+            received_at: m.received_at.trunc_micros(),
+        })
+        .collect();
     b.out.dead = b.dead.into_values().collect();
     b.out
 }
@@ -319,6 +344,32 @@ mod tests {
             sha256_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
         );
+    }
+
+    #[test]
+    fn a_devices_newest_message_is_kept_only_while_somebody_listens_to_it() {
+        let mut listened = cfgt::row(1, 10, "farm/plc", 1);
+        listened.listen_until = Some(now() + Duration::seconds(10));
+        let other = cfgt::row(1, 11, "farm/other", 2);
+        let c = build(cfgt::contract(), vec![listened, other]).unwrap();
+        let at = |s: i64| now() + Duration::seconds(s);
+        let one = |topic: &str, payload: &[u8], at: Ts, retained: bool| Msg {
+            topic: topic.into(),
+            payload: payload.to_vec(),
+            retained,
+            ..msg(serde_json::json!(null), at)
+        };
+        let long = vec![b'x'; DEAD_PAYLOAD_MAX + 1];
+        let kept = |msgs: &[Msg]| process(&c, &HashMap::new(), &mut DeadLimiter::new(10), msgs).heard;
+        // the newest of the batch, whatever became of it: this one is no JSON; never another device's
+        let first = one("farm/plc", b"{\"v1\": 1}", at(0), false);
+        let msgs = [first.clone(), one("farm/plc", &long, at(1), false), one("farm/other", b"{}", at(2), false)];
+        let want =
+            Heard { device_id: dev(), payload: vec![b'x'; DEAD_PAYLOAD_MAX], payload_len: 4097, received_at: at(1) };
+        assert_eq!(kept(&msgs), [want]);
+        // not the broker's stored copy (nobody says how old it is), and nothing once the time is over
+        assert_eq!(kept(&[first, one("farm/plc", b"{}", at(1), true)])[0].received_at, at(0));
+        assert_eq!(kept(&[one("farm/plc", b"{}", at(10), false)]), []);
     }
 
     #[test]

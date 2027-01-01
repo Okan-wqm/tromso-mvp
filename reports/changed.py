@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlencode
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
@@ -75,12 +75,13 @@ def since_filed(report, user):
     rows = {}                                           # model -> {id: the row's own account of its last change}
     with sealing.system('the regulatory report'):      # every record, as the report read them; said below as the person's
         for model, read in _read(report).items():
-            replaces = any(field.name == 'replaces' for field in model._meta.concrete_fields)
+            # (a water sample's is a plain id, as no foreign key points at a hypertable: its column is named as the field)
+            replaces = [F(field.attname) for field in model._meta.concrete_fields if field.name == 'replaces']
             found = model.all_objects.filter(read).filter(
                 Q(created_at__gt=taken) | Q(updated_at__gt=taken) | Q(deleted_at__gt=taken)
             ).exclude(created_at__gt=taken, is_deleted=True).values(
                 'pk', 'created_at', 'updated_at', 'deleted_at', 'is_deleted', 'created_by__username',
-                'updated_by__username', 'deleted_by__username', *(['replaces_id'] if replaces else []))
+                'updated_by__username', 'deleted_by__username', **({'in_place_of': replaces[0]} if replaces else {}))
             if records := {row['pk']: row for row in found}:
                 rows[model] = records
     found, unseen = [], 0                               # (model, the entry, that of the record it is in place of)
@@ -91,8 +92,8 @@ def since_filed(report, user):
             shown = {pk: row for pk, row in records.items() if pk not in hidden}
         said = _said(model, shown, taken)
         unseen += len(records) - len(said)
-        replaced = {row.get('replaces_id') for pk, row in shown.items() if pk in said} & said.keys()
-        found += [(model, entry, said.get(shown[pk].get('replaces_id'))) for pk, entry in said.items() if pk not in replaced]
+        replaced = {row.get('in_place_of') for pk, row in shown.items() if pk in said} & said.keys()
+        found += [(model, entry, said.get(shown[pk].get('in_place_of'))) for pk, entry in said.items() if pk not in replaced]
     found.sort(key=lambda change: change[1].created_at, reverse=True)
     newest = found[:MOST]
     _name(newest)

@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use sensors_ingest::config::{self, VIEW_COLUMNS};
+use sensors_ingest::config::{self, SCHEMA_VERSION, VIEW_COLUMNS};
 use sensors_ingest::db::{self, Status};
 use sensors_ingest::model::DeadReason;
 use sensors_ingest::pipeline::{self, DeadLimiter, Msg, Output, Reading};
@@ -156,7 +156,7 @@ async fn config_loads_through_the_view_with_epochs_and_routes() {
     let mut c = ingest(&url).await;
     let cfg = config::load(&mut c).await.unwrap();
     assert!(cfg.rejected.is_empty(), "{:?}", cfg.rejected);
-    assert_eq!(cfg.contract.schema_version, 3);
+    assert_eq!(cfg.contract.schema_version, SCHEMA_VERSION);
     assert_eq!((cfg.contract.future_skew_s, cfg.contract.late_limit_days), (60, 60));
     let mut nos = cfg.channel_nos();
     nos.sort();
@@ -489,6 +489,11 @@ async fn the_ingest_role_cannot_read_readings_or_configuration() {
         "SELECT 1 FROM sensors_reading LIMIT 1",
         "SELECT 1 FROM sensors_channel LIMIT 1",
         "SELECT 1 FROM sensors_credential LIMIT 1",
+        // of who listens to a device: until when, and only its message is written, never the time nor a row
+        "SELECT payload FROM sensors_device_listening",
+        "UPDATE sensors_device_listening SET until = now()",
+        "INSERT INTO sensors_device_listening (device_id, until) VALUES (gen_random_uuid(), now())",
+        "DELETE FROM sensors_device_listening",
     ] {
         let e = c.query(sql, &[]).await.unwrap_err();
         assert_eq!(e.code().map(|c| c.code()), Some("42501"), "{sql}");

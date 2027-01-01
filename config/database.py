@@ -42,7 +42,7 @@ VIEWER = Viewer(
             # A broker credential's hash, where the ingest's broker secret lies (a file name, masked as every column named
             # like a secret), and what a device sent that could not be stored (it may hold anything).
             'sensors_credential': ('password_hash',), 'sensors_connection': ('secret_file',),
-            'sensors_dead_letter': ('payload',),
+            'sensors_dead_letter': ('payload',), 'sensors_device_listening': ('payload',),
             # What a kept row was (core.versions): the rows of a sealed unit's records too, which the viewer's grid,
             # not being their manager, would show past the seal. Each row's values now are on its own table.
             'core_row_versions': ('data',),
@@ -99,6 +99,8 @@ VIEWER = Viewer(
                                    'value the deadband is measured from and the values not stored since.'),
         'sensors_device_state': _('What the ingest service has seen of each sensor device: its last message and how many '
                                   'it took, took late, could not store or ignored.'),
+        'sensors_device_listening': _('Until when somebody listens to a sensor device, and its newest message meanwhile; '
+                                      'removed a day after.'),
         'sensors_ingest_status': _('The ingest service’s heartbeat per broker connection: connected or not, messages '
                                    'waiting, its last commit, and the messages it alone held: waiting or lost.'),
         'sensors_dead_letter': _('Messages the ingest service could not store, kept as evidence and counted.'),

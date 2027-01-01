@@ -3,7 +3,6 @@ PBKDF2-HMAC-SHA512, a 12-byte salt and a 64-byte digest, standard base64; the fo
 against lines it wrote in sensors-ingest/spikes/s0f_mosquitto_hash.py and the tests). Only the standard library."""
 import base64
 import hashlib
-import hmac
 import secrets
 
 from django.utils import timezone
@@ -26,17 +25,6 @@ def hash_secret(secret, salt=None, iterations=ITERATIONS):
     salt = secrets.token_bytes(SALT_BYTES) if salt is None else salt
     digest = hashlib.pbkdf2_hmac('sha512', secret.encode('utf-8'), salt, iterations, DIGEST_BYTES)
     return f'$7${iterations}${base64.b64encode(salt).decode()}${base64.b64encode(digest).decode()}'
-
-
-def verify(secret, encoded):
-    """Whether `secret` is the one `encoded` was made from (a constant-time comparison)."""
-    try:
-        kind, iterations, salt, _digest = encoded.split('$')[1:]
-        if kind != '7':
-            return False
-        return hmac.compare_digest(hash_secret(secret, base64.b64decode(salt), int(iterations)), encoded)
-    except (ValueError, TypeError):
-        return False
 
 
 def give_secret(credential):

@@ -23,7 +23,7 @@ from django.urls import reverse
 from core.testing import FrozenClock
 
 from ..feeding import read as feeding_read, services as feeding_services
-from ..templatetags.feeding import meal_pips
+from ..templatetags.feeding import day_meals
 from .test_fast_first_day import FirstDayCase
 from .test_production_plan import PlanTestCase
 
@@ -92,7 +92,7 @@ class OneRecordOfTheDaysTotalTests(LeftTodayCase):
             self.assertIn('0.116 kg', html)
             self.assertNotIn('4.6 kg', html)
         # the pips: one meal recorded, the next one to come
-        self.assertEqual(meal_pips(line['share']), ['done', 'next', '', ''])
+        self.assertEqual(day_meals(line['share']).pips, ['done', 'next', '', ''])
 
 
 class FourRoundsWithoutMealsTests(LeftTodayCase):
@@ -117,7 +117,7 @@ class FourRoundsWithoutMealsTests(LeftTodayCase):
         self.assertNotContains(response, RATION_GIVEN)
         self.assertEqual(self.record_meal(), D('1.522'))
         # the pips count the meals recorded: four of the band's four, none to come, while kilos are still due
-        self.assertEqual(meal_pips(line['share']), ['done', 'done', 'done', 'done'])
+        self.assertEqual(day_meals(line['share']).pips, ['done', 'done', 'done', 'done'])
 
 
 class AboveTheRationTests(LeftTodayCase):
@@ -134,7 +134,7 @@ class AboveTheRationTests(LeftTodayCase):
         response, line = self.board()
         self.assertContains(response, RATION_GIVEN)                  # where the next meal would be
         self.assertIsNone(self.record_meal())
-        self.assertEqual(meal_pips(line['share']), ['done', '', '', ''])
+        self.assertEqual(day_meals(line['share']).pips, ['done', '', '', ''])
 
 
 class AfterTheFastBeganTests(FrozenClock, FirstDayCase):

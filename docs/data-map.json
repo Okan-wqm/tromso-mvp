@@ -5548,6 +5548,7 @@
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_fasting_sentence.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_meanwhile.py",
         "farm/tests/test_feeding_round.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_fix_seed_size_mix.py",
@@ -7800,6 +7801,28 @@
           "unseen": ""
         },
         {
+          "name": "feed_plan_cover_days",
+          "field": "feed_plan_cover_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feed plan"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "feeding_ack_percent",
           "field": "feeding_ack_percent",
           "type": "smallint",
@@ -8489,6 +8512,12 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_feed_plan_cover_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_feeding_ack_percent",
           "kind": "check",
           "fields": [],
@@ -8726,6 +8755,7 @@
             "feed_plan_default_days": "Feed plan",
             "feed_plan_warning_days": "Feed plan",
             "feed_plan_order_margin_days": "Feed plan",
+            "feed_plan_cover_days": "Feed plan",
             "feeding_ack_percent": "Feeding",
             "weigh_soon_days": "Feeding",
             "weigh_now_days": "Feeding",
@@ -8807,6 +8837,7 @@
         "farm/tests/test_withdrawal_minimum.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_order_amount.py",
         "reports/tests/test_capped_estimate.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_duties.py",
@@ -16272,6 +16303,7 @@
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_meanwhile.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeding_round.py",
         "farm/tests/test_feeds.py"
@@ -17850,6 +17882,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_order_amount.py",
         "reports/tests/test_capped_estimate.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_outside_to_the_reader.py",
@@ -18544,6 +18577,7 @@
             "notes": "",
             "high_rate_ack": "",
             "token": "",
+            "shown_mark": "",
             "target": "",
             "replaces": ""
           }
@@ -18602,6 +18636,7 @@
         "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_export.py",
+        "farm/tests/test_feeding_meanwhile.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeding_round.py",
         "farm/tests/test_gone_past.py",
@@ -18628,6 +18663,7 @@
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_feed_figures_sealed.py",
         "experiments/tests/test_feeding_round_sealed.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_hidden_lineage.py",
@@ -19677,6 +19713,7 @@
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_medicine_items.py",
+        "inventory/tests/test_order_amount.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_random_stores.py",
@@ -21646,6 +21683,7 @@
         "inventory/tests/test_plan_departures.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_deadline.py",
+        "experiments/tests/test_feed_figures_sealed.py",
         "experiments/tests/test_write_paths_sealed.py"
       ]
     },
@@ -28022,6 +28060,7 @@
         "farm/tests/test_plan_days.py",
         "farm/tests/test_production_plans_reads.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_order_amount.py",
         "experiments/tests/test_moved_out_weight.py"
       ]
     },
@@ -28558,6 +28597,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_unit_assignment_species.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_order_amount.py",
         "inventory/tests/test_plan_departures.py",
         "reports/tests/test_capped_estimate.py",
         "reports/tests/test_compute.py",
@@ -51700,6 +51740,7 @@
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_migration_treatment_draws.py",
+        "inventory/tests/test_order_amount.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_random_stores.py",
@@ -53731,6 +53772,7 @@
         "core/test_world.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_order_amount.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py"
       ]

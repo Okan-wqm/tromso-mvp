@@ -220,6 +220,14 @@ msgid "%(batch)s: not weighed since it came in, so no FCR yet"
 msgstr "%(batch)s: ikke veid siden den kom inn, så ingen fôrfaktor ennå"
 
 #, python-format
+msgid ""
+"%(batch)s: the feed, the growth and the FCR are not shown, part of this stay is in confidential "
+"work"
+msgstr ""
+"%(batch)s: fôret, veksten og fôrfaktoren vises ikke, en del av dette oppholdet er i konfidensielt"
+" arbeid"
+
+#, python-format
 msgid "%(batch)s: weighed once since it came in, the FCR starts at the next weighing"
 msgstr "%(batch)s: veid én gang siden den kom inn, fôrfaktoren starter ved neste veiing"
 
@@ -1273,6 +1281,10 @@ msgstr[0] "%(days)s fôringsdag uten forventet FCR"
 msgstr[1] "%(days)s fôringsdager uten forventet FCR"
 
 #, python-format
+msgid "%(days)s without expiring lots"
+msgstr "%(days)s uten partier som går ut på dato"
+
+#, python-format
 msgid "%(deaths)s dead · %(culls)s culled"
 msgstr "%(deaths)s døde · %(culls)s utsortert"
 
@@ -1734,6 +1746,10 @@ msgstr "%(kilos)s av maks. %(max)s"
 #, python-format
 msgid "%(kilos)s over the ration"
 msgstr "%(kilos)s over rasjonen"
+
+#, python-format
+msgid "%(kilos)s too little before an order arrives (%(date)s)"
+msgstr "%(kilos)s for lite før en bestilling kommer (%(date)s)"
 
 #, python-format
 msgid "%(kilos)s weighed"
@@ -10863,6 +10879,9 @@ msgstr "Fôrplan: en fiskegruppe uten mål telles (dager)"
 msgid "Feed plan: a delivery arrives this many days before the stock runs out"
 msgstr "Fôrplan: en leveranse kommer så mange dager før lageret går tomt"
 
+msgid "Feed plan: an order covers this many days from the day it arrives"
+msgstr "Fôrplan: en bestilling dekker så mange dager fra dagen den kommer"
+
 msgid "Feed plan: fed on after the target (days)"
 msgstr "Fôrplan: fôres videre etter målet (dager)"
 
@@ -10878,6 +10897,9 @@ msgstr "Fôringsrate"
 #, python-format
 msgid "Feed rate %(rate)s of the biomass a day over the last 7 days"
 msgstr "Fôringsrate %(rate)s av biomassen per dag de siste 7 dagene"
+
+msgid "Feed rate over the last 7 days: not shown, part of these days is in confidential work"
+msgstr "Fôringsrate de siste 7 dagene: ikke vist, en del av disse dagene er i konfidensielt arbeid"
 
 msgid "Feed size (mm)"
 msgstr "Fôrstørrelse (mm)"
@@ -15535,6 +15557,18 @@ msgstr ""
 msgid "No alarm yet."
 msgstr "Ingen alarmer ennå."
 
+#, python-format
+msgid "No amount: an order is to cover until %(until)s, and a batch here is counted to %(counted)s only."
+msgstr ""
+"Ingen mengde: en bestilling skal dekke til %(until)s, og en fiskegruppe her er bare talt til "
+"%(counted)s."
+
+msgid "No amount: difference from confidential work."
+msgstr "Ingen mengde: forskjell fra konfidensielt arbeid."
+
+msgid "No amount: the feed has no delivery time."
+msgstr "Ingen mengde: fôret har ingen leveringstid."
+
 msgid "No annual duty outside this system this year."
 msgstr "Ingen årlig plikt utenfor dette systemet dette året."
 
@@ -17002,6 +17036,9 @@ msgstr "Ingenting å sammenligne"
 msgid "Nothing to draw: no need ahead."
 msgstr "Ingenting å tegne: ikke noe behov framover."
 
+msgid "Nothing to order"
+msgstr "Ingenting å bestille"
+
 msgid "Nothing to plan at this site."
 msgstr "Ingenting å planlegge på denne lokaliteten."
 
@@ -17904,6 +17941,9 @@ msgid "Orders not delivered yet are not counted: the store has no record of them
 msgstr ""
 "Bestillinger som ikke er levert ennå, er ikke talt med: lageret har ingen registrering av dem før"
 " de er mottatt."
+
+msgid "Orders under way are not known here."
+msgstr "Bestillinger underveis er ikke kjent her."
 
 msgid "Organisation number"
 msgstr "Organisasjonsnummer"
@@ -22895,6 +22935,15 @@ msgid "The feed plan drawn"
 msgstr "Fôrplanen tegnet"
 
 msgid ""
+"The feed plan says how many kilos of a feed to order: enough for this many days from the day an "
+"order placed today would arrive, and back to the reorder level. Past the days a batch without a "
+"target is counted over, no amount can be said. 1 to 365; 30 until you set another."
+msgstr ""
+"Fôrplanen sier hvor mange kilo av et fôr som skal bestilles: nok til så mange dager fra dagen en "
+"bestilling lagt inn i dag ville komme, og tilbake til bestillingspunktet. Forbi dagene en "
+"fiskegruppe uten mål telles over, kan ingen mengde sies. 1 til 365; 30 til du setter en annen."
+
+msgid ""
 "The feed plan warns when a feed’s order-by day is within this many days. 0 to 365; 7 until you "
 "set another."
 msgstr ""
@@ -23080,6 +23129,10 @@ msgid "The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximu
 msgstr "Fisken har sultet %(fasted)s, lengre enn maksimum på %(maximum)s i regelen for %(kind)s."
 
 #, python-format
+msgid "The fish have fasted longer than the %(kind)s rule’s maximum of %(maximum)s."
+msgstr "Fisken har sultet lengre enn maksimum på %(maximum)s i regelen for %(kind)s."
+
+#, python-format
 msgid ""
 "The fish in %(unit)s were taken over on %(date)s (an opening balance) and have not been counted "
 "since. Counts taken before that day are not in the system, so whether one fell due in this week "
@@ -23110,6 +23163,9 @@ msgstr ""
 "Fisken fra den planlagte høstingen fra %(unit)s %(date)s gikk ikke til mat (destruert eller "
 "ensilasje): den er ikke med i denne rapporten; rett meldingen hvis den er sendt."
 
+msgid "The fish were last fed inside confidential work that is not shared with you."
+msgstr "Fisken ble sist fôret i konfidensielt arbeid som ikke er delt med deg."
+
 #, python-format
 msgid ""
 "The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule "
@@ -23117,6 +23173,14 @@ msgid ""
 msgstr ""
 "Fisken ble sist fôret i konfidensielt arbeid som ikke er delt med deg: regelen for %(kind)s "
 "krever %(asked)s."
+
+#, python-format
+msgid ""
+"The fish were last fed inside confidential work that is not shared with you: their fast is as "
+"long as the %(kind)s rule asks, %(asked)s."
+msgstr ""
+"Fisken ble sist fôret i konfidensielt arbeid som ikke er delt med deg: sultingen er så lang som "
+"regelen for %(kind)s krever, %(asked)s."
 
 msgid "The fish were stocked on or before the takeover day."
 msgstr "Fisken ble satt ut på eller før overtakelsesdagen."
@@ -26462,6 +26526,22 @@ msgstr "Til lagerplass"
 msgid "To lokalitetsnummer"
 msgstr "Til lokalitetsnummer"
 
+msgid "To order"
+msgstr "Å bestille"
+
+#, python-format
+msgid ""
+"To order = what the fish here are to eat over %(days)s from the day an order placed today would "
+"arrive, and the feed missing to the reorder level after them, less what is on hand; in whole "
+"kilos, rounded up. Lots are eaten first expiring first, and none counts here after its expiry. An"
+" order already under way is not known here: take it off. The number of days is set in %(where)s."
+msgstr ""
+"Å bestille = det fisken her skal spise over %(days)s fra dagen en bestilling lagt inn i dag ville"
+" komme, og fôret som mangler til bestillingspunktet etter dem, minus det som er på lager; i hele "
+"kilo, rundet opp. Partiene spises i rekkefølgen de går ut på dato, og ingen teller her etter "
+"utløpsdatoen. En bestilling som allerede er underveis, er ikke kjent her: trekk den fra. Antall "
+"dager settes i %(where)s."
+
 msgid "To pH"
 msgstr "Til pH"
 
@@ -28938,6 +29018,10 @@ msgstr "alle år"
 msgid "already gone"
 msgstr "alt passert"
 
+#, python-format
+msgid "an order would arrive on %(date)s, after it is last eaten here"
+msgstr "en bestilling ville komme %(date)s, etter at det sist spises her"
+
 msgid "an unknown end"
 msgstr "en ukjent slutt"
 
@@ -28977,6 +29061,9 @@ msgid "and %(more)s more person"
 msgid_plural "and %(more)s more people"
 msgstr[0] "og %(more)s person til"
 msgstr[1] "og %(more)s personer til"
+
+msgid "and back to the reorder level"
+msgstr "og tilbake til bestillingspunktet"
 
 msgid "another text"
 msgstr "en annen tekst"
@@ -29719,6 +29806,10 @@ msgstr "slutt ukjent"
 msgid "ended"
 msgstr "avsluttet"
 
+#, python-format
+msgid "enough on hand until %(date)s"
+msgstr "nok på lager til %(date)s"
+
 msgid "entered"
 msgstr "oppgitt"
 
@@ -29851,6 +29942,9 @@ msgstr "fôrkalibreringer"
 #, python-format
 msgid "feed in use: %(feed)s"
 msgstr "fôr i bruk: %(feed)s"
+
+msgid "feed in use: not shown, in confidential work"
+msgstr "fôr i bruk: ikke vist, i konfidensielt arbeid"
 
 msgid "feed suitability"
 msgstr "fôregnethet"
@@ -30082,6 +30176,9 @@ msgid_plural "in a flood message of %(alarms)s alarms"
 msgstr[0] "i en flommelding med %(alarms)s alarm"
 msgstr[1] "i en flommelding med %(alarms)s alarmer"
 
+msgid "in confidential work"
+msgstr "i konfidensielt arbeid"
+
 #, python-format
 msgid "in place of %(before)s"
 msgstr "i stedet for %(before)s"
@@ -30167,6 +30264,9 @@ msgstr "siste dag vises ikke"
 #, python-format
 msgid "last fed %(date)s (%(at)s)"
 msgstr "sist fôret %(date)s (%(at)s)"
+
+msgid "last fed in confidential work"
+msgstr "sist fôret i konfidensielt arbeid"
 
 #, python-format
 msgid "last fed today (%(at)s)"
@@ -30794,6 +30894,9 @@ msgstr "del av %(code)s"
 
 msgid "part of the batch is in confidential work"
 msgstr "en del av fiskegruppen er i konfidensielt arbeid"
+
+msgid "part of these days is in confidential work"
+msgstr "en del av disse dagene er i konfidensielt arbeid"
 
 msgid "part of this stay is in confidential work"
 msgstr "en del av dette oppholdet er i konfidensielt arbeid"
@@ -31435,6 +31538,11 @@ msgstr[1] "til %(people)s personer"
 #, python-format
 msgid "to %(unit)s"
 msgstr "til %(unit)s"
+
+#. Translators: kept on one line, which sets its column's width: short, and the date last.
+#, python-format
+msgid "to cover until %(date)s"
+msgstr "dekker til %(date)s"
 
 #, python-format
 msgid "to the cleaner fish %(kilos)s"

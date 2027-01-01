@@ -39,7 +39,7 @@ def _sites(user, now, attention, asked=None):
     if user.has_perm('farm.view_stockoperation'):
         from farm.feeding.read import with_estimates
         from farm.stock import read as stock
-        units = list(Tank.objects.select_related('production_department'))
+        units = list(Tank.objects.select_related('production_department__site'))
         held = with_estimates(stock.stock_of(units))         # the biomass each unit shows (STK-5)
         for row in rows.values():
             row['units_stocked'], row['biomass_kg'], row['estimated'] = 0, Decimal(0), False

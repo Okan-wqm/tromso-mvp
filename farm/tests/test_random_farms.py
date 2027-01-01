@@ -268,6 +268,7 @@ class Comparison:
                 shares = {share.batch_id: self.day_of(share) for share in getattr(found.days.get((unit, day)), 'shares', ())}
                 self.found.table(f'projected alone {self.name(unit)} on {day} {more}', shares, {
                     batch: self.day_plainly(each) for (where, on, batch), each in self.books.figures.items() if (where, on) == (unit, day)})
+        self.estimated_before(self.farm.user)
         for unit, stock in feeding_read.with_estimates(read.stock_of(self.units)).items():
             kilos, book = ZERO, ZERO
             for share in stock.shares:
@@ -346,6 +347,18 @@ class Comparison:
                          and each.target == (PRODUCTION if production else CLEANER)), ZERO)
             self.found.same(f'the week fed in {self.name(unit)}', item.week.kg, kilos)
 
+    def estimated_before(self, user):
+        """The estimates a page takes from the walk it made for its rations, as its person (the company overview: its count, then
+        its sites), are those of a walk of their own, as the system."""
+        with sealing.as_viewer(user):
+            alone = feeding_read.with_estimates(read.stock_of(self.units))
+        with sealing.as_viewer(user):
+            counted = read.stock_of(self.units)
+            feeding_read.with_estimates(counted, days=feeding_read.rations_today(counted))
+            after = feeding_read.with_estimates(read.stock_of(self.units))
+        self.found.table(f'{user}: the estimates of the walk before', *(
+            {self.name(unit): stock.estimate for unit, stock in each.items()} for each in (after, alone)))
+
     # ---- as a person who may not read a trial ----------------------------------------------------------------------------
     def outside(self):
         """The same farm to who may not read a running trial: every unit but its tank. The fish weigh what the stock has them weigh,
@@ -368,6 +381,7 @@ class Comparison:
             beside = {other for where, other in full.at_end(day) if where == unit}
             share = theirs._ration((unit, batch), day, figures.average, any(other not in rows.cleaner for other in beside)).pct
             return {**self.day_plainly(figures), 'ration': None if share is None else figures.guess.grams / 1000 * share / 100}
+        self.estimated_before(self.farm.outsider)
         try:
             with sealing.as_viewer(self.farm.outsider):
                 stock = read.stock_of(self.units)

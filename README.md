@@ -6379,8 +6379,11 @@ the records now, and say which.
   is offered: the interface needs its own category and species codes, and the farm's Maskinporten access; nothing is sent.
 - Open questions T1 to T6 of the register say what the page leaves unanswered.
 
-**`manage.py check_reports`** checks every report from scratch (a filed one has its content and the content its hash, a draft has
-none, a correction corrects a filed report of the same key, a notice is of its event's site); the tests run it after their writes.
+**`manage.py check_reports`** checks every report from scratch: a filed one has its content, the content its hash, which is the one
+the activity log has of the filing, and the report the kind, the period or day and the site or facility its content was filed
+with (a site renamed since is the same site while its name, code or lokalitetsnummer is); a draft has no content; every filing in
+the activity log still has its report (a filed report is never deleted, not softly either: the database refuses both); a correction
+corrects a filed report of the same key; a notice is of its event's site. The tests run it after their writes.
 
 **Roles.** The area **Regulatory reports** (Production · Reports): Read the page, a report and its exports; Create starts a report, a
 notice or a correction; Edit fills in a draft and records the filing; Delete discards a draft.

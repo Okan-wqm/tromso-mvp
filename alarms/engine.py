@@ -171,21 +171,8 @@ def _unsuppressed(alarms):
     unit's quantity, a device's clock)
     (ISA-18.2: the low level under the low-low one); it is still raised and recorded, and notified once the critical
     clears with the warning still open."""
-    # A water level's unit is its subject's (`water:unit:<unit>:...`), never its point's: a unit read at its system has
-    # its levels at the loop point or at none (review 5 of fresh-rule, M1). The alarm keeps that unit when it opens
-    # (alarms/place.py reads it from the subject's key: one reading of a key, review 3, S10).
-
-    def subject(alarm):
-        """The subject of a level, or None for an alarm that has no levels: a unit's quantity (cross review F7: the
-        unit, never the point that stood for it), or a device's clock."""
-        if alarm.source == Source.WATER_LIMIT:
-            unit = str(alarm.unit_id) if alarm.unit_id else (str(alarm.point.unit_id) if alarm.point_id else None)
-            return 'water', unit, sources.slot_of(alarm.parameter)
-        if alarm.parameter == sources.DEVICE_CLOCK:
-            return 'clock', alarm.device_id
-        return None
-    critical = {subject(alarm) for alarm in alarms if alarm.severity == Severity.CRITICAL} - {None}
-    return [alarm for alarm in alarms if not (alarm.severity == Severity.WARNING and subject(alarm) in critical)]
+    critical = {sources.levels_of(alarm) for alarm in alarms if alarm.severity == Severity.CRITICAL} - {None}
+    return [alarm for alarm in alarms if not (alarm.severity == Severity.WARNING and sources.levels_of(alarm) in critical)]
 
 
 def _step(name, summary, work):

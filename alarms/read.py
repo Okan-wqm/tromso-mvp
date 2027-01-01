@@ -14,7 +14,8 @@ from core import elapsed, sealing
 from core.templatetags.dates import site_clock
 
 from .models import (OPEN, RANK, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
-                     DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
+                     DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule,
+                     Source)
 from .rules import current as current_rules
 from .transports import connected_channels
 
@@ -41,6 +42,43 @@ def level(alarm):
 def nobody_notified(alarm):
     """Whether no notification was queued for it at all: nobody to notify (no recipient rule reaches it)."""
     return not Notification.objects.filter(alarm=alarm).exists()
+
+
+def through_critical(alarms):
+    """{alarm id} of `alarms` that have no notification of their own because the critical alarm of the same value had them: a
+    warning is not notified while its critical is open (engine `_unsuppressed`). An open one waits for a critical that is open
+    now; a cleared one for a critical that was still open when it cleared. The pages said "Nobody to notify" of these, in
+    red, while the people were told of the critical one."""
+    from . import sources
+
+    warnings = {alarm.pk: levels for alarm in alarms if alarm.severity == 'warning' and (levels := sources.levels_of(alarm))}
+    if warnings:
+        for pk in Notification.objects.filter(alarm__in=warnings).values_list('alarm_id', flat=True).distinct():
+            del warnings[pk]
+    if not warnings:
+        return set()
+    ends = {alarm.pk: _until(alarm) for alarm in alarms if alarm.pk in warnings}
+    cleared = [end for end in ends.values() if end is not None]
+    then = OPEN | Q(clearance__cleared_at__gte=min(cleared), opened_at__lte=max(cleared)) if cleared else OPEN
+    units = {place for kind, place, *_slot in warnings.values() if kind == 'water' and place}
+    devices = {place for kind, place, *_slot in warnings.values() if kind == 'clock'}
+    criticals = {}
+    for critical in Alarm.objects.filter(
+            then, Q(source=Source.WATER_LIMIT) & (Q(unit__in=units) | Q(unit=None, point__unit__in=units))
+            | Q(source=Source.SYSTEM, device__in=devices), severity='critical').select_related('point', 'clearance'):
+        criticals.setdefault(sources.levels_of(critical), []).append((critical.opened_at, _until(critical)))
+
+    def covered(pk):
+        end = ends[pk]
+        return any(until is None and (end is None or opened <= end) or None not in (until, end) and opened <= end <= until
+                   for opened, until in criticals.get(warnings[pk], ()))
+    return {pk for pk in warnings if covered(pk)}
+
+
+def _until(alarm):
+    """When an alarm cleared, or None while it is open."""
+    clearance = getattr(alarm, 'clearance', None)
+    return clearance and clearance.cleared_at
 
 
 def persists(alarm, seen):

@@ -29764,8 +29764,8 @@ msgid "last day confirmed by %(name)s, %(date)s"
 msgstr "siste dag bekreftet av %(name)s, %(date)s"
 
 #, python-format
-msgid "last fed %(when)s"
-msgstr "sist fôret %(when)s"
+msgid "last fed %(date)s (%(at)s)"
+msgstr "sist fôret %(date)s (%(at)s)"
 
 #, python-format
 msgid "last fed today (%(at)s)"

@@ -7,10 +7,10 @@
 <form method="post" action="{% url "sensors:device_listen" listening.device.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "Listen for ten minutes" %}</button></form>
 {% endif %}
 {% if listening.message %}{% with message=listening.message %}
-<p>{% blocktrans trimmed with at=message.at|site_clock:listening.device.site|date:"d.m.Y H:i:s" size=message.size %}Received {{ at }}. Its size in bytes: {{ size }}.{% endblocktrans %}{% if message.cut %} {% blocktrans trimmed with shown=message.cut %}Only the first {{ shown }} are kept and shown.{% endblocktrans %}{% endif %}</p>
+<p>{% blocktrans trimmed with at=message.at|site_clock:listening.device.site|date:"DATETIME_FORMAT" size=message.size %}Received {{ at }}. Its size in bytes: {{ size }}.{% endblocktrans %}{% if message.cut %} {% blocktrans trimmed with shown=message.cut %}Only the first {{ shown }} are kept and shown.{% endblocktrans %}{% endif %}</p>
 <div class="more mono"><pre tabindex="0" role="region" aria-label="{% trans "The message itself" %}">{{ message.text }}</pre></div>
-{% if listening.paths %}<table class="ui-table">
+{% if listening.paths %}<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Looked for at" %}"><table class="ui-table">
   <thead><tr><th scope="col">{% trans "Channel" %}</th><th scope="col">{% trans "Looked for at" %}</th></tr></thead>
   <tbody>{% for code, where in listening.paths %}<tr><td>{{ code }}</td><td class="mono">{{ where }}</td></tr>{% endfor %}</tbody>
-</table>{% endif %}
+</table></div>{% endif %}
 {% endwith %}{% endif %}

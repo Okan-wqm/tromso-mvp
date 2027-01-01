@@ -9,6 +9,7 @@ import json
 import uuid
 from decimal import Decimal
 
+from django.contrib.messages import get_messages
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 
@@ -79,6 +80,49 @@ class WithoutFacilityTests(HarvestTestCase):
                 record = HarvestRecord.objects.latest('operation__created_at')
                 self.assertEqual((record.facility, record.purpose, record.loss_reason), (None, 'ensilage', 'sick'))
         self.assertEqual(integrity.problems(), [])
+
+    def test_why_is_asked_of_fish_that_do_not_go_to_food_alone_and_as_a_field_that_must_be_filled(self):
+        why = 'Say why they do not go to food: they are reported as a loss with its cause.'
+        for look in LOOKS:
+            with self.subTest(look=look):
+                url = f'{self.url}?ui={look}'
+                food = {name: value for name, value in self.data(purpose='food').items() if name != 'loss_reason'}
+                opened = self.client.get(url)
+                self.assertNotIn('loss_reason', opened.context['form'].fields)
+                self.assertFalse(shown('Why they do not go to food', opened))
+                drafted = self.client.post(url, {**food, 'purpose': 'destruction', '_draft': 'purpose'})
+                form = drafted.context['form']
+                self.assertEqual(list(form.fields)[:8], ['batch', 'date', 'count', 'measured_weight_kg', 'everything', 'purpose',
+                                                         'loss_reason', 'facility'])
+                self.assertTrue(form.fields['loss_reason'].required)
+                if look == 'next':
+                    self.assertTrue(fields_of(drafted)['loss_reason']['required'])
+                else:
+                    self.assertInHTML(f'<label for="{form["loss_reason"].id_for_label}">Why they do not go to food</label>',
+                                      drafted.content.decode())
+                    self.assertIn(' required', str(form['loss_reason']).split('>')[0])
+                refused = self.client.post(url, self.data(loss_reason=''))
+                self.assertEqual(refused.context['form'].errors['loss_reason'], [why])
+                # food after all: it is not asked any more; a reason sent with food all the same is refused in sight
+                again = self.client.post(url, self.data(purpose='food', _draft='purpose'))
+                self.assertNotIn('loss_reason', again.context['form'].fields)
+                refused = self.client.post(url, self.data(purpose='food', facility=str(self.facility.pk)))
+                self.assertEqual(refused.status_code, 422)
+                self.assertEqual(refused.context['form'].errors['loss_reason'],
+                                 ['Only fish that do not go to food have a reason why.'])
+                self.assertTrue(shown('Only fish that do not go to food have a reason why.', refused))
+
+    def test_sent_again_as_food_it_names_the_reason_it_was_recorded_with(self):
+        """The answer was lost on the way, and the person went back to food before pressing Save again."""
+        data = self.data()
+        self.assertEqual(figures_right(self.client, self.url, data).status_code, 302)
+        food = {**data, 'purpose': 'food', 'facility': str(self.facility.pk), 'unusual_ack': ''}
+        del food['loss_reason']
+        said = ' '.join(str(each) for each in get_messages(figures_right(self.client, self.url, food).wsgi_request))
+        self.assertIn('This was already recorded with', said)
+        self.assertIn('Why they do not go to food: Sick', said)
+        self.assertNotIn('loss_reason', said)
+        self.assertEqual(HarvestRecord.objects.get().purpose, 'ensilage')
 
     def test_a_facility_chosen_is_kept_on_the_draft_and_in_the_record(self):
         data = self.data(purpose='destruction', facility=str(self.facility.pk))

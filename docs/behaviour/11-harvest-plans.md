@@ -81,7 +81,7 @@ logistics (config/navigation.py:215-218).
   are optional; and whether the fish go to food: For food (the default), Destroyed or Ensilage, not for food
   (HarvestRecord.purpose, farm 0065; farm/forms/stock.py HarvestForm). Not for food, the dialog requires **why** (sorted
   out at the slaughterhouse, or a cull reason; `loss_reason`, farm 0068): from January 2027 they are reported as a loss
-  with its cause. The Harvested list says it under where they went.
+  with its cause. For food it does not ask. The Harvested list says it under where they went.
 - **The handling check** (chapter 7's shared check, kind harvest): the medicine withdrawal of every batch in the unit
   ("Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from about 29.12.2026."), and the fast of the
   harvest rule from the fish's last feeding; one box for every warning, carrying their fingerprint; going on is stored

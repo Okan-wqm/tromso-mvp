@@ -951,7 +951,8 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
         help_text=_('Inside a medicine withdrawal the fish cannot be harvested for food: only destroyed or sent to '
                     'ensilage, which is logged as critical.'))
     loss_reason = forms.ChoiceField(
-        label=_('Why they do not go to food'), choices=[('', '---------'), *HarvestLossReason.choices], required=False,
+        label=_('Why they do not go to food'), choices=[('', '---------'), *HarvestLossReason.choices],
+        error_messages={'required': _('Say why they do not go to food: they are reported as a loss with its cause.')},
         help_text=_('Only for fish destroyed or sent to ensilage: from January 2027 they are reported as a loss, with '
                     'this cause.'))
 
@@ -966,7 +967,8 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
         super().__init__(*args, **kwargs)
         species = next(iter(self.present.values())).batch.species if self.present else None
         self.fields['facility'].queryset = offered_facilities(species)
-        self._ask_facility(self.data.get('purpose'))
+        self.why = self.fields['loss_reason']
+        self._ask_for(self.data.get('purpose'))
         self.fields['transport'].queryset = transport_suppliers()
         self.fields['transport'].empty_label = _('None')
         if self.plan is not None:
@@ -975,23 +977,25 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
 
     def starts_from(self, values):
         super().starts_from(values)
-        self._ask_facility(self.initial.get('purpose'))
+        self._ask_for(self.initial.get('purpose'))
 
-    def _ask_facility(self, purpose):
-        """The facility as it is asked for fish of this `purpose` (needs_facility): required for food; for fish destroyed or
-        sent to ensilage "No facility" is an answer, and one that was chosen stays."""
-        field, self.for_food = self.fields['facility'], purpose not in NOT_FOR_FOOD
+    def _ask_for(self, purpose):
+        """What the dialog asks for fish of this `purpose`. Fish for food need their facility (needs_facility), and no reason is
+        asked; one that was posted with them stays in sight, refused. Fish destroyed or sent to ensilage need the reason, and
+        "No facility" is an answer."""
+        self.for_food = purpose not in NOT_FOR_FOOD
+        self.why.required = not self.for_food
+        if self.for_food and not self.data.get('loss_reason'):
+            self.fields.pop('loss_reason', None)
+        else:
+            self.fields['loss_reason'] = self.why
+            self.order_fields(self.field_order)
+        field = self.fields['facility']
         field.required = needs_facility(purpose)
         field.empty_label = _('Select a slaughter facility') if self.for_food else words.NO_FACILITY
         if not self.for_food:
             field.help_text = _('Choose “No facility” when the fish went to no slaughterhouse: destroyed at the site, or taken '
                                 'to an ensilage tank. Fish sorted out at a slaughterhouse name it.')
-
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get('purpose') in NOT_FOR_FOOD and not cleaned.get('loss_reason') and 'loss_reason' not in self.errors:
-            self.add_error('loss_reason', _('Say why they do not go to food: they are reported as a loss with its cause.'))
-        return cleaned
 
     @property
     def handling(self):
@@ -1024,7 +1028,7 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
             vessel=data['vessel'], everything=data['everything'], notes=data['notes'],
             handling_ack=data['handling_ack'], plan_item=data['plan_item'], replaces=data['replaces'], answer=self.answer,
             token=data['token'], withdrawal_ack=data['withdrawal_ack'], purpose=data['purpose'],
-            loss_reason=data['loss_reason'], disease=self.disease)
+            loss_reason=data.get('loss_reason', ''), disease=self.disease)
 
 
 class EscapeForm(OperationForm):

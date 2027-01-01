@@ -4308,8 +4308,8 @@ for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harves
 "Ensilage" as where the fish go, or harvest them for food once the withdrawal has ended." A harvest not for food goes
 ahead past the box, stored and logged as critical, as every harvest inside a withdrawal did before; the Harvested list
 says it beside the facility in both looks. **A harvest not for food says why** (`HarvestRecord.loss_reason`, farm 0068:
-sorted out at the slaughterhouse, or one of a production fish's cull reasons; the dialog requires it, "Other" needs
-notes, fish for food have none, held by the database): from January 2027 the authority counts those fish as a loss with
+sorted out at the slaughterhouse, or one of a production fish's cull reasons; the dialog requires it of them, and
+does not ask it of fish for food, which have none, held by the database; "Other" needs notes): from January 2027 the authority counts those fish as a loss with
 its cause. Fish sorted out of a harvest for food are recorded as a harvest of their own, Destroyed or Ensilage, "Sorted
 out at the slaughterhouse". A harvest recorded before it was asked has none: the monthly report says so, nobody guesses
 it. The blocks are the check's, worked out as the system (the registry's

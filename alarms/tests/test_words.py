@@ -222,14 +222,14 @@ class SpokenCase(AlarmsCase):
         text = unescape(page.content.decode())
         return re.sub(r'\\u([0-9a-fA-F]{4})', lambda found: chr(int(found[1], 16)), text)
 
-    def assertSaidEverywhere(self, url, only=True, **query):
+    def assertSaidEverywhere(self, url, **query):
         for look in ('classic', 'next'):
             for language in LANGUAGES:
                 with self.subTest(url=url, look=look, language=language):
                     page = self.reads(language, url, look, **query)
                     self.assertIn(self.SAID[language], page)
                     for other in LANGUAGES:
-                        if only and other != language:
+                        if other != language:
                             self.assertNotIn(self.SAID[other], page)
 
 
@@ -246,10 +246,14 @@ class PagesTests(SpokenCase):
         self.assertSaidEverywhere(reverse('alarms:alarm_snoozes'))
 
     def test_the_company_overview(self):
-        """Its open alarms. Its latest activity names the log's entries: a notification's name is English at rest, so the
-        page may hold both."""
-        self.raised()
-        self.assertSaidEverywhere(reverse('home'), only=False)
+        """Beside the link to the alarm: the page's latest activity names it too, by the log's own way."""
+        link = reverse('alarms:alarm_detail', args=[self.raised().pk])
+        for look in ('classic', 'next'):
+            for language in LANGUAGES:
+                with self.subTest(look=look, language=language):
+                    page = self.reads(language, reverse('home'), look)
+                    beside = [page[max(0, found.start() - 300):found.end() + 300] for found in re.finditer(re.escape(link), page)]
+                    self.assertTrue(beside and all(self.SAID[language] in each for each in beside), beside)
 
     def test_the_mark_on_the_tanks_water_track(self):
         self.raised()

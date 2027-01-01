@@ -5,6 +5,7 @@ their tasks. Each task of it is a record of its own day, and those of the trial'
 from django.urls import reverse
 
 from core import sealing
+from farm.stock.dates import site_today
 from farm.tests.helpers import may_record
 from tasks import services
 from tasks.models import Task, TaskSeries
@@ -90,6 +91,6 @@ class RecurringTaskTests(StandingCase):
             found.save()
             services.replan(self.researcher, found)
         with sealing.system('the test reads the plan as stored'):
-            ahead = Task.objects.filter(series=series, due_date__gte=self.today)
+            ahead = Task.objects.filter(series=series, due_date__gte=site_today(series.place_site))    # the day the plan is from
             self.assertEqual(set(ahead.values_list('title', flat=True)), {'Check the oxygen and the flow'})
             self.assertEqual(ahead.count(), len(set(ahead.values_list('due_date', flat=True))))

@@ -555,10 +555,10 @@ _UNIT_OF_A_LABEL = re.compile(r'\(([^()]+)\)$')
 
 def _holds(field):
     """What the values of a field are, for the one who reads them in the log: a 'number' with decimals, a 'day' (or a
-    moment), or 'words' (whatever is shown as it is stored)."""
+    moment), a 'time' of the day, or 'words' (whatever is shown as it is stored)."""
     field = getattr(field, 'output_field', field)
     return ('number' if isinstance(field, (models.DecimalField, models.FloatField)) else
-            'day' if isinstance(field, models.DateField) else 'words')
+            'day' if isinstance(field, models.DateField) else 'time' if isinstance(field, models.TimeField) else 'words')
 
 
 @functools.cache
@@ -617,6 +617,8 @@ def spoken(entity_type, label, value):
         holds = kinds.get(label) or {'number' if unit and unit[1] in units else 'words'}
     if holds == {'number'}:
         return logwords.number(value, getattr(field, 'said_at', 0))
+    if holds == {'time'}:
+        return logwords.clock(value)
     return logwords.day(value) if holds == {'day'} else value
 
 

@@ -69,6 +69,11 @@ class NumbersOfANumberFieldTests(SimpleTestCase):
             with self.subTest(label=label):
                 self.assertEqual(self.said(kind, label, '12.000'), ('12.000',) * 3)
 
+    def test_a_time_of_the_day_says_no_seconds_it_does_not_have(self):
+        for stored, expected in (('08:00:00', '08:00'), ('08:00:30', '08:00:30'), ('08:00', '08:00')):
+            self.assertEqual(self.said('feeding record', 'Time', stored), (expected,) * 3)
+        self.assertEqual(self.said('feeding record', 'Notes', '08:00:00'), ('08:00:00',) * 3)       # typed by a person
+
     def test_a_whole_number_reads_as_on_the_records_page(self):
         self.assertEqual(self.said('site', 'Number of people', '1200'), ('1200',) * 3)
 

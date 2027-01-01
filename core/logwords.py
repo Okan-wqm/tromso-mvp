@@ -302,6 +302,12 @@ def day(value):
     return iso_said(value) if isinstance(value, str) else value
 
 
+def clock(value):
+    """A value that is one time of the day, "08:00:00": its seconds only where there are any, as its own page says it."""
+    found = re.fullmatch(r'(\d\d:\d\d):00(?:\.0+)?', value) if isinstance(value, str) else None
+    return found[1] if found else value
+
+
 def number(value, decimals=0):
     """A value that is one decimal number, with the unit after it if it has one (an equipment's specification)."""
     found = None if isinstance(value, bool) or value is None else re.fullmatch(r'(-?\d+(?:\.\d+)?)( \S+)?', str(value))

@@ -355,6 +355,8 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:clocks_ever_of': 'the clocks fish were ever read on: the same day, no unit and no batch is named',
     'farm/stock/read.py:there_since': 'the batches in a unit from a day on: batches_since leaves out those hidden from the person, '
                                       'a Presence reads their lines through the person\'s own manager',
+    'farm/stock/read.py:there_since_each': 'the same, of many units each from a day of its own: batches_since_each leaves out '
+                                           'those hidden from the person; the withdrawal guard is asked of them as stored',
     'farm/stock/read.py:stored_codes': 'whether a code the person may not see is a hidden batch’s or no batch’s at all (the one '
                                        'being stocked): said as "a restricted batch" or "the new batch"',
     'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '

@@ -1118,6 +1118,46 @@ def any_cell():
     return _provider is not None and _provider.cells().exists()
 
 
+class PlaceWorks:
+    """Whose confidential work a unit or a system is or was on a moment's day, for the code that runs as the system and must
+    know it: who keeps a sealed alarm's fish (experiments.sealing.keepers_of), an open alarm whose tank changed hands and a
+    value an alarm may not say (alarms/sources.py). Every cell, whatever its audience and whoever is looking, on its own
+    site's clock (`day_on` with the cell's `zone`), read once, at the first question: one statement an object, so a pass
+    makes one and hands it down. Not a cache across passes."""
+
+    def __init__(self):
+        self._cells = None
+
+    def any(self):
+        """Whether any cell exists."""
+        return bool(self._read())
+
+    def _read(self):
+        if self._cells is None:
+            from zoneinfo import ZoneInfo
+            self._cells = defaultdict(list)
+            for unit, system, first, last, work, zone in (() if _provider is None else _provider.cells().values_list(
+                    'unit', 'system', 'from_on', 'until_on', 'work', 'zone')):
+                for place in (('unit', unit), ('system', system)):
+                    if place[1]:
+                        self._cells[(place[0], str(place[1]))].append((first, last, str(work), ZoneInfo(zone)))
+        return self._cells
+
+    def at(self, unit_id, system_id, moment):
+        """The ids (text) of the work whose cells hold the unit or the system on `moment`'s day."""
+        if moment is None or not self.any():
+            return frozenset()
+        return frozenset(work for kind, place in (('unit', unit_id), ('system', system_id)) if place
+                         for first, last, work, zone in self._cells.get((kind, str(place)), ())
+                         if first <= day_on(moment, zone) <= last)
+
+    def of_other(self, unit_id, system_id, moment, kept_at):
+        """Whether what was measured at the place at `moment` is confidential work's that does not hold it at `kept_at`, the
+        moment that seals the record about to keep it (an alarm's opening): such a record is read by people the measured
+        value is not for, so it never says it."""
+        return bool(self.at(unit_id, system_id, moment) - self.at(unit_id, system_id, kept_at))
+
+
 def works_of(model, pks, depth=None, cells=None):
     """{pk as text: set of work ids as text} for the rows `pks` of `model`, read as the system (base managers, no
     viewer): every piece of confidential work whose seal reaches the row now, whatever its audience: its own work, each

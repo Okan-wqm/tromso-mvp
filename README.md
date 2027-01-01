@@ -6125,6 +6125,17 @@ counts the alarms of a world with no rule or no transport counts them without th
 the watch opens nothing where a rule exists. A cell's days are its site's: the seal reads a moment's day on the
 cell's site's clock (`core.sealing._cell_day` and `day_on`). The attention counts are kept per what a person reads.
 
+An alarm still open when those days begin or end is ended there ("Confidential work began or ended there: raised anew for
+whoever keeps it now") and raised anew in the same pass, for the same subject with its timers, so it goes to whoever keeps
+the tank now, from the first level on (`alarms.sources.hand_over`, the pass's step before it notifies). Sealed by its
+opening day alone, an alarm of a trial's last day stayed the trial's for ever: the tank was the farm's again, its people
+were told nothing, saw no alarm, and no new one was raised while that one was open. It is not asked again whether the
+condition holds: what raised it and has not ended is open, whoever keeps the tank. Its text, and that of any alarm opened
+after a trial on a value measured in it, gives the place, the quantity and the level and says that what was measured
+during confidential work is not shown; a sensor event keeps no such value as its furthest (`core.sealing.PlaceWorks`, read
+once a pass; nothing where no confidential work is). On the farm's own days before a booked trial and after it the alarms
+of a tank go to the people its rules name as if there were no trial.
+
 **Known limitations** (recorded, not fixed):
 - A voided or deleted stock line of an open tank counts as a shown child of its batch and operation (review 2, N7): a
   stocking first booked into an open tank, voided and rebooked into a sealed one leaves its batch visible to outsiders,
@@ -6145,8 +6156,8 @@ cell's site's clock (`core.sealing._cell_day` and `day_on`). The attention count
   rows at the old and new edges change visibility (review 4, L4).
 - alarms 0023 places only open silent-probe warnings: a closed one stays unplaced and readable by everyone, naming its
   tank (review 4, L5; no deployed database had alarms).
-- A sensor event with no binding (older rows) mirrors as a farm-wide alarm naming its channel; an alarm opened the day
-  before its tank's cell starts stays unsealed for its whole life, by its opening day; a subject's state row with no
+- A sensor event with no binding (older rows) mirrors as a farm-wide alarm naming its channel; an alarm the first pass of
+  a trial's first day finds over ends as the farm's, by its opening day; a subject's state row with no
   open alarm is not sealed (only the platform admin's database viewer shows it); `from core.sealing import system as
   s` would escape the call-site guard (review 3, S10).
 

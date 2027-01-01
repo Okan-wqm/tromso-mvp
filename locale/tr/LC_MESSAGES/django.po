@@ -16469,6 +16469,13 @@ msgstr ""
 "Hiçbir bildirim kanalı bağlı değil: hiçbir alarm bu sistemden çıkmıyor. Bir iletim bağlanana "
 "kadar her alarm yalnızca sayfalarda gösterilir."
 
+msgid ""
+"No notification of its own: while the same value has a critical alarm, people are notified of "
+"that one and not of this warning."
+msgstr ""
+"Kendi bildirimi yok: aynı değerin kritik alarmı varken kişilere o bildirilir, bu uyarı "
+"bildirilmez."
+
 msgid "No one in the team yet."
 msgstr "Ekipte henüz kimse yok."
 
@@ -26998,6 +27005,9 @@ msgstr "Üç faz"
 
 msgid "Threshold"
 msgstr "Eşik"
+
+msgid "Through its critical alarm"
+msgstr "Kritik alarmı üzerinden"
 
 msgid "Through the reporting API"
 msgstr "Raporlama API’si üzerinden"

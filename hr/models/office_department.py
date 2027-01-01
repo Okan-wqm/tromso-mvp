@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, TreeMixin
@@ -45,7 +46,7 @@ class OfficeDepartment(CodedMixin, TreeMixin, AuditedModel):
                 violation_error_message=_('Another office department already uses this code.')),
             # Two top-level departments (no parent) with one name clash too: the missing parent counts as one value.
             models.UniqueConstraint(
-                fields=['parent', 'name'], condition=Q(is_deleted=False), nulls_distinct=False,
+                F('parent'), Lower('name'), condition=Q(is_deleted=False), nulls_distinct=False,
                 name='uq_office_departments_parent_name_live',
                 violation_error_message=_('This department already has a department with this name.')),
             models.CheckConstraint(

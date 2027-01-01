@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditedModel
@@ -63,7 +64,7 @@ class Employee(AuditedModel):
                        ('all_production_employee', 'Can see every production person')]
         constraints = [
             models.UniqueConstraint(
-                fields=['employee_number'], condition=Q(is_deleted=False), name='uq_employees_number_live',
+                Lower('employee_number'), condition=Q(is_deleted=False), name='uq_employees_number_live',
                 violation_error_message=_('Another employee already has this number.')),
             models.UniqueConstraint(
                 fields=['user'], condition=Q(is_deleted=False), name='uq_employees_user_live',

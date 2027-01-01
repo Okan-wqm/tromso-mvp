@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Lower
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core import seeded
@@ -422,7 +423,7 @@ class LossCategory(AuditedModel):
         verbose_name = _('loss category')
         verbose_name_plural = _('loss categories')
         constraints = [
-            models.UniqueConstraint(fields=['kind', 'name'], condition=Q(is_deleted=False), name='uq_loss_categories_live',
+            models.UniqueConstraint(F('kind'), Lower('name'), condition=Q(is_deleted=False), name='uq_loss_categories_live',
                                     violation_error_message=_('This kind of loss has a category of this name already.')),
             models.CheckConstraint(condition=Q(kind__in=LossKind.values), name='chk_loss_categories_kind'),
         ]

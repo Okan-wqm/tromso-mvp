@@ -4,9 +4,12 @@ exist, with nothing written. A tank that left the trial yesterday is a row again
 import uuid
 from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
 
@@ -17,6 +20,8 @@ from farm.forms.feeding import FeedingRowForm
 from farm.models import FeedingRecord
 from farm.models.feeding import FeedTarget
 from farm.stock.services import GUARD
+from farm.tests.helpers import stock_fish
+from farm.tests.test_stock import make_unit
 
 from ..models import Experiment, Member
 from . import world
@@ -108,6 +113,25 @@ class FeedingRoundSealedTests(TestCase):
         self.assertEqual((answer.status_code, self.fed()), (422, before))
         self.assertEqual(answer.context['header'].non_field_errors(), [str(GUARD)])
         self.assertEqual(said(answer), {'T-01': (1, True), 'XQZ-3': (0, False)})
+
+    def test_the_guard_of_confidential_work_is_asked_once_for_the_round(self):
+        """First of its units and its day, last of the rows written; not once a row (services.Held): a row costs who is outside a
+        trial no statement more than who may read it."""
+        tanks = [make_unit(f'T-5{number}', self.hall) for number in range(6)]
+        for tank in tanks:
+            stock_fish(self.boss, tank, 1000, '50', days_ago=5, species=self.salmon)
+        rows = [services.FedRow(tank, PRODUCTION, self.feed, Decimal('0.1')) for tank in tanks]
+        cost = {}
+        for user in (self.worker, self.member):
+            for some in (rows[:2], rows[2:]):
+                with world.as_person(user), CaptureQueriesContext(connection) as queries, mock.patch(
+                        'farm.feeding.services.refuse_withheld', wraps=services.refuse_withheld) as guard:
+                    written = services.record_feeding_round(user, day=self.today, rows=some)
+                cost[user.username, len(some)] = len(queries)
+                self.assertEqual([call.kwargs or call.args[2] for call in guard.call_args_list], [
+                    {'dated': (FeedingRecord, self.today)}, [(FeedingRecord, [record.pk for record in written])]])
+        row = {user: (cost[user, 4] - cost[user, 2]) / 2 for user in ('worker', 'member')}
+        self.assertEqual(row['worker'], row['member'], cost)
 
     def test_the_dialog_neither_shows_nor_asks_about_what_the_trial_fed(self):
         """Record feeding in the tank that left the trial yesterday: its team is shown yesterday's 0.123 kg, the worker nothing, and

@@ -2303,7 +2303,8 @@ and the answer is kept in the record's log entry ("Unusual figures confirmed", c
 day before, when the page was opened, asked once above the rows. A round sent twice is recorded once (a key a row,
 `services.feeding_key`). No row asks anything of the feed store, as no feeding does: the store's book draws the feedings itself, in
 their order (Inventory), a round's as the same feedings recorded one by one. A second feed in a unit, a feeder, or a meal at another
-time is recorded from the unit.
+time is recorded from the unit. Once for the round, not once a row: the guard of confidential work (the units and the day first, the
+rows written last), the locks, the fish and their estimated biomass (`services.Held`).
 
 **Records** has two views: the feeding records (the list below) and **By unit and day** (`?view=days`; site, unit,
 batch, from and to, the last 7 days by default, each unit's up to its own site's today, a unit deleted since marked as

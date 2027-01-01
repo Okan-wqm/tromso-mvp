@@ -123,10 +123,11 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                                   meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user,
                                   replaces=replaces, placed_by=placed_by, legacy=legacy)
             saved.save()
-            refuse_withheld(user, [unit.pk], [(FeedingRecord, [saved.pk])])
+            if held is None:
+                refuse_withheld(user, [unit.pk], [(FeedingRecord, [saved.pk])])
             # Q-F5 reads the estimate of the day: only once the guard of the record just written has passed (REVIEW-2
             # H1: a feeding dated inside a confidential cell the person may not read, in a unit open today, is refused
-            # there, never asked first with the cell's biomass of that day)
+            # there, never asked first with the cell's biomass of that day); a round has asked it of its units and day before all else
             if _high_rate(user, unit, day, target, book, ack, None if held is None else held.biomass_kg[unit.pk, target]):
                 saved.high_rate_ack = True
                 saved.save(update_fields=['high_rate_ack'])
@@ -228,9 +229,10 @@ class FedRow:
 
 @dataclass(frozen=True)
 class Held:
-    """What a round did once for all its rows, so that `record_feeding` does it again for none of them: its units asked of the
-    guard of confidential work (`refuse_withheld`) and their fish locked, in the one order, those fish on the day (`books`:
-    fold.Day) and the biomass the question of a high rate is asked of ({(unit id, target): kg}). A row written with it stands inside the round's own medicine-withdrawal guard."""
+    """What a round does once for all its rows, so that `record_feeding` does it again for none of them: its units and its day,
+    and then the rows written, asked of the guard of confidential work (`refuse_withheld`), their fish locked, in the one order,
+    those fish on the day (`books`: fold.Day) and the biomass the question of a high rate is asked of ({(unit id, target): kg}).
+    A row written with it stands inside the round's own medicine-withdrawal guard."""
     units: dict
     books: dict
     biomass_kg: dict
@@ -249,8 +251,8 @@ def record_feeding_round(user, *, day, rows, time=None, meals=None, token=None, 
     transfer, take turns. `opened`: the day the page was opened on, asked about once for the round when it is still dated that
     day later; `ack`: the answer.
 
-    Once for the round and not once a row: the locks, the books and the estimates (`Held`), and the medicine-withdrawal guard:
-    feed without a medicine holds and frees no fish. With medicated feed among the rows each is written in a guard of its own, so
+    Once for the round and not once a row: the guard of confidential work, the locks, the books and the estimates (`Held`), and the
+    medicine-withdrawal guard: feed without a medicine holds and frees no fish. With medicated feed among the rows each is written in a guard of its own, so
     its question stands on its row."""
     access.require(user, RECORD)
     if not rows:
@@ -284,7 +286,11 @@ def record_feeding_round(user, *, day, rows, time=None, meals=None, token=None, 
                 return record_feeding(user, unit=row.unit, day=day, feed=row.feed, amount_kg=row.amount_kg, time=time, meals=meals,
                                       notes=row.notes, ack=row.ack, target=row.target, token=key,
                                       withdrawal_ack=row.withdrawal_ack, answer=answer, held=held)
-            return write_rows(keyed, fed)
+            written = write_rows(keyed, fed)
+            if held is not None:
+                # the rows written, as record_feeding asks of its own; the guard above, asked first, is the same rule of their day
+                refuse_withheld(user, ids, [(FeedingRecord, [record.pk for record in written])])
+            return written
 
         if not any(row.withdrawal_ack or row.feed.feed_type == Feed.Type.MEDICATED for row in rows):
             books, biomass_kg = read.books_on(ids, day), {}

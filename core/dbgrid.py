@@ -168,9 +168,11 @@ class Grid:
         if self.search:
             conditions = [condition for column in self.readable if (condition := match(column, self.search))]
             rows = rows.filter(reduce(or_, conditions)) if conditions else rows.none()
-        # NULLs last, said only of a column that may hold one: an index of any other is not read backwards for it, and the
-        # first page of ten years' log was sorted out of every row there is
-        order = [OrderBy(F(column.field.attname), descending=descending, nulls_last=column.field.null or None)
+        # NULLs last, said only of a column that may hold one (a generated one may, whatever its field says: a volume with no
+        # depth to work it out from): an index of any other is not read backwards for it, and the first page of ten years' log
+        # was sorted out of every row there is
+        order = [OrderBy(F(column.field.attname), descending=descending,
+                         nulls_last=column.field.null or column.field.generated or None)
                  for column, descending in self.order]
         return rows.order_by(*order, 'pk').values_list(*[select(column) for column in self.readable])
 

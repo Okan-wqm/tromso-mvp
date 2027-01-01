@@ -1,1 +1,2 @@
-{% load l10n %}{% comment %}How many rows, as core.database.Table.counts has them: about so many, or more than that.{% endcomment %}{% if counts.more %}&gt; {% elif counts.estimated %}≈ {% endif %}{{ counts.rows|localize }}
+{% load l10n %}{% comment %}How many rows, as core.database.Table.counts has them: about so many, or more than that; about,
+   when some of what is added up is an estimate, which may be too high for “more than”.{% endcomment %}{% if counts.estimated %}≈ {% elif counts.more %}&gt; {% endif %}{{ counts.rows|localize }}

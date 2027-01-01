@@ -3,6 +3,7 @@ import io
 import re
 import uuid
 from collections import Counter
+from datetime import timedelta
 from unittest import mock
 
 from django.apps import apps
@@ -12,11 +13,14 @@ from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.functional import Promise
 from django.utils.html import escape
 from django.utils.translation import override
 
-from farm.models import ProductionDepartment, Site, SiteContact, Tank, Treatment
+from farm import withdrawal_gate
+from farm.models import ProductionDepartment, SamplingPoint, Site, SiteContact, Tank, Treatment, WaterMeasurement
+from farm.tests.test_stock import make_unit
 
 from . import access, database, dbgrid
 from .database import Section, Viewer
@@ -702,38 +706,51 @@ class StructureTests(DatabaseViewerTestCase):
         self.assertContains(page, 'varchar(150)')
 
 
+class SortTests(DatabaseViewerTestCase):
+    def test_an_empty_figure_the_database_works_out_comes_last(self):
+        """Review 2 of the Control centre, V7: a generated column says it is never empty and is, where a measure is missing."""
+        hall = ProductionDepartment.objects.create(site=self.make_site(), name='Hall', code='HA')
+        for code in ('T-1', 'T-2', 'T-3'):
+            make_unit(code, hall)
+        Tank.objects.filter(code='T-2').update(water_depth=1)
+        self.assertEqual(column(self.page('tanks', sort='water_volume_m3', dir='desc'), 'code')[0], 'T-2')
+
+
 class HypertableCountTests(DatabaseViewerTestCase):
-    """A hypertable can hold billions of rows (the sensor readings): counting them for the overview would scan every
-    chunk. Its count is the database's own estimate from the statistics (TimescaleDB's approximate_row_count), said to
-    be one; a hypertable whose grid would count every row on each page (the paginator) is not shown at all."""
+    """A hypertable can hold billions of rows (the sensor readings): the pages that count every table say the database's own
+    estimate of one that is big (TimescaleDB's approximate_row_count: the catalogue's own line for the table knows no row of its
+    chunks), said to be one; a hypertable whose grid would count every row on each page (the paginator) is not shown at all. Its
+    deleted rows are counted like any other's: none was said, and then read as none at all (review 2 of the Control centre, V3)."""
 
     def hypertables(self):
         with connection.cursor() as cursor:
             cursor.execute('SELECT hypertable_name FROM timescaledb_information.hypertables')
             return {name for name, in cursor.fetchall()}
 
-    def test_every_hypertable_is_left_out_or_estimated(self):
-        shown = {table.name: table for _label, tables in database.sections() for table in tables}
-        for name in self.hypertables():
-            with self.subTest(table=name):
-                if name in shown:
-                    self.assertTrue(shown[name].hypertable)
-                    self.assertTrue(shown[name].counts()['estimated'])
-                else:
-                    self.assertIn(name, database.viewer().excluded)
-        self.assertIn('sensors_reading', database.viewer().excluded)
+    def samples(self, count):
+        unit = make_unit('T-01', ProductionDepartment.objects.create(site=self.make_site(), name='Hall', code='HA'))
+        point = SamplingPoint.objects.create(unit=unit, name='East side outlet', kind='side_outlet')
+        for at in range(count):
+            WaterMeasurement.objects.create(point=point, measured_at=timezone.now() - timedelta(days=30 * at), source='manual', temperature_c=8)
 
-    def test_the_estimate_is_the_databases_and_the_page_says_it_is_one(self):
+    @withdrawal_gate.opened('test fixture: water samples, and one deleted')
+    def test_a_big_hypertable_is_estimated_from_its_chunks_and_its_deleted_rows_are_counted(self):
+        self.samples(5)
+        voided = WaterMeasurement.objects.first()
+        voided.void_reason = 'Entered twice'
+        voided.soft_delete(self.admin)
         with connection.cursor() as cursor:
             cursor.execute('ANALYZE water_measurements')
-            cursor.execute("SELECT approximate_row_count('water_measurements')")
-            estimate = cursor.fetchone()[0]
         table = database.find('water_measurements')
-        self.assertEqual(table.counts(), {'rows': estimate, 'deleted': None, 'estimated': True})
-        overview = self.client.get(reverse('core:database')).content.decode()
-        self.assertIn('title="An estimate from the database’s statistics"', overview)
-        page = self.page('water_measurements').content.decode()
-        self.assertIn('An estimate from the database’s statistics', page)
+        self.assertEqual(table.counts(), {'rows': 5, 'deleted': 1, 'estimated': False})
+        self.assertEqual(table.counts(quick=True), {'rows': 5, 'deleted': 1, 'estimated': False})
+        self.assertEqual(self.hypertables() - set(database.estimates()), set())
+        with mock.patch.object(database, 'QUICK_FROM', 4):
+            self.assertEqual(table.counts(quick=True), {'rows': 5, 'deleted': 1, 'estimated': True})
+            self.assertContains(self.client.get(reverse('core:database')), 'title="An estimate from the database’s statistics"')
+
+    def test_the_readings_are_not_shown(self):
+        self.assertIn('sensors_reading', database.viewer().excluded)
 
     def test_an_ordinary_table_is_counted_exactly(self):
         self.make_site()

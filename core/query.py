@@ -41,7 +41,12 @@ def ordered(rows):
     return rows.order_by(*order, *([] if order and order[-1] in ('pk', '-pk', 'id', '-id') else ['pk']))
 
 
-class AsFar(Paginator):
+class Pages(Paginator):
+    """The pages of a list; `more`: whether there are rows past them, which are not counted (AsFar)."""
+    more = False
+
+
+class AsFar(Pages):
     """The pages of the first `most` of a table's rows; `more`: there are others, not counted."""
 
     def __init__(self, rows, size, most):
@@ -66,7 +71,7 @@ def paged(rows, size, asked, most=None):
     cut, rows of the database `ordered` first. Anything else (a list in tree order) is in the order it came in. `most`: the
     pages end there and no row past it is counted (`AsFar`), for a table too long to ask of each row whether it is the person's."""
     rows = ordered(rows) if isinstance(rows, QuerySet) else rows
-    return (Paginator(rows, size) if most is None else AsFar(rows, size, most)).get_page(asked)
+    return (Pages(rows, size) if most is None else AsFar(rows, size, most)).get_page(asked)
 
 
 def year(value):

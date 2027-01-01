@@ -119,29 +119,18 @@ class Table:
         return any(f.column == 'is_deleted' for f in self.model._meta.concrete_fields)
 
     @property
-    def hypertable(self):
-        """Whether the table is a TimescaleDB hypertable: asked of the catalogue when counting (the list of tables itself
-        is read from the models and asks the database nothing)."""
-        return self.name in hypertables()
-
-    @property
     def withheld(self):
         """Whether some of its rows may be hidden from the person looking: each is then asked whether it is theirs."""
         return sealing.seal_of(self.model) is not None and bool(sealing.reach_key())
 
     def counts(self, quick=False):
         """{'rows': n, 'deleted': n, 'estimated': bool}, the soft-deleted rows counted among the rows; 'deleted' is None
-        for a table that does not soft-delete. A hypertable's rows are the database's estimate from its statistics
-        (approximate_row_count; counting a hypertable reads every chunk), its deleted rows not counted. `quick`, for a page
-        that counts every table at once: one of more than QUICK_FROM rows is said as the database's estimate too, to two
-        figures (ten years of the activity log took four seconds to count), its deleted rows counted all the same. For a person
+        for a table that does not soft-delete. `quick`, for a page that counts every table at once: one of more than QUICK_FROM
+        rows is said as the database's estimate from its statistics, to two figures (ten years of the activity log took four
+        seconds to count), its deleted rows counted all the same. For a person
         from whom something is hidden the estimate would say so beside what they may count, since it knows every row: theirs are
         counted, as far as QUICK_FROM and no further ('more': there are more than 'rows'), here as on the table's own page (each
         row of the log is asked whether it is theirs: all of ten years took half a minute)."""
-        if self.hypertable:
-            with connection.cursor() as cursor:
-                cursor.execute('SELECT approximate_row_count(%s::regclass)', [connection.ops.quote_name(self.name)])
-                return {'rows': cursor.fetchone()[0], 'deleted': None, 'estimated': True}
         rows = sealing.narrow(self.model._base_manager.all(), said=True)
         if quick and not self.withheld and estimates().get(self.name, 0) > QUICK_FROM:
             about = estimates()[self.name]
@@ -294,19 +283,14 @@ def find(name):
 
 
 def estimates():
-    """{table: its rows by the database's own statistics}, asked once a request."""
+    """{table: its rows by the database's own statistics}, asked once a request; those of a TimescaleDB hypertable are its
+    chunks', which its own line in the catalogue does not have."""
     def read():
         with connection.cursor() as cursor:
             cursor.execute("SELECT relname, reltuples::bigint FROM pg_class WHERE relkind = 'r' "
                            'AND relnamespace = current_schema()::regnamespace')
-            return dict(cursor.fetchall())
+            found = dict(cursor.fetchall())
+            cursor.execute('SELECT hypertable_name, approximate_row_count(format(\'%I.%I\', hypertable_schema, hypertable_name)'
+                           '::regclass) FROM timescaledb_information.hypertables')
+            return {**found, **dict(cursor.fetchall())}
     return sealing.memo('estimates', read)
-
-
-def hypertables():
-    """The names of the TimescaleDB hypertables, from the catalogue: asked once a request (a page counts every table)."""
-    def read():
-        with connection.cursor() as cursor:
-            cursor.execute('SELECT hypertable_name FROM timescaledb_information.hypertables')
-            return {name for name, in cursor.fetchall()}
-    return sealing.memo('hypertables', read)

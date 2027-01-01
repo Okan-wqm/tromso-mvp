@@ -658,7 +658,7 @@ Every tank, pond and cage of Setup with the fish in it now, and the operations o
 search (unit, batch, species), **New batch**, one row of filters (site, kind, stocked or empty, status),
 the count line ("14 units · 3.2 t") and a table with the source's nine default columns: unit (code,
 production department · site), batch ("B-2026-001 + B-2026-004" and the species, or "Empty — ready to
-stock"), fish, average weight, biomass, density · capacity with its bar, biological FCR (bFCR), survival and last
+stock"), fish, dead fish (ours), average weight, biomass, density · capacity with its bar, biological FCR (bFCR), survival and last
 fed, both from the feeding records (see Feeding records; the source showed 0 and nothing). The survival column is
 **"Survival here"**, the stay's (the fish since they came into the unit), and under it, for a unit of one batch, the
 batch's own since it was stocked ("batch 98.0 %", 7-G2: after a split the tank the fish went into read 100 % while the
@@ -667,8 +667,29 @@ with "part of the batch is in confidential work", the stay's (and its losses, th
 stay is in confidential work" when a line of the stay lies in a confidential cell they may not read, a past one too (a
 trial tank's fish that stayed after the trial: REVIEW-1 M5; the count of fish there now is the tank's stock, shown as for
 any tank out of a cell; `farm.stock.read.LinesSeen`: one grouped statement, only for a person from whom work is hidden,
-and only when such a figure is shown, read as the person the stock was read for). **Whether a unit holds fish, and how many,
-is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
+and only when such a figure is shown, read as the person the stock was read for).
+
+**"Dead fish"**, beside the fish in both looks (A3), is there to see that the dead are rising: those recorded today with
+their share of the fish ("2,410 today, 1.67 %"), under it those of the last 7 days ("5,997 in 7 days, 4.05 %") and how many on
+each of them, the oldest first ("day by day: 12 · 15 · — · 480 · 1,250 · 1,830 · 2,410"). `farm.stock.read.deaths_lately` reads
+them for every unit of the page in one grouped statement, and `said.dead_said` words them for both looks.
+- *What counts*: the live mortality lines, as in the mortality round and in a stay's deaths (`read.DIED`, one definition). Culled
+  fish, fish taken as samples, escaped fish and a recount do not.
+- *Which days*: the unit's own site's days, today among them. Fish that came inside the 7 days are counted from the day they came,
+  and the words give the number ("9 in 4 days"); what died there before them is not theirs. A unit emptied by deaths
+  still says them.
+- *A day without a record* is a dash, and a unit without any says "none recorded in 7 days", never 0: no record of this
+  program says "looked, and found none dead".
+- *The share* is of the fish there at the end of today and those that left in the days counted (a recount's are left out); one too
+  small for two decimals is "under 0.01 %".
+- *Cleaner fish* beside production fish have a line of their own, when any are recorded dead.
+- *Confidential work*: a unit in a cell the person may not read says nothing here. When only a part of the 7 days lies in one, they
+  read today's and "7 days: part of these days is in confidential work", the same words whether any died in it or not
+  (a second statement, only for a person from whom work is hidden).
+- *No colour and no limit*: nothing in the program judges a unit's deaths today (there is no mortality alarm; "Ask about a loss
+  or a recount above" of Settings asks about one typed entry), so the column does not either.
+
+**Whether a unit holds fish, and how many, is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
 in it never reads as empty to a person outside it, and its fish of a batch they may not see are said as "In confidential work
 — fish data not shared" (`withheld`), on Production units, the stock dialogs and the feeding dialog, never by batch or count.
 Such a unit is never stocked, resized, set to a status of a unit without fish or deleted as empty. The first line of the

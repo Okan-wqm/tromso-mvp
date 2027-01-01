@@ -58,6 +58,49 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
 - [ ] Backups: `dc exec backup sh /usr/local/lib/balik-backup/agent.sh health`, `... snapshots`.
 - [ ] The activity log (Company › Administration › Activity log): who did what, since when.
 
+## A check of the records is red
+
+Once a day the jobs read everything the farm wrote, part by part, and compare it with itself ([monitoring.md](monitoring.md), "The
+daily checks of the records"). A red one is about records, not about the server. `dc logs jobs | grep -B 20 'ERROR: check_'` has
+what it found, or run it now, `dc exec jobs python manage.py <check>`: it only reads, and names each record. "Timed out" or
+"killed" in the heartbeat's line is the server's: it did not finish, and says nothing of the records.
+
+| Check | What it names | Who puts it right, and where |
+|---|---|---|
+| `check_stock` | numbers of fish that do not follow from what was recorded, a feeding or a treatment in a unit without fish | the production manager, on the batch's page: the wrong record voided and recorded again |
+| `check_inventory` | the store's receipts, use and counts that do not follow from each other | whoever keeps the store, in the store: the wrong record voided, or a count |
+| `check_withdrawal --check` | fish that left for food, or may have, inside a medicine withdrawal, and nobody was asked when it came to that (a probe's day closed late, a release that counts otherwise) | the vet and the responsible manager **at once**: where the fish went, whether the buyer and the authority are told. Then, below |
+| `check_hr` | people, contracts, leave and attendance that do not agree | the HR manager, under Company › HR |
+| `check_reports` | a filed report that is no longer what was filed, or a correction that fits no report | whoever files the reports, with the copy that was sent in. A filed content that does not match its own key was changed past the program: look for a break-in (2, below) |
+| `check_experiments` | a started experiment that does not agree with its design | its lead, on the experiment's page |
+
+A record no page can put right is a fault of the program: report it with the line. When it is put right, `dc restart jobs` runs every
+check again at once; else it is green after the next day's run.
+
+**Fish that left inside a withdrawal** are answered for by a named person who may change treatments. The command shows each and asks;
+run again with the `--acknowledge` it prints, it stores the answer as the pages do and logs it as critical on the harvest. It changes
+no withdrawal:
+
+```
+dc run --rm manage python manage.py withdrawal_acknowledge --by <user> --reason "<what was decided, and by whom>"
+```
+
+## What only a command does
+
+- **A floor lifted.** A withdrawal kept from ending earlier than it was shown to ("Held to ... by a floor") ends by itself on its day.
+  Before that day a named person may lift it, when the earlier end is known to be the right one (the vet says so): `dc run --rm manage
+  python manage.py withdrawal_floors list` has each with its number, its day and the day the days counted give; `... withdrawal_floors
+  lift --id <number> --by <user> --reason "..."` shows which fish it would free and asks as above.
+- **A closed probe day corrected.** A day of a temperature probe that is over does not change by itself. When the probe turns out to
+  have hung somewhere else, or read wrong, that day counts wrongly in the medicine withdrawals: first put the device's place or its
+  offset right on its page, then `dc run --rm manage python manage.py probe_days list --units <unit>` for the day's number and
+  `... probe_days correct --id <number> --by <user> --reason "..."`: the day is voided and worked out again from the readings as
+  they stand now, and the withdrawal question is asked when an end moves.
+- **An experiment nobody leads.** Its lead left, or their time on it ended: nobody can share it or change who reads it. The platform
+  admin takes it over, with a reason that stands in its log, and names a new lead on its team page afterwards: `dc run --rm manage
+  python manage.py experiments_take_lead <number, e.g. E-2026-001> --as <the platform admin> --reason "..."`. Refused while it has a
+  lead, and for anybody else.
+
 ## 2. Contain (a suspected break-in or a leaked secret)
 
 - [ ] Cut access at the edge: disable the Cloudflare Access application or the person's access (or stop

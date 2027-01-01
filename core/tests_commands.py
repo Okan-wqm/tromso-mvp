@@ -20,7 +20,7 @@ from core import checks, rev
 from core.management.devtool import DevCommand
 from core.management.owner import typed
 from core.management.stackproof import MARK, StackProofCommand
-from core.testing import mark_database
+from core.testing import mark_database, until
 
 ROOT = Path(settings.BASE_DIR)
 KINDS = ('product', 'build', 'dev', 'stack')
@@ -215,3 +215,25 @@ class OwnerCommandTests(TestCase):
                 with self.subTest(command=name):
                     self.assertIn(f"needed('{name}", text)
                     self.assertIn(name, self.COMMANDS)
+
+
+class BackupUnderWayTests(TestCase):
+    """What the jobs ask before a check of the records begins (deploy/web/jobs.sh): the backup's programs name themselves in the
+    database's list of sessions, which every role may read."""
+
+    def said(self):
+        out = StringIO()
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_stat_clear_snapshot()')            # the list is read once a transaction, and a test is one
+        call_command('backup_under_way', stdout=out)
+        return out.getvalue().strip()
+
+    def test_it_says_which_backup_runs_and_nothing_when_none_does(self):
+        self.assertEqual(self.said(), '')
+        other = connection.copy()
+        self.addCleanup(other.close)
+        with other.cursor() as cursor:
+            cursor.execute("SET application_name = 'pg_dump'")
+            until(lambda: self.said() == 'a backup is being taken (pg_dump)', 10, 'the dump seen')
+            cursor.execute("SET application_name = 'psql'")
+            until(lambda: self.said() == '', 10, 'the dump over')

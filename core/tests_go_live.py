@@ -24,6 +24,10 @@ echo "$1 $2 " >> "$ASKED"
 case "$*" in
   *check_stock*) echo "${STOCK:-The records add up.}"; exit "${STOCK_STATUS:-0}" ;;
   *check_inventory*) echo 'The store adds up.' ;;
+  *'check_withdrawal --check'*) echo 'No live delivery lies inside a medicine withdrawal.' ;;
+  *check_hr*) echo "${HR:-The HR records agree.}"; exit "${HR_STATUS:-0}" ;;
+  *check_reports*) echo 'The reports add up.' ;;
+  *check_experiments*) echo 'The experiments add up.' ;;
   *'check --database default'*) echo "${DATABASE:-System check identified no issues (0 silenced).}"; exit "${DATABASE_STATUS:-0}" ;;
   *'manage.py shell'*) echo "${FACTS:-admins 1
 channels push}" ;;
@@ -97,12 +101,14 @@ class GoLiveTests(SimpleTestCase):
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         scripts, ops = self.dir / 'farm' / 'deploy' / 'scripts', self.dir / 'farm' / 'docs' / 'ops'
-        for folder in (scripts, ops, self.dir / 'bin', self.dir / 'secrets' / 'tls', self.dir / 'secrets' / 'mqtt',
+        web = self.dir / 'farm' / 'deploy' / 'web'
+        for folder in (scripts, ops, web, self.dir / 'bin', self.dir / 'secrets' / 'tls', self.dir / 'secrets' / 'mqtt',
                        self.dir / 'secrets' / 'mqtt-ca'):
             folder.mkdir(parents=True)
         (self.dir / 'secrets').chmod(0o700)
         for name in ('go-live.sh', 'heartbeat.sh', 'docker-user-rules.sh'):
             shutil.copy(BASE / 'deploy' / 'scripts' / name, scripts / name)
+        shutil.copy(BASE / 'deploy' / 'web' / 'jobs.sh', web / 'jobs.sh')
         self.write(scripts / 'check-roles.sh', 'echo "${ROLES:-every role holds}"; [ -z "${ROLES:-}" ]\n')
         self.write(ops / 'GO-LIVE-CHECKLIST.md', CHECKLIST)
         for name, text in {**TOOLS, 'compose': COMPOSE, 'heartbeats': STAND_IN, 'pinger': CURL}.items():
@@ -152,6 +158,7 @@ class GoLiveTests(SimpleTestCase):
                           ({'ROOT_LOGIN': 'yes'}, 'permitrootlogin yes'), ({'ENGINE': '26.1.0'}, 'Docker Engine 26.1.0'),
                           ({'ROLES': 'FAIL  balik_app was allowed: DROP'}, 'balik_app was allowed: DROP'),
                           ({'STOCK': 'Unit 3: 5 fish missing', 'STOCK_STATUS': '1'}, 'check_stock: Unit 3: 5 fish missing'),
+                          ({'HR': 'Two contracts on one day', 'HR_STATUS': '1'}, 'check_hr: Two contracts on one day'),
                           ({'DATABASE': '?: (core.W007) 2 usernames', 'DATABASE_STATUS': '1'}, 'core.W007'),
                           ({'PAGE': '502'}, '502'), ({'CSP': ''}, 'Content-Security-Policy'),
                           ({'REDIRECT': '200 '}, 'http'), ({'FACTS': 'admins 3\nchannels push'}, '3 platform admins'),
@@ -197,6 +204,14 @@ class GoLiveTests(SimpleTestCase):
             with self.subTest(name=name):
                 self.assertEqual(sum(line[6:].startswith(name) for line in said), 1)
         self.assertFalse((self.dir / 'pings').exists())
+
+    def test_every_check_of_the_records_that_the_jobs_run_each_day_is_asked_here_too(self):
+        said = self.run_it().stdout
+        checks = re.search(r'^CHECKS="(.+)"$', (BASE / 'deploy' / 'web' / 'jobs.sh').read_text(encoding='utf-8'), re.M)[1].split()
+        self.assertEqual(len(checks), 6)
+        for name in checks:
+            self.assertIn(f'ok    {name}: ', said)
+        self.assertIn('ok    check_hr: The HR records agree.', said)
 
     def test_it_only_asks(self):
         self.run_it()

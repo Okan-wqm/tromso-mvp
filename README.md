@@ -5298,6 +5298,12 @@ recorded as not for food, which the line says: "It is recorded as “Destroyed, 
 after the harvest, a longer course, a corrected temperature, a medicine's withdrawal changed), each with whether someone
 acknowledged it or not: an acknowledgement counts only for the harvest, the batch and the withdrawal it names (when the
 harvest was recorded, or when the write that brought it inside was), never for another withdrawal of the same harvest.
+**Once a day the server asks it** (`--check`, `deploy/web/jobs.sh`): it fails on the ones that may have gone to food and that
+nobody has acknowledged for the end the withdrawal has now (`withdrawal.unacknowledged`). Every write of a person is asked
+about, so such a harvest came inside without one (a probe's day closed late, a release that counts otherwise, rows brought
+in), and nobody knew. A person who may change treatments answers for it with `manage.py withdrawal_acknowledge --by ...
+--reason ...` (`services.acknowledge_inside`): the guard's question, its fingerprint, its acknowledgement and its critical log
+entry, on the harvest itself ("Acknowledged when it was found afterwards").
 It ends with one count line of each, also when it is none ("No harvest lies inside a medicine withdrawal.", "1 live
 delivery lies inside a medicine withdrawal.").
 
@@ -8232,7 +8238,8 @@ The page lists every setting the form has (`core.readable`), so a new one is on 
 What the farm's server says of itself, for the person at the farm who answers for the platform and does not sign in to the
 server: when it was last heard, the last backup, the last copy off the server, the last backup that was restored and
 counted, how full the disk is, and every check of its heartbeat with what it means for the farm when it is not in order (the
-services, the scheduled jobs, the alarm worker, the certificates, an upgrade left half done). `core/server.py`, one
+services, the scheduled jobs, the daily checks of the farm's records, the alarm worker, the certificates, an upgrade left half
+done). `core/server.py`, one
 server-drawn body for both looks (`templates/core/_server.html`), asked for again every minute while the page is in view. An
 access area of its own (**Server**, Read only): whoever a role gives it, nobody by default but the platform admin.
 
@@ -10910,6 +10917,7 @@ under the wrong kind, fails.
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings), and the message kept of a device somebody listened to, a day after | The server's jobs, once a day |
+| `backup_under_way` | core | product | Says which backup of the database is being taken now (`pg_dump`, `pg_basebackup`), nothing when none is; reads only | The server's jobs, before a daily check of the records begins |
 | `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay. Deletes the record of sign-ins older than Platform settings › Sign-in says (`core.signin.clear`) | The server's jobs, once a day |
 | `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
@@ -10923,21 +10931,22 @@ under the wrong kind, fails.
 | `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`, as the tables' owner; `core_rev_repair` after it (Revisions) |
 | `core_rev_rebuild` | core | product | Moves every revision of `core_rev` past every stored figure's stamp and sets the floor for keys seen later, so every stored figure is built again; names a missing or disabled revision trigger | The database administrator, after a restore, a load with the triggers off or a session in replica mode (Revisions) |
 | `core_rev_repair` | core | product | Makes the missing, disabled or replica-only revision and version triggers (core.W005) again as their migrations made them, then rebuilds every revision and brings a kept table's versions in step with its rows (Row versions); does nothing when none is missing; fails, naming them, when a trigger is still missing after it | The database administrator, as the tables' owner, on core.W005 (Revisions) |
-| `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | An operator |
+| `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `loop_changes` | farm | product | Lists the moves to another system, and the changes of a system's parent, that the activity log holds from before they were kept with their moment (farm 0081), for fish on the farm now, so a person puts each right on the unit's page; reads only | An operator, once after the upgrade that brings farm 0081 |
 | `rederive_ph` | farm | product | Puts the stored samples' pH measured on the total, seawater or free scale on the NBS scale again by the application's formula, from what was measured, each change logged with its old value (`--dry-run` reads only; check farm.W001) | The database administrator, at a formula change after the backup (Water chemistry, formula 4) |
-| `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; changes nothing | An operator |
+| `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; `--check` fails when one that may have gone to food has been acknowledged by nobody; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
+| `withdrawal_acknowledge` | farm | product | Says of every harvest and live delivery that `check_withdrawal --check` names that a person has looked at it: the withdrawal guard's question asked after the fact, `--acknowledge` with its fingerprint; stored and logged as critical on each | A person who may change treatments, named with `--by` (docs/ops/incident.md) |
 | `close_probe_days` | farm | product | Closes the temperature probes' days that are over (the probe days a withdrawal's and a fast's degree-days read), each day once, a day per transaction (`--days`), no day begun past `--budget` seconds (the rest the next run's), each step named before it begins and timed after it; an end it would move earlier is kept as a floor | The server's jobs, every hour, with four fifths of their time limit (a day not closed is said on the withdrawal, never assumed) |
 | `probe_days` | farm | product | `backfill`: the probe days of some units for days before they were closed; `correct`: voids a closed day and works it out again; `list`. Each write through the withdrawal guard (`--acknowledge` carries the question's fingerprint) | An operator, named with `--by` |
 | `withdrawal_floors` | farm | product | `list`: the floors that keep a withdrawal from ending earlier than it was shown to; `lift`: lifts one through the withdrawal guard | An operator, named with `--by` |
 | `withdrawal_ends` | farm | product | `dump`: the end of every withdrawal holding fish today and the start of every planned fast; `compare`: against a dump made before a change of the rule, fails on an end that moved earlier unless `--floor` stores it as a floor | The landing of a change of the withdrawal rule (run `dump` on the code before, `compare` on the code after) |
-| `check_inventory` | inventory | product | Every rule of the store from scratch; changes nothing | An operator |
-| `check_reports` | reports | product | Every report against its frozen content and its key; changes nothing | An operator |
-| `check_experiments` | experiments | product | Every started experiment against the rules the database cannot hold; changes nothing | An operator |
+| `check_inventory` | inventory | product | Every rule of the store from scratch; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
+| `check_reports` | reports | product | Every report against its frozen content and its key; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
+| `check_experiments` | experiments | product | Every started experiment against the rules the database cannot hold; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `experiments_roles` | experiments | product | Creates the Research collaborator role (Experiments: read, nothing else) when no role has its name, in the language given; never overwrites a role | The platform admin |
 | `experiments_sealing_preflight` | experiments | product | Before confidentiality goes live: the audiences, experiments without a lead, whole systems held without a booking, ended approvals, shares to inactive accounts, bookings without a tank, how many of the log's old entries name a trial's place to everyone; `--announcement` prints the text for the people; changes nothing | The owner |
 | `experiments_take_lead` | experiments | product | The platform admin takes over an experiment with no live lead: the account named leads it, with a reason, logged on the experiment; refused while it has a lead | The platform admin |
-| `check_hr` | hr | product | What disagrees in the HR records; changes nothing | An operator |
+| `check_hr` | hr | product | What disagrees in the HR records; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `compile_catalogs` | core | build | Builds the `.mo` files from the `.po` files (Babel) | Landing, CI, the tests |
 | `update_catalogs` | core | build | Updates `locale/*/django.po` from the code and the templates | A developer after changing text; CI checks it changed nothing |
 | `data_map` | core | build | Writes `docs/data-map.md` and `.json` (`--check`) | A developer after changing models; CI |

@@ -90,7 +90,7 @@ What follows from it:
 - **The app role's transactions are kept short** (roles.sql): a session idle inside a transaction is ended after 5
   minutes (`idle_in_transaction_session_timeout`), a transaction after an hour (`transaction_timeout`). Nothing the app
   runs needs more: a request is one short transaction, a scheduled job (deploy/web/jobs.sh) one at a time, the longest
-  the probe days' closing after an outage; the alarm worker sets shorter bounds of its own. The migrations (the owner),
+  the probe days' closing after an outage (the daily checks of the records take longer on an old farm and hold no transaction); the alarm worker sets shorter bounds of its own. The migrations (the owner),
   the backups (balik_backup) and the ingest (sensors_ingest) are not bound by them. They are role settings, which only a
   superuser may give (grants.sql, run as the owner, cannot): `deploy/db/sql/limits.sql`, run at the first start and at every
   upgrade (`scripts/upgrade.sh`, step 8), so a farm made before them has them after its next one.

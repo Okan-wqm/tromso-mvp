@@ -233,6 +233,10 @@ services:
       # their reasons; empty is the default)
       JOBS_TIMEOUT_SECONDS: ${JOBS_TIMEOUT_SECONDS:-}
       JOBS_STALE_SECONDS: ${JOBS_STALE_SECONDS:-}
+      JOBS_CHECK_TIMEOUT_SECONDS: ${JOBS_CHECK_TIMEOUT_SECONDS:-}
+      # the hours of the backup's weekly proof, which the daily checks of the records keep out of
+      BACKUP_PROOF_HOUR: ${BACKUP_PROOF_HOUR:-}
+      BACKUP_PROOF_MINUTES: ${BACKUP_PROOF_MINUTES:-}
     secrets: [django_secret_key, django_audit_digest_key, db_app_password, email_password, mqtt_passwd_extra]
     volumes:
       - broker-auth:/broker-auth

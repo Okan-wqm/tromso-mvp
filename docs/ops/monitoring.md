@@ -9,7 +9,7 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 | What | Seen by | Turns red when |
 |---|---|---|
 | Every service of the stack | its health check (`deploy/compose.yml`) | a service stops, restarts in a loop, or answers wrong (web: the sign-in page; jobs: below; alarms: below; backup: below; ingest: no database write for 60 s or a broker connection down) |
-| The scheduled jobs | `jobs.sh health` (the jobs service's health check; the heartbeat reads it too, so a failing job is named at once) | a job's last run failed, **by name** (`sensor_broker_sync`, `generate_tasks`, `close_probe_days`, `sensors_housekeeping`, `clearsessions`, `clear_kept_sendings`), with how (its exit, or its time limit `JOBS_TIMEOUT_SECONDS`, 300 s, up) and when; or the loop has not come round for `JOBS_STALE_SECONDS` (600 s) |
+| The scheduled jobs | `jobs.sh health` (the jobs service's health check; the heartbeat reads it too, so a failing job is named at once) | a job's last run failed, **by name** (`sensor_broker_sync`, `generate_tasks`, `close_probe_days`, `sensors_housekeeping`, `clearsessions`, `clear_kept_sendings`, and the six daily checks of the records, below), with how (its exit, or its time limit up: `JOBS_TIMEOUT_SECONDS`, 300 s, and a check's `JOBS_CHECK_TIMEOUT_SECONDS`, 1800 s) and when; or the loop has not come round for `JOBS_STALE_SECONDS` (600 s) |
 | The alarms | `manage.py alarm_worker_health` (the alarms service's health check; the heartbeat reads it too) | the alarm worker stopped, no pass of it within its `stale_after` (45 s), its steps fail, its notifications not gone through, or a critical notification cannot be delivered: what the pages say ("The alarms are NOT being checked ..."). And its dead man: `scripts/heartbeat.sh` says when `ALARM_DEADMAN_URL` is unset, a failure from go-live on (`HEARTBEAT_REQUIRE_DEADMAN=1`) |
 | A catch-up of the probe days | `scripts/heartbeat.sh` | one under way (the jobs stopped for a while; its withdrawals wait meanwhile) for more than `HEARTBEAT_CATCHUP_HOURS` (6): it is not getting through |
 | Messages the ingest alone holds | `scripts/heartbeat.sh` (the ingest's status rows, `sensors_ingest_status`, and the acknowledgements, `sensors_kept_loss_acks`) | a message kept from a broker session the broker discarded was lost before it was written, and nobody has acknowledged it yet: a gap in the readings no broker redelivers. The count is kept across the ingest's restarts and crashes (a process that died with kept messages waiting has them counted lost at its next start), so neither a restart nor the clock clears it: a person does, once the gap is looked at, on the page the Sensors overview's tile leads to ("Messages lost while only the ingest held them", Connections: Edit) or with `dc run --rm manage python manage.py ack_kept_loss --by <user>` (logged); a later loss fails it again. The ingest's log names each loss (an ERROR line with `kept_lost`). It is said on a monitor check of its own (`HEARTBEAT_KEPT_LOSS_URL`, below), so while it fails a new failure of any other check is still alerted on the main one. Kept messages still waiting to be written are said on a line of their own as a warning, in every case (and as unknown when the ingest's newest status is more than 90 s old): do not stop or restart the ingest then. Past an hour with none waiting at its last, and the ingest healthy, no connection reports (none configured since the ingest started; REVIEW-followups-5 F5-6): said so, and nothing holds an upgrade back (incident.md, REVIEW-followups-4 F4-6) |
@@ -137,7 +137,19 @@ The jobs' line comes at once, the service's after its health check has looked th
 tried again at its next turn (the broker's files every minute, the tasks and probe days every hour, the housekeeping
 once a day) and its line goes once a run passes; the other jobs go on meanwhile. Each run has `JOBS_TIMEOUT_SECONDS`
 (300 s, `deploy/web/jobs.sh` says why) and counts as failed past it ("timed out after 300 s"). After fixing the cause,
-`dc restart jobs` runs every job at once instead of waiting for its turn. The probe days' closing needs the limit
+`dc restart jobs` runs every job at once instead of waiting for its turn.
+
+**The daily checks of the records.** Once a day the jobs run `check_stock`, `check_inventory`, `check_withdrawal --check`, `check_hr`,
+`check_reports` and `check_experiments`, one after the other, each its own line when it fails (`jobs check_stock: exit 1`) and its own
+name on Company › Administration › Server, under The farm's records. They begin when the hours of the backup's weekly proof are over
+(`BACKUP_PROOF_HOUR`, 1 UTC, and `BACKUP_PROOF_MINUTES`, 180: from 4 UTC) and wait for a backup that is being taken ("the records'
+checks wait: a backup is being taken"); after a start of the service they run at once, outside those hours. Each may take
+`JOBS_CHECK_TIMEOUT_SECONDS` (1800 s; on a farm of ten years the longest took 320 s and the six together nine minutes), and the
+minute's jobs come round between them. They only read. A red one is not the server's fault: [incident.md](incident.md), "A check of the
+records is red", says what each names and who puts it right. It stays red until its next run passes, at the latest the next day;
+`dc restart jobs` runs it at once.
+
+The probe days' closing needs the limit
 raised only when a single day takes longer than it: it closes a day per transaction and stops beginning days at four
 fifths of it, so a long catch-up goes on at the next run where this one stopped ("N days left for the next run"). It
 names each day before it begins ("closing <clock> <day> ...") and its time after ("done in 0.2 s", and the slowest
@@ -228,4 +240,5 @@ closing in steps (the same ends and floors as at once, a run stopped with days l
   is connected yet (the mobile app's push comes later: `ALARM_TRANSPORTS`), so nobody is told by the console. Until the
   app's push is connected and tested, and the dead man (`ALARM_DEADMAN_URL`) set, the console does not go into the field
   (the owner, 2026-12-28; [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md)).
-- A wrong value that looks right: the integrity commands (`check_stock`, `check_inventory`, ...) are run by a person.
+- A wrong value that looks right and agrees with every other record: the daily checks of the records (below, and in
+  [incident.md](incident.md)) find records that contradict each other or a rule, not a number typed wrong.

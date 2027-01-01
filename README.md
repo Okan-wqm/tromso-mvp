@@ -10273,6 +10273,9 @@ shows the current tab, the charts' text size):
   keeps at least 10 rem, so a table wider than its frame does not squeeze it to a word a line; on a phone the first
   column's lines wrap so the next column shows beside it. A row's actions (`td.row-actions`) stand apart, and from 640 px
   stay at the frame's right edge while the table scrolls.
+- **A field keeps its distance from what follows it**, in both looks: a grid of fields gives it (`.form-grid`, `.ui-form-grid`), a
+  field that stands in its form or a notice itself has it as its own margin. Without it a label is read as the box's above it.
+  `frontend/test/fieldgap.browser.test.ts` reads from the templates what a field stands in and measures each, a new one too.
 - **On a phone a list's row is a card** (under 640 px, both looks): its name, then each value under its column's name, two
   on a line, its actions at the foot. A row's warning, the word behind its colour and its actions are mostly its last
   columns, and stood past a sideways scroll on some 70 lists. One rule, ds.css `table[data-cards]`: `frontend/cards.ts`

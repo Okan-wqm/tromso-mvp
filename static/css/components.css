@@ -96,6 +96,7 @@ td.invitation form { margin-top: .375rem; }
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 1.25rem;
 }
+:is(.form-grid, form > .help):has(+ .field) { margin-bottom: var(--space-4); }      /* a field right under a grid, or under what the form says first */
 .form-grid > .field:has(textarea),
 .form-grid-basic > .field:has(#id_timezone),
 .form-grid-location > .field:has(#id_street),

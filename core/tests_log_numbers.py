@@ -128,21 +128,21 @@ class APersonsWordsTests(SimpleTestCase):
                 ('inventory operation', 'Lines',
                  'TS-01 · Starter 1.250 kg bag (F-1) · lot 2026-11-11 (expires 2026-12-13): taken out -12.500 kg, prescription '
                  '1.250 kg 2026-11-11, ordered for Kari 1.250 kg; TS-02 · 1.250 kg (F-2) · lot -: counted 7.25 kg',
-                 'TS-01 · Starter 1.250 kg bag (F-1) · lot 2026-11-11 (expires 13.12.2026): taken out -12,500 kg, prescription '
-                 '1.250 kg 2026-11-11, ordered for Kari 1.250 kg; TS-02 · 1.250 kg (F-2) · lot -: counted 7,25 kg'),
+                 'TS-01 · Starter 1.250 kg bag (F-1) · parti 2026-11-11 (utløper 13.12.2026): tatt ut -12,500 kg, resept '
+                 '1.250 kg 2026-11-11, bestilt til Kari 1.250 kg; TS-02 · 1.250 kg (F-2) · parti -: telt 7,25 kg'),
                 ('channel', 'Calibrations', f'2026-11-22 09:00 UTC: × 1.021 + 0.5 (1.250 kg) · {TYPED}',
                  f'22.11.2026 09:00 UTC: × 1,021 + 0,5 (1.250 kg) · {TYPED}'),
                 ('equipment', 'Feed calibrations', f'3.50 mm 1.250 kg bag: 25.50 g per shot, silo 250.00 kg ({TYPED})',
-                 f'3,50 mm 1.250 kg bag: 25,50 g per shot, silo 250,00 kg ({TYPED})'),
+                 f'3,50 mm 1.250 kg bag: 25,50 g per skudd, silo 250,00 kg ({TYPED})'),
                 ('medicine', 'Withdrawal', f'Every species: 12.5 degree-days + 2.5 % safety margin = 13 degree-days ({TYPED})',
-                 f'Every species: 12,5 degree-days + 2,5 % safety margin = 13 degree-days ({TYPED})'),
+                 f'Alle arter: 12,5 døgngrader + 2,5 % sikkerhetsmargin = 13 døgngrader ({TYPED})'),
                 ('feed', 'Suitable for', f'Salmon (SAL): Smolt, 0.5–1.5 g ({TYPED})', f'Salmon (SAL): Smolt, 0,5–1,5 g ({TYPED})'),
                 ('experiment', 'Shares', f'kari: water until 2027-03-31 ({TYPED})', f'kari: water until 31.03.2027 ({TYPED})'),
                 ('experiment', 'Team', f'kari (lead), taken over: {TYPED}', f'kari (lead), taken over: {TYPED}'),
                 ('experiment', 'Places', 'Feed 1.250 kg R1: T-01 (2026-10-26 to 2026-11-02)',
-                 'Feed 1.250 kg R1: T-01 (26.10.2026 to 02.11.2026)'),
+                 'Feed 1.250 kg R1: T-01 (26.10.2026 til 02.11.2026)'),
                 ('stock operation', 'Stock lines', 'T-01 · B-1: weighed, average 12.5 g (30 fish, 0.375 kg), by Scale 1.250 kg',
-                 'T-01 · B-1: weighed, average 12,5 g (30 fish, 0,375 kg), by Scale 1.250 kg')):
+                 'T-01 · B-1: veid, snitt 12,5 g (30 fisk, 0,375 kg), med Scale 1.250 kg')):
             with self.subTest(label=label):
                 self.assertEqual(shown('nb', kind, label, stored)[1], expected)
 
@@ -178,18 +178,18 @@ class LinesOfTheProductTests(SimpleTestCase):
         for kind, label, stored, expected in (
                 ('inventory operation', 'Lines',
                  'TS-01 · Test Grower 4 (TG-4) · lot TL-1 (expires 2026-12-13): delivered +1500.125 kg at 12.5 NOK',
-                 'TS-01 · Test Grower 4 (TG-4) · lot TL-1 (expires 13.12.2026): delivered +1\xa0500,125 kg at 12,5 NOK'),
+                 'TS-01 · Test Grower 4 (TG-4) · parti TL-1 (utløper 13.12.2026): mottatt +1\xa0500,125 kg à 12,5 NOK'),
                 ('channel', 'Calibrations', '2026-11-22 09:00 UTC: × 1.021 + -0.1 · Test calibration',
                  '22.11.2026 09:00 UTC: × 1,021 + -0,1 · Test calibration'),
                 ('stock operation', 'Stock lines', 'TT-01 · B-2026-001: -100 fish, weighed 5.212 kg',
-                 'TT-01 · B-2026-001: -100 fish, weighed 5,212 kg'),
+                 'TT-01 · B-2026-001: -100 fisk, veid til 5,212 kg'),
                 ('stock operation', 'Stock lines', 'T-01 · B-1: +100 fish at 12.5 g, large, weighed 1.25 kg; T-02 · B-1: -1 fish at 1.5 g',
-                 'T-01 · B-1: +100 fish at 12,5 g, large, weighed 1,25 kg; T-02 · B-1: -1 fish at 1,5 g'),
+                 'T-01 · B-1: +100 fisk på 12,5 g, large, veid til 1,25 kg; T-02 · B-1: -1 fisk på 1,5 g'),
                 ('feeding protocol', 'Feeding table', '0–… g: TFE, 3 meals, FCR 1.05; 8 °C 1.125 %',
-                 '0–… g: TFE, 3 meals, FCR 1,05; 8 °C 1,125 %'),
+                 '0–… g: TFE, 3 måltider, FCR 1,05; 8 °C 1,125 %'),
                 ('feeding protocol', 'Feeding table',
                  '0.5–2.5 g: F-1.5, 3 meals, FCR 1.05, uneaten 2.5 %, mortality 0.5 % a month; 8.5 °C 1.1 %, -0.5 °C 1.3 %',
-                 '0,5–2,5 g: F-1.5, 3 meals, FCR 1,05, uneaten 2,5 %, mortality 0,5 % a month; 8,5 °C 1,1 %, -0,5 °C 1,3 %'),
+                 '0,5–2,5 g: F-1.5, 3 måltider, FCR 1,05, uspist 2,5 %, dødelighet 0,5 % per måned; 8,5 °C 1,1 %, -0,5 °C 1,3 %'),
                 ('temperature profile', 'Points', '0.5 g 8.5 °C; 500 g 10 °C', '0,5 g 8,5 °C; 500 g 10 °C'),
                 ('storage location', 'Reorder levels', 'Feed (F-1): 600.5 kg; Medicine: 1.5 L', 'Feed (F-1): 600,5 kg; Medicine: 1,5 L'),
                 ('equipment', 'Flow rate', '12.125 m³/h', '12,125 m³/h'),
@@ -198,21 +198,21 @@ class LinesOfTheProductTests(SimpleTestCase):
                 ('water sample', 'Measured at', '2026-10-26T21:04:00+01:00', '26.10.2026 21:04:00 +01:00'),
                 ('device', 'Listened to until', '2026-10-26 21:04 UTC', '26.10.2026 21:04 UTC'),
                 ('withdrawal floor', 'Not before', 'unknown', 'unknown'),
-                ('planned harvest or transport', 'Recorded as', 'Harvest · T-01 · B-1 · 2026-10-26', 'Harvest · T-01 · B-1 · 26.10.2026'),
+                ('planned harvest or transport', 'Recorded as', 'Harvest · T-01 · B-1 · 2026-10-26', 'Høsting · T-01 · B-1 · 26.10.2026'),
                 ('treatment', 'Entered again in place of', 'Treatment · T-01 · Slice 0.2 % · 2026-10-26–2026-11-02',
-                 'Treatment · T-01 · Slice 0.2 % · 26.10.2026–02.11.2026'),
+                 'Behandling · T-01 · Slice 0.2 % · 26.10.2026–02.11.2026'),
                 ('experiment', 'Team', 'Ola Berg (Student, 2026-12-01 09:00+00:00 to 2027-03-31 22:00+00:00)',
-                 'Ola Berg (Student, 01.12.2026 09:00 +00:00 to 31.03.2027 22:00 +00:00)'),
+                 'Ola Berg (Student, 01.12.2026 09:00 +00:00 til 31.03.2027 22:00 +00:00)'),
                 ('alarm', 'Limit removed', '#12 (Salmon, O₂, sea) by kari 2026-10-26T21:04:00+00:00',
                  '#12 (Salmon, O₂, sea) by kari 26.10.2026 21:04:00 +00:00'),
-                ('experiment', 'Places', 'High R1: TX-01 (2026-10-26 to 2026-11-02)', 'High R1: TX-01 (26.10.2026 to 02.11.2026)')):
+                ('experiment', 'Places', 'High R1: TX-01 (2026-10-26 to 2026-11-02)', 'High R1: TX-01 (26.10.2026 til 02.11.2026)')):
             with self.subTest(label=label):
                 self.assertEqual(shown('nb', kind, label, stored)[1], expected)
 
     def test_a_line_keeps_the_decimals_it_was_written_with(self):
         """The log says what the person was shown; a name's amount is a stored column, its filling zeros cut (LATE-43)."""
-        for stored, expected in (('T-01 · B-1: -100 fish, weighed 5.20 kg', 'T-01 · B-1: -100 fish, weighed 5,20 kg'),
-                                 ('T-01 · B-1: -1 fish, weighed 0.0 kg', 'T-01 · B-1: -1 fish, weighed 0,0 kg')):
+        for stored, expected in (('T-01 · B-1: -100 fish, weighed 5.20 kg', 'T-01 · B-1: -100 balık, tartılan 5,20 kg'),
+                                 ('T-01 · B-1: -1 fish, weighed 0.0 kg', 'T-01 · B-1: -1 balık, tartılan 0,0 kg')):
             self.assertEqual(shown('tr', 'stock operation', 'Stock lines', stored)[1], expected)
         for language, hours in (('en', '87.0'), ('nb', '87,0'), ('tr', '87,0')):
             fasted = 'Last fed 01.12.2026 09:00 in T-01, {} h before 05.12.2026: the harvest rule asks for 120 h. Days counted: 5 days.'
@@ -278,15 +278,17 @@ class LinesOfTheProductTests(SimpleTestCase):
         self.assertEqual(sorted(set(logwords.ASKED) - set(found)), [])
 
     def test_a_code_in_them_stays(self):
-        for stored in ('TS-01 · Feed 1.2 (F-1.2) · lot 2026-11-01: counted 475 kg', 'B-2026-10-26: moved', 'v1.20, 12.000'):
+        for stored, expected in (('TS-01 · Feed 1.2 (F-1.2) · lot 2026-11-01: counted 475 kg',
+                                  'TS-01 · Feed 1.2 (F-1.2) · parti 2026-11-01: telt 475 kg'),
+                                 ('B-2026-10-26: moved', 'B-2026-10-26: moved'), ('v1.20, 12.000', 'v1.20, 12.000')):
             with self.subTest(stored=stored):
-                self.assertEqual(shown('nb', 'inventory operation', 'Lines', stored)[1], stored)
+                self.assertEqual(shown('nb', 'inventory operation', 'Lines', stored)[1], expected)
 
     def test_the_amount_in_the_name_of_an_entry(self):
         entry = AuditLog(entity_type='feeding record', entity_label='Feeding · TT-01 · 2026-10-26 · 12.375 kg · TF-3')
-        for language, expected in (('en', '12.375'), ('nb', '12,375'), ('tr', '12,375')):
+        for language, word, expected in (('en', 'Feeding', '12.375'), ('nb', 'Fôring', '12,375'), ('tr', 'Yemleme', '12,375')):
             with translation.override(language):
-                self.assertEqual(entry.shown_label(), f'Feeding · TT-01 · 26.10.2026 · {expected} kg · TF-3')
+                self.assertEqual(entry.shown_label(), f'{word} · TT-01 · 26.10.2026 · {expected} kg · TF-3')
         self.assertEqual(AuditLog(entity_type='feed', entity_label='Starter 1.5 kg sack (S-1)').shown_label(), 'Starter 1.5 kg sack (S-1)')
 
     def test_every_unit_the_store_counts_in_is_known(self):

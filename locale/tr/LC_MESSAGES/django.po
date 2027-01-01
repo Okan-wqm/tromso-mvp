@@ -958,6 +958,14 @@ msgstr[0] "%(count)s hemen verilmeli"
 msgstr[1] "%(count)s hemen verilmeli"
 
 #, python-format
+msgid "%(count)s fish"
+msgstr "%(count)s balık"
+
+#, python-format
+msgid "%(count)s fish at %(grams)s g"
+msgstr "%(count)s balık, tanesi %(grams)s g"
+
+#, python-format
 msgid "%(count)s fish came in"
 msgid_plural "%(count)s fish came in"
 msgstr[0] "%(count)s balık geldi"
@@ -988,6 +996,10 @@ msgid ""
 msgstr ""
 "Birlikte %(kilos)s kg gelen %(count)s balık, balık başına ortalama %(grams)s g eder: balık "
 "sayısını ve ağırlıklarını kontrol edin."
+
+#, python-format
+msgid "%(count)s fish, %(kilos)s kg"
+msgstr "%(count)s balık, %(kilos)s kg"
 
 #, python-format
 msgid "%(count)s fish, mean weight %(weight)s (%(measured)s)"
@@ -1345,6 +1357,10 @@ msgstr "%(deaths)s ölü · %(culls)s itlaf"
 #, python-format
 msgid "%(degrees)s or %(days)s, whichever ends later"
 msgstr "%(degrees)s veya %(days)s, hangisi daha geç biterse"
+
+#, python-format
+msgid "%(degrees)s °C %(percent)s %%"
+msgstr "%(degrees)s °C %%%(percent)s"
 
 #, python-format
 msgid "%(density)s kg/m³"
@@ -9310,7 +9326,7 @@ msgid "Dead letters"
 msgstr "Kaydedilemeyen mesajlar"
 
 msgid "Dead letters, last 24 hours"
-msgstr "Kaydedilemeyen mesajlar, son 24 saat"
+msgstr "Kaydedilemeyen, son 24 saat"
 
 msgid "Dead-lettered"
 msgstr "Kaydedilemedi"
@@ -9937,6 +9953,9 @@ msgstr "Yakında"
 
 msgid "Due time"
 msgstr "Son saat"
+
+msgid "Due to"
+msgstr "Son tarih: bitiş"
 
 msgid "Due today"
 msgstr "Bugün bitiyor"
@@ -15356,7 +15375,7 @@ msgid "Messages"
 msgstr "Mesajlar"
 
 msgid "Messages lost while only the ingest held them"
-msgstr "Yalnızca veri alım servisi tutarken kaybolan mesajlar"
+msgstr "Serviste beklerken kaybolan mesajlar"
 
 msgid "Messages lost, acknowledged up to"
 msgstr "Kaybolan mesajlar, şu toplama kadar onaylandı"
@@ -17434,8 +17453,8 @@ msgid ""
 "Nothing is sent yet: the push transport is not connected. The alarms are raised and listed "
 "(Company › Alarms); their notifications wait."
 msgstr ""
-"Henüz hiçbir şey gönderilmiyor: push aktarımı bağlı değil. Alarmlar açılır ve listelenir (Şirket "
-"› Alarmlar); bildirimleri bekler."
+"Henüz hiçbir şey gönderilmiyor: anlık bildirim aktarımı bağlı değil. Alarmlar açılır ve "
+"listelenir (Şirket › Alarmlar); bildirimleri bekler."
 
 msgid "Nothing is shared."
 msgstr "Hiçbir şey paylaşılmadı."
@@ -19428,7 +19447,7 @@ msgid "Put the fish in this water"
 msgstr "Balıkları bu suya koy"
 
 msgid "QoS 0 messages dropped on a full queue"
-msgstr "Kuyruk dolu olduğu için atılan QoS 0 mesajları"
+msgstr "Kuyruk dolunca atılan QoS 0"
 
 msgid "Quality"
 msgstr "Kalite"
@@ -21005,6 +21024,9 @@ msgstr "Bir üretim departmanı seçin"
 
 msgid "Select a reason"
 msgstr "Bir neden seçin"
+
+msgid "Select a sampling point"
+msgstr "Bir numune noktası seçin"
 
 msgid "Select a site"
 msgstr "Bir saha seçin"
@@ -29882,6 +29904,10 @@ msgid "at %(point)s"
 msgstr "%(point)s noktasında"
 
 #, python-format
+msgid "at %(price)s"
+msgstr "(birimi %(price)s)"
+
+#, python-format
 msgid "at %(temperature)s °C, %(source)s"
 msgstr "%(temperature)s °C, %(source)s"
 
@@ -30027,6 +30053,10 @@ msgstr "son gün %(day)s"
 #, python-format
 msgid "by %(name)s"
 msgstr "%(name)s tarafından"
+
+#, python-format
+msgid "by %(source)s"
+msgstr "tartım: %(source)s"
 
 #, python-format
 msgid "by %(who)s, %(when)s"
@@ -30685,6 +30715,10 @@ msgstr "deney paylaşımları"
 msgid "experiments"
 msgstr "deneyler"
 
+#, python-format
+msgid "expires %(date)s"
+msgstr "son kullanma %(date)s"
+
 msgid "extra leave"
 msgstr "ek izin"
 
@@ -31231,6 +31265,10 @@ msgid "more than %(days)d day"
 msgid_plural "more than %(days)d days"
 msgstr[0] "%(days)d günden fazla"
 msgstr[1] "%(days)d günden fazla"
+
+#, python-format
+msgid "mortality %(percent)s %% a month"
+msgstr "ayda %%%(percent)s ölüm"
 
 msgid "n.d."
 msgstr "t.y."
@@ -32360,9 +32398,6 @@ msgstr "bu talep dahil"
 msgid "time not given"
 msgstr "saat verilmedi"
 
-msgid "to"
-msgstr "bitiş"
-
 #, python-format
 msgid "to %(date)s"
 msgstr "%(date)s tarihine kadar"
@@ -32430,6 +32465,10 @@ msgstr "tedaviler"
 #, python-format
 msgid "under %(percent)s"
 msgstr "%(percent)s altında"
+
+#, python-format
+msgid "uneaten %(percent)s %%"
+msgstr "yenmeyen %%%(percent)s"
 
 msgid "unit"
 msgstr "birim"
@@ -32578,6 +32617,14 @@ msgstr "%(first)s–%(last)s. haftalar"
 #, python-format
 msgid "weighed %(date)s"
 msgstr "%(date)s tartıldı"
+
+#, python-format
+msgid "weighed %(kilos)s kg"
+msgstr "tartılan %(kilos)s kg"
+
+#, python-format
+msgid "weighed, average %(grams)s g"
+msgstr "tartıldı, ortalama %(grams)s g"
 
 msgid "weighed, the day not shown"
 msgstr "tartıldı, günü gösterilmiyor"

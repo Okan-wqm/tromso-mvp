@@ -9603,7 +9603,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
   the activity log stores its labels and values with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`,
-  `core.audit.spoken`), where the product wrote them: a person's words are as typed (`core/logwords.py`).
+  `core.audit.spoken`), where the product wrote them: a person's words are as typed (`core/logwords.py`), the product's own words in a name or a line
+  ("Harvest · T-01 · …", "delivered +500 kg") are in the reader's language (`core/logsaid.py`), and the log's search finds both.
   A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `sign-key.ts` the "±" button of a number box that takes a value below 0 (`input[data-sign]`, `core.numbers.SIGN`), shown on a
   touch screen only (`.ui-sign` in `ds.css`): it changes the sign of what is typed, or puts the minus in an empty box, and keeps

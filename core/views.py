@@ -17,7 +17,7 @@ from django.views import i18n
 
 from .crud import is_modal
 from .dates import company_zone, read_day
-from . import accountmail, audit, sealing, signin
+from . import accountmail, audit, logsaid, sealing, signin
 from .find import matching
 from .language import account_language, is_supported, remember_in_browser, save_account_language
 from .middleware import sent_from, stays
@@ -128,11 +128,12 @@ def activity_log(request):
     record = ''
     if kind and pk:
         entries = entries.filter(entity_type=kind, entity_id=pk)
-        record = entries.order_by('-created_at', '-pk').values_list('entity_label', flat=True).first() or pk
+        last = entries.order_by('-created_at', '-pk').first()
+        record = last.shown_label() if last is not None else pk
     else:
         filters['record'] = ''
     if filters['q']:
-        entries = entries.filter(matching(filters['q'], 'entity_label'))
+        entries = entries.filter(matching(filters['q'], 'entity_label') | logsaid.finding(filters['q']))
     if filters['user']:
         entries = entries.filter(user_name=filters['user'])
     if filters['type']:

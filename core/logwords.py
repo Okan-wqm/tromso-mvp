@@ -9,13 +9,14 @@ it of every entry written), so it is decided when it is written and not fallen i
 holds its label alone, so the label is enough. A label no list knows (one a version of before wrote) is as typed.
 
 A sentence of the product has a person's words inside it (a feed's name, a lot's number, a note, a reason). So a list's own
-pattern says where its dates and numbers stand, each a group of it, and nothing else of the sentence is touched; a warning or a
+pattern says where its dates and numbers stand, each a group of it, and nothing else of the sentence is touched (the product's
+words in a name or a line are then said in the reader's language: core.logsaid); a warning or a
 question a person went on past is known by its own words (`ASKED`), and its numbers by the names the code gives them. Its days
 are dd.mm.yyyy already, and it keeps the decimals it was said with: the log says what the person was shown."""
 import functools
 import re
 
-from . import numbers
+from . import logsaid, numbers
 from .dates import iso_said
 
 # ---- the parts the product writes -------------------------------------------------------------------------------------
@@ -308,14 +309,14 @@ def number(value, decimals=0):
 
 
 def name(entity_type, text):
-    """The name of a record of the kind `entity_type` (its English name)."""
-    return _turned(NAMES.get(entity_type, ()), text) if isinstance(text, str) else text
+    """The name of a record of the kind `entity_type` (its English name), the product's words in it in the reader's language."""
+    return logsaid.name(entity_type, _turned(NAMES.get(entity_type, ()), text)) if isinstance(text, str) else text
 
 
 def value(entity_type, label, stored):
     """A value under a label with no field behind it, by what the lists say of the label."""
     if label in LINES:
-        return _turned(LINES[label], stored, as_written=True) if isinstance(stored, str) else stored
+        return logsaid.line(label, _turned(LINES[label], stored, as_written=True)) if isinstance(stored, str) else stored
     if label in GONE_PAST:
         return asked(stored) if isinstance(stored, str) else stored
     if label in RECORDS:

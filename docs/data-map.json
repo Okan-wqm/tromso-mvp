@@ -5199,7 +5199,8 @@
         "core/tests_account_mail.py",
         "core/tests_account_mail_timing.py",
         "core/tests_account_mail_worker.py",
-        "core/tests_erasure.py"
+        "core/tests_erasure.py",
+        "core/tests_log_said.py"
       ]
     },
     {
@@ -5558,7 +5559,9 @@
         "core/tests_entry_key.py",
         "core/tests_erasure.py",
         "core/tests_formprops.py",
+        "core/tests_log_names.py",
         "core/tests_log_numbers.py",
+        "core/tests_log_said.py",
         "core/tests_log_words.py",
         "core/tests_noop_edits.py",
         "core/tests_platform.py",
@@ -6063,6 +6066,7 @@
       "tests": [
         "core/test_database.py",
         "core/tests_data_access.py",
+        "core/tests_log_said.py",
         "core/tests_sealing.py",
         "hr/tests/test_on_site.py",
         "experiments/tests/test_access.py",
@@ -7140,6 +7144,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_log_said.py",
         "core/tests_signin.py"
       ]
     },
@@ -10627,6 +10632,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_log_said.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_constraints.py",
         "experiments/tests/test_copy.py",
@@ -10931,6 +10937,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_e2e_story.py",
+        "core/tests_log_said.py",
         "farm/tests/random_farm.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "inventory/tests/test_draw_sealing.py",
@@ -12518,6 +12525,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_log_said.py",
         "inventory/tests/test_feed_plan.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
@@ -15775,6 +15783,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_log_said.py",
         "core/tests_rev.py",
         "core/tests_seeded.py",
         "core/tests_written_once.py",
@@ -16392,6 +16401,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_log_said.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
@@ -18712,6 +18722,8 @@
       "tests": [
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
+        "core/tests_log_names.py",
+        "core/tests_log_said.py",
         "core/tests_ready_roles.py",
         "core/tests_workspaces.py",
         "farm/tests/closed_years.py",
@@ -19747,6 +19759,7 @@
         "core/tests_erasure.py",
         "core/tests_formpanels.py",
         "core/tests_log_numbers.py",
+        "core/tests_log_said.py",
         "core/tests_pagesays.py",
         "core/tests_private_log.py",
         "core/tests_sealing.py",
@@ -20410,6 +20423,7 @@
       },
       "tests": [
         "core/tests_data_access.py",
+        "core/tests_log_said.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_fasting_sentence.py",
         "farm/tests/test_fix_seed_size_mix.py",
@@ -23022,6 +23036,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "core",
             "farm",
             "farm/health",
             "farm/models",
@@ -23031,6 +23046,7 @@
           ],
           "shown_at": [
             "the read page of health events",
+            "core",
             "farm",
             "farm/health",
             "farm/resources",
@@ -23521,6 +23537,8 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
+        "core/tests_log_names.py",
+        "core/tests_log_said.py",
         "core/tests_read_page.py",
         "core/tests_ready_roles.py",
         "core/tests_sealing.py",
@@ -24061,6 +24079,8 @@
         "core/test_languages.py",
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
+        "core/tests_log_names.py",
+        "core/tests_log_said.py",
         "core/tests_ready_roles.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch09_10.py",
@@ -25015,6 +25035,7 @@
       },
       "tests": [
         "core/test_languages.py",
+        "core/tests_log_said.py",
         "farm/tests/closed_years.py",
         "farm/tests/plain_holds.py",
         "farm/tests/random_farm.py",
@@ -30286,6 +30307,7 @@
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
         "core/tests_log_numbers.py",
+        "core/tests_log_said.py",
         "core/tests_log_words.py",
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
@@ -33989,6 +34011,8 @@
       "tests": [
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
+        "core/tests_log_names.py",
+        "core/tests_log_said.py",
         "core/tests_newlook_reads.py",
         "core/tests_ready_roles.py",
         "core/tests_rev.py",
@@ -37918,6 +37942,7 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_find.py",
+        "core/tests_log_names.py",
         "core/tests_ready_roles.py",
         "core/tests_record_history.py",
         "core/tests_rev.py",
@@ -40585,7 +40610,9 @@
         "core/tests_data_access.py",
         "core/tests_date_inputs.py",
         "core/tests_entry_key.py",
+        "core/tests_log_names.py",
         "core/tests_log_numbers.py",
+        "core/tests_log_said.py",
         "core/tests_ready_roles.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
@@ -43042,6 +43069,8 @@
         "core/test_text.py",
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
+        "core/tests_log_names.py",
+        "core/tests_log_said.py",
         "core/tests_ready_roles.py",
         "core/tests_rev.py",
         "core/tests_workspaces.py",
@@ -43430,6 +43459,7 @@
           "why": "",
           "read_by": [
             "alarms",
+            "core",
             "crud",
             "farm",
             "farm/feeding",
@@ -43444,6 +43474,7 @@
           ],
           "shown_at": [
             "the read page of sampling points",
+            "core",
             "crud",
             "farm",
             "farm/feeding",
@@ -44727,6 +44758,7 @@
       "tests": [
         "core/tests_data_access.py",
         "core/tests_formpanels.py",
+        "core/tests_log_said.py",
         "farm/tests/random_farm.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_feeding_round.py",
@@ -50270,6 +50302,7 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_e2e_story.py",
+        "core/tests_log_said.py",
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "farm/tests/test_overview_asks.py",
@@ -50838,6 +50871,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_e2e_story.py",
+        "core/tests_log_said.py",
         "core/tests_newlook_coverage.py",
         "core/tests_private_log.py",
         "core/tests_ready_roles.py",
@@ -51815,6 +51849,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_log_said.py",
         "inventory/tests/helpers.py",
         "inventory/tests/plain_store.py",
         "inventory/tests/test_dialogs_next.py",
@@ -52727,6 +52762,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_log_said.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
@@ -53595,6 +53631,8 @@
       "tests": [
         "core/test_world.py",
         "core/tests_entry_key.py",
+        "core/tests_log_names.py",
+        "core/tests_log_said.py",
         "core/tests_newlook_coverage.py",
         "core/tests_ready_roles.py",
         "core/tests_workspaces.py",
@@ -58264,6 +58302,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_log_said.py",
         "monitoring/tests/test_band.py",
         "monitoring/tests/test_boards.py",
         "monitoring/tests/test_golden.py",
@@ -60471,11 +60510,13 @@
           "why": "the duty the link names",
           "read_by": [
             "config",
+            "core",
             "reports",
             "templates"
           ],
           "shown_at": [
             "config",
+            "core",
             "reports",
             "templates"
           ],
@@ -61447,6 +61488,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_log_said.py",
         "core/tests_seeded.py",
         "core/tests_workspaces.py",
         "reports/tests/test_daily_losses.py",
@@ -62280,6 +62322,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_log_said.py",
         "reports/tests/test_lice.py",
         "reports/tests/test_pages.py"
       ]
@@ -62611,6 +62654,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_log_said.py",
         "reports/tests/test_lice.py"
       ]
     },
@@ -63415,6 +63459,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_log_said.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_pages.py"
       ]

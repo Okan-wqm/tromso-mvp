@@ -951,6 +951,14 @@ msgstr[0] "%(count)s forfaller straks"
 msgstr[1] "%(count)s forfaller straks"
 
 #, python-format
+msgid "%(count)s fish"
+msgstr "%(count)s fisk"
+
+#, python-format
+msgid "%(count)s fish at %(grams)s g"
+msgstr "%(count)s fisk på %(grams)s g"
+
+#, python-format
 msgid "%(count)s fish came in"
 msgid_plural "%(count)s fish came in"
 msgstr[0] "%(count)s fisk kom inn"
@@ -981,6 +989,10 @@ msgid ""
 msgstr ""
 "%(count)s fisk som veier %(kilos)s kg til sammen, gir et snitt på %(grams)s g per fisk: "
 "kontroller antall fisk og vekten deres."
+
+#, python-format
+msgid "%(count)s fish, %(kilos)s kg"
+msgstr "%(count)s fisk, %(kilos)s kg"
 
 #, python-format
 msgid "%(count)s fish, mean weight %(weight)s (%(measured)s)"
@@ -1337,6 +1349,10 @@ msgstr "%(deaths)s døde · %(culls)s utsortert"
 #, python-format
 msgid "%(degrees)s or %(days)s, whichever ends later"
 msgstr "%(degrees)s eller %(days)s, det som slutter sist"
+
+#, python-format
+msgid "%(degrees)s °C %(percent)s %%"
+msgstr "%(degrees)s °C %(percent)s %%"
 
 #, python-format
 msgid "%(density)s kg/m³"
@@ -9899,6 +9915,9 @@ msgstr "Snart aktuell"
 msgid "Due time"
 msgstr "Klokkeslett for frist"
 
+msgid "Due to"
+msgstr "Frist til"
+
 msgid "Due today"
 msgstr "Forfaller i dag"
 
@@ -15290,7 +15309,7 @@ msgid "Messages"
 msgstr "Meldinger"
 
 msgid "Messages lost while only the ingest held them"
-msgstr "Meldinger tapt mens bare innhentingstjenesten hadde dem"
+msgstr "Meldinger tapt i innhentingstjenesten"
 
 msgid "Messages lost, acknowledged up to"
 msgstr "Tapte meldinger, bekreftet til og med"
@@ -16303,7 +16322,7 @@ msgid "No heartbeat"
 msgstr "Ingen livstegn"
 
 msgid "No heartbeat yet"
-msgstr "Ingen hjerteslag ennå"
+msgstr "Aldri hørt fra"
 
 msgid "No holidays entered from today on."
 msgstr "Ingen helligdager er lagt inn fra i dag av."
@@ -19370,7 +19389,7 @@ msgid "Put the fish in this water"
 msgstr "Sett fisken i dette vannet"
 
 msgid "QoS 0 messages dropped on a full queue"
-msgstr "QoS 0-meldinger forkastet fordi køen var full"
+msgstr "QoS 0 forkastet, køen var full"
 
 msgid "Quality"
 msgstr "Kvalitet"
@@ -20946,6 +20965,9 @@ msgstr "Velg en produksjonsavdeling"
 
 msgid "Select a reason"
 msgstr "Velg en årsak"
+
+msgid "Select a sampling point"
+msgstr "Velg et prøvepunkt"
 
 msgid "Select a site"
 msgstr "Velg en lokalitet"
@@ -29806,6 +29828,10 @@ msgid "at %(point)s"
 msgstr "ved %(point)s"
 
 #, python-format
+msgid "at %(price)s"
+msgstr "à %(price)s"
+
+#, python-format
 msgid "at %(temperature)s °C, %(source)s"
 msgstr "ved %(temperature)s °C, %(source)s"
 
@@ -29951,6 +29977,10 @@ msgstr "innen %(day)s"
 #, python-format
 msgid "by %(name)s"
 msgstr "av %(name)s"
+
+#, python-format
+msgid "by %(source)s"
+msgstr "med %(source)s"
 
 #, python-format
 msgid "by %(who)s, %(when)s"
@@ -30609,6 +30639,10 @@ msgstr "forsøksdelinger"
 msgid "experiments"
 msgstr "forsøk"
 
+#, python-format
+msgid "expires %(date)s"
+msgstr "utløper %(date)s"
+
 msgid "extra leave"
 msgstr "ekstra permisjon"
 
@@ -31155,6 +31189,10 @@ msgid "more than %(days)d day"
 msgid_plural "more than %(days)d days"
 msgstr[0] "mer enn %(days)d dag"
 msgstr[1] "mer enn %(days)d dager"
+
+#, python-format
+msgid "mortality %(percent)s %% a month"
+msgstr "dødelighet %(percent)s %% per måned"
 
 msgid "n.d."
 msgstr "u.å."
@@ -32287,9 +32325,6 @@ msgstr "denne søknaden medregnet"
 msgid "time not given"
 msgstr "klokkeslett ikke oppgitt"
 
-msgid "to"
-msgstr "til"
-
 #, python-format
 msgid "to %(date)s"
 msgstr "til %(date)s"
@@ -32357,6 +32392,10 @@ msgstr "behandlinger"
 #, python-format
 msgid "under %(percent)s"
 msgstr "under %(percent)s"
+
+#, python-format
+msgid "uneaten %(percent)s %%"
+msgstr "uspist %(percent)s %%"
 
 msgid "unit"
 msgstr "enhet"
@@ -32505,6 +32544,14 @@ msgstr "uke %(first)s–%(last)s"
 #, python-format
 msgid "weighed %(date)s"
 msgstr "veid %(date)s"
+
+#, python-format
+msgid "weighed %(kilos)s kg"
+msgstr "veid til %(kilos)s kg"
+
+#, python-format
+msgid "weighed, average %(grams)s g"
+msgstr "veid, snitt %(grams)s g"
 
 msgid "weighed, the day not shown"
 msgstr "veid, dagen vises ikke"

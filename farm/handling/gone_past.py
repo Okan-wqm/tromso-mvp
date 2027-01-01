@@ -19,7 +19,7 @@ from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils.translation import gettext as _, ngettext
 
-from core import csvfile, navigation
+from core import csvfile, logwords, navigation
 from core.crud import render_page
 from core.dates import company_zone, read_day
 from core.query import paged
@@ -192,13 +192,13 @@ def _named(name, record, user):
 
 def _change_record(row, records, user):
     """The record a write changed: its own words and address when the person may read it; the name stored with the warning
-    (in English, as the log keeps it) for a kind that holds no work of a cell; else that it is confidential."""
+    (its words said as the log says them) for a kind that holds no work of a cell; else that it is confidential."""
     record = records.get((row.record_type, row.record_id))
     if record is not None:
         return *_named(row.record_type, record, user), getattr(record, 'is_deleted', False)
     if row.record_type in RECORDS and RECORDS[row.record_type].sealed:
         return _('A record in confidential work that is not shared with you'), '', False
-    return f'{capfirst(_(row.record_type))} · {row.record_label}', '', False
+    return f'{capfirst(_(row.record_type))} · {logwords.name(row.record_type, row.record_label)}', '', False
 
 
 # ---- the rows ------------------------------------------------------------------------------------------------------------

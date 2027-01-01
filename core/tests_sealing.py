@@ -350,6 +350,8 @@ SYSTEM_CALLS = {
                                    '(read.withheld), never empty (EXP-17)',
     'farm/stock/read.py:unit_counts': 'the count of a unit a rule asks about (its status after a write), never shown',
     'farm/stock/read.py:has_lines': 'whether a unit has stock history: it stays on its site whoever moves it',
+    'farm/water/services.py:were_there': 'the last day a unit was measured: how far back the withdrawal guard of a sample looks, '
+                                         'never said',
     'farm/water/read.py:has_records': 'whether a unit or a piece of equipment has water records: it stays on its site whoever '
                                       'moves it',
     'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',

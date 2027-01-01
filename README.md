@@ -4537,9 +4537,8 @@ happened).
   day only with the first free day beside it: "until 13.12.2026 (harvest from 14.12.2026)", `held_until`), the
   earliest suitable date, the
   withdrawal guard's question, the stored critical log line and `check_withdrawal`
-  (`farm/tests/test_withdrawal_wording.py`). Not yet in that wording: the monitoring card's badge ("Withdrawal ·
-  <date>", `templates/monitoring/_card.html`) and the column label "Withdrawal until" of the two acknowledgement
-  tables (a label change is a migration). The informational
+  (`farm/tests/test_withdrawal_wording.py`), and the monitoring card's badge ("Withdrawal · harvest from 14.12"). Only the
+  two acknowledgement tables keep the column name "Withdrawal until", the last held day, in the database viewer and in their file. The informational
   badges (Production units rows, the drawer's Harvest and handling section, the plans) say the same and stay.
 - *The dialogs* (harvest, transfer, grading) show the check for the form's date and batch under "Before
   handling": the last feeding and its hours, the rule, for a harvest the withdrawal, and with warnings the box "Go
@@ -5478,9 +5477,9 @@ own checklist, copied to each task. The dates are worked out from the first day 
 nothing drifts and a daylight-saving weekend moves nothing (`TaskSeries.dates`). Its tasks are **real tasks**,
 made as many days ahead as Platform settings › Tasks says (14); the first time, or after a gap, the missed days are made back to
 at most `TASK_BACKFILL_DAYS` (7), and they are overdue (owner decision 3). They are made when a recurring
-task is saved and by the task job, `manage.py generate_tasks`. The server's jobs run it every hour once the
-production deployment (wip/go-live) has landed; until then nothing in the repository schedules it, and it is run by
-hand. The pages only read (the data-layering audit, M-3: a page writes nothing, and the overview never fails on the
+task is saved and by the task job, `manage.py generate_tasks`, which the server's `jobs` service runs every hour
+(`deploy/web/jobs.sh`, `JOBS_TASKS_SECONDS`); a development server has no such service, and there it is run by hand.
+The pages only read (the data-layering audit, M-3: a page writes nothing, and the overview never fails on the
 planning). When the job is behind, so that a recurring task has its tasks not made up to its site's today or its last
 day (`tasks.read.unplanned`), the Tasks and Recurring tasks pages, the production overview and the monitoring cards'
 task counts say how many, since their counts then miss those tasks;

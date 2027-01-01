@@ -453,7 +453,7 @@ def tile(card, view):
     named = catalogue.described(code)
     label, title, place = str(catalogue.TILE_LABELS.get(code, named.short)), str(named.label), ''
     if point != water_read.MIDDLE:
-        place = str(said.reading.point.name if said.reading is not None and said.reading.point is not None else point)
+        place = str(said.reading.point.shown_name if said.reading is not None and said.reading.point is not None else point)
         title = f'{title} · {place}'
     other = parameters.SAME_QUANTITY.get(code)
     twin = reading_at(card, other, point) if other else None
@@ -1127,7 +1127,7 @@ def other_points(card):
             continue
         faces = tuple(face(water.get(code), card.now, parameters.get(code)) for code in POINT_VALUES)
         said = [each for each in faces if not each.missing]
-        found.append((water.point.name, faces, min(said, key=lambda each: each.reading.at) if said else None))
+        found.append((water.point.shown_name, faces, min(said, key=lambda each: each.reading.at) if said else None))
     return tuple(found)
 
 

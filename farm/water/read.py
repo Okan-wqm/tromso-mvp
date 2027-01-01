@@ -3550,7 +3550,7 @@ def _worked_said(reading, shown, verdicts, judged_of, where, own_ids, point_wate
         _say(reading, messages.late_unread(unread))
     for record in verdict.older:
         _say(reading, messages.older_at_system(judged_of(record.key), shown))
-    names = {point.pk: point.name for point in (*where.own, *where.system)}
+    names = {point.pk: point.shown_name for point in (*where.own, *where.system)}
     for key in verdict.ceiling:
         _say(reading, messages.look_back_ceiling(names[key], judge.CEILING))
     if (verdict.attention or verdict.ceiling) and reading.judged == Status.OK:

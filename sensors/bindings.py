@@ -55,7 +55,8 @@ PROCESS_PLACES = gettext_lazy('A process value is bound to a piece of equipment 
 def _target_label(binding):
     if binding is None:
         return None
-    return f'{binding.target} ({binding.get_role_display()})'
+    with audit.source_language():
+        return f'{binding.target} ({binding.get_role_display()})'
 
 
 def kind_of(place):

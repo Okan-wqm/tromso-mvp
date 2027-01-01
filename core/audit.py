@@ -560,6 +560,11 @@ def _is_decimal(field):
     return isinstance(getattr(field, 'output_field', field), (models.DecimalField, models.FloatField))
 
 
+def field_of(entity_type, label):
+    """The field behind a label of an entry; None where no field has it (a value a service words itself, a field gone since)."""
+    return _logged_fields().get((entity_type, label), (None, None))[1]
+
+
 def label_in_words(entity_type, label):
     """The name of a changed value in the active language: its field's own name, or the plain word where no field has it
     (a value a service words itself, a field gone since)."""

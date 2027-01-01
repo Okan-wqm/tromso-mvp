@@ -174,12 +174,12 @@ class WorkingTimeGroupResource(Resource):
                             L.column('longest', _('Longest single week'), numeric=True),
                             L.column('people', _('People'), numeric=True), L.column('status', _('Status'))],
                 'rows': [L.row(group.pk, {
-                    'group': L.title(view, context, group, group.name, sub=[group.code, group.basis] if group.basis else [group.code]),
+                    'group': L.title(view, context, group, group.shown_name, sub=[group.code, group.shown_basis] if group.basis else [group.code]),
                     'week': L.cell(minutes_said(group.week_minutes)), 'averaged': L.cell(group.averaging_weeks),
                     'day': L.cell(minutes_said(group.max_day_minutes)), 'longest': L.cell(minutes_said(group.max_week_minutes)),
                     'people': L.cell(group.people),
                     'status': L.cell(chip=L.chip(L.STATUS_CHIP.get(group.status, 'neutral'), group.get_status_display())),
-                }, L.edit_delete(view, context, group, group.name)) for group in objects]}
+                }, L.edit_delete(view, context, group, group.shown_name)) for group in objects]}
 
 
 class SchedulingSettingsResource(Resource):

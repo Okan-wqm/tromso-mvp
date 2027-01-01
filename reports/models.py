@@ -10,6 +10,7 @@ from django.db import models
 from django.db.models import F, Q
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core import seeded
 from core.dates import day_name
 from core.models import AuditedModel
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, Tank, Treatment
@@ -377,15 +378,17 @@ class OpenQuestion(AuditedModel):
                 violation_error_message=_('It was answered on or after the day it was asked.')),
         ]
 
+    shown_question, shown_affects = seeded.shown('question'), seeded.shown('affects')
+
     def __str__(self):
-        return f'{self.code} · {self.question[:60]}'
+        return f'{self.code} · {self.shown_question[:60]}'
 
     def asked(self):
         """The question as a filing asks it to be confirmed; with the answer when it is not what the report does."""
         if self.status != QuestionStatus.DIFFERS:
-            return self.question
+            return self.shown_question
         return gettext('%(question)s The authority answered differently from what the report does: %(answer)s') % {
-            'question': self.question, 'answer': self.answer}
+            'question': self.shown_question, 'answer': self.answer}
 
 
 class LossKind(models.TextChoices):

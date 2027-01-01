@@ -21,7 +21,7 @@
   <header class="report-head">
     <div>
       <h1 class="report-title">{% trans "Water chemistry report" %}</h1>
-      <p class="report-date">{{ generated_at|company_clock|date:"DATETIME_FORMAT" }}{% if source %} · {{ source.point.code }} · {{ source.point.name }}{% endif %}</p>
+      <p class="report-date">{{ generated_at|company_clock|date:"DATETIME_FORMAT" }}{% if source %} · {{ source.point.code }} · {{ source.point.shown_name }}{% endif %}</p>
     </div>
     <button type="button" class="button button-inline report-print" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
   </header>

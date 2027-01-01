@@ -47,7 +47,7 @@ from django.utils.crypto import salted_hmac
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext as _, gettext_lazy
 
-from . import audit, formpanels, formpayload, formprops, listprops, navigation, query as address, readable, softdelete
+from . import audit, formpanels, formpayload, formprops, listprops, navigation, query as address, readable, seeded, softdelete
 from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, own_save_crossed,
                         unchanged)
 from .find import matching
@@ -223,6 +223,9 @@ class TabbedForm(BoundedModelForm):
     one its tab lists or checks and nothing stops or warns by, named here with its sentence (`words_only`). The read page
     notes both (`is_words_only`).
 
+    A text the product itself wrote into the record (core.seeded) is shown in the person's language, as the pages say it, and
+    saved as it was while nobody changed it: a save in Turkish stores no translation.
+
     An edit form carries the record's version; a record that has none (Django's own accounts and roles) carries the
     `mark()` of what the form showed instead (SHOWN)."""
 
@@ -274,7 +277,13 @@ class TabbedForm(BoundedModelForm):
         key = self.add_prefix(field_name)
         if self.draft is not None and not field.disabled and not field.widget.value_omitted_from_data(self.draft, {}, key):
             return field.widget.value_from_datadict(self.draft, {}, key)
-        return super().get_initial_for_field(field, field_name)
+        return seeded.words(self._meta.model, field_name, super().get_initial_for_field(field, field_name))
+
+    def _clean_fields(self):
+        super()._clean_fields()
+        if not self.instance._state.adding:                # the record still holds its stored values: it is filled after this
+            for name in self.cleaned_data.keys() & seeded.fields(self._meta.model):
+                self.cleaned_data[name] = seeded.stored(self._meta.model, name, self.cleaned_data[name], getattr(self.instance, name))
 
     def current(self, name):
         """A field's value as the form has it now (posted, drafted or stored), cleaned; None when it is not valid."""
@@ -897,8 +906,9 @@ class Resource:
     @classmethod
     def search(cls, objects, query):
         """The records that match what was typed in the list's search box: by default those with the
-        text in one of `search_fields`. A tab with a better search (full text, ranked) overrides it."""
-        return objects.filter(matching(query, *cls.search_fields))
+        text in one of `search_fields`, or whose text of the product's own (core.seeded) the page says so. A tab with a
+        better search (full text, ranked) overrides it."""
+        return objects.filter(matching(query, *cls.search_fields) | seeded.matching(cls.model, query, cls.search_fields))
 
     @classmethod
     def losing(cls, obj):

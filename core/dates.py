@@ -2,7 +2,9 @@
 address carries it, inside one window of dates (01.01.1900 to 31.12.2100). The one reading of a list's date filter
 (?from=, ?to=, ?week=: `read_day`) and the rules every form's date and moment field follows (`install`, from core apps):
 another shape (11/06/2026, 06-11-2026, a two-digit year) is never reinterpreted, a date outside the window is refused
-(never a server error further on), and a moment needs its time (never a silent 00:00)."""
+(never a server error further on), a day the calendar does not have is told so, and a moment needs its time (never a silent
+00:00). And the one reading of a time of day, of a time field as of a moment's (`clock_time`): HH:MM, and what can only mean
+it (7.30, 0730)."""
 import re
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo
@@ -16,11 +18,17 @@ from django.utils.translation import gettext, gettext_lazy as _
 
 FIRST, LAST = date(1900, 1, 1), date(2100, 12, 31)
 DAY_SHAPE = re.compile(r'^([0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2})$')   # ASCII digits only
-TIME = re.compile(r'[0-9]{1,2}:[0-9]{2}')
+TIME_SHAPE = re.compile(r'([0-9]{1,2})[:.]([0-9]{2})(?:[:.]([0-9]{2}))?|([0-9]{2})([0-9]{2})')             # ASCII digits only
+# A moment as a machine writes it, with its offset or the parts of its second: Django's own parser reads it.
+MACHINE_MOMENT = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}'
+                            r'(?::[0-9]{2}\.[0-9]{1,6}|(?::[0-9]{2}(?:\.[0-9]{1,6})?)?(?:Z|[+-][0-9]{2}:?[0-9]{2}))')
 
 SHAPE = _('Give the date as dd.mm.yyyy, e.g. 06.11.2026.')
 MOMENT_SHAPE = _('Give the date and the time as dd.mm.yyyy HH:MM, e.g. 06.11.2026 09:19.')
 OUTSIDE = _('Give a date from 01.01.1900 to 31.12.2100.')
+NO_SUCH_DAY = _('There is no %(day)s in the calendar. Give the day first, then the month: dd.mm.yyyy, e.g. 06.11.2026.')
+CLOCK_SHAPE = _('Give the time as HH:MM on the 24-hour clock, e.g. 07:30.')
+MIDNIGHT = _('24:00 is 00:00 of the next day: give it so. A time is HH:MM on the 24-hour clock, e.g. 07:30.')
 
 
 def inside(day):
@@ -56,47 +64,47 @@ def read_day(text, request=None):
                 continue
     if inside(found):
         return found
-    if request is not None:
+    if request is not None and DAY_SHAPE.match(text) and not _in_calendar(text):
+        messages.error(request, NO_SUCH_DAY % {'day': text})
+    elif request is not None:
         messages.error(request, gettext('“%(text)s” is not a date this page reads: give it as dd.mm.yyyy, e.g. 06.11.2026, '
                                         'from 01.01.1900 to 31.12.2100.') % {'text': text})
     return None
 
 
-MOMENT_SHAPE_ADDRESS = re.compile(r'^(?:([0-9]{4}-[0-9]{2}-[0-9]{2})T|([0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}) )'
-                                  r'([0-9]{1,2}):([0-9]{2})$')                         # ASCII digits only
+def clock_time(text, seconds=True):
+    """The one reader of a time of day a person typed: HH:MM (or HH:MM:SS, as a time field also takes), and what can only
+    mean one: 7.30 and 07.30, as a clock is written in Norwegian, and the four digits 0730. ValidationError for anything else,
+    with the shape that is wanted; 24:00 (code 'midnight') is told what it is, for the day it ends is not the day it is on.
+    Never guessed: one digit of minutes (7:5) may have lost one, and so may three digits (730). `seconds`: whether they may be
+    given."""
+    found = TIME_SHAPE.fullmatch(text.strip())
+    if found is not None and (seconds or found[3] is None):
+        hour, minute, second = int(found[1] or found[4]), int(found[2] or found[5]), int(found[3] or 0)
+        if (hour, minute, second) == (24, 0, 0):
+            raise ValidationError(MIDNIGHT, code='midnight')
+        if hour < 24 and minute < 60 and second < 60:
+            return time(hour, minute, second)
+    raise ValidationError(CLOCK_SHAPE, code='invalid')
+
+
+def read_time(text, seconds=True):
+    """`clock_time` for who asks what the form will read, a dialog's preview (inventory's count dialog): None for what it
+    refuses, and for anything that is not text."""
+    try:
+        return clock_time(text, seconds) if isinstance(text, str) else None
+    except ValidationError:
+        return None
 
 
 def read_moment(text):
     """The one moment parser of an address (a chart's ?at=, a replay's start and end): the wall time in `text`, as the
     links write it (2026-11-06T09:19) or the European way (06.11.2026 09:19), its day read by read_day (so inside the
-    window of dates), naive; None for anything else. The caller reads it on its site's clock and refuses a None."""
-    if not isinstance(text, str):
-        return None
-    found = MOMENT_SHAPE_ADDRESS.match(text.strip())
-    if found is None:
-        return None
-    day = read_day(found[1] or found[2])
-    hour, minute = int(found[3]), int(found[4])
-    if day is None or hour > 23 or minute > 59:
-        return None
-    return datetime(day.year, day.month, day.day, hour, minute)
-
-
-TIME_SHAPE = re.compile(r'^([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?$')                  # ASCII digits only
-
-
-def read_time(text):
-    """The one time-of-day parser of what a person typed (HH:MM, or HH:MM:SS as a time field also takes), as a dialog's
-    preview reads the time the form will (inventory's count dialog); None for anything else."""
-    if not isinstance(text, str):
-        return None
-    found = TIME_SHAPE.match(text.strip())
-    if found is None:
-        return None
-    hour, minute, second = int(found[1]), int(found[2]), int(found[3] or 0)
-    if hour > 23 or minute > 59 or second > 59:
-        return None
-    return time(hour, minute, second)
+    window of dates) and its time by clock_time, to the minute, naive; None for anything else. The caller reads it on its
+    site's clock and refuses a None."""
+    day, _gap, clock = text.strip().replace('T', ' ', 1).partition(' ') if isinstance(text, str) else ('', '', '')
+    day, at = read_day(day), read_time(clock, seconds=False)
+    return None if day is None or at is None else datetime.combine(day, at)
 
 
 STORED_MOMENT = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,6})?)?[+-][0-9]{2}:[0-9]{2}$')
@@ -243,8 +251,8 @@ def on_clock_or_change(wall, zone):
     return after.replace(microsecond=0).astimezone(zone)
 
 
-def _shaped(text):
-    """Whether `text` is a real calendar date in an accepted shape, inside the window or not."""
+def _in_calendar(text):
+    """Whether `text`, in an accepted shape, is a day the calendar has, inside the window or not (31.02.2027 is none)."""
     for shape in formats.get_format('DATE_INPUT_FORMATS'):
         try:
             datetime.strptime(text, shape)
@@ -307,32 +315,61 @@ def _in_window(value):
 
 
 def install():
-    """The rules of every form's date and moment field (called once, from core apps): the shared boxes, the shape said in
-    the error, the window, and a moment's time required."""
+    """The rules of every form's date, time and moment field (called once, from core apps): the shared boxes, the shape said
+    in the error, the window, a day the calendar does not have told so, the one reading of a time, and a moment's time
+    required."""
     from .widgets import DayInput, MomentInput
 
     forms.DateField.widget = DayInput
     forms.DateTimeField.widget = MomentInput
-    forms.DateField.default_error_messages = {**forms.DateField.default_error_messages, 'invalid': SHAPE}
-    forms.DateTimeField.default_error_messages = {**forms.DateTimeField.default_error_messages, 'invalid': MOMENT_SHAPE}
+    for field, shape in ((forms.DateField, SHAPE), (forms.DateTimeField, MOMENT_SHAPE), (forms.TimeField, CLOCK_SHAPE)):
+        field.default_error_messages = {**field.default_error_messages, 'invalid': shape}
     forms.DateField.default_validators = [_in_window]
     forms.DateTimeField.default_validators = [_in_window]
-    day_to_python, moment_to_python = forms.DateField.to_python, forms.DateTimeField.to_python
+    day_to_python, clock_to_python = forms.DateField.to_python, forms.TimeField.to_python
+    moment_to_python = forms.DateTimeField.to_python
+
+    def checked(self, text):
+        """`text`, a day in an accepted shape that the calendar has; refused in words otherwise."""
+        if not DAY_SHAPE.match(text):
+            raise ValidationError(self.error_messages['invalid'], code='invalid')
+        if not _in_calendar(text):
+            raise ValidationError(NO_SUCH_DAY, code='no_such_day', params={'day': text})
+        return text
 
     def day(self, value):
-        if isinstance(value, str) and value.strip() and not DAY_SHAPE.match(value.strip()):
-            raise ValidationError(self.error_messages['invalid'], code='invalid')
+        if isinstance(value, str) and value.strip():
+            checked(self, value.strip())
         return day_to_python(self, value)
+
+    def clock(self, value):
+        if isinstance(value, str) and value.strip():
+            try:
+                value = clock_time(value)
+            except ValidationError as error:
+                if error.code == 'invalid':                                 # the field's own words for what is no time
+                    raise ValidationError(self.error_messages['invalid'], code='invalid') from None
+                raise
+        return clock_to_python(self, value)
 
     def moment(self, value):
         if isinstance(value, str) and value.strip():
             text = value.strip()
-            day_part = re.split(r'[ T]', text)[0]
-            if not TIME.search(text) or not DAY_SHAPE.match(day_part):
+            day_part, _gap, clock_part = text.replace('T', ' ', 1).partition(' ')
+            checked(self, day_part)
+            if not clock_part.strip():
                 raise ValidationError(self.error_messages['invalid'], code='invalid')
-            if read_day(day_part) is None and _shaped(day_part):      # a real date outside the window: before any
-                raise ValidationError(OUTSIDE, code='outside')          # time-zone sum overflows on it
+            if read_day(day_part) is None:                                  # a real date outside the window: before any
+                raise ValidationError(OUTSIDE, code='outside')              # time-zone sum overflows on it
+            if not MACHINE_MOMENT.fullmatch(text):
+                try:
+                    value = datetime.combine(read_day(day_part), clock_time(clock_part))
+                except ValidationError as error:
+                    if error.code == 'invalid':
+                        raise ValidationError(self.error_messages['invalid'], code='invalid') from None
+                    raise
         return moment_to_python(self, value)
 
     forms.DateField.to_python = day
+    forms.TimeField.to_python = clock
     forms.DateTimeField.to_python = moment

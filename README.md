@@ -881,6 +881,24 @@ questions shown (another figure asks again), and the operation's log entry keeps
 as critical. A write with no person at a page (a command) is asked nothing. Two voids of one operation: the second says who
 voided it, when and why, and changes nothing.
 
+**The day's dead on one page: the mortality round** (`/operations/units/round/`, the button **Mortality round** on Production
+units; `farm/stock/mortality_round.py`). A site, or a production department or a system of it, a row for each batch in a unit
+with fish: the number dead, the cause and a remark. Each row with a number is the mortality the unit's own dialog records
+(`services.record_mortality`, once a row; a void and a correction are that record's own), all of them together or none. An empty
+row is skipped, and so is 0, which the answer says: no record of this program says "looked, and found none dead". What is
+recorded of that batch in that unit on the day already stands in its row, with who and when; what somebody else recorded or
+voided after the page was opened is asked about when the round is saved ("… is no longer what this page showed you. Recorded
+now: …"), so two people do not enter the same fish. Whatever one dialog refuses or asks (more dead than fish, an unusual
+number, the same fish recorded already, a cause "Other" without a remark, a medicine withdrawal the deaths end earlier)
+stands under the row it is about, on all such rows at once, and everything typed stays; each tick answers its own row. The day
+is the site's own, said once above the rows; another day draws the rows again with what is recorded on it. A round sent twice
+is recorded once (a key a row, `services.death_key`). The fish and the places are locked once, in the order of every stock
+write, and the withdrawals are worked out once for the round; only when its deaths change one is each row asked alone. Fish a
+person may not read are no row, and nothing says so. Weighed dead fish and deaths under a health event are recorded from the
+unit.
+What a round is, this one and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
+the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`.
+
 **Fish put into water their species is not marked for are asked about** (XCK-3: the species' three ticks, fresh, brackish and
 sea water, were a label): a stocking, an opening balance, a transfer and a grading into a unit of another water type ask "The
 water of S-01 is “Saltwater”, and Rainbow trout is not marked for it". Never refused, since the unit's or the species' own
@@ -10555,6 +10573,7 @@ runs the server:
 | `/card-template-rules/` | Setup › Reference data › Card template rules |
 | `/operations/monitoring/` | Operations › Monitoring: a live card per unit, drawn with its card template (`?mode=simple|detailed` picks a built-in for a page without a board); `?wall=1`, `?site=`, `?department=`, `?system=`, `?kind=`, `?occupancy=stocked\|empty\|all`, `?mode=detailed`, `?flip=<id,id>`, `?units=<id,id>`, `?q=`. The page is the shell (its cards come with the grid's first poll); `?full=1` draws them in the page |
 | `/operations/monitoring/cards/` | The grid's children for the same address; `&after=<token>` answers 204 while nothing changed, `X-Poll-Next` is the next address |
+| `/operations/units/round/` | The mortality round: the day's dead of a site, a production department or a system on one page |
 | `/operations/units/new-batch/` | A new batch (`?unit=<id>` chooses the unit) |
 | `/operations/units/<id>/<operation>/` | An operation on a unit's fish: `mortality`, `weighing`, `transfer`, `grading`, `cull`, `harvest` |
 | `/operations/units/void/<id>/` | Voids a stock operation |

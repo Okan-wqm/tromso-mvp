@@ -1,0 +1,44 @@
+{% extends "farm/round.html" %}
+{% load i18n stock %}
+{% comment %} The mortality round (farm.stock.mortality_round): the day's dead of a site, a production department or a system,
+   a row a batch in a unit with fish: what is recorded of it on the day already, the number dead, the cause and a remark. What
+   the service asks or refuses of a row stands right under it, over the whole width. On a phone a row is a card
+   (frontend/cards.ts). {% endcomment %}
+{% block round_lead %}<p class="panel-help">{% trans "One row for each batch in a unit with fish. A row without a number is skipped, and so is 0: that you looked and found none dead is not recorded. Weighed dead fish, a cull, or deaths under a health event are recorded from the unit itself." %}</p>{% endblock %}
+{% block round_show %}{% trans "Show the units" %}{% endblock %}
+{% block round_header %}{% with field=header.date %}{% include "registration/_field.html" %}{% endwith %}{% endblock %}
+{% block round_rows %}<p class="help">{{ cause_help }}</p>
+  <div class="ui-table-wrap">
+    <table class="ui-table dead-table">
+      <thead>
+        <tr>
+          <th scope="col">{% trans "Unit" %}</th>
+          <th scope="col">{% trans "Dead fish" %}</th>
+          <th scope="col">{% trans "Cause" context "mortality" %}</th>
+          <th scope="col">{% trans "Remark" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr{% if row.errors %} class="has-error"{% endif %}>
+          <th scope="row"><span class="unit-code">{{ row.unit.code }}</span> <span class="ui-cell-sub">{% if not one_department %}{{ row.unit.production_department.name }} · {% endif %}{{ row.batch.code }} · {% if row.share %}{% blocktrans trimmed with fish=row.share.count|fish %}{{ fish }} fish{% endblocktrans %}{% else %}{% trans "not in the unit any more" %}{% endif %}</span>
+            {% if row.recorded %}<span class="ui-cell-sub dead-recorded">{% blocktrans trimmed with date=day|date:"DATE_FORMAT" said=row.recorded|join:"; " %}Recorded already on {{ date }}: {{ said }}{% endblocktrans %}</span>{% endif %}
+            {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}</th>
+          {% for field in row.visible_fields %}{% if field.name not in row.ack_fields %}
+          <td class="field{% if field.errors %} has-error{% endif %}{% if field.name == "notes" %} dead-remark{% endif %}"><label class="sr-only" for="{{ field.id_for_label }}">{{ row.unit.code }} · {{ row.batch.code }} · {{ field.label }}</label>{{ field }}{{ field.errors }}</td>
+          {% endif %}{% endfor %}
+        </tr>
+        {% if row.non_field_errors or row.withdrawal_change or row.shown_acks %}
+        <tr class="dead-said"><td colspan="4">
+          {% if row.non_field_errors %}<div class="form-error" role="alert">{{ row.non_field_errors }}</div>{% endif %}
+          {% include "farm/_withdrawal_change.html" with withdrawal_change=row.withdrawal_change ack_name=row.withdrawal_ack.html_name %}
+          {% for field in row.shown_acks %}<div class="notice notice-warning">{% include "registration/_field.html" %}</div>{% endfor %}
+        </td></tr>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>{% endblock %}
+{% block round_none %}{% if header.non_field_errors %}<div class="form-error" role="alert">{{ header.non_field_errors }}</div>{% endif %}
+{% if site %}<p class="muted">{% trans "There are no fish to record on in these units." %}</p>
+{% else %}<p class="muted">{% trans "Choose a site to list its units with fish." %}</p>{% endif %}{% endblock %}

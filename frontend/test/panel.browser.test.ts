@@ -52,9 +52,27 @@ function panel(look: Look, key: string, unit: boolean): string {
   const open = /<aside [^>]*>/.exec(source)?.[0].replace(/\{\{ (task|unit)\.pk \}\}/, key);
   const close = /<a class="icon-button"[^>]*href="\{\{ close_url \}\}"/.exec(source)?.[0].replace('{{ close_url }}', '/?view=open');
   assert.ok(open && close, 'the drawer template has its panel and its Close link');
-  return `${open}<h2 id="drawer-title">Check the net</h2>${close}>Close</a>
+  const head = `<h2 id="drawer-title">Check the net</h2>${close}>Close</a>`;
+  const own = /<div class="drawer-head">/.exec(source)?.[0];          // the head of a panel that lies over the page
+  return `${open}${own ? `${own}${head}</div>` : head}
 <input type="text" id="note" value=""><input type="checkbox" id="tick"><button type="button" id="done">Done</button></aside>`;
 }
+
+// What a save says (farm/feeding/views.py): what was recorded, then what the unit holds now
+const SAVED = 'Feeding recorded: 12.5 kg of Grower 4 (GR-4) · 4 mm in C-01 on 02.12.2026. C-01 now: 2,000 fish, mean weight 125 g (weighed 02.12.2026), last fed today (08:30); 9,960 cleaner fish, mean weight 50.0 g (as stocked 22.11.2026), no feeding recorded.';
+const LISTED = 'Grower 4 (GR-4) is not listed as suitable for Atlantic salmon (SAL) at 125 g (Reference data › Feeds).';
+
+/** The words of what the page says that something else lies over, or that stand off the screen: every line of them is felt for
+ *  at its beginning, its middle and its end. */
+const hiddenWords = (tab: Page): Promise<string[]> => tab.evaluate(() => [...document.querySelectorAll<HTMLElement>('.flash')]
+  .filter((each) => each.getClientRects().length > 0).flatMap((each) => {
+    const words = document.createRange();
+    words.selectNodeContents(each);
+    return [...words.getClientRects()].flatMap((line) => [line.left + 2, (line.left + line.right) / 2, line.right - 2].filter((x) => {
+      const at = document.elementFromPoint(x, (line.top + line.bottom) / 2);
+      return at?.closest('.flash') !== each || at.closest('[inert]') !== null;
+    }).map((x) => `${each.className} at ${Math.round(x)},${Math.round(line.top)}`));
+  }));
 
 function content(look: Look, url: URL): string {
   const picked = url.searchParams.get('task');
@@ -62,7 +80,7 @@ function content(look: Look, url: URL): string {
   const list = `<table class="data-table"><tbody>${rows}</tbody></table>
 <p><a class="alone" href="/plan/">The harvest plan</a></p><div class="ui-list-main"><span><a class="alone" href="/entry/">An entry</a></span></div>`;
   const late = url.searchParams.has('late');         // the rows an island draws, after the page
-  return `${url.searchParams.has('said') ? '<div class="flash-list" role="status"><p class="flash flash-success">Saved.</p></div>' : ''}<h1>Tasks</h1>
+  return `${url.searchParams.has('said') ? `<div class="flash-list" role="status"><p class="flash flash-success">${SAVED}</p><p class="flash flash-warning">${LISTED}</p></div>` : ''}<h1>Tasks</h1>
 <div id="rows">${late ? '' : list}</div>${url.searchParams.has('controls') ? CONTROLS : ''}${url.searchParams.has('asked') ? questions(look) : ''}${late ? `<template id="late">${list}</template>` : ''}${picked ? panel(look, picked, url.searchParams.has('unit')) : ''}`;
 }
 
@@ -212,20 +230,24 @@ test('nothing behind a panel is reached: on a phone nothing at all, on a desk no
   });
 });
 
-test('what the page says of a save, or of being signed out, is seen over a panel that covers it', { skip: skipWithout(BROWSERS) }, async () => {
+test('every word the page says of a save, or of being signed out, is seen while a panel is open, at every width', { skip: skipWithout(BROWSERS) }, async () => {
   await each(async (look, origin, browser) => {
-    const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await tab.goto(`${origin}/?task=22&unit&said`);
-    await tab.waitForFunction(() => document.activeElement?.hasAttribute('data-panel'), undefined, { timeout: 5000 });
-    await tab.evaluate(() => {                              // as frontend/stale.ts shows it
-      for (const line of document.querySelectorAll<HTMLElement>('#page-old, #page-old [data-old="signedout"]')) line.hidden = false;
-    });
-    for (const line of ['.flash-success', '#page-old [data-old="signedout"]']) {
-      assert.equal(await tab.evaluate((selector) => {
-        const box = document.querySelector(selector)?.getBoundingClientRect();
-        const at = box ? document.elementFromPoint(box.left + 8, box.top + 8) : null;
-        return at?.closest(selector) != null && at.closest('[inert]') === null;
-      }, line), true, `${look}: ${line} is hidden behind the panel`);
+    const tab = await browser.newPage();
+    for (const width of [390, 481, 640, 768, 1024, 1280, 1440, 1600]) {
+      await tab.setViewportSize({ width, height: 900 });
+      const closes: number[] = [];
+      for (const query of ['task=22&unit', 'task=22&unit&said', 'task=22&said', 'said']) {        // over the page in both looks; a task's own panel; none
+        const said = `${look} ${width} ?${query}`;
+        await tab.goto(`${origin}/?${query}`);
+        if (query.startsWith('task')) await tab.waitForFunction(() => document.activeElement?.hasAttribute('data-panel'), undefined, { timeout: 5000 });
+        await tab.evaluate(() => {                          // as frontend/stale.ts shows it
+          for (const line of document.querySelectorAll<HTMLElement>('#page-old, #page-old [data-old="signedout"]')) line.hidden = false;
+        });
+        assert.equal(await tab.locator('.flash:visible').count(), query.includes('said') ? 3 : 1, said);
+        assert.deepEqual(await hiddenWords(tab), [], `${said}: words the panel lies over`);
+        if (query.includes('unit')) closes.push(await tab.evaluate(() => document.querySelector('[data-panel-close]')?.getBoundingClientRect().top ?? -1));
+      }
+      assert.equal(closes[1], closes[0], `${look} ${width}: what a save says moves the panel's Close`);
     }
     await tab.close();
   });

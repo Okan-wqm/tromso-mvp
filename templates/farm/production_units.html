@@ -81,7 +81,7 @@
             <th scope="col" class="num">{% trans "Biomass" %}</th>
             <th scope="col">{% trans "Density · capacity" %}</th>
             {% if show_feeding %}<th scope="col" class="num"><abbr title="{% trans "Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the last weighing" %}">{% trans "bFCR" %}</abbr></th>{% endif %}
-            <th scope="col" class="num"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only" %}">{% trans "Survival here" %}</abbr></th>
+            <th scope="col" class="num"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Survival here" %}</abbr></th>
             {% if show_water %}<th scope="col" class="num">{% trans "Temp. (°C)" %}</th><th scope="col" class="num">{% trans "O₂ (mg/L)" %}</th>{% endif %}
             {% if show_feeding %}<th scope="col">{% trans "Last fed" %}</th>{% endif %}
             <th scope="col" class="sticky-end"><span class="sr-only">{% trans "Actions" %}</span></th>

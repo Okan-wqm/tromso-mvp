@@ -33,7 +33,7 @@ pub async fn ingest(url: &str) -> Client {
 pub async fn reset(a: &Client) {
     a.batch_execute(
         "TRUNCATE sensors_reading, sensors_channel_state, sensors_device_state, sensors_ingest_status, \
-         sensors_dead_letter, sensors_calibration; \
+         sensors_dead_letter, sensors_device_listening, sensors_calibration; \
          DELETE FROM sensors_channel; DELETE FROM sensors_device; DELETE FROM sensors_payload_format; \
          DELETE FROM sensors_connection; DELETE FROM sites WHERE code LIKE 'ZZ%';",
     )

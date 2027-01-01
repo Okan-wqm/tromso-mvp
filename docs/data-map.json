@@ -1741,6 +1741,7 @@
         "alarms/tests/test_review_size.py",
         "alarms/tests/test_review_transports.py",
         "alarms/tests/test_snooze.py",
+        "alarms/tests/test_tally.py",
         "alarms/tests/test_told_again.py",
         "alarms/tests/test_told_now.py"
       ]
@@ -4817,6 +4818,7 @@
         "alarms/tests/test_said.py",
         "alarms/tests/test_same_minute.py",
         "alarms/tests/test_snooze.py",
+        "alarms/tests/test_tally.py",
         "alarms/tests/test_told_now.py",
         "alarms/tests/test_who_ends_a_level.py",
         "alarms/tests/test_worker.py"
@@ -5595,8 +5597,10 @@
         "farm/tests/test_treatment_source.py",
         "farm/tests/test_unit_status_voided.py",
         "farm/tests/test_water.py",
+        "farm/tests/test_water_again.py",
         "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_points.py",
+        "farm/tests/test_water_unusual.py",
         "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
@@ -5697,6 +5701,7 @@
         "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_tasks_out_of_sight.py",
+        "experiments/tests/test_water_questions_sealed.py",
         "monitoring/tests/test_boards.py",
         "monitoring/tests/test_designer.py",
         "monitoring/tests/test_pages.py",
@@ -5712,6 +5717,7 @@
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
         "sensors/tests/test_freshness_asks.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_ph_scale.py",
@@ -6074,6 +6080,7 @@
           "how": "system",
           "why": "written by core.softdelete.execute when a delete clears the link",
           "read_by": [
+            "alarms",
             "config",
             "core",
             "core/database",
@@ -6098,6 +6105,7 @@
             "templates"
           ],
           "shown_at": [
+            "alarms",
             "config",
             "core",
             "core/database",
@@ -10826,6 +10834,8 @@
         "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_treatment_again_sealed.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_water_limit_effect_sealed.py",
+        "experiments/tests/test_water_questions_sealed.py",
         "experiments/tests/test_water_waiting_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
@@ -11652,6 +11662,7 @@
         "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_water_questions_sealed.py",
         "experiments/tests/test_water_waiting_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
@@ -16228,6 +16239,7 @@
       },
       "tests": [
         "farm/tests/test_cleaner_fish.py",
+        "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeds.py"
@@ -18504,7 +18516,9 @@
         "farm/tests/test_fast_first_day.py",
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
+        "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_export.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_gone_past.py",
         "farm/tests/test_midnight_edges.py",
@@ -19528,6 +19542,7 @@
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_fasting_clock_change.py",
+        "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeds.py",
@@ -19864,6 +19879,7 @@
             "config",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/handling",
             "farm/health",
             "farm/stock",
@@ -19878,6 +19894,7 @@
             "config",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/handling",
             "farm/health",
             "inventory",
@@ -26656,11 +26673,13 @@
           "why": "what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with",
           "read_by": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water"
           ],
           "shown_at": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water"
           ],
@@ -30051,6 +30070,7 @@
         "farm/tests/test_tanks.py",
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_water.py",
+        "farm/tests/test_water_export.py",
         "farm/tests/test_water_points.py",
         "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_clocks.py",
@@ -35583,12 +35603,14 @@
           "why": "",
           "read_by": [
             "farm",
-            "farm/resources"
+            "farm/resources",
+            "farm/water"
           ],
           "shown_at": [
             "the read page of systems",
             "farm",
-            "farm/resources"
+            "farm/resources",
+            "farm/water"
           ],
           "unread": "information: as typed: the units’ water is worked out from the units",
           "unseen": ""
@@ -37008,6 +37030,7 @@
             "farm/health",
             "farm/resources",
             "farm/stock",
+            "farm/water",
             "monitoring",
             "reports",
             "reports/compute"
@@ -37019,6 +37042,7 @@
             "farm/health",
             "farm/resources",
             "farm/stock",
+            "farm/water",
             "monitoring",
             "reports",
             "reports/compute"
@@ -37041,6 +37065,7 @@
             "farm/health",
             "farm/resources",
             "farm/stock",
+            "farm/water",
             "reports/compute"
           ],
           "shown_at": [
@@ -37049,6 +37074,7 @@
             "farm/health",
             "farm/resources",
             "farm/stock",
+            "farm/water",
             "reports/compute"
           ],
           "unread": "",
@@ -37551,6 +37577,7 @@
         "farm/tests/test_basis_voided.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",
+        "farm/tests/test_calculator_volume.py",
         "farm/tests/test_charts_of.py",
         "farm/tests/test_cleaner_ration.py",
         "farm/tests/test_core_refusal.py",
@@ -40195,6 +40222,7 @@
         "farm/tests/test_partial_treatment.py",
         "farm/tests/test_reads_of_the_days_asked.py",
         "farm/tests/test_second_approval_said_first.py",
+        "farm/tests/test_state_after_save.py",
         "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_dose.py",
@@ -40658,6 +40686,32 @@
           ],
           "unread": "",
           "unseen": ""
+        },
+        {
+          "name": "ask_change",
+          "field": "ask_change",
+          "type": "numeric(8, 2)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WaterFreshnessForm › Freshness"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/resources",
+            "farm/water"
+          ],
+          "shown_at": [
+            "the read page of water freshness",
+            "farm",
+            "farm/resources",
+            "farm/water"
+          ],
+          "unread": "",
+          "unseen": ""
         }
       ],
       "constraints": [
@@ -40677,6 +40731,12 @@
         },
         {
           "name": "chk_water_freshness_sample_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_water_freshness_ask_change",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -40742,6 +40802,7 @@
           "fields": {
             "fresh_hours": "Freshness",
             "sample_days": "Freshness",
+            "ask_change": "Freshness",
             "version": ""
           }
         }
@@ -40763,10 +40824,12 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/test_derived_fresh.py",
+        "farm/tests/test_migration_ask_change.py",
         "farm/tests/test_migration_sample_days.py",
         "farm/tests/test_phosphate.py",
         "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_ionic_inputs.py",
+        "farm/tests/test_water_unusual.py",
         "farm/tests/test_water_waiting.py",
         "experiments/tests/test_water_waiting_sealed.py",
         "alarms/tests/test_freshness.py"
@@ -41360,6 +41423,8 @@
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_crossed.py",
+        "farm/tests/test_water_limit_effect.py",
+        "experiments/tests/test_water_limit_effect_sealed.py",
         "monitoring/tests/__init__.py",
         "monitoring/tests/test_big.py",
         "monitoring/tests/test_extras.py",
@@ -41375,7 +41440,8 @@
         "alarms/tests/test_reaction.py",
         "alarms/tests/test_refused_sensor_ph.py",
         "alarms/tests/test_refused_water.py",
-        "alarms/tests/test_said.py"
+        "alarms/tests/test_said.py",
+        "alarms/tests/test_tally.py"
       ]
     },
     {
@@ -42300,6 +42366,25 @@
           ],
           "unread": "",
           "unseen": ""
+        },
+        {
+          "name": "replaces",
+          "field": "replaces",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "farm/water"
+          ],
+          "shown_at": [
+            "farm/water"
+          ],
+          "unread": "",
+          "unseen": ""
         }
       ],
       "constraints": [
@@ -42523,7 +42608,8 @@
             "source": "",
             "ph_scale": "",
             "phosphate_unit": "",
-            "notes": ""
+            "notes": "",
+            "replaces": ""
           }
         },
         {
@@ -42596,13 +42682,16 @@
         "farm/tests/test_sample_clock.py",
         "farm/tests/test_stale_temperature.py",
         "farm/tests/test_water.py",
+        "farm/tests/test_water_again.py",
         "farm/tests/test_water_history_page.py",
         "farm/tests/test_water_ionic_inputs.py",
+        "farm/tests/test_water_limit_effect.py",
         "farm/tests/test_water_oxygen_basis.py",
         "farm/tests/test_water_points.py",
         "farm/tests/test_water_resolver.py",
         "farm/tests/test_water_review3.py",
         "farm/tests/test_water_sources.py",
+        "farm/tests/test_water_unusual.py",
         "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
@@ -42616,6 +42705,7 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_water_questions_sealed.py",
         "experiments/tests/test_water_waiting_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
@@ -43356,6 +43446,7 @@
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
+        "reports/tests/test_changed.py",
         "reports/tests/test_lice.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_rawdata.py",
@@ -60046,12 +60137,16 @@
           "why": "the person who recorded it",
           "read_by": [
             "farm",
+            "farm/feeding",
             "farm/stock",
+            "farm/water",
             "reports"
           ],
           "shown_at": [
             "farm",
+            "farm/feeding",
             "farm/stock",
+            "farm/water",
             "reports"
           ],
           "unread": "",
@@ -64375,7 +64470,8 @@
         "alarms/tests/test_migration_place.py",
         "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_pages.py",
-        "alarms/tests/test_queue_repair.py"
+        "alarms/tests/test_queue_repair.py",
+        "alarms/tests/test_tally.py"
       ]
     },
     {
@@ -64740,6 +64836,7 @@
           ],
           "shown_at": [
             "the read page of alarm rules",
+            "alarms",
             "sensors"
           ],
           "unread": "",
@@ -64988,7 +65085,8 @@
         "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_pages.py",
         "alarms/tests/test_queue_repair.py",
-        "alarms/tests/test_said.py"
+        "alarms/tests/test_said.py",
+        "alarms/tests/test_tally.py"
       ]
     },
     {
@@ -66255,6 +66353,7 @@
             "sensors/models"
           ],
           "shown_at": [
+            "alarms",
             "monitoring",
             "sensors"
           ],
@@ -66285,6 +66384,7 @@
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "monitoring",
             "sensors"
           ],
@@ -66434,12 +66534,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "monitoring",
             "reports",
             "sensors"
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "monitoring",
             "sensors"
           ],
@@ -68188,6 +68290,7 @@
       },
       "tests": [
         "sensors/tests/test_contract.py",
+        "sensors/tests/test_heard.py",
         "alarms/tests/test_clock.py"
       ]
     },
@@ -68708,13 +68811,11 @@
           "how": "system",
           "why": "not editable: set by the code",
           "read_by": [
-            "config",
             "sensors",
             "sensors-ingest/src",
             "sensors/models"
           ],
           "shown_at": [
-            "config",
             "sensors"
           ],
           "unread": "",
@@ -69774,6 +69875,218 @@
         "sensors/tests/test_topics_apart.py",
         "alarms/tests/test_clock.py",
         "alarms/tests/test_critical_stays.py"
+      ]
+    },
+    {
+      "app": "sensors",
+      "model": "DeviceListening",
+      "table": "sensors_device_listening",
+      "description": "Until when somebody listens to a sensor device, and its newest message meanwhile; removed a day after.",
+      "columns": [
+        {
+          "name": "device_id",
+          "field": "device_id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "until",
+          "field": "until",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "ten minutes from the press (sensors.services.LISTEN_FOR)",
+          "read_by": [
+            "sensors",
+            "sensors-ingest/src",
+            "sensors/management/commands"
+          ],
+          "shown_at": [
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "payload",
+          "field": "payload",
+          "type": "bytea",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "sensors",
+            "sensors-ingest/src",
+            "sensors/models"
+          ],
+          "shown_at": [
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "payload_len",
+          "field": "payload_len",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest: the whole message's size",
+          "read_by": [
+            "sensors",
+            "sensors-ingest/src"
+          ],
+          "shown_at": [
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "received_at",
+          "field": "received_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest: when it came",
+          "read_by": [
+            "sensors",
+            "sensors-ingest/src"
+          ],
+          "shown_at": [
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_sensors_device_listening_message",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_sensors_device_listening_payload",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_sensors_device_listening_len",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "sensors.views.device_listen",
+              "url_names": [
+                "sensors:device_listen"
+              ],
+              "routes": [
+                "/sensors/devices/<uuid:pk>/listen/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "sensors.views.device_listen",
+              "url_names": [
+                "sensors:device_listen"
+              ],
+              "routes": [
+                "/sensors/devices/<uuid:pk>/listen/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "deleted by manage.py sensors_housekeeping a day after the listening ended"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "sensors.views.device_listening_part",
+              "url_names": [
+                "sensors:device_listening_part"
+              ],
+              "routes": [
+                "/sensors/devices/<uuid:pk>/listening/part/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "sensors:device_edit",
+              "url_names": [
+                "sensors:device_edit"
+              ],
+              "routes": [
+                "/sensors/devices/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "Listen for ten minutes, on the Last message tab of a device; logged. The ingest keeps the newest message only while somebody listens.",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Sensors",
+        "masked": [
+          "payload"
+        ],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_data_access.py",
+        "experiments/tests/test_heard_sealed.py",
+        "sensors/tests/test_contract.py",
+        "sensors/tests/test_heard.py",
+        "sensors/tests/test_operations.py"
       ]
     },
     {

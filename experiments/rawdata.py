@@ -3,8 +3,9 @@ clean data and keeps it confidential; the analysis is the experiment owner's, on
 
 One row per value recorded on a tank of the experiment on its days (each placement, read.cells): the feeding records
 fed to the experiment's fish (read.feed_target), the stock lines (counts and weights: stocked, died, weighed,
-moved), the sea-lice counts and the water measured at the tank's own sampling points or its system's; and a row for a tank
-that left before its last booked day, with the reason typed. Beside what was recorded, each tank has two rows `daily` for
+moved; the source says the operation, the line and the batch: `cull sampling` for fish taken as samples, which are no
+loss in the survival, `cull cull` for every other cull), the sea-lice counts and the water measured at the tank's own
+sampling points or its system's; and a row for a tank that left before its last booked day, with the reason typed. Beside what was recorded, each tank has two rows `daily` for
 every day that is over (read.daily): `count`, its fish at the end of the day, and `biomass_kg_estimated`, their biomass at
 the weight the pages estimate, named so on every day (on a weighing's own it is the weight measured): the source says the
 day of the weighing it runs from and what it lacks, and the value is empty on a day without an estimate, the source saying
@@ -31,6 +32,7 @@ from farm.models.site import zone_of
 from farm.feeding import read as feeding_read
 from farm.health import read as health_read
 from farm.stock import read as stock_read
+from farm.stock.survival import as_sample
 from farm.water import read as water_read
 from farm.water.parameters import COLUMNS as WATER_COLUMNS
 
@@ -106,7 +108,8 @@ def rows(experiment):
                       _estimate(tank_day), 'biomass_kg_estimated', '' if kilos is None else _number(round(kilos, 3))))
     for line in stock_read.lines_of(units, first, last):
         for cell in places(line.unit_id, line.operation.date):
-            add(cell, line.operation.date, '', 'stock', f'{line.operation.kind} {line.kind} {line.batch.code}',
+            kind = line.reason if as_sample(line.kind, line.reason) else line.kind
+            add(cell, line.operation.date, '', 'stock', f'{line.operation.kind} {kind} {line.batch.code}',
                 [(name, getattr(line, name)) for name in STOCK_VALUES])
     for count in health_read.lice_counts(units, first, last):
         for cell in places(count.unit_id, count.date):

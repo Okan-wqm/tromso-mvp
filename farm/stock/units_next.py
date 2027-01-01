@@ -21,7 +21,8 @@ from farm.water.evaluate import Status
 FCR_SAID = ('Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the '
             'last weighing')
 # what the classic header's abbreviation says of the survival column (7-G2: the stay's, the batch's under it)
-SURVIVAL_SAID = 'Of the fish that came into this unit, since they came: dead fish only'
+SURVIVAL_SAID = ('Of the fish that came into this unit, since they came: dead fish only. Fish taken '
+                 'as samples are left out: they are not counted as deaths')
 # a value that cannot be evaluated is never drawn as an OK one: its figure in the warning chip, as its point's status
 VALUE_CHIP = {'critical': 'critical', 'warning': 'warning', 'stale': 'stale', 'unevaluated': 'warning'}
 POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',

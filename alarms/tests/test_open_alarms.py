@@ -222,6 +222,9 @@ class OpenHistoryTests(OpenWorld, TransactionTestCase):
         ]
         for sql, params in steps:
             rows(sql, params)
+            # The next one, and the queues' triggers, join what this one wrote. A trigger keeps the plan of its first row, made
+            # for tables with none, and met 50,000 rows with it one by one (over 40 minutes): said anew, it plans again.
+            rows(f'ANALYZE {sql.split()[2]}, alarm_open, alarm_unmirrored_events')
         rows('VACUUM ANALYZE ' + ', '.join(HISTORY_TABLES) + ', alarm_open, alarm_unmirrored_events')
         return STEP
 

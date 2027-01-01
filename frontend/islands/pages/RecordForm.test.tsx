@@ -186,3 +186,20 @@ test('an info notice of a dialog keeps its line breaks and says the info glyph, 
   const region = page.indexOf('aria-live="polite"');
   assert.ok(region > page.indexOf('ui-form-body') && region < page.indexOf('type="submit"'), 'after the fields, before the submit');
 });
+
+test('a part the server draws is a polled element that says it loads until the first answer', async () => {
+  const { RecordForm } = await import('./RecordForm.js');
+  const props = {
+    form: { action: '/devices/1/', multipart: false, hidden: [], errors: [], tabs: [{ key: 'form', label: '', help: null, hasErrors: false,
+      fieldsets: [{ label: '', help: null, fields: [] }] }] },
+    csrfToken: 't', submit: 'Save', cancel: { href: '/back/', label: 'Cancel' }, optional: 'optional', tabsLabel: 'Device',
+    hasErrors: '(has errors)', delete: null, history: null, danger: false,
+    intro: [{ kind: 'live' as const, url: '/devices/1/listening/part/', seconds: 5, loading: 'Loading…' }],
+  };
+  const page = renderToStaticMarkup(<RecordForm {...props} />);
+  const part = /<div[^>]*data-poll="\/devices\/1\/listening\/part\/"[^>]*>(.*?)<\/div>/.exec(page);
+  assert.ok(part, 'frontend/poll.ts finds it');
+  assert.equal(attr(part[0], 'data-poll-every'), '5');
+  assert.equal(attr(part[0], 'data-poll-state'), 'loading');
+  assert.equal(squash(part[1] ?? ''), 'Loading…');
+});

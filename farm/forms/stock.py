@@ -273,23 +273,31 @@ class HandlingChecked:
         return self._handling
 
 
-class LooksWrong:
-    """A dialog whose figures are asked about when they look typed wrong (farm/stock/unusual.py: a zero too many, the wrong
-    unit, yesterday's date): the box that says they are right, whose value is the fingerprint of the questions shown, and
-    the day the dialog was opened, at the farm, travelling hidden. Goes with `Acknowledged`, which shows the box once it
-    is asked for."""
+class FiguresAsked:
+    """A dialog whose figures are asked about when they look typed wrong: the box that says they are right, whose value is the
+    fingerprint of the questions shown. Goes with `Acknowledged`, which shows the box once it is asked for."""
+
+    figures_help = _('Check them against the unit and what you counted or weighed. Going on is stored with what is shown '
+                     'here and logged as critical.')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['unusual_ack'] = forms.CharField(
-            label=_('The figures are right'), required=False, widget=AcknowledgeInput,
-            help_text=_('Check them against the unit and what you counted or weighed. Going on is stored with what is shown '
-                        'here and logged as critical.'))
-        self.fields['opened_on'] = forms.DateField(required=False, widget=forms.HiddenInput)
+            label=_('The figures are right'), required=False, widget=AcknowledgeInput, help_text=self.figures_help)
 
     def add_service_error(self, error):
-        self.fields['unusual_ack'].widget.fingerprint = getattr(error, 'unusual', '')
+        # Another question asked after these were answered: the box stays ticked, with what was answered (the service reads it again).
+        self.fields['unusual_ack'].widget.fingerprint = getattr(error, 'unusual', self.cleaned_data.get('unusual_ack', ''))
         super().add_service_error(error)
+
+
+class LooksWrong(FiguresAsked):
+    """A stock operation's (farm/stock/unusual.py: a zero too many, the wrong unit, yesterday's date), with the day the dialog was
+    opened, at the farm, travelling hidden."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['opened_on'] = forms.DateField(required=False, widget=forms.HiddenInput)
 
     @property
     def answer(self):

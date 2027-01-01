@@ -32,9 +32,10 @@ class DiseaseNotices:
     def told(self, events):
         """{health event id: Notified} of the events a notice was filed for (a disease notice, or a welfare notice that
         came of the event): when and with which receipt is the first filing's, the diagnoses are those the notices name as
-        they were filed last, so what a correction replaced is not told any more."""
+        they were filed last, so what a correction replaced is not told any more. Of two filed in one minute the first is the
+        one made first: a correction is made after what it corrects."""
         filed = list(Report.objects.filter(kind__in=HEALTH_EVENT_KINDS, health_event__in=events,
-                                           submitted_at__isnull=False).select_related('snapshot').order_by('submitted_at'))
+                                           submitted_at__isnull=False).select_related('snapshot').order_by('submitted_at', 'created_at'))
         replaced = {report.corrects_id for report in filed}
         first, diagnoses = {}, {}
         for report in filed:

@@ -69,6 +69,8 @@ class Reagent:
 REAGENTS = [Reagent(key, *NAMES[key], molar_mass, dic, alkalinity, angle)
             for key, molar_mass, dic, alkalinity, angle in native.reagents()]
 BY_KEY = {reagent.key: reagent for reagent in REAGENTS}
+# Those weighed from a bag or a can, whose label says a strength: a gas is added or stripped as itself.
+WEIGHED = [reagent for reagent in REAGENTS if reagent.key not in ('co2', 'degas')]
 # The source's starting choice (WaterChemistryPage.tsx).
 DEFAULT_REAGENTS = ['nahco3', 'naoh', 'co2', 'degas']
 
@@ -82,6 +84,7 @@ class Dose:
     grams: float | None             # in the volume; None without a volume
     delta_dic: float                # mmol/L
     delta_alkalinity: float         # meq/L
+    product = None                  # what to weigh of the product on the shelf: said of a ShelfDose alone
 
     @property
     def mg_l(self):
@@ -91,6 +94,22 @@ class Dose:
     @property
     def kilograms(self):
         return None if self.grams is None else self.grams / 1000
+
+
+@dataclass(frozen=True)
+class ShelfDose(Dose):
+    """A dose weighed as a product whose label says its strength. A kind of its own: the core's dose knows no product, and is
+    what the golden reference holds (chemcore/golden)."""
+    strength: float                 # the % by weight of the reagent in the product
+
+    @property
+    def product(self):
+        """How much of the product holds the dose: grams for the volume, or g per m³ without one."""
+        return (self.mg_l if self.grams is None else self.grams) * 100 / self.strength
+
+    @property
+    def product_kilograms(self):
+        return self.product / 1000
 
 
 @dataclass(frozen=True)
@@ -117,12 +136,16 @@ def at_target(start, end):
     return native.at_target(tuple(start), tuple(end))
 
 
-def recipes(start, end, chosen, volume=None, air=None):
+def recipes(start, end, chosen, volume=None, air=None, strengths=None):
     """The recipes from the water to the target with the chosen reagents (keys), practical ones first, at most
     MAX_RECIPES; none when the water is at the target. `air`: (the water's Equilibria, the air's CO₂ in mg/L) to flag
-    a recipe whose stripping would end below the air's CO₂ whichever of its doses goes first."""
-    return [Recipe([Dose(BY_KEY[key], concentration, grams, delta_dic, delta_alkalinity)
-                    for key, concentration, grams, delta_dic, delta_alkalinity in made['doses']],
+    a recipe whose stripping would end below the air's CO₂ whichever of its doses goes first. `strengths`: {key: % by weight} of the
+    products on the shelf: how much of one to weigh is said beside the pure amount, which stays the core's."""
+    def dose(key, *amounts):
+        strength = (strengths or {}).get(key)
+        return Dose(BY_KEY[key], *amounts) if strength is None else ShelfDose(BY_KEY[key], *amounts, strength)
+
+    return [Recipe([dose(*amounts) for amounts in made['doses']],
                    made['waypoint'], made['below_air'], made['counter_productive'], made['priority'])
             for made in native.recipes(tuple(start), tuple(end), list(chosen), volume, air)]
 

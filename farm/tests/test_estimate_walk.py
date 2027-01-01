@@ -24,7 +24,7 @@ from ..feeding.views import next_meal
 from ..handling import check
 from ..models import Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, Tank
 from ..stock import services as stock_services
-from .helpers import correction_window, make_species, role, stock_fish
+from .helpers import correction_window, make_species, one_sum_of_the_fish, role, stock_fish
 from .test_feeding import FEEDING_KEEPER
 from .test_protocols import ProtocolTestCase
 from .test_stock import STOCK_KEEPER, make_unit
@@ -281,6 +281,7 @@ class LargeFarmTests(CostCase):
 class ConstancyTests(CostCase):
     UNITS, DAYS_BACK = 6, 60
 
+    @one_sum_of_the_fish
     def test_the_statements_do_not_grow_with_the_units(self):
         """6 units against 24 with the same history: the same statements (measured once first, so what a first
         request reads once, the rights and the settings, is read before either is counted)."""

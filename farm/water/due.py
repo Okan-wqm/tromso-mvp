@@ -13,11 +13,11 @@ nothing was sampled there would be said of work they are not told of."""
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from django.db.models import Count, Max, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from core import sealing
-from farm.models import Tank, WaterMeasurement
+from farm.models import SamplingPoint, Tank, WaterMeasurement
 from farm.models.water_point import local_time, owner_key
 from farm.stock import read as stock_read
 
@@ -25,6 +25,7 @@ from . import freshness, parameters, read, sources
 from .evaluate import is_fresh
 
 KNOWN_DAYS = 365        # how far back a value of a parameter says that it is measured at a place
+TODAY_DAYS = 2          # how far back today on a site's clock can have begun
 
 
 @dataclass(frozen=True)
@@ -80,11 +81,16 @@ def _hidden(point_ids, since):
 
 
 def _sampled(point_ids, codes, since):
-    """{point id: {quantity: when it was last sampled there}}, one row a point."""
-    last = {code: Max('measured_at', filter=Q(**{f'{code}__isnull': False})) for code in codes}
-    rows = WaterMeasurement.objects.filter(point__in=point_ids, measured_at__gte=since).order_by().values('point_id').annotate(
-        **{f'last_{code}': newest for code, newest in last.items()})
-    return {row['point_id']: _latest((_quantity(code), row[f'last_{code}']) for code in codes) for row in rows}
+    """{point id: {quantity: when it was last sampled there}}, one row a point: each quantity's newest by the point's index, from the
+    newest sample back to the first that has it, never the whole time since. One question a quantity: asked for an oxygen unit of its
+    own, a point where it is only ever measured in the other would read them all."""
+    samples = WaterMeasurement.objects.filter(point=OuterRef('pk'), measured_at__gte=since).order_by('-measured_at')
+    has = {}
+    for code in codes:
+        has[_quantity(code)] = has.get(_quantity(code), Q()) | Q(**{f'{code}__isnull': False})
+    rows = SamplingPoint.objects.filter(pk__in=point_ids).order_by().values('pk').annotate(
+        **{f'last_{quantity}': Subquery(samples.filter(either).values('measured_at')[:1]) for quantity, either in has.items()})
+    return {row['pk']: _latest((quantity, row[f'last_{quantity}']) for quantity in has) for row in rows}
 
 
 def _latest(moments):
@@ -97,15 +103,16 @@ def _latest(moments):
 
 
 class _Taken:
-    """What was measured of some quantities at the places of some units, own and loop's, read once: the samples of the last year and the
-    sensors' latest values. `hidden_for`: how many days back a sample the person may not read leaves its places out."""
+    """What was measured of some quantities at the places of some units, own and loop's, read once: the newest sample of each in the last
+    `back` days and the sensors' latest values. `hidden_for`: how many days back a sample the person may not read leaves its places
+    out."""
 
-    def __init__(self, units, quantities, hidden_for, now):
+    def __init__(self, units, quantities, back, hidden_for, now):
         self.now, self.tiers = now, read.tiers(units, nested=False)
         self.codes = [code for code in parameters.COLUMNS if _quantity(code) in quantities]
         points = {point.pk for found in self.tiers.values() for tier in found for point in tier.points}
         self._hidden = _hidden(points, now - timedelta(days=hidden_for))
-        self._sampled = _sampled(points, self.codes, now - timedelta(days=KNOWN_DAYS))
+        self._sampled = _sampled(points, self.codes, now - timedelta(days=back))
         self._sent = sources.latest({target for found in self.tiers.values() for tier in found for target, _origin in tier.targets}, now)
         self.sensors_failed = self._sent.failed
 
@@ -135,7 +142,7 @@ def measured_today(units, code, now=None):
     units = stock_read.data_shown(units)
     if not units:
         return Today({})
-    taken, found = _Taken(units, {quantity}, 2, now), {}
+    taken, found = _Taken(units, {quantity}, TODAY_DAYS, TODAY_DAYS, now), {}
     for unit in units:
         if not taken.hidden(unit):
             last = taken.at(taken.tiers[unit.pk])[0].get(quantity)
@@ -155,7 +162,7 @@ def waiting(sites, now=None):
     units = stock_read.data_shown([unit for unit in units if unit.pk in stocked])
     if not units:
         return Due()
-    taken = _Taken(units, set(days), max(days.values()) + 1, now)
+    taken = _Taken(units, set(days), KNOWN_DAYS, max(days.values()) + 1, now)
 
     def owed(owner, wanted, last, fresh):
         today = local_time(now, owner).date()

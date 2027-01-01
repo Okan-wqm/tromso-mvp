@@ -17,15 +17,14 @@ The book is read from the counts the figures asked for begin at, not from the fa
 speed work); `folds` reads the whole of it, feeding by feeding: the plain reading every narrower one is held against.
 """
 from collections import defaultdict
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db import connection, transaction
 from django.db.models import Max, Min, Q, Sum
 
 from core import sealing
+from core.atomic import snapshot
 from core.platform import expiry_warning_days
 from farm.feeding import read as feeding_read
 from farm.models import Feed, FeedingRecord, Site
@@ -39,22 +38,6 @@ from .models import (
 )
 
 WEEK = 7
-
-
-@contextmanager
-def snapshot():
-    """One read-only REPEATABLE READ transaction around an answer's reads (the system's reading, the person's, the
-    store's): every statement in it sees the database as it stood at its first, so a feeding saved meanwhile is in all of
-    them or in none, and never shows as a difference (review REVIEW-6 F6-5, the coordinator). Read only: nothing an
-    answer reads may write, and the database refuses it if it does. Inside a transaction already open (a test's, a
-    caller's), the reads join it: its isolation was set by its own first statement."""
-    if connection.in_atomic_block:
-        yield
-        return
-    with transaction.atomic():
-        with connection.cursor() as cursor:
-            cursor.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
-        yield
 
 
 def _op(operation):

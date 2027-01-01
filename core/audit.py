@@ -119,7 +119,7 @@ class HiddenEntries(models.Expression):
         where = condition.resolve_expression(compiler.query, allow_joins=False)
         sql, params = compiler.compile(where)
         # The hidden cells once for the whole condition, whatever the number of record types it asks of.
-        return (f'(WITH {sealing.cells_read_once()} SELECT {sql})', params) if sql else ('FALSE', [])
+        return (sealing.cells_read_once(sql), params) if sql else ('FALSE', [])
 
 
 class Named(models.Expression):

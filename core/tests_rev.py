@@ -526,7 +526,7 @@ class WaterInputTests(Gate, TestCase):
             cursor.execute(
                 "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
                 "WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND ("
-                "has_table_privilege('sensors_ingest', c.oid, 'INSERT') OR has_table_privilege('sensors_ingest', c.oid, "
+                "has_table_privilege('sensors_ingest', c.oid, 'INSERT') OR has_any_column_privilege('sensors_ingest', c.oid, "
                 "'UPDATE') OR has_table_privilege('sensors_ingest', c.oid, 'DELETE') OR "
                 "has_table_privilege('sensors_ingest', c.oid, 'TRUNCATE'))")
             writes = {name for (name,) in cursor.fetchall()}

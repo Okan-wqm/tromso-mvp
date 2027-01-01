@@ -1,5 +1,7 @@
+import faulthandler
 import os
 import pickle
+import sys
 import time
 import unittest
 import warnings
@@ -98,14 +100,23 @@ class SubtestsKeptRunner(RemoteTestRunner):
     resultclass = SubtestsKeptResult
 
 
+# A class (or a part of one) still running after this many seconds is said where it stands, and again after as many: CI ends a
+# job at 45 minutes with nothing in its log of the test that kept it (run 53046318263). The longest takes about 12 minutes.
+STALLED_SECONDS = 15 * 60
+
+
 def run_subsuite_timed(args):
     """Django's own run of a subsuite in a worker, timed with its class set-up when the run keeps a record (TEST_RECORD:
     config.test_shards, the timing file CI's shards are planned by). Its tests are taken before the run: a suite lets go
     of each test once it has run (unittest's TestSuite puts None in its place), which named every class NoneType in
-    CI run 47512501678."""
+    CI run 47512501678. A run that stands still says where (STALLED_SECONDS), and goes on."""
     tests = list(args[2])
     started = time.monotonic()
-    done = ParallelTestSuite.run_subsuite(args)
+    faulthandler.dump_traceback_later(STALLED_SECONDS, repeat=True, file=sys.__stderr__)
+    try:
+        done = ParallelTestSuite.run_subsuite(args)
+    finally:
+        faulthandler.cancel_dump_traceback_later()
     if os.environ.get('TEST_RECORD'):
         test_shards.record_time(os.environ['TEST_RECORD'], tests, time.monotonic() - started,
                                 'transaction' if one_by_one(tests[0]) else 'case')
@@ -215,6 +226,8 @@ class FastPasswordRunner(DiscoverRunner):
         if self._clock is not None:
             self._clock.stop()
         super().teardown_test_environment(**kwargs)
+        if os.environ.get('TEST_RECORD'):
+            print(test_shards.log_times(os.environ['TEST_RECORD']))
 
     def setup_databases(self, **kwargs):
         # The parallel workers each get a copy of the test database, and PostgreSQL copies a database only while

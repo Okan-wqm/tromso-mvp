@@ -1,7 +1,7 @@
 # Chapter 2: sites, production departments, systems, tanks, ponds and cages, sampling points, the sites' clocks
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` f3794bf8 (2026-12-04), on the branch
-`wip/behaviour-ch02-03`; every claim cites the file and line it was read from. The end-to-end walk of this chapter is
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` f3794bf8 (2026-12-04);
+every claim cites the file and line it was read from, as the lines stood then. The end-to-end walk of this chapter is
 `FarmStory.chapter_02` in `farm/tests/story_ch02_03.py`, run by `farm/tests/test_e2e_ch02_03.py` after chapters 0 and 1.
 
 ## 2.1 Pages and actions
@@ -73,13 +73,11 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   check) (farm/models/production_department.py:69-90).
 - **The site is fixed once the department is created** (farm/forms/production_department.py:13). A department left
   without a site is put back by the owner's rule (farm/models/production_department.py:92-141).
-- **The Manager is chosen only by someone with Everyone or with Departments: Edit (the office departments).** Anyone
-  else sees the field disabled, and a manager forged into their POST is ignored (farm/forms/production_department.py:43-47).
+- **The Manager is chosen only by someone with Everyone on Employees**, as an office department's is. Anyone
+  else sees the field disabled, and a manager forged into their POST is ignored (hr/forms/department_manager.py
+  `offer_manager`, hr/scope.py `names_managers`).
   Walked: a person who may edit production departments and holds some HR rights (Shift schedule: Read and Crew), but
-  neither Everyone nor Departments: Edit, changes the capacity, and the manager forged into the POST stays as it was.
-  - Departments: Edit (the office departments' right) opens this field too: a person who holds it and Production
-    departments: Edit can make themselves the manager of a production department and reach its people (the same gap as
-    1-G11, see 2-G6).
+  not Everyone, changes the capacity, and the manager forged into the POST stays as it was.
 
 ### Systems
 - Code is unique per site. The department must be on the system's site, and the parent on the same site and not
@@ -269,7 +267,7 @@ test_tanks.py, test_water_points.py, test_clocks.py, test_setup_lists_next.py, t
 | 2-G3 | low (FIXED by the facility fixer: water capacity, in use since and notes are on the site's form, the first two marked "Information only"; `is_active`, `facilities`, `settings`, `metadata` stay in the database, off the pages, with their reason in the data map) | **The Site table has columns no page writes or shows**: `is_active` beside `status`, `water_capacity_m3`, `established_date`, `facilities`, `settings`, `metadata`, `notes`. Two flags can disagree (the source's fault, removed elsewhere). | farm/models/site.py:101, 130-144 |
 | 2-G4 | low | **A system's total volume and max biomass are typed, not summed from its units**, and nothing compares them. | farm/models/system.py:86-93 |
 | 2-G5 | low | **Sampling points' flows and shares are design values**: there are no measured flows and no outlet→inlet links (the mass balance is not built). | farm/models/water_point.py:10-13 |
-| 2-G6 | medium | **Departments: Edit opens the production departments' Manager field.** The guard lets in Everyone or Departments: Edit (the office departments' right). A person whose role holds Production departments: Edit and Departments: Edit can therefore make themselves manager of a production department and reach its people; with HR's rights besides (Shift schedule, Attendance, Leave requests: Edit) also their plans, attendance and leave types, sick leave included. This is the same gap as 1-G11 and belongs on the owner's list beside it. Not fixed here. | farm/forms/production_department.py:43-47 |
+| 2-G6 | closed (with 1-G11) | Departments: Edit opened the production departments' Manager field, so a person who held it and Production departments: Edit could make themselves the manager of a production department and reach its people. Only a holder of Everyone names a manager, of either kind of department. | hr/scope.py `names_managers`; hr/tests/test_who_names_managers.py |
 | 2-G7 | low | **Other unlocalised numbers of the same class (`format(x.normalize(), 'f')`)** in core/already.py:140-142 (the "already recorded" page's values), farm/resources/feed.py:13 and sensors/forms.py:156. They belong to chapters 4, 8 and 9: to be checked there, not widened here. | core/already.py:140-142; farm/resources/feed.py:13; sensors/forms.py:156 |
 | 2-G8 | **medium** (FIXED on main by core-fixes-1) | **A unit's water origin changes with no activity-log row.** The unit form has `water_origin`, but the unit's logged fields (`LOGGED_FIELDS`) leave it out, and an update whose two snapshots are equal writes no row: the version moves, the log says nothing. Yet the origin decides how NH3 and CO2 are worked out and closes an alarm of its own. Fixed by rule: the unit's logged fields are read from its form (farm/resources/tank.py `logged_fields`), and every tab crud writes is held by the guard core/tests_logged_fields.py (each column a form saves, changed alone, must change the log; and each column a row list's form saves, its row's log line), which found three more of the class, now logged: a document's file replaced by one of the same name (red in CI run 47515600847), an experiment team member's days, a channel calibration's note and a sensitivity test's other substance (review 1 of core-fixes-1, M2). Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550): no entry for the origin's change; the guard named it. HR's service-written tabs log from their services' own lists, outside the guard. | farm/forms/tank.py:89-90; farm/resources/tank.py:14-18, 46-50; core/audit.py:350-355; farm/models/tank.py:363-367 |
 | 2-G9 | **medium** (FIXED on main by core-fixes-1) | **A system whose units hold fish can be deleted.** Its delete asks only for a withdrawal; its units are detached (SET_NULL), so the units' own blocker (fish) is never asked. The units leave the loop, the loop's middle point and probe bindings go out of sight (a unit without its own sample read its water from them), and restoring the system does not put the units back in it: each is re-entered. Fixed: the delete is refused while a unit in it, or in a loop nested in it, holds fish (System.delete_blockers, en/nb/tr), and the restore of a delete puts back the units it took out (core.models.DetachedLink, `AuditedModel.relinked_on_restore`), saying in the reader's language what it leaves as it is (a unit deleted, moved or refused since); a restore that would put back a unit the person may not see (a sealed experiment's) is refused to them unnamed and keeps the link (review 1 of core-fixes-1, M1). Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550). Still open (review 1, L3, L4): a unit put into another loop and taken out again after the delete is put back by the restore; a unit edited into the loop while the loop is being deleted is not locked out. | farm/models/system.py:216-224; farm/models/tank.py:353-355; core/softdelete.py:196-225 |

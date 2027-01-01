@@ -917,7 +917,11 @@ write, and the withdrawals are worked out once for the round; only when its deat
 person may not read are no row, and nothing says so. Weighed dead fish and deaths under a health event are recorded from the
 unit.
 What a round is, this one, the feeding round (`/operations/feeding/board/round/`) and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
-the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`.
+the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. On a phone
+the places stand behind one button that names them ("Test Site North · Hall A") as soon as there are rows: whoever walks the hall
+chose them once, and the first unit with its field is then in sight. While nothing is chosen, or the choice has an error or no
+rows, they stand open. It is the button of the lists' filters (`templates/ui/_folded_filters.html`), which opens by itself when the
+address sets a filter; a round's address always sets its places, so its button does not.
 
 **Fish put into water their species is not marked for are asked about** (XCK-3: the species' three ticks, fresh, brackish and
 sea water, were a label): a stocking, an opening balance, a transfer and a grading into a unit of another water type ask "The

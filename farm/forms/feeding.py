@@ -277,10 +277,8 @@ class FeedingRoundForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
     # a changed day draws the rows again, with what is recorded on it
     date = forms.DateField(label=_('Date'), widget=DayInput(attrs={'data-refresh': DRAFT}))
     time = forms.TimeField(label=_('Time of the last meal'), required=False,
-                           widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
-                           help_text=_('Optional, kept with every row: a fast is counted from it.'))
-    meals = forms.IntegerField(label=_('Meals'), required=False, min_value=1, max_value=MAX_MEALS,
-                               help_text=_('Optional, kept with every row: how many meals each amount was given in.'))
+                           widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'))
+    meals = forms.IntegerField(label=_('Meals'), required=False, min_value=1, max_value=MAX_MEALS)
 
     ack_fields = ('unusual_ack',)
 

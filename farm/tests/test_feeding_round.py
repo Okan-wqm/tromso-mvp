@@ -4,6 +4,7 @@ one dialog asks, warns of or refuses stands on its own row with what was typed k
 somebody else recorded meanwhile is said; and the estimates, the withdrawals and the store's book after it are those of the same
 feedings recorded one by one."""
 import random
+import re
 import threading
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
@@ -783,3 +784,35 @@ class LooksTests(LookPages, RoundCase):
             answer = self.post(self.sent(page, [(self.t1, {'amount_kg': '60', 'feed': self.feed})]))
             self.assertContains(answer, 'is 12.0 % of the 500.0 kg estimated in T-01', status_code=422)
             self.assertEqual('data-ui="next"' in answer.content.decode(), look == 'next')
+
+
+class PlacesFoldTests(RoundCase):
+    """Every round (templates/farm/round.html): whoever walks the hall chose the places once, so on a phone they stand behind one
+    button that names them (frontend/test/rounds.browser.test.ts holds where it is drawn and what is in sight)."""
+    BUTTON = re.compile(r'<details class="ui-filters"( open)?><summary class="ui-btn">([^<]*)<')
+    ROUNDS = ('farm:feeding_round', 'farm:mortality_round', 'farm:water_round')
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x'))
+
+    def buttons(self, view, look, **query):
+        address = '&'.join(f'{key}={value}' for key, value in {'ui': look, **query}.items())
+        page = self.client.get(f'{reverse(view)}?{address}').content.decode()
+        self.assertIn('<select name="site"', page)
+        return self.BUTTON.findall(page)
+
+    def test_the_places_stand_behind_a_button_that_names_them_once_there_are_rows(self):
+        hall = self.t1.production_department
+        for view in self.ROUNDS:
+            for look in ('classic', 'next'):
+                with self.subTest(view=view, look=look):
+                    self.assertEqual(self.buttons(view, look, site=self.bergen.pk), [('', self.bergen.name)])
+                    self.assertEqual(self.buttons(view, look, site=self.bergen.pk, production_department=hall.pk),
+                                     [('', f'{self.bergen.name} · {hall.name}')])
+                    self.assertEqual(self.buttons(view, look), [], 'nothing is chosen')
+                    self.assertEqual(self.buttons(view, look, site=self.fjord.pk, production_department=hall.pk), [], 'an error')
+
+    def test_too_many_rows_leave_the_places_open(self):
+        with mock.patch('farm.feeding.feeding_round.ROUND_ROWS', 1):
+            self.assertEqual(self.buttons(ROUND, 'next', site=self.bergen.pk), [])

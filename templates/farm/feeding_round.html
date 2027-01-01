@@ -4,11 +4,13 @@
    row for a unit's fish and one for the cleaner fish beside them: the next meal as the meal board says it, what is recorded on the
    day already, the amount given, its feed and a remark. What the service asks or refuses of a row stands right under it. On a phone
    a row is a card (frontend/cards.ts). {% endcomment %}
-{% block round_lead %}<p class="panel-help">{% trans "One row for the fish of each unit, and one for the cleaner fish beside them. Enter what was given: the next meal is said beside it, never filled in. A row without an amount is skipped, and so is 0. A second feed in a unit, a feeder, or a meal at another time is recorded from the unit itself." %}</p>{% endblock %}
+{% block round_lead %}<p class="panel-help">{% trans "One row for the fish of each unit, and one for the cleaner fish beside them. Enter what was given: the next meal is said beside it, never filled in. A row without an amount is skipped, and so is 0. The time of the last meal, which a fast is counted from, and the meals may be left empty; they are kept with every row. A second feed in a unit, a feeder, or a meal at another time is recorded from the unit itself." %}</p>{% endblock %}
 {% block round_show %}{% trans "Show the units" %}{% endblock %}
-{% block round_header %}{% with field=header.date %}{% include "registration/_field.html" %}{% endwith %}
+{% block round_header %}<div class="feeding-shared">
+    {% with field=header.date %}{% include "registration/_field.html" %}{% endwith %}
     {% with field=header.time %}{% include "registration/_field.html" %}{% endwith %}
-    {% with field=header.meals %}{% include "registration/_field.html" %}{% endwith %}{% endblock %}
+    {% with field=header.meals %}{% include "registration/_field.html" %}{% endwith %}
+    </div>{% endblock %}
 {% block round_rows %}
   <div class="ui-table-wrap">
     <table class="ui-table places-table">
@@ -26,7 +28,7 @@
           <th scope="row"><span class="unit-code">{{ row.unit.code }}</span> <span class="ui-cell-sub">{% if not one_department %}{{ row.unit.production_department.name }} · {% endif %}{% if row.cleaner %}{% trans "Cleaner fish" %} · {% endif %}{% if row.stock %}{{ row.stock.batches|join_codes }} · {% blocktrans trimmed with fish=row.stock.count|fish %}{{ fish }} fish{% endblocktrans %}{% else %}{% trans "not in the unit any more" %}{% endif %}</span>
             {% if row.placements %}<span class="ui-cell-sub">{% include "farm/_placements.html" with chips=row.placements %}</span>{% endif %}
             {% for text in row.ration %}<span class="ui-cell-sub">{{ text }}</span>{% endfor %}
-            {% for text in row.warnings %}<span class="ui-why warn-text">{{ text }}</span>{% endfor %}
+            {% for text in row.warnings %}<span class="ui-cell-sub"><span class="ui-why warn-text">{{ text }}</span></span>{% endfor %}
             {% if row.recorded %}<span class="ui-cell-sub">{% blocktrans trimmed with date=day|date:"DATE_FORMAT" said=row.recorded|join:"; " %}Recorded already on {{ date }}: {{ said }}{% endblocktrans %}</span>{% elif row.last_fed %}<span class="ui-cell-sub">{{ row.last_fed }}</span>{% endif %}
             {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}</th>
           {% for field in row.visible_fields %}{% if field.name not in row.ack_fields %}

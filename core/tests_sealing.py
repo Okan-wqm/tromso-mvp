@@ -253,6 +253,8 @@ SYSTEM_CALLS = {
                                 'it has none of, of rows they may read',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
+    'farm/health/withdrawal.py:_as_stored': 'the withdrawal’s facts: the units a course was given in, whichever of them lies in a '
+                                            'cell today; what is said of them is the person’s (of_treatments)',
     'farm/health/withdrawal.py:_harvest_lines': 'the withdrawal’s facts: the harvests of every unit',
     'farm/health/withdrawal.py:_reached': 'the withdrawal’s facts: where the treated fish went',
     'farm/health/withdrawal.py:guarded_ceiling': 'the withdrawal guard’s ceiling over every unit',

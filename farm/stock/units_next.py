@@ -160,6 +160,7 @@ def batch_cell(row):
     if stock.batches:
         species = stock.batches[0].species
         sub.append(species.local_name or species.common_name)
+    sub += [_('%(fish)s fish') % {'fish': fish(stock.count)}, L.named(_('Avg. weight'), grams(stock.avg_weight_g))]
     if stock.cleaner:
         sub.append(_('Cleaner fish: %(batches)s · %(fish)s fish') % {
             'fish': fish(stock.cleaner_stock.count), 'batches': join_codes(stock.cleaner_stock.batches)})
@@ -178,23 +179,23 @@ def density_cell(stock):
                   chips=[L.chip('critical', _('Over'))] if stock.over_capacity else (), sub=said)
 
 
-def fcr_cell(feeding):
+def fcr_said(feeding):
+    """The stay's bFCR as a small line under its survival ("bFCR: 1.05"), and why there is none."""
     conversion = feeding.conversion if feeding else None
-    figure = fcr(conversion.biological if conversion else None)
-    why = conversion.why_no_biological if feeding and not conversion.biological else ''
-    return L.cell(figure, sub=[why])
+    return [L.named(_('bFCR'), fcr(conversion.biological if conversion else None)),
+            conversion.why_no_biological if feeding and not conversion.biological else '']
 
 
-def survival_cell(stock):
-    """The stay's survival, and under it the batch's since it was stocked for a unit of one batch (7-G2), as
+def survival_cell(stock, *results):
+    """The stay's survival (`results`: what else the stay came to, each a line), and under it the batch's since it was stocked for a unit of one batch (7-G2), as
     templates/farm/production_units.html says them; in place of the stay's, why it is not shown (REVIEW-1 M5)."""
     if stock is None:
-        return L.cell(percent(None, 1))
+        return L.cell(percent(None, 1), sub=results)
     only = stock.one_batch
     hidden = [] if stock.stay_seen else [_('part of this stay is in confidential work')]
     batch = [_('batch %(percent)s') % {'percent': percent(only.batch_survival, 1)}] \
         if only is not None and only.batch_survival is not None else []
-    return L.cell(percent(stock.survival, 1), sub=[*hidden, *batch])
+    return L.cell(percent(stock.survival, 1), sub=[*hidden, *batch, *results])
 
 
 def fed_cell(feeding):
@@ -209,16 +210,14 @@ def units_props(request, context):
     """The list page's props of Production units from the view's `context` (the classic page's)."""
     show_feeding, show_water = context['show_feeding'], context['show_water']
     params = context['params']
-    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('fish', _('Fish'), numeric=True),
-               L.column('weight', _('Avg. weight'), numeric=True), L.column('biomass', _('Biomass'), numeric=True),
+    # the water and the last feeding in sight on an office screen (core/listprops.py named), the stay's results after them
+    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('biomass', _('Biomass'), numeric=True),
                L.column('density', _('Density · capacity'))]
-    if show_feeding:
-        columns.append(L.column('fcr', _('bFCR'), numeric=True))
-    columns.append(L.column('survival', _('Survival here'), numeric=True))
     if show_water:
         columns += [L.column('temperature', _('Temp. (°C)'), numeric=True), L.column('oxygen', _('O₂ (mg/L)'), numeric=True)]
     if show_feeding:
         columns.append(L.column('fed', _('Last fed')))
+    columns.append(L.column('survival', _('Survival here'), numeric=True))
     can_edit = request.user.has_perm('farm.change_tank')
     rows = []
     for row in context['rows']:
@@ -226,14 +225,11 @@ def units_props(request, context):
         water = row['water']
         cells = {
             'unit': unit_cell(row), 'batch': batch_cell(row),
-            'fish': L.cell(fish(stock.count if stock else None)),
-            'weight': L.cell(grams(stock.avg_weight_g if stock else None)),
             'biomass': L.cell(kilos(stock.held_kg if stock else None)),          # the estimate, as density's
             'density': density_cell(stock),
-            'survival': survival_cell(stock),
+            'survival': survival_cell(stock, *(fcr_said(row['feeding']) if show_feeding else ())),
         }
         if show_feeding:
-            cells['fcr'] = fcr_cell(row['feeding'])
             cells['fed'] = fed_cell(row['feeding'])
         if show_water:
             readings = water.readings if water else {}

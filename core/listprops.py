@@ -75,6 +75,15 @@ def cell(text=None, *, href=None, strong=False, sub=(), chip=None, chips=(), gau
     return said
 
 
+def named(label, *values):
+    """A value that stands as a small line under the cell it belongs to, named as its column would be ("Transport: Ronja"): one
+    of a cell's `sub`, '' when there is nothing to say. For a table with more columns than an office screen of 1280 px shows
+    (static/css/ds.css, An office screen): what is decided on keeps its column, nothing is left out. The classic lists write
+    the same line (`row-sub`)."""
+    said = ', '.join(str(value) for value in values if value not in (None, ''))
+    return f'{label}: {said}' if said else ''
+
+
 PIP_STATES = {'done', 'next', ''}
 
 

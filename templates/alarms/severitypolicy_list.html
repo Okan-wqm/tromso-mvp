@@ -8,30 +8,27 @@
 {% block items %}
 {% for line in advice %}<p class="notice notice-warning">{{ line }}</p>{% endfor %}
 {% for line in notes %}<p class="notice">{{ line }}</p>{% endfor %}
-<div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th scope="col">{% trans "Severity" %}</th><th scope="col" class="num">{% trans "Raise after (seconds)" %}</th><th scope="col" class="num">{% trans "Clear after (seconds)" %}</th><th scope="col" class="num">{% trans "Escalate after (minutes)" %}</th><th scope="col" class="num">{% trans "Tell again after (minutes)" %}</th><th scope="col" class="num">{% trans "Warn of an empty shift ahead (days)" %}</th><th scope="col" class="num">{% trans "Delivery attempts" %}</th><th scope="col" class="num">{% trans "Retry after (seconds)" %}</th><th scope="col" class="num">{% trans "Longest snooze (minutes)" %}</th><th scope="col" class="num">{% trans "A flood from (alarms)" %}</th><th scope="col" class="num">{% trans "Flood window (seconds)" %}</th><th scope="col" class="num">{% trans "Follow-up after (seconds)" %}</th><th scope="col" class="num">{% trans "Device clock off by more than (seconds)" %}</th><th scope="col" class="num">{% trans "Device clock deadband (seconds)" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
-    <tbody>
-      {% for policy in objects %}
-      <tr>
-        <td><a class="row-title" href="{% if can_change %}{% url 'alarms:severitypolicy_edit' policy.pk %}{% else %}{% url 'alarms:severitypolicy_detail' policy.pk %}{% endif %}" data-modal>{{ policy.get_severity_display }}</a></td>
-        <td class="num">{{ policy.on_delay_seconds }}</td>
-        <td class="num">{{ policy.off_delay_seconds }}</td>
-        <td class="num">{{ policy.escalation_minutes }}</td>
-        <td class="num">{{ policy.repeat_minutes }}</td>
-        <td class="num">{{ policy.shift_ahead_days }}</td>
-        <td class="num">{{ policy.delivery_attempts }}</td>
-        <td class="num">{{ policy.retry_seconds }}</td>
-        <td class="num">{{ policy.shelve_max_minutes }}</td>
-        <td class="num">{{ policy.flood_count }}</td>
-        <td class="num">{{ policy.flood_window_seconds }}</td>
-        <td class="num">{{ policy.follow_up_seconds }}</td>
-        <td class="num">{{ policy.clock_skew_seconds }}</td>
-        <td class="num">{{ policy.clock_skew_deadband_seconds }}</td>
-        <td class="row-actions">{% if can_change %}<a class="icon-button" href="{% url 'alarms:severitypolicy_edit' policy.pk %}" data-modal title="{% trans "Edit" %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% trans "Edit" %}</span></a>{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+<ul class="card-grid" role="list">
+  {% for policy in objects %}
+  <li class="card">
+    <div class="card-head"><div class="card-title"><h2><a href="{% if can_change %}{% url 'alarms:severitypolicy_edit' policy.pk %}{% else %}{% url 'alarms:severitypolicy_detail' policy.pk %}{% endif %}" data-modal>{{ policy.get_severity_display }}</a></h2></div></div>
+    <dl class="card-facts card-facts-long">
+      <div><dt>{% trans "Raise after (seconds)" %}</dt><dd>{{ policy.on_delay_seconds }}</dd></div>
+      <div><dt>{% trans "Clear after (seconds)" %}</dt><dd>{{ policy.off_delay_seconds }}</dd></div>
+      <div><dt>{% trans "Escalate after (minutes)" %}</dt><dd>{{ policy.escalation_minutes }}</dd></div>
+      <div><dt>{% trans "Tell again after (minutes)" %}</dt><dd>{{ policy.repeat_minutes }}</dd></div>
+      <div><dt>{% trans "Warn of an empty shift ahead (days)" %}</dt><dd>{{ policy.shift_ahead_days }}</dd></div>
+      <div><dt>{% trans "Delivery attempts" %}</dt><dd>{{ policy.delivery_attempts }}</dd></div>
+      <div><dt>{% trans "Retry after (seconds)" %}</dt><dd>{{ policy.retry_seconds }}</dd></div>
+      <div><dt>{% trans "Longest snooze (minutes)" %}</dt><dd>{{ policy.shelve_max_minutes }}</dd></div>
+      <div><dt>{% trans "A flood from (alarms)" %}</dt><dd>{{ policy.flood_count }}</dd></div>
+      <div><dt>{% trans "Flood window (seconds)" %}</dt><dd>{{ policy.flood_window_seconds }}</dd></div>
+      <div><dt>{% trans "Follow-up after (seconds)" %}</dt><dd>{{ policy.follow_up_seconds }}</dd></div>
+      <div><dt>{% trans "Device clock off by more than (seconds)" %}</dt><dd>{{ policy.clock_skew_seconds }}</dd></div>
+      <div><dt>{% trans "Device clock deadband (seconds)" %}</dt><dd>{{ policy.clock_skew_deadband_seconds }}</dd></div>
+    </dl>
+    <div class="card-foot"><span class="card-actions">{% if can_change %}<a class="icon-button" href="{% url 'alarms:severitypolicy_edit' policy.pk %}" data-modal title="{% trans "Edit" %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% trans "Edit" %}</span></a>{% endif %}</span></div>
+  </li>
+  {% endfor %}
+</ul>
 {% endblock %}

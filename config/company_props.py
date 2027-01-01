@@ -183,12 +183,12 @@ def _site_water(row, now):
 def _sites(user, sites, now):
     return {
         'title': _('Sites'), 'link': {'href': reverse('farm:site_list'), 'label': _('Sites')},
-        'columns': {'site': _('Site'), 'type': _('Type'), 'units': _('Units stocked'), 'biomass': _('Biomass'),
+        'columns': {'site': _('Site'), 'units': _('Units stocked'), 'biomass': _('Biomass'),
                     'water': _('Water'), 'alarms': _('Open alarms'), 'onSite': _('On site now')},
         'rows': [{
-            'key': str(row['site'].pk), 'name': row['site'].name, 'code': row['site'].code,
+            'key': str(row['site'].pk), 'name': row['site'].name,
+            'sub': f"{row['site'].code} · {row['site'].get_type_display()}",
             'href': reverse('farm:site_edit', args=[row['site'].pk]) if user.has_perm('farm.change_site') else None,
-            'type': str(row['site'].get_type_display()),
             'status': 'critical' if (row['water'] or {}).get('critical') or getattr(row['attention'], 'status', '') == 'critical'
                       else 'warning' if (row['water'] or {}).get('warning') or getattr(row['attention'], 'status', '')
                       else None,

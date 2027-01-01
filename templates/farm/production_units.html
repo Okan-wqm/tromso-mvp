@@ -76,14 +76,11 @@
           <tr>
             <th scope="col" class="sticky-first">{% trans "Unit" %}</th>
             <th scope="col">{% trans "Batch" %}</th>
-            <th scope="col" class="num">{% trans "Fish" %}</th>
-            <th scope="col" class="num">{% trans "Avg. weight" %}</th>
             <th scope="col" class="num">{% trans "Biomass" %}</th>
             <th scope="col">{% trans "Density · capacity" %}</th>
-            {% if show_feeding %}<th scope="col" class="num"><abbr title="{% trans "Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the last weighing" %}">{% trans "bFCR" %}</abbr></th>{% endif %}
-            <th scope="col" class="num"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Survival here" %}</abbr></th>
             {% if show_water %}<th scope="col" class="num">{% trans "Temp. (°C)" %}</th><th scope="col" class="num">{% trans "O₂ (mg/L)" %}</th>{% endif %}
             {% if show_feeding %}<th scope="col">{% trans "Last fed" %}</th>{% endif %}
+            <th scope="col" class="num"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Survival here" %}</abbr></th>
             <th scope="col" class="sticky-end"><span class="sr-only">{% trans "Actions" %}</span></th>
           </tr>
         </thead>
@@ -104,6 +101,8 @@
               <span class="ui-code batch-codes">{% for batch in stock.batches %}{% if not forloop.first %} + {% endif %}{{ batch.code }}{% endfor %}</span>
               <span class="ui-sub">{% with species=stock.batches.0.species %}{{ species.local_name|default:species.common_name }}{% endwith %}</span>
               {% endif %}
+              <span class="ui-sub">{% blocktrans trimmed with fish=stock.count|fish %}{{ fish }} fish{% endblocktrans %}</span>
+              <span class="ui-sub">{% trans "Avg. weight" %}: {{ stock.avg_weight_g|grams }}</span>
               {% if stock.cleaner %}<span class="ui-sub">{% blocktrans trimmed with fish=stock.cleaner_stock.count|fish batches=stock.cleaner_stock.batches|join_codes %}Cleaner fish: {{ batches }} · {{ fish }} fish{% endblocktrans %}</span>{% endif %}
               {% elif row.sealed %}
               <span class="ui-why">{% trans "In confidential work — fish data not shared" %}</span>
@@ -113,8 +112,6 @@
               <span class="ui-why">{% blocktrans trimmed with status=unit.get_status_display %}Empty · {{ status }}{% endblocktrans %}</span>
               {% endif %}
             </td>
-            <td class="num">{{ stock.count|fish }}</td>
-            <td class="num">{{ stock.avg_weight_g|grams }}</td>
             <td class="num">{{ stock.held_kg|kilos }}</td>
             <td>
               {% if stock %}
@@ -124,10 +121,9 @@
               </span>{% if stock.estimate.said %}<span class="ui-sub">{{ stock.estimate.said }}</span>{% endif %}
               {% else %}—{% endif %}
             </td>
-            {% if show_feeding %}{% with conversion=row.feeding.conversion %}<td class="num"{% if row.feeding and not conversion.biological %} title="{{ conversion.why_no_biological }}"{% endif %}>{{ conversion.biological|fcr }}{% if conversion.withheld %}<span class="ui-sub is-words">{% trans "part of this stay is in confidential work" %}</span>{% endif %}</td>{% endwith %}{% endif %}
-            <td class="num">{{ stock.survival|percent:1 }}{% if stock.stay_seen is False %}<span class="ui-sub is-words">{% trans "part of this stay is in confidential work" %}</span>{% endif %}{% with only=stock.one_batch %}{% if only and only.batch_survival is not None %}<span class="ui-sub">{% blocktrans trimmed with percent=only.batch_survival|percent:1 %}batch {{ percent }}{% endblocktrans %}</span>{% endif %}{% endwith %}</td>
             {% if show_water %}{% with reading=row.water.readings.temperature_c %}{% include "farm/_water_face.html" %}{% endwith %}{% with reading=row.water.readings.oxygen_mg_l %}{% include "farm/_water_face.html" %}{% endwith %}{% endif %}
             {% if show_feeding %}<td class="nowrap">{% if row.feeding %}{{ row.feeding.last_fed|fed_on:row.feeding.today }}{% if row.feeding.last_fed_hidden %}<span class="ui-sub">{% trans "in confidential work" %}</span>{% endif %}{% if row.feeding.last_fed_in %}<span class="ui-sub">{% blocktrans trimmed with unit=row.feeding.last_fed_in.code %}in {{ unit }}{% endblocktrans %}</span>{% endif %}{% else %}—{% endif %}</td>{% endif %}
+            <td class="num">{{ stock.survival|percent:1 }}{% if stock.stay_seen is False %}<span class="ui-sub is-words">{% trans "part of this stay is in confidential work" %}</span>{% endif %}{% with only=stock.one_batch %}{% if only and only.batch_survival is not None %}<span class="ui-sub">{% blocktrans trimmed with percent=only.batch_survival|percent:1 %}batch {{ percent }}{% endblocktrans %}</span>{% endif %}{% endwith %}{% if show_feeding %}{% with conversion=row.feeding.conversion %}<span class="ui-sub"{% if row.feeding and not conversion.biological %} title="{{ conversion.why_no_biological }}"{% endif %}><abbr title="{% trans "Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the last weighing" %}">{% trans "bFCR" %}</abbr>: {{ conversion.biological|fcr }}{% if conversion.withheld %}, {% trans "part of this stay is in confidential work" %}{% endif %}</span>{% endwith %}{% endif %}</td>
             <td class="sticky-end"><a class="ui-btn" href="{{ row.href }}" aria-label="{% blocktrans trimmed with unit=unit.code %}Open {{ unit }}{% endblocktrans %}">{% include "icons/_icon.html" with name="more" %}</a></td>
           </tr>
           {% endwith %}{% endfor %}

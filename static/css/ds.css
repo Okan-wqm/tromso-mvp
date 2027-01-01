@@ -216,8 +216,11 @@
 :is(.ui-table, .data-table) thead th {
   position: sticky; top: 0; z-index: 1;
   background: var(--surface-sunken); color: var(--text-2);
-  font-size: var(--fs-head); font-weight: 600; line-height: 1.35; white-space: normal;
+  font-size: var(--fs-head); font-weight: 600; line-height: 1.35; white-space: normal; overflow-wrap: normal;
 }
+/* a figure's head wraps between its words, its figures never; and no head is broken inside a word (the page's own
+   break-word did, where a column's width was a fraction of a pixel short: "Enhete-r med fisk") */
+:is(.ui-table, .data-table) thead th.num { white-space: normal; }
 :is(.ui-table, .data-table) tbody th { color: var(--text-1); font-size: inherit; font-weight: 600; }
 /* A row head of the older tables stays on one line, as main's `.data-table th` had it (the printed calculator report's
    "Worked out" labels wrapped to three lines without it; review of 2026-11-22). */
@@ -530,7 +533,28 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-cell-more[open] { max-width: 28rem; }
 .ui-cell-strong { font-weight: 600; }
 /* a row's name stays readable on a phone: the table scrolls inside its frame rather than squeeze it to a word a line */
-.ui-table tbody th[scope="row"] { min-width: 10rem; }
+.ui-table tbody th[scope="row"] { min-width: 7.5rem; }
+/* An office screen (1280 px: 966 px of table beside the menu): what is decided on, a row's water, alarms, withdrawal, last
+   feeding and status, stands in sight without a sideways scroll. So a table takes its words' room before its frame's: a
+   chip, a gauge's words, a place's name and every small line wrap; and where the screen is not wide, its cells stand a
+   little closer, a row's buttons with words (and no icon beside them) stand one under the other, and the large figure is
+   the phone's. What a page then still has too much of it says as a small line under the cell it belongs to
+   (core/listprops.py `named`, .row-sub). Held by frontend/test/widetables.pages.ts. */
+@media screen and (min-width: 640px) {
+  :is(.ui-table, .data-table) :is(.ui-chip, .badge) { white-space: normal; line-height: 1.25; }
+  :is(.ui-table, .data-table) td.num:has(.ui-chip) { white-space: normal; }
+  .data-table .row-sub, .data-table .row-sub.nowrap, .ui-table .ui-sub, .ui-table .ui-gauge-text { white-space: normal; }
+}
+@media screen and (min-width: 640px) and (max-width: 1599px) {
+  [data-ui="next"] :is(.ui-table-wrap, .table-wrap) { --cell-px: 10px; }
+  .ui-table .ui-row-actions:has(.ui-btn) { flex-wrap: wrap; }
+  .ui-table .ui-row-actions .ui-btn { padding-inline: var(--space-3); }
+  .ui-table .ui-row-actions .ui-btn .icon { display: none; }
+  .ui-table .ui-readout { font-size: 24px; }
+  .data-table td.row-actions:has(.button, .ui-btn) { white-space: normal; }
+  .data-table td.row-actions:has(.button, .ui-btn) > * { margin: 0 0 var(--space-1) var(--space-1); }
+  .data-table td.row-actions :is(.button, .ui-btn) { padding-inline: var(--space-3); overflow-wrap: normal; white-space: nowrap; }
+}
 .ui-table :is(th, td).ui-actions { position: sticky; right: 0; padding-top: var(--space-1); padding-bottom: var(--space-1); background: var(--plate, var(--surface-sheet)); box-shadow: -1px 0 0 var(--line-hair); vertical-align: middle; }
 .ui-table thead th.ui-actions { background: var(--surface-sunken); }
 .ui-table .ui-actions { width: 1%; white-space: nowrap; }

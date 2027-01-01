@@ -115,12 +115,14 @@ class TankResource(WithdrawalInput, Resource):
         user = view.request.user
 
         def figure(value):
-            return L.cell('–' if value is None else floatformat(value, '-2g'))
+            return '–' if value is None else floatformat(value, '-2g')
 
-        def department(unit):
+        def name(unit):
             place = unit.production_department
-            return L.cell(place.name, sub=[place.site.name]) if place.site else \
-                L.cell(place.name, chips=[L.chip('warning', _('No site'))])
+            return L.cell(unit.name, href=L.opens(view, context, unit), strong=True,
+                          sub=[' · '.join(part for part in (unit.code, unit.regulatory_unit_id) if part),
+                               place.name + (f', {place.site.name}' if place.site else '')],
+                          chips=() if place.site else [L.chip('warning', _('No site'))])
 
         def actions(unit):
             done = []
@@ -131,22 +133,17 @@ class TankResource(WithdrawalInput, Resource):
 
         return {
             'columns': [L.column('unit', _('Unit')), L.column('kind', _('Kind')),
-                        L.column('department', _('Production department')), L.column('system', _('System')),
-                        L.column('volume', _('Volume (m³)'), numeric=True),
-                        L.column('water_volume', _('Water volume (m³)'), numeric=True),
+                        L.column('system', _('System')), L.column('volume', _('Volume (m³)'), numeric=True),
                         L.column('density', _('Max density (kg/m³)'), numeric=True),
                         L.column('biomass', _('Max biomass (kg)'), numeric=True),
                         L.column('water_type', _('Water type')), L.column('status', _('Status'))],
             'rows': [L.row(unit.pk, {
-                'unit': L.title(view, context, unit, unit.name, sub=[' · '.join(
-                    part for part in (unit.code, unit.regulatory_unit_id) if part)]),
+                'unit': name(unit),
                 'kind': L.cell(unit.get_kind_display(), sub=[unit.subtype()]),
-                'department': department(unit),
                 'system': L.cell(unit.system_said() or '–'),
-                'volume': figure(unit.volume_m3),
-                'water_volume': figure(unit.water_volume_m3),
-                'density': figure(unit.max_density_kg_m3),
-                'biomass': figure(unit.max_biomass_kg),
+                'volume': L.cell(figure(unit.volume_m3), sub=[L.named(_('Water volume (m³)'), figure(unit.water_volume_m3))]),
+                'density': L.cell(figure(unit.max_density_kg_m3)),
+                'biomass': L.cell(figure(unit.max_biomass_kg)),
                 'water_type': L.cell(unit.get_water_type_display()),
                 'status': L.badge(unit.status, unit.get_status_display()),
             }, actions(unit)) for unit in objects],

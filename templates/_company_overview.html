@@ -16,10 +16,9 @@
   {% if board.sites %}{% with block=board.sites %}<section class="ui-plate" data-span="8" data-block="sites">
     {% include "_plate_head.html" %}
     {% if block.empty %}{% include "_plate_empty.html" %}{% else %}<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ block.title }}"><table class="ui-table">
-      <thead><tr><th scope="col">{{ block.columns.site }}</th><th scope="col">{{ block.columns.type }}</th><th scope="col" class="num">{{ block.columns.units }}</th><th scope="col" class="num">{{ block.columns.biomass }}</th><th scope="col">{{ block.columns.water }}</th><th scope="col" class="num">{{ block.columns.alarms }}</th><th scope="col" class="num">{{ block.columns.onSite }}</th></tr></thead>
+      <thead><tr><th scope="col">{{ block.columns.site }}</th><th scope="col" class="num">{{ block.columns.units }}</th><th scope="col" class="num">{{ block.columns.biomass }}</th><th scope="col">{{ block.columns.water }}</th><th scope="col" class="num">{{ block.columns.alarms }}</th><th scope="col" class="num">{{ block.columns.onSite }}</th></tr></thead>
       <tbody>{% for row in block.rows %}<tr{% if row.status %} data-status="{{ row.status }}"{% endif %}>
-        <th scope="row"><span class="ui-cell-strong">{% if row.href %}<a href="{{ row.href }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</span><span class="ui-cell-sub">{{ row.code }}</span></th>
-        <td>{{ row.type }}</td>
+        <th scope="row"><span class="ui-cell-strong">{% if row.href %}<a href="{{ row.href }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</span><span class="ui-cell-sub">{{ row.sub }}</span></th>
         <td class="num">{{ row.units|default_if_none:block.none }}</td>
         <td class="num">{{ row.biomass|default_if_none:block.none }}</td>
         <td>{% if row.water %}{% include "ui/_chip.html" with kind=row.water.kind text=row.water.text only %}{% else %}{{ block.none }}{% endif %}</td>

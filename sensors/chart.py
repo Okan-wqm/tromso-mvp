@@ -1,6 +1,7 @@
 """A sensor chart as server-rendered SVG (no chart library, as the Deffeyes chart): the mean of each bucket as a line,
 its lowest and highest as a band, the gaps shaded (a gap is never bridged: the line breaks there), the manual and lab
-samples as points, a bucket with a gap on both sides as a dot over the bar of its lowest to highest (a line and a band of one
+samples as points, the times in confidential work hidden from the reader shaded and named, the line broken there too, a
+bucket with a gap on both sides as a dot over the bar of its lowest to highest (a line and a band of one
 point draw nothing), the moments a sensor was moved or calibrated as marks, and a header that names what the buckets are
 (stored values, five-minute or hourly summaries, the site's days). Every word is a translated string; every value
 the person typed (a unit's code) is escaped."""
@@ -8,7 +9,7 @@ from django.utils import formats, timezone
 from django.utils.html import escape
 from django.utils.translation import gettext as _
 
-from farm.water import messages
+from farm.water import messages, unshown
 
 from . import read
 
@@ -55,7 +56,7 @@ def draw(chart, title):
              f'<text class="chart-head" x="{LEFT}" y="18">{escape(head)}</text>']
     if chart.empty and not chart.samples:
         parts.append(f'<text class="chart-empty" x="{WIDTH / 2}" y="{HEIGHT / 2}" text-anchor="middle">'
-                     f'{escape(_("No sensor values in this time."))}</text></svg>')
+                     f'{escape(empty_text(chart))}</text></svg>')
         return ''.join(parts)
     values = [b.vmin for b in chart.buckets] + [b.vmax for b in chart.buckets] + [float(each.value) for each in chart.samples]
     low, high = min(values), max(values)
@@ -73,11 +74,15 @@ def draw(chart, title):
     for start, end in chart.gaps:
         parts.append(f'<rect class="chart-gap" x="{_number(x(start))}" y="{TOP}" width="{_number(max(x(end) - x(start), 1))}" '
                      f'height="{HEIGHT - TOP - BOTTOM}"><title>{escape(_("No value"))}</title></rect>')
+    for start, end in chart.withheld:
+        parts.append(f'<rect class="chart-gap" x="{_number(x(start))}" y="{TOP}" width="{_number(max(x(end) - x(start), 1))}" '
+                     f'height="{HEIGHT - TOP - BOTTOM}"><title>{escape(unshown.words())}</title></rect>')
     gap_starts = {start for start, _end in chart.gaps}
     runs, run = [], []
-    for bucket in chart.buckets:
+    for bucket, following in zip(chart.buckets, [*chart.buckets[1:], None]):
         run.append(bucket)
-        if bucket.last_ts in gap_starts:
+        if bucket.last_ts in gap_starts or following is not None and any(
+                bucket.last_ts < end and following.first_ts >= end for _start, end in chart.withheld):
             runs.append(run)
             run = []
     if run:
@@ -118,6 +123,11 @@ def draw(chart, title):
     return ''.join(parts)
 
 
+def empty_text(chart):
+    """What a chart without a value says: that there is none, or that what was measured is not for the reader."""
+    return unshown.words() if chart.withheld else str(_('No sensor values in this time.'))
+
+
 def other_text(chart):
     """The word for a bucket not (only) from the place's first probe (`read.Bucket.other`)."""
     if any(bucket.other_point for bucket in chart.buckets):
@@ -130,7 +140,7 @@ def _where(chart, segment):
     the scale of a pH that is not on NBS."""
     place = segment.binding.target
     owner = getattr(chart.target, 'owner', chart.target)            # a point's chart: of its unit or its system
-    name = place.name if getattr(place, 'owner', None) == owner else str(place)
+    name = place.shown_name if getattr(place, 'owner', None) == owner else str(place)
     return f'{name} ({messages.PH_SCALES[segment.ph_scale]})' if segment.ph_scale else name
 
 
@@ -166,6 +176,8 @@ def places_note(chart):
 def notes(chart):
     """What the person should know to read the chart right, translated."""
     found = [note for note in (places_note(chart),) if note]
+    if chart.withheld:
+        found.append(unshown.sentence(chart.withheld, chart.zone))
     if chart.reduced:
         found.append(_('A channel that stores a value when it moves counts the values it did not store at the row that '
                        'closes their run: less than two heartbeats late.'))
@@ -225,13 +237,15 @@ def said(chart):
                                                                       'time': _at(chart, moment)})])
     if chart.gaps:
         found.append([str(_('No value')), str(gap_text(chart))])
+    if chart.withheld:
+        found.append([unshown.words(), unshown.spans_said(chart.withheld, chart.zone)])
     return found
 
 
 def data(chart, title, bands=None):
     """The chart as data for a browser chart (Tank › Water, Sensors › Charts, behind `?ui=next`): exactly what `draw`
     draws, never more and never less, as columns (times in seconds since 1970, UTC; the page shows them on `zone`):
-    the buckets with their mean, lowest and highest, messages, channel, role and source; the gaps (never bridged); the
+    the buckets with their mean, lowest and highest, messages, channel, role and source; the gaps (never bridged) and the times hidden from the reader; the
     manual and lab samples; the moves, calibrations and pH-scale changes; the notes; and the fish's limit bands of the
     quantity when it has any (`bands`: sensors.read.bands_of); the chart in words (`said`, `gap_text`) and the word for
     a bucket from a backup or the system's channel (`other_text`), which `draw` marks with a small circle. Numbers are as stored: the page rounds them to the
@@ -249,7 +263,7 @@ def data(chart, title, bands=None):
         'tier': chart.tier, 'tier_text': str(tier_text(chart.tier)), 'width_s': int(chart.width.total_seconds()),
         'width_text': str(width_text(chart.width)), 'start': _epoch(chart.start), 'end': _epoch(chart.end),
         'zone': getattr(chart.zone, 'key', str(chart.zone)), 'empty': chart.empty and not chart.samples,
-        'empty_text': str(_('No sensor values in this time.')),
+        'empty_text': empty_text(chart),
         'buckets': {'start': [_epoch(b.start) for b in buckets], 'end': [_epoch(b.end) for b in buckets],
                     'avg': [b.avg for b in buckets], 'min': [b.vmin for b in buckets], 'max': [b.vmax for b in buckets],
                     'n': [b.n for b in buckets], 'channel': [b.channel_no for b in buckets],
@@ -266,4 +280,7 @@ def data(chart, title, bands=None):
                      'label': str(marker_text(marker))} for marker in chart.markers],
         'notes': [str(note) for note in notes(chart)],
         'bands': (bands or {}).get(quantity.code, {}),
+        # the times in confidential work hidden from the reader, with what is said of them: only where there are any
+        **({'withheld': [[_epoch(start), _epoch(end)] for start, end in chart.withheld],
+            'withheld_text': unshown.words()} if chart.withheld else {}),
     }

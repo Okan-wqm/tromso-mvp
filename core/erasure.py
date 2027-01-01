@@ -577,7 +577,7 @@ def _say(found, instruction, by):
     changes = {ERASED_LABEL: [None, audit.message(WHAT)], INSTRUCTION_LABEL: [None, instruction], BY_LABEL: [None, by]}
     for pk in found.accounts:
         user = users.get(pk)
-        AuditLog.objects.create(
+        audit.decided(AuditLog(
             user=None, user_name='system', action=AuditLog.Action.UPDATE, entity_type=user_type(), entity_id=str(pk),
             entity_label=_label(user, names.get(pk), found.address) or f'account {pk}',
-            changes=changes)
+            changes=changes)).save()

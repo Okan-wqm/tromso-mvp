@@ -422,7 +422,7 @@ def design_panel(experiment, extra, copies):
                                        for column in columns), words.REPLICATES],
                             lambda row: [[row['name']], [row['role']], *(cell for _column, cell in row.cells()),
                                          [row['replicates']], [row['DELETE']]],
-                            legend=words.GROUP, add=words.ADD_GROUP, can_add=bool(columns),
+                            legend=words.GROUP, add=words.ADD_GROUP,
                             empty_text=words.NO_GROUP_YET_USE_ADD_GROUP if columns
                             else words.NAME_A_FACTOR_FIRST_THE_GROUPS)],
             hidden=[form['version']],

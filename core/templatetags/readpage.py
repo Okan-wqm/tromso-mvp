@@ -5,7 +5,8 @@
 `detail-section` with its title as a `section-title` heading. In the new look (`UI_NEXT`) it is a plate of the page's
 `ui-plates` grid (docs/design/system/README.md, "The new look"): its title in the plate's head, what it holds in its
 body, `span` columns of twelve (6: two plates side by side from 1100 px, the read page's default; 12: the whole width,
-for a table or figures). A part without a title has no head.
+for a table or figures). A part without a title has no head. `paper=False`: a part to act in, not to read (a form), is left
+off a printed page.
 
 `{% notice tone %}` … `{% endnotice %}` is a sentence that must stay in sight: in the new look a `ui-notice` of its tone
 (critical, warning, info) with the tone's glyph, in the classic look the `notice` it was (`as="p"` when it was a
@@ -50,27 +51,29 @@ class PlateNode(template.Node):
     def render(self, context):
         title = self.title.resolve(context) if self.title is not None else ''
         body = self.body.render(context)
+        paper = self.options['paper'].resolve(context) if 'paper' in self.options else True
+        screen = '' if paper else ' ui-screen-only'
         if not _next(context):
             head = format_html('<h2 class="section-title">{}</h2>', title) if title else ''
-            return format_html('<section class="detail-section">{}{}</section>', head, body)
+            return format_html('<section class="detail-section{}">{}{}</section>', screen, head, body)
         span = str(self.options['span'].resolve(context)) if 'span' in self.options else '6'
         if span not in SPANS:
             raise template.TemplateSyntaxError(f'a plate spans 4, 6, 8 or 12 columns, not {span!r}')
         if not title:
-            return format_html('<section class="ui-plate" data-span="{}"><div class="ui-plate-body">{}</div></section>',
-                               span, body)
+            return format_html('<section class="ui-plate{}" data-span="{}"><div class="ui-plate-body">{}</div></section>',
+                               screen, span, body)
         # one count for the whole page: an included template's render context is a dict of its own, its root is shared
         numbers = context.render_context.dicts[0].setdefault('readpage_plates', count(1))
         anchor = f'plate-{next(numbers)}'
-        return format_html('<section class="ui-plate" data-span="{}" aria-labelledby="{}"><div class="ui-plate-head">'
+        return format_html('<section class="ui-plate{}" data-span="{}" aria-labelledby="{}"><div class="ui-plate-head">'
                            '<h2 id="{}">{}</h2></div><div class="ui-plate-body">{}</div></section>',
-                           span, anchor, anchor, title, body)
+                           screen, span, anchor, anchor, title, body)
 
 
 @register.tag
 def plate(parser, token):
     title, options = _options(parser, token.split_contents()[1:], 'plate')
-    unknown = set(options) - {'span'}
+    unknown = set(options) - {'span', 'paper'}
     if unknown:
         raise template.TemplateSyntaxError(f'plate has no option {", ".join(sorted(unknown))}')
     body = parser.parse(('endplate',))

@@ -158,7 +158,9 @@ foreign key. The ingest never updates or deletes a reading.
   grew, set by the upsert itself, NULL until then). Every one of these counters is the ingest's one figure, the same
   on every row: read it with `max`, never summed. A row per connection of the configuration, and per one that left it
   since the process started (not connected, the counters still on it: REVIEW-followups-5 F5-2), so the counters reach
-  the database even once no connection is left. Written at least every 30 s while the service runs; the Sensors
+  the database even once no connection is left. Written at least every 30 s while the service runs, but not while a
+  message has waited in its memory for longer than its batch time and 60 s: readings then come in and are not stored,
+  and a fresh heartbeat would say that they are. The Sensors
   overview calls the ingest dead after 90 s without a heartbeat and shows the counters. `sensors_kept_loss_acks`
   (Django's own, never read by the ingest) holds what a person acknowledged; the heartbeat fails while `kept_lost` is
   above its last total.

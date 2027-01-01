@@ -18,7 +18,7 @@
   </dl>
   <p class="panel-help">{% trans "The deployment's settings (the environment of the alarm worker's service), shown here, changed there." %}</p>
 </details></div>{% endif %}
-{% for flood in floods %}<p class="notice notice-warning" data-key="flood-{{ flood.alarms.0.pk }}">{% blocktrans trimmed with size=flood.size since=flood.since|site_clock:flood.alarms.0.site|date:"DATETIME_FORMAT" example=flood.alarms.0.summary severity=flood.alarms.0.get_severity_display %}Alarm flood: {{ size }} open {{ severity }} alarms of one kind since {{ since }}, the first: {{ example }}. Each is listed below; a person gets one message for them.{% endblocktrans %}</p>{% endfor %}
+{% for flood in floods %}<p class="notice notice-warning" data-key="flood-{{ flood.alarms.0.pk }}">{% blocktrans trimmed with size=flood.size since=flood.since|site_clock:flood.alarms.0.site|date:"DATETIME_FORMAT" example=flood.alarms.0.about severity=flood.alarms.0.get_severity_display %}Alarm flood: {{ size }} open {{ severity }} alarms of one kind since {{ since }}, the first: {{ example }}. Each is listed below; a person gets one message for them.{% endblocktrans %}</p>{% endfor %}
 <div class="followed-part" data-key="filter" data-poll-keep>{% if not polled %}{% folded_filters %}<form method="get" class="filters">
   <div class="field">
     <label for="f-state">{% trans "Show" %}</label>
@@ -39,7 +39,7 @@
       {% for alarm in alarms %}
       <tr data-key="{{ alarm.pk }}">
         <td>{% if alarm.severity == "critical" %}<span class="badge badge-critical">{{ alarm.get_severity_display }}</span>{% else %}<span class="badge badge-maintenance">{{ alarm.get_severity_display }}</span>{% endif %}</td>
-        <td><a id="alarm-{{ alarm.pk }}" href="{% url 'alarms:alarm_detail' alarm.pk %}">{{ alarm.summary }}</a><span class="row-sub">{{ alarm.get_source_display }}</span>{% if alarm.snoozed_until %}<span class="row-sub">{% blocktrans trimmed with until=alarm.snoozed_until|site_clock:alarm.site|date:"DATETIME_FORMAT" %}Snoozed until {{ until }}{% endblocktrans %}</span>{% endif %}</td>
+        <td><a id="alarm-{{ alarm.pk }}" href="{% url 'alarms:alarm_detail' alarm.pk %}">{{ alarm.said }}</a><span class="row-sub">{{ alarm.get_source_display }}</span>{% if alarm.snoozed_until %}<span class="row-sub">{% blocktrans trimmed with until=alarm.snoozed_until|site_clock:alarm.site|date:"DATETIME_FORMAT" %}Snoozed until {{ until }}{% endblocktrans %}</span>{% endif %}</td>
         <td>{{ alarm.production_department|default:alarm.site|default:"—" }}</td>
         <td>{{ alarm.opened_at|site_clock:alarm.site|date:"DATETIME_FORMAT" }}</td>
         <td>{% if alarm.is_cleared %}{{ alarm.clearance.cleared_at|site_clock:alarm.site|date:"DATETIME_FORMAT" }}<span class="row-sub">{{ alarm.clearance.get_cause_display }}</span>{% else %}<span class="badge badge-open">{% trans "Open" %}</span>{% endif %}</td>

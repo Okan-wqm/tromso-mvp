@@ -18,12 +18,13 @@ import uuid
 from html.parser import HTMLParser
 
 from django import forms
-from django.core.exceptions import NON_FIELD_ERRORS
+from django.core.exceptions import NON_FIELD_ERRORS, ImproperlyConfigured
 from django.forms.models import ModelChoiceIteratorValue
 from django.utils.functional import Promise
 from django.utils.safestring import SafeData
 from django.utils.translation import gettext, pgettext
 
+from . import navigation
 from .confirmed import confirmation
 from .widgets import DayInput, DependentSelect, MomentInput, Output
 
@@ -245,9 +246,31 @@ def widget_payload(bound):
     return found
 
 
+def none_yet(bound, offers):
+    """What a picklist says that must be answered (required, or `needed`: a page that shows nothing before it is chosen) and
+    offers nothing (`offers`: whether it lists anything to choose): that there is none yet, and where the menu has it
+    added; '' for every other field. On a farm's first day there is no site, no
+    supplier and no place in the store, and an empty list said nothing of why. The words are the same whatever a list leaves
+    out (units without fish, work the person may not see), so they tell nobody what they may not read. Both looks say it:
+    here for the island, core.templatetags.crud.nothing_to_choose for registration/_field.html and the rows."""
+    if offers or bound.field.disabled or not (bound.field.required or getattr(bound.field, 'needed', False)):
+        return ''
+    model = getattr(getattr(bound.field, 'queryset', None), 'model', None)
+    try:
+        where = navigation.place(f'{model._meta.app_label}.view_{model._meta.model_name}').trail if model else ''
+    except ImproperlyConfigured:
+        where = ''
+    return gettext('There is none to choose yet: add it under %(place)s.') % {'place': where} if where else \
+        gettext('There is none to choose yet.')
+
+
 def field_payload(bound):
     """One field: what the old page's field template (registration/_field.html) says of it, and its widget."""
+    widget = widget_payload(bound)
+    none = none_yet(bound, any(option['value'] for group in widget.get('groups', ()) for option in group['options'])) \
+        if widget['kind'] in ('select', 'multiselect') else ''
     return {
+        **({'noneYet': none} if none else {}),
         'name': bound.html_name,
         'label': plain(bound.label),
         'help': _text(bound.help_text),
@@ -255,7 +278,7 @@ def field_payload(bound):
         'disabled': bool(bound.field.disabled),
         'fieldset': bool(bound.use_fieldset),
         'errors': [str(error) for error in bound.errors],
-        'widget': widget_payload(bound),
+        'widget': widget,
         'initial': _initial(bound),
     }
 

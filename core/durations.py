@@ -5,7 +5,9 @@ minutes; a page that says a duration this way declares it to its parity test (co
 from decimal import Decimal
 
 from django.utils.formats import number_format
+from django.utils.functional import lazy
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 
 def minutes_said(minutes):
@@ -26,6 +28,19 @@ def span_said(span):
     """How long something took, a timedelta: "2 min", "1 h 5 min"; under a minute its seconds, "49 s"."""
     seconds = int(span.total_seconds())
     return _('%(seconds)d s') % {'seconds': seconds} if abs(seconds) < 60 else minutes_said(seconds // 60)
+
+
+def window_said(span):
+    """How far back a chart looks, a timedelta, on its button: "24 h", "7 d", "1 year"."""
+    if span.days and span.days % 365 == 0:
+        years = span.days // 365
+        return ngettext('%(count)d year', '%(count)d years', years) % {'count': years}
+    if span.days >= 2:
+        return _('%(days)d d') % {'days': span.days}
+    return _('%(hours)d h') % {'hours': span.total_seconds() // 3600}
+
+
+window_said_lazy = lazy(window_said, str)       # of a form's choices, built before the request's language is known
 
 
 def hours_said(minutes, signed=False):

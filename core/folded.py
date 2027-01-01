@@ -1,5 +1,6 @@
 """What a list folds on a phone (under 640 px), in both looks: its filters behind one button, and a long introduction after its
 second line. From 640 px, and on paper, nothing is folded and neither button is there (static/css/ds.css, "On a phone").
+On paper the filters are words too, all of them (`covered`): a control says nothing there, and a list must say what it covers.
 
 Each button is a `<details>` that holds nothing: it stands before the filters (after the introduction) and the style sheet
 hides what follows it (cuts what it follows) while it is closed. So it is a disclosure to the keyboard and to a screen reader,
@@ -19,30 +20,35 @@ from django.utils.translation import gettext as _
 LONG = 240
 
 
-def in_force(filters):
+def in_force(filters, whole=False):
     """[(name, words)] of the filters that change what the list shows: a box that is ticked, a day that is given, a choice that is not the
-    first one ("All sites")."""
+    first one ("All sites"); with `whole` the first ones too, for the first of a list may be "Open" and not "All"."""
     said = []
     for each in filters:
         value, label = each['value'], str(each['label'])
         if each['kind'] == 'select':
             options = [*each['options'], *(option for group in each['groups'] for option in group['options'])]
             chosen = next((option for option in options if option['value'] == value), None)
-            if chosen is not None and chosen is not options[0]:
+            if chosen is not None and (whole or chosen is not options[0]):
                 said.append((each['name'], f'{label}: {chosen["label"]}'))
         elif value:
             said.append((each['name'], label if each['kind'] == 'check' else f'{label}: {value}'))
     return said
 
 
+def _words(said):
+    return ' · '.join(words for _name, words in said)
+
+
 def filters(each, address):
     """The button of the filters `each`: its name with their number, whether they stand open (`address`, the request's GET, sets
-    one that is in force) and those in force in words. None for a list without filters."""
+    one that is in force), those in force in words, and what the list covers in words for paper. None for a list without filters."""
     if not each:
         return None
     said = in_force(each)
     return {'label': _('Filters (%(count)s)') % {'count': len(said)} if said else _('Filters'),
-            'open': any(address.get(name) for name, _words in said), 'said': ' · '.join(words for _name, words in said)}
+            'open': any(address.get(name) for name, _words in said), 'said': _words(said),
+            'covered': _words(in_force(each, whole=True))}
 
 
 def intro(text):

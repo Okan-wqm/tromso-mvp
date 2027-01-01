@@ -36,6 +36,7 @@ def days_props(request, context):
     notices = [L.notice(f'closed-{at}', 'neutral', text, link=(context['history_url'], _('Water chemistry')) if at == 0 else None,
                         whole=True)
                for at, text in enumerate(context['closed'])]
+    notices += [L.notice(f'unshown-{at}', 'neutral', line, whole=True) for at, line in enumerate(context['unshown'])]
     if context['filtered']:
         empty = {'title': _('No temperature day matches these filters.'),
                  'text': _('The withdrawal is counted from the water samples, or from the species’ assumed temperature.'),

@@ -39,18 +39,22 @@ def _log(entries):
 def open_alarms(specs, keys=None):
     """New alarms, one per spec ({at, severity, summary, site, production_department, source, and sensor_event, or point
     and parameter, or parameter}), each logged (a critical one critical): two statements for all of them. Each is given
-    its place (alarms/place.py), from its point, its sensor event or its subject's key (`keys`, where known)."""
+    its place (alarms/place.py), from its point, its sensor event or its subject's key (`keys`, where known). A `summary`
+    that is a sentence of parts (core.sentences: every producer's in alarms/sources.py) is kept as its parts too
+    (`Alarm.words`), which is what its readers and the log's page are told from."""
     keys = list(keys or [''] * len(specs))
     undeclared = [spec['summary'] for spec, key in zip(specs, keys) if not place.declared(spec, key)]
     if undeclared:
         raise ValueError(f'An alarm that names no place must be declared farm-wide: {undeclared}')
     alarms = Alarm.objects.bulk_create([
-        Alarm(opened_at=spec['at'], summary=_fit(Alarm, 'summary', spec['summary']), unit_id=unit, system_id=system,
+        Alarm(opened_at=spec['at'], summary=_fit(Alarm, 'summary', audit.english(spec['summary'])),
+              words=getattr(spec['summary'], 'made_of', None), unit_id=unit, system_id=system,
               **{key: value for key, value in spec.items() if key not in ('at', 'summary', 'place', 'farm_wide')})
         for spec, (unit, system) in zip(specs, place.places(specs, keys))])
     with audit.source_language():
         _log([audit.created(None, alarm, {str(_('Severity')): audit.choice(alarm, 'severity'),
-                                          str(_('What')): alarm.summary, str(_('Opened at')): alarm.opened_at.isoformat()},
+                                          str(_('What')): alarm.words or alarm.summary,
+                                          str(_('Opened at')): alarm.opened_at.isoformat()},
                             label=alarm.summary, severity=_severity(alarm)) for alarm in alarms])
     return alarms
 
@@ -377,7 +381,7 @@ def shelve(alarm, user, minutes, reason, *, at=None):
             raise ValidationError(_('An alarm about the alarm system\'s own health is never snoozed: it says the alarms '
                                     'are not working as they should.'))
         longest = current().shelve_max(alarm.severity)
-        if not isinstance(minutes, int) or minutes < 1 or timedelta(minutes=minutes) > longest:
+        if not isinstance(minutes, int) or not 1 <= minutes <= longest // timedelta(minutes=1):
             raise ValidationError(_('A %(severity)s alarm is snoozed for 1 to %(minutes)d minutes.') % {
                 'severity': alarm.get_severity_display().lower(), 'minutes': longest // timedelta(minutes=1)})
         used = sum((min(row.ends_at(), at) - row.shelved_at for row in alarm.shelves.select_related('end')

@@ -157,10 +157,10 @@ class Choice:
 
 
 def _layout(template):
-    """(layout, error) of a template: its layout upgraded, or the built-in Detailed one when the validator refuses it."""
+    """(layout, error) of a template: its layout upgraded, without the widgets that wait (catalogue.drawn), or the built-in Detailed one when the validator refuses it."""
     problems = [problem for problem in validate.validate(template.layout) if problem.severity == validate.ERROR]
     if not problems:
-        return validate.upgrade(template.layout), False
+        return catalogue.drawn(validate.upgrade(template.layout)), False
     if (template.pk, template.version) not in LOGGED:
         LOGGED.add((template.pk, template.version))
         logger.error('Card template %s (%s) has a layout the validator refuses (%s); its cards are drawn with the '

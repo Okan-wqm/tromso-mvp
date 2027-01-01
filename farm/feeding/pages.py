@@ -101,29 +101,25 @@ def _ration(line):
 
 
 def _batch(line):
-    share = line['share']
-    chips = [L.chip('neutral', str(words.CLEANER_FISH))] if line['cleaner'] else ()
-    return L.cell(line['batch'].code, sub=[_('%(fish)s fish · %(biomass)s est.') % {
-        'fish': fish(share.fish), 'biomass': kilos(share.biomass_kg)}], chips=chips)
-
-
-def _weight(line):
+    """The fish of a line: how many, their biomass and their weight (estimated, and as last measured), and "Weigh now"."""
     share = line['share']
     said = measured_said(share)                 # 7-G3: a stocking's mean weight is said with its day, "as stocked"
-    chips = []
+    chips = [L.chip('neutral', str(words.CLEANER_FISH))] if line['cleaner'] else []
     days = line['estimate_days']
     if line['drift'] == 'now':
-        chips.append(L.chip('critical', ngettext('Weigh now: the estimate is %(days)s day old',
+        chips.append(L.chip('critical', _('Weigh now: the estimate is not reliable') if days is None else ngettext('Weigh now: the estimate is %(days)s day old',
                                                  'Weigh now: the estimate is %(days)s days old', days) % {'days': days}))
     elif line['drift'] == 'soon':
-        chips.append(L.chip('warning', ngettext('Weigh soon: %(days)s day since the last measured weight',
+        chips.append(L.chip('warning', _('Weigh soon') if days is None else ngettext('Weigh soon: %(days)s day since the last measured weight',
                                                 'Weigh soon: %(days)s days since the last measured weight', days)
                             % {'days': days}))
     if share.blind_days:
         chips.append(L.chip('warning', share.blind_said))
     if share.outside_days:                      # fed outside the table, counted at its nearest column (8-G1)
         chips.append(L.chip('warning', share.estimate_outside_said))
-    return L.cell(grams(share.end_g), sub=[said], chips=chips)
+    return L.cell(line['batch'].code, sub=[_('%(fish)s fish · %(biomass)s est.') % {
+        'fish': fish(share.fish), 'biomass': kilos(share.biomass_kg)},
+        L.named(str(words.AVG_WEIGHT), grams(share.end_g)), said], chips=chips)
 
 
 def _water(row):
@@ -166,11 +162,10 @@ def _protocol(line, unit):
 
 def meal_board_props(request, context):
     """The Meal board's props from the view's `context` (the classic page's): a row per batch line of each unit with fish;
-    the unit's own cells (its code, fed today, the water, Record meal) on its first line."""
+    the unit's own cells (its code with what it was fed today, the water, Record meal) on its first line."""
     params, choices = context['params'], context['choices']
     columns = [L.column('unit', str(words.UNIT)), L.column('next', str(words.NEXT_MEAL)), L.column('today', str(words.TODAY)),
-               L.column('fed', str(words.FED_TODAY), numeric=True), L.column('ration', str(words.RATION), numeric=True),
-               L.column('batch', str(words.BATCH)), L.column('weight', str(words.AVG_WEIGHT), numeric=True),
+               L.column('ration', str(words.RATION), numeric=True), L.column('batch', str(words.BATCH)),
                L.column('water', str(words.WATER)), L.column('protocol', str(words.PROTOCOL))]
     rows = []
     for row in context['rows']:
@@ -184,11 +179,12 @@ def meal_board_props(request, context):
         chips_more, sub_more = placement_chips(row['placements'])
         # when its fish were last fed and a ration read at a stand-in temperature: said under the unit's name, seen on a phone
         # too, where the table is scrolled to the side (REVIEW-5 P5-4; A4)
-        unit_cell = L.cell(unit.code, strong=True, chips=chips + chips_more, sub=[*sub, *sub_more, _department(unit), row['last_fed']],
+        fed = L.named(str(words.FED_TODAY), feed_kg(day.fed_kg) if day else feed_kg(0),
+                      ngettext('%(meals)s meal', '%(meals)s meals', day.meals_done) % {'meals': day.meals_done}
+                      if day and day.feedings else '')
+        unit_cell = L.cell(unit.code, strong=True, chips=chips + chips_more,
+                           sub=[*sub, *sub_more, _department(unit), fed, row['last_fed']],
                            alert=L.chip('warning', _('stand-in temperature')) if row.get('stand_in') else None)
-        fed = L.cell(feed_kg(day.fed_kg) if day else feed_kg(0), sub=[
-            ngettext('%(meals)s meal', '%(meals)s meals', day.meals_done) % {'meals': day.meals_done}]
-            if day and day.feedings else ())
         for at, line in enumerate(row['lines']):
             first = at == 0
             status = 'critical' if line['drift'] == 'now' else (
@@ -197,8 +193,7 @@ def meal_board_props(request, context):
             rows.append(L.row(f"{unit.pk}-{line['batch'].pk}", {
                 'unit': unit_cell if first else L.cell(None),
                 'next': _next_meal(line), 'today': _today(line),
-                'fed': fed if first else L.cell(None),
-                'ration': _ration(line), 'batch': _batch(line), 'weight': _weight(line),
+                'ration': _ration(line), 'batch': _batch(line),
                 'water': _water(row) if first else L.cell(None),
                 'protocol': _protocol(line, unit),
             }, actions if first else (), status=status))
@@ -239,7 +234,7 @@ def _unit_choices(units):
 
 
 def _batch_choices(batches):
-    return [(batch.pk, batch.code + (f' · {batch.name}' if batch.name else '')) for batch in batches]
+    return [(batch.pk, batch.code + (f' · {batch.called}' if batch.called else '')) for batch in batches]
 
 
 def _record_link(context):

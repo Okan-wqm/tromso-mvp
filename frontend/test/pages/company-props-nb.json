@@ -67,7 +67,6 @@
   },
   "columns": {
    "site": "Lokalitet",
-   "type": "Type",
    "units": "Enheter med fisk",
    "biomass": "Biomasse",
    "water": "Vann",
@@ -76,11 +75,10 @@
   },
   "rows": [
    {
-    "key": "96b24c25-c11b-4757-be69-b7c51c71eca9",
+    "key": "349466f2-80b9-4040-8b4e-ba9373cf0e00",
     "name": "Test Site North",
-    "code": "TSN",
-    "href": "/sites/96b24c25-c11b-4757-be69-b7c51c71eca9/",
-    "type": "Landbasert anlegg",
+    "sub": "TSN · Landbasert anlegg",
+    "href": "/sites/349466f2-80b9-4040-8b4e-ba9373cf0e00/",
     "status": "critical",
     "units": "1",
     "biomass": "45 kg",
@@ -95,11 +93,10 @@
     "onSite": "3"
    },
    {
-    "key": "935716dd-78fc-4c5b-80bc-ee322fa3ad8b",
+    "key": "f74fb662-fb22-4749-8468-3093cdbf39a8",
     "name": "Test Site South",
-    "code": "TSS",
-    "href": "/sites/935716dd-78fc-4c5b-80bc-ee322fa3ad8b/",
-    "type": "Merd",
+    "sub": "TSS · Merd",
+    "href": "/sites/f74fb662-fb22-4749-8468-3093cdbf39a8/",
     "status": "critical",
     "units": "1",
     "biomass": "450 kg",
@@ -133,9 +130,9 @@
     "key": "1",
     "severity": "Kritisk",
     "kind": "critical",
-    "what": "O₂ 5.8 mg/L, below 6.00 (critical)",
+    "what": "TT-01 · Middle: Løst oksygen (mg/L O₂) 5,80 (kritisk)",
     "href": "/alarms/1/",
-    "where": "TT-01 › Middle · Test Site North · 20.11.2026 13:42"
+    "where": "TT-01 › Midten · Test Site North · 20.11.2026 13:42"
    }
   ],
   "more": null,
@@ -237,7 +234,7 @@
   },
   "rows": [
    {
-    "key": "96b24c25-c11b-4757-be69-b7c51c71eca9-104badcb-e06c-4018-bbf3-3ff8b169acb7",
+    "key": "349466f2-80b9-4040-8b4e-ba9373cf0e00-87e3c94f-b982-448a-9bf8-cb5e3c803a3d",
     "item": "Test Feed (TFE)",
     "site": "Test Site North",
     "onHand": "0,00 kg",
@@ -246,7 +243,7 @@
     "note": "TS-01, under bestillingspunktet på 600 kg"
    },
    {
-    "key": "96b24c25-c11b-4757-be69-b7c51c71eca9-83458133-1c08-4d3f-9132-52765f281c6f",
+    "key": "349466f2-80b9-4040-8b4e-ba9373cf0e00-14c78bea-775a-4720-8208-d67152ae6a1b",
     "item": "Test Grower 4 (TG-4)",
     "site": "Test Site North",
     "onHand": "1 475 kg",
@@ -266,23 +263,23 @@
   },
   "rows": [
    {
-    "key": "9a630e80-e076-48fb-8a61-efaf63837089",
+    "key": "121d6672-5195-4704-abb5-839d993e5692",
     "title": "Test long channel",
-    "href": "/messages/9a630e80-e076-48fb-8a61-efaf63837089/",
+    "href": "/messages/121d6672-5195-4704-abb5-839d993e5692/",
     "text": "Test message 60 of 60.",
     "when": "23.11.2026 13:41"
    },
    {
-    "key": "d6bd9b74-ef22-4a24-a1f0-c82175061323",
+    "key": "afef55e8-b030-4b07-89ac-10b8f51e268e",
     "title": "Test channel",
-    "href": "/messages/d6bd9b74-ef22-4a24-a1f0-c82175061323/",
+    "href": "/messages/afef55e8-b030-4b07-89ac-10b8f51e268e/",
     "text": "A test message to the channel.",
     "when": "23.11.2026 12:41"
    },
    {
-    "key": "4ea3e96c-04c2-42d8-975f-55d485748701",
+    "key": "4c64b7ae-08e9-4b27-a294-1e4d0ea2c839",
     "title": "Test Writer",
-    "href": "/messages/4ea3e96c-04c2-42d8-975f-55d485748701/",
+    "href": "/messages/4c64b7ae-08e9-4b27-a294-1e4d0ea2c839/",
     "text": "A second test answer,\non two lines.",
     "when": "23.11.2026 12:40"
    }
@@ -298,7 +295,7 @@
   "critical": "Kritisk",
   "entries": [
    {
-    "key": "64a8bcdf-30c4-40da-b706-a9b58d702e79",
+    "key": "49c477b2-7d3b-404c-bb35-563fec5279aa",
     "action": "Endret",
     "critical": false,
     "record": "Kanal · TEST-2 › TEST-P",
@@ -310,7 +307,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "121b3c96-e719-48a8-8cf3-dc68a6abec36",
+    "key": "9ea4d403-88a8-4d54-bb4f-4d0ed58d3270",
     "action": "Endret",
     "critical": false,
     "record": "Kanal · TEST-2 › TEST-P",
@@ -322,7 +319,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "44e35852-5eec-4b21-9852-8f1b5d35afa8",
+    "key": "a06e7c03-81dd-4762-9217-21b370c3f15c",
     "action": "Endret",
     "critical": false,
     "record": "Kunnskapsoppføring · A reviewed test statement.",
@@ -334,7 +331,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "4a484681-7377-4726-b08f-83ae3d45176e",
+    "key": "7aa60c86-1554-49f7-b279-62780adadf05",
     "action": "Opprettet",
     "critical": false,
     "record": "Kunnskapsoppføring · A reviewed test statement.",
@@ -346,7 +343,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "0ff99b8a-0d23-4bff-a7d9-57c59a67abc0",
+    "key": "f8beb95c-197a-49d2-9125-89ef2282c077",
     "action": "Endret",
     "critical": false,
     "record": "Fôringsprotokoll · Test assigned protocol",
@@ -368,18 +365,18 @@
   },
   "rows": [
    {
-    "key": "0d8338dc-dcb9-4a74-be2d-74257a49bde2",
+    "key": "b0561bcf-ac40-4aff-8948-83d9ccc35397",
     "text": "A reviewed test statement.",
     "source": "Test document (u.å.)",
-    "href": "/knowledge/entries/0d8338dc-dcb9-4a74-be2d-74257a49bde2/view/",
+    "href": "/knowledge/entries/b0561bcf-ac40-4aff-8948-83d9ccc35397/view/",
     "kind": "ok",
     "chip": "Gjennomgått"
    },
    {
-    "key": "125eac0a-3404-4a53-9dee-00d4c530973b",
+    "key": "a7b0f19b-9b8b-4182-964b-b1a01e7954eb",
     "text": "A test statement.",
     "source": "Test document (u.å.)",
-    "href": "/knowledge/entries/125eac0a-3404-4a53-9dee-00d4c530973b/view/",
+    "href": "/knowledge/entries/a7b0f19b-9b8b-4182-964b-b1a01e7954eb/view/",
     "kind": "neutral",
     "chip": "Utkast"
    }

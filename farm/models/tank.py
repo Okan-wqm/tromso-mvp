@@ -675,7 +675,7 @@ class Tank(CodedMixin, AuditedModel):
         if points:
             errors['depth'] = ValidationError(
                 _('Its sampling points are deeper: %(points)s. Change their depth, or make them inactive, first.'),
-                params={'points': ', '.join(f"{point.name} ({floatformat(point.depth_m, '-2')} m)" for point in points)})
+                params={'points': ', '.join(f"{point.shown_name} ({floatformat(point.depth_m, '-2')} m)" for point in points)})
 
     def _check_measures(self, errors):
         if self.water_depth is not None and self.water_depth <= 0:

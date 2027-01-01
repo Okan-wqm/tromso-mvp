@@ -24,13 +24,14 @@ from alarms import read as alarms_read, services as alarm_services, sources as a
 from core import dialogs, followed, navigation, ui
 from core.crud import DRAFT, Crossed, done, refusal_text, render_page
 from core.dates import read_moment
+from core.durations import window_said, window_said_lazy
 from farm.models import Equipment, System, Tank
 from farm.models.site import zone_of
-from farm.water import deffeyes
+from farm.water import deffeyes, unshown
 from core.query import paged
 from core.widgets import EXAMPLE, MomentInput
 
-from . import bindings, chart, credentials, heard, pages, quantities, read, services, trail
+from . import bindings, chart, credentials, heard, pages, quantities, read, services, trail, withheld
 from .forms import DeviceMoveForm, on_site_clock, place_choices, place_of
 from .models import (AlarmEvent, Binding, Channel, ChannelStatus, Connection, Credential, DeadLetter, DeadReason,
                      Device, IngestStatus)
@@ -117,7 +118,7 @@ class ChartForm(forms.Form):
     target = forms.ChoiceField(label=gettext_lazy('Place'))
     quantity = forms.ChoiceField(label=gettext_lazy('Quantity'), choices=quantities.CHOICES)
     range = forms.ChoiceField(label=gettext_lazy('Time'), required=False,
-                              choices=[('', gettext_lazy('From and to')), *[(key, key) for key, _span in RANGES]])
+                              choices=[('', gettext_lazy('From and to')), *[(key, window_said_lazy(span)) for key, span in RANGES]])
     start = forms.DateTimeField(label=gettext_lazy('From'), required=False, widget=DATETIME)
     end = forms.DateTimeField(label=gettext_lazy('To'), required=False, widget=DATETIME)
 
@@ -177,7 +178,7 @@ def _charts_props(request, form):
     return {
         'action': reverse('sensors:charts'), 'locale': request.LANGUAGE_CODE,
         'places': _options(form.fields['target'].choices), 'quantities': _options(quantities.CHOICES),
-        'ranges': [key for key, _span in RANGES],
+        'ranges': [{'key': key, 'label': window_said(span)} for key, span in RANGES],
         'values': {name: query.get(name, '') for name in ('target', 'quantity', 'range', 'start', 'end', 'compare',
                                                           'compare_quantity')},
         'errors': payload.get('errors', {}), 'chart': payload.get('chart'), 'now': payload.get('now'),
@@ -226,6 +227,8 @@ def chart_csv(request):
                             headers={'Content-Disposition': 'attachment; filename="sensor-chart.csv"'})
     writer = csv.writer(response)
     writer.writerow(['start', 'end', 'average', 'lowest', 'highest', 'messages', 'channel', 'role', 'source'])
+    for first, last in found.withheld:                     # said, never a stretch without rows that looks like a dead probe
+        writer.writerow([first.isoformat(), last.isoformat(), '', '', '', '', '', '', unshown.words()])
     for bucket in found.buckets:
         # a bucket that holds a change of probe names every one it is made of, in the order they count
         writer.writerow([bucket.start.isoformat(), bucket.end.isoformat(), repr(bucket.avg), repr(bucket.vmin),
@@ -255,7 +258,7 @@ def chart_now(found, now):
     if state is None:
         return None
     return {'value': state.value, 'at': None if state.at is None else int(state.at.timestamp()), 'fresh': state.fresh,
-            'channel': state.channel_no}
+            'channel': state.channel_no, **({'withheld': unshown.words()} if state.withheld else {})}
 
 
 @permission_required(READ, raise_exception=True)
@@ -318,7 +321,7 @@ def target_charts(request):
         drawn.append({'quantity': found.quantity, 'svg': mark_safe(chart.draw(found, str(target))),
                       'notes': chart.notes(found)})
     base = f'{reverse("sensors:target_charts")}?{urlencode({"target": request.GET["target"]})}'
-    links = [{'key': each, 'url': f'{base}&range={each}', 'current': each == key} for each, _span in RANGES]
+    links = [{'label': window_said(span), 'url': f'{base}&range={each}', 'current': each == key} for each, span in RANGES]
     return render(request, 'sensors/_target_charts.html', {'target': target, 'charts': drawn, 'links': links})
 
 
@@ -337,7 +340,7 @@ def _live(request, is_next):
     for channel in channels:
         state, binding = states[channel.channel_no], places.get(channel.pk)
         here = state if binding is None else state.taken_at(binding)
-        rows.append({'channel': channel, 'state': here, 'binding': binding,
+        rows.append({'channel': channel, 'state': here, 'binding': binding, 'withheld': state.withheld,
                      'elsewhere': here.value is None and state.value is not None})
     template = 'crud/_list_part_next.html' if is_next else 'sensors/_live.html'
     return {'now': now, 'follow': followed.follow(request, 'sensors:live_part', template, is_next),
@@ -456,6 +459,10 @@ def dead_letters(request):
     names = dict(Connection.all_objects.values_list('pk', 'name'))
     rows = []
     for letter in page.object_list:
+        if _letter_hidden(letter):
+            rows.append({'letter': letter, 'connection': names.get(letter.connection_id, '—'), 'withheld': unshown.words(),
+                         'cut': False})
+            continue
         shown = bytes(letter.shown)
         rows.append({'letter': letter, 'connection': names.get(letter.connection_id, '—'),
                      'text': shown.decode('utf-8', errors='replace'), 'hex': shown.hex(), 'cut': letter.stored > DEAD_SHOWN,
@@ -472,11 +479,19 @@ def dead_letters(request):
         can_resolve=request.user.has_perm('sensors.change_deadletter')))
 
 
+def _letter_hidden(letter):
+    """Whether what a dead letter holds may have been measured in confidential work hidden from whoever is looking
+    (sensors.withheld.message_hidden): the page says that, and the message is no download."""
+    return withheld.message_hidden(letter.device_id, letter.first_at, letter.last_at, old=letter.reason == DeadReason.TOO_OLD)
+
+
 @permission_required('sensors.view_deadletter', raise_exception=True)
 def dead_letter_payload(request, pk):
     """A dead letter's whole stored message as a file (a too_old one is up to 64 KiB, its readings): the bytes as the
     device sent them, never rendered (a download, its type not sniffed)."""
     letter = get_object_or_404(DeadLetter, pk=pk)
+    if _letter_hidden(letter):
+        raise Http404
     response = HttpResponse(bytes(letter.payload), content_type='application/octet-stream')
     response['Content-Disposition'] = f'attachment; filename="dead-letter-{letter.pk}.bin"'
     response['X-Content-Type-Options'] = 'nosniff'

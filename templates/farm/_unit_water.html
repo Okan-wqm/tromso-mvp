@@ -12,6 +12,7 @@
   {% if water_point.point %}<p class="row-sub">{% blocktrans trimmed with point=water_point.point %}at {{ point }}{% endblocktrans %}</p>
   {% elif water_point.standing_said %}<p class="row-sub">{{ water_point.standing_said }}{% if water_points_url %} <a href="{{ water_points_url }}">{% trans "Sampling points" %}</a>{% endif %}</p>
   {% else %}<p class="muted">{% trans "This unit has no active middle sampling point, so no water is shown for it." %}{% if water_points_url %} <a href="{{ water_points_url }}">{% trans "Sampling points" %}</a>{% endif %}</p>{% endif %}
+  {% for why in water_point.why_unshown %}<p class="muted">{{ why }}</p>{% endfor %}
   {% if water_readings %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Water" %}">
     <table class="data-table drawer-table water-drawer">

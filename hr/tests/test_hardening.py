@@ -1,7 +1,8 @@
 """The last layer: the checks the database cannot hold, the demonstration seed and the roles it makes, the migrations back and
 forth, and the query budgets of the pages that list people."""
-from datetime import date
+from datetime import date, datetime, time
 from io import StringIO
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -53,6 +54,47 @@ class CheckHrTests(PeopleTestCase):
                                         'placement_before_joined'])
         with self.assertRaises(CommandError):
             call_command('check_hr', stdout=StringIO())
+
+    def test_a_production_department_is_asked_as_an_office_one(self):
+        """FBK-9: one set to inactive through its own form with people in it was not named, an office department was."""
+        place(employee('E-54', 'Hall'), self.dept_a, TOP)
+        ProductionDepartment.objects.filter(pk=self.dept_a.pk).update(status='inactive')
+        self.assertEqual(self.codes(), ['inactive_department_with_people'])
+
+    def test_what_lies_outside_the_employment_is_found_in_both_directions(self):
+        """FBK-9: leave, plans and punches, on both sides, as the database's own rule (hr_employment_holds) has them; rows from
+        before it, so its triggers are out of the way here. A night shift of the last day ends the morning after: no fault."""
+        oslo = ZoneInfo('Europe/Oslo')
+        Site.objects.filter(pk=self.site.pk).update(timezone='Europe/Oslo')         # the day of a clock-in is its site's
+        person = employee('E-55', 'Between', on=date(2026, 3, 2))
+        place(person, self.dept_a, date(2026, 3, 2), date(2026, 5, 29))
+        kind = LeaveType.objects.create(name='Annual', code='AN')
+        night = Shift.objects.create(name='Night', code='NI', starts_at=time(22), ends_at=time(6))
+        with connection.cursor() as cursor:
+            cursor.execute('SET LOCAL session_replication_role = replica')
+        Employee.objects.filter(pk=person.pk).update(left_on=date(2026, 5, 29))
+        inside = [ShiftAssignment.objects.create(employee=person, day=day, shift=night) for day in (date(2026, 3, 2), date(2026, 5, 29))]
+        AttendanceRecord.objects.create(employee=person, clock_in=datetime(2026, 3, 2, 0, 5, tzinfo=oslo),
+                                        clock_out=datetime(2026, 3, 2, 5, tzinfo=oslo), note='Typed')
+        AttendanceRecord.objects.create(employee=person, clock_in=datetime(2026, 5, 30, 1, tzinfo=oslo),
+                                        clock_out=datetime(2026, 5, 30, 6, tzinfo=oslo), note='Typed')             # of the night of the 29th
+        LeaveRequest.objects.create(employee=person, leave_type=kind, first_day=date(2026, 3, 2), last_day=date(2026, 5, 29))
+        self.assertEqual((self.codes(), len(inside)), ([], 2))
+        LeaveRequest.objects.create(employee=person, leave_type=kind, first_day=date(2026, 2, 27), last_day=date(2026, 3, 1))
+        LeaveRequest.objects.create(employee=person, leave_type=kind, first_day=date(2026, 1, 5), last_day=date(2026, 1, 6),
+                                    status='rejected', decided_at=datetime(2026, 1, 4, 9, tzinfo=oslo))             # holds nothing
+        for day in (date(2026, 2, 28), *(date(2026, 6, day) for day in range(1, 8))):
+            ShiftAssignment.objects.create(employee=person, day=day, shift=night)
+        for day in (date(2026, 2, 20), date(2026, 5, 31)):
+            AttendanceRecord.objects.create(employee=person, clock_in=datetime(day.year, day.month, day.day, 8, tzinfo=oslo),
+                                            clock_out=datetime(day.year, day.month, day.day, 15, tzinfo=oslo), note='Typed')
+        found = dict(checks.problems(date(2026, 5, 1)))
+        self.assertEqual(sorted(found), ['leave_before_joined', 'plan_after_last_day', 'plan_before_joined', 'punch_after_last_day',
+                                         'punch_before_joined'])
+        self.assertIn('has a planned day after it: 7 days from 2026-06-01 to 2026-06-07.', found['plan_after_last_day'])
+        self.assertIn('has a planned day before it: 2026-02-28.', found['plan_before_joined'])
+        self.assertIn('has a clock-in after it: 2026-05-31.', found['punch_after_last_day'])
+        self.assertIn('has a clock-in before it: 2026-02-20.', found['punch_before_joined'])
 
     def test_a_nothing_is_repaired_by_the_check(self):
         gone = employee('E-50', 'Gone')

@@ -28,6 +28,7 @@
 </div>
 
 {% for line in closed %}<p class="muted">{{ line }}</p>{% endfor %}
+{% for line in unshown %}<p class="muted">{{ line }}</p>{% endfor %}
 <p class="units-count"><span>{{ count_line }}</span></p>
 
 {% if not rows %}

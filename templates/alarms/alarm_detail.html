@@ -5,9 +5,9 @@
    acknowledgements (who, when, from which device and app, how late) with their notes and each correction, and when and why it cleared. Nothing here is ever edited.
    In the new look its two parts are plates and its notices ui-notices (core/templatetags/readpage.py), under the
    page's safety lines. {% endcomment %}
-{% block title %}{{ alarm.summary }}{% endblock %}
+{% block title %}{{ alarm.said }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }} · {{ title }}{% endblock %}
-{% block heading %}{{ alarm.summary }}{% endblock %}
+{% block heading %}{{ alarm.said }}{% endblock %}
 {% block content %}
 {% alarm_watch live=True %}
 {% include "alarms/_not_sent.html" %}
@@ -22,13 +22,13 @@
   </dl>
   {% if nobody %}{% notice "warning" as="p" %}{% trans "Nobody to notify: no alarm recipient rule reaches this alarm. Add one under Alarm recipients." %}{% endnotice %}{% endif %}
   {% if can_acknowledge %}
-  <form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}" class="filters">{% csrf_token %}
+  <form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}" class="filters ui-screen-only">{% csrf_token %}
     <div class="filters-actions">{% if UI_NEXT %}<button type="submit" class="ui-btn" data-variant="primary">{% else %}<button type="submit" class="button button-inline">{% endif %}{% trans "Acknowledge" %}</button></div>
     <div class="field"><label for="alarm-note">{% trans "Note (optional)" %}</label><input id="alarm-note" type="text" name="note" maxlength="300" autocomplete="off"></div>
   </form>
   {% endif %}
   {% if mine %}
-  <form method="post" action="{% url 'alarms:alarm_note' alarm.pk %}" class="filters">{% csrf_token %}
+  <form method="post" action="{% url 'alarms:alarm_note' alarm.pk %}" class="filters ui-screen-only">{% csrf_token %}
     <div class="field"><label for="alarm-note">{% trans "Your note" %}</label><input id="alarm-note" type="text" name="note" maxlength="300" autocomplete="off" value="{{ note.note }}" required></div>
     {% if note %}<div class="field"><label for="alarm-note-why">{% trans "Why it is corrected" %}</label><input id="alarm-note-why" type="text" name="why" maxlength="300" autocomplete="off" required></div>{% endif %}
     <div class="filters-actions"><button type="submit" class="ui-btn">{% if note %}{% trans "Correct" %}{% else %}{% trans "Add a note" %}{% endif %}</button></div>
@@ -38,7 +38,7 @@
   {% notice "warning" as="p" %}{% blocktrans trimmed with until=snooze.until|site_clock:alarm.site|date:"DATETIME_FORMAT" person=snooze.user.get_full_name|default:snooze.user.get_username reason=snooze.reason %}Snoozed by {{ person }} until {{ until }}: {{ reason }}. Nobody is notified of it and it is not escalated until then; it is still raised and kept.{% endblocktrans %}{% endnotice %}
   {% if can_snooze %}<form method="post" action="{% url 'alarms:alarm_snooze_end' alarm.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "End snooze" %}</button></form>{% endif %}
   {% elif may_snooze %}
-  <form method="post" action="{% url 'alarms:alarm_snooze' alarm.pk %}" class="filters">{% csrf_token %}
+  <form method="post" action="{% url 'alarms:alarm_snooze' alarm.pk %}" class="filters ui-screen-only">{% csrf_token %}
     <div class="field"><label for="snooze-minutes">{% trans "Snooze for (minutes)" %}</label><input id="snooze-minutes" type="text" inputmode="numeric" name="minutes" min="1" max="{{ longest_snooze }}" required></div>
     <div class="field"><label for="snooze-reason">{% trans "Why" %}</label><input id="snooze-reason" type="text" name="reason" maxlength="300" required></div>
     <div class="filters-actions"><button type="submit" class="ui-btn">{% trans "Snooze" %}</button></div>

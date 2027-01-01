@@ -24,6 +24,11 @@ def easter(year):
     return date(year, month, day + 1)
 
 
+def names():
+    """Every name a year's list gives a day, two days' names together where they can fall on one (the years of this century)."""
+    return tuple({name: None for year in range(2000, 2100) for _day, name in public_holidays(year)})
+
+
 def public_holidays(year):
     """[(day, name)] in day order, one row a day: two that fall on one day (Whit Monday on 17 May 2027) share the row, since
     a day is a holiday once."""

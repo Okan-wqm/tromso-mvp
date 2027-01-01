@@ -121,6 +121,13 @@ def nested():
     return [_error('', 'nested', most=MOST_NESTED)]
 
 
+def shown(layout):
+    """A stored layout as a person is shown it: as its cards draw it (catalogue.drawn), or, one the validator refuses, as it
+    is stored."""
+    refused = any(problem.severity == ERROR for problem in validate(layout))
+    return layout if refused else catalogue.drawn(layout)
+
+
 def validate(layout, measure=None):
     """[Problem] of a layout, errors and warnings, in a stable order: the layout's own fault alone (its shape, nesting,
     version, number of widgets or size: nothing else is looked at then), else each widget's in the widgets' order (keys, id,

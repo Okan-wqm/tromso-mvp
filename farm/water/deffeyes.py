@@ -204,8 +204,8 @@ def alkalinity_floor(temperature_c, salinity_ppt, ph, **medium):
 
 
 def unworkable(temperature_c, salinity_ppt, alkalinity_mg_l=None, **ions):
-    """Why the core cannot work this water out at all, in the active language (messages.refused: the core's own
-    reason); '' when it can. A water outside what its formulas hold for is refused by the core at every door (a
+    """Why the core cannot work this water out at all, in the active language (messages.refused: the words of
+    its refusal); '' when it can. A water outside what its formulas hold for is refused by the core at every door (a
     ValueError: on the fresh path an ionic strength past the Davies equation's range, as a conductivity in mS/cm typed
     as µS/cm gives; a value that is no number or below 0). Such a water can be stored (each value is inside its
     parameter's range), so every page that works a stored or typed water out meets it: `why_impossible`, THE gate they

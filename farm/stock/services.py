@@ -669,6 +669,8 @@ def _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
     if kind != OperationKind.INPUT:
         for batch in batches.values():
             if day < batch.input_date:
+                if batch.stocking_unseen:
+                    raise ValidationError({'date': GUARD})
                 raise ValidationError({'date': _('%(batch)s was stocked on %(date)s: an operation on it cannot be '
                                                   'dated before.') % {'batch': batch.code,
                                                                       'date': shown_date(batch.input_date)}})
@@ -1547,8 +1549,9 @@ def correct_batch(user, *, batch, year_class=None, provenance='', medicine_befor
         raise TypeError(f'not corrected here: {sorted(values.keys() - set(CORRECTED_FIELDS))}')
     with transaction.atomic():
         # the lock reads as stored (the locks a write takes, `locked`): whether the person may read the batch is asked
-        # of its sealed manager here, as their page reaches it (a batch with no line they read does not exist for them)
-        if not Batch.all_objects.filter(pk=batch.pk).exists():
+        # of its sealed manager here, as their page reaches it (a batch with no line they read does not exist for them);
+        # what a stocking in confidential work wrote is not theirs to put right either (`stocking_unseen`)
+        if not Batch.all_objects.filter(pk=batch.pk).exists() or batch.stocking_unseen:
             raise ValidationError({NON_FIELD_ERRORS: [GUARD]})
         if medicine_before is not None and _answer_medicine(
                 user, batch, medicine_before, medicine_given, medicine_last_day, medicine_prescription, withdrawal_ack, seen):

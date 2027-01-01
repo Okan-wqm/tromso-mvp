@@ -164,6 +164,8 @@ def batch_cell(row):
     if stock.batches:
         species = stock.batches[0].species
         sub.append(species.local_name or species.common_name)
+    sub += [_('%(fish)s fish') % {'fish': fish(stock.count)}, L.named(_('Avg. weight'), grams(stock.avg_weight_g)),
+            L.named(_('Biomass'), kilos(stock.held_kg)), *survival_said(stock)]   # the biomass is the estimate, as density's
     if stock.cleaner:
         sub.append(_('Cleaner fish: %(batches)s · %(fish)s fish') % {
             'fish': fish(stock.cleaner_stock.count), 'batches': join_codes(stock.cleaner_stock.batches)})
@@ -182,43 +184,35 @@ def density_cell(stock):
                   chips=[L.chip('critical', _('Over'))] if stock.over_capacity else (), sub=said)
 
 
-def fcr_cell(feeding):
-    conversion = feeding.conversion if feeding else None
-    figure = fcr(conversion.biological if conversion else None)
-    why = conversion.why_no_biological if feeding and not conversion.biological else ''
-    return L.cell(figure, sub=[why])
-
-
-def survival_cell(stock):
-    """The stay's survival, and under it the batch's since it was stocked for a unit of one batch (7-G2), as
-    templates/farm/production_units.html says them; in place of the stay's, why it is not shown (REVIEW-1 M5)."""
-    if stock is None:
-        return L.cell(percent(None, 1))
+def survival_said(stock):
+    """The stay's survival and the batch's since it was stocked, for a unit of one batch (7-G2), as a small line of
+    templates/farm/production_units.html; in place of the stay's, why it is not shown (REVIEW-1 M5)."""
     only = stock.one_batch
-    hidden = [] if stock.stay_seen else [_('part of this stay is in confidential work')]
-    batch = [_('batch %(percent)s') % {'percent': percent(only.batch_survival, 1)}] \
-        if only is not None and only.batch_survival is not None else []
-    return L.cell(percent(stock.survival, 1), sub=[*hidden, *batch])
+    batch = _('batch %(percent)s') % {'percent': percent(only.batch_survival, 1)} \
+        if only is not None and only.batch_survival is not None else ''
+    return [L.named(_('Survival here'), percent(stock.survival, 1), batch),
+            '' if stock.stay_seen else _('part of this stay is in confidential work')]
 
 
 def fed_cell(feeding):
+    """The last feeding, and under it the stay's bFCR ("bFCR: 1.05") or why there is none."""
     if not feeding:
         return L.cell('—')
+    conversion = feeding.conversion
     return L.cell(fed_on(feeding.last_fed, feeding.today), sub=[
         str(FED_HIDDEN) if feeding.last_fed_hidden else
-        _('in %(unit)s') % {'unit': feeding.last_fed_in.code} if feeding.last_fed_in else ''])
+        _('in %(unit)s') % {'unit': feeding.last_fed_in.code} if feeding.last_fed_in else '',
+        L.named(_('bFCR'), fcr(conversion.biological)), '' if conversion.biological else conversion.why_no_biological])
 
 
 def units_props(request, context):
     """The list page's props of Production units from the view's `context` (the classic page's)."""
     show_feeding, show_water = context['show_feeding'], context['show_water']
     params = context['params']
-    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('fish', _('Fish'), numeric=True),
-               L.column('dead', _('Dead fish'), numeric=True), L.column('weight', _('Avg. weight'), numeric=True),
-               L.column('biomass', _('Biomass'), numeric=True), L.column('density', _('Density · capacity'))]
-    if show_feeding:
-        columns.append(L.column('fcr', _('bFCR'), numeric=True))
-    columns.append(L.column('survival', _('Survival here'), numeric=True))
+    # the dead, the water and the last feeding in sight on an office screen: the rest is said under them (core/listprops.py
+    # named). The dead are said in words ("none recorded in 7 days"), which wrap: no column of figures
+    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('dead', _('Dead fish')),
+               L.column('density', _('Density · capacity'))]
     if show_water:
         columns += [L.column('temperature', _('Temp. (°C)'), numeric=True), L.column('oxygen', _('O₂ (mg/L)'), numeric=True)]
     if show_feeding:
@@ -230,15 +224,9 @@ def units_props(request, context):
         water = row['water']
         cells = {
             'unit': unit_cell(row), 'batch': batch_cell(row),
-            'fish': L.cell(fish(stock.count if stock else None)),
-            'dead': L.cell(row['dead'][0], sub=row['dead'][1]),
-            'weight': L.cell(grams(stock.avg_weight_g if stock else None)),
-            'biomass': L.cell(kilos(stock.held_kg if stock else None)),          # the estimate, as density's
-            'density': density_cell(stock),
-            'survival': survival_cell(stock),
+            'dead': L.cell(row['dead'][0], sub=row['dead'][1]), 'density': density_cell(stock),
         }
         if show_feeding:
-            cells['fcr'] = fcr_cell(row['feeding'])
             cells['fed'] = fed_cell(row['feeding'])
         if show_water:
             readings = water.readings if water else {}

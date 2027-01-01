@@ -17,7 +17,7 @@
 {% if chart %}
 <figure class="sensor-chart-figure">
   {{ svg }}
-  {% if chart.empty %}<figcaption class="panel-help">{% trans "No sensor values in this time: no channel of this quantity was bound here, or none sent a usable value." %}</figcaption>{% endif %}
+  {% if chart.empty and not chart.withheld %}<figcaption class="panel-help">{% trans "No sensor values in this time: no channel of this quantity was bound here, or none sent a usable value." %}</figcaption>{% endif %}
 </figure>
 {% if notes %}<ul class="panel-help" role="list">{% for note in notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
 {% if chart.gaps %}<p class="panel-help">{% blocktrans trimmed count count=chart.gaps|length %}{{ count }} time without a value is shaded, never filled.{% plural %}{{ count }} times without a value are shaded, never filled.{% endblocktrans %}</p>{% endif %}

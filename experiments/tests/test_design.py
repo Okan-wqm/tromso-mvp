@@ -623,6 +623,27 @@ class DesignPageTests(PageTestCase):
         self.assertEqual(added.context['groups'].columns, [{'index': 0, 'name': 'Diet', 'kind': 'diet', 'unit': ''}])
         self.assertFalse(Factor.objects.exists())
 
+    def test_a_group_can_be_added_before_its_factor_and_is_still_there_when_it_comes(self):
+        """The Add group button was dead until a factor stood in the form: pressed straight after typing one, it did nothing."""
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                self.client.cookies['ui'] = look
+                page = self.client.get(self.edit)
+                if look == 'classic':
+                    self.assertRegex(page.content.decode(), r'<button type="button" class="[^"]*" data-add-row>.*?Add group</button>')
+                else:
+                    self.assertNotIn('addDisabled', page.content.decode())
+        self.client.cookies['ui'] = 'classic'
+        factors, groups = self.owners_example()
+        none_yet = self.client.post(self.url, self.grid([], [{'name': 'Control', 'role': 'control', 'replicates': '3'}],
+                                                        _draft='add_factor'))
+        self.assertEqual([form['name'].value() for form in none_yet.context['groups']], ['Control'])
+        came = self.client.post(self.url, self.grid(factors[:1], [{'name': 'Control', 'role': 'control', 'replicates': '3'}],
+                                                    _draft='factors-0-kind'))
+        [group] = came.context['groups']
+        self.assertEqual((group['name'].value(), group['replicates'].value()), ('Control', '3'))
+        self.assertFalse(Factor.objects.exists())
+
     def test_removing_a_factor_in_the_draft_renumbers_the_cells_of_those_after_it(self):
         factors = [{'name': 'Density', 'kind': 'other', 'unit': 'kg/m³', 'DELETE': 'on'},
                    {'name': 'Diet', 'kind': 'diet', 'unit': ''}]

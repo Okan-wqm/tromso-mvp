@@ -182,7 +182,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
                 chip = {'kind': 'off', 'text': gettext('Off'), 'tone': None, 'title': None}
             found = {'key': f'{row.employee.pk}:{item.day.isoformat()}', 'chip': chip, 'href': None, 'add': None,
                      'fixed': not row.may_change,
-                     'holiday': item.holiday.name if item.holiday else None,
+                     'holiday': item.holiday.shown_name if item.holiday else None,
                      'note': item.assignment.note or None if item.assignment is not None and services.may_read_note(
                          request.user, item.assignment, context['can_change']) else None,
                      'finding': item.finding_text or None, 'blocks': bool(item.blocks)}

@@ -1,8 +1,10 @@
-import faulthandler
+import contextlib
 import os
 import pickle
 import sys
+import threading
 import time
+import traceback
 import unittest
 import warnings
 from unittest import mock
@@ -17,6 +19,7 @@ from django.utils import timezone
 
 from config import test_shards
 from core import sealing
+from core.logwords import Undecided
 from core.testing import midnight_between, run_clock
 
 # Third-party code's own warnings that the strict filters below would otherwise turn into errors: reported (once per
@@ -31,11 +34,13 @@ def strict_warnings():
     RemovedInDjango*Warning (RemovedInNextVersionWarning is a DeprecationWarning, RemovedInDjango2028Warning a
     PendingDeprecationWarning), wherever they are raised, so a warning a library attributes to its own frame while our
     call caused it fails too. So does Django's "received a naive datetime" RuntimeWarning: a naive datetime stored with
-    time zone support on is read as the default time zone's, a silent shift. The listed third-party ones stay warnings.
+    time zone support on is read as the default time zone's, a silent shift. So does an entry of the activity log under a
+    label nobody has said who writes (core.logwords). The listed third-party ones stay warnings.
     """
     warnings.simplefilter('error', DeprecationWarning)
     warnings.simplefilter('error', PendingDeprecationWarning)
     warnings.filterwarnings('error', r'.*received a naive datetime', RuntimeWarning)
+    warnings.simplefilter('error', Undecided)
     for category, module, message, _reason in THIRD_PARTY_WARNINGS:
         warnings.filterwarnings('default', message, category, module)
 
@@ -105,6 +110,29 @@ class SubtestsKeptRunner(RemoteTestRunner):
 STALLED_SECONDS = 15 * 60
 
 
+@contextlib.contextmanager
+def said_when_stalled(tests):
+    """Says, again and again after STALLED_SECONDS, which test of `tests` the thread stands in and where. A thread of Python, which
+    reads the other's frames under the interpreter's lock: faulthandler's own watchdog reads them while they run, and that took the
+    worker down with it, after which the run waited for its results for good."""
+    over, runs = threading.Event(), threading.get_ident()
+
+    def watch():
+        while not over.wait(STALLED_SECONDS):
+            frame = sys._current_frames().get(runs)
+            where = ''.join(traceback.format_stack(frame)[-25:]) if frame is not None else ''
+            print(f'\nStill running after {STALLED_SECONDS} seconds: {type(tests[0]).__qualname__} ({tests[0].__module__})\n{where}',
+                  file=sys.__stderr__, flush=True)
+
+    watcher = threading.Thread(target=watch, daemon=True, name='stalled tests')
+    watcher.start()
+    try:
+        yield
+    finally:
+        over.set()
+        watcher.join()
+
+
 def run_subsuite_timed(args):
     """Django's own run of a subsuite in a worker, timed with its class set-up when the run keeps a record (TEST_RECORD:
     config.test_shards, the timing file CI's shards are planned by). Its tests are taken before the run: a suite lets go
@@ -112,11 +140,8 @@ def run_subsuite_timed(args):
     CI run 47512501678. A run that stands still says where (STALLED_SECONDS), and goes on."""
     tests = list(args[2])
     started = time.monotonic()
-    faulthandler.dump_traceback_later(STALLED_SECONDS, repeat=True, file=sys.__stderr__)
-    try:
+    with said_when_stalled(tests):
         done = ParallelTestSuite.run_subsuite(args)
-    finally:
-        faulthandler.cancel_dump_traceback_later()
     if os.environ.get('TEST_RECORD'):
         test_shards.record_time(os.environ['TEST_RECORD'], tests, time.monotonic() - started,
                                 'transaction' if one_by_one(tests[0]) else 'case')

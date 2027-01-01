@@ -1,6 +1,6 @@
 """How water values read on the pages, in the person's language: each at its parameter's precision with
 the language's decimal sign, a limit row as a short sentence, and how old a value is."""
-from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from django import template
 from django.utils import timezone
@@ -79,6 +79,16 @@ def figure_past(reading):
     """The text of `proof_of` (the figure of a reading rounded onto the bound it is past), else None."""
     proof = proof_of(reading)
     return None if proof is None else number(*proof)
+
+
+def figure_of(reading, decimals=None):
+    """The number a reading's figure on its own says, for a sentence that writes it in its reader's language
+    (core.sentences.say): `proof_of`'s where there is one, else its value (cut to `decimals`, when they are given, as
+    Django's number_format cuts it)."""
+    proof = proof_of(reading)
+    if proof is not None:
+        return proof[0]
+    return reading.value if decimals is None else reading.value.quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_DOWN)
 
 
 @register.filter

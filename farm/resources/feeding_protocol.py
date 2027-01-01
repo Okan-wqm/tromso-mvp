@@ -133,7 +133,7 @@ class FeedingProtocolResource(Resource):
                                 *(words.sfr_at(celsius(each)) for each in columns)],
                         lambda row: [[bound] for bound in row.base_fields_shown] + [[bound] for bound in row.cells]
                         + [[row['DELETE']]],
-                        legend=title, add=words.ADD_BAND, can_add=bool(columns),
+                        legend=title, add=words.ADD_BAND,
                         empty_text=words.NO_BAND_YET_USE_ADD_BAND if columns
                         else words.GIVE_THE_TEMPERATURE_COLUMNS_FIRST_THE,
                         label_of=lambda bound: words.sfr_at(bound.label)

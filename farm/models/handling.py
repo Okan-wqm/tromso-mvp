@@ -8,6 +8,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
+from core import seeded
 from core.models import AuditedModel, SealedManager
 
 from .species import Species
@@ -112,6 +113,8 @@ class HandlingRule(AuditedModel):
                 condition=Q(kind=HandlingKind.HARVEST) | Q(min_fasting_degree_days__isnull=True),
                 name='chk_handling_rules_degree_days_harvest', violation_error_message=HARVEST_ONLY_MESSAGE),
         ]
+
+    shown_note = seeded.shown('note')
 
     def __str__(self):
         species = self.species.common_name if self.species_id else _('every species')

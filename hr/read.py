@@ -602,6 +602,7 @@ class DutyRow:
     presence: str | None = None
     since: object = None
     said_left: object = None      # of a forgotten clock-out, when they say they left: read by `on_site` alone
+    left_at: object = None        # of who is out while their shift runs, when they clocked out of it: read by `on_site` alone
 
     @property
     def on_shift(self):
@@ -945,13 +946,25 @@ def on_site(user, moment=None):
         return shown, len(rows) - len(shown)
     given = said_left([each.employee.pk for rows in sites.values() for each in rows
                        if each.presence == FORGOTTEN and (every_name or each.employee.pk in named)])
+    gone = _clocked_out(split([each for rows in sites.values() for each in rows if not _here(each)])[0], moment)
     found = []
     for (_nowhere, name), rows in sorted(sites.items(), key=lambda each: each[0]):
         here = sorted((replace(each, said_left=given.get(each.employee.pk)) for each in rows if _here(each)),
                       key=lambda each: each.presence == FORGOTTEN)
-        found.append(SitePeople(name, zone_of(rows[0].site), *split(here), *split([each for each in rows if not _here(each)])))
+        away = [replace(each, left_at=gone.get(each.employee.pk)) for each in rows if not _here(each)]
+        found.append(SitePeople(name, zone_of(rows[0].site), *split(here), *split(away)))
     return OnSite(moment, zone_of(None), found, every_name, len(readers),
                   [person_name(each) for each in readers] if colleague and len(readers) <= READERS_NAMED else [])
+
+
+def _clocked_out(rows, moment):
+    """{employee id: when they last clocked out of the shift that runs} of `rows`, people on shift who are not clocked in: they
+    came and went, which is not the same as never seen. They stay on the list, since who went out and came back unrecorded is
+    the one it is for."""
+    starts = {each.employee.pk: each.span[0] for each in rows}
+    found = AttendanceRecord.objects.filter(employee__in=starts, clock_out__lte=moment, clock_out__gt=min(starts.values())) \
+        .order_by('clock_out').values_list('employee_id', 'clock_out') if starts else ()
+    return {person: left for person, left in found if left > starts[person]}
 
 
 def _reads_a_crew(user, day):

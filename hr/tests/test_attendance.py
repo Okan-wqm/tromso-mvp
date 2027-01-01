@@ -56,7 +56,7 @@ class StatusRuleTests(SimpleTestCase):
         on_time = self.standing(at(7), [(at(6, 5), None)])
         self.assertEqual((on_time.state, on_time.late_minutes, on_time.first_in), ('present', 0, at(6, 5)))
         late = self.standing(at(7), [(at(6, 25), None)])
-        self.assertEqual((late.state, late.late_minutes), ('late', 15))        # 25 minutes after the start, grace 10
+        self.assertEqual((late.state, late.late_minutes), ('late', 25))        # from the start, and not less the grace
         done = self.standing(at(15), [(at(6, 2), at(14, 1))])
         self.assertEqual((done.state, done.last_out), ('done', at(14, 1)))
         self.assertEqual(self.standing(at(6, 45), [(at(6, 40), None)]).state, 'late')      # present beats absent
@@ -323,7 +323,7 @@ class BoardTests(PeopleTestCase):
         self.assertEqual(board.counts, {'present': 1, 'done': 1, 'absent': 1})
         self.assertEqual((board.planned, board.here), (3, 1))
         row = next(r for r in board.rows if r.employee == self.ben)
-        self.assertEqual((row.standing.late_minutes, row.standing.first_in, row.standing.last_out), (30, at(6, 40), at(9)))
+        self.assertEqual((row.standing.late_minutes, row.standing.first_in, row.standing.last_out), (40, at(6, 40), at(9)))
         states, _ = self.states(at(6, 5))
         self.assertEqual(states, {'Alfa': 'present', 'Bergh': 'upcoming', 'Cyr': 'upcoming'})
         states, _ = self.states(at(6, 20))

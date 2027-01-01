@@ -21,7 +21,7 @@ a few named reads that must count everything (a legal figure, a fold, the delete
 import contextvars
 import functools
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
@@ -636,8 +636,9 @@ class Seal:
       system itself; a many-to-many link such as a treatment's units is allowed);
     - `day`: the path to the row's day (a date or a moment), or two paths (first, last) for a row that spans days; none
       for a master record (a unit, a system), sealed while today is inside a cell;
-    - `standing`: a row of two days that is a standing fact of its unit, not a record of those days (the feeding table
-      assigned to it, its temperature profile): a cell its days meet does not hide it whole (EXP-LATE-1: a trial without
+    - `standing`: a row of two days (or of two moments, the second not held: a probe's binding) that is a standing fact of
+      its place, not a record of those days (the feeding table assigned to a unit, its temperature profile, the probe in
+      it): a cell its days meet does not hide it whole (EXP-LATE-1: a trial without
       a diet took the farm's own open-ended table from the people who feed the tank on every other day). It is hidden
       while today is inside a cell it meets, as its unit is, and when no day of it is outside the cells (a trial's own
       diet, booked ahead too); else it is read, and a day of it that has come inside a cell is withheld (`withheld_days`).
@@ -648,8 +649,20 @@ class Seal:
       when the parent named is hidden;
     - `any_of`: (model label, link) of child rows: the row is shown when one of its children is (a batch is shown while
       one of its movements is), and hidden when it has children and none is shown;
-    - `hidden_with`: (model label, link) of child rows: the row is hidden while one of its children is (a sensor channel
-      with a binding on a sealed cell: the conservative rule, its readings are one series);
+    - `there`: (with `any_of`) a function of the part that says, as an expression on OuterRef('pk'), whether the row stands in
+      the open today though every child of it is hidden: it is then shown. A batch stocked inside a trial whose fish are in a
+      tank the trial has left: fish nobody is told of are fed twice, or not at all, or harvested inside a withdrawal;
+    - `made_by`: (with `any_of`) the condition on the child the row was made with (a batch's stocking). While that one is
+      hidden, what it fixed on the row (its day, the words written then) is a record of that child's moment: the pages withhold
+      it (`made_unseen`), and a copy of the row as it is stored leaves the row out;
+    - `hidden_with`: (model label, link) of child rows: the row is hidden while one of its children is (a store's
+      operation with a draw for a sealed course);
+    - `held_by`: (model label, link) of standing child rows that hold the row one at a time (a sensor channel's bindings): it
+      is hidden while the one that holds it now is, and when none of them is shown (a trial's own probe); a row with none is
+      shown. What it measured in between is withheld by its moments (sensors/withheld.py);
+    - `lay`: (model label, link, the row's own link, the row's moment) of a row whose place is where a row of that model
+      with the same link was at its moment (a channel's calibration: the binding that held then): sealed by that place
+      and moment, whatever became of its parents since;
     - `mode`: ROW filters the rows; EXEMPT does not, and `reason` says why; ABOUT is a row that names another record by
       its entity type and id (the activity log, the read log, the form keys): it is hidden when the record it names is,
       by `rows(queryset)` (core.audit.sealed_out), wherever it is read through narrow (the database viewer)."""
@@ -662,7 +675,11 @@ class Seal:
     work: str | None = None
     via: tuple = ()
     any_of: tuple = ()
+    there: object = None
+    made_by: object = None
     hidden_with: tuple = ()
+    held_by: tuple = ()
+    lay: tuple = ()
     mode: str = ROW
     reason: str = ''
     rows: object = None
@@ -696,11 +713,11 @@ def declare(model, **options):
     """Declares how `model` is sealed (from its app's `declare_all`)."""
     seal = Seal(model, **options)
     if seal.mode == ROW and not (seal.unit or seal.system or seal.work is not None or seal.via or seal.any_of
-                                 or seal.hidden_with):
+                                 or seal.hidden_with or seal.held_by or seal.lay):
         raise ValueError(f'{model._meta.label}: a filtering seal names a unit, a system, a work, a parent or children.')
-    if seal.standing and (not isinstance(seal.day, tuple) or not isinstance(seal.unit, str) or not seal.unit
-                          or '__' in seal.unit or seal.system or model._meta.get_field(seal.unit).many_to_many):
-        raise ValueError(f'{model._meta.label}: a standing row has a unit of its own and two days.')
+    if seal.standing and (not isinstance(seal.day, tuple) or not (seal.unit or seal.system) or any(
+            model._meta.get_field(path.split('__')[0]).many_to_many for path in (*_paths(seal.unit), *_paths(seal.system)))):
+        raise ValueError(f'{model._meta.label}: a standing row has a place of its own and two days.')
     if seal.mode == ABOUT and seal.rows is None:
         raise ValueError(f'{model._meta.label}: a row about other records says how it is narrowed.')
     if seal.mode == EXEMPT and not seal.reason:
@@ -882,6 +899,13 @@ def _paths(value):
     return (value,) if isinstance(value, str) and value else tuple(value or ())
 
 
+def _last_held(model, path):
+    """The last day a standing row holds: its second day, or, of a moment (not held itself), the day of the one before."""
+    if not isinstance(_field_path(model, path)[-1], models.DateTimeField):
+        return _day_ref(model, path)
+    return _cell_day(ExpressionWrapper(OuterRef(path) - Value(timedelta(microseconds=1)), output_field=models.DateTimeField()))
+
+
 def _standing(seal, here, lookup, said=False):
     """THE rule of a standing row (Seal.standing), as two queries of the cells of its place (`here`, which match its unit by
     `lookup`): the row is hidden when either finds one. The first finds the cells that hold today and some day of the row;
@@ -896,7 +920,8 @@ def _standing(seal, here, lookup, said=False):
             now |= Q(from_on__lte=day, until_on__gte=day) & Q(LessThanOrEqual(day, today))
     whole = (here.filter(meets).order_by().values(lookup)
              .annotate(_days=DaysTogether(DateRange(F('from_on'), F('until_on'), Value('[]'))))
-             .filter(Q(Func(F('_days'), DateRange(first, last, Value('[]')), template='(%(expressions)s)', arg_joiner=' @> ',
+             .filter(Q(Func(F('_days'), DateRange(first, _last_held(seal.model, seal.day[1]), Value('[]')),
+                            template='(%(expressions)s)', arg_joiner=' @> ',
                             output_field=models.BooleanField()))))
     return here.filter(now), whole
 
@@ -945,15 +970,29 @@ def hidden(seal, part=None, depth=None, said=False):
         child, link = _child(seal.any_of)
         shown, child_hidden = _shown(child, part, depth).filter(**{link: OuterRef('pk')}), _condition_of(child, depth)
         if child_hidden is not None:
-            a_shown = Subquery(shown.order_by().values('pk')[:1])
+            unseen = Q(IsNull(Subquery(shown.order_by().values('pk')[:1]), True))
+            if seal.there is not None:
+                unseen &= ~Q(seal.there(part))
             conditions.append(Q(Case(When(Exists(unsealed(child).filter(child_hidden, **{link: OuterRef('pk')})),
-                                          then=ExpressionWrapper(IsNull(a_shown, True), output_field=models.BooleanField())),
+                                          then=ExpressionWrapper(unseen, output_field=models.BooleanField())),
                                      default=Value(False), output_field=models.BooleanField())))
+            if said and seal.made_by is not None:
+                conditions.append(Q(Exists(unsealed(child).filter(seal.made_by, child_hidden, **{link: OuterRef('pk')}))))
     if seal.hidden_with:
         child, link = _child(seal.hidden_with)
         child_hidden = None if depth == 0 else hidden(seal_of(child), part, None if depth is None else depth - 1)
         if child_hidden is not None:
             conditions.append(Q(Exists(unsealed(child).filter(child_hidden, **{link: OuterRef('pk')}))))
+    if seal.held_by:
+        child, link = _child(seal.held_by)
+        child_hidden = None if depth == 0 else hidden(seal_of(child), part, None if depth is None else depth - 1)
+        if child_hidden is not None:
+            children = unsealed(child).filter(**{link: OuterRef('pk')})
+            conditions.append(Q(Exists(children.filter(child_hidden, _holds_now(child)))))
+            conditions.append(Q(Exists(children.filter(child_hidden))) & ~Q(Exists(children.exclude(child_hidden))))
+    if seal.lay and _provider is not None:
+        conditions.append(Q(Exists(_lay(seal, _provider.cells().filter(
+            work__in=HiddenWork(part, _provider.hidden_work(part)))))))
     if not conditions:
         return None
     result = conditions[0]
@@ -967,6 +1006,31 @@ def hidden(seal, part=None, depth=None, said=False):
     # The system (a command, a named system read) and a person from whom nothing is hidden see every row, and their read
     # is not made longer by the condition (Sealed).
     return Q(Sealed(result, fact=fact))
+
+
+def _holds_now(model):
+    """The rows of a standing model (of two moments) that hold now, on the code's clock, as a cell's today is (`_today`)."""
+    from django.utils import timezone
+    first, last = seal_of(model).day
+    now = Value(timezone.now(), output_field=models.DateTimeField())
+    return Q(**{f'{first}__lte': now}) & (Q(**{f'{last}__isnull': True}) | Q(**{f'{last}__gt': now}))
+
+
+def _lay(seal, cells):
+    """The cells among `cells` a row sealed by where it lay (Seal.lay) is on: those that hold, on its moment's day, the place
+    of the row of the other model with the same link that held at that moment."""
+    from django.apps import apps
+    label, link, own, moment = seal.lay
+    other = apps.get_model(label)
+    first, last = seal_of(other).day
+    at = OuterRef(OuterRef(moment))
+    held = unsealed(other).filter(Q(**{f'{last}__isnull': True}) | Q(**{f'{last}__gt': at}), is_deleted=False,
+                                  **{link: OuterRef(OuterRef(own)), f'{first}__lte': at})
+    there = Q()
+    for target, paths in (('unit', _paths(seal_of(other).unit)), ('system', _paths(seal_of(other).system))):
+        for path in paths:
+            there |= Q(**{f'{target}__isnull': False}) & Q(Exists(held.filter(**{path: OuterRef(target)})))
+    return cells.filter(_day_filter(seal.model, moment)).filter(there)
 
 
 def cells_read_once(sql):
@@ -1056,9 +1120,9 @@ UNKNOWN = '*'
 
 
 def _links_of(seal):
-    """The models a seal follows: its parents (`via`) and its children (`any_of`, `hidden_with`)."""
+    """The models a seal follows: its parents (`via`) and its children (`any_of`, `hidden_with`, `held_by`)."""
     found = [seal.model._meta.get_field(link).related_model for link in seal.via]
-    return found + [_child(spec)[0] for spec in (seal.any_of, seal.hidden_with) if spec]
+    return found + [_child(spec)[0] for spec in (seal.any_of, seal.hidden_with, seal.held_by) if spec]
 
 
 def seal_depth(model, _path=()):
@@ -1093,7 +1157,7 @@ def _seals_reached(model, depth=None):
     found = [seal]
     for link in seal.via:
         found += _seals_reached(model._meta.get_field(link).related_model, depth - 1)
-    for spec in (seal.any_of, seal.hidden_with):
+    for spec in (seal.any_of, seal.hidden_with, seal.held_by):
         if spec:
             found += _seals_reached(_child(spec)[0], depth - 1)
     return found
@@ -1158,7 +1222,7 @@ class PlaceWorks:
         return bool(self.at(unit_id, system_id, moment) - self.at(unit_id, system_id, kept_at))
 
 
-def works_of(model, pks, depth=None, cells=None):
+def works_of(model, pks, depth=None, cells=None, said=True):
     """{pk as text: set of work ids as text} for the rows `pks` of `model`, read as the system (base managers, no
     viewer): every piece of confidential work whose seal reaches the row now, whatever its audience: its own work, each
     cell it lies in (on its day; a master record today), and those of the parents (`via`) and children (`any_of`,
@@ -1171,7 +1235,7 @@ def works_of(model, pks, depth=None, cells=None):
     out a change to a record of work hidden from the person looking without reading the seal on every poll.
 
     `cells`: whether any cell exists (read once per call tree): with none, no row lies in a cell, and the cells are
-    not looked up row by row (a farm without experiments, the alarm pass's thousands of entries)."""
+    not looked up row by row (a farm without experiments, the alarm pass's thousands of entries). `said`: `_standing`'s."""
     depth = seal_depth(model) if depth is None else depth
     found = {str(pk): set() for pk in pks}
     seal = seal_of(model)
@@ -1200,11 +1264,13 @@ def works_of(model, pks, depth=None, cells=None):
                 lookup, ref = _correlated(model, path, target)
                 here = _provider.cells().filter(**{lookup: ref})
                 if seal.standing:
-                    now, whole = _standing(seal, here, lookup, said=True)
+                    now, whole = _standing(seal, here, lookup, said)
                     columns[f'_cells{len(columns)}'] = ArraySubquery(now.values('work'))
                     columns[f'_cells{len(columns)}'] = Subquery(whole.annotate(_works=ArrayAgg('work')).values('_works'))
                 else:
                     columns[f'_cells{len(columns)}'] = ArraySubquery(here.filter(days).values('work'))
+    if cells and seal.lay:
+        columns['_lay'] = ArraySubquery(_lay(seal, _provider.cells()).values('work'))
     rows = unsealed(model).filter(pk__in=list(keys)).annotate(**columns).values('pk', *columns, *seal.via)
     parents = {link: {} for link in seal.via}
     present = set()
@@ -1231,6 +1297,19 @@ def works_of(model, pks, depth=None, cells=None):
             theirs = works_of(child, [pk for pk, _parent in pairs], depth - 1, cells)
             for pk, parent in pairs:
                 found[str(parent)].update(theirs[str(pk)])
+    if seal.held_by:
+        # those of the child that holds the row now, and, when every child is some work's, theirs: what its seal hides it by
+        child, link = _child(seal.held_by)
+        held = unsealed(child).filter(**{f'{link}__in': list(present)})
+        now = set(held.filter(_holds_now(child)).values_list('pk', flat=True))
+        theirs, of_all = defaultdict(list), works_of(child, held.values_list('pk', flat=True), depth - 1, cells, said=False)
+        for pk, parent in held.values_list('pk', link):
+            theirs[str(parent)].append(of_all[str(pk)])
+            if pk in now:
+                found[str(parent)].update(of_all[str(pk)])
+        for parent, works in theirs.items():
+            if all(works):
+                found[parent].update(*works)
     return found
 
 
@@ -1259,9 +1338,10 @@ def linked_by(model):
 
 @functools.cache
 def sealed_with(model):
-    """[(model, link)] of the records sealed with a row of `model` (`any_of`, `hidden_with`), and the row's link to them."""
+    """[(model, link)] of the records sealed with a row of `model` (`any_of`, `hidden_with`, `held_by`), and the row's link
+    to them."""
     return [(seal.model, link) for seal in registry() if seal.filters for label, link in
-            (spec for spec in (seal.any_of, seal.hidden_with) if spec) if label == model._meta.label]
+            (spec for spec in (seal.any_of, seal.hidden_with, seal.held_by) if spec) if label == model._meta.label]
 
 
 def narrow(queryset, part=None, said=False):
@@ -1427,7 +1507,7 @@ def hidden_places(model, places, part=None, own=False):
     spans = isinstance(seal.day, tuple)
     days = seal.day if spans else (seal.day,)
     if (not _paths(seal.unit) or seal.system or seal.work is not None or (seal.via and not own) or seal.any_of
-            or seal.hidden_with or seal.standing
+            or seal.hidden_with or seal.held_by or seal.lay or seal.standing
             or seal.day is None or any(not isinstance(_field_path(model, path)[-1], models.DateField)
                                        or isinstance(_field_path(model, path)[-1], models.DateTimeField)
                                        for path in days)):
@@ -1459,6 +1539,25 @@ def hidden_places(model, places, part=None, own=False):
             if any(until >= first and begins <= last for begins, until in met.get(str(place[0]), ()))}
 
 
+def made_unseen(model):
+    """The ids of the rows of `model` whose making (Seal.made_by: a batch's stocking) is hidden from whoever is looking: what
+    it fixed on them is withheld, in words. Read once a request; empty, with no query, for the system and for a person from
+    whom nothing is hidden."""
+    seal = seal_of(model)
+    child, link = _child(seal.any_of)
+    return frozenset(row[0] for row in hidden_values(child, link, where=seal.made_by))
+
+
+def hidden_values(model, *names, where=Q()):
+    """{the values `names` of each row of `model` hidden from whoever is looking}, of those `where` names: for a page that says
+    in words that something of its own rests on one (the day fish were last weighed). Read once a request, never shown;
+    empty, with no query, for the system and for a person from whom nothing is hidden."""
+    def read():
+        rows = _hidden_rows(seal_of(model))
+        return frozenset() if rows is None else frozenset(rows.filter(where).values_list(*names))
+    return memo(('hidden values', model, names, where, this_minute()), read)
+
+
 def withheld_days(row):
     """The names of the day columns of a standing row (Seal.standing) whose day is withheld from whoever is looking: it has
     come, and lies inside a cell hidden from them. Every page that says such a row says so in words in its place (never the
@@ -1468,14 +1567,28 @@ def withheld_days(row):
     seal = seal_of(type(row))
     if seal is None or not seal.standing:
         raise ValueError(f'{type(row)._meta.label} is no standing row.')
-    cells = hidden_cells(type(row)).get(str(getattr(row, f'{seal.unit}_id')), ())
-    return frozenset(path for path in seal.day if (day := getattr(row, path)) is not None
-                     and any(first <= day <= min(last, today) for first, last, today in cells))
+    found = hidden_cells(type(row))
+    cells = [cell for place in _places_of_row(seal, row) for cell in found.get(place, ())] if found else ()
+    return frozenset(path for path in seal.day if (value := getattr(row, path)) is not None
+                     and any(first <= (day_on(value, zone) if isinstance(value, datetime) else value) <= min(last, today)
+                             for first, last, today, zone in cells))
+
+
+def _places_of_row(seal, row):
+    """The ids (text) of the units and systems a row lies on, by its seal's paths ('point__unit')."""
+    for path in (*_paths(seal.unit), *_paths(seal.system)):
+        *links, last = path.split('__')
+        held = row
+        for link in links:
+            held = held and getattr(held, link)
+        if held is not None and getattr(held, f'{last}_id') is not None:
+            yield str(getattr(held, f'{last}_id'))
 
 
 def hidden_cells(model):
-    """{unit id as text: ((first day, last day, today on its site's clock), ...)} of the cells that hide rows of `model`, a
-    standing one, from whoever is looking; empty where `withheld_days` is. Read once a request, and never shown."""
+    """{unit or system id as text: ((first day, last day, today on its site's clock, that clock), ...)} of the cells that
+    hide rows of `model`, a standing one, from whoever is looking; empty where `withheld_days` is. Read once a request, and
+    never shown."""
     seal = seal_of(model)
     if _provider is None or who() is None:
         return {}
@@ -1484,14 +1597,69 @@ def hidden_cells(model):
         return {}
 
     def read():
-        cells = _provider.cells().filter(unit__isnull=False, work__in=HiddenWork(seal.part, _provider.hidden_work(seal.part)))
+        from zoneinfo import ZoneInfo
+        cells = _provider.cells().filter(work__in=HiddenWork(seal.part, _provider.hidden_work(seal.part)))
         if fact and not hasattr(_provider, 'reach'):
             cells = cells.filter(~Exists(_provider.oversees()))
         found = {}
-        for unit, first, last, zone in cells.values_list('unit', 'from_on', 'until_on', 'zone'):
-            found.setdefault(str(unit), []).append((first, last, cell_today(zone)))
+        for unit, system, first, last, zone in cells.values_list('unit', 'system', 'from_on', 'until_on', 'zone'):
+            zone = ZoneInfo(zone)
+            for place in (unit if seal.unit else None, system if seal.system else None):
+                if place is not None:
+                    found.setdefault(str(place), []).append((first, last, cell_today(zone), zone))
         return found
     return memo(('hidden cells', model, this_minute()), read)
+
+
+def hidden_times(model):
+    """{unit or system id as text: ((from, until), ...)}: `hidden_cells` as the moments they have held so far, from the first
+    day's start to the end of the last one (or of today) on the cell's clock: what a record of moments (a reading) is cut
+    by. A cell ahead is left out: nothing tells that the place is booked."""
+    return {place: tuple((datetime.combine(first, time(), zone),
+                          datetime.combine(min(last, today) + timedelta(days=1), time(), zone))
+                         for first, last, today, zone in cells if first <= today)
+            for place, cells in hidden_cells(model).items()}
+
+
+class StandingRow:
+    """What the model of a standing row (Seal.standing) says its days with, on every page, in every message and file."""
+
+    WITHHELD_DAYS = {}          # {day column: what it says in the place of a day that is withheld}: never the day, nor why
+
+    @property
+    def withheld(self):
+        """The names of its days that are not for whoever is looking (`withheld_days`)."""
+        return withheld_days(self)
+
+    def said(self, field, words=None):
+        """One of the row's days as whoever is looking may read it (`words` of it; its usual date or moment without): what
+        WITHHELD_DAYS says where it is not for them, '' where there is none."""
+        value = getattr(self, field)
+        if value is None:
+            return ''
+        if field in self.withheld:
+            return str(self.WITHHELD_DAYS[field])
+        return words(value) if words is not None else self.say_day(value)
+
+    def say_day(self, value):
+        from django.utils import formats
+        return formats.date_format(value, 'DATE_FORMAT')
+
+
+def newest_first(model, field):
+    """The order of the rows of a standing model by the day `field`, the newest first: a row whose day is withheld from
+    whoever is looking before them all, for its place among the others would tell the day."""
+    seal, withheld = seal_of(model), Q()
+    moments = isinstance(model._meta.get_field(field), models.DateTimeField)
+    for place, held in (hidden_times(model) if moments else hidden_cells(model)).items():
+        here = functools.reduce(lambda one, other: one | other,
+                                (Q(**{path: place}) for path in (*_paths(seal.unit), *_paths(seal.system))))
+        for first, last, *rest in held:
+            withheld |= here & (Q(**{f'{field}__gte': first, f'{field}__lt': last}) if moments else
+                                Q(**{f'{field}__gte': first, f'{field}__lte': min(last, rest[0])}))
+    if not withheld:
+        return F(field).desc()
+    return Case(When(withheld, then=None), default=F(field)).desc(nulls_first=True)
 
 
 class SealedMixin:

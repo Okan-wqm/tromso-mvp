@@ -272,7 +272,7 @@ class StoppedProbeTests(RefusedSensorPhCase):
     def test_a_stopped_tris_probe_raises_its_no_fresh_value_warning_and_no_cannot_be_evaluated(self):
         seen, summary = self.stops(self.tris, 7.95)
         self.assertEqual(seen, self.expected([]))
-        self.assertTrue(summary.startswith('pH (NBS scale): No fresh value · PROBE-1 › PH-T: S-01 › '), summary)
+        self.assertRegex(summary, r'^S-01 › .+ · pH \(NBS scale\): No fresh value · PROBE-1 › PH-T$')
         reading = self.ph_reading(self.now + timedelta(hours=1))
         self.assertEqual((reading.value, reading.status, reading.unevaluated),
                          (water_read.ph_on_nbs(7.95, 'total', 12.0, 34.0, 'seawater').value, 'stale', False))
@@ -281,7 +281,7 @@ class StoppedProbeTests(RefusedSensorPhCase):
         nbs = self.nbs_probe()
         seen, summary = self.stops(nbs, 8.08)
         self.assertEqual(seen, self.expected([]))
-        self.assertTrue(summary.startswith('pH (NBS scale): No fresh value · PROBE-1 › PH-N: S-01 › '), summary)
+        self.assertRegex(summary, r'^S-01 › .+ · pH \(NBS scale\): No fresh value · PROBE-1 › PH-N$')
 
     def test_a_low_ph_raised_by_a_tris_probe_stays_open_when_it_stops_as_an_nbs_ones_does(self):
         """6.00 on the total scale is 6.13 NBS at 12 °C and S 34: the critical and the warning open while it is fresh;

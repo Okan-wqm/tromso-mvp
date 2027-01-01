@@ -19,7 +19,9 @@ decided by farm/water/read.py, never here.
   the span counts from the span's start for what is left of its hold. It also says whether the channel has a range
   set (a channel without one flags nothing out of range: the asker does not take it as a food-safety source). Two
   queries whatever the spans; the only read of the hypertable for the degree-days, made when a day is closed
-  (farm/water/services.py), never by a page.
+  (farm/water/services.py), never by a page, and for the system: what was measured in confidential work counts in the
+  closed day, which is sealed by its place and its day (farm/sealing.py). The other answers leave it out for whoever may not
+  read it (sensors/withheld.py).
 - A pH value says its channel's pH scale and since when it holds (`_scale`): the farm puts it on the NBS scale."""
 from datetime import timedelta
 
@@ -30,8 +32,8 @@ from farm.models.water import NBS
 from farm.water import sources
 from farm.water.parameters import PH
 
-from . import quantities
-from .models import Binding, ChannelState, ChannelStatus
+from . import quantities, withheld
+from .models import Binding, ChannelStatus
 from .quality import BAD_MASK
 from .read import State, newest
 
@@ -68,7 +70,7 @@ class SensorSource:
     def latest(self, targets, now):
         bindings = [binding for binding in _bindings(targets).at(now)
                     if binding.channel.state == ChannelStatus.ACTIVE]
-        states = ChannelState.objects.in_bulk([binding.channel.channel_no for binding in bindings])
+        states = withheld.states(binding.channel.channel_no for binding in bindings)
         found = {}
         for binding in bindings:
             channel = binding.channel

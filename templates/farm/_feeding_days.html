@@ -19,7 +19,7 @@
     <label class="sr-only" for="days-batch-filter">{{ fw.batch }}</label>
     <select id="days-batch-filter" name="batch" data-autosubmit>
       <option value="">{{ fw.all_batches }}</option>
-      {% for batch in choices.batch %}<option value="{{ batch.pk }}"{% if params.batch == batch.pk|stringformat:"s" %} selected{% endif %}>{{ batch.code }}{% if batch.name %} · {{ batch.name }}{% endif %}</option>{% endfor %}
+      {% for batch in choices.batch %}<option value="{{ batch.pk }}"{% if params.batch == batch.pk|stringformat:"s" %} selected{% endif %}>{{ batch.code }}{% if batch.called %} · {{ batch.called }}{% endif %}</option>{% endfor %}
     </select>
     <label class="date-filter">{{ fw.from }} {% day_input "from" params.from %}</label>
     <label class="date-filter">{{ fw.to }} {% day_input "to" params.to %}</label>

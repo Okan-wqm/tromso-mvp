@@ -84,6 +84,7 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import elapsed, platform, sealing
+from core.sentences import joined, say
 from farm import loops
 from farm.models import Batch, EquipmentSystem, SamplingPoint, Species, System, Tank, WaterLimit, WaterMeasurement
 from farm.models.site import zone_of
@@ -92,7 +93,7 @@ from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time,
 from farm.stock.dates import local_today
 from farm.stock.read import Presence
 
-from . import chemistry, judge, messages, parameters, sources
+from . import chemistry, judge, messages, parameters, sources, unshown
 from . import freshness
 from .native import practical_salinity
 from .evaluate import (ALERTS, MAX_AHEAD, RANK, Limits, Status, ahead, crossed as bound_crossed, is_fresh, judge_range,
@@ -481,12 +482,12 @@ class OnNbs:
     """What `ph_on_nbs` gives: the pH on the NBS scale at the pH column's decimals (`value`) and the formula version it
     was put on it by; or no value and why not (`refused`, a key of messages.PH_SENSOR_REFUSED): 'not_sea' where the
     core takes no pH on that scale (fresh water, salt added, below 5 ‰: Equilibria.takes_ph_scale), 'core' where it
-    cannot work the water out at all, its own reason in `error` (the review of the water-chemistry audit, C5: such a
-    water was said to be "not sea water")."""
+    cannot work the water out at all, its refusal in `error` (the review of the water-chemistry audit, C5: such a
+    water was said to be "not sea water"; messages.why_refused says it)."""
     value: Decimal | None = None
     formula: int | None = None
     refused: str = ''
-    error: str = ''
+    error: Exception | None = None
 
     def said(self, scale):
         """Why a pH on `scale` was not put on the NBS scale, in the words after "cannot be evaluated:"."""
@@ -503,7 +504,7 @@ def ph_on_nbs(ph, scale, temperature, salinity, origin):
             return OnNbs(refused='not_sea')
         converted = equilibria.ph_nbs(float(ph), scale)
     except (ValueError, ArithmeticError) as error:      # a water the core cannot work out: its own reason
-        return OnNbs(refused='core', error=str(error))
+        return OnNbs(refused='core', error=error)
     return OnNbs(Decimal(repr(converted)).quantize(parameters.get(parameters.PH).step), equilibria.formula)
 
 
@@ -568,11 +569,11 @@ class Observation:
         ph = None
         if value.code == parameters.PH and (value.ph_scale or value.ph_scale_from is not None):
             if value.ph_scale_from is not None and value.at < value.ph_scale_from:
-                ph = SensorPh(value.ph_scale, found, value.ph_scale_from, refused=str(messages.ph_scale_changed(
-                    local_time(value.ph_scale_from, point))))
+                ph = SensorPh(value.ph_scale, found, value.ph_scale_from, refused=messages.ph_scale_changed(
+                    local_time(value.ph_scale_from, point)))
             elif value.ph_scale:
                 ph = SensorPh(value.ph_scale, found, value.ph_scale_from,
-                              refused=str(messages.ph_sensor_refused('unconverted', value.ph_scale)))
+                              refused=messages.ph_sensor_refused('unconverted', value.ph_scale))
             if ph is not None:
                 found = None
         return cls(point, value.at, origin, {value.code: found}, channel_no=value.channel_no, role=value.role,
@@ -1123,7 +1124,7 @@ class Reading:
     # prints visibly beside the stored number (farm/_water_value.html; review R6); the whole sentence is `provenance`.
     # A refused NH₃ judged on the limits' basis alone says so the same way ("at least: the limits' basis", RC-3).
     measured: str = ''
-    # A worked-out value the chemistry core REFUSED to work out (its own reason, in its words; '' otherwise). Where the
+    # A worked-out value the chemistry core REFUSED to work out (its reason, messages.why_refused; '' otherwise). Where the
     # fish have a limit for it (`limits`, set by Context.judge) it is "cannot be evaluated", never "not measured": the
     # unit's state says so and the alarm source raises a warning for the unit (the verification of 2026-11-18, V-A).
     # Its `value`, when it has one, is the limits' basis alone, at least the judged value (Context._ammonia_on_basis):
@@ -1173,8 +1174,8 @@ class Reading:
             return self.refused
         if self.through is not None and self.through.unevaluated:
             if self.limits:                     # a row of its own unit judged it: the other unit's cannot be checked
-                return str(messages.limit_unchecked(self.through.code, self.through.refusal))
-            return str(messages.limit_in_other_unit(self.through.code, self.through.refusal))
+                return messages.limit_unchecked(self.through.code, self.through.refusal)
+            return messages.limit_in_other_unit(self.through.code, self.through.refusal)
         return ''
 
     @property
@@ -1309,6 +1310,8 @@ class PointWater:
     # (judged for the place's fish). Never the value shown (review 4 of the branch, L5), but never silent: it is
     # "cannot be evaluated" on the pages and in the alarm system's warning (V-A; `unevaluated`).
     refused_newer: dict = field(default_factory=dict)
+    unshown: str = ''       # the sentence of the times of the read's window hidden from whoever is looking (farm/water/unshown.py)
+    unshown_until: datetime | None = None   # the end of the last of them
 
     @staticmethod
     def _rolled_up(counted):
@@ -1399,6 +1402,15 @@ class PointWater:
         """['O₂ (mg/L): no recent data, 3 hours old'] when the unit holds fish and its oxygen has no fresh value
         (`silent_oxygen`, critical: owner decision of 2026-11-23): what the card, the band and the alarm say."""
         return [messages.no_fresh_oxygen(self.silent_oxygen)] if self.silent_oxygen is not None else []
+
+    @property
+    def why_unshown(self):
+        """['Not shown: confidential work, from … to ….'] where one of its values is older than such a time hidden from whoever
+        is looking, or it has none: a newer one may stand that is not theirs, so an old value is no probe that died."""
+        if not self.unshown or self.readings and all(
+                reading.at is not None and reading.at >= self.unshown_until for reading in self.readings.values()):
+            return []
+        return [self.unshown]
 
     @property
     def alerts(self):
@@ -1987,8 +1999,8 @@ class Context:
                 or (ph.since is not None and observation.at < ph.since):
             return observation
 
-        def refused(why, error=''):
-            return replace(observation, ph=replace(ph, refused=str(messages.ph_sensor_refused(why, ph.scale, error))))
+        def refused(why, error=None):
+            return replace(observation, ph=replace(ph, refused=messages.ph_sensor_refused(why, ph.scale, error)))
 
         if not is_fresh(parameters.get(parameters.PH), observation.at, now, observation.fresh_for):
             fresh_live = at_moment(observation.at) if at_moment is not None else {}
@@ -2100,7 +2112,7 @@ class Context:
         """Why the salinity of an observation is not known: a conductivity beyond PSS-78 (review 7, N4), else the
         refusal of its place on its day (`_salinity_refused`)."""
         if source == BEYOND_PSS78:
-            return str(messages.CONDUCTIVITY_BEYOND_PSS78)
+            return say(messages.CONDUCTIVITY_BEYOND_PSS78)
         return self._salinity_refused(observation.point, local_time(observation.at, observation.point).date())
 
     def _salinity_refused(self, place, day=None):
@@ -2121,8 +2133,8 @@ class Context:
             if salted and not salt_added(served):
                 unstated = [self._systems[system_id].code for system_id in sorted(systems, key=str)
                             if self._systems[system_id].water_flow_unstated]
-            self._refusals[key, day] = str(messages.salinity_not_assumed(
-                freshness.fresh_for(parameters.SALINITY).days, salted, unsalted, unstated))
+            self._refusals[key, day] = messages.salinity_not_assumed(
+                freshness.fresh_for(parameters.SALINITY).days, salted, unsalted, unstated)
         return self._refusals[key, day]
 
     @staticmethod
@@ -2415,7 +2427,7 @@ class Context:
             return None
 
     def _ammonia_on_basis(self, observation, error, tan, ph, temperature, salinity, water_origin):
-        """The NH₃ of a TAN sample whose water the core refuses to work out (`error`, its reason: e.g. a conductivity past
+        """The NH₃ of a TAN sample whose water the core refuses to work out (`error`, its refusal: a conductivity past
         the Davies range). The judged NH₃ is the larger of the safe-side basis and the best estimate (cross
         review F1), so it is never below the basis, which needs no conductivity (`nh3_basis_share`): the reading is the
         basis's NH₃-N, at least the judged value, judged by the limits as any value is (Context.judge: past a limit it
@@ -2425,10 +2437,11 @@ class Context:
         refused."""
         share = self.nh3_basis_share(temperature, salinity, ph, water_origin)
         if share is None:
-            return Reading(NH3_N, None, observation, True, messages.refused(error), refused=str(error))
+            return Reading(NH3_N, None, observation, True, messages.refused(error),
+                           refused=messages.why_refused(error))
         return Reading(NH3_N, (tan * share).quantize(NH3_N.step), observation, True,
                        f'{messages.refused(error)} {messages.ON_BASIS}', measured=str(messages.BASIS_ONLY),
-                       refused=str(error), exact=tan * share, bounds=(tan * share, None))
+                       refused=messages.why_refused(error), exact=tan * share, bounds=(tan * share, None))
 
     def _oxygen(self, observation, temperature, salinity, source=''):
         mg_l, percent = observation.get(OXYGEN_MG_L), observation.get(OXYGEN_PCT)
@@ -2489,8 +2502,8 @@ class Context:
             max(parameters.get(parameters.TEMPERATURE).low, freezing_point(fresh)),
             parameters.get(parameters.TEMPERATURE).high)
         voided = self._voided_said(observation)
-        why = '; '.join([*([str(messages.NO_TEMPERATURE_AT_ITS_TIME)] if temperature is None else []),
-                         *([self._salinity_why(observation, source)] if salinity is None else [])])
+        why = joined('; ', [*([messages.NO_TEMPERATURE_AT_ITS_TIME] if temperature is None else []),
+                            *([self._salinity_why(observation, source)] if salinity is None else [])])
         note = ((_('Needs a fresh temperature from the sensors with the sensor’s oxygen.') if observation.live
                  else _('Needs the temperature of the same sample.')) if temperature is None
                 else self._salinity_missing())
@@ -3269,6 +3282,9 @@ def latest(points, now=None, at=None, own=None, units=(), again=True):
                                                                                  *where.system_targets))
         if where.for_unit:
             _silence(point_water, context.holds_fish(place, day), moment)
+        hidden = unshown.times(place, since, moment)
+        if hidden:
+            point_water.unshown, point_water.unshown_until = unshown.sentence(hidden, zone_of(site_of(place))), hidden[-1][1]
     return water
 
 
@@ -3550,7 +3566,7 @@ def _worked_said(reading, shown, verdicts, judged_of, where, own_ids, point_wate
         _say(reading, messages.late_unread(unread))
     for record in verdict.older:
         _say(reading, messages.older_at_system(judged_of(record.key), shown))
-    names = {point.pk: point.name for point in (*where.own, *where.system)}
+    names = {point.pk: point.shown_name for point in (*where.own, *where.system)}
     for key in verdict.ceiling:
         _say(reading, messages.look_back_ceiling(names[key], judge.CEILING))
     if (verdict.attention or verdict.ceiling) and reading.judged == Status.OK:
@@ -3793,6 +3809,12 @@ def said_value(reading):
     beside "critical below 60.0"); any other value at its parameter's decimals, as it always was. Display only."""
     from farm.templatetags.water import figure_past      # it imports this module
     return figure_past(reading) or number_format(reading.value, reading.parameter.decimals)
+
+
+def said_figure(reading):
+    """The number `said_value` writes, for a sentence of parts (core.sentences.say)."""
+    from farm.templatetags.water import figure_of        # it imports this module
+    return figure_of(reading, reading.parameter.decimals)
 
 
 def _values_at(targets, moment, codes=parameters.COLUMNS):
@@ -4247,7 +4269,7 @@ def history_events(user, owner, start, end):
     if user.has_perm('alarms.view_alarm'):
         for alarm in alarm_read.opened_at(points_for(owner), start, end, system=owner if isinstance(owner, System) else None):
             found.append({'at': alarm.opened_at, 'until': None, 'all_day': False, 'when': moment(alarm.opened_at),
-                          'kind': 'alarm', 'severity': alarm.severity, 'label': alarm.summary,
+                          'kind': 'alarm', 'severity': alarm.severity, 'label': alarm.said,
                           'url': reverse('alarms:alarm_detail', args=[alarm.pk])})
     found.sort(key=lambda event: event['at'])
     return [{**event, 'at': int(event['at'].timestamp()),

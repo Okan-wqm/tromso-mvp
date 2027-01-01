@@ -38,8 +38,9 @@ from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.feeding import amount
-from ..templatetags.stock import tonnes
+from ..templatetags.stock import measured_unread, tonnes
 from . import export, pages, read, services
+from .temperature import temperature_for
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
 RECORDS, BOARD = 'farm:feeding_records', 'farm:meal_board'
@@ -326,6 +327,12 @@ def meal_board(request):
             'record_url': f'{reverse("farm:feeding_record", args=[unit.pk])}?'
                           f'{urlencode({"meal": "next", "next": here})}' if can_record else '',
             'water_url': f'{reverse("farm:water_record")}?{urlencode({"unit": unit.pk})}' if can_sample else ''})
+    # a unit without a ration (no protocol, fish of unknown weight) has water all the same: what it measures, never "no data"
+    unread = [row['unit'] for row in rows if row['temperature'] is None]
+    if unread:
+        measured = temperature_for(unread, timezone.now())
+        for row in rows:
+            row['temperature'] = row['temperature'] or measured.get(row['unit'].pk)
     return _page(request, 'farm/meal_board.html', _context(
         BOARD, rows=rows, params=params, choices=choices, filtered=any(params.values()), clear_url=reverse(BOARD),
         round_url=_round_url(chosen, choices['site']) if can_record else ''), pages.meal_board_props)
@@ -540,6 +547,7 @@ def drawer(request, unit, stock, feeding, query):
                      for record in recent],
         'feeding_list_url': f'{reverse("farm:feeding_records")}?{urlencode({"unit": unit.pk})}',
         'weighed_days': (feeding.today - stock.last_weighed).days if feeding and stock.last_weighed else None,
+        'weighed_unread': bool(stock and stock.last_weighed and measured_unread(stock)),
     }
 
 

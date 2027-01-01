@@ -16,7 +16,8 @@ import { SeriesChart } from './ui/SeriesChart.js';
 import { formatNumber, keysOf, place, type ChartData, type SeriesWords } from './lib/series.js';
 
 interface Group { label: string; options: { value: string; label: string }[] }
-interface Now { value: number | null; at: number | null; fresh: boolean; channel: number }
+/** `withheld`: what is said of a newest value measured in confidential work hidden from the reader */
+interface Now { value: number | null; at: number | null; fresh: boolean; channel: number; withheld?: string }
 
 interface Words extends SeriesWords {
   place: string; quantity: string; time: string; from: string; to: string; draw: string; choose: string;
@@ -29,7 +30,7 @@ export interface SensorChartsProps {
   locale: string;
   places: Group[];
   quantities: Group[];
-  ranges: string[];
+  ranges: { key: string; label: string }[];
   values: Record<'target' | 'quantity' | 'range' | 'start' | 'end' | 'compare' | 'compare_quantity', string>;
   errors: Record<string, string[]>;
   chart: ChartData | null;
@@ -52,6 +53,7 @@ function Options({ groups, empty }: { groups: Group[]; empty?: string }) {
 
 function nowText(now: Now | null, chart: ChartData, words: Words, locale: string): string {
   if (!now) return words.noBinding;
+  if (now.withheld) return now.withheld;
   if (now.value === null || !now.fresh) return words.stale;
   return `${formatNumber(now.value, chart.quantity.decimals, locale)} ${chart.quantity.unit} ${words.now}`;
 }
@@ -85,8 +87,8 @@ function SensorCharts(props: SensorChartsProps) {
         <label>{words.quantity}<select name="quantity" defaultValue={values.quantity} required><Options groups={props.quantities} /></select></label>
         <input type="hidden" name="range" value={range} />
         <span className="ui-segmented" role="group" aria-label={words.time}>
-          {props.ranges.map((range) => (
-            <button key={range} type="submit" name="range" value={range} className="ui-btn" aria-pressed={values.range === range}>{range}</button>
+          {props.ranges.map(({ key, label }) => (
+            <button key={key} type="submit" name="range" value={key} className="ui-btn" aria-pressed={values.range === key}>{label}</button>
           ))}
         </span>
         <label>{words.from}<input type="text" name="start" defaultValue={values.start} onChange={() => setRange('')}

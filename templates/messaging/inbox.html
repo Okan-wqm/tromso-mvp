@@ -23,7 +23,7 @@
     <header class="chat-head">
       <a class="chat-back" href="{% url 'messaging:inbox' %}">{% trans "All conversations" %}</a>
       <div class="chat-head-text">
-        <h2 class="chat-title">{% if conversation.is_channel %}<span class="chat-hash" aria-hidden="true">#</span>{% endif %}{{ heading }}</h2>
+        <h2 class="chat-title"{% if conversation.is_channel %} data-poll="{% url 'messaging:title' conversation.pk %}" data-poll-every="{{ poll_list }}"{% endif %}>{% include "messaging/_title.html" %}</h2>
         <p class="chat-sub">{% if conversation.is_channel %}{% blocktrans trimmed count count=members|length %}{{ count }} member{% plural %}{{ count }} members{% endblocktrans %}{% else %}{% trans "Direct conversation" %}{% endif %}</p>
       </div>
       {% if conversation.is_channel %}<a class="button button-ghost" href="{% url 'messaging:members' conversation.pk %}" data-modal>{% include "icons/_icon.html" with name="users" %}{% trans "Members" %}</a>{% endif %}

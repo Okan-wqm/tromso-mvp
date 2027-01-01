@@ -527,7 +527,7 @@ class DatabaseViewerTests(DocumentTestCase):
         overview = self.client.get(reverse('core:database'))
         for table in ('documents', 'document_pages', 'document_species', 'knowledge_entries',
                       'knowledge_entry_species'):
-            self.assertContains(overview, f'>{table}</a>')
+            self.assertContains(overview, f'<span class="row-sub mono">{table}</span>')
         grid = self.client.get(reverse('core:database_table', args=['document_pages']))
         self.assertEqual(grid.status_code, 200)
         cells = [cell for row in grid.context['grid'].rows for cell in row.cells if cell.kind == 'long']

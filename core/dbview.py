@@ -16,6 +16,7 @@ from .crud import render_page
 from .csvfile import csv_lines
 from .models import AccessEvent
 from .dbgrid import DELETED_MODES, EXPORT_LIMIT, Grid
+from .text import alphabetical
 
 
 def platform_admin_only(view):
@@ -31,7 +32,9 @@ def shown_table(name):
 
 @platform_admin_only
 def overview(request):
-    sections = [{'label': label, 'tables': [{'table': table, **table.counts()} for table in tables]}
+    # by the name shown first, in the reader's own alphabet
+    sections = [{'label': label, 'tables': [{'table': table, **table.counts()}
+                                            for table in sorted(tables, key=lambda table: alphabetical(table.label))]}
                 for label, tables in database.sections() if tables]
     if ui.is_next(request):
         # the shared list page, a plate per section (core/database/overview.html's words)
@@ -42,7 +45,8 @@ def overview(request):
 
 def overview_props(request, sections):
     """The tables in the new look (island `list-page`): a plate per section of the application, each table's name (its
-    page), what it holds, its rows (an estimate said so) and its deleted rows, as the classic page says them."""
+    page) over the database's own for it, what it holds, its rows (an estimate said so) and its deleted rows, as the
+    classic page says them."""
     def rows(entry):
         if not entry['estimated']:
             return L.cell(entry['rows'])
@@ -60,7 +64,8 @@ def overview_props(request, sections):
             table = entry['table']
             keys.append(table.name)
             table_rows.append(L.row(table.name, {
-                'table': L.cell(table.name, href=reverse('core:database_table', args=[table.name]), strong=True),
+                'table': L.cell(table.label, sub=[table.name], href=reverse('core:database_table', args=[table.name]),
+                                strong=True),
                 'holds': L.cell(table.description), 'rows': rows(entry), 'deleted': deleted(entry)}))
         groups.append(L.group(f'section-{at}', section['label'], keys))
     return L.page_props(

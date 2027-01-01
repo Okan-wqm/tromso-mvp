@@ -36,6 +36,8 @@ AREAS = [
     Area(_('Health controls'), 'farm.HealthControlRule'),
     # How an average weight was measured (a sample by hand, a camera later): what every weighing names.
     Area(_('Weight sources'), 'farm.WeightSource'),
+    # The kinds of equipment and their technical fields: the catalogue comes with the program, so Read alone.
+    Area(_('Equipment types'), 'farm.EquipmentType', actions=('view',)),
     # What a monitoring card holds and which unit's card gets which. Reading Monitoring needs neither: a card never asks
     # for a template right.
     Area(_('Card templates'), 'monitoring.CardTemplate'),

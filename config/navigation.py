@@ -212,6 +212,8 @@ WORKSPACES = [
                       area='stock'),
                 # How an average weight was measured: a sample weighed by hand, a biomass camera (farm.WeightSource).
                 Entry(_('Weight sources'), 'farm:weightsource_list', 'gauge', 'farm.view_weightsource', area='stock'),
+                # The kinds of equipment the Equipment form offers: written by migrations, read only.
+                Entry(_('Equipment types'), 'farm:equipment_types', 'wrench', 'farm.view_equipmenttype'),
                 # What a monitoring card holds and which unit's card gets which (monitoring/cards/).
                 Entry(_('Card templates'), 'monitoring:cardtemplate_list', 'layout-dashboard',
                       'monitoring.view_cardtemplate'),

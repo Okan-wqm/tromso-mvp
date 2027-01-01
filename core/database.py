@@ -14,6 +14,7 @@ from django.conf import settings
 from django.db import connection
 from django.db.models import Count, Q
 from django.utils.module_loading import import_string
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from . import sealing
@@ -33,7 +34,8 @@ class Viewer:
     sections: list
     excluded: tuple = ()                               # tables left out although their app is shown
     masked: dict = field(default_factory=dict)         # table -> columns never read, shown or exported
-    descriptions: dict = field(default_factory=dict)   # table -> one line, where the docstring says it otherwise
+    descriptions: dict = field(default_factory=dict)   # table -> what it holds, in one plain line
+    names: dict = field(default_factory=dict)          # table -> what to call it, where its model does not say
 
 
 def viewer():
@@ -97,6 +99,7 @@ class Structure:
 @dataclass(frozen=True)
 class Table:
     name: str          # the PostgreSQL table, 'site_contacts'
+    label: str         # what the program calls its records, 'Site contacts'
     model: type
     section: str
     description: str
@@ -210,9 +213,32 @@ def short(sql_type):
     return SHORT_TYPES.get(base.strip(), base.strip()) + bracket + rest
 
 
+def name_models():
+    """Every table's records are called by a name in the reader's language, whoever names them: this viewer, the lists of
+    what a delete takes along, what keeps a record. They all read the model's own plural name (`verbose_name_plural`), so
+    it is set there, once, when the program starts (CoreConfig.ready):
+
+    - a model whose own name is no translated one (Django's groups, a model that never had a page) gets the configured
+      one (`Viewer.names`);
+    - a table Django makes for a many-to-many field, which it calls "treatment-tank relationship" in English, is called by
+      the two kinds of record it links, each by its own name: "treatments: units".
+
+    The names a migration compares are those written on the model (`original_attrs`), which this does not touch."""
+    configured = viewer().names
+    models = apps.get_models(include_auto_created=True)
+    for meta in (model._meta for model in models):
+        if meta.db_table in configured:
+            meta.verbose_name_plural = configured[meta.db_table]
+    for meta in (model._meta for model in models):
+        if meta.auto_created:
+            owner, other = (link.related_model._meta.verbose_name_plural for link in meta.fields if link.is_relation)
+            meta.verbose_name = meta.verbose_name_plural = format_lazy('{}: {}', owner, other)
+
+
 def describe(model, override=''):
-    """One line for the overview: the configured text, else the first sentence of the model's
-    docstring, else its name (Django gives a model without a docstring its own field list)."""
+    """What a table holds, in one line: the configured text, else the first sentence of the model's docstring, else its
+    name (Django gives a model without a docstring its own field list). Every table the viewer shows has a configured
+    one, in the reader's language; the docstring's is for the tables it does not show, in the data map."""
     if override:
         return override
     doc = inspect.getdoc(model) or ''
@@ -229,7 +255,7 @@ def sections():
         models = [model for label in section.apps
                   for model in apps.get_app_config(label).get_models(include_auto_created=True)
                   if model._meta.managed and not model._meta.proxy and model._meta.db_table not in config.excluded]
-        tables = [Table(model._meta.db_table, model, section.label,
+        tables = [Table(model._meta.db_table, capfirst(model._meta.verbose_name_plural), model, section.label,
                         describe(model, config.descriptions.get(model._meta.db_table, '')),
                         frozenset(config.masked.get(model._meta.db_table, ())))
                   for model in models]

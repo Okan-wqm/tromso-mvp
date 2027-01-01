@@ -273,8 +273,13 @@ feed size, the feed one shot dispenses and the silo capacity, at most 50 rows, s
 like a site's contacts and logged on the equipment.
 
 The type catalogue (29 types) is reference data: `farm/equipment_types.py` holds it and a migration
-writes it; it has no screen (the source has none either), the admin and the database viewer show it,
-and a test fails when the database and the file differ.
+writes it, and a test fails when the database and the file differ. **Setup › Reference data › Equipment types**
+(`/equipment-types/`, `farm/equipment_types_page.py`; Equipment types: Read) lists it, read only: each type with its
+category, whether it is active, its technical fields by group with their units, and how many pieces of equipment are of
+it, linked to the Equipment list filtered by the type (counted as that list shows it to the same person, and left out
+for who may not read equipment). Nobody adds or changes a type on a page, on purpose: a type is its fields, which the
+stored specifications of its equipment are checked against on every save, and its words in every language. The page says
+what to do when one is missing: choose "Other equipment" and tell the platform admin.
 
 Differences from the source:
 
@@ -6544,7 +6549,8 @@ messages (earlier ones a link away; when unread ones lie above what is shown, th
 follows to the first of them), a "New" line above the first one not read before, the compose box
 (Enter sends, Shift+Enter starts a new line) and, for a channel, its member count and **Members**. **New
 message** asks for a person and opens your direct conversation with them, the one you already have if there
-is one; **New channel** asks for a name and the first members. On a phone one of the two columns shows.
+is one; **New channel** asks for a name and the first members; **Members** › **Rename channel** gives a channel another
+name (its owners). On a phone one of the two columns shows.
 Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filter), as in the activity log.
 
 **The rules**, each where it can be held:
@@ -6569,6 +6575,11 @@ Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filte
   logged. A channel its last member leaves is deleted with that membership at one moment (logged; its messages stay with
   it, and the admin's restore brings it back with that member), so its name is free again (F-110, cross review F5).
   Channel names are unique among live channels, whatever their case.
+- A channel's owners rename it, for everybody in it, under the same rules as the name it was made with
+  (`services.rename_channel`, the channel locked as for a change of its members). The name it has already changes nothing;
+  a form opened before somebody else renamed it is refused and opens again with their name, saying what was typed. The
+  conversation says nothing about it, as it says nothing about people joining and leaving: who renamed it when, and from
+  what, is in the activity log.
 - The same form sent again, because the network was cut before its answer came, writes its message once: the form carries
   a one-time key (`core.models.EntryKey`), and the same words with it are the message that is there. Other words sent from
   that form (a page come back to) are a message of their own, never taken for the first ones.
@@ -6590,16 +6601,16 @@ time-based pointer could, MSG-21).
 
 **Live updates** are polled for the MVP, by `frontend/poll.ts` and only while the page is in view: the open
 conversation asks every 5 s for the messages after the last one it shows (`/messages/<id>/new/?after=`,
-rows to add, 204 when there are none, the next address in `X-Poll-Next`), the list of conversations renders
-itself again every 15 s and the menu's badge every 30 s. The server renders every fragment; the browser only
+rows to add, 204 when there are none, the next address in `X-Poll-Next`), the list of conversations and the name over an
+open channel (`/messages/<id>/title/`) render themselves again every 15 s and the menu's badge every 30 s. The server renders every fragment; the browser only
 puts it in place. **What replaces it:** a push channel (server-sent events under ASGI, or a WebSocket with
 Django Channels and Redis for several processes) that listens to `messaging.events.message_posted`, sent once
 a message is committed, and tells the members' open pages and the mobile app which conversation changed;
 they fetch the same fragments (or the API's rows) they poll today, so the server side stays as it is. A
 message deleted after it was shown stays on an open page until it is reloaded (the push will carry deletions).
 
-**The activity log** records the channels: created (name, members, owners), members added and removed,
-owners changed, each with the lists before and after, under the record type "channel". It records no message
+**The activity log** records the channels: created (name, members, owners), renamed (the old name and the new
+one), members added and removed, owners changed, each with the lists before and after, under the record type "channel". It records no message
 and no direct conversation: the log is read by roles that are not members (Activity log: Read), would show
 them what was written or who writes to whom, and a message already keeps its author, time and who deleted it
 on its own row. **The database viewer** masks `messages.body` (`config/database.py`): the platform admin sees
@@ -6610,11 +6621,11 @@ the server and its backups), not the application's. The Django admin does not li
 
 **Who may do what:** the area Messages in the role matrix (Production · Communication): Read is the Messages
 page, writing in one's own conversations and starting a direct conversation; Create also creates channels.
-Owning a channel is the channel's own role, not the matrix's. The platform admin has both but, like everyone,
+Owning a channel (its members and its name) is the channel's own role, not the matrix's. The platform admin has both but, like everyone,
 reads only the conversations they are a member of.
 
 **The code**: the one write path `messaging/services.py` (start or get a direct conversation, create a channel,
-add and remove members, change a role, leave, post, delete a message, mark read), the reads
+rename it, add and remove members, change a role, leave, post, delete a message, mark read), the reads
 `messaging/read.py` (the list with unread counts and last messages, the unread total, a conversation's
 messages), the pages `messaging/views.py` (they only call those two), the event `messaging/events.py`.
 Services raise ValidationError for what was entered, PermissionDenied for what the person may not do and
@@ -8735,9 +8746,16 @@ so the data can be checked against what the screens say. It is **read-only** (on
 there is no SQL console) and for the **platform admin only**: the permission `core.browse_database`
 is not in the access matrix, so no role can be given it.
 
-- **Tables** (`/database/`): every table by section with a line about it, its number of rows and, for
-  tables that soft-delete, the number of deleted rows. Names are the real PostgreSQL names
-  (`sites`, `audit_log`, `auth_user`).
+- **Tables** (`/database/`): every table by section, under the name the program calls its records with the real
+  PostgreSQL name small below it ("Sites", `sites`), in the order of the reader's alphabet, with one plain line that says
+  what it holds, its number of rows and, for tables that soft-delete, the number of deleted rows. Both the name and the
+  line are in the reader's language. The line is the table's in `descriptions` (`config/database.py`), written for who
+  runs the farm; the model's docstring is for who reads the code. The name is the model's own plural name, which every
+  page that names the records reads (the lists of what a delete takes along, what keeps a record);
+  `core.database.name_models` completes it when the program starts: a model with no translated name gets the one of
+  `names` there, and a table Django makes for a many-to-many field the names of the two kinds it links ("Treatments:
+  units", where Django says "treatment-tank relationships"). A table without a line or a name fails
+  `core/test_database.py`.
 - **Data** (`/database/<table>/`): a grid with the database's column names and SQL types in a frozen
   header, a filter row under it, a frozen row-number column and monospace values. NULL is a faint
   badge, booleans are check marks, timestamps, numbers and arrays are shown as stored (not localised), UUIDs
@@ -8757,8 +8775,8 @@ is not in the access matrix, so no role can be given it.
 
 Tables are not listed one by one: they come from the models of the apps in `config/database.py`
 (`farm`, `knowledge`, `inventory`, `messaging`, `reports`, `tasks`, `hr`, `experiments`, `monitoring`, `sensors`, `alarms`, `core`, `auth`; the
-sensor readings, billions of rows, stay out), so a tab that is ported later appears with no new code, in the section its
-app belongs to. The tables of other apps (sessions, the Django admin's log) are not shown at all.
+sensor readings, billions of rows, stay out), so a tab that is ported later appears by itself, in the section its
+app belongs to; it is given its line in `descriptions`. The tables of other apps (sessions, the Django admin's log) are not shown at all.
 Everything the query string names is checked against the table's real columns and the rows come
 through the ORM.
 
@@ -10648,7 +10666,8 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
 6. The bugs found in the source in `docs/aquaculture-platform-bugs.md`.
 7. **The data map**: a tab's table comes from the code; run `manage.py data_map` and commit
    `docs/data-map.md` and `.json`. Whatever the tab's form leaves out of the model is said in `<app>/screens.py`
-   (Data map); `core.test_datamap` fails otherwise, and for a column nothing reads or no page shows.
+   (Data map); `core.test_datamap` fails otherwise, and for a column nothing reads or no page shows. The table's line
+   for the database viewer goes into `descriptions` in `config/database.py` (Database viewer).
 8. **Translatable text**: names, labels, help texts, choices and messages written with
    `gettext_lazy` / `{% trans %}`, `manage.py update_catalogs`, and the Turkish and Norwegian
    translations (`docs/i18n.md`); `TabTranslationTests` and the catalog tests in `core/test_catalogs.py`
@@ -11032,6 +11051,7 @@ runs the server:
 | `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file, `?format=excel` for a spreadsheet |
 | `/operations/production-plans/batch/` | A batch's plan over every unit it is in (`?batch=<id>`): growth, target day, feed to the target by feed product |
 | `/weight-sources/` | Setup › Reference data › Weight sources: how an average weight was measured |
+| `/equipment-types/` | Setup › Reference data › Equipment types: the kinds of equipment and their technical fields, read only |
 | `/operations/feeding/temperature-profiles/` | Operations › Feeding › Temperature profiles: the water temperature over the fish's weight, per species |
 | `/operations/feeding/profile-assignments/` | Operations › Feeding › Profile assignments: which profile applies to which fish from which day |
 | `/operations/units/<id>/harvest/?plan=<id>` | A harvest (or `transfer/`, a transfer) recorded from its plan; `next=` goes back to the plan |
@@ -11069,8 +11089,9 @@ runs the server:
 | `/messages/<id>/` | A conversation (`?before=<message>`: the messages before one); `post/` sends, `new/?after=<message>` is its poll |
 | `/messages/new/`, `/messages/new-channel/` | New message (a direct conversation), New channel |
 | `/messages/<id>/members/` | A channel's members; `add/`, `<participant>/remove/`, `<participant>/role/` change them |
+| `/messages/<id>/rename/` | Rename a channel (its owners) |
 | `/messages/<id>/leave/`, `/messages/<id>/messages/<message>/delete/` | Leave a channel; delete one's own message |
-| `/messages/list/`, `/messages/unread/` | Fragments the page polls: the list of conversations, the menu's unread number |
+| `/messages/list/`, `/messages/<id>/title/`, `/messages/unread/` | Fragments the page polls: the list of conversations, the name over an open channel, the menu's unread number |
 | `/knowledge/library/` | Knowledge › Library (`?q=` searches, `topic`, `species`, `year` filter) |
 | `/knowledge/library/<id>/view/` | A document's read page (`?q=` shows the pages where the words are) |
 | `/knowledge/library/<id>/file/` | A document's PDF, to people who may read the library (`?download` as an attachment) |
@@ -11117,6 +11138,7 @@ runs the server:
 | `core/codes.py` | The next generated code of a kind of record (a batch's, an experiment's), under an advisory lock |
 | `core/schema.py` | Fields described by a schema (a type's specifications): the form fields and the check of stored values |
 | `farm/equipment_types.py` | The equipment type catalogue, written into the database by migrations |
+| `farm/equipment_types_page.py` | Setup › Reference data › Equipment types: the catalogue as a read page |
 | `alarms/` | Alarms: the append-only rows (`models.py`), what raises them (`sources.py`), who is notified (`routing.py`), the write path (`services.py`), the pass (`engine.py`), the worker (`worker.py`, `manage.py run_alarm_worker`) with its look at what changed (`changes.py`), the outbox's delivery (`outbox.py`) and floods (`floods.py`), whether the alarms are checked (`watch.py`, `{% alarm_watch %}`), the transports (`transports.py`), the pages (`views.py`) |
 | `core/platform.py` | The platform owner's settings as the code reads them, one reader for each (Platform settings) |
 | `farm/models/stock.py`, `farm/stock/` | The stock ledger: batches, operations and their lines; the fold (`fold.py`), reading it (`read.py`), the one write path (`services.py`), the integrity check (`integrity.py`, `manage.py check_stock`), the Production units page and dialogs (`views.py`, `farm/forms/stock.py`, `farm/templatetags/stock.py`) |
@@ -11146,7 +11168,7 @@ runs the server:
 | `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`, its process `pdftext.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
 | `farm/species_catalog.py` | The species catalogue: fills the blank fields of a known species; data in code, no rows |
 | `core/datamap.py`, `<app>/screens.py`, `core/test_datamap.py`, `docs/data-map.md`, `docs/data-map.json` | The data map: every table's screens, read from the code and the declarations; `manage.py data_map [--check]` |
-| `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, descriptions and masked columns |
+| `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, names, descriptions and masked columns |
 | `core/dbgrid.py`, `core/dbview.py`, `templates/core/database/` | The viewer's grid (search, filters, sort, cells, export) and its three pages |
 | `core/server.py`, `templates/core/server.html`, `templates/core/_server.html` | The Server page: the heartbeat's last word (`core_server_lines`), its age, and what each check means (README, Server page) |
 | `core/softdelete.py` | The delete plan: what deleting a record does to the records that point at it |

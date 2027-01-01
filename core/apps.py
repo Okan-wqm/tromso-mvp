@@ -33,6 +33,9 @@ class CoreConfig(AppConfig):
         # And every form's number: typed as the page's language writes it, its own thousands taken, what reads two ways
         # refused in words, never guessed (core/numbers.py).
         numbers.install()
+        # And every table's records have a name in the reader's language, Django's own link tables too (core/database.py).
+        from .database import name_models
+        name_models()
         # And every select with nothing chosen, whoever built the field, says the same word.
         from django.db.models import fields
 

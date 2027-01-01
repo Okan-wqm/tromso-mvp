@@ -1,4 +1,4 @@
-"""Messages' dialogs in the new look (core/dialogs.py): New message, New channel, and the two questions asked before a
+"""Messages' dialogs in the new look (core/dialogs.py): New message, New channel, Rename channel, and the two questions asked before a
 change the person cannot take back alone (Leave channel, Delete message), each opened as a page and drawn by the
 record-form island from the same form, view and address as the classic dialog. A question has no field: the island posts
 an empty form, as the classic dialog's form is, a deleted message's words are set apart as a notice, and a refusal
@@ -21,6 +21,11 @@ def start(request, context):
 @register('messaging/channel_form.html')
 def channel(request, context):
     return props(request, context, submit=_('Create channel'))
+
+
+@register('messaging/rename.html')
+def rename(request, context):
+    return props(request, context, submit=_('Save'))
 
 
 def _said(text):

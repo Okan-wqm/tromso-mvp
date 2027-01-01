@@ -1,14 +1,14 @@
 """Production › Communication › Messages: the person's conversations beside the one open, the dialogs that start a
-direct conversation, create a channel and manage its members, and the fragments the page polls for what is new.
+direct conversation, create a channel, rename it and manage its members, and the fragments the page polls for what is new.
 
 Every view reads through messaging/read.py and writes through messaging/services.py, which hold the rules: a
 conversation the person is not a member of answers 404 everywhere (it is not said to exist), what they may not
 do 403. The dialogs render in the shared dialog or as a page (core.crud.render_page), as every dialog does.
 
 Live updates are polled (frontend/poll.ts, while the page is in view): the open conversation asks for the
-messages after the last one it shows every 5 s, the list for itself every 15 s, the menu's badge for the unread
-count every 30 s. A push (server-sent events or a WebSocket, messaging/events.py) replaces the timers later and
-asks for the same fragments."""
+messages after the last one it shows every 5 s, the list and an open channel's name for themselves every 15 s, the
+menu's badge for the unread count every 30 s. A push (server-sent events or a WebSocket, messaging/events.py)
+replaces the timers later and asks for the same fragments."""
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
@@ -20,12 +20,14 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from core import dialogs, navigation, query
+from core.confirmed import ChangedMeanwhile, not_saved
 from core.crud import done, render_page
 from core.models import EntryKey
+from core.readable import entered
 from core.ui import is_next
 
 from . import read, services
-from .forms import AddMembersForm, ChannelForm, DirectForm, MessageForm, RoleForm
+from .forms import AddMembersForm, ChannelForm, DirectForm, MessageForm, RenameForm, RoleForm
 
 USE, CREATE_CHANNEL = services.USE, services.CREATE_CHANNEL
 # Seconds between two polls: the open conversation, the list of conversations.
@@ -156,6 +158,14 @@ def inbox_list(request):
 
 
 @permission_required(USE, raise_exception=True)
+def title(request, pk):
+    """The name over the open conversation again: an owner renames a channel while others have it open."""
+    participant = services.member(request.user, pk)
+    return _no_store(render(request, 'messaging/_title.html', {'conversation': participant.conversation,
+                                                               'heading': read.title(participant)}))
+
+
+@permission_required(USE, raise_exception=True)
 def unread(request):
     """The number beside Messages in the menu."""
     return _no_store(HttpResponse(read.unread_badge(request.user).text, content_type='text/plain; charset=utf-8'))
@@ -196,6 +206,31 @@ def create_channel(request):
                 return done(request, conversation_url(channel.pk))
         return _refused(request, 'messaging/channel_form.html', context)
     return dialogs.page(request, 'messaging/channel_form.html', context)
+
+
+@permission_required(USE, raise_exception=True)
+def rename(request, pk):
+    """Rename channel: its owner gives it another name, for everybody in it. A form opened before somebody else renamed it
+    opens again with their name, and says what was typed."""
+    channel = services.owner(request.user, pk).conversation
+    form = RenameForm(request.POST or None, initial={'name': channel.name, 'version': channel.version})
+    if request.method == 'POST' and form.is_valid():
+        try:
+            channel = services.rename_channel(request.user, pk, form.cleaned_data['name'],
+                                              seen=form.cleaned_data['version'] or 0)
+        except ChangedMeanwhile as error:
+            flash.error(request, not_saved(' '.join(error.messages), entered(form, ['name'])))
+            return done(request, reverse('messaging:rename', args=[pk]), stay=True)
+        except ValidationError as error:
+            form.refused(error)
+        else:
+            flash.success(request, _('The channel is now called %(name)s.') % {'name': channel.name})
+            return done(request, conversation_url(pk))
+    context = _context(heading=_('Rename channel'), form=form, conversation=channel,
+                       back_url=reverse('messaging:members', args=[pk]))
+    if request.method == 'POST':
+        return _refused(request, 'messaging/rename.html', context)
+    return dialogs.page(request, 'messaging/rename.html', context)
 
 
 def _members_page(request, pk, form=None, error=None):

@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from core import access, navigation
-from core.models import Profile
+from core.models import AuditLog, Profile
 
 from .. import read, services
 from ..models import MAX_BODY, Conversation, Message, Participant
@@ -303,6 +303,119 @@ class DialogTests(PageTestCase):
         self.assertEqual({(p.user, p.role) for p in channel.participants.all()},
                          {(self.ali, 'owner'), (self.kari, 'owner')})
 
+    def rename(self, channel, name, **fields):
+        """Renames through the page as a person does: the form as it opens now, with `name` in it."""
+        url = reverse('messaging:rename', args=[channel.pk])
+        opened = self.client.get(url, headers=MODAL).context['form']
+        return self.client.post(url, {'version': opened['version'].value(), 'name': name, **fields}, headers=MODAL)
+
+    def test_an_owner_renames_the_channel_and_everybody_in_it_sees_the_new_name(self):
+        channel = services.create_channel(self.ali, 'Hall A', [self.egon])
+        services.post_as(self.ali, channel.pk, 'Hello')
+        url = reverse('messaging:rename', args=[channel.pk])
+        self.assertContains(self.client.get(reverse('messaging:members', args=[channel.pk])), f'href="{url}"')
+        self.assertContains(self.client.get(url, headers=MODAL), 'value="Hall A"')
+        done = self.rename(channel, '  Hall   B ')
+        self.assertEqual((done.status_code, done['X-Modal-Redirect']), (204, conversation_url(channel)))
+        channel.refresh_from_db()
+        self.assertEqual((channel.name, channel.version, channel.updated_by), ('Hall B', 2, self.ali))
+        self.assertContains(self.client.get(conversation_url(channel)), 'The channel is now called Hall B.')
+        entry = AuditLog.objects.get(entity_type='channel', action=AuditLog.Action.UPDATE)
+        self.assertEqual((entry.user, entry.changes), (self.ali, {'Channel name': ['Hall A', 'Hall B']}))
+        # no message is written about it, as none is about the members
+        self.assertEqual(list(Message.objects.values_list('body', flat=True)), ['Hello'])
+        self.as_user(self.egon)
+        page = self.client.get(conversation_url(channel))
+        title = reverse('messaging:title', args=[channel.pk])
+        self.assertContains(page, f'data-poll="{title}" data-poll-every="15"')
+        for url in (conversation_url(channel), title, reverse('messaging:inbox_list'),
+                    reverse('messaging:members', args=[channel.pk])):
+            with self.subTest(url=url):
+                shown = self.client.get(url)
+                self.assertContains(shown, 'Hall B')
+                self.assertNotContains(shown, 'Hall A')
+
+    def test_the_name_over_an_open_channel_is_read_again_as_the_page_draws_it(self):
+        channel = services.create_channel(self.ali, 'Hall A', [self.egon])
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(f'{conversation_url(channel)}?ui={look}')
+                part = self.client.get(reverse('messaging:title', args=[channel.pk]))
+                self.assertContains(page, part.content.decode().strip())
+                self.assertContains(page, f'data-poll="{reverse("messaging:title", args=[channel.pk])}"')
+        direct = services.start_direct(self.ali, self.egon)
+        self.assertNotContains(self.client.get(conversation_url(direct)), reverse('messaging:title', args=[direct.pk]))
+
+    def test_only_an_owner_renames_a_channel(self):
+        channel = services.create_channel(self.ali, 'Hall A', [self.egon])
+        direct = services.start_direct(self.ali, self.egon)
+        url = reverse('messaging:rename', args=[channel.pk])
+        admin = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        for who, status in ((self.egon, 403), (self.kari, 404), (admin, 404), (self.outsider, 403)):
+            with self.subTest(who=who.username):
+                self.as_user(who)
+                self.assertEqual(self.client.get(url).status_code, status)
+                self.assertEqual(self.client.post(url, {'name': 'Mine', 'version': 1}).status_code, status)
+        self.as_user(self.egon)
+        self.assertNotContains(self.client.get(reverse('messaging:members', args=[channel.pk])), url)
+        for who in (self.kari, admin):
+            self.as_user(who)
+            self.assertEqual(self.client.get(reverse('messaging:title', args=[channel.pk])).status_code, 404)
+        self.as_user(self.ali)
+        talk = reverse('messaging:rename', args=[direct.pk])           # a direct conversation has no name to change
+        self.assertEqual(self.client.post(talk, {'name': 'Mine', 'version': 1}).status_code, 403)
+        self.assertEqual(set(Conversation.objects.values_list('name', flat=True)), {'Hall A', ''})
+        self.assertFalse(AuditLog.objects.filter(action=AuditLog.Action.UPDATE, entity_type='channel').exists())
+
+    def test_a_taken_or_an_empty_name_is_refused_with_why(self):
+        channel = services.create_channel(self.ali, 'Hall A', [self.egon])
+        services.create_channel(person('liv', *CHANNELS), 'Feed store')         # one the owner is not in counts as well
+        for name, why in (('FEED  store', 'A channel with this name already exists.'), ('', 'This field is required.'),
+                          ('   ', 'This field is required.'), ('x' * 81, 'at most 80 characters')):
+            with self.subTest(name=name):
+                refused = self.rename(channel, name)
+                self.assertContains(refused, why, status_code=422)
+                self.assertNotContains(refused, 'is now called', status_code=422)
+        channel.refresh_from_db()
+        self.assertEqual((channel.name, channel.version), ('Hall A', 1))
+
+    def test_the_channels_own_name_in_other_capitals_is_a_new_name_and_the_same_name_is_none(self):
+        channel = services.create_channel(self.ali, 'Hall A', [self.egon])
+        self.assertEqual(self.rename(channel, 'hall a').status_code, 204)
+        self.assertEqual(self.rename(channel, ' hall a ').status_code, 204)
+        channel.refresh_from_db()
+        self.assertEqual((channel.name, channel.version), ('hall a', 2))
+        self.assertEqual(AuditLog.objects.filter(entity_type='channel', action=AuditLog.Action.UPDATE).count(), 1)
+
+    def test_the_name_of_a_channel_everybody_left_is_free(self):
+        gone = services.create_channel(self.ali, 'Hall B')
+        services.leave(self.ali, gone.pk)
+        channel = services.create_channel(self.ali, 'Hall A', [self.egon])
+        self.assertEqual(self.rename(channel, 'Hall B').status_code, 204)
+        channel.refresh_from_db()
+        self.assertEqual(channel.name, 'Hall B')
+
+    def test_of_two_owners_who_rename_at_once_the_second_is_told(self):
+        channel = services.create_channel(self.ali, 'Hall A', [self.egon])
+        egon = Participant.objects.get(conversation=channel, user=self.egon)
+        services.set_role(self.ali, channel.pk, egon.pk, Participant.Role.OWNER)
+        services.rename_channel(self.egon, channel.pk, 'Hall E')
+        url = reverse('messaging:rename', args=[channel.pk])
+        crossed = self.client.post(url, {'version': 1, 'name': 'Hall C'}, headers=MODAL)
+        self.assertEqual((crossed.status_code, crossed['X-Modal-Load']), (204, url))
+        again = self.client.get(url, headers=MODAL)
+        self.assertContains(again, 'Someone else changed this channel')
+        self.assertContains(again, 'Channel name: Hall C')
+        self.assertContains(again, 'value="Hall E"')
+        # what was sent is what is there already: nothing crossed, nothing written twice
+        self.assertEqual(self.client.post(url, {'version': 1, 'name': 'Hall E'}, headers=MODAL).status_code, 204)
+        channel.refresh_from_db()
+        self.assertEqual((channel.name, channel.version), ('Hall E', 2))
+        # a form without the version it was opened at cannot tell, and changes nothing
+        self.client.post(url, {'name': 'Hall C'}, headers=MODAL)
+        channel.refresh_from_db()
+        self.assertEqual(channel.name, 'Hall E')
+
     def test_a_member_sees_the_members_and_changes_nothing(self):
         channel = services.create_channel(self.ali, 'Hall A', [self.egon, self.kari])
         self.as_user(self.egon)
@@ -381,7 +494,7 @@ class LanguageTests(PageTestCase):
         services.post_as(self.egon, channel.pk, 'Hi')
         urls = [reverse('messaging:inbox'), conversation_url(channel), reverse('messaging:start'),
                 reverse('messaging:create_channel'), reverse('messaging:members', args=[channel.pk]),
-                reverse('messaging:leave', args=[channel.pk]),
+                reverse('messaging:leave', args=[channel.pk]), reverse('messaging:rename', args=[channel.pk]),
                 reverse('messaging:delete_message', args=[channel.pk, message.pk]), reverse('messaging:inbox_list')]
         words = {'en': 'New message', 'tr': 'Yeni mesaj', 'nb': 'Ny melding'}
         for language, word in words.items():

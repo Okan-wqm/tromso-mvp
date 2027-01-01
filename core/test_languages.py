@@ -276,14 +276,16 @@ class PagesInEveryLanguageTests(TestCase):
             for word in words:
                 self.assertContains(home, word, msg_prefix=language)
 
-    def test_the_database_viewer_chrome_is_translated_but_names_are_not(self):
-        for language, tab, empty in [('tr', 'Yapı', 'Eşleşen satır yok.'), ('nb', 'Struktur', 'Ingen rader samsvarer.')]:
+    def test_the_database_viewer_is_translated_but_the_databases_own_names_are_not(self):
+        for language, tab, empty, called in [('tr', 'Yapı', 'Eşleşen satır yok.', 'Sahalar'),
+                                             ('nb', 'Struktur', 'Ingen rader samsvarer.', 'Lokaliteter')]:
             Profile.objects.update_or_create(user=self.admin, defaults={'language': language})
             self.client.force_login(self.admin)
             page = self.client.get(reverse('core:database_table', args=['sites']), {'q': 'no such site'})
             self.assertContains(page, tab)
             self.assertContains(page, empty.split('.')[0])
-            self.assertContains(page, '<span class="mono">sites</span>', html=True)      # a table's name is the database's
+            self.assertContains(page, f'<h1>{called}</h1>', html=True)      # what the program calls its records
+            self.assertContains(page, '<code>sites</code>', html=True)      # the table's own name is the database's
 
     def test_the_texts_the_typescript_shows_come_from_the_page(self):
         Profile.objects.update_or_create(user=self.admin, defaults={'language': 'tr'})

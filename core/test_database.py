@@ -2,20 +2,26 @@ import csv
 import io
 import re
 import uuid
+from collections import Counter
 from unittest import mock
 
 from django.apps import apps
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils.functional import Promise
+from django.utils.html import escape
+from django.utils.translation import override
 
-from farm.models import ProductionDepartment, Site, SiteContact, Tank
+from farm.models import ProductionDepartment, Site, SiteContact, Tank, Treatment
 
 from . import access, database, dbgrid
 from .database import Section, Viewer
-from .models import AuditLog
+from .models import AuditLog, Profile
+from .text import alphabetical, capfirst
 
 User = get_user_model()
 
@@ -146,12 +152,45 @@ class RegistryTests(DatabaseViewerTestCase):
         self.assertIn('audit_log', [t.name for t in sections['Administration']])
         self.assertIn('auth_user', [t.name for t in sections['Administration']])
 
-    def test_descriptions_come_from_the_model_or_the_configuration(self):
+    def test_every_table_says_in_one_plain_line_what_it_holds(self):
+        # A model's docstring is the programmer's, in English: a Turkish or Norwegian page read it for most tables. Every
+        # table shown has a line of its own in config/database.py, to be translated and written for who runs the farm.
+        lines = database.viewer().descriptions
+        self.assertEqual(set(names()) - set(lines), set(), 'tables with no line in config/database.py, `descriptions`')
+        self.assertEqual(set(lines) - set(names()), set(), 'lines of tables the viewer does not show')
+        classes = {model.__name__ for model in apps.get_models(include_auto_created=True)}
+        programmers = re.compile(r'`|_|::|\(\)|\b[A-Z]{1,4}-\d|\b(?:%s)\b' % '|'.join(
+            name for name in classes if re.search('[a-z][A-Z]', name)))
+        for table, line in lines.items():
+            with self.subTest(table=table):
+                self.assertIsInstance(line, Promise, 'the line is not marked for translation')
+                self.assertLessEqual(len(str(line)), 140, line)
+                self.assertNotRegex(str(line), programmers)
         found = {table.name: table.description for _, tables in database.sections() for table in tables}
-        self.assertEqual(found['sites'], 'A physical facility (locality).')
-        self.assertEqual(found['audit_log'], 'Who did what to which record, with old and new values.')
-        self.assertEqual(found['auth_user_groups'], 'Which roles each user has.')
-        self.assertTrue(all(description for description in found.values()))
+        self.assertEqual(found, lines)
+
+    def test_every_table_is_called_by_a_name_in_the_readers_language(self):
+        # Django's own link tables were "treatment-tank relationships" in every language, wherever a page named them.
+        tables = [table for _, tables in database.sections() for table in tables]
+        for table in tables:
+            with self.subTest(table=table.name):
+                self.assertIsInstance(table.model._meta.verbose_name_plural, Promise, 'a name that is not translated')
+                self.assertNotIn('relationship', str(table.label))
+        for language, _name in settings.LANGUAGES:
+            with self.subTest(language=language), override(language):
+                called = Counter(str(table.label) for table in tables)
+                self.assertEqual([name for name, times in called.items() if times > 1], [], 'two tables of one name')
+        self.assertEqual(set(database.viewer().names) - {table.name for table in tables}, set())
+
+    def test_a_link_table_is_called_by_the_two_kinds_it_links_wherever_it_is_named(self):
+        for through, said in ((Treatment.units.through, {'en': 'treatments: units', 'nb': 'behandlinger: enheter',
+                                                         'tr': 'tedaviler: birimler'}),
+                              (User.groups.through, {'en': 'users: roles', 'nb': 'brukere: roller',
+                                                     'tr': 'kullanıcılar: roller'})):
+            for language, name in said.items():
+                with self.subTest(table=through._meta.db_table, language=language), override(language):
+                    self.assertEqual(str(through._meta.verbose_name_plural), name)
+                    self.assertEqual(str(through._meta.verbose_name), name)
 
     @override_settings(DATABASE_VIEWER='core.test_database.HIDING_SITES')
     def test_the_configuration_decides_what_is_shown(self):
@@ -185,9 +224,41 @@ class OverviewTests(DatabaseViewerTestCase):
     def test_every_table_is_listed_with_its_name_and_a_link(self):
         response = self.client.get(reverse('core:database'))
         for name in names():
-            self.assertContains(response, f'href="{table_url(name)}"')
-            self.assertContains(response, f'>{name}</a>')
-        self.assertContains(response, 'A physical facility (locality).')
+            called = capfirst(database.find(name).model._meta.verbose_name_plural)
+            self.assertContains(response, f'<a class="row-title" href="{table_url(name)}">{called}</a>'
+                                          f'<span class="row-sub mono">{name}</span>', html=True)
+        self.assertContains(response, escape(database.viewer().descriptions['sites']))
+
+    def test_the_new_look_lists_the_same_names(self):
+        response = self.client.get(reverse('core:database'), {'ui': 'next'})
+        cells = {row['key']: row['cells']['table'] for row in response.context['props']['table']['rows']}
+        self.assertEqual(set(cells), set(names()))
+        for name, cell in cells.items():
+            self.assertEqual((cell['text'], cell['sub'], cell['href']),
+                             (str(database.find(name).label), [name], table_url(name)))
+
+    def test_the_tables_stand_in_the_order_of_the_readers_alphabet(self):
+        for language, _name in settings.LANGUAGES:
+            Profile.objects.update_or_create(user=self.admin, defaults={'language': language})
+            self.client.force_login(self.admin)
+            for section in self.client.get(reverse('core:database')).context['sections']:
+                with self.subTest(language=language, section=str(section['label'])), override(language):
+                    called = [str(entry['table'].label) for entry in section['tables']]
+                    self.assertEqual(called, sorted(called, key=alphabetical))
+        with override('tr'):
+            self.assertEqual(sorted(['Şubeler', 'Türler', 'Sahalar', 'İzinler', 'Irmaklar', 'Çalışanlar', 'Dozlar', 'Cihazlar'],
+                                    key=alphabetical),
+                             ['Cihazlar', 'Çalışanlar', 'Dozlar', 'Irmaklar', 'İzinler', 'Sahalar', 'Şubeler', 'Türler'])
+        with override('nb'):
+            self.assertEqual(sorted(['Åpne', 'Ørret', 'Ærfugl', 'Ansatte', 'Zoner'], key=alphabetical),
+                             ['Ansatte', 'Zoner', 'Ærfugl', 'Ørret', 'Åpne'])
+
+    def test_a_tables_page_says_both_its_names(self):
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                response = self.client.get(table_url('treatment_units'), {'ui': look})
+                self.assertContains(response, '<title>Treatments: units (treatment_units) · Database')
+                self.assertContains(response, '<code>treatment_units</code>', html=True)
 
     def test_rows_and_deleted_rows_are_counted(self):
         live = self.make_site()

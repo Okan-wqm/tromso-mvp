@@ -20,8 +20,10 @@ class EquipmentType(models.Model):
     """A kind of equipment and the technical specifications it has: a centrifugal pump has a flow rate
     and a head, a heater a fuel type. Source table: farm.equipment_types.
 
-    Reference data, written by migrations from the catalogue in farm/equipment_types.py and never
-    edited on a screen (the source has no screen for it either). So it is not an AuditedModel: nobody
+    Reference data, written by migrations from the catalogue in farm/equipment_types.py, listed on
+    Setup › Reference data › Equipment types (farm/equipment_types_page.py) and never edited on a
+    screen: a type is its fields, which stored specifications are checked against, and its words in
+    every language. So it is not an AuditedModel: nobody
     creates, changes or deletes a type, so there is no author, version or soft delete to keep; a type
     that is no longer offered is made inactive and its equipment keeps it (PROTECT). The texts are
     English msgids, shown translated. Tanks, ponds and cages are not equipment here: they get their

@@ -32,7 +32,7 @@ backfill cap deciding (the walk's rule has no day it drops; tasks/tests/test_ser
 | Start, complete, cancel, reopen, tick, note | One call each of tasks/services.py; completing and cancelling are dialogs (a note, a reason). | as above | tasks/views.py:41-134; tasks/urls.py:12-19 |
 | Recurring tasks (`/operations/tasks/recurring/`) | The rules that plan tasks (every N days; every N weeks on weekdays; every N months on a day), each with its next day and whether it is active; create, edit (pause), delete; its checklist. | Recurring tasks: all four | tasks/resources.py:229-329; config/access.py:92-93 |
 | The task job (`manage.py generate_tasks`) | Makes the planned tasks of every active recurring task that is behind; hourly on the server. No page plans. | the server | tasks/management/commands/generate_tasks.py; deploy/web/jobs.sh:7, 167-170 |
-| Messages (`/messages/`) | The person's conversations, the one open, the compose form; New message (a direct conversation), New channel; a channel's members; leave; delete one's own message. The open conversation, the list and the menu's badge are polled. | Messages: Read uses Messages and starts direct conversations; Create also creates channels | messaging/views.py:1-11, 66-276; messaging/urls.py:9-24; config/access.py:86-88 |
+| Messages (`/messages/`) | The person's conversations, the one open, the compose form; New message (a direct conversation), New channel; a channel's members; rename a channel (its owners); leave; delete one's own message. The open conversation, a channel's name over it, the list and the menu's badge are polled. | Messages: Read uses Messages and starts direct conversations; Create also creates channels | messaging/views.py:1-11, 66-276; messaging/urls.py:9-24; config/access.py:86-88 |
 | Library (`/knowledge/library/`) | Documents: their reference, abstract, topics, species and optionally a PDF whose text is read page by page; searched by their words and their pages' text; a document's file and its text. | Library: all four | knowledge/resources/document.py:30-53; knowledge/views.py:24-50; config/access.py:36 |
 | Knowledge entries (`/knowledge/entries/`) | A statement with exactly one source (a library document, another published source, an expert or observation), topics and species; a draft until reviewed; searched with its document's words. | Knowledge entries: all four; Edit also reviews | knowledge/resources/entry.py:22-135; knowledge/views.py:53-74; config/access.py:38 |
 
@@ -108,6 +108,9 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
   owners manage its members (messaging/services.py:64-86).
 - **A direct conversation is one per pair**, found or created, whoever starts it (a unique key decides a race)
   (messaging/models.py:51-56; messaging/services.py:58-61, 90-111).
+- **A channel is renamed by its owners**, for everybody in it, under the same rules for the name; the same name again writes
+  nothing; a form opened before somebody else renamed it is refused and opens with their name, what was typed said beside it
+  (services.rename_channel, views.rename). The conversation says nothing of it, as of members who join or leave; the log does.
 - **A channel** has a name (spaces collapsed, unique whatever the case), an owner (its creator) and members; it keeps an owner
   while it has members ("A channel needs an owner: make another member an owner first."); one its last member leaves is
   deleted with that membership (messaging/models.py:62-71; messaging/services.py:125-236).
@@ -117,10 +120,10 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
 - **Unread** is the messages after the person's read pointer, by others, not deleted; opening a conversation moves the pointer
   to its latest message, never back; a new member starts with the latest as read; the menu shows the count, nothing for 0
   (messaging/read.py:1-6, 23-33; messaging/services.py:150-169, 287-295; messaging/views.py:72-94; core/navigation.py:42-45).
-- **The log**: a channel's creation and its members and owners by name, never a word written; direct conversations and
-  messages are not logged (it would tell other roles who writes to whom) (messaging/services.py:16-18, 114-147).
-- **Polled, not pushed**: the open conversation every 5 s, the list every 15 s, the badge every 30 s; a push and the AI
-  assistants are planned listeners of `message_posted`, nothing listens yet (messaging/views.py:8-11, 29-31;
+- **The log**: a channel's creation, its name's changes and its members and owners by name, never a word written; direct
+  conversations and messages are not logged (it would tell other roles who writes to whom) (messaging/services.py:16-18, 114-147).
+- **Polled, not pushed**: the open conversation every 5 s, the list and an open channel's name every 15 s, the badge every
+  30 s; a push and the AI assistants are planned listeners of `message_posted`, nothing listens yet (messaging/views.py:8-11, 29-31;
   messaging/events.py:1-14). An assistant is a participant from the first migration on; nothing creates one
   (messaging/models.py:25-40).
 
@@ -223,7 +226,7 @@ hall (the owner alone); the document and its entry, reviewed by the reader.
   job is logged as by nobody (tasks/services.py:272-273); one removed by a replan as deleted by who changed the recurring
   task (tasks/services.py:289-297).
 - **A recurring task**: as every record, its description private (tasks/services.py:46-49, 68-73).
-- **A channel**: created, its members and owners changed, deleted with its last member; never a message; direct
+- **A channel**: created, renamed, its members and owners changed, deleted with its last member; never a message; direct
   conversations not at all (messaging/services.py:16-18, 114-147, 181-197).
 - **A document and an entry**: as every record; an entry's review is a change of its status, reviewer and time
   (knowledge/resources/entry.py:145-152; knowledge/services.py:24-32).

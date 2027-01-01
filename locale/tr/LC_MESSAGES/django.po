@@ -28971,6 +28971,9 @@ msgstr "Tüm saha"
 msgid "Whom it binds, by production form"
 msgstr "Kimi bağlar, üretim biçimine göre"
 
+msgid "Whom to notify is being worked out"
+msgstr "Kime bildirileceği belirleniyor"
+
 msgid "Whose observation or advice it is, e.g. “Kari Nordmann, fish health vet” or your own name."
 msgstr ""
 "Gözlemin ya da önerinin kime ait olduğu, örn. “Kari Nordmann, balık sağlığı veterineri” ya da "

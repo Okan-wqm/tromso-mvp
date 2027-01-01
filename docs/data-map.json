@@ -4361,6 +4361,7 @@
       "tests": [
         "core/tests_newlook_lists.py",
         "farm/tests/test_production_overview.py",
+        "alarms/tests/test_alarms.py",
         "alarms/tests/test_clock_set_back.py",
         "alarms/tests/test_deadman.py",
         "alarms/tests/test_followed.py",
@@ -35913,8 +35914,7 @@
             "farm/feeding",
             "farm/resources",
             "farm/water",
-            "sensors",
-            "tasks"
+            "sensors"
           ],
           "unread": "",
           "unseen": ""
@@ -38073,6 +38073,7 @@
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_migration_place.py",
+        "alarms/tests/test_words.py",
         "alarms/tests/test_worker_failures.py"
       ]
     },
@@ -74422,7 +74423,6 @@
             "tasks"
           ],
           "shown_at": [
-            "experiments",
             "monitoring",
             "tasks"
           ],

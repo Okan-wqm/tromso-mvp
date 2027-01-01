@@ -28898,6 +28898,9 @@ msgstr "Hele lokaliteten"
 msgid "Whom it binds, by production form"
 msgstr "Hvem den gjelder, per produksjonsform"
 
+msgid "Whom to notify is being worked out"
+msgstr "Hvem som skal varsles, avgjøres nå"
+
 msgid "Whose observation or advice it is, e.g. “Kari Nordmann, fish health vet” or your own name."
 msgstr ""
 "Hvem observasjonen eller rådet kommer fra, f.eks. «Kari Nordmann, fiskehelseveterinær» eller ditt"

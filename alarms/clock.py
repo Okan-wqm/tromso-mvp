@@ -16,8 +16,9 @@ A value from a skewed device still decides its unit's status (the read layer, up
 water alarm is never delayed (sources.seen_at): this alarm says the clock is wrong, it never holds the water's back."""
 from datetime import timedelta
 
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _
 
+from core.sentences import say
 from sensors import clock as sensor_clock
 
 from .models import Severity
@@ -49,25 +50,26 @@ def amount(skew):
     """'60 days', '4 min' or '40 s', the skew's size."""
     size = timedelta(seconds=abs(skew.seconds))
     if size >= timedelta(days=2):
-        return _('%(days)d days') % {'days': size.days}
+        return say(_('%(days)d days'), days=size.days)
     minutes = size // timedelta(minutes=1)
     if minutes:
-        return _('%(minutes)d min') % {'minutes': minutes}
-    return _('%(seconds)d s') % {'seconds': int(size.total_seconds())}
+        return say(_('%(minutes)d min'), minutes=minutes)
+    return say(_('%(seconds)d s'), seconds=int(size.total_seconds()))
 
 
 def describe(skew):
     """'Device clock is 4 min ahead', 'behind', 'more than … ahead' when the ingest replaced its time, or, when its
     messages are refused as too old (sensors/clock.py), what that is and both its causes: a clock behind by more than
-    the late limit, or a right clock replaying a backlog older than it (the letters cannot tell them apart)."""
+    the late limit, or a right clock replaying a backlog older than it (the letters cannot tell them apart). A sentence
+    of parts (core.sentences): the alarm keeps it and says it in its reader's language."""
     if skew.at_least and skew.seconds < 0:
-        return _('Messages older than the late limit (%(amount)s) are refused and kept as dead letters: the device clock '
-                 'is behind, or an old backlog is being replayed') % {'amount': amount(skew)}
+        return say(_('Messages older than the late limit (%(amount)s) are refused and kept as dead letters: the device '
+                     'clock is behind, or an old backlog is being replayed'), amount=amount(skew))
     if skew.at_least:
-        return _('Device clock is more than %(amount)s ahead') % {'amount': amount(skew)}
+        return say(_('Device clock is more than %(amount)s ahead'), amount=amount(skew))
     if skew.seconds > 0:
-        return _('Device clock is %(amount)s ahead') % {'amount': amount(skew)}
-    return _('Device clock is %(amount)s behind') % {'amount': amount(skew)}
+        return say(_('Device clock is %(amount)s ahead'), amount=amount(skew))
+    return say(_('Device clock is %(amount)s behind'), amount=amount(skew))
 
 
 def notes(device_ids, now, rules=None):

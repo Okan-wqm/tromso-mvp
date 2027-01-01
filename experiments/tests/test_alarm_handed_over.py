@@ -8,10 +8,12 @@ from unittest import mock
 from django.db import connection, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from alarms import engine
 from alarms.models import Alarm, AlarmClearance, ClearCause, Notification, RecipientRule, Source
 from core import sealing
+from core.models import AuditLog
 from core.testing import CLOCK
 from farm import withdrawal_gate
 from farm.models import WaterLimit, WaterMeasurement
@@ -79,6 +81,18 @@ class HandedOverTests(TestCase):
                 self.assertEqual((told, staff_sees), ({name}, seen))
         return [text for text, _told, _sees in found.values()]
 
+    def kept(self):
+        """All that is kept of T-07's open alarms, as text: every column of their rows (what they say in parts beside it,
+        Alarm.words), what they say in each language, and the log's entries of them."""
+        alarms = Alarm.objects.filter(clearance__isnull=True, summary__contains='T-07')
+        entries = AuditLog.objects.filter(entity_type='alarm', entity_id__in=[str(alarm.pk) for alarm in alarms])
+        self.assertTrue(all(alarm.words for alarm in alarms) and entries)
+        said = []
+        for language in ('en', 'nb', 'tr'):
+            with translation.override(language):
+                said += [alarm.said for alarm in alarms] + [str(entry.shown_changes()) for entry in entries]
+        return ' '.join([*said, str(list(alarms.values())), str(list(entries.values('entity_label', 'changes')))])
+
     def test_on_the_farms_days_the_tanks_people_are_told_as_without_a_trial(self):
         for name, first, last in (('booked', 3, 30), ('over', -20, -5)):
             with self.subTest(trial=name):
@@ -86,6 +100,7 @@ class HandedOverTests(TestCase):
         send(self.oxygen, LATER_LOW, self.noon - timedelta(minutes=1))
         self.run_at(self.noon, times=2)
         self.assertTrue(all('3.43' in text for text in self.assertToldOf(self.staff.username, seen=True)))
+        self.assertRegex(self.kept(), '3,43.*3[.]43')
 
     def test_a_value_low_in_the_trial_and_since_reaches_the_tanks_people_once_it_is_over(self):
         world.build_standing_trial(self, self.days(-20), self.days(-1))
@@ -98,6 +113,7 @@ class HandedOverTests(TestCase):
         self.run_at(self.midnight + timedelta(minutes=1), times=2)
         for text in self.assertToldOf(self.staff.username, seen=True):
             self.assertNotIn('3.21', text)                                    # measured inside the trial
+        self.assertNotRegex(self.kept(), '3[.,]21')
         for alarm in Alarm.objects.filter(pk__in=before):
             self.assertEqual(alarm.clearance.cause, ClearCause.HANDED_OVER)
         with sealing.as_viewer(self.staff):
@@ -152,6 +168,7 @@ class HandedOverTests(TestCase):
                 [text] = self.assertToldOf(self.staff.username, seen=True, sources=(Source.SYSTEM,))
                 self.assertIn('no recent data', text)
                 self.assertNotIn('old', text)
+                self.assertNotIn("'age'", self.kept())                      # nor among the parts it is made of
                 transaction.set_rollback(True)
 
     def test_an_alarm_of_the_trials_last_minutes_says_no_value_of_it(self):
@@ -160,6 +177,7 @@ class HandedOverTests(TestCase):
         self.run_at(self.midnight + timedelta(minutes=1), times=2)
         for text in self.assertToldOf(self.staff.username, seen=True):
             self.assertNotIn('3.21', text)
+        self.assertNotRegex(self.kept(), '3[.,]21')
 
     def test_an_alarm_open_when_the_trial_begins_goes_to_the_trials_people(self):
         world.build_standing_trial(self, self.today, self.days(20))

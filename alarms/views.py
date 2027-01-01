@@ -3,7 +3,7 @@ escalated, acknowledged, snoozed, cleared), the console's Acknowledge and Snooze
 snooze, newest first, and whether it is in force. The pages say plainly that nothing is sent while no transport is
 connected."""
 import logging
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -19,11 +19,13 @@ from django.views.decorators.http import require_POST
 
 from core import followed, navigation, ui
 from core.crud import render_page
+from core.dates import company_today, company_zone, read_day
 from core.dbgrid import PAGE_SIZE
 from core.numbers import read_whole
 from farm.stock.views import VIEW as MONITORING          # the monitoring wall's right: its live notice
+from farm.water.read import limited_codes
 
-from . import floods, pages, read, services, watch
+from . import floods, pages, read, services, tally, watch
 from .templatetags.alarm_watch import notice
 from .rules import current as current_rules
 from .models import Alarm, AlarmShelve
@@ -31,6 +33,7 @@ from .models import Alarm, AlarmShelve
 READ = 'alarms.view_alarm'
 SNOOZES = 'alarms.view_alarmshelve'
 STATES = ('open', 'all')
+MOST = 'most'                                           # the third of the list's `Show`: the alarms counted by what opens them
 logger = logging.getLogger(__name__)
 
 
@@ -82,9 +85,38 @@ def _listed(request, is_next, counted=''):
     return {**context, 'follow': followed.follow(request, 'alarms:alarm_list_part', template, is_next, **shown)}
 
 
+def opens_most(request, is_next):
+    """The Alarms page counted instead of listed (`?state=most`): which rules and limits opened most on the days asked
+    (`from`, `to`, the company's; the last tally.DAYS by default), and whom they called, by name for who may read the
+    alarm recipients (alarms/tally.py). It is of a time gone by, so it does not ask for itself again."""
+    today, now = company_today(), timezone.now()
+    last = min(read_day(request.GET.get('to', ''), request) or today, today)
+    first = min(read_day(request.GET.get('from', ''), request) or last - timedelta(days=tally.DAYS - 1), last)
+    clipped = (last - first).days >= tally.MOST_DAYS
+    if clipped:
+        first = last - timedelta(days=tally.MOST_DAYS - 1)
+    start, end = (timezone.make_aware(datetime.combine(day, time.min), company_zone()) for day in (first, last + timedelta(days=1)))
+    end = min(end, now)
+    found = tally.counted(start, end)
+    page = Paginator(found.rows, PAGE_SIZE).get_page(request.GET.get('page'))
+    lines = pages.most_lines(request.user, tally.named(page.object_list), limited_codes())
+    context = _context(page=page, lines=lines, first=first, last=last, state=MOST, columns=pages.most_columns(),
+                       clipped=pages.most_clipped(tally.MOST_DAYS) if clipped else '',
+                       said=pages.most_said(found.alarms, start, end), tuned=pages.most_tuned(request.user), tuned_words=pages.TUNED,
+                       people=pages.most_people(request.user, found.people),
+                       pager_query=urlencode({'state': MOST, 'from': first.isoformat(), 'to': last.isoformat()}))
+    if is_next:
+        return render_page(request, 'crud/list_next.html', {
+            **context, 'group': context['eyebrow'], 'list_above': 'alarms/_most_above.html',
+            'props': pages.most_props(request, context)})
+    return render_page(request, 'alarms/alarm_most.html', context)
+
+
 @permission_required(READ, raise_exception=True)
 def alarm_list(request):
     is_next = ui.is_next(request)
+    if request.GET.get('state') == MOST:
+        return opens_most(request, is_next)
     # The units that need a look are read for the page alone, and dated there: the strip asks for them every 30 s, and the
     # list's own asking must stay cheap (`units_note` reads the water of every unit).
     context = {**_listed(request, is_next), 'units_note': units_note(request.user)}

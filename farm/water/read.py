@@ -4136,6 +4136,11 @@ def limits_of(places):
     return found
 
 
+def limited_codes():
+    """{code} of the parameters some water limit judges, for any species."""
+    return set(WaterLimit.objects.order_by().values_list('parameter', flat=True).distinct())
+
+
 def limits_now(place):
     """{code: [WaterLimit]} for the fish at a point, or in a unit, loop or piece of equipment, today (`limits_of`)."""
     return limits_of([place])[place.pk]

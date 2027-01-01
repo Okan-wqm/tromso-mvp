@@ -7876,6 +7876,17 @@ from which device, how late) is logged. The server side is built; the push trans
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
   alarm of their own of that level (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
   for (blind, no limit, over capacity, weigh now), and nothing is promised.
+- **What opens most** (the third of the Alarms page's `Show`, `/alarms/?state=most`; `alarms/tally.py`): the alarms opened on
+  the days asked (From and To, the company's; the last 30 by default, a year at most), counted by what they are about, so a
+  farm sees which rule or limit to tune and, after a change, whether it helped. A line is a sensor rule on one channel, a
+  quantity of one unit or system (the dissolved oxygen in mg/L and in % is one), or what the alarm system says of one
+  place, each severity apart. Each alarm is counted once, in one of three: acknowledged by somebody, cleared by the system
+  with nobody having acknowledged it, or open with nobody having. Beside them the notifications written for people about
+  them and how many people that were; by name, and who got most of all, only for who may read the alarm recipients. A line
+  opens its newest alarm and leads to its alarm rule, its water limits or its device for who may open them, and the page to the alarm severity rules and
+  the deadbands. Everything is read through the seal: a hidden trial's alarms are in no figure of an outsider's page. The page
+  says from when to when it counted, and does not ask for itself again. It does not tell day from night. Three statements count,
+  however many years of alarms there are.
 - **A list that asks for itself again** (Alarms here, Live values under Sensors; `core/followed.py`,
   `templates/crud/_followed.html`): `frontend/poll.ts` asks the page's part (`alarms:alarm_list_part`,
   `sensors:live_part`) at the page's own address, its filter and its page included, in the look the page was drawn in, and
@@ -10600,7 +10611,7 @@ runs the server:
 | `/activity/` | Activity log |
 | `/administration/server/` | Administration › Server: what the farm's server said of itself last, and how long ago; `now/` its body again, for the poll |
 | `/administration/platform-settings/` | Administration › Platform settings (the platform owner's rules) |
-| `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too); `<id>/` an alarm's history, `<id>/acknowledge/` and `<id>/note/` (POST) |
+| `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too, `?state=most` counts what opens most); `<id>/` an alarm's history, `<id>/acknowledge/` and `<id>/note/` (POST) |
 | `/alarms/recipients/` | Alarms › Alarm recipients (who is notified of which alarms) |
 | `/alarms/severity-rules/`, `/alarms/deadbands/` | Alarms › Alarm severity rules and Alarm deadbands (the alarm rules, the user's reference data) |
 | `/administration/opening-balances/` | Administration › Opening balances; `new/` registers one (the platform owner's right) |

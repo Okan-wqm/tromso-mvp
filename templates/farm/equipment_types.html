@@ -18,8 +18,8 @@
   </form>{% endfolded_filters %}
 </div>
 {% if rows %}
-<div class="table-wrap">
-  <table class="data-table">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead><tr><th scope="col">{% trans "Type" %}</th><th scope="col">{% trans "Category" %}</th><th scope="col">{% trans "Technical specifications" %}</th>{% if counted %}<th scope="col" class="num">{% trans "Equipment" %}</th>{% endif %}<th scope="col">{% trans "Status" %}</th></tr></thead>
     <tbody>
       {% for row in rows %}
@@ -28,7 +28,7 @@
         <td>{{ row.kind.get_category_display }}</td>
         <td>{% for line in row.fields %}<span class="row-sub">{{ line }}</span>{% empty %}–{% endfor %}</td>
         {% if counted %}<td class="num">{% if row.pieces %}<a href="{{ row.equipment_url }}">{{ row.pieces }}</a>{% else %}0{% endif %}</td>{% endif %}
-        <td>{% if row.kind.is_active %}<span class="badge badge-active">{% trans "Active" %}</span>{% else %}<span class="badge badge-inactive">{% trans "Inactive" %}</span>{% endif %}</td>
+        <td>{% if row.kind.is_active %}{% trans "Active" as said %}{% include "ui/_chip.html" with kind="note" text=said %}{% else %}{% trans "Inactive" as said %}{% include "ui/_chip.html" with kind="neutral" text=said %}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

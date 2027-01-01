@@ -72,11 +72,8 @@ class BatchSurvivalTests(StockTestCase):
         with self.settings(ISLANDS_MANIFEST=MANIFEST):
             page = self.client.get(reverse('farm:production_units'), {'ui': 'next'})
         props = props_of(page.content.decode(), 'list-page')
-        column = next(column for column in props['table']['columns'] if column['key'] == 'survival')
-        self.assertEqual(column['label'], 'Survival here')
         row = next(row for row in props['table']['rows'] if row['cells']['unit']['text'] == 'T-02')
-        self.assertEqual((row['cells']['survival']['text'], row['cells']['survival']['sub']),
-                         ('100.0 %', ['batch 98.0 %']))
+        self.assertIn('Survival here: 100.0 %, batch 98.0 %', row['cells']['fish']['sub'])    # a line under the count
 
 
 class OpeningBalanceSurvivalTests(OpeningBalanceTestCase):

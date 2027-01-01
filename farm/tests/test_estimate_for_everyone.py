@@ -77,7 +77,7 @@ class TwoViewersTests(ProtocolTestCase):
                 self.assertContains(page, self.said)
                 self.assertNotContains(page, '5.0 kg/m³')
                 # no book biomass beside the estimated density: the list's and the drawer's biomass are the estimate's
-                self.assertContains(page, '<td class="num">590 kg</td>')
+                self.assertContains(page, '<span class="ui-sub">Biomass: 590 kg</span>')
                 self.assertContains(page, '<dt>Biomass</dt><dd>590 kg</dd>')
 
     def test_the_new_look_says_one_figure_to_both(self):
@@ -86,8 +86,8 @@ class TwoViewersTests(ProtocolTestCase):
                 html = self.client_of(user).get(reverse('farm:production_units'), {'ui': 'next'}).content.decode()
                 row = next(each for each in props_of(html, 'list-page')['table']['rows']
                            if each['cells']['unit']['text'] == 'T-01')
-                self.assertEqual((row['cells']['density']['text'], row['cells']['biomass']['text']),
-                                 ('5.9 kg/m³', '590 kg'))
+                self.assertEqual(row['cells']['density']['text'], '5.9 kg/m³')
+                self.assertIn('Biomass: 590 kg', row['cells']['fish']['sub'])
                 self.assertIn('Over', str(row['cells']['density']))
 
     def test_the_card_and_the_strip_say_one_figure_to_both(self):

@@ -79,7 +79,8 @@ class PastCellTests(TestCase):
         html = client.get(reverse('farm:production_units'), {'ui': 'next'}).content.decode()
         row = next(each for each in props_of(html, 'list-page')['table']['rows']
                    if each['cells']['unit']['text'] == 'T-05')
-        return row['cells']['biomass']['text'], row['cells']['density']['text']
+        [biomass] = [line.removeprefix('Biomass: ') for line in row['cells']['fish']['sub'] if line.startswith('Biomass: ')]
+        return biomass, row['cells']['density']['text']
 
     def test_xs_lead_and_an_outsider_read_one_density(self):
         lead, outsider = self.row_of(self.lead), self.row_of(self.staff)

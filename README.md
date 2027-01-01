@@ -10698,9 +10698,8 @@ midnight (if a midnight passes in between, start again at step 3). The dumps hol
    F:/dev/balik-notes/degree-days/ends-dryrun.json` from the branch's checkout. It refuses unless the local `main`
    (what the dev server runs) is `origin/main`, an output path with a backslash or a space or where git does not say
    "not a git repository" (any other git answer or error), and a migration on the compose network or against the
-   compose database's host or published port (5433) on any network; then it makes a throwaway worktree of `main` (`F:\dev\balik-wt\landing-old`), copies the branch's `withdrawal_ends.py` into it (its `dump` reads only
-   what the old code has), builds the old image when missing, runs the dump on the compose network and removes the
-   worktree. It must finish and say how many withdrawals and fasts it wrote.
+   compose database's host or published port (5433) on any network; then it makes a throwaway worktree of `main` (`F:\dev\balik-wt\landing-old`), builds the old image when
+   missing, runs main's own `withdrawal_ends dump` on the compose network and removes the worktree. It must finish and say how many withdrawals and fasts it wrote.
 3. **Stop the dev server and the alarm worker** (`docker stop balik-dev-web balik-ciftligi-alarms-1`: the worker runs
    main's checkout and would import the new code after step 4), then the real dump with the old code: `bash
    scripts/withdrawal_ends_old.sh F:/dev/balik-notes/degree-days/ends-before-landing.json`.

@@ -1,7 +1,8 @@
 """manage.py withdrawal_ends: the ends of every open withdrawal and fast, before and after a change of the rule.
 
-`dump` is written to run UNCHANGED on the code before the change as well (the landing copies this one file into the old
-checkout): it reads only what both have (`withdrawal.of_units`, `stock.read.stock_of`, `fasting.fasts`)."""
+`dump` is run by the code before the change, its own (scripts/withdrawal_ends_old.sh in development, the image that ran
+until now in deploy/scripts/upgrade.sh), `compare` by the code after it: what the file holds stays readable from one release
+to the next."""
 import json
 import uuid
 from datetime import timedelta
@@ -14,7 +15,7 @@ from core.management.files import text_of, writable
 
 from farm.handling import fasting
 from farm.health import withdrawal
-from farm.models import Batch, Tank
+from farm.models import Tank
 from farm.stock import read
 from farm.stock.dates import local_today
 
@@ -97,8 +98,7 @@ class Command(BaseCommand):
         except (ValueError, KeyError, TypeError, AttributeError):
             raise CommandError(f'{options["file"]} is not what "withdrawal_ends dump" writes: nothing was compared.') from None
         # which fish: the unit of then and the batch (the dump of an older release does not name it)
-        codes = {str(pk): code for pk, code in Batch.all_objects.filter(
-            pk__in={batch_id for _treatment, batch_id in was}).values_list('pk', 'code')}
+        codes = {str(pk): batch.code for pk, batch in read.batches_of({batch_id for _treatment, batch_id in was}).items()}
 
         def fish(key):
             return f'{before["withdrawals"]["|".join(key)]["unit"]}\t{codes.get(key[1], "a batch that is gone")}'

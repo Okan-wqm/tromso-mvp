@@ -239,8 +239,7 @@ def evaluate(now=None, oxygen=None, off_delay=None, works=None):
                         *_spot(binding), state.at, now if step.opens else event.opened_at):
                     value = None
                 if step.opens:
-                    AlarmEvent.objects.create(rule=rule, channel_no=channel.channel_no, binding=binding, opened_at=now,
-                                              peak=value)
+                    _open(rule, channel.channel_no, binding, now, peak=value)
                     opened_count += 1
                 elif holds:
                     event.peak, event.clear_since = _further(rule, event, value), None
@@ -305,6 +304,12 @@ def place_of(binding):
     return (water_read.EQUIPMENT, binding.equipment_id)
 
 
+def _open(rule, channel_no, binding, at, **said):
+    """Opens an event of `rule` for a channel at the place it was bound to; `said`: its value (`peak`), or since when a handed
+    over one is over (`clear_since`)."""
+    return AlarmEvent.objects.create(rule=rule, channel_no=channel_no, binding=binding, opened_at=at, **said)
+
+
 def close(event, at):
     """Closes an open event at `at` (never before it opened)."""
     event.closed_at = max(at, event.opened_at)
@@ -316,8 +321,7 @@ def hand_over(event, now):
     there, and an event is who kept the place's on the day it opened (alarms/sources.py `hand_over`). The new one says no
     value until the channel sends one of its own days."""
     close(event, now)
-    return AlarmEvent.objects.create(rule=event.rule, channel_no=event.channel_no, binding=event.binding, opened_at=now,
-                                     clear_since=event.clear_since)
+    return _open(event.rule, event.channel_no, event.binding, now, clear_since=event.clear_since)
 
 
 def _spot(binding):

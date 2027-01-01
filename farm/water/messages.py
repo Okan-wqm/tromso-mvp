@@ -55,11 +55,36 @@ def dosing_note(code):
     return '' if code is None else DOSING_NOTES[code]
 
 
+# Why the core refuses a water, by the class of its refusal (chemcore/py/src/lib.rs, `err`): what does not go together,
+# and what to look at. The core's own text is English and for its readers; these are the words a page says. Each class of
+# a refusal has its own words (farm/tests/test_core_refusal.py lists them: a new one without words goes red there).
+CORE_REFUSALS = {
+    native.OutOfRangeError: _('ionic strength above 0.5, outside what the fresh-water formulas hold for: check the '
+                              'conductivity and its unit (µS/cm), and give the salinity if it is sea water'),
+    native.ImpossibleWaterError: _('no water has this pH with so little alkalinity: check the pH, the alkalinity and, '
+                                   'where it is given, the phosphate'),
+    native.SeawaterScaleError: _('a pH on the total, the seawater or the free scale is taken for sea water of 5 ‰ or '
+                                 'more only: check the salinity, or give the pH on the NBS scale'),
+    native.ChartTooLargeError: _('the values are too large for the chart: check the alkalinity, the pH and the target'),
+    native.NonFiniteError: _('a value is missing or is no number: check what was entered'),
+    ValueError: _('a value is outside what the formulas hold for: check the temperature, the salinity, the alkalinity '
+                  'and the conductivity'),
+    ArithmeticError: _('these values give no result together: check the temperature, the salinity, the pH and the '
+                       'alkalinity'),
+}
+
+
+def why_refused(error):
+    """Why the core refuses a water (the ValueError or arithmetic error a call of farm/water/native.py raised), in the
+    words after "Cannot be worked out:" or "cannot be evaluated:": its class's, else those of the nearest class it is
+    one of (CORE_REFUSALS)."""
+    return next(CORE_REFUSALS[kind] for kind in type(error).__mro__ if kind in CORE_REFUSALS)
+
+
 def refused(error):
-    """A refusal of the core (the ValueError or arithmetic error a call of farm/water/native.py raised) as the sentence
-    a page says in the place of the value, the chart or the result: the core's own reason, in its words. The one
+    """A refusal of the core as the sentence a page says in the place of the value, the chart or the result. The one
     wording of it: a sample's NH₃ (read._ammonia) and the gate of every chart and calculation (deffeyes.unworkable)."""
-    return _('Cannot be worked out: %(why)s.') % {'why': error}
+    return _('Cannot be worked out: %(why)s.') % {'why': why_refused(error)}
 
 
 # A judged NH₃ the core refuses to work out, judged on the safe-side basis alone (read.Context._ammonia_on_basis; the
@@ -256,16 +281,16 @@ PH_SENSOR_REFUSED = {
                   'measured here in the days before'),
     'not_sea': _('a pH on the %(scale)s is taken for sea water of 5 ‰ or more only (not fresh water with salt added); '
                  'set the channel’s pH scale to NBS if the probe is calibrated with NBS/NIST buffers'),
-    # The core refused the water itself (read.OnNbs; the review of the water-chemistry audit, C5): its own reason.
+    # The core refused the water itself (read.OnNbs; the review of the water-chemistry audit, C5): its reason.
     'core': _('a pH on the %(scale)s is put on the NBS scale by the chemistry core, which cannot work this water out: '
               '%(why)s'),
 }
 
 
-def ph_sensor_refused(why, scale, error=''):
-    """Why a sensor's pH on `scale` was not put on the NBS scale (PH_SENSOR_REFUSED's key `why`; `error`, the core's own
-    reason where it refused the water: 'core')."""
-    return PH_SENSOR_REFUSED[why] % {'scale': PH_SCALES[scale], 'why': error}
+def ph_sensor_refused(why, scale, error=None):
+    """Why a sensor's pH on `scale` was not put on the NBS scale (PH_SENSOR_REFUSED's key `why`; `error`, the core's
+    refusal of the water where that is why: 'core')."""
+    return PH_SENSOR_REFUSED[why] % {'scale': PH_SCALES[scale], 'why': '' if error is None else why_refused(error)}
 
 
 def ph_scale_changed(moment):

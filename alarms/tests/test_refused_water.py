@@ -37,7 +37,7 @@ WATER = {'ph': '9.00', 'temperature_c': '12.0', 'salinity_ppt': '0.0', 'alkalini
          'oxygen_mg_l': '9.00'}
 # The same water at pH 7.00 and TAN 0.5: inside the limits on its basis.
 LOW = {**WATER, 'ph': '7.00', 'tan_mg_l': '0.500'}
-WHY = 'ionic strength above 0.5: outside the range of the Davies equation'
+WHY = 'ionic strength above 0.5, outside what the fresh-water formulas hold for'
 NH3 = 'nh3_n_mg_l'
 LABEL = 'Un-ionised ammonia (mg/L NH₃ as N)'
 

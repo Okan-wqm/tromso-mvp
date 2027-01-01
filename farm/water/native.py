@@ -68,6 +68,9 @@ ImpossibleWaterError = chemcore.ImpossibleWaterError
 # A pH on a seawater scale (total, seawater, free) for a water that is not sea water of 5 permil or more: never
 # converted on an assumption; a ValueError. The forms and the write path say the reason first (Equilibria.takes_ph_scale).
 SeawaterScaleError = chemcore.SeawaterScaleError
+# An ionic strength past the range of the fresh-water formulas (Davies, 0.5): a conductivity in the wrong unit, or a sea
+# water without its salinity; a ValueError.
+OutOfRangeError = chemcore.OutOfRangeError
 # The scales a pH may be given on, the default (NBS: the pH itself) first (chemcore/core/src/scale.rs); a pH on another
 # is put on the NBS scale by Equilibria.ph_nbs before anything is worked out from it.
 PH_SCALES = tuple(chemcore.PH_SCALES)

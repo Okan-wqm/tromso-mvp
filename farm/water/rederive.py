@@ -91,7 +91,7 @@ def plan():
     for sample in samples:
         converted = ph_on_nbs(sample.ph_as_measured, sample.ph_scale, sample.temperature_c, sample.salinity_ppt,
                               context.scale_origin_at(sample.point, local_time(sample.measured_at, sample.point).date()))
-        why = '' if converted.value is not None else (converted.error or converted.refused)
+        why = '' if converted.value is not None else str(converted.error or converted.refused)
         found.append(Found(sample, sample.ph, sample.ph_converted_formula, converted.value, converted.formula, why))
     return found
 

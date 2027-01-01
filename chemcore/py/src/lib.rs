@@ -1,7 +1,8 @@
 //! The Python module `chemcore`: a thin skin over `chemcore_core`. Only `farm/water/native.py` imports it.
 //! Errors become the exception Python's formulas raised at the same place (ValueError, ZeroDivisionError,
 //! OverflowError); a non-finite input or result is `chemcore.NonFiniteError` (a ValueError): never a NaN as a number,
-//! alone (`ok`) or anywhere in an answer of several (`finished`).
+//! alone (`ok`) or anywhere in an answer of several (`finished`). A refusal the application says in words of its own
+//! has its own class (farm/water/messages.py CORE_REFUSALS; farm/tests/test_core_refusal.py holds the two together).
 use chemcore_core::analysis as a;
 use chemcore_core::chemistry as c;
 use chemcore_core::dosing as d;
@@ -36,6 +37,13 @@ create_exception!(
     "A pH on a seawater scale given for a water that is not sea water of 5 permil or more. Never converted."
 );
 
+create_exception!(
+    chemcore,
+    OutOfRangeError,
+    PyValueError,
+    "An ionic strength past the range of the fresh-water formulas (Davies, 0.5). Never worked out."
+);
+
 fn err(error: ChemError) -> PyErr {
     match error {
         ChemError::Domain => PyValueError::new_err("math domain error"),
@@ -51,7 +59,7 @@ fn err(error: ChemError) -> PyErr {
             "a pH on the total, the seawater or the free scale is taken for sea water of 5 permil or more only (the \
              sea path's constants alone): give the NBS pH",
         ),
-        ChemError::OutOfRange => PyValueError::new_err(
+        ChemError::OutOfRange => OutOfRangeError::new_err(
             "ionic strength above 0.5: outside the range of the Davies equation (a conductivity in mS/cm, or a sea \
              water without its salinity?)",
         ),
@@ -1381,6 +1389,7 @@ fn chemcore(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("ImpossibleWaterError", module.py().get_type::<ImpossibleWaterError>())?;
     module.add("ChartTooLargeError", module.py().get_type::<ChartTooLargeError>())?;
     module.add("SeawaterScaleError", module.py().get_type::<SeawaterScaleError>())?;
+    module.add("OutOfRangeError", module.py().get_type::<OutOfRangeError>())?;
     module.add(
         "PH_SCALES",
         sc::PhScale::ALL.iter().map(|scale| scale.code()).collect::<Vec<_>>(),

@@ -16889,6 +16889,9 @@ msgstr "Ingenting å sammenligne"
 msgid "Nothing to draw: no need ahead."
 msgstr "Ingenting å tegne: ikke noe behov framover."
 
+msgid "Nothing to plan at this site."
+msgstr "Ingenting å planlegge på denne lokaliteten."
+
 msgid "Nothing to plan yet"
 msgstr "Ingenting å planlegge ennå"
 
@@ -29633,6 +29636,10 @@ msgstr "fastedag"
 #, python-format
 msgid "fed %(fed)s, %(remaining)s to go"
 msgstr "fôret %(fed)s, %(remaining)s gjenstår"
+
+#, python-format
+msgid "fed in %(unit)s before the move"
+msgstr "fôret i %(unit)s før flyttingen"
 
 msgid "feed"
 msgstr "fôr"

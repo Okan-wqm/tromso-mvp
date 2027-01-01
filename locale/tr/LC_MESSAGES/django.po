@@ -16949,6 +16949,9 @@ msgstr "Karşılaştırılacak bir şey yok"
 msgid "Nothing to draw: no need ahead."
 msgstr "Çizilecek bir şey yok: önümüzdeki günlerde ihtiyaç yok."
 
+msgid "Nothing to plan at this site."
+msgstr "Bu sahada planlanacak bir şey yok."
+
 msgid "Nothing to plan yet"
 msgstr "Henüz planlanacak bir şey yok"
 
@@ -29715,6 +29718,10 @@ msgstr "aç bırakma günü"
 #, python-format
 msgid "fed %(fed)s, %(remaining)s to go"
 msgstr "verilen %(fed)s, kalan %(remaining)s"
+
+#, python-format
+msgid "fed in %(unit)s before the move"
+msgstr "taşınmadan önce %(unit)s içinde beslendi"
 
 msgid "feed"
 msgstr "yem"

@@ -16959,6 +16959,7 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_hidden_lineage.py",
+        "experiments/tests/test_moved_out_weight.py",
         "experiments/tests/test_start.py",
         "experiments/tests/world.py"
       ]
@@ -17203,6 +17204,7 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_hidden_lineage.py",
+        "experiments/tests/test_moved_out_weight.py",
         "experiments/tests/test_start.py",
         "experiments/tests/world.py"
       ]
@@ -17821,6 +17823,7 @@
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_hidden_lineage.py",
+        "experiments/tests/test_moved_out_weight.py",
         "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_withheld_assignments.py",
@@ -18539,6 +18542,7 @@
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_hidden_lineage.py",
+        "experiments/tests/test_moved_out_weight.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_rawdata.py",
@@ -19595,6 +19599,7 @@
         "experiments/tests/test_constraints.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_treatments_company_sealed.py",
@@ -21040,6 +21045,7 @@
         "reports/tests/test_slaughter_duty.py",
         "reports/tests/test_tabs.py",
         "experiments/tests/test_crud_writes_sealed.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_moved_out.py",
         "experiments/tests/test_overview_asks_sealed.py",
         "experiments/tests/test_plan_enough_sealed.py",
@@ -23317,6 +23323,7 @@
         "reports/tests/test_unexplained.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_crud_writes_sealed.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_health_controls_sealed.py",
         "experiments/tests/test_listed_disease_sealed.py",
@@ -25508,6 +25515,7 @@
         "inventory/tests/test_services.py",
         "inventory/tests/test_words.py",
         "reports/tests/test_lice.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_treatments_company_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
@@ -26340,6 +26348,7 @@
           "read_by": [
             "core",
             "farm",
+            "farm/feeding",
             "farm/management/commands",
             "farm/models",
             "farm/stock",
@@ -26350,6 +26359,7 @@
           "shown_at": [
             "core",
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water",
             "inventory",
@@ -27050,6 +27060,7 @@
             "alarms",
             "crud",
             "farm",
+            "farm/feeding",
             "farm/harvest",
             "farm/management/commands",
             "farm/models",
@@ -27067,6 +27078,7 @@
             "alarms",
             "crud",
             "farm",
+            "farm/feeding",
             "farm/harvest",
             "farm/resources",
             "farm/stock",
@@ -27095,6 +27107,7 @@
           "read_by": [
             "core",
             "farm",
+            "farm/feeding",
             "farm/harvest",
             "farm/models",
             "farm/resources",
@@ -27107,6 +27120,7 @@
             "the read page of production departments",
             "core",
             "farm",
+            "farm/feeding",
             "farm/harvest",
             "farm/resources",
             "farm/stock",
@@ -27176,6 +27190,7 @@
             "alarms",
             "config",
             "farm",
+            "farm/feeding",
             "farm/models",
             "farm/resources",
             "farm/stock",
@@ -27187,6 +27202,7 @@
             "alarms",
             "config",
             "farm",
+            "farm/feeding",
             "farm/resources",
             "farm/stock",
             "hr"
@@ -27277,12 +27293,14 @@
           "why": "",
           "read_by": [
             "alarms",
+            "farm/feeding",
             "farm/resources",
             "farm/stock"
           ],
           "shown_at": [
             "the read page of production departments",
             "alarms",
+            "farm/feeding",
             "farm/resources"
           ],
           "unread": "",
@@ -27510,6 +27528,7 @@
         "hr/tests/test_team_today.py",
         "hr/tests/test_who_names_managers.py",
         "experiments/tests/test_amend.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_placements.py",
         "experiments/tests/test_places.py",
@@ -27888,7 +27907,8 @@
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_plan_days.py",
         "farm/tests/test_production_plans_reads.py",
-        "inventory/tests/test_feed_plan.py"
+        "inventory/tests/test_feed_plan.py",
+        "experiments/tests/test_moved_out_weight.py"
       ]
     },
     {
@@ -28429,6 +28449,7 @@
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_hidden_lineage.py",
+        "experiments/tests/test_moved_out_weight.py",
         "experiments/tests/test_one_clock.py",
         "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_start.py",
@@ -30139,6 +30160,7 @@
         "experiments/tests/test_booked_system.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_deviations.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_health_controls_sealed.py",
         "experiments/tests/test_lice_waiting_sealed.py",
@@ -34979,6 +35001,7 @@
         "reports/tests/test_deadline.py",
         "reports/tests/test_pages.py",
         "reports/tests/test_wrong_number.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/world.py"
       ]
     },
@@ -35337,6 +35360,7 @@
             "alarms",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/models",
             "farm/resources",
             "farm/stock",
@@ -35349,6 +35373,7 @@
             "the read page of systems",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/resources",
             "farm/stock",
             "farm/water",
@@ -35379,6 +35404,7 @@
             "alarms",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/models",
             "farm/resources",
             "farm/stock",
@@ -35391,6 +35417,7 @@
             "the read page of systems",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/resources",
             "farm/stock",
             "farm/water",
@@ -35498,6 +35525,7 @@
             "alarms",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/management/commands",
             "farm/models",
             "farm/resources",
@@ -35511,6 +35539,7 @@
             "the read page of systems",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/resources",
             "farm/stock",
             "farm/water",
@@ -35612,6 +35641,7 @@
             "config",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/models",
             "farm/resources",
             "farm/stock",
@@ -35624,6 +35654,7 @@
             "config",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/resources",
             "farm/water",
             "sensors",
@@ -35896,6 +35927,7 @@
         "experiments/tests/test_booked_system.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_design.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_moved_out.py",
         "experiments/tests/test_places.py",
@@ -37729,6 +37761,7 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_estimate_withheld.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_health_controls_sealed.py",
         "experiments/tests/test_one_clock.py",
@@ -40307,6 +40340,7 @@
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_crud_writes_sealed.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_last_day_sealed.py",
         "experiments/tests/test_overview_asks_sealed.py",
@@ -51480,6 +51514,7 @@
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/world.py"
       ]
     },
@@ -54235,6 +54270,7 @@
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/world.py"
       ]
     },
@@ -71944,6 +71980,7 @@
         "left_out": false
       },
       "tests": [
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/world.py"
       ]
     },
@@ -74623,6 +74660,7 @@
         "tasks/tests/test_series.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_filters_named.py",
         "experiments/tests/test_moved_out.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_tasks_out_of_sight.py",

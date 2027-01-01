@@ -6,6 +6,8 @@ its service alone writes, does not come back: it is entered again on its page, w
 One line is one deletion: a site's delete stamps its tanks with the same moment (softdelete.execute), so they stand with
 the site, not as lines of their own. The pages are open to whoever may browse the database, where every deleted row has always
 been readable; bringing a record back asks the right to change its kind besides, as the admin's Restore does."""
+from collections import defaultdict
+from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import cache
 from urllib.parse import urlencode
@@ -68,13 +70,16 @@ def _named(text):
     """{model: [the keys of its records]} whose name held `text` when they were deleted, as the activity log kept it."""
     from . import logsaid
     from .find import matching
-    of_type = {name: model for model in kinds() for name in audit.entity_types(model)}
-    found = {}
+    of_type, found = defaultdict(list), defaultdict(list)           # two kinds may share a name ("channel": a sensor's, a group's)
+    for model in kinds():
+        for name in audit.entity_types(model):
+            of_type[name].append(model)
     entries = AuditLog.objects.filter(matching(text, 'entity_label') | logsaid.finding(text),
                                       action__in=(AuditLog.Action.DELETE, AuditLog.Action.VOID))
     for kind, pk in entries.order_by().values_list('entity_type', 'entity_id').distinct():
-        if kind in of_type:
-            found.setdefault(of_type[kind], []).append(pk)
+        for model in of_type.get(kind, ()):
+            with suppress(ValidationError):                         # another kind's key
+                found[model].append(model._meta.pk.to_python(pk))
     return found
 
 
@@ -106,11 +111,12 @@ def deletions(at, models):
 def _names(records):
     """{(model, pk): the name of the deleted record} as the activity log says it of its delete (what the search looks in), in the
     reader's language; its own where no entry names it."""
-    of_type = {name: type(record) for record in records for name in audit.entity_types(type(record))}
-    said = {(of_type[entry.entity_type], entry.entity_id): entry.shown_label for entry in AuditLog.objects.filter(
-        entity_type__in=of_type, entity_id__in=[str(record.pk) for record in records],
-        action__in=(AuditLog.Action.DELETE, AuditLog.Action.VOID)).order_by('created_at', 'pk')}
-    return {(type(record), record.pk): said.get((type(record), str(record.pk))) or str(record) for record in records}
+    named = {(name, str(record.pk)): (type(record), record.pk) for record in records for name in audit.entity_types(type(record))}
+    said = {named[entry.entity_type, entry.entity_id]: entry.shown_label for entry in AuditLog.objects.filter(
+        entity_type__in={name for name, _pk in named}, entity_id__in={pk for _name, pk in named},
+        action__in=(AuditLog.Action.DELETE, AuditLog.Action.VOID)).order_by('created_at', 'pk')
+        if (entry.entity_type, entry.entity_id) in named}
+    return {(type(record), record.pk): said.get((type(record), record.pk)) or str(record) for record in records}
 
 
 def _root(key, rows):

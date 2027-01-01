@@ -247,7 +247,7 @@ def _keep_an_owner(conversation, target, leaving):
 def _remove(user, conversation, target):
     """Takes `target` out of the channel. A channel its last member leaves is deleted with that membership (F-110):
     with nobody in it nobody could reach its history or take it over, and its name stayed taken. Its messages stay
-    with it, and the admin can restore it with its member."""
+    with it, and the platform admin can bring it back with its member (Deleted records)."""
     _keep_an_owner(conversation, target, leaving=True)
     before = _roster(conversation)
     if conversation.participants.exclude(pk=target.pk).exists():

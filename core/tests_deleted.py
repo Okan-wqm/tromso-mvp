@@ -17,6 +17,8 @@ from farm.models import ProductionDepartment, Site, StockOperation, Supplier
 from farm.stock import services as stock
 from farm.tests.helpers import stock_fish
 from farm.tests.test_stock import make_unit
+from messaging import services as messages
+from messaging.models import Conversation
 
 LIST = reverse('core:deleted')
 
@@ -41,6 +43,28 @@ class DeletedCase(TestCase):
 
     def url(self, record):
         return reverse('core:deleted_record', args=[record._meta.db_table, record.pk])
+
+
+class ChannelTests(DeletedCase):
+    """A channel of Messages goes when its last member leaves it. The admin has no page of it (what people write is theirs), so this
+    page is its only way back; the activity log calls it "channel", as it calls a sensor's."""
+
+    def test_a_channel_its_last_member_left_is_found_by_its_name_and_comes_back_with_them(self):
+        channel = messages.create_channel(self.admin, 'Hall A')
+        messages.leave(self.admin, channel.pk)
+        self.assertEqual([self.rows(**asked) for asked in ({}, {'q': 'hall a'}, {'q': 'hall b'}, {'back': 'back'}, {'area': 'messages'})],
+                         [[channel], [channel], [], [channel], [channel]])
+        self.assertContains(self.client.get(LIST), 'Hall A')
+        self.assertRedirects(self.client.post(self.url(channel)), LIST)
+        self.assertEqual([member.user for member in Conversation.objects.get(pk=channel.pk).participants.all()], [self.admin])
+
+    def test_one_whose_name_another_channel_took_asks_for_a_new_one(self):
+        channel = messages.create_channel(self.admin, 'Hall A')
+        messages.leave(self.admin, channel.pk)
+        messages.create_channel(self.admin, 'HALL A')
+        self.assertEqual([field['name'] for field in self.client.get(self.url(channel)).context['taken']], ['name'])
+        self.client.post(self.url(channel), {'new-name': 'Hall A, before'})
+        self.assertEqual(Conversation.objects.get(pk=channel.pk).name, 'Hall A, before')
 
 
 class ListTests(DeletedCase):

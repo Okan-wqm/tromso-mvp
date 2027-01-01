@@ -1,6 +1,6 @@
 """What the data map (core.datamap) cannot read from the code, for the messaging tables: it has no tabs, its pages are
 the inbox, a conversation and its dialogs, and one write path (messaging/services.py) serves them all."""
-from core.datamap import Screen, elsewhere, gap, machine, no, system
+from core.datamap import Screen, back, elsewhere, gap, machine, no, system
 
 from . import forms, views
 
@@ -16,11 +16,12 @@ SCREENS = {
     'Conversation': Screen(
         create=(views.start, views.create_channel),
         edit=(views.rename,),
-        delete=gap('no page deletes a conversation or a channel; a person only leaves a channel'),
+        delete=(views.leave, views.remove_member),
         read=(views.inbox, views.inbox_list, views.conversation, views.title),
-        restore=no('nothing deletes a conversation yet'),
+        restore=back('Company › Administration › Deleted records (platform admin): the channel with the member who left it last'),
         note='A direct conversation is made by choosing a person; the existing one opens if there is one. What is edited is '
-             'the name of a channel, by its owner.',
+             'the name of a channel, by its owner. A channel goes when its last member leaves it; a direct conversation stays: '
+             'it is between two people.',
         forms=(forms.DirectForm, forms.ChannelForm, forms.RenameForm),
         columns={'kind': system('a direct conversation or a channel, by the dialog used')},
     ),

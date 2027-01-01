@@ -60,11 +60,12 @@ def readable(user, entries=None):
 
 
 def entity_types(model):
-    """Every name a row about a record of `model` may give it: the log's (its own, and that of each tab that serves it)
-    and the model's label (`app_label.model_name`, as the form keys name it: core.models.EntryKey, review L8), so the
-    rule that hides such rows with their record matches them all."""
+    """Every name a row about a record of `model` may give it: the log's (its own, that of each tab that serves it, and what
+    its services call it besides: `log_names`, a conversation that is a channel) and the model's label
+    (`app_label.model_name`, as the form keys name it: core.models.EntryKey, review L8), so the rule that hides such rows
+    with their record matches them all."""
     from .crud import Resource
-    return sorted({entity_type_of(model), model._meta.label_lower,
+    return sorted({entity_type_of(model), model._meta.label_lower, *getattr(model, 'log_names', ()),
                    *(tab.entity_type() for tab in Resource.registry if tab.model is model)})
 
 

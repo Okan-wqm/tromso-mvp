@@ -71,6 +71,11 @@ def gap(why):
     return Reason('gap', why)
 
 
+def back(why):
+    """How a deleted record comes back, for `Screen.restore` of a kind the admin has no page of: on Deleted records."""
+    return Reason('page', why)
+
+
 def computed(why):
     """A column the code fills from other data."""
     return Reason('computed', why)
@@ -134,7 +139,8 @@ class Screen:
     extra_fields   a form field that is not a column and fills none -> why (a form's token, a choice that only
               narrows another)
     restore   for a record that is deleted softly and that the admin does not restore: `no(why)` (the admin restores
-              the records of a tab; a voided record is entered again, a left member added again)
+              the records of a tab; a voided record is entered again, a left member added again); `back(why)` for one that is
+              brought back on the page Deleted records all the same
     note      one line on how it works that the paths do not say (voiding a stocking voids its batch)"""
     create: object = ()
     edit: object = ()
@@ -153,9 +159,15 @@ class Screen:
 
 def restorable(model):
     """Whether a deleted record of `model` is brought back as it was: the kinds the admin offers its Restore for
-    (core.admin.register_audited: not one its service alone writes; an app lists its voided records without it)."""
+    (core.admin.register_audited: not one its service alone writes; an app lists its voided records without it), and those
+    an app's screens.py says come back (`back`)."""
     registered = admin.site._registry.get(model)
-    return registered is not None and 'restore' in registered.actions
+    return registered is not None and 'restore' in registered.actions or model._meta.label in _said_to_come_back()
+
+
+@cache
+def _said_to_come_back():
+    return {label for label, screen in declarations().items() if getattr(screen.restore, 'kind', '') == 'page'}
 
 
 # --- what the code says --------------------------------------------------------------------------------------
@@ -565,11 +577,11 @@ class Map(Paths):
         if not soft:
             return {'status': 'n/a', 'why': ''}
         registered = admin.site._registry.get(model)
+        if isinstance(screen.restore, Reason):
+            return {'status': screen.restore.kind, 'why': screen.restore.why}
         if restorable(model):
             return {'status': 'page', 'why': 'Company › Administration › Deleted records (platform admin), and the admin\'s '
                                              'Restore action'}
-        if isinstance(screen.restore, Reason):
-            return {'status': screen.restore.kind, 'why': screen.restore.why}
         if registered is not None:
             return {'status': 'none', 'why': 'listed read-only in the admin: a voided record is entered again on its '
                                              'page, where the checks run'}

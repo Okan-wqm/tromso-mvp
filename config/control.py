@@ -136,13 +136,11 @@ AREAS = (
 # not, and what to do instead}.
 GAPS = {
     'messaging.Assistant': gettext_lazy('The assistant is not part of the program yet: nobody can make one.'),
-    'messaging.Conversation': gettext_lazy('A conversation is not deleted: a person leaves it, and what was written stays.'),
 }
 
 # The kinds whose deleted rows the page Deleted records does not list, and why.
 NOT_LISTED = {
     'messaging.Participant': 'a person who left a channel: who is in a private channel is its members’ to know, and they '
                              'are added again there',
-    'messaging.Conversation': 'nothing deletes a conversation',
     'messaging.Assistant': 'not built yet',
 }

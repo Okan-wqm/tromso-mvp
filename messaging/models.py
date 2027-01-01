@@ -47,6 +47,8 @@ class Conversation(AuditedModel):
         DIRECT = 'direct', _('Direct conversation')
         CHANNEL = 'channel', _('Channel')
 
+    log_names = ('channel',)            # what the activity log calls one with a name (messaging.services.CHANNEL)
+
     kind = models.CharField(_('Kind'), max_length=10, choices=Kind.choices)
     # A channel's name; a direct conversation has none (each side sees the other's name).
     name = models.CharField(_('Channel name'), max_length=80, blank=True)

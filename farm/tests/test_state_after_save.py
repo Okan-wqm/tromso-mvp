@@ -57,7 +57,7 @@ class AfterASaveTests(UnitNowCase):
             f'Mortality recorded: 40 fish of {self.lump_batch.code} in C-01. '
             f'C-01 now: 2,000 fish, mean weight 125 g (as stocked {self.came}), last fed today (08:30); '
             f'9,960 cleaner fish, mean weight 50.0 g (as stocked {self.came}), last fed {shown_date(self.day(3))} '
-            f'(no time recorded: counted from the end of the day) in C-01.'))
+            '(no time recorded).'))
 
     def test_fish_that_all_went_to_one_unit_are_said_at_both_ends(self):
         rows = {'reason': 'density', 'rows-TOTAL_FORMS': '2', 'rows-INITIAL_FORMS': '0', 'rows-MIN_NUM_FORMS': '1',
@@ -147,7 +147,7 @@ class MealBoardLastFedTests(UnitNowCase):
         for said in classic.values():
             self.assertContains(page, said)
         props = props_of(self.client.get(reverse('farm:meal_board'), {'ui': 'next'}).content.decode(), 'list-page')
-        following = {row['cells']['unit']['text']: row['cells']['fed']['sub'][-1] for row in props['table']['rows']
+        following = {row['cells']['unit']['text']: row['cells']['unit']['sub'][-1] for row in props['table']['rows']
                      if row['cells']['unit']['text']}
         self.assertEqual(following, {code: str(said) for code, said in classic.items()})
         return following
@@ -157,7 +157,7 @@ class MealBoardLastFedTests(UnitNowCase):
         self.record(days_ago=1, time=time(16, 40))
         self.record(kilos='2', days_ago=0, unit=self.cage, time=None)
         self.feed_lump(0, time(9, 0))                       # the lumpfish's: not when the salmon were last fed
-        self.assertEqual(self.board(), {'T-01': f'last fed {shown_date(self.day(1))} 16:40 in T-01',
+        self.assertEqual(self.board(), {'T-01': f'last fed {shown_date(self.day(1))} (16:40)',
                                         'C-01': 'last fed today (no time recorded)'})
         self.record(days_ago=0, time=time(7, 5))
         self.assertEqual(self.board()['T-01'], 'last fed today (07:05)')

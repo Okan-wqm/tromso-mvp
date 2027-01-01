@@ -29843,8 +29843,8 @@ msgid "last day confirmed by %(name)s, %(date)s"
 msgstr "son günü onaylayan: %(name)s, %(date)s"
 
 #, python-format
-msgid "last fed %(when)s"
-msgstr "son yemleme %(when)s"
+msgid "last fed %(date)s (%(at)s)"
+msgstr "son yemleme %(date)s (%(at)s)"
 
 #, python-format
 msgid "last fed today (%(at)s)"

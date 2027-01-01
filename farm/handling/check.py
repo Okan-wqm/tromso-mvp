@@ -152,13 +152,13 @@ def fed_at(fed, unit):
 
 def last_fed_said(fed, unit, today):
     """When the fish in `unit` were last fed (`fed`: a LastFed or None), in a few words beside a figure: the meal board (A4)
-    and the sentence on the unit after a save (A9). As a handling says it: the hour alone on the day itself (`fed_at`), day
-    and hour of a day before (`fed_when`); a feeding recorded without a time says so."""
+    and the sentence on the unit after a save (A9): the day, the hour as recorded or that none was, and the unit when it was
+    another one (`fed_at`). What a feeding without an hour counts from is a fast's matter, said there (`fed_when`)."""
     if fed is None:
         return _('no feeding recorded')
     if fed.record.date == today:
         return _('last fed today (%(at)s)') % {'at': fed_at(fed, unit)}
-    return _('last fed %(when)s') % {'when': fed_when(fed, unit)}
+    return _('last fed %(date)s (%(at)s)') % {'date': _date(fed.record.date), 'at': fed_at(fed, unit)}
 
 
 def _fed_hidden(record):

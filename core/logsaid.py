@@ -12,7 +12,6 @@ core/tests_log_said.py holds the lists to the records' own names: what a name sa
 import functools
 import re
 from dataclasses import dataclass, field
-from datetime import date
 
 from django.apps import apps
 from django.db.models import Q
@@ -20,6 +19,7 @@ from django.utils import dates, formats
 from django.utils.functional import Promise
 from django.utils.translation import gettext, gettext_lazy as _, gettext_noop, ngettext
 
+from .dates import read_iso
 from .find import fold, matches, matching
 from .text import capfirst, lower
 
@@ -44,7 +44,8 @@ def _week_or_month(text):
         return gettext('Week %(week)d of %(year)d') % {'week': int(found[1]), 'year': int(found[2])}
     if found := re.fullmatch(r'(\w+) (\d{4})', text):
         month = _months().get(found[1])
-        return month and formats.date_format(date(int(found[2]), month, 1), 'YEAR_MONTH_FORMAT')
+        first = month and read_iso(f'{found[2]}-{month:02d}-01')
+        return first and formats.date_format(first, 'YEAR_MONTH_FORMAT')
     return None
 
 

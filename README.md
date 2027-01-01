@@ -5824,8 +5824,8 @@ share with any active account that has a role.
 
 **An outside researcher** (a visiting scientist, a partner's student) is an ordinary account; there are no guest
 accounts (owner decision of 23.11.2026). The platform admin creates the account (Administration › Users) and gives it
-a narrow role: `manage.py experiments_roles` makes **Research collaborator** (Experiments: read, nothing else; `--language
-nb` or `tr` names it in that language), which shows the Research menu and no farm page. The experiment's lead then adds
+a narrow role: the ready role **Research collaborator** (Experiments: read, nothing else; Roles › Start from a ready role, or
+`manage.py ready_roles research-collaborator`), which shows the Research menu and no farm page. The experiment's lead then adds
 the person to its team, or shares a part with them, on the experiment's own pages, and they read that experiment and its
 own pages; any other sealed experiment, and every farm page, stays closed to them. Taken off the team (or the share
 revoked) they read nothing of it from their next page on (`experiments/tests/test_collaborator.py`).
@@ -7287,7 +7287,7 @@ department stands under. Anyone else who may write departments creates them with
 left as it is; the field says why, and the role matrix says it under both areas. A department they bring back in the admin
 (with its site too) comes without its manager, logged and said (`AuditedModel.withheld_on_restore`). So the job of setting up
 departments whole takes Production departments (or Departments) with Create and Edit **and** Everyone on Employees. On a new
-farm that is the platform admin (`createsuperuser`); neither starting role of `hr_roles` writes departments. The order: the
+farm that is the platform admin (`createsuperuser`); neither of the ready production roles writes departments. The order: the
 site, the departments, the accounts with their roles, the manager on each department, then the people and their placement.
 
 ### Departments (`/hr/departments/`)
@@ -7708,10 +7708,10 @@ production people in Production, with the same permission.
 - **Approving leave** opens a dialog with the person's planned shifts inside the request (`hr.read.leave_impact`) to cover; it never
   blocks the approval. Nobody decides their own leave (service and trigger), so a sole production manager's own request goes to a head
   of production or HR.
-- **Roles.** `manage.py hr_roles` creates **Production manager** (Today, Attendance with entering presence and correcting a
+- **Roles.** Two of the ready roles (Roles and users): **Production manager** (Today, Attendance with entering presence and correcting a
   stretch, every name on People on site (Names on site), Shift schedule with planning and clearing a day, Leave requests with deciding,
   All production; no voiding of a stretch, no Team list, chart or settings, and office people on that list alone) and **Production worker** (own Today, own week with Crew,
-  own leave) when they do not exist, and keeps a role an administrator changed as it is (`hr/roles.py`, never run on migrate).
+  own leave). Made once, and a role an administrator changed is kept as it is (`hr/roles.py`, never run on migrate).
   Clearing a day and entering and correcting attendance are the owner's addition of 2026-11-10 (F-203: the manager closes
   a forgotten clock-out). A Production manager role made before it gets the three rights from migration
   `hr/0012_production_manager_rights`, one activity-log row per right given (by `system`); a right the role held already
@@ -8310,7 +8310,8 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   rights as the list of roles says them; "Start from this role" opens the new-role form filled in, and what the platform
   admin saves there is a role like any other. Nothing is made by itself, on migrate or for a person, and a role that has the
   name (in any of the three languages, whatever its letters) is named there and left as it is. `manage.py ready_roles`
-  lists them, `manage.py ready_roles fish-health store-keeper --language nb` makes those as they are, each logged.
+  lists them, `manage.py ready_roles fish-health store-keeper --language nb` makes those as they are, each logged, and leaves
+  the ones there are, in whatever language they are named.
 
   | Ready role | Is for | Leaves out |
   |---|---|---|
@@ -10943,7 +10944,6 @@ under the wrong kind, fails.
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
 | `ready_roles` | core | product | Lists the ready roles in words; with names (`fish-health store-keeper`, `--language nb`) creates those when no role has the name, gives them to nobody, never overwrites a role (Roles and users) | The platform admin, at set-up |
-| `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
 | `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); each CHECK is read on the model as its migration's earlier steps leave it, so a CHECK on a column the same migration adds is left to the migration (`checks_in_order`: the populated upgrade rehearsal found the pre-flight stopping with a FieldError on farm 0065, and 0064 has the same shape; `core/tests_pending_checks.py`); asks a migration's own `preflight` too (core 0032: two accounts or roles of one name, by name); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
 | `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator, as the tables' owner (docs/erasure.md) |
 | `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator; `--apply` as the tables' owner (docs/erasure.md, step 8) |
@@ -10962,7 +10962,6 @@ under the wrong kind, fails.
 | `check_inventory` | inventory | product | Every rule of the store from scratch; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `check_reports` | reports | product | Every report against its frozen content and its key; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `check_experiments` | experiments | product | Every started experiment against the rules the database cannot hold; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
-| `experiments_roles` | experiments | product | Creates the Research collaborator role (Experiments: read, nothing else) when no role has its name, in the language given; never overwrites a role | The platform admin |
 | `experiments_sealing_preflight` | experiments | product | Before confidentiality goes live: the audiences, experiments without a lead, whole systems held without a booking, ended approvals, shares to inactive accounts, bookings without a tank, how many of the log's old entries name a trial's place to everyone; `--announcement` prints the text for the people; changes nothing | The owner |
 | `experiments_take_lead` | experiments | product | The platform admin takes over an experiment with no live lead: the account named leads it, with a reason, logged on the experiment; refused while it has a lead | The platform admin |
 | `check_hr` | hr | product | What disagrees in the HR records; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |

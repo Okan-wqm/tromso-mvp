@@ -12,6 +12,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
+from core import roles as core_roles
 from core.codes import next_code
 from core.models import AuditLog
 from farm.tests.helpers import rows_data
@@ -26,8 +27,8 @@ class CollaboratorTests(TestCase):
     def setUpTestData(cls):
         world.build_open(cls)
         world.build_sealed(cls)
-        name, created = roles.create()
-        cls.role = Group.objects.get(name=name)
+        core_roles.create(roles.PRESETS)
+        cls.role = Group.objects.get(name=roles.COLLABORATOR)
         cls.visitor = get_user_model().objects.create_user('visitor', 'visitor@example.com', 'x')
         cls.visitor.groups.add(cls.role)
         # Another sealed experiment of the same lead, which the visitor is never given.
@@ -52,15 +53,18 @@ class CollaboratorTests(TestCase):
         self.assertEqual(sorted(f'{p.content_type.app_label}.{p.codename}' for p in self.role.permissions.all()),
                          ['experiments.view_experiment'])
         out = StringIO()
-        call_command('experiments_roles', '--language', 'nb', stdout=out)
-        self.assertIn('created', out.getvalue())
+        call_command('ready_roles', 'research-collaborator', '--language', 'nb', stdout=out)     # there is one, in English (OPS-8)
+        self.assertEqual(out.getvalue().strip(), 'Research collaborator: exists, kept as it is.')
+        self.role.delete()
+        call_command('ready_roles', 'research-collaborator', '--language', 'nb', stdout=out)
+        self.assertIn('Forskningssamarbeidspartner: created', out.getvalue())
         self.assertTrue(Group.objects.filter(name='Forskningssamarbeidspartner').exists())
         # A role is a set of rights: who made it is in the log, in English, as a role made on its tab (EXP-C1)
         entry = AuditLog.objects.get(entity_type='role', entity_label='Forskningssamarbeidspartner')
         self.assertEqual((entry.action, entry.user, entry.changes['Role name']), ('create', None, [None, 'Forskningssamarbeidspartner']))
         self.assertIn('Experiments', str(entry.changes))
-        call_command('experiments_roles', stdout=out)                 # the English one exists: kept as it is
-        self.assertIn('exists, kept as it is', out.getvalue())
+        call_command('ready_roles', 'research-collaborator', stdout=out)                         # and the other way round
+        self.assertIn('Forskningssamarbeidspartner: exists, kept as it is', out.getvalue())
         self.assertEqual(AuditLog.objects.filter(entity_type='role').count(), 2)
 
     def test_the_lead_adds_them_they_read_it_and_nothing_else_and_taken_off_they_read_nothing(self):

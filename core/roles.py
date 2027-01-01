@@ -4,7 +4,7 @@ experiments/roles.py), the company's are in config/roles.py, which lists them al
 
 Two ways to make one, both by the platform admin: `/roles/ready/` says each in words and opens the new-role form filled in
 with it (RoleResource.form; what is saved is the form's, by the tab's own create), and a command makes them as they are
-(`ready_roles`, `hr_roles`, `experiments_roles`), through `create` here. Every right is one the role matrix offers
+(`manage.py ready_roles`), through `create` here. Every right is one the role matrix offers
 (core.access), so an administrator reads and changes each one there."""
 from dataclasses import dataclass
 
@@ -18,7 +18,6 @@ from django.utils.translation import gettext
 
 from . import access
 from .find import fold
-from .people import same_name
 
 
 @dataclass(frozen=True)
@@ -52,10 +51,12 @@ def ready_role(key):
     return next((preset for preset in ready() if preset.key == key), None)
 
 
-def taken():
-    """{key: the role that has a ready role's name already, in any of the platform's languages and however it is written}."""
+def taken(presets=None):
+    """{key: the role that has a ready role's name already, in any of the platform's languages and however it is written}: the
+    one answer for the page and for `create`, so a role there is in Norwegian is not made again in English."""
     there = {fold(group.name): group for group in Group.objects.order_by('-pk')}
-    named = {preset.key: [fold(preset.name_in(code)) for code, _label in settings.LANGUAGES] for preset in ready()}
+    named = {preset.key: [fold(preset.name_in(code)) for code, _label in settings.LANGUAGES]
+             for preset in (ready() if presets is None else presets)}
     return {key: there[name] for key, names in named.items() for name in names if name in there}
 
 
@@ -72,17 +73,18 @@ def permission(name):
 
 
 def create(presets, language='en'):
-    """Makes each of `presets`, named in `language`, when no role has that name (however its letters are written), each logged
-    as the roles tab logs a new role: its name and its permissions as the matrix reads them, by the system (an operator's
-    command; the data-layering audit, L-3). A role that exists is left as it is, whatever was changed in it. Returns
-    [(name, created)]."""
+    """Makes each of `presets`, named in `language`, when no role has its name (`taken`: in any language), each logged as the
+    roles tab logs a new role: its name and its permissions as the matrix reads them, by the system (an operator's command;
+    the data-layering audit, L-3). A role that exists is left as it is, whatever was changed in it. Returns
+    [(name, created)], the name of the role there is when it was there."""
     from . import audit
     from .resources import RoleResource
     done = []
     with transaction.atomic():
+        there = taken(presets)
         for preset in presets:
-            name = preset.name_in(language)
-            created = same_name(Group, 'name', name) is None
+            created = preset.key not in there
+            name = preset.name_in(language) if created else there[preset.key].name
             if created:
                 group = Group.objects.create(name=name)
                 group.permissions.set([permission(right) for right in preset.permissions])

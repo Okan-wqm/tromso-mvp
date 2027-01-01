@@ -15,6 +15,8 @@
 //   - a page's finished charts (core/chartprops.py: the growth plan's, a batch plan's, a feeding table's curves) each
 //     drawn: a chart with values a canvas named by its accessible name, a chart without one its words instead (never
 //     an empty frame), its keys there; a page kept in the classic look (`look: 'classic'`) drawn in the classic frame.
+// The feed plan's table besides, in both looks, in the real shell on an office screen of 1280 px: all of it in sight, what to
+// order and the status too.
 // With SHOTS=<folder> it writes the screenshots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +27,7 @@ import { extname, join, resolve } from 'node:path';
 import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
 import { axeFindings, CSP, cutByCards, lowContrast, watchCsp } from './checks.js';
 import { linksOf } from './sheets.js';
+import { each } from './shell.js';
 
 const ISLANDS = resolve('static/islands');
 const PROPS = resolve('.build/island-props');
@@ -84,7 +87,7 @@ const EXPECTED: Record<string, string[]> = {
   // Operations › Feeding › Feed plan (inventory/feed_plan_page.py): the list page in three languages, its charts, a feed at
   // a site
   'inventory.tests.test_feed_plan': ['feeding-feed-plan-en', 'feeding-feed-plan-nb', 'feeding-feed-plan-tr',
-    'feeding-feed-plan-charts-en', 'feeding-feed-plan-line-en'],
+    'feeding-feed-plan-charts-en', 'feeding-feed-plan-line-en'].concat(everyLanguage(['feed-plan-wide', 'feed-plan-classic'], 'feeding')),
   // the growth plan drawn, a batch's plan, a feeding table's curves (farm/harvest/plan_charts.py, batch_plan.py,
   // farm/feeding/curves.py)
   'farm.tests.test_plan_charts': ['growth-plan-charts-en', 'growth-plan-charts-nb', 'growth-plan-charts-tr',
@@ -103,7 +106,7 @@ const EXPECTED: Record<string, string[]> = {
     'change', 'change-done', '404-out', '403-in', '404-in'], 'auth').concat(['auth-500-en']),
 };
 
-/** an island's page ({island, props}), or a page the server draws in the new look ({html}: its <main>, scripts left out;
+/** an island's page ({island, props}), or a page the server draws in its `look`, the new one by default ({html}: its <main>, scripts left out;
  * `base` the template whose style sheets it is served on, the console's by default: the sign-in frame's and the 500 page's
  * are their own) */
 interface Kept { island?: string; props?: unknown; html?: string; look?: 'classic'; base?: string }
@@ -154,7 +157,7 @@ function html(key: string): string {
   const lang = key.split('-').at(-1) ?? 'en';
   const ui = look === 'classic' ? '' : ' data-ui="next"';
   if (main !== undefined) {
-    return `<!doctype html><html lang="${lang}" data-theme="industry" data-ui="next"><head><meta charset="utf-8">
+    return `<!doctype html><html lang="${lang}" data-theme="industry"${ui}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${key}</title>${linksOf(base ?? 'app_base.html')}</head>
 <body>${main.replace(/<script[\s\S]*?<\/script>/g, '')}</body></html>`;
   }
@@ -346,4 +349,47 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
     await browser.close();
     server.close();
   }
+});
+
+test('the feed plan on an office screen: what to order and the status in sight, nothing past the frame', { skip: skipWithout(BROWSERS) }, async () => {
+  if (!pages().some((key) => key.startsWith('feeding-feed-plan-'))) return;          // a labels run without its Django test
+  // the table as each look draws it: the island's of its props, the server's of its page
+  const tables: Record<'next' | 'classic', string[]> = { next: [], classic: [] };
+  const server = await serve();
+  const address = server.address();
+  const browser = await launch();
+  try {
+    for (const language of LANGUAGES) {
+      for (const [look, name] of [['next', 'wide'], ['classic', 'classic']] as const) {
+        const tab = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        await tab.goto(`http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/page/feeding-feed-plan-${name}-${language}`);
+        tables[look].push(await tab.locator('.ui-table-wrap').first().evaluate((wrap) => wrap.outerHTML));
+        await tab.close();
+      }
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  await each((look) => tables[look].join(''), async (look, open) => {
+    const tab = await open(1280);
+    await tab.evaluate(() => document.fonts.ready);
+    const drawn = await tab.evaluate(() => [...document.querySelectorAll<HTMLElement>('.ui-table-wrap')].map((wrap) => {
+      const table = wrap.querySelector('table') as HTMLTableElement;
+      const frame = wrap.clientWidth;
+      const past = [...table.querySelectorAll('th, td')].filter((cell) => cell.getBoundingClientRect().right > wrap.getBoundingClientRect().right + 1).length;
+      const scrolls = wrap.scrollWidth > frame + 1;
+      wrap.style.width = '300px';
+      return { frame, scrolls, past, least: table.offsetWidth, heads: table.tHead?.rows[0]?.cells.length, rows: table.tBodies[0]?.rows.length };
+    }));
+    await tab.close();
+    const said = drawn.map((each, at) => `${LANGUAGES[at]} ${each.least} of ${each.frame} px`).join(', ');
+    assert.equal(drawn.length, LANGUAGES.length, look);
+    for (const each of drawn) {
+      assert.ok(each.frame > 900 && each.frame < 1040, `${look}: the frame beside the menu on a screen of 1280 px: ${said}`);
+      assert.deepEqual([each.scrolls, each.past, each.heads, each.rows], [false, 0, 8, 5], `${look}: ${said}`);
+      // and a longer figure or name still fits: the least the table can be drawn in leaves some room
+      assert.ok(each.least + 16 <= each.frame, `${look}: no room to spare: ${said}`);
+    }
+  });
 });

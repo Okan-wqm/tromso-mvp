@@ -134,8 +134,9 @@ logistics (config/navigation.py:215-218).
   281-410; core/platform.py:79-85).
 - **To order** (package 10, D6): ordered today, the kilos that cover a number of days (30) from the day the order would arrive
   and bring the stock back to the reorder level, the lots on hand eaten first and none after its expiry; always with the day it
-  covers to and that orders under way are not known; a dash and the reason where the plan cannot say. Under the days left, the
-  days without the lots that expire before they are eaten, where there are any (inventory/feed_plan.py `Line.to_order`,
+  covers to and that orders under way are not known; a dash and the reason where the plan cannot say. Under the day it runs
+  out stand the days left and, where lots expire before they are eaten, the days without them; under the order-by day the
+  delivery time, and without one the way to the feed's form, for who may edit it (inventory/feed_plan.py `Line.to_order`,
   `Line.usable_runs_out`; inventory/tests/test_order_amount.py). Not walked here.
 
 ## 11.3 What the story walks (HarvestReportStory.chapter_11, numbers by hand)

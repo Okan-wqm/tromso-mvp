@@ -4114,7 +4114,7 @@ from the Storage overview and from Production plans. Computed on read, once per 
   (21.85 left), day 3 (1.885 left) and 1.885 of day 4: 12.756 missing. 12.756 + 30 = 42.756: **43 kg**.
 - **Delivery time**: `Supplier.lead_time_days` (Terms and notes tab; 3 for a new supplier, and the migration gave every
   existing supplier 3), inherited by the feeds it makes; `Feed.lead_time_days` (Price and notes tab) only where a feed
-  differs. `Feed.lead_time()` is the one rule; the page shows the days and where they come from (supplier / this feed),
+  differs. `Feed.lead_time()` is the one rule; the page shows the days and where they come from (supplier / this feed) under Order by,
   the feed's form the days in force.
 - **Status** follows the order-by day (the feed plan's REVIEW-1): critical when it is today or past, or the feed runs
   out today; warning when it is within the warning days, a feed that runs out has no delivery time, a batch the person
@@ -4183,8 +4183,11 @@ from the Storage overview and from Production plans. Computed on read, once per 
   the stock, the day it runs out, the order-by day and the status go on counting them.
 - Cleaner fish kept beside production fish are not counted yet, and the page says so. The fish, weight and target of
   the batches eating a feed are shown only to who may read the production plans.
-- **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
-  out on, delivery time and its source, order by, to order, status), a site filter, a chart per row (the shared charts island,
+- **The page**: a row per feed and site (the feed with its site, on hand and the reorder level, need today, need to the
+  horizon, runs out on with the days left, order by with the delivery time and its source, to order, status): on an office
+  screen of 1280 px the whole table is in sight in every language and both looks (`frontend/test/prodrest.pages.ts` measures
+  it beside the menu). A feed without a delivery time says so under Order by and, where a date or an amount is missing for
+  it, leads who may edit the feed to its form; To order says in which field it is entered. A site filter, a chart per row (the shared charts island,
   `core/chartprops.py`, after the list in both looks: the projected stock on whole days against 0 and the reorder
   level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`; `?format=excel` for a spreadsheet of the reader's language, `core/csvfile.py`). A feed at a site
   (`/operations/feed-plan/<site>/<feed>/`) lists the batches in units that eat it (their kilos and days, their growth

@@ -421,6 +421,7 @@ def record_feeding(request, pk):
     withheld = bool(stock_read.withheld([unit]))
     context = _context(unit=unit, stock=stock, heading=_('Record feeding'), back_url=back, withheld=withheld)
     draft = request.method == 'POST' and DRAFT in request.POST
+    reads = request.user.has_perm(VIEW)
     if withheld and (request.method == 'GET' or draft):
         return dialogs.page(request, 'farm/stock_operation.html', context)        # says why nothing is recorded here
 
@@ -428,14 +429,14 @@ def record_feeding(request, pk):
         return next_meal(unit) if request.GET.get('meal') == 'next' else None
 
     def shown(form, meal, **kwargs):
-        form.say_feed()
+        form.say()
         return dialogs.page(request, 'farm/feeding_form.html', {
             **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to), **_fasting(unit, form.fish)}, **kwargs)
     if draft:
         # The day, the feed or whom it is for changed: the dialog again for them, nothing saved.
-        return shown(FeedingForm(unit=unit, stock=stock, draft=request.POST), meal_asked())
+        return shown(FeedingForm(unit=unit, reads=reads, stock=stock, draft=request.POST), meal_asked())
     if request.method == 'POST':
-        form = FeedingForm(request.POST, unit=unit, stock=stock)
+        form = FeedingForm(request.POST, unit=unit, reads=reads, stock=stock)
         if form.is_valid():
             try:
                 with already.sending(form):
@@ -459,7 +460,7 @@ def record_feeding(request, pk):
     replaced = _replaced(request, unit)
     # Enter again (the list's): the voided record's feeding, on its day and of its fish, its place in the store's book kept
     # on its day
-    form = FeedingForm(unit=unit, stock=stock, initial={} if replaced is None else {
+    form = FeedingForm(unit=unit, reads=reads, stock=stock, initial={} if replaced is None else {
         'replaces': replaced.pk, 'date': replaced.date, 'feed': replaced.feed_id, 'amount_kg': replaced.amount_kg,
         'meals': replaced.meals, 'time': replaced.time, 'feeder': replaced.feeder_id, 'notes': replaced.notes,
         'target': replaced.target})

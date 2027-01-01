@@ -2366,7 +2366,14 @@ feed it is, which feeds suit and how it is split are asked of the fish of the fe
 (FED-4: yesterday's feed of lumpfish culled today was stored as the salmon's); "Enter again" of a voided feeding shows its
 day's (FED-10). A unit with two batches of the
 target says how the feed is split ("Split by the book biomass at the start of 2 Nov:
-B-2026-001 71 %, B-2026-004 29 %"). The rules, in one write path (`farm/feeding/services.py`), each with
+B-2026-001 71 %, B-2026-004 29 %"). **Two people, one meal**: what is recorded of these fish on the day stands beside the amount
+("Recorded already on 02.11.2026: 1.25 kg GR-4 · 1 meal · kari 07:41"; in a unit with cleaner fish of each kind until it is said whose the
+feed is, then of those), and what somebody recorded or voided after the dialog was opened is asked about when it is saved, the same
+question by the same function as a round's row (`services._not_as_shown`), with the box "The figures are right" and the critical
+entry of the stock's dialogs. So is a dialog opened on an earlier day and still dated that day. The ids of what was shown travel with
+the dialog (`shown_mark`), so a second meal of the same size asks nothing; another day chosen shows that day's. A person who may record
+feedings but not read them is shown none and asked about none. This holds for Record meal, Record feeding and Enter again (which
+does not count the voided record). The rules, in one write path (`farm/feeding/services.py`), each with
 the server's reason on its field:
 
 - the date as for the stock: the farm's today at the latest, at most the correction window (Platform settings) back;

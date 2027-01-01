@@ -64,8 +64,9 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
     `replaces`: the voided record it is entered again in place of, once; on its day in its unit it keeps that one's
     place in the store's book (`placed_by`), and one written before farm 0063, its time the same, is drawn where it
     was, before its day's counts (its mark, `legacy`: R4-M1 of REVIEW-4).
-    `answer` (farm.stock.unusual.Answer): what the person at a page that shows the day's feedings says of them
-    (`_not_as_shown`); None: nothing is asked. `held`: what a round did once for all its rows (`Held`)."""
+    `answer` (farm.stock.unusual.Answer): what the person at a page says of the day it was opened on (`unusual.left_open`) and
+    of the day's feedings it showed (`_not_as_shown`); None: nothing is asked. `held`: what a round does once for all its rows
+    (`Held`)."""
     access.require(user, RECORD)
     with transaction.atomic():
         if held is None:
@@ -109,7 +110,10 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         # the first day of a fast needs the last meal's time, after the fish and the feed are known (review 4, N6)
         if time is None and (needed := fasting.time_needed(unit, day, target)) is not None:
             raise ValidationError({'time': needed})
-        passed = [] if answer is None else [*answer.passed, *_not_as_shown(unit, day, target, answer)]
+        asked = [] if answer is None else [*unusual.left_open(day, answer.opened, local_today(unit)),
+                                           *_not_as_shown(unit, day, target, answer.shown)]
+        _answered(asked, '' if answer is None else answer.ack)
+        passed = asked if answer is None else [*answer.passed, *asked]
         record = FeedingRecord(unit=unit, date=day, time=time, feed=feed, target=target, amount_kg=amount_kg,
                                meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user)
         record.full_clean()
@@ -153,21 +157,19 @@ def _check_time(unit, day, at):
         raise ValidationError({'time': _('The time cannot be in the future.')})
 
 
-def _not_as_shown(unit, day, target, answer):
+def _not_as_shown(unit, day, target, shown):
     """[the question] of a page whose feedings of the day for these fish, as the person may read them, are not those it showed
-    (`answer.shown`): somebody recorded or voided one since, so the same meal is not entered by two people. Asked until the
-    person's tick answers this very question; [] when they are, or when the page shows none."""
-    if answer.shown is None:
+    (`shown`: their ids, Answer.shown): somebody recorded or voided one since, so the same meal is not entered by two people; []
+    when they are, or when the page showed none (None)."""
+    if shown is None:
         return []
     records = read.recorded_on([unit.pk], day).get((unit.pk, target), [])
-    if {str(record.pk) for record in records} == answer.shown:
+    if {str(record.pk) for record in records} == shown:
         return []
     site = unit.production_department.site
-    asked = [lambda: _('What is recorded as fed in %(unit)s on %(date)s is no longer what this page showed you. Recorded now: '
+    return [lambda: _('What is recorded as fed in %(unit)s on %(date)s is no longer what this page showed you. Recorded now: '
                        '%(now)s. Enter only feed that is not among them.') % {
         'unit': unit.code, 'date': shown_date(day), 'now': '; '.join(fed_said(record, site) for record in records) or _('nothing')}]
-    _answered(asked, answer.ack)
-    return asked
 
 
 def _answered(asked, ack):

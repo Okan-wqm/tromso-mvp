@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from core import sealing
+from core.crud import DRAFT
 from farm.feeding import services
 from farm.forms.feeding import FeedingRowForm
 from farm.models import FeedingRecord
@@ -107,3 +108,18 @@ class FeedingRoundSealedTests(TestCase):
         self.assertEqual((answer.status_code, self.fed()), (422, before))
         self.assertEqual(answer.context['header'].non_field_errors(), [str(GUARD)])
         self.assertEqual(said(answer), {'T-01': (1, True), 'XQZ-3': (0, False)})
+
+    def test_the_dialog_neither_shows_nor_asks_about_what_the_trial_fed(self):
+        """Record feeding in the tank that left the trial yesterday: its team is shown yesterday's 0.123 kg, the worker nothing, and
+        their feeding of that day is refused as before, without a word of it."""
+        url, yesterday = reverse('farm:feeding_record', args=[self.tank.pk]), (self.today - timedelta(days=1)).isoformat()
+        typed = {'token': str(uuid.uuid4()), 'opened_on': self.today.isoformat(), 'date': yesterday, 'amount_kg': '0.1',
+                 'feed': str(self.feed.pk), 'shown_mark': yesterday}
+        self.assertContains(self.as_(self.member).post(url, {**typed, DRAFT: 'date'}), '0.123 kg')
+        for data, status in (({**typed, DRAFT: 'date'}, 200), (typed, 422)):
+            with self.subTest(status=status):
+                page = self.as_(self.worker).post(url, data)
+                self.assertEqual(page.status_code, status)
+                for said in ('0.123', 'Recorded already', 'no longer what this page showed'):
+                    self.assertNotContains(page, said, status_code=status)
+        self.assertContains(self.as_(self.member).post(url, typed), 'Recorded now: 0.123 kg', status_code=422)

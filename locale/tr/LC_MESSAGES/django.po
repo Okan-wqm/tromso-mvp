@@ -10603,8 +10603,8 @@ msgstr ""
 msgid "Everyone"
 msgstr "Herkes"
 
-msgid "Everyone active with this role; or choose one person below instead."
-msgstr "Bu role sahip herkes (aktif olan); ya da bunun yerine aşağıdan bir kişi seçin."
+msgid "Everyone active with this role; or choose one person instead."
+msgstr "Bu role sahip herkes (aktif olan); ya da bunun yerine bir kişi seçin."
 
 msgid "Everyone clocked in, all teams"
 msgstr "Giriş yapan herkes, tüm ekipler"
@@ -11226,11 +11226,11 @@ msgid "Fill it in to cancel the plan; clear it to plan it again."
 msgstr "Planı iptal etmek için doldurun; yeniden planlamak için temizleyin."
 
 msgid ""
-"Fill them in above when the bag or the delivery note has them. Tick it only when neither does "
-"(the activity log marks it critical)."
+"Fill them in when the bag or the delivery note has them. Tick it only when neither does (the "
+"activity log marks it critical)."
 msgstr ""
-"Torbada ya da irsaliyede varsa yukarıda doldurun. Yalnızca ikisinde de yoksa işaretleyin "
-"(etkinlik günlüğü bunu kritik olarak işaretler)."
+"Torbada ya da irsaliyede varsa doldurun. Yalnızca ikisinde de yoksa işaretleyin (etkinlik günlüğü"
+" bunu kritik olarak işaretler)."
 
 #, python-format
 msgid ""
@@ -12314,6 +12314,9 @@ msgstr "Devam et: kapatılmış günler olduğu gibi kalır"
 
 msgid "Go to the overview"
 msgstr "Genel bakışa git"
+
+msgid "Goes to"
+msgstr "Gideceği yer"
 
 msgid "Going on is logged as critical."
 msgstr "Devam etmek kritik olarak günlüğe yazılır."
@@ -22288,8 +22291,8 @@ msgstr ""
 msgid "The activity log has no entry of what was recorded."
 msgstr "Etkinlik günlüğünde kaydedilen şeyin bir girdisi yok."
 
-msgid "The address for orders and questions; contact persons have their own below."
-msgstr "Siparişler ve sorular için adres; kişilerin kendi adresleri aşağıdadır."
+msgid "The address for orders and questions; contact persons have their own."
+msgstr "Siparişler ve sorular için adres; ilgili kişilerin kendi adresleri ayrıdır."
 
 #, python-brace-format
 msgid "The address is a JSON object, e.g. {\"unit_id\": 1, \"function\": 3, \"register\": 40001}."
@@ -24769,14 +24772,6 @@ msgid "The scale must span at least half a pH unit, from the lower end to the hi
 msgstr "Ölçek, alt uçtan üst uca en az yarım pH birimi kapsamalıdır."
 
 msgid ""
-"The scale the pH above was measured on. Other than NBS: for sea water of 5 ‰ or more; the chart "
-"and every value are then worked out and drawn on the NBS scale. The target pH and the pH limits "
-"are NBS."
-msgstr ""
-"Yukarıdaki pH’ın ölçüldüğü ölçek. NBS dışında: 5 ‰ ve üzeri deniz suyu için; grafik ve bütün "
-"değerler o zaman NBS ölçeğinde hesaplanıp çizilir. Hedef pH ve pH sınırları NBS’tir."
-
-msgid ""
 "The scale the pH was measured on. Other than NBS (a seawater sensor calibrated with TRIS reads on"
 " the total scale): for sea water of 5 ‰ or more, with the temperature and the salinity of the "
 "same sample. The pH is then stored and shown on the NBS scale, with what was measured beside it."
@@ -24784,6 +24779,14 @@ msgstr ""
 "pH’ın ölçüldüğü ölçek. NBS dışında (TRIS ile kalibre edilmiş bir deniz suyu sensörü toplam "
 "ölçekte okur): 5 ‰ ve üzeri deniz suyu için, aynı numunenin sıcaklığı ve tuzluluğuyla birlikte. "
 "pH o zaman NBS ölçeğinde saklanır ve gösterilir; ölçülen değer yanında durur."
+
+msgid ""
+"The scale the pH was measured on. Other than NBS: for sea water of 5 ‰ or more; the chart and "
+"every value are then worked out and drawn on the NBS scale. The target pH and the pH limits are "
+"NBS."
+msgstr ""
+"pH’ın ölçüldüğü ölçek. NBS dışında: 5 ‰ ve üzeri deniz suyu için; grafik ve bütün değerler o "
+"zaman NBS ölçeğinde hesaplanıp çizilir. Hedef pH ve pH sınırları NBS’tir."
 
 msgid ""
 "The scale the probe reports its pH on: NBS (calibrated with NBS/NIST buffers), or the total "
@@ -25421,11 +25424,11 @@ msgid "The unit the instrument sends, when it differs from the quantity’s."
 msgstr "Parametreninkinden farklıysa cihazın gönderdiği birim."
 
 msgid ""
-"The unit the phosphate above is in. As PO₄ the number is 3.07 times the number as P: everything "
-"is worked out with it as P, and every dose says the phosphate it was worked out with."
+"The unit the phosphate is in. As PO₄ the number is 3.07 times the number as P: everything is "
+"worked out with it as P, and every dose says the phosphate it was worked out with."
 msgstr ""
-"Yukarıdaki fosfatın birimi. PO₄ olarak sayı, P olarak sayının 3,07 katıdır: her şey P olarak "
-"hesaplanır ve her doz hangi fosfatla hesaplandığını söyler."
+"Fosfatın birimi. PO₄ olarak sayı, P olarak sayının 3,07 katıdır: her şey P olarak hesaplanır ve "
+"her doz hangi fosfatla hesaplandığını söyler."
 
 msgid ""
 "The unit the round’s phosphates are in. As PO₄ the number is 3.07 times the number as P: each is "

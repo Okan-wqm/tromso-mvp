@@ -276,7 +276,7 @@ class ReceiptForm(Dialog):
                     'activity log marks it critical), and write off what is not to be used.'))
     no_lot_ack = forms.BooleanField(
         label=_('The medicated feed came without its lot number or expiry'), required=False,
-        help_text=_('Fill them in above when the bag or the delivery note has them. Tick it only when neither does (the '
+        help_text=_('Fill them in when the bag or the delivery note has them. Tick it only when neither does (the '
                     'activity log marks it critical).'))
     ack_fields = ('side', *DELIVERY_ACKS)
 

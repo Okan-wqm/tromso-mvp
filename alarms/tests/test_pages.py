@@ -215,6 +215,23 @@ class PageTests(AlarmsCase):
         self.assertTrue(AuditLog.objects.filter(entity_type='alarm recipient rule', action='create').exists())
         self.assertContains(self.client.get(reverse('alarms:recipientrule_list')), 'Mona')
 
+    def test_a_rule_for_nobody_opens_on_the_tab_that_says_who(self):
+        """The database's own rule ("a role or a person") is said above the form: the form opens where it is put right, not on
+        the tab before it, which shows neither a role nor a person."""
+        self.client.force_login(self.desk)
+        sent = {'site': '', 'production_department': '', 'min_severity': 'critical', 'level': '1', 'role': '', 'user': '',
+                'channel': 'push', 'is_active': 'on'}
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                self.client.cookies['ui'] = look
+                response = self.client.post(reverse('alarms:recipientrule_create'), sent)
+                self.assertContains(response, 'Choose a role or a person.')
+        self.client.cookies['ui'] = 'classic'
+        response = self.client.post(reverse('alarms:recipientrule_create'), sent)
+        form = response.context['form']
+        self.assertEqual({tab['key']: tab['has_errors'] for tab in form.tab_list()}, {'where': False, 'who': True})
+        self.assertEqual(form.fields_meant(), ['user'])
+
 
 class SensorsPageTests(AlarmsCase):
     """The Sensors › Alarm events page acknowledges through the alarms: one record of who saw it."""

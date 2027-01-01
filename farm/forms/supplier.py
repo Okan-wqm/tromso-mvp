@@ -34,7 +34,7 @@ class SupplierForm(CodedFormMixin, TabbedForm):
             'status': _('Active: buy from it. Inactive: not used at the moment. Suspended: on hold, e.g. during a '
                         'complaint. Blocked: never buy from it.'),
             'rating': _('Your own rating, from 1 (poor) to 5 (excellent).'),
-            'email': _('The address for orders and questions; contact persons have their own below.'),
+            'email': _('The address for orders and questions; contact persons have their own.'),
             'website': _('https:// is added when it is left out.'),
             'sites': _('The sites it delivers to or works at.'),
             'lead_time_days': _('How many days an order takes to arrive. Its feeds inherit it unless a feed has its own; '

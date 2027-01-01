@@ -355,9 +355,9 @@ class TabbedForm(BoundedModelForm):
 
     def tab_list(self):
         """The inner tabs: their fieldsets of bound fields (fields outside a Fieldset form one without a
-        heading), their help, and whether a field on them has an error. Fields the form dropped for
-        this record are left out, and so is a fieldset left without fields."""
-        tabs = []
+        heading), their help, and whether a field on them has an error, or the form as a whole one about such a field
+        (`fields_meant`). Fields the form dropped for this record are left out, and so is a fieldset left without fields."""
+        tabs, wrong = [], {*self.errors, *self.fields_meant()}
         for key, label, names in self.tabs:
             fieldsets = []
             for item in names:
@@ -373,8 +373,19 @@ class TabbedForm(BoundedModelForm):
             names = tab_fields([(key, label, names)])
             tabs.append({'key': key, 'label': label, 'help': self.tab_help.get(key, ''),
                          'fieldsets': [fieldset for fieldset in fieldsets if fieldset['fields']],
-                         'has_errors': any(name in self.errors for name in names)})
+                         'has_errors': any(name in wrong for name in names)})
         return tabs
+
+    def fields_meant(self):
+        """The fields the refusals above the form are about: the last field shown of each check constraint that says so ("Choose
+        a role or a person."). Its message stands above the form, and the form opens on the tab where it is put right."""
+        refused = {str(message) for message in self.errors.get(NON_FIELD_ERRORS, ())}
+        shown = [name for name in tab_fields(self.tabs) if name in self.fields]
+        found = []
+        for constraint in self._meta.model._meta.constraints if refused else ():
+            if isinstance(constraint, models.CheckConstraint) and str(constraint.get_violation_error_message()) in refused:
+                found += [name for name in shown if name in constraint.condition.referenced_base_fields][-1:]
+        return found
 
     def tab_of(self, name):
         """The key of the inner tab that shows the field `name`; '' when no tab shows it."""

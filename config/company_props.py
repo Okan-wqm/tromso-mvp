@@ -1,6 +1,7 @@
-"""The props of the new look's Company › Overview island (frontend/islands/company.tsx), from config.company.overview.
+"""Company › Overview in words, from config.company.overview: the props of the new look's island (frontend/islands/company.tsx)
+and what the classic page draws (templates/_company_overview.html).
 
-Every word and figure is finished here, in the request's language; the island only draws them. What the old page and the
+Every word and figure is finished here, in the request's language; the two looks only draw them. What the old page and the
 area pages already say keeps their own msgids (the upcoming reports, the board's tiles, the activity log's sentences), so
 a page says the same thing in both looks (core.pagesays holds the new page to the old one)."""
 from django.urls import reverse
@@ -85,7 +86,6 @@ def _water_chip(water, now):
     return {'kind': 'ok', 'text': _('OK')}
 
 
-def _tiles(user, found, now):
 def _sites_said(status, count):
     """How many sites have a status, as one counted sentence: a language bends the status's word to the number ("1 aktiv",
     "2 aktive")."""
@@ -97,6 +97,7 @@ def _sites_said(status, count):
     }[status], count)
 
 
+def _tiles(user, found, now):
     tiles = []
     sites, alarms, people, reports, messages = (found[key] for key in ('sites', 'alarms', 'people', 'reports', 'messages'))
     if sites is not None:
@@ -298,12 +299,13 @@ def _knowledge(entries):
             'empty': _('No knowledge entries yet') if not entries else None}
 
 
-def overview_props(user, moment=None):
-    """The overview island's props: the blocks the person may read, each in words; a block the person may not read is
-    left out (None)."""
-    found = overview(user, moment)
+def overview_props(user, moment=None, found=None):
+    """The overview's blocks in words, for both looks (the island's props; templates/_company_overview.html): the ones the
+    person may read, `found` by config.company.overview; a block the person may not read is left out (None), and who may
+    read none of them is told so (`empty`)."""
+    found = overview(user, moment) if found is None else found
     now = found['now']
-    return {
+    blocks = {
         'today': {'title': _('Company today'),
                   'meta': _('Worked out %(when)s · %(zone)s') % {'when': when(now), 'zone': found['zone']},
                   'tiles': _tiles(user, found, now)},
@@ -318,3 +320,6 @@ def overview_props(user, moment=None):
         'activity': _activity(found['activity']) if found['activity'] is not None else None,
         'knowledge': _knowledge(found['knowledge']) if found['knowledge'] is not None else None,
     }
+    nothing = not blocks['today']['tiles'] and not any(block for name, block in blocks.items() if name != 'today')
+    return {**blocks, 'empty': {'title': _('Your role opens none of the company’s figures yet.'),
+                                'text': _('The pages your role opens are in the menu.')} if nothing else None}

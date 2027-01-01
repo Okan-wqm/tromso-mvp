@@ -9530,13 +9530,14 @@ see it.
   the item every 30 s (`frontend/test/strip.browser.test.ts`). In the top bar it gives way before the language switch and the person's menu: its alarms item wraps onto a
   second line, never cut and never pushing them past the window (found by the monitoring page test at 1440 px).
 
-Pages drawn by an island in the new look (the classic page is unchanged behind `?ui=classic`):
+Pages drawn by an island in the new look (the classic page is behind `?ui=classic`):
 
-- **Company › Overview** (`/`, `templates/home_next.html`, island `company`, `frontend/islands/pages/Company.tsx`): the
+- **Company › Overview** (`/`, `templates/home_next.html`, island `company`, `frontend/islands/pages/Company.tsx`; the
+  classic look's `templates/_company_overview.html` draws the same board on the server, from the same words): the
   design's board. `config/company.py` reads each block by its area's own function (stock from the ledger, water from the
   Water page's own rows, alarms, the office board and muster, reports due, unread messages, feed on hand and cover, the
   latest log and knowledge entries), split per site from the same rows; `config/company_props.py` words it in the
-  request's language. A block is left out for a person who may not read its area. The water chip per site says the
+  request's language. A block is left out for a person who may not read its area, and who may read none is told so, in either look. The water chip per site says the
   sampling points' worst judgement (critical, warning, OK, or "Not measured"), and a unit with fish whose oxygen has
   no fresh value as "O₂ (mg/L): no recent data", critical, for every viewer (after a critical value, before a warning;
   a unit with no point of its own counts on its site: review 6, B2). The Open alarms tile and each site's

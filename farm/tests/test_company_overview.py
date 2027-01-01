@@ -3,6 +3,7 @@ the same rows, so the split adds up to the area's own totals; a block only for a
 import json
 import re
 from decimal import Decimal as D
+from html import unescape
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -210,8 +211,8 @@ def props_of(html, name):
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
 class CompanyOverviewPageTests(CompanyFixture):
-    """The page: the classic look as it was, and the new look (?ui=next) an island whose props say all the classic page
-    said (core.pagesays) and the design's blocks besides."""
+    """The page: the same board in both looks, drawn by the server in the classic one and by an island in the new one
+    (?ui=next), which says all the classic page says (core.pagesays)."""
 
     def setUp(self):
         super().setUp()
@@ -220,7 +221,7 @@ class CompanyOverviewPageTests(CompanyFixture):
     def test_the_classic_page_is_the_classic_template_and_the_new_look_the_island(self):
         classic = self.client.get(reverse('home'), {'ui': 'classic'}).content.decode()
         self.assertNotIn('data-island="company"', classic)
-        self.assertIn('class="tiles"', classic)
+        self.assertIn('data-block="today"', classic)
         page = self.client.get(reverse('home'), {'ui': 'next'}).content.decode()
         self.assertIn('data-island="company"', page)
         self.assertIsNotNone(props_of(page, 'company'))
@@ -233,10 +234,45 @@ class CompanyOverviewPageTests(CompanyFixture):
                 old = self.client.get(reverse('home'), {'ui': 'classic'}).content.decode()
                 new = self.client.get(reverse('home'), {'ui': 'next'}).content.decode()
                 props = props_of(new, 'company')
-                with translation.override(language):
-                    # The classic page's line promising "the company's figures will appear here": the new page shows them.
-                    placeholder = _('Welcome, %(name)s. The company’s figures will appear here.') % {'name': 'boss'}
-                self.assertEqual(unsaid(old, props, ignore={placeholder}, new_html=new), [])
+                # a tile of the server repeats its figure as its title, and says its status with a colon before the label
+                self.assertEqual(unsaid(old, props, new_html=new, once=set(re.findall(r'data-figure title="([^"]*)"', old)), said_as={
+                    f'{tile["statusLabel"]}:': tile['statusLabel'] for tile in props['today']['tiles'] if tile.get('statusLabel')}), [])
+
+    @one_moment()
+    def test_the_classic_page_shows_every_figure_of_the_new_one(self):
+        """FPG-8: the default look said "The company's figures will appear here", to everyone."""
+        for language in ('en', 'nb', 'tr'):
+            with self.subTest(language=language):
+                self.client.cookies['django_language'] = language
+                classic = self.client.get(reverse('home'), {'ui': 'classic'})
+                board = props_of(self.client.get(reverse('home'), {'ui': 'next'}).content.decode(), 'company')
+                words = re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]+>', ' ', classic.content.decode())))
+                self.assertEqual(re.findall(r'data-block="(\w+)"', classic.content.decode()),
+                                 ['today', 'sites', 'alarms', 'people', 'upcoming', 'feed', 'messages', 'activity', 'knowledge'])
+                said = [tile.get(key) for block in ('today', 'people') for tile in board[block]['tiles'] for key in ('label', 'figure', 'sub', 'sub2', 'source')]
+                said += [row[key] for row in board['sites']['rows'] for key in ('name', 'code', 'type', 'units', 'biomass', 'onSite')]
+                said += [row['water']['text'] for row in board['sites']['rows'] if row['water']]
+                said += [row['alarms'][key] for row in board['sites']['rows'] for key in ('figure', 'sub')]
+                said += [item['text'] for item in board['upcoming']['items']] + [board['upcoming']['notSetUp']]
+                said += [row[key] for row in board['feed']['rows'] for key in ('item', 'site', 'onHand', 'cover', 'note')]
+                said += [entry['record'] for entry in board['activity']['entries']] + [board['alarms']['safety']]
+                self.assertGreater(len(said), 40)
+                self.assertEqual([each for each in said if each and re.sub(r'\s+', ' ', each) not in words], [])
+
+    def test_who_may_read_none_of_it_is_told_so_in_both_looks(self):
+        """FPG-8: the new look drew a heading and a time; the classic one promised figures."""
+        person = get_user_model().objects.create_user('nobody', 'nobody@example.com')
+        self.client.force_login(person)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('home'), {'ui': look}).content.decode()
+                said = unescape(page) if look == 'classic' else props_of(page, 'company')['empty']['title']
+                self.assertIn('Your role opens none of the company’s figures yet.', said)
+        person.groups.add(role('Sites only, both looks', 'view_site'))
+        for look in ('classic', 'next'):
+            with self.subTest(look=look, role='sites'):
+                self.assertNotContains(self.client.get(reverse('home'), {'ui': look}), 'opens none of the company')
+        self.assertContains(self.client.get(reverse('home'), {'ui': 'classic'}), 'data-metric="sites"')
 
     def test_every_block_is_there_for_who_may_read_it(self):
         props = props_of(self.client.get(reverse('home'), {'ui': 'next'}).content.decode(), 'company')

@@ -118,6 +118,19 @@ class FoldTests(SimpleTestCase):
                      L.notice('d', 'info', long, whole=True)):
             self.assertNotIn('fold', kept)
 
+    def test_what_a_form_says_first_is_its_first_sentence_and_the_rest_is_a_press_away(self):
+        def drawn(text):
+            return Template('{% load folded %}{% parted_intro %}<p class="panel-help">{{ text }}</p>{% endparted_intro %}').render(Context({'text': text}))
+        first, rest = 'One row for each batch in a unit with fish.', 'A row left empty records nothing & a hall <b>walked</b> twice is said. ' * 3
+        found = drawn(f'{first} {rest}')
+        self.assertIn(f'<p class="panel-help">{first}</p><details', found)
+        self.assertNotIn('<b>', found)                              # escaped once, as it was
+        self.assertEqual(found.count('&lt;b&gt;walked&lt;/b&gt;'), 3)
+        self.assertEqual(unescape(re.sub(r'<summary>.*?</summary>|<[^>]+>', ' ', found)).split(), f'{first} {rest}'.split(), 'every word is kept')
+        self.assertEqual(drawn(first), f'<p class="panel-help">{first}</p>')
+        linked = f'<p class="panel-help">{first} <a href="/">There</a> {rest}</p>'
+        self.assertEqual(Template('{% load folded %}{% parted_intro %}{{ body|safe }}{% endparted_intro %}').render(Context({'body': linked})), linked)
+
 
 class EveryListTests(SimpleTestCase):
     """A form of filters without the button fails here, so a new list has it from its first day."""

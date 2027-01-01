@@ -17,6 +17,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import connection, connections, transaction
+from django.db.models import F
 from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -29,13 +30,14 @@ from .. import withdrawal_gate
 from ..health import services as health_services, withdrawal
 from ..health.withdrawal import WithdrawalChanged
 from ..models import (
-    Batch, HandlingAcknowledgement, Medicine, MedicineWithdrawal, ProbeDay, ProductionDepartment, Site, StockMovement, System,
+    Batch, HandlingAcknowledgement, Medicine, MedicineWithdrawal, ProbeDay, ProductionDepartment, SamplingPoint, Site, StockMovement,
+    StockOperation, System, Tank, Treatment, UnitSystemPeriod, WaterMeasurement,
 )
 from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
 from ..water import services as water_services
-from .helpers import brought, going_on, make_facility, point_of, rows_data
+from .helpers import always_in, brought, going_on, make_facility, point_of, rows_data
 from .test_stock import make_species, make_unit, stock_fish
 from .test_withdrawal_gate import edit_data
 
@@ -569,6 +571,102 @@ class GoneBeforeTheSampleTests(GoneTestCase):
         self.assertEqual(told(water_services.correct_probe_day, row, 'the late readings'), {self.a.pk})
         self.assertEqual(told(water_services.backfill_probe_days, units=[self.t1], first=self.day(5), last=self.day(4),
                               reason='history'), {self.a.pk})
+
+
+class HowFarATemperatureReachesTests(GoneTestCase):
+    """A temperature counts for the days nobody measured before it, so what it asks about ends at the last day measured in
+    the unit, at whichever of its places (`degree_days.unmeasured_since`): a farm that measures asks nothing of the years
+    before. Each case is asked twice, so bounded and of every fish there ever was: the same answer."""
+
+    def reached(self, point, days_ago=0):
+        return water_services.were_there([(point, None)], self.day(days_ago))
+
+    def loop(self, *days_ago):
+        """A loop T-01 is in (since always), measured at 9 °C on these days."""
+        loop = System.objects.create(name='RAS 1', code='R1', site=self.site, production_department=self.t1.production_department)
+        always_in(loop, self.t1)
+        for each in days_ago:
+            self.sample('9', each, loop)
+        return loop
+
+    def asked(self, point, value='0.4', days_ago=0):
+        """What a sample at the point is refused with: the fingerprint of the change, None when it is saved. Undone."""
+        with transaction.atomic():
+            try:
+                water_services.record(self.user, point=point, source='manual', measured_at=timezone.now() - timedelta(
+                    days=days_ago), values={'temperature_c': Decimal(value)})
+                found = None
+            except WithdrawalChanged as refused:
+                found = refused.change.fingerprint
+            transaction.set_rollback(True)
+        return found
+
+    def assertReaches(self, point, batches, asks, days_ago=0):
+        self.assertEqual(self.reached(point, days_ago), batches)
+        bounded = [self.asked(point, value, days_ago) for value in ('0.4', '3', '12')]
+        with mock.patch.object(water_services, 'unmeasured_since', lambda units, day: {}):
+            self.assertEqual(self.reached(point, days_ago), {self.a.pk})            # every fish there ever was: A
+            self.assertEqual(bounded, [self.asked(point, value, days_ago) for value in ('0.4', '3', '12')])
+        self.assertEqual(any(bounded), asks)
+
+    def test_a_tank_never_measured_is_asked_of_every_fish_it_ever_held(self):
+        self.harvest()
+        self.assertReaches(point_of(self.t1), {self.a.pk}, asks=True)
+
+    def test_a_new_point_reaches_back_to_the_last_day_of_the_old_one(self):
+        self.sample('9', 15)
+        self.harvest()
+        self.assertReaches(point_of(self.t1, 'bottom_drain'), set(), asks=False)
+
+    def test_a_point_measured_while_the_fish_were_there_reaches_them(self):
+        """A was there on the days 22 to 20 days ago after the last day measured: they count no more than the sample."""
+        self.sample('5.5', 23)
+        self.harvest()
+        self.assertReaches(point_of(self.t1, 'bottom_drain'), {self.a.pk}, asks=True)
+
+    def test_what_the_loop_measured_is_the_tanks_too(self):
+        self.loop(18)
+        self.harvest()
+        self.assertReaches(point_of(self.t1), set(), asks=False)
+
+    def test_what_the_loop_measured_after_the_tank_left_it_is_not(self):
+        """The loop is measured to this day; of its days T-01 has those up to its move, the last of them 18 days ago, or,
+        when the loop was not measured then, none."""
+        loop = self.loop(18, 5)
+        with sealing.system('test fixture: a move then'), withdrawal_gate.opened('test fixture: a move then'):
+            Tank.objects.filter(pk=self.t1.pk).update(system=None)
+            at = timezone.now() - timedelta(days=12)
+            UnitSystemPeriod.objects.filter(unit=self.t1, system=loop).update(valid_to=at)
+            UnitSystemPeriod.objects.filter(unit=self.t1, system=None).update(valid_from=at)
+        self.harvest()
+        self.assertReaches(point_of(self.t1), set(), asks=False)
+        water_services.void(self.user, WaterMeasurement.objects.get(point=point_of(loop), measured_at__date=self.day(18)), 'typed twice')
+        self.assertEqual(self.reached(point_of(self.t1)), {self.a.pk})
+
+    def test_a_point_replaced_since_was_the_tanks_while_it_stood(self):
+        self.sample('9', 15)
+        point_of(self.t1, 'bottom_drain')
+        with withdrawal_gate.opened('test fixture: a point taken away'):
+            SamplingPoint.objects.filter(unit=self.t1, kind='middle').update(is_active=False, inactive_since=timezone.now() - timedelta(days=14))
+        self.harvest()
+        self.assertReaches(point_of(self.t1, 'bottom_drain'), set(), asks=False)
+
+    def test_the_first_temperature_counts_for_the_days_of_years_ago(self):
+        """A bath, a harvest 25 days after it and no temperature, all of it three years ago: the first one measured in the
+        tank brings the harvest inside the withdrawal, and it is asked about. No age ends that: what bounds it is that a
+        tank is measured for the first time once."""
+        harvest = self.harvest()
+        years = timedelta(days=3 * 365)
+        with withdrawal_gate.opened('test fixture: three years ago'), sealing.system('test fixture: three years ago'):
+            StockOperation.objects.update(date=F('date') - years)
+            Treatment.objects.update(start_date=F('start_date') - years, end_date=F('end_date') - years)
+            Batch.objects.update(input_date=F('input_date') - years)
+        with self.assertRaises(WithdrawalChanged) as asked:
+            self.sample()
+        self.assertEqual([found.operation_id for found in asked.exception.change.harvested], [harvest.pk])
+        self.sample(withdrawal_ack=asked.exception.change.fingerprint)
+        self.assertEqual(self.reached(point_of(self.t1)), {self.a.pk})               # of today still: today has no day before it
+        self.assertEqual(water_services.were_there([(point_of(self.t1), None)], self.today + timedelta(days=1)), set())
 
 
 class GoneBeforeTheEditTests(GoneTestCase):

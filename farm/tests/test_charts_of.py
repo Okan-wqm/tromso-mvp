@@ -142,7 +142,10 @@ class ChartsOfTests(ChartsOfCase):
         count(units[:2])                                            # warm what the first call loads once
         two, eight = count(units[:2]), count(units)
         self.assertEqual(len(two), len(eight))
-        self.assertLessEqual(len(eight), 6, [query['sql'][:90] for query in eight])
+        # Four say whose fish are there from yesterday on (`Presence.of_units`, since): the sum of each batch in the units, the
+        # batches with a line since, the fish of those before it and their lines since, where it was every line there ever
+        # was in one; then the species, their limits and the units of the loops.
+        self.assertLessEqual(len(eight), 7, [query['sql'][:90] for query in eight])
         sql = ' '.join(query['sql'] for query in eight)
         self.assertNotIn(read.WaterMeasurement._meta.db_table, sql)        # the water is the caller's: not read again
         self.assertNotIn(SamplingPoint._meta.db_table, sql)

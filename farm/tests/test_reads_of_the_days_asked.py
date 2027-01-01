@@ -6,6 +6,7 @@ left a unit before the days asked is neither found nor folded, nor is what was f
 - a page's GET reads a batch's lines once, a write reads them anew;
 - and the guard: years of closed batches added to a small farm add no row to what the pages and the saves of daily work
   read (rows, never time: a machine's hour says nothing)."""
+from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -357,13 +358,14 @@ class ClosedYearsTests(MixedFarm):
     """THE guard: a page of daily work and a save read no more rows on a farm with years of closed batches behind it. The
     farm has two such years from the start (its lists are full), and three older ones are added."""
 
-    # A list's filter names every batch there ever was, a row each. Nothing else goes back through the years: a new reader here
-    # is a page or a save that costs more every year. Ask `batches_since`, not `batches_ever_in`.
-    NAMED = ('farm/feeding/pages.py:_batch_choices for ',)
-
-    # The reports due are asked for every week and month since the site reports: they read a row a stay and its batch, never a
-    # row a line or a day (Presence.whether).
-    A_STAY = {'farm/stock/read.py:whether for reports/due.py': 1, 'reports/due.py:_site for ': 1}
+    # What goes back through the years, and how many rows a batch gone it may read. Nothing else does: a new reader here is a page
+    # or a save that costs more every year. Ask `batches_since`, not `batches_ever_in`.
+    A_BATCH = {
+        # a list's filter names every batch there ever was, a row each: the list is read once (core.query.named)
+        'core/query.py:named for farm/feeding/views.py:': 1,
+        # the reports due are asked for every week and month since the site reports: they read a row a stay and its batch,
+        # never a row a line or a day (Presence.whether)
+        'farm/stock/read.py:whether for reports/due.py': 1, 'reports/due.py:_site for ': 1}
 
     def setUp(self):
         super().setUp()
@@ -375,10 +377,12 @@ class ClosedYearsTests(MixedFarm):
             self.bath = Medicine.objects.create(name='Salmosan vet.', kind='lice', administration='bath',
                                                 active_substance='azamethiphos', lice_report_code='AZAMETHIPHOS')
             MedicineWithdrawal.objects.create(medicine=self.bath, species=None, days=7, safety_margin_pct=0, note='')
+        for unit in self.units:                                            # a farm that measures its tanks, last week too
+            self.water('13', unit=unit, hours=24 * 7)
         self.close(years=(1, 2))
 
-    def close(self, years):
-        return close_batches(self.user, self.units, self.salmon, self.feed, self.today, years)
+    def close(self, years, units=None):
+        return close_batches(self.user, units or self.units, self.salmon, self.feed, self.today, years)
 
     def seen(self, unit, day):
         """What the dialog showed of the bath the saves record (`brought`)."""
@@ -400,11 +404,11 @@ class ClosedYearsTests(MixedFarm):
                 found[name] = rows
             return found
         before = count()
-        stays = len(self.close(years=(3, 4, 5)))
+        batches = len(self.close(years=(3, 4, 5)))
         more = {}
         for name, rows in count().items():
-            grown = {reader: count for reader, count in (rows - before[name]).items() if not reader.startswith((*self.NAMED, *but))
-                     and count > stays * next((each for start, each in self.A_STAY.items() if reader.startswith(start)), 0)}
+            grown = {reader: count for reader, count in (rows - before[name]).items() if not (but and reader.startswith(but))
+                     and count > batches * next((each for start, each in self.A_BATCH.items() if reader.startswith(start)), 0)}
             if grown:
                 more[name] = grown
         self.assertFalse(more, 'read more rows because of batches closed years ago:\n' + '\n'.join(
@@ -452,6 +456,33 @@ class ClosedYearsTests(MixedFarm):
             'a water sample': saved(water_services.record, point=point_of(self.t4), source='manual', measured_at=timezone.now(),
                                     values={'temperature_c': D(12)}),
         })
+
+    def test_the_first_temperature_of_a_tank_reads_the_fish_it_ever_held_and_the_second_none_of_them(self):
+        """The one save that goes back through the years: the first temperature of a tank nobody ever measured counts for every
+        day before it, so the withdrawal of every batch that was there is worked out again (farm.water.services.were_there;
+        that it can move one of years ago: test_withdrawal_locks, HowFarATemperatureReachesTests). Its cost is some 60 rows a
+        batch, its three lines and two courses for the lock and for the guard before and after the write, never the days it was
+        fed, and it is paid once."""
+        tank = make_unit('T-09', self.hall)
+        point = point_of(tank)
+
+        def sampled():
+            with transaction.atomic(), rows_read() as rows:
+                water_services.record(self.root, point=point, source='manual', measured_at=timezone.now(),
+                                      values={'temperature_c': D(12)})
+                transaction.set_rollback(True)
+            return rows
+        self.close((1, 2), [tank])
+        few = sampled()
+        made = len(self.close((3, 4, 5), [tank]))
+        more = sampled() - few
+        self.assertEqual(more['farm/stock/read.py:there_since_each for farm/water/services.py:were_there'], 2 * made)
+        self.assertLessEqual(max(more.values()), 12 * made, more)
+        water_services.record(self.root, point=point, source='manual', measured_at=timezone.now() - timedelta(days=1),
+                              values={'temperature_c': D(12)})
+        second = sampled()
+        self.close((6, 7), [tank])
+        self.assertEqual(sampled(), second)
 
     def test_the_questions_before_a_delete(self):
         """What holds the record is asked of the fish there now, once for all that would go with it, and the years of

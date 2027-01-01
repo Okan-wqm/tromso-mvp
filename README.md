@@ -8019,7 +8019,8 @@ from which device, how late) is logged. The server side is built; the push trans
   log's own form of a word, `core/sentences.py`), and `Alarm.said` says it in the language in force: on the alarms' pages,
   the company overview, a tank's water track and a flood's line, and in every message, in its recipient's language,
   whatever language the worker runs in (its limit in bytes is counted in the language sent). A figure is written as the
-  language writes one (5,50 in Norwegian and Turkish), a place, a device and a unit as they are. Each says the place
+  language writes one (5,50 in Norwegian and Turkish), a place, a device and a unit as they are, but for a sampling point's
+  name while it is the one the product gave it (`SamplingPoint.named`, `core/seeded.py`: "T-01 · Midten"). Each says the place
   first, then what is wrong, then how bad: a message cut short keeps its tank. `Alarm.summary` stays the same sentence in
   English at rest: for the log's name of it, a search and a person in the database; an alarm of before 0035 has only
   that, and says it. Nothing a sentence does not say is among its parts, so a value kept back (an alarm handed over

@@ -31,6 +31,7 @@ from django.utils.translation import gettext_lazy as _, ngettext
 from core import seeded
 from core.sealing import sealed
 from core.models import ActiveManager, AuditedModel
+from core.sentences import joined
 
 from .equipment import Equipment
 from .site import zone_of
@@ -260,6 +261,11 @@ class SamplingPoint(AuditedModel):
         constraints = [*_checks(), *_uniques()]
 
     shown_name = seeded.shown('name')
+
+    def named(self, by=' › '):
+        """'T-01 › Middle' as a sentence of parts (core.sentences): what keeps it says a name the product gave in the language of
+        whoever reads it, and a name the farm gave as typed."""
+        return joined(by, [self.owner.code, self.shown_name])
 
     def __str__(self):
         return f'{self.owner.code} › {self.shown_name}'

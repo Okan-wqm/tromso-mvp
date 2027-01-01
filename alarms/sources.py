@@ -115,7 +115,7 @@ def mirror(event):
             summary = say('%(device)s · %(what)s', what=found,
                           device=channel.device.code if channel is not None else f'#{event.channel_no}')
         else:
-            place = f'{binding.target}, {binding.system.site.name}' if binding.system_id else str(binding.target)
+            place = f'{binding.target}, {binding.system.site.name}' if binding.system_id else _target_said(binding.target)
             summary = say('%(place)s · %(what)s · %(channel)s', place=place, what=found, channel=str(binding.channel))
     alarm = services.open_alarm(
         at=event.opened_at, severity=event.rule.severity, summary=summary,
@@ -278,9 +278,12 @@ def _kept_back(where, what, severity):
 
 def _place_said(point, unit=None, system=None):
     """'T-01 · Middle', or the unit's or the system's code without a point."""
-    if point is not None:
-        return f'{getattr(point.owner, "code", point.owner)} · {point.name}'
-    return (unit or system).code
+    return point.named(' · ') if point is not None else (unit or system).code
+
+
+def _target_said(target):
+    """What a channel is bound to: a point ('T-01 › Middle'), a system or a piece of equipment."""
+    return target.named() if isinstance(target, SamplingPoint) else str(target)
 
 
 def _of_a_trial(reading, unit, now, works):
@@ -1092,7 +1095,7 @@ def _probe_subjects(oxygen_pass, failed, now):
             summary = ''
             if holds:
                 summary = _text(_('%(place)s: the oxygen probe %(probe)s is silent; the oxygen is measured otherwise (by '
-                                  'hand or by another probe).'), place=str(binding.target), probe=str(channel))
+                                  'hand or by another probe).'), place=_target_said(binding.target), probe=str(channel))
             # where it is: read with the probes (sensors.alarms.silent_probes: the device's site, the place's
             # department), and only for a warning that holds (review 4 of the branch, L2)
             subjects.append(system_subject(

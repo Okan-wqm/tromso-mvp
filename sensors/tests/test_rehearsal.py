@@ -296,6 +296,14 @@ class FormTests(DialogPages, Played):
         rule.refresh_from_db()
         self.assertEqual(rule.threshold, 5)
 
+    def test_a_channel_with_no_place_then_says_so(self):
+        """Its readings are judged by no pass: no number, and not "no readings" either."""
+        loose = make_channel(self.device, 'flow_m3_h', code='LOOSE', reduction='all')
+        old, props = self.pages(channel=loose.pk)
+        cells = next(block for block in props['after'] if block['kind'] == 'table')['rows'][0]['cells']
+        self.assertEqual((cells['would']['text'], cells['days']['text']), ('—', 'Not placed in these days'))
+        self.assertContains(old, 'Not placed in these days')
+
     def test_what_cannot_be_tried_says_why(self):
         for changes, text in (({'kind': 'no_data', 'threshold': ''}, 'cannot be tried'),
                               ({'threshold': ''}, 'cannot be tried yet')):

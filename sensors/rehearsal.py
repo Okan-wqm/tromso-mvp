@@ -63,8 +63,8 @@ class Opening:
 @dataclass
 class Played:
     """One channel's answer: what would have opened, `unsure` why that is not certain (UNSTORED, CAME_LATE; none: it is),
-    `days` the days with readings on the clock of the channel's place (`zone`, its last one's), `opened` how many events the
-    saved rule did open."""
+    `days` the days with readings on the clock of the channel's place (`zone`, its last one's; None: it had no place, where
+    no rule is judged), `opened` how many events the saved rule did open."""
     channel: object
     openings: list = field(default_factory=list)
     unsure: set = field(default_factory=set)

@@ -474,6 +474,16 @@ class SampleVoidForm(VoidForm):
                                             'struck through, with this reason.')
 
 
+class DayAgainForm(VoidForm):
+    """The stock's void form, said of a closed temperature day that is worked out again (farm/water/days_page.py)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['reason'].label = _('Reason')
+        self.fields['reason'].help_text = _('E.g. “the sensor hung in another tank that day”. The day as it was stays in the '
+                                            'list, voided, with this reason.')
+
+
 # ---- limits ---------------------------------------------------------------------------------------------
 WATER_LIMIT_TABS = [
     ('limit', _('Limit'), ['species', 'parameter', 'water_type',

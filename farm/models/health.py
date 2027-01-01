@@ -858,6 +858,11 @@ class WithdrawalFloor(models.Model):
         day = day_name(self.not_before) if self.not_before else 'unknown'
         return f'{self.treatment_id} · {self.batch_id}: not before {day}'
 
+    def holds_on(self, day):
+        """Whether it still holds its fish on `day`: not lifted, and its own day not come (one without a day: until it is
+        lifted)."""
+        return self.lifted_at is None and (self.not_before is None or self.not_before > day)
+
 
 class ClosingBaseline(models.Model):
     """A withdrawal as it stood when a catch-up of probe days began that its first step did not finish
@@ -897,7 +902,8 @@ class ClosingCatchUp(models.Model):
     R1): nothing is freed earlier than the run that began the catch-up, had it closed every day then, followed by the
     normal closings (review 4, R4-4). A clock change ends it: once no place is on its clock, its days are no longer
     pending, the catch-up ends with them not closed, and that is logged as an error (review 4, R4-5). Written with the
-    first step that leaves days to close; never shown, never changed."""
+    first step that leaves days to close, and never changed; Water chemistry › Temperature days says it while it is there
+    (farm/water/degree_days.py `catch_ups`)."""
 
     id = models.BigAutoField(primary_key=True)
     created_at = models.DateTimeField(_('Begun at'), auto_now_add=True)

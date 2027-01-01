@@ -431,7 +431,7 @@ def sealed_ids(cls):
             cls.alarm, cls.notification, cls.second_batch, cls.escape.escape_record, cls.harvest.harvest_record,
             *cls.sealed_batch.movements.values_list('operation', flat=True).distinct(),
             *cls.second_batch.movements.values_list('operation', flat=True).distinct(),
-            *([cls.taking] if getattr(cls, 'taking', None) is not None else [])]
+            *(getattr(cls, name) for name in ('taking', 'sealed_day', 'sealed_floor') if getattr(cls, name, None) is not None)]
     # (The mixed batch's line into X's tank is not tried as a route's argument: a stock line's id is a short number,
     # which the walk cannot take out of a page; no route names a stock line. Its log entry is in the walk's lists. The
     # same for the taking's line and its draw (build_sealed_medicine): its operation is tried, the store's void's.)
@@ -498,6 +498,19 @@ def take_for(cls, treatment, day, quantity=Decimal('0.4')):
     treatment.refresh_from_db()
     return store.draw_for_treatment(cls.boss, treatment=treatment, location=cls.cabinet, lot=cls.medicine_lot, day=day,
                                     quantity=quantity)
+
+
+@withdrawal_gate.opened('test fixture: a closed temperature day and a floor of X written straight in the database')
+def build_sealed_withdrawal(cls):
+    """What X's withdrawal is counted from: a closed temperature day at its first tank and a floor under its course, each with
+    the dialog that works the one out again and lifts the other. Numbered high, as the alarm of X is."""
+    from farm.models import ProbeDay, WithdrawalFloor
+    cls.sealed_day = ProbeDay.objects.create(
+        id=987600005, point=cls.sealed_point, day=cls.today - timedelta(days=1), channel_no=987601, mean_c=Decimal('9.5'),
+        covered_seconds=86400, hours=24, readings=24, ranged=True, hours_needed=20, hold_seconds=3600, counts=True, how='closed')
+    cls.sealed_floor = WithdrawalFloor.objects.create(id=987600006, treatment=cls.treatment, batch=cls.sealed_batch,
+                                                      not_before=cls.today + timedelta(days=40), origin='landing',
+                                                      reason='XQZ the vet asked for it')
 
 
 def build_sealed_medicine(cls):

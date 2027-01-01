@@ -5,7 +5,7 @@ server's reasons on their fields (422) and goes back where it was opened (`next`
 (`drawer`) and every row the withdrawal line (`unit_withdrawals`).
 
 Who may do what (config/access.py): reading a page needs view on its records, recording add, voiding delete;
-a treatment's last day is changed with change. The buttons a person cannot use are not shown, and the views
+a treatment's last day is changed, and a floor under a withdrawal lifted, with change. The buttons a person cannot use are not shown, and the views
 refuse them too. The withdrawal line is shown to everyone who sees the units: it is food safety."""
 from datetime import timedelta
 from urllib.parse import urlencode
@@ -24,21 +24,24 @@ from core.dates import read_day
 from core.ui import is_next
 from core.platform import unknown_withdrawal_days
 
-from .. import recording
-from ..forms.health import LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm
+from .. import recording, words
+from ..forms.health import FloorLiftForm, LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm
 from ..forms.stock import VoidForm
 from ..handling import passed
-from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, Tank, Treatment
+from ..handling.withdrawal import harvest_from
+from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, Tank, Treatment, WithdrawalFloor
 from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
-from ..stock.dates import earliest, shown_date
+from ..stock.dates import earliest, earliest_today, shown_date
 from ..stock.services import AlreadyRecorded
+from ..templatetags.health import held_until
+from ..water import degree_days
 from . import dose, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
 LICE_WEEKS = 12        # the weeks of site averages the lice page shows
-UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY = 'withdrawal', 'vaccinations', 'last-day'
+UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY, FLOOR = 'withdrawal', 'vaccinations', 'last-day', 'floor'
 
 
 def _context(perm, **extra):
@@ -129,6 +132,8 @@ def _filtered_treatments(params, request):
         treatments = treatments.filter(medicine__kind=MedicineKind.VACCINE)
     elif params['show'] == LAST_DAY:
         treatments = treatments.filter(pk__in=[treatment.pk for treatment in read.last_days_open()])
+    elif params['show'] == FLOOR:
+        treatments = treatments.filter(pk__in={floor.treatment_id for floor in withdrawal.holding_floors()})
     elif params['show'] != UNDER_WITHDRAWAL:
         params['show'] = ''
     batch = chosen['batch']
@@ -197,6 +202,15 @@ def treatments(request):
     past = passed.facts_by((ack for treatment in rows for ack in treatment.acknowledgements.all()), 'treatment_id')
     floors = withdrawal.floors_said(rows)
 
+    def lift_urls(treatment):
+        """[(the batch's code, the dialog that lifts its floor)] of a live treatment's floors that still hold somebody, for a
+        person with Treatments: Edit."""
+        if not can_change or treatment.is_deleted or treatment.pk not in floors:
+            return []
+        today = earliest_today(treatment.units.all())
+        return [(floor.batch.code, dialog_url('farm:floor_lift', here, args=[floor.pk]))
+                for floor, _said in floors[treatment.pk] if floor.holds_on(today)]
+
     def take_url(treatment):
         """Take from the store, on a live treatment whose medicine comes from the store, for a person who records in the
         store (SPEC 4.1)."""
@@ -223,7 +237,8 @@ def treatments(request):
                              and not taken.get(treatment.pk)),
                'paperwork_missing': bool(read.missing_paperwork(treatment)),
                'paperwork_url': paperwork_url(treatment), 'take_url': take_url(treatment),
-               'past': past.get(treatment.pk, []), 'floors': floors.get(treatment.pk, [])}
+               'past': past.get(treatment.pk, []), 'floors': [said for _floor, said in floors.get(treatment.pk, [])],
+               'lift_urls': lift_urls(treatment)}
               for treatment in rows],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d treatment', '%(count)d treatments', page.paginator.count) % {
@@ -231,7 +246,7 @@ def treatments(request):
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:treatments'),
         record_url=dialog_url('farm:treatment_record', here) if request.user.has_perm(TREATMENTS['add']) else '',
-        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY,
+        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY, by_a_floor=FLOOR,
         # The courses whose unknown end has stopped holding fish (withdrawal rule 8), with what gives each an end.
         unresolved=[withdrawal.unresolved_text(batch, held) for batch, held in withdrawal.unresolved()],
         unknown_days=unknown_withdrawal_days(),
@@ -385,6 +400,35 @@ def void_treatment(request, pk):
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_void.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_void.html', {**context, 'form': VoidForm()})
+
+
+@permission_required(TREATMENTS['change'], raise_exception=True)
+def lift_floor(request, pk):
+    """Lifts a floor under a withdrawal (services.lift_floor), with the reason: the withdrawal then ends where the days counted
+    put it. The withdrawal guard's question is asked before anything is written, and where a second person must approve it is
+    refused here as everywhere."""
+    floor = get_object_or_404(WithdrawalFloor.objects.select_related('treatment__medicine', 'batch', 'lifted_by'), pk=pk)
+    back = _back(request, reverse('farm:treatments'))
+    held = withdrawal.end_of(floor.treatment, floor.batch_id)
+    context = _context(TREATMENTS['view'], heading=_('Lift the floor of a withdrawal'), back_url=back, floor=floor,
+                       reached=held is not None, catching_up=bool(degree_days.catch_ups()),
+                       days_give=harvest_from(held.worked_out, held.estimated) if held is not None else '',
+                       submit=words.LIFT_THE_FLOOR)
+    if request.method == 'POST':
+        form = FloorLiftForm(request.POST)
+        if form.is_valid():
+            try:
+                services.lift_floor(request.user, floor, form.cleaned_data['reason'],
+                                    withdrawal_ack=form.cleaned_data['withdrawal_ack'])
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, (_('The floor is lifted. The withdrawal of %(batch)s from this treatment: %(until)s.') % {
+                    'batch': floor.batch.code, 'until': held_until(withdrawal.end_of(floor.treatment, floor.batch_id))})
+                                 if held is not None else _('The floor is lifted.'))
+                return done(request, back)
+        return dialogs.page(request, 'farm/floor_lift.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/floor_lift.html', {**context, 'form': FloorLiftForm()})
 
 
 # ---- sea-lice counts ----------------------------------------------------------------------------------

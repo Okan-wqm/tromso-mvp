@@ -793,7 +793,7 @@ def _carry_floors(user, replaced, treatment):
     with sealing.system('the floors of a treatment entered again in its place: each goes on holding its fish'):
         today = _today(list(treatment.units.all()))
         floors = [floor for floor in WithdrawalFloor.objects.filter(treatment=replaced, lifted_at__isnull=True)
-                  if floor.not_before is None or floor.not_before > today]
+                  if floor.holds_on(today)]
         reached = {part.batch.pk for part in withdrawal.of_treatments([treatment])[treatment.pk]} if floors else set()
         for floor in floors:
             if floor.batch_id in reached:

@@ -1,0 +1,11 @@
+{% load i18n health dates %}{% comment %} The floor to be lifted (farm/floor_lift.html). Drawn by the classic dialog and, as text blocks (core.formpanels.blocks_of), by the new look's dialog page: one source of its words. {% endcomment %}
+<p class="confirm-question">{% blocktrans trimmed with batch=floor.batch.code %}Lift the floor that holds the medicine withdrawal of {{ batch }}?{% endblocktrans %}</p>
+<ul class="op-lines">
+  <li>{{ floor.treatment.what }} · {% blocktrans trimmed with start=floor.treatment.start_date|date:"DATE_FORMAT" end=floor.treatment.end_date|date:"DATE_FORMAT" %}from {{ start }} to {{ end }}{% endblocktrans %}</li>
+  <li>{% if floor.not_before %}{% blocktrans trimmed with date=floor.not_before|date:"DATE_FORMAT" %}With the floor, no harvest before {{ date }}{% endblocktrans %}{% else %}{% trans "With the floor, no end until it is lifted" %}{% endif %}</li>
+  <li>{% if reached %}{% blocktrans trimmed with end=days_give %}By the days counted: {{ end }}{% endblocktrans %}{% else %}{% trans "The treatment no longer reaches these fish." %}{% endif %}</li>
+  <li>{% blocktrans trimmed with why=floor.get_origin_display when=floor.created_at|company_clock|date:"DATE_FORMAT" reason=floor.reason %}Set on {{ when }} ({{ why }}): {{ reason }}{% endblocktrans %}</li>
+  {% if floor.lifted_at %}<li>{% blocktrans trimmed with name=floor.lifted_by.get_username when=floor.lifted_at|company_clock|date:"DATE_FORMAT" reason=floor.lift_reason %}Lifted on {{ when }} by {{ name }}: {{ reason }}{% endblocktrans %}</li>{% endif %}
+</ul>
+<p>{% trans "The withdrawal then ends where the days counted put it. Lift it only when that earlier end is known to be right, e.g. the vet says so. If fish held today would go free earlier, you are asked before anything is saved." %}</p>
+{% if catching_up %}<p class="notice notice-warning">{% trans "The closing of the temperature days is catching up after a stop: its next step can set a floor lifted now again. Wait until it is done (Water chemistry › Temperature days says so)." %}</p>{% endif %}

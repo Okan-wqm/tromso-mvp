@@ -64,7 +64,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import platform
-from farm.models import Batch, ProbeDay, ProbeDayClosing, Tank, WaterMeasurement
+from farm.models import Batch, ClosingCatchUp, ProbeDay, ProbeDayClosing, Tank, WaterMeasurement
 from farm.models.site import zone_of
 from farm.models.water_point import local_time, site_of
 from farm.stock.dates import end_of, shown_date, start_of
@@ -967,3 +967,27 @@ def probe_days_of(units):
 def probe_day(pk):
     """The probe day row of that id, or None."""
     return ProbeDay.objects.filter(pk=pk).first()
+
+
+@dataclass(frozen=True)
+class CatchUp:
+    """A catch-up of closed days under way on one clock (farm.ClosingCatchUp), as far as it is now: since when, the last of
+    its days, and the last day closed on that clock (None: none yet)."""
+    clock: str
+    since: datetime
+    through: date
+    closed_through: date | None
+
+    @property
+    def left(self):
+        """How many of its days are not closed yet; a clock with no closed day begins with one (services._pending)."""
+        return 1 if self.closed_through is None else max((self.through - self.closed_through).days, 0)
+
+
+def catch_ups():
+    """[CatchUp] of the closing of the probe days (farm/water/services.py `catch_up_probe_days`) while one is under way, a
+    clock each; [] otherwise. The withdrawals it holds meanwhile are not counted here: some may be in confidential work."""
+    found = list(ClosingCatchUp.objects.order_by('timezone'))
+    last = dict(ProbeDayClosing.objects.filter(timezone__in=[each.timezone for each in found]).order_by()
+                .values('timezone').annotate(last=Max('day')).values_list('timezone', 'last')) if found else {}
+    return [CatchUp(each.timezone, each.created_at, each.through, last.get(each.timezone)) for each in found]

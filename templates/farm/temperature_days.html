@@ -1,8 +1,8 @@
 {% extends base_template %}
-{% load folded i18n dates farm_words %}
+{% load folded i18n dates farm_words readpage %}
 {% comment %} Water chemistry › Temperature days used for withdrawal (farm.water.days_page): the closed days of the temperature
    probes a medicine's degree-days are counted from, newest first, of a unit, a system or every place; filters in the
-   address. Read only. New look: farm/water/days_next.py.{% endcomment %}
+   address. A day is worked out again in a dialog (farm/temperature_day_again.html). New look: farm/water/days_next.py.{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
@@ -27,6 +27,7 @@
   </form>{% endfolded_filters %}
 </div>
 
+{% for line in catching_up %}{% notice "warning" as="p" %}{{ line }}{% endnotice %}{% endfor %}
 {% for line in closed %}<p class="muted">{{ line }}</p>{% endfor %}
 {% for line in unshown %}<p class="muted">{{ line }}</p>{% endfor %}
 <p class="units-count"><span>{{ count_line }}</span></p>
@@ -54,6 +55,7 @@
         <th scope="col">{% trans "For the withdrawal" %}</th>
         <th scope="col">{% trans "Measured" %}</th>
         <th scope="col">{% trans "How it was made" %}</th>
+        {% if may_work_out %}<th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th>{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -62,9 +64,10 @@
         <td class="nowrap"><time datetime="{{ day.day|date:'Y-m-d' }}">{{ day.day|date:"DATE_FORMAT" }}</time></td>
         <td>{{ row.place }}<span class="row-sub">{% blocktrans trimmed with number=day.channel_no %}Channel {{ number }}{% endblocktrans %}</span></td>
         <td class="num">{{ day.mean_c|floatformat:2 }} °C</td>
-        <td>{% if day.counts %}{% trans "Counts" as said %}{% include "ui/_chip.html" with kind="ok" text=said %}{% else %}{% trans "Does not count" as said %}{% include "ui/_chip.html" with kind="warning" text=said %}<span class="row-sub">{{ row.not_counted }}</span>{% endif %}</td>
+        <td>{% if day.counts %}{% trans "Counts" context "a temperature day" as said %}{% include "ui/_chip.html" with kind="ok" text=said %}{% else %}{% trans "Does not count" as said %}{% include "ui/_chip.html" with kind="warning" text=said %}<span class="row-sub">{{ row.not_counted }}</span>{% endif %}</td>
         <td>{{ row.measured }}<span class="row-sub">{% blocktrans trimmed with count=day.readings %}{{ count }} good readings{% endblocktrans %}</span></td>
         <td>{{ row.made }}{% if day.voided_at %}<span class="row-sub"><span class="ui-chip">{{ fw.voided }}</span></span><span class="row-sub">{{ row.voided }}</span>{% endif %}</td>
+        {% if may_work_out %}<td class="row-actions">{% if row.again_url %}<a class="ui-btn" href="{{ row.again_url }}" data-modal>{{ fw.work_out_again }}</a>{% endif %}</td>{% endif %}
       </tr>
       {% endwith %}{% endfor %}
     </tbody>

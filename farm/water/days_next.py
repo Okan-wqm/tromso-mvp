@@ -2,7 +2,7 @@
 the shared list page (island `list-page`, core/listprops.py), in the words of templates/farm/temperature_days.html."""
 from django.template.defaultfilters import floatformat
 from django.utils import formats
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, pgettext
 
 from core import listprops as L
 
@@ -15,11 +15,12 @@ def _row(row):
         'day': L.cell(formats.date_format(day.day, 'DATE_FORMAT'), strong=True),
         'place': L.cell(row.place, sub=[_('Channel %(number)s') % {'number': day.channel_no}]),
         'mean': L.cell(f'{floatformat(day.mean_c, 2)} °C'),
-        'counts': L.cell(chip=L.chip('ok', _('Counts')) if day.counts else L.chip('warning', _('Does not count')),
+        'counts': L.cell(chip=L.chip('ok', pgettext('a temperature day', 'Counts')) if day.counts else L.chip('warning', _('Does not count')),
                          sub=[row.not_counted]),
         'measured': L.cell(row.measured, sub=[_('%(count)s good readings') % {'count': formats.number_format(day.readings)}]),
         'made': L.cell(row.made, sub=[row.voided], chips=[L.chip('neutral', str(words.VOIDED))] if day.voided_at else ()),
-    }, voided=day.voided_at is not None)
+    }, [L.link(row.again_url, words.WORK_OUT_AGAIN, 'repeat', labelled=True)] if row.again_url else (),
+        voided=day.voided_at is not None)
 
 
 def days_props(request, context):
@@ -33,9 +34,10 @@ def days_props(request, context):
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
     ]
-    notices = [L.notice(f'closed-{at}', 'neutral', text, link=(context['history_url'], _('Water chemistry')) if at == 0 else None,
-                        whole=True)
-               for at, text in enumerate(context['closed'])]
+    notices = [L.notice(f'catching-up-{at}', 'warning', line) for at, line in enumerate(context['catching_up'])]
+    notices += [L.notice(f'closed-{at}', 'neutral', text, link=(context['history_url'], _('Water chemistry')) if at == 0 else None,
+                         whole=True)
+                for at, text in enumerate(context['closed'])]
     notices += [L.notice(f'unshown-{at}', 'neutral', line, whole=True) for at, line in enumerate(context['unshown'])]
     if context['filtered']:
         empty = {'title': _('No temperature day matches these filters.'),

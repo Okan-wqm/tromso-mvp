@@ -145,6 +145,12 @@ def withdrawal_reason(item):
 
 
 @register.filter
+def lift_label(batch):
+    """The action that lifts the floor under a batch's withdrawal: a treatment may have one for each batch it reached."""
+    return _('Lift the floor of %(batch)s') % {'batch': batch}
+
+
+@register.filter
 def unit_voidable(record):
     """Whether a treatment or a lice count is still inside the backdating window of every one of its units. What fish
     were given before they came is an answer about them, corrected whenever it is found wrong."""

@@ -20,7 +20,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from core.models import Profile
 from farm.models import WaterLimit
@@ -37,7 +37,7 @@ WATER = {'ph': '9.00', 'temperature_c': '12.0', 'salinity_ppt': '0.0', 'alkalini
          'oxygen_mg_l': '9.00'}
 # The same water at pH 7.00 and TAN 0.5: inside the limits on its basis.
 LOW = {**WATER, 'ph': '7.00', 'tan_mg_l': '0.500'}
-WHY = 'ionic strength above 0.5: outside the range of the Davies equation'
+WHY = 'ionic strength above 0.5, outside what the fresh-water formulas hold for'
 NH3 = 'nh3_n_mg_l'
 LABEL = 'Un-ionised ammonia (mg/L NH₃ as N)'
 
@@ -171,6 +171,10 @@ class AlarmTests(RefusedWaterCase):
         self.assertEqual((alarm.source, alarm.severity, alarm.parameter, alarm.site, alarm.production_department),
                          ('system', 'warning', NH3, self.bergen, self.hall))
         self.assertTrue(alarm.summary.startswith(f'T-02: {LABEL} cannot be evaluated: {WHY}'), alarm.summary)
+        # why the core refuses the water is said in the reader's language too, not only the words around it
+        for language, why in (('nb', 'utenfor det ferskvannsformlene gjelder for'), ('tr', 'tatlı su formüllerinin geçerli olduğu')):
+            with translation.override(language):
+                self.assertIn(why, alarm.said)
         self.assertLessEqual(len(alarm.summary), 300)
         self.run_pass(minutes=1)                                        # the same pass again: one alarm, not two
         self.assertEqual(self.open_alarms().count(), 1)

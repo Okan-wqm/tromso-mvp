@@ -13,7 +13,7 @@
       <p class="drawer-sub"><span class="badge badge-{{ unit.status }}">{{ unit.get_status_display }}</span>{% if unit.status_changed_at %} {% blocktrans trimmed with date=unit.status_changed_at|site_clock:unit.production_department.site|date:"DATE_FORMAT" %}since {{ date }}{% endblocktrans %}{% endif %}</p>
       {% if stock %}
       {% if stock.batches %}
-      <p class="drawer-line"><strong>{% for batch in stock.batches %}{% if not forloop.first %} + {% endif %}{{ batch.code }}{% endfor %}</strong> · {% with species=stock.batches.0.species %}{{ species.local_name|default:species.common_name }}{% endwith %} · {% blocktrans trimmed count days=drawer_days %}Stocked · {{ days }} day{% plural %}Stocked · {{ days }} days{% endblocktrans %}</p>
+      <p class="drawer-line"><strong>{% for batch in stock.batches %}{% if not forloop.first %} + {% endif %}{{ batch.code }}{% endfor %}</strong> · {% with species=stock.batches.0.species %}{{ species.local_name|default:species.common_name }}{% endwith %}{% if drawer_days is not None %} · {% blocktrans trimmed count days=drawer_days %}Stocked · {{ days }} day{% plural %}Stocked · {{ days }} days{% endblocktrans %}{% endif %}</p>
       {% endif %}
       {% if stock.cleaner %}<p class="drawer-line">{% blocktrans trimmed with fish=stock.cleaner_stock.count|fish biomass=stock.cleaner_stock.biomass_kg|kilos %}Cleaner fish: {{ fish }} fish, {{ biomass }}: not in the figures below, which are the production fish's.{% endblocktrans %}</p>{% endif %}
       {% endif %}
@@ -43,7 +43,7 @@
           <tbody>
             {% for share, fed in batch_rows %}
             <tr>
-              <td><span class="row-title">{{ share.batch.code }}</span><span class="row-sub">{{ share.batch.get_input_stage_display }} · {% blocktrans trimmed with date=share.since|date:"DATE_FORMAT" %}since {{ date }}{% endblocktrans %}{% if share.cleaner %} · {% trans "cleaner fish" %}{% endif %}{% if share.siblings > 1 %} · {{ share.percent_of_unit|percent }}{% endif %}</span><span class="row-sub">{% if share.batch.year_class %}{% trans "Year class" %} {{ share.batch.year_class }}{% else %}{% trans "No year class" %}{% endif %} · {% if share.batch.provenance %}{{ share.batch.get_provenance_display }}{% else %}{% trans "Farmed or wild-caught not given" %}{% endif %}{% if not share.batch.medicine_before %} · <span class="warn-text">{% trans "not asked whether they were given medicine before they came" %}</span>{% endif %} · <a href="{% url 'farm:stock_batch' share.batch.pk %}?unit={{ unit.pk }}" data-modal>{% trans "Batch details" %}</a></span></td>
+              <td><span class="row-title">{{ share.batch.code }}</span><span class="row-sub">{{ share.batch.get_input_stage_display }} · {{ share|since_said }}{% if share.cleaner %} · {% trans "cleaner fish" %}{% endif %}{% if share.siblings > 1 %} · {{ share.percent_of_unit|percent }}{% endif %}</span><span class="row-sub">{% if share.batch.year_class %}{% trans "Year class" %} {{ share.batch.year_class }}{% else %}{% trans "No year class" %}{% endif %} · {% if share.batch.provenance %}{{ share.batch.get_provenance_display }}{% else %}{% trans "Farmed or wild-caught not given" %}{% endif %}{% if not share.batch.medicine_before %} · <span class="warn-text">{% trans "not asked whether they were given medicine before they came" %}</span>{% endif %} · <a href="{% url 'farm:stock_batch' share.batch.pk %}?unit={{ unit.pk }}" data-modal>{% trans "Batch details" %}</a></span></td>
               <td class="num">{{ share.count|fish }}</td>
               <td class="num">{{ share.avg_weight_g|grams }}<span class="row-sub">{{ share|weighed_said }}</span></td>
               <td class="num">{{ share.biomass_kg|kilos }}</td>
@@ -68,7 +68,7 @@
         <div><dt>{% trans "Fed today" %}</dt><dd>{{ week.today_kg|feed_kg }}</dd>{% if week.today_meals %}<dd class="row-sub">{% blocktrans trimmed count meals=week.today_meals %}{{ meals }} meal{% plural %}{{ meals }} meals{% endblocktrans %}</dd>{% endif %}</div>
         <div><dt>{% trans "Last 7 days" %}</dt><dd>{{ week.kg|kilos }}</dd>{% if week.withheld %}<dd class="row-sub">{% trans "part of these days is in confidential work" %}</dd>{% endif %}</div>
       </dl>
-      <p class="capacity-note">{% if week.withheld %}{% trans "Feed rate over the last 7 days: not shown, part of these days is in confidential work" %}{% else %}{% blocktrans trimmed with rate=week.sfr|percent:2 %}Feed rate {{ rate }} of the biomass a day over the last 7 days{% endblocktrans %}{% endif %} · {% if weighed_days is None %}{% trans "biomass as stocked" %}{% elif stock.as_stocked %}{% blocktrans trimmed count days=weighed_days %}biomass as stocked {{ days }} day ago{% plural %}biomass as stocked {{ days }} days ago{% endblocktrans %}{% else %}{% blocktrans trimmed count days=weighed_days %}biomass as weighed {{ days }} day ago{% plural %}biomass as weighed {{ days }} days ago{% endblocktrans %}{% endif %}{% if week.feed_hidden %} · {% trans "feed in use: not shown, in confidential work" %}{% elif week.feed %} · {% blocktrans trimmed with feed=week.feed %}feed in use: {{ feed }}{% endblocktrans %}{% endif %}</p>
+      <p class="capacity-note">{% if week.withheld %}{% trans "Feed rate over the last 7 days: not shown, part of these days is in confidential work" %}{% else %}{% blocktrans trimmed with rate=week.sfr|percent:2 %}Feed rate {{ rate }} of the biomass a day over the last 7 days{% endblocktrans %}{% endif %} · {% if weighed_unread %}{% if stock.as_stocked %}{% trans "biomass as stocked, the day not shown" %}{% else %}{% trans "biomass as weighed, the day not shown" %}{% endif %}{% elif weighed_days is None %}{% trans "biomass as stocked" %}{% elif stock.as_stocked %}{% blocktrans trimmed count days=weighed_days %}biomass as stocked {{ days }} day ago{% plural %}biomass as stocked {{ days }} days ago{% endblocktrans %}{% else %}{% blocktrans trimmed count days=weighed_days %}biomass as weighed {{ days }} day ago{% plural %}biomass as weighed {{ days }} days ago{% endblocktrans %}{% endif %}{% if week.feed_hidden %} · {% trans "feed in use: not shown, in confidential work" %}{% elif week.feed %} · {% blocktrans trimmed with feed=week.feed %}feed in use: {{ feed }}{% endblocktrans %}{% endif %}</p>
       {% endwith %}
       <ul class="feeding-window" role="list">
         {% for share, fed in batch_rows %}{% with window=fed.window %}
@@ -151,7 +151,7 @@
         {% endwith %}{% endfor %}
       </ol>
       {% else %}
-      <p class="muted">{% trans "No feeding recorded in this unit yet." %}</p>
+      <p class="muted">{% trans "No feeding in this unit to show." %}</p>
       {% endif %}
       <p><a href="{{ feeding_list_url }}">{% blocktrans trimmed with unit=unit.code %}All feeding records of {{ unit }}{% endblocktrans %}</a></p>
     </section>
@@ -183,7 +183,7 @@
         {% endwith %}{% endfor %}
       </ol>
       {% else %}
-      <p class="muted">{% trans "Nothing recorded in this unit yet." %}</p>
+      <p class="muted">{% trans "Nothing of this unit to show." %}</p>
       {% endif %}
       <p><a href="{{ records_url }}">{% blocktrans trimmed with unit=unit.code %}All stock records of {{ unit }}{% endblocktrans %}</a></p>
     </section>

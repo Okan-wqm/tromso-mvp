@@ -2,11 +2,24 @@
 the cell's owner has not granted. Declared once here, read by the managers. Farm records are facts (an `oversee`
 holder sees them); the unit and the system themselves are sealed only while today is inside a cell, so a booking for next
 month never hides the fish a technician feeds today."""
-from core.sealing import EXEMPT, declare
+from django.db.models import Exists, OuterRef, Q, Sum
+
+from core.sealing import EXEMPT, declare, hidden, seal_of, unsealed
+
+
+def _in_an_open_unit(part):
+    """Whether fish of the batch (OuterRef('pk')) are in a unit not hidden from the person today, as stored."""
+    from . import models as m
+    unit_hidden = hidden(seal_of(m.Tank), part)
+    lines = unsealed(m.StockMovement).filter(batch=OuterRef('pk'), operation__is_deleted=False).order_by()
+    if unit_hidden is not None:
+        lines = lines.filter(~Exists(unsealed(m.Tank).filter(unit_hidden, pk=OuterRef('unit'))))
+    return Exists(lines.values('unit').annotate(fish=Sum('count_delta')).filter(fish__gt=0))
 
 
 def declare_all():
     from . import models as m
+    from .models.stock import MovementKind
 
     # The places themselves, while today is inside a cell.
     declare(m.Tank, part='systems', unit='pk')
@@ -24,7 +37,7 @@ def declare_all():
     # The stock: each line on its unit and day; an operation, a batch shown while one of its lines is.
     declare(m.StockMovement, unit='unit', day='operation__date')
     declare(m.StockOperation, any_of=('farm.StockMovement', 'operation'))
-    declare(m.Batch, any_of=('farm.StockMovement', 'batch'))
+    declare(m.Batch, any_of=('farm.StockMovement', 'batch'), there=_in_an_open_unit, made_by=Q(kind=MovementKind.INPUT))
     declare(m.EscapeRecord, via=('operation',))
     declare(m.DeliveryRecord, via=('operation',))
     declare(m.HarvestRecord, via=('operation',))

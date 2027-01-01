@@ -13,6 +13,7 @@ from core import listprops as L
 from core.dates import company_zone
 from core.formprops import when
 from farm.templatetags.water import age, short_age
+from farm.water import unshown
 
 from .lists import DASH, moment
 from .templatetags.sensors import measured
@@ -32,6 +33,8 @@ def live_props(request, rows):
     def state(row):
         if row['channel'].state == 'maintenance':
             return L.cell(chip=L.chip('neutral', _('Maintenance')))
+        if row['withheld']:
+            return L.cell(unshown.words())
         if row['elsewhere']:
             return L.cell(_('Nothing measured here yet'))
         if row['state'].value is None:
@@ -97,6 +100,8 @@ def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_quer
         size = _('%(size)s bytes') % {'size': row['letter'].payload_len}
         if row['cut']:
             size = f"{size} · {_('the first 4096 shown')}"
+        if row.get('withheld'):
+            return L.cell(row['withheld'])
         return L.cell(details=L.details(truncatechars(row['text'], 60), [row['text'], row['hex'], size]))
 
     def actions(row):

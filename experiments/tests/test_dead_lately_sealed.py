@@ -39,10 +39,19 @@ class DeadOfACellTests(PastCell):
                     self.assertEqual((SHUT in cell, '37 in 7 days' in cell), (True, False) if user in self.outsiders else (False, True))
                     self.assertIn('5 today', cell)
 
-    def test_it_is_withheld_whether_any_died_in_the_cell_or_not(self):
+    def test_a_cell_in_which_nothing_was_written_makes_no_difference(self):
+        """Nothing is hidden from them then, and the words would tell that there was a trial (test_confidential,
+        NonInterferenceTests): they read what everyone reads."""
+        for user in (*self.outsiders, self.lead):
+            with self.subTest(user=user.username):
+                self.assertEqual(said.dead_said(self.dead(user)), ('none recorded in 7 days', []))
+
+    def test_it_is_withheld_whatever_was_written_in_the_cell(self):
         """Else the words themselves would tell that fish died in the trial."""
+        stock_services.record_cull(self.boss, unit=self.tank, batch=self.batch, day=self.ago(4), count=3, reason='grading')
         for user in self.outsiders:
-            self.assertEqual(said.dead_said(self.dead(user)), ('none recorded today', [SHUT]))
+            with self.subTest(user=user.username):
+                self.assertEqual(said.dead_said(self.dead(user)), ('none recorded today', [SHUT]))
         self.assertEqual(said.dead_said(self.dead(self.lead)), ('none recorded in 7 days', []))
 
     def test_fish_that_came_after_the_cell_are_whole_for_everyone(self):

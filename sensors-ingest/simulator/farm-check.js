@@ -1,8 +1,9 @@
 // The farm flow's check, MQTT side: listens on every device topic of the farm device list (as the ingest would), turns
 // the flow off, opens a window, turns it on for SECONDS, turns it off again and drains; checks the rate (40 msg/s),
-// that every packet carries all its device's values (7-8 in the farm), a consecutive sequence and a current device
+// that every packet carries all its device's values (8-9 in the farm), a consecutive sequence and a current device
 // time, and counts the values sent per parameter code. Phase marks (MARK lines) let farm-check.sh read the database
-// before and after the window. Env: BROKER, MQTT_USER, MQTT_PASSWORD, NODE_RED, FARM_FILE, SECONDS.
+// before and after the window. Env: BROKER, MQTT_USER, MQTT_PASSWORD, NODE_RED, FARM_FILE, SECONDS, WANT (the
+// parameter codes of the database's channels, with a space between them).
 'use strict';
 const mqtt = require('/usr/src/node-red/node_modules/mqtt');
 const fs = require('fs');
@@ -87,14 +88,13 @@ async function main() {
   const gaps = [...perDev.values()].reduce((a, s) => a + s.gaps, 0);
   ok(gaps === 0, `sequence numbers consecutive on every device (${gaps} gaps)`);
   ok(perDev.size === devices.length, `every device published (${perDev.size} of ${devices.length})`);
-  const want = ['temperature_c', 'oxygen_mg_l', 'oxygen_saturation_pct', 'ph', 'alkalinity_mg_l', 'co2_mg_l', 'tan_mg_l',
-    'nitrite_n_mg_l', 'nitrate_n_mg_l', 'tgp_pct', 'salinity_ppt', 'turbidity_ntu'];
+  const want = (process.env.WANT || '').split(' ').filter(Boolean);
   const configured = new Set(devices.flatMap((d) => d.channels.map((ch) => ch.quantity)));
   for (const q of want.filter((x) => configured.has(x))) {
     const s = perQ[q];
     ok(s && s.values >= 10, `${q}: ${s ? s.values : 0} values sent, ${s ? s.min.toFixed(3) + '..' + s.max.toFixed(3) : ''}`);
   }
-  ok(want.every((q) => configured.has(q)), `every measured parameter is configured on some device (missing: ${want.filter((q) => !configured.has(q)).join(',') || 'none'})`);
+  ok(want.length > 0 && want.every((q) => configured.has(q)), `every parameter with a channel is in the simulator's device list (missing: ${want.filter((q) => !configured.has(q)).join(',') || 'none'})`);
   console.log('COUNTS ' + JSON.stringify(Object.fromEntries(Object.entries(perQ).map(([q, s]) => [q, s.values]))));
   c.end();
   console.log(failures ? `${failures} FAILED` : 'ALL PASS');

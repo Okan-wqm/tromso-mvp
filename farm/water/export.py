@@ -6,8 +6,10 @@ neither the page nor the file."""
 from datetime import UTC
 
 from core import csvfile
+from farm.models.site import zone_of
 from farm.models.water_point import local_time, owner_type_of, site_of
 
+from . import unshown
 from .parameters import MEASURED
 
 FILES = ('csv', 'excel')
@@ -18,9 +20,11 @@ COLUMNS = ('sample', 'measured_at', 'measured_at_utc', 'site', 'place', 'place_c
            'notes', 'recorded_by', 'recorded_at_utc', 'voided_by', 'voided_at_utc', 'void_reason', 'replaces')
 
 
-def answer(samples, first, last, excel=False):
-    """The file of the samples of the days `first` to `last`, which its name says."""
-    return csvfile.answer([COLUMNS, *(_row(sample) for sample in samples)], f'water-samples-{first.isoformat()}-{last.isoformat()}', excel)
+def answer(samples, first, last, excel=False, hidden=()):
+    """The file of the samples of the days `first` to `last`, which its name says. `hidden`: the places' times hidden from
+    the person (unshown.places), a row each without a sample: when it began, and the words with both ends in the notes."""
+    return csvfile.answer([COLUMNS, *(_unshown(place, each) for place, stretches in hidden for each in stretches),
+                           *(_row(sample) for sample in samples)], f'water-samples-{first.isoformat()}-{last.isoformat()}', excel)
 
 
 def _utc(value):
@@ -29,6 +33,14 @@ def _utc(value):
 
 def _name(user):
     return csvfile.Name(user.get_username() if user else 'system')
+
+
+def _unshown(place, stretch):
+    site, owner = site_of(place), getattr(place, 'owner', place)
+    said = {'measured_at': local_time(stretch[0], place).isoformat(timespec='seconds'), 'measured_at_utc': _utc(stretch[0]),
+            'site': csvfile.Name(site.name if site else ''), 'place': owner_type_of(owner), 'place_code': csvfile.Name(owner.code),
+            'notes': unshown.sentence([stretch], zone_of(site))}
+    return tuple(said.get(column, '') for column in COLUMNS)
 
 
 def _row(sample):

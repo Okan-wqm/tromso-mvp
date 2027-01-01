@@ -143,8 +143,7 @@ class SilentProbeTests(SilentOxygenCase):
         found = self.alarms()
         self.assertEqual([(source, severity) for source, severity, _parameter, _summary in found],
                          [('sensor_rule', 'critical')])                      # the probe's alone: never a second one
-        self.assertTrue(found[0][3].startswith(
-            'Dissolved oxygen (mg/L O₂): No fresh value · PROBE-T › O2: T-02 › '), found[0][3])
+        self.assertRegex(found[0][3], r'^T-02 › .+ · Dissolved oxygen \(mg/L O₂\): No fresh value · PROBE-T › O2$')
         self.assertIn(made['oxygen'].channel_no, set(Alarm.objects.values_list('sensor_event__channel_no', flat=True)))
 
     def test_without_fish_a_silent_probe_is_grey_and_raises_no_alarm(self):
@@ -289,9 +288,8 @@ class ReviewTwoTests(SilentOxygenCase):
         found = self.alarms(self.now, self.now + timedelta(seconds=31))          # past the warning's on-delay
         self.assertEqual([(source, severity, parameter) for source, severity, parameter, _summary in found],
                          [('system', 'warning', PROBE_SILENT)])
-        self.assertTrue(found[0][3].startswith('PROBE-T › O2: T-02 › '), found[0][3])
-        self.assertTrue(found[0][3].endswith(': the oxygen probe is silent; the oxygen is measured otherwise (by hand or '
-                                             'by another probe).'), found[0][3])
+        self.assertRegex(found[0][3], r'^T-02 › .+: the oxygen probe PROBE-T › O2 is silent; the oxygen is measured '
+                                      r'otherwise \(by hand or by another probe\)\.$')
         later = self.now + timedelta(hours=25)                     # the typed oxygen is old: nothing else is fresh
         found = [each for each in self.alarms(later, later + timedelta(minutes=10)) if 'T-01' not in each[3]]
         self.assertEqual([(source, severity) for source, severity, _parameter, _summary in found],
@@ -352,7 +350,7 @@ class ReviewThreeTests(SilentOxygenCase):
         found = self.alarms(self.now, self.now + timedelta(seconds=31))
         self.assertEqual([(source, severity, parameter) for source, severity, parameter, _summary in found],
                          [('system', 'warning', PROBE_SILENT)])
-        self.assertTrue(found[0][3].startswith('PROBE-I › O2: T-02 › '), found[0][3])
+        self.assertRegex(found[0][3], r'^T-02 › .+: the oxygen probe PROBE-I › O2 is silent')
         self.assertFalse(AlarmEvent.objects.filter(channel_no=probe.channel_no, closed_at__isnull=True).exists())
 
 

@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 from core import formpanels, sealing, ui
 from core.crud import Resource, RowList
 
-from .cards import catalogue
+from .cards import catalogue, validate
 from .forms import (BoardUnitFormSet, CardTemplateAssignmentForm, CardTemplateForm, MonitorBoardForm,
                     PhWindowScaleForm)
 from .models import CardTemplate, CardTemplateAssignment, MonitorBoard, MonitorBoardUnit, PhWindowScale
@@ -188,7 +188,7 @@ class CardTemplateResource(Resource):
 
     @classmethod
     def read_words(cls, obj):
-        return {'layout': layout_said(obj.layout)}
+        return {'layout': layout_said(validate.shown(obj.layout))}
 
     @classmethod
     def detail_extras(cls, request, obj):

@@ -17,6 +17,9 @@
   "core.tests_ui_look": [
    "look-switch.pages.ts"
   ],
+  "core.tests_wide_tables": [
+   "prodrest.pages.ts"
+  ],
   "experiments.tests.test_amend": [
    "prodrest.pages.ts"
   ],

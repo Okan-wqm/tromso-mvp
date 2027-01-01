@@ -99,25 +99,23 @@ def plan_items(view, objects, context):
             'date': L.cell(_day(item.date), sub=[
                 formats.time_format(item.time, 'TIME_FORMAT') if item.time else '',
                 _('slaughter %(day)s') % {'day': _day(item.slaughter_on)} if item.slaughter_on else '']),
-            'plan': L.title(view, context, item, item.get_kind_display()),
+            'plan': L.title(view, context, item, item.get_kind_display(), sub=[L.named(str(words.GOES_TO), target, carrier)]),
             'unit': _unit(item.unit),
             'batch': L.cell(item.batch.code, sub=[item.batch.species.common_name]),
             'planned': L.cell(_('%(fish)s fish') % {'fish': fish(item.planned_count)} if item.planned_count else DASH,
-                              sub=[kilos(item.planned_kg) if item.planned_kg else '']),
-            'to': L.cell(target, sub=[carrier]),
+                              sub=[kilos(item.planned_kg) if item.planned_kg else '', L.named(str(words.ACTUAL), *(
+                                  (_('%(fish)s fish') % {'fish': fish(row['actual_count'])}, kilos(row['actual_kg']))
+                                  if row.get('actual_count') is not None else (DASH,)))]),
             'status': L.cell(chip=L.chip(STATUS_CHIP.get(row['status'], 'neutral'), row['status'].label),
                              sub=[item.cancelled_reason or '']),
-            'actual': L.cell(_('%(fish)s fish') % {'fish': fish(row['actual_count'])}, sub=[kilos(row['actual_kg'])])
-            if row.get('actual_count') is not None else L.cell(DASH),
             'before': before,
         }, actions, status=None if row['status'] in (PlanStatus.DONE, PlanStatus.CANCELLED) else worry,
             voided=row['status'] == PlanStatus.CANCELLED))
     notice_link = (context['plan_transport_url'], str(words.PLAN_TRANSPORT)) if context.get('can_add') else None
     return {
         'columns': [L.column('date', str(words.DATE)), L.column('plan', str(words.PLAN)), L.column('unit', str(words.UNIT)),
-                    L.column('batch', str(words.BATCH)), L.column('planned', str(words.PLANNED), numeric=True), L.column('to', str(words.TO)),
-                    L.column('status', str(words.STATUS)), L.column('actual', str(words.ACTUAL), numeric=True),
-                    L.column('before', str(words.BEFORE_HANDLING))],
+                    L.column('batch', str(words.BATCH)), L.column('planned', str(words.PLANNED), numeric=True),
+                    L.column('status', str(words.STATUS)), L.column('before', str(words.BEFORE_HANDLING))],
         'notices': [L.notice('how', 'neutral', str(words.A_PLAN_IS_DONE_WHEN_THE_HARVEST),
             link=notice_link)],
         'rows': rows,
@@ -135,14 +133,18 @@ def production_filters(view, context):
                      [('', str(words.ALL_BATCHES)), *((batch.pk, batch.code) for batch in context['batches'])])]
 
 
+def _expected(row):
+    return L.named(str(words.EXPECTED_HARVEST), _day(row['expected']))
+
+
 def _forecast(row):
     forecast = row.get('forecast')
     if not forecast:
-        return L.cell(DASH)
+        return L.cell(DASH, sub=[_expected(row)])
     said = row['forecast_said']
     # a plan read at a stand-in temperature: a warning line of its own, in its tone (REVIEW-6 L-1)
     note = str(forecast.stand_in_note)
-    return L.cell(grams(forecast.now_g), sub=[line for line in said['lines'] if line != note],
+    return L.cell(grams(forecast.now_g), sub=[*(line for line in said['lines'] if line != note), _expected(row)],
                   chips=[L.chip('ok', str(words.TARGET_REACHED))] if said['reached_already'] else (),
                   alert=L.chip('warning', note) if note else None)
 
@@ -218,8 +220,8 @@ def production_plans(view, objects, context):
             if plan is not None and can_delete else []
         if share is None:
             rows.append(L.row(f'gone-{plan.pk}', {
-                'unit': L.cell(DASH), 'batch': L.cell(plan.batch.code, sub=[plan.batch.species.common_name]),
-                'fish': L.cell(str(words.NO_LONGER_IN_STOCK)), 'target': target}, delete))
+                'unit': L.cell(DASH), 'batch': L.cell(plan.batch.code, sub=[
+                    plan.batch.species.common_name, str(words.NO_LONGER_IN_STOCK)]), 'target': target}, delete))
             continue
         batch = share.batch
         if target is None:
@@ -231,21 +233,19 @@ def production_plans(view, objects, context):
             actions.append(L.link(row['plan_harvest_url'], str(words.PLAN_HARVEST), 'calendar', labelled=True))
         rows.append(L.row(f"{row['unit'].pk}-{batch.pk}", {
             'unit': _unit(row['unit']),
-            'batch': L.cell(batch.code, href=row['batch_plan_url'], sub=[batch.species.common_name]),
-            'fish': L.cell(fish(share.count)),
-            'average': L.cell(grams(share.avg_weight_g), sub=[weighed]),
+            'batch': L.cell(batch.code, href=row['batch_plan_url'], sub=[
+                batch.species.common_name, _('%(fish)s fish') % {'fish': fish(share.count)},
+                L.named(str(words.AVG_WEIGHT), grams(share.avg_weight_g)), weighed]),
             'target': target,
             'forecast': _forecast(row),
-            'expected': L.cell(_day(row['expected'])),
             'fed': L.cell(fed_on(row['last_fed'], row['today']), sub=[str(FED_HIDDEN) if row['last_fed_hidden'] else '']),
             'withdrawal': _withdrawal(row),
         }, actions + delete, status='critical' if row['withdrawal'] else None))
     return {
-        'columns': [L.column('unit', str(words.UNIT)), L.column('batch', str(words.BATCH)), L.column('fish', str(words.FISH), numeric=True),
-                    L.column('average', str(words.AVG_WEIGHT), numeric=True),
+        'columns': [L.column('unit', str(words.UNIT)), L.column('batch', str(words.BATCH)),
                     L.column('target', str(words.TARGET_WEIGHT), numeric=True),
                     L.column('forecast', str(words.ESTIMATED_NOW_TARGET_REACHED)),
-                    L.column('expected', str(words.EXPECTED_HARVEST)), L.column('fed', str(words.LAST_FED)),
+                    L.column('fed', str(words.LAST_FED)),
                     L.column('withdrawal', str(words.MEDICINE_WITHDRAWAL))],
         'notices': [L.notice('how', 'neutral', str(words.THE_TARGET_WEIGHT_EACH_BATCH_IS_GROWN)),
                     # the feed these batches will eat, against the store (inventory/feed_plan.py), for who may read it

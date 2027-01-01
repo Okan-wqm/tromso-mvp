@@ -166,6 +166,8 @@ class CardTemplateForm(TabbedForm):
         expanded.empty_label = _('No flip link')
         if self.instance._state.adding and not self.is_bound:
             self.initial.setdefault('layout', {'schema': catalogue.SCHEMA_VERSION, 'widgets': []})
+        elif 'layout' in self.initial:
+            self.initial['layout'] = validate.shown(self.initial['layout'])      # the designer shows what a card draws
 
     def _get_validation_exclusions(self):
         # The layout's own database rules (shape, count, size, version stamp) are what the validator checks more

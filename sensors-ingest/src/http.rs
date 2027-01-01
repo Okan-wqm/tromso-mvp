@@ -50,6 +50,9 @@ async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<serde_json:
     if age > DB_STALE_S {
         problems.push(format!("no database write for {age} s"));
     }
+    if let Some(waited) = sh.waited_too_long() {
+        problems.push(format!("readings have waited in memory for {waited} s and are not stored"));
+    }
     let connected = match sh.connected.lock() {
         Ok(g) => g.clone(),
         Err(p) => p.into_inner().clone(),
@@ -72,6 +75,7 @@ async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<serde_json:
         "generation": sh.current_generation(),
         "commits": sh.commits.load(Ordering::SeqCst),
         "acked": sh.acked.load(Ordering::SeqCst),
+        "waiting_s": sh.waited(),
         "queue_depth": sh.queue_depth.load(Ordering::SeqCst),
         "qos0_dropped": sh.qos0_dropped.load(Ordering::SeqCst),
         "sessions": sh.sessions.load(Ordering::SeqCst),
@@ -199,6 +203,26 @@ mod tests {
             (Some(50), Some(99), Some(100))
         );
         assert_eq!(body["commit_ms"]["count"], 100);
+    }
+
+    #[tokio::test]
+    async fn healthz_is_not_ok_while_a_reading_waits_in_memory_past_the_bound() {
+        let s = state();
+        s.shared.ready.store(true, Ordering::SeqCst);
+        s.shared.last_db_ok.store(Ts::now().unix_secs(), Ordering::SeqCst);
+        s.shared.connected.lock().unwrap().insert(Uuid::from_u128(1), true);
+        let bound = crate::service::Settings::new("host=unused").wait_bound();
+        assert_eq!(bound, std::time::Duration::from_millis(60_250)); // 250 ms and the grace
+        s.shared.wait_bound_s.store(61, Ordering::SeqCst);
+        for (waited, code, status) in [(5, StatusCode::OK, "ok"), (65, StatusCode::SERVICE_UNAVAILABLE, "unhealthy")] {
+            s.shared.waiting_since.store(Ts::now().unix_secs() - waited, Ordering::SeqCst);
+            let (found, body) = call(&s, get("/healthz")).await;
+            assert_eq!((found, body["status"].as_str()), (code, Some(status)), "{body}");
+            assert!(body["waiting_s"].as_i64().is_some_and(|w| (waited..waited + 3).contains(&w)), "{body}");
+        }
+        assert!(call(&s, get("/healthz")).await.1["problems"].to_string().contains("waited in memory"));
+        s.shared.waiting_since.store(0, Ordering::SeqCst);
+        assert_eq!(call(&s, get("/healthz")).await.0, StatusCode::OK);
     }
 
     #[tokio::test]

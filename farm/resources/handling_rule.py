@@ -78,6 +78,6 @@ class HandlingRuleResource(Resource):
                 'kind': L.title(view, context, rule, rule.get_kind_display()),
                 'species': L.cell(rule.species.common_name if rule.species else _('Every species')),
                 'asks': L.cell(str(rule_asks(rule)), sub=[longest(rule)] if rule.max_fasting_hours else ()),
-                'note': L.cell(rule.note or '—'),
+                'note': L.cell(rule.shown_note or '—'),
             }, L.edit_delete(view, context, rule, str(rule))) for rule in objects],
         }

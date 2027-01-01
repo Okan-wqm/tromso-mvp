@@ -35,7 +35,7 @@
   <h2 class="section-title">{% trans "Working time groups" %}</h2>
   <p class="muted">{% trans "The people in a group have its week and longest day; everyone else has the standard week above." %}</p>
   {% if working_time_groups %}
-  <ul class="plain-list">{% for item in working_time_groups %}<li>{{ item.name }} ({{ item.code }}) · {{ item.week_minutes|minutes_said }}{% if item.averaging_weeks > 1 %} · {% blocktrans trimmed count weeks=item.averaging_weeks %}averaged over {{ weeks }} week{% plural %}averaged over {{ weeks }} weeks{% endblocktrans %}{% endif %}{% if item.status != "active" %} · {{ item.get_status_display }}{% endif %}</li>{% endfor %}</ul>
+  <ul class="plain-list">{% for item in working_time_groups %}<li>{{ item.shown_name }} ({{ item.code }}) · {{ item.week_minutes|minutes_said }}{% if item.averaging_weeks > 1 %} · {% blocktrans trimmed count weeks=item.averaging_weeks %}averaged over {{ weeks }} week{% plural %}averaged over {{ weeks }} weeks{% endblocktrans %}{% endif %}{% if item.status != "active" %} · {{ item.get_status_display }}{% endif %}</li>{% endfor %}</ul>
   {% else %}<p class="muted">{% trans "No working time groups." %}</p>{% endif %}
   {% if perms.hr.view_workingtimegroup %}<p><a href="{% url 'hr:workingtimegroup_list' %}">{% trans "Manage working time groups" %}</a></p>{% endif %}
 </section>
@@ -49,7 +49,7 @@
 <section class="detail-section">
   <h2 class="section-title">{% trans "Holidays" %}</h2>
   {% if holidays %}
-  <ul class="plain-list">{% for holiday in holidays %}<li>{{ holiday.day|date:"DATE_FORMAT" }} · {{ holiday.name }}</li>{% endfor %}</ul>
+  <ul class="plain-list">{% for holiday in holidays %}<li>{{ holiday.day|date:"DATE_FORMAT" }} · {{ holiday.shown_name }}</li>{% endfor %}</ul>
   {% if more_holidays %}<p class="muted">{% blocktrans with more=more_holidays %}and {{ more }} more{% endblocktrans %}</p>{% endif %}
   {% else %}<p class="muted">{% trans "No holidays entered from today on." %}</p>{% endif %}
   {% if perms.hr.view_holiday %}<p><a href="{% url 'hr:holiday_list' %}">{% trans "Manage holidays" %}</a></p>{% endif %}

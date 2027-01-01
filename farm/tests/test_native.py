@@ -83,3 +83,18 @@ class NoFallback(SimpleTestCase):
                 if any(name == 'chemcore' or name.startswith('chemcore.') for name in names):
                     importers.append(path.relative_to(base).as_posix())
         self.assertEqual(sorted(set(importers)), ['farm/water/native.py'])
+
+
+class NumbersTests(SimpleTestCase):
+    def test_an_answer_of_several_numbers_never_holds_one_that_is_none(self):
+        """Values no page can send, whose result does not fit a number: refused as a single number is, never an infinity
+        or a NaN inside a recipe, a step or a line (chemcore/py/src/lib.rs, `finished`)."""
+        nan, core = float('nan'), native.chemcore
+        for name, asked in {
+                'recipes': lambda: core.recipes((1.0, 1.0), (1.5, 2.0), ['nahco3', 'naoh'], 1e308, None),
+                'visual': lambda: core.visual((1.0, 1.0), (nan, 2.0), ['nahco3', 'naoh']),
+                'simulate': lambda: core.simulate(core.water_equilibria(12.0, 0.0), (1.0, 1.0), 7.2, [('nahco3', 1e308)],
+                                                  1e-10, None),
+                'clip_polyline': lambda: core.clip_polyline([(nan, 1.0), (1.0, 2.0)], (4.0, 4.0, 1.0, 1.0))}.items():
+            with self.subTest(answer=name), self.assertRaises(native.NonFiniteError):
+                asked()

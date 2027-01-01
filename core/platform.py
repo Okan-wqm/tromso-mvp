@@ -9,6 +9,7 @@ read, so a rule that depends on one cannot read it its own way.
   its order margin and the days an order is to cover (inventory/feed_plan.py);
 - `feeding_ack_percent()`: above which share of the biomass a day's feed is asked again (farm/feeding/services.py);
   `weigh_days()`: when an estimated weight is old enough to say "weigh soon" and "weigh now" (farm/feeding/read.py);
+- `capacity_high_percent()`: above which share of its capacity a unit is nearly full (farm/stock/read.py);
 - `ration_default_temperature_c()`: the temperature a ration is read at without a measured one, a profile or the
   species' optimum; `ration_temperature_max_age_hours()`: how long a measured one gives the ration before a profile
   does;
@@ -224,6 +225,11 @@ def feed_plan_rules():
 def feeding_ack_percent():
     """Above which share (%) of the fish's biomass, estimated at the start of the day, the day's feed is asked again."""
     return current().feeding_ack_percent
+
+
+def capacity_high_percent():
+    """Above which share (%) of its capacity a unit is nearly full: its bar on a card is ticked there and amber above it."""
+    return current().capacity_high_percent
 
 
 def weigh_days():

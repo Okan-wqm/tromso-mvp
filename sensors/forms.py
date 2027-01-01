@@ -15,7 +15,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 from core import platform
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, HistoryFormSet, TabbedForm, tab_fields
 from core.dates import on_clock
-from core.fields import StoredJSONField
+from core.fields import StoredJSONField, WithheldField
 from core.formsets import inlineformset_factory
 from core.numbers import SIGN
 from farm.forms.freshness import AsksLongerFresh
@@ -26,7 +26,7 @@ from farm.models.water import NBS
 from farm.water.parameters import PH
 from core.widgets import MomentInput
 
-from . import bindings, quantities, read, words
+from . import bindings, quantities, read, withheld, words
 from .models import (AlarmRule, Binding, Calibration, Channel, ChannelStatus, Connection, Credential, Device,
                      PayloadFormat, Shape, TimeUnit)
 from .models.alarm import DEFAULT_FIXED
@@ -293,7 +293,8 @@ class ChannelForm(AsksLongerFresh, CodedFormMixin, TabbedForm):
         if not adding:
             self.tab_help['reduction'] = words.fresh_short(self.instance)
             day = read.calibration_days([self.instance]).get(self.instance.pk)
-            self.tab_help['calibration'] = f'{words.calibration_said(day)[1]}.' if day else ''
+            self.tab_help['calibration'] = ' '.join(each for each in (
+                f'{words.calibration_said(day)[1]}.' if day else '', withheld.said(self.instance)) if each)
         if 'ph_scale' in self.fields and not adding and self.instance.ph_scale_from is not None:
             self.tab_help['quantity'] = _('The pH scale was changed on %(time)s: what the probe measured before is used '
                                           'nowhere (its scale is not known).') % {
@@ -591,6 +592,8 @@ class BindingForm(AsksClosedDays, TabbedForm):
         zone = bindings.clock(self.instance.channel.device, self.instance.target) if self.instance.channel_id else None
         self.fields['valid_to'] = SiteClockDateTimeField(label=self.fields['valid_to'].label, required=False, zone=zone,
                                                          help_text=self.fields['valid_to'].help_text)
+        if self.instance.channel_id:
+            WithheldField.put(self)
         self.carry_closed_days()
 
     def clean(self):
@@ -601,13 +604,20 @@ class BindingForm(AsksClosedDays, TabbedForm):
         return cleaned
 
     def clean_valid_to(self):
+        if self.instance.channel_id and 'valid_to' in self.instance.withheld:
+            return self.instance.valid_to
         value = self.cleaned_data.get('valid_to')
         if value is not None and value > timezone.now():
             raise ValidationError(_('A binding cannot end in the future.'))
         # only what the person changes: an end that stays as the page showed it is not questioned (its note is edited)
         was = self.initial.get('valid_to')
         shown = (was, was and was.replace(microsecond=0), was and was.replace(second=0, microsecond=0))
-        refusal = '' if value in shown else bindings.end_refusal(self.instance, value)
+        if value not in shown:
+            first, last = sorted((value, was), key=lambda end: (end is None, end or 0))       # no end: the last
+            refusal = (bindings.withheld_refusal(self.instance.channel, first, last, self.instance.target)
+                       or bindings.end_refusal(self.instance, value))
+        else:
+            refusal = ''
         if refusal:
             raise ValidationError(refusal)
         return value

@@ -195,6 +195,14 @@ msgid "%(batch)s · %(species)s · stocked %(date)s."
 msgstr "%(batch)s · %(species)s · %(date)s tarihinde stoklandı."
 
 #, python-format
+msgid ""
+"%(batch)s · %(species)s · stocked in confidential work: its stocking day, name and notes are not "
+"shown to you, and nothing of it is changed by you."
+msgstr ""
+"%(batch)s · %(species)s · gizli çalışmada stoklandı: stoklama günü, adı ve notları size "
+"gösterilmez ve siz bunun hiçbir şeyini değiştiremezsiniz."
+
+#, python-format
 msgid "%(batch)s — %(count)s fish · %(weight)s g"
 msgstr "%(batch)s — %(count)s balık · %(weight)s g"
 
@@ -856,6 +864,12 @@ msgid "%(count)d withdrawal row saved."
 msgid_plural "%(count)d withdrawal rows saved."
 msgstr[0] "%(count)d arınma süresi satırı kaydedildi."
 msgstr[1] "%(count)d arınma süresi satırı kaydedildi."
+
+#, python-format
+msgid "%(count)d year"
+msgid_plural "%(count)d years"
+msgstr[0] "%(count)d yıl"
+msgstr[1] "%(count)d yıl"
 
 #, python-format
 msgid "%(count)s (voided, not entered again yet)"
@@ -1924,7 +1938,7 @@ msgstr "%(label)s: güncel veri yok"
 
 #, python-format
 msgid "%(label)s: no recent data, %(age)s old"
-msgstr "%(label)s: güncel veri yok, %(age)s önceki"
+msgstr "%(label)s: güncel veri yok, son değer %(age)s önce"
 
 #, python-format
 msgid "%(label)s: none in the last year"
@@ -2393,6 +2407,14 @@ msgid "%(place)s: %(what)s, %(severity)s (what was measured during confidential 
 msgstr "%(place)s: %(what)s, %(severity)s (gizli çalışma sırasında ölçülenler gösterilmiyor)"
 
 #, python-format
+msgid ""
+"%(place)s: the oxygen probe %(probe)s is silent; the oxygen is measured otherwise (by hand or by "
+"another probe)."
+msgstr ""
+"%(place)s: oksijen sondası %(probe)s veri göndermiyor; oksijen başka yolla ölçülüyor (elle ya da "
+"başka bir sondayla)."
+
+#, python-format
 msgid "%(planned)s planned"
 msgstr "%(planned)s planlandı"
 
@@ -2415,14 +2437,6 @@ msgid "%(point)s is inactive: it takes no new samples."
 msgstr "%(point)s pasif: yeni numune almaz."
 
 #, python-format
-msgid ""
-"%(probe)s: the oxygen probe is silent; the oxygen is measured otherwise (by hand or by another "
-"probe)."
-msgstr ""
-"%(probe)s: oksijen sondası veri göndermiyor; oksijen başka yolla ölçülüyor (elle ya da başka bir "
-"sondayla)."
-
-#, python-format
 msgid "%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed."
 msgstr "%(probes)s. Her birini kalibre edin ve kanalına kaydedin; hiçbir şeyi değiştirmek gerekmese de."
 
@@ -2442,11 +2456,11 @@ msgstr[1] "%(protocol)s: %(sfr)s %(said)s, %(meals)s öğün"
 
 #, python-format
 msgid "%(quantity)s: %(value)s, above %(threshold)s"
-msgstr "%(quantity)s: %(value)s, %(threshold)s üstünde"
+msgstr "%(quantity)s: %(value)s, eşiğin üstünde (%(threshold)s)"
 
 #, python-format
 msgid "%(quantity)s: %(value)s, below %(threshold)s"
-msgstr "%(quantity)s: %(value)s, %(threshold)s altında"
+msgstr "%(quantity)s: %(value)s, eşiğin altında (%(threshold)s)"
 
 #, python-format
 msgid "%(quantity)s: %(value)s, changed by more than %(threshold)s in %(seconds)d s"
@@ -3186,6 +3200,14 @@ msgstr ""
 #, python-format
 msgid "%(unit)s · %(batch)s: %(fish)s fish at %(weight)s on %(date)s (%(start)s)."
 msgstr "%(unit)s · %(batch)s: %(date)s tarihinde %(weight)s ağırlığında %(fish)s balık (%(start)s)."
+
+#, python-format
+msgid "%(unit)s, from %(place)s"
+msgstr "%(unit)s, %(place)s noktasından"
+
+#, python-format
+msgid "%(unit)s, from its system"
+msgstr "%(unit)s, sisteminden"
 
 #, python-format
 msgid "%(unit)s: %(fish)d fish counted on %(date)s, where the regulation asks for %(least)d in this week."
@@ -4038,9 +4060,9 @@ msgid ""
 "or this check did not finish. Ask whoever runs the server which report it is, and compare it with"
 " the copy that was sent in before you use it or correct it."
 msgstr ""
-"Gönderilmiş bir rapor artık gönderildiği günkü gibi değil, düzelttiği raporla uyuşmuyor ya da bu "
+"Sunulmuş bir rapor artık sunulduğu günkü gibi değil, düzelttiği raporla uyuşmuyor ya da bu "
 "denetim tamamlanamadı. Sunucuyu işleten kişiye hangi rapor olduğunu sorun; kullanmadan veya "
-"düzeltmeden önce gönderilen kopyayla karşılaştırın."
+"düzeltmeden önce sunulan kopyayla karşılaştırın."
 
 msgid ""
 "A filing has its time, who recorded it, how it was filed and, unless it was phoned in, its "
@@ -4124,6 +4146,11 @@ msgstr "5 ile 600 saniye arasında bir keep-alive."
 
 msgid "A label with a month only (EXP 03/2027): its last day, 31.03.2027."
 msgstr "Yalnızca ay yazan bir etiket (EXP 03/2027): o ayın son günü, 31.03.2027."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "A land research site (R32)"
+msgstr "Karadaki bir araştırma sahası (R32)"
 
 #, python-format
 msgid "A last day older than %(date)s cannot be changed."
@@ -4815,8 +4842,8 @@ msgstr "Bir paylaşım en çok iki yıl sürer: bugün verilebilecek son gün %(
 msgid "A share lasts at most two years: renew it when it ends."
 msgstr "Bir paylaşım en çok iki yıl sürer: bitince yenileyin."
 
-msgid "A share of the outflow, from 0 to 100 %, can be stated for an outlet only."
-msgstr "Çıkış payı, %0 ile %100 arasında, yalnızca bir çıkış için belirtilebilir."
+msgid "A share of the outflow, from 0 to 100, can be stated for an outlet only."
+msgstr "Çıkış payı, 0 ile 100 arasında, yalnızca bir çıkış için belirtilebilir."
 
 msgid "A shift cannot start and end at the same time."
 msgstr "Bir vardiya aynı anda başlayıp bitemez."
@@ -5144,6 +5171,9 @@ msgstr "Bir birim %(old)s durumundan %(new)s durumuna geçemez."
 
 msgid "A unit cost needs its currency, and a currency a unit cost."
 msgstr "Birim maliyetin para birimi, para biriminin de birim maliyeti olmalı."
+
+msgid "A unit is nearly full above this much of its capacity (%)"
+msgstr "Birim, kapasitesinin bu kadarının üstünde neredeyse dolu sayılır (%)"
 
 msgid ""
 "A unit marked fresh water gives the warning “looks salted” when its conductivity proves salt more"
@@ -6545,6 +6575,43 @@ msgstr "Akuaponik"
 msgid "Aragonite"
 msgstr "Aragonit"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Are the driftsplan and the lakselusforskriften § 4 plan filed only in Altinn 3, or also through "
+"the API? Is a late 2027-28 plan still accepted, and what is the consequence?"
+msgstr ""
+"Driftsplan ve lakselusforskriften § 4 planı yalnızca Altinn 3 üzerinden mi sunulur, yoksa API "
+"üzerinden de mi? Geç kalmış bir 2027-28 planı hâlâ kabul edilir mi ve sonucu nedir?"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Are the monthly biomass report, the land yearly stock and the escape notice still filed through "
+"Altinn, or through an API only? Where is the escape form now?"
+msgstr ""
+"Aylık biyokütle raporu, karadaki yıllık stok ve kaçış bildirimi hâlâ Altinn üzerinden mi "
+"sunuluyor, yoksa yalnızca bir API üzerinden mi? Kaçış formu şimdi nerede?"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Are the yearly stock of a land site and the notices of a site taken into use or emptied filed "
+"through a form or through an API, and where?"
+msgstr ""
+"Kara sahasının yıllık stoku ile kullanıma alınan veya boşaltılan saha bildirimleri bir formla mı,"
+" yoksa bir API üzerinden mi sunulur ve nereye?"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Are whole batches slaughtered and then destroyed or ensiled “avliving” with their cause, or "
+"“utkast slakteri”? In the form before January 2027, are they “utkast” (antall kasserte fisk)?"
+msgstr ""
+"Kesilip sonra imha edilen veya silaj yapılan bütün partiler, nedenleriyle birlikte “avliving” "
+"midir, yoksa “utkast slakteri” mi? Ocak 2027’den önceki formda “utkast” (antall kasserte fisk) "
+"mıdırlar?"
+
 msgid "Area"
 msgstr "Alan"
 
@@ -6666,9 +6733,15 @@ msgstr "Kayıtların şimdi verdiği gibi"
 msgid "As the rules say"
 msgstr "Kuralların dediği gibi"
 
+#, python-format
+msgid "As the system showed it on %(at)s (%(zone)s)"
+msgstr "Sistemin %(at)s (%(zone)s) anında gösterdiği hâliyle"
+
 msgid "As weighed on arrival; to 0.0001 g for eggs and larvae."
 msgstr "Gelişte tartıldığı gibi; yumurta ve larvalar için 0,0001 g’a kadar."
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Ascension Day"
 msgstr "Göğe Yükseliş Günü"
 
@@ -6899,6 +6972,11 @@ msgstr "Birime göre ortalama ağırlık"
 
 msgid "Average weight of the fish that stay (g)"
 msgstr "Kalan balıkların ortalama ağırlığı (g)"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Averaged hours by written agreement"
+msgstr "Yazılı anlaşmayla ortalama üzerinden çalışma süresi"
 
 msgid "Averaged over (weeks)"
 msgstr "Ortalama dönemi (hafta)"
@@ -7263,6 +7341,8 @@ msgstr "Bütün bir sistemi ayır"
 msgid "Border %(ph)s"
 msgstr "Sınır %(ph)s"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Bottom drain"
 msgstr "Alt tahliye"
 
@@ -8206,6 +8286,8 @@ msgstr ""
 "Balıklar hiçbir kesimhaneye gitmediyse “Kesimhaneye gitmedi” seçin: sahada imha edildi ya da "
 "silaj tankına götürüldü. Kesimhanede ayrılan balıklar için o kesimhane seçilir."
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Christmas Day"
 msgstr "Noel"
 
@@ -8278,6 +8360,16 @@ msgstr "Temizleyici balık: %(fish)s · %(weight)s · %(biomass)s"
 msgid "Cleaner fish: no feeding table of their own."
 msgstr "Temizleyici balık: kendine ait yemleme tablosu yok."
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Cleaner-fish broodstock annual report (R29)"
+msgstr "Temizleyici balık damızlıklarının yıllık raporu (R29)"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Cleaner-fish report: fish delivered out, and the feed (R10, R11)"
+msgstr "Temizleyici balık raporu: dışarı teslim edilen balık ve yem (R10, R11)"
+
 msgid "Cleaning"
 msgstr "Temizlik"
 
@@ -8330,6 +8422,10 @@ msgstr "Giriş zamanı"
 #, python-format
 msgid "Clocked in since %(since)s."
 msgstr "%(since)s itibarıyla içeride."
+
+#, python-format
+msgid "Clocked out %(left)s"
+msgstr "Çıkış: %(left)s"
 
 msgid "Clocks"
 msgstr "Saatler"
@@ -8564,8 +8660,25 @@ msgstr "Bağlantılar"
 msgid "Connectivity"
 msgstr "Bağlantı"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Constitution Day"
 msgstr "Norveç Anayasa Günü"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Constitution Day, Ascension Day"
+msgstr "Norveç Anayasa Günü, Göğe Yükseliş Günü"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Constitution Day, Whit Monday"
+msgstr "Norveç Anayasa Günü, Pentekost Pazartesisi"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Constitution Day, Whit Sunday"
+msgstr "Norveç Anayasa Günü, Pentekost Pazarı"
 
 msgid "Constraint trigger"
 msgstr "Kısıt tetikleyicisi"
@@ -8636,6 +8749,11 @@ msgstr "Sunulduğu haliyle içerik"
 
 msgid "Content hash"
 msgstr "İçerik özeti"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Continuous shift work, day and night all week"
+msgstr "Kesintisiz vardiyalı çalışma, bütün hafta gece gündüz"
 
 msgid "Contract version"
 msgstr "Sözleşme sürümü"
@@ -9203,6 +9321,11 @@ msgstr "Ölü bant"
 msgid "Deadline"
 msgstr "Son tarih"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Deadlines that fall on a weekend or a holiday, and the week-year (C10)"
+msgstr "Hafta sonuna veya tatile denk gelen son tarihler ve hafta yılı (C10)"
+
 #, python-format
 msgid "Dealt, with the codes of that day: %(deal)s."
 msgstr "Kurayla dağıtıldı, o günkü kodlarla: %(deal)s."
@@ -9280,6 +9403,15 @@ msgstr "Eksiklik hastalığı"
 
 msgid "Definition"
 msgstr "Tanım"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Definitions of FORBEHANDLING, BADEBEHANDLING and ANNEN_BEHANDLING: is an injection "
+"ANNEN_BEHANDLING, is a medicated feed FORBEHANDLING?"
+msgstr ""
+"FORBEHANDLING, BADEBEHANDLING ve ANNEN_BEHANDLING tanımları: bir enjeksiyon ANNEN_BEHANDLING "
+"midir, ilaçlı yem FORBEHANDLING midir?"
 
 msgid "Deformed"
 msgstr "Deforme"
@@ -9597,6 +9729,15 @@ msgstr "Dalış ve ROV"
 msgid "Django model"
 msgstr "Django modeli"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Do hatcheries and other land sites, and the cleaner fish of a sea site, report losses and "
+"holdings per day too?"
+msgstr ""
+"Kuluçkahaneler ve diğer kara sahaları ile bir deniz sahasının temizleyici balıkları da kayıpları "
+"ve mevcutları gün gün bildirir mi?"
+
 msgid "Do not see it"
 msgstr "Göremeyenler"
 
@@ -9612,6 +9753,20 @@ msgstr "Belge numarası"
 
 msgid "Does not count"
 msgstr "Sayılmaz"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Does the 7th, or the Tuesday, shift when it falls on a weekend or a holiday? Which year applies "
+"to a week that crosses 1 January?"
+msgstr ""
+"Ayın 7’si veya salı günü hafta sonuna ya da tatile denk gelirse kayar mı? 1 Ocak’ı içine alan bir"
+" hafta için hangi yıl geçerlidir?"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Does the Statsforvalter annual report apply to our permit and county, and by when?"
+msgstr "Statsforvalter’e verilen yıllık rapor bizim iznimiz ve ilimiz için geçerli mi ve son tarihi nedir?"
 
 msgid ""
 "Does the daily round: records deaths, weighings, moves and harvests, feedings, water samples and "
@@ -9735,6 +9890,11 @@ msgstr "Çiz"
 #, python-format
 msgid "Drawn: %(drawn)s. Also measured, not drawn: %(others)s."
 msgstr "Çizilen: %(drawn)s. Ayrıca ölçülen, çizilmeyen: %(others)s."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Driftsplan and the lice coordination plan (R16, R17)"
+msgstr "İşletme planı (driftsplan) ve deniz biti koordinasyon planı (R16, R17)"
 
 msgid "Drum diameter"
 msgstr "Tambur çapı"
@@ -9943,9 +10103,13 @@ msgstr "Canlı teslimat için en erken uygun tarih: bilinmiyor."
 msgid "Earthen"
 msgstr "Toprak"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Easter Monday"
 msgstr "Paskalya Pazartesisi"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Easter Sunday"
 msgstr "Paskalya Pazarı"
 
@@ -10335,6 +10499,12 @@ msgstr[1] ""
 "%(date)s tarihinde stoklandığındaki ağırlıktan (%(days)s gün önce) ve o zamandan beri verilen "
 "yemden tahmin edildi"
 
+msgid "Estimated from the weight as stocked, the day not shown, and the feed since"
+msgstr "Stoklandığındaki ağırlıktan (günü gösterilmiyor) ve o zamandan beri verilen yemden tahmin edildi"
+
+msgid "Estimated from the weight as weighed, the day not shown, and the feed since"
+msgstr "Tartılan ağırlıktan (günü gösterilmiyor) ve o zamandan beri verilen yemden tahmin edildi"
+
 #, python-format
 msgid "Estimated from the weight measured %(date)s, %(days)s day ago, and the feed since"
 msgid_plural "Estimated from the weight measured %(date)s, %(days)s days ago, and the feed since"
@@ -10589,8 +10759,8 @@ msgstr ""
 msgid "Everyone"
 msgstr "Herkes"
 
-msgid "Everyone active with this role; or choose one person below instead."
-msgstr "Bu role sahip herkes (aktif olan); ya da bunun yerine aşağıdan bir kişi seçin."
+msgid "Everyone active with this role; or choose one person instead."
+msgstr "Bu role sahip herkes (aktif olan); ya da bunun yerine bir kişi seçin."
 
 msgid "Everyone clocked in, all teams"
 msgstr "Giriş yapan herkes, tüm ekipler"
@@ -11187,8 +11357,8 @@ msgstr "Sunuldu"
 #, python-format
 msgid "Filed %(days)s day after its deadline, %(deadline)s"
 msgid_plural "Filed %(days)s days after its deadline, %(deadline)s"
-msgstr[0] "Son tarihinden %(days)s gün sonra bildirildi, %(deadline)s"
-msgstr[1] "Son tarihinden %(days)s gün sonra bildirildi, %(deadline)s"
+msgstr[0] "Son tarihinden %(days)s gün sonra sunuldu, %(deadline)s"
+msgstr[1] "Son tarihinden %(days)s gün sonra sunuldu, %(deadline)s"
 
 msgid "Filed at"
 msgstr "Sunulma zamanı"
@@ -11197,10 +11367,10 @@ msgid "Filed before the period ended"
 msgstr "Dönem bitmeden sunuldu"
 
 msgid "Filed late"
-msgstr "Geç bildirildi"
+msgstr "Geç sunuldu"
 
 msgid "Filed reports"
-msgstr "Gönderilmiş raporlar"
+msgstr "Sunulmuş raporlar"
 
 msgid "Filed through"
 msgstr "Sunulma yolu"
@@ -11212,11 +11382,11 @@ msgid "Fill it in to cancel the plan; clear it to plan it again."
 msgstr "Planı iptal etmek için doldurun; yeniden planlamak için temizleyin."
 
 msgid ""
-"Fill them in above when the bag or the delivery note has them. Tick it only when neither does "
-"(the activity log marks it critical)."
+"Fill them in when the bag or the delivery note has them. Tick it only when neither does (the "
+"activity log marks it critical)."
 msgstr ""
-"Torbada ya da irsaliyede varsa yukarıda doldurun. Yalnızca ikisinde de yoksa işaretleyin "
-"(etkinlik günlüğü bunu kritik olarak işaretler)."
+"Torbada ya da irsaliyede varsa doldurun. Yalnızca ikisinde de yoksa işaretleyin (etkinlik günlüğü"
+" bunu kritik olarak işaretler)."
 
 #, python-format
 msgid ""
@@ -11397,6 +11567,11 @@ msgstr "Etkilenen balık"
 
 msgid "Fish keeper"
 msgstr "Balık bakıcısı"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Fish netted and weighed by hand: the number weighed and their weight together, or the average."
+msgstr "Kepçeyle alınıp elle tartılan balık: tartılan sayı ve toplam ağırlıkları ya da ortalama."
 
 msgid "Fish now"
 msgstr "Şimdiki balık"
@@ -11944,6 +12119,15 @@ msgstr ""
 "Ocak 2027’den itibaren her kayıp nedeniyle birlikte Fiskeridirektoratet’e bildirilir: bildiğiniz "
 "nedeni seçin."
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"From January 2027, is the earlier monthly form (stock, harvest, feed) still filed beside the "
+"daily losses and holdings, or do “tap” and “beholdning” replace it?"
+msgstr ""
+"Ocak 2027’den itibaren önceki aylık form (stok, hasat, yem), günlük kayıpların ve mevcutların "
+"yanında hâlâ sunulur mu, yoksa “tap” ve “beholdning” onun yerini mi alır?"
+
 msgid "From a blocked or suspended supplier, accepted"
 msgstr "Engellenmiş ya da askıdaki tedarikçiden, onaylandı"
 
@@ -11974,6 +12158,15 @@ msgstr "16. birimden itibaren çizgiler tekrarlanır: kartlar her birimi ayrı v
 
 msgid "From the backup or the system’s channel"
 msgstr "Yedekten veya sistemin kanalından"
+
+msgid ""
+"From the day after its last one, everyone who may read the tank reads these fish: how many they "
+"are, what they weigh, the table that feeds them and a medicine withdrawal with its end. What was "
+"done to them on the experiment’s days stays not shown to people outside it."
+msgstr ""
+"Son günün ertesi gününden itibaren tankı okuyabilen herkes bu balıkları görür: kaç tane "
+"oldukları, ağırlıkları, onları besleyen tablo ve ilaç arınma süresi ile bitişi. Deney günlerinde "
+"onlara yapılanlar, deneyin dışındaki kişilere gösterilmemeye devam eder."
 
 msgid "From the farm’s store"
 msgstr "Çiftliğin deposundan"
@@ -12301,12 +12494,17 @@ msgstr "Devam et: kapatılmış günler olduğu gibi kalır"
 msgid "Go to the overview"
 msgstr "Genel bakışa git"
 
+msgid "Goes to"
+msgstr "Gideceği yer"
+
 msgid "Going on is logged as critical."
 msgstr "Devam etmek kritik olarak günlüğe yazılır."
 
 msgid "Going on is stored with what is shown here and logged as critical."
 msgstr "Devam etmek, burada gösterilenle birlikte saklanır ve kritik olarak günlüğe yazılır."
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Good Friday"
 msgstr "Kutsal Cuma"
 
@@ -12422,7 +12620,7 @@ msgid "Growth stage"
 msgstr "Büyüme evresi"
 
 msgid "Gutted weight"
-msgstr "Işkembesiz ağırlık"
+msgstr "İç temizlenmiş ağırlık"
 
 msgid "Gyrodactylus salaris infection"
 msgstr "Gyrodactylus salaris enfeksiyonu"
@@ -12805,8 +13003,8 @@ msgid ""
 msgstr ""
 "Ortalama ağırlığın nasıl ölçüldüğü. Her tartım kaynağını belirtir; böylece üretim planı, ölçülen "
 "ağırlıkları neyle ölçülmüş olursa olsun tek yoldan okur: bugün elle tartılan bir örnek, çiftlikte"
-" olduğunda bir biyokütle kamerası. Başka bir kaynak seçilmedikçe tartım “Manual sample” kaynağını"
-" alır; birden fazla kaynak olduğunda seçim tartım penceresinde sunulur."
+" olduğunda bir biyokütle kamerası. Başka bir kaynak seçilmedikçe tartım “Elle tartılan örnek” "
+"kaynağını alır; birden fazla kaynak olduğunda seçim tartım penceresinde sunulur."
 
 msgid "How an average weight was measured: a sample weighed by hand, a biomass camera."
 msgstr "Ortalama ağırlığın nasıl ölçüldüğü: elle tartılan bir örnek, bir biyokütle kamerası."
@@ -12841,6 +13039,13 @@ msgid ""
 msgstr ""
 "Duvarı okuyanların ondan ne kadar uzakta durduğu: örneğin 1, 2, 3 veya 5 m. Boş: kartlar ekranın "
 "izin verdiği kadar büyüktür, bir masada okunan yazıdan asla küçük değildir."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "How is a land research site (annen produksjon, § 3 l) classified, and which duties follow?"
+msgstr ""
+"Karadaki bir araştırma sahası (annen produksjon, § 3 l) nasıl sınıflandırılır ve hangi "
+"yükümlülükler doğar?"
 
 msgid "How it is given; a treatment with it uses the same method."
 msgstr "Nasıl uygulandığı; onunla yapılan tedavi aynı yöntemi kullanır."
@@ -13372,6 +13577,15 @@ msgstr "Zamanında"
 msgid "In use since"
 msgstr "Kullanıma başlandığı gün"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"In virkestoff.mengde, is the amount the amount of the product or of the active substance? What "
+"does styrke multiply?"
+msgstr ""
+"virkestoff.mengde içindeki miktar, ürünün miktarı mı yoksa etken maddenin miktarı mı? styrke "
+"neyle çarpılır?"
+
 msgid "Inactive"
 msgstr "Pasif"
 
@@ -13451,6 +13665,8 @@ msgstr "Yaralı"
 msgid "Injury"
 msgstr "Yaralanma"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Inlet"
 msgstr "Giriş"
 
@@ -13523,6 +13739,20 @@ msgid ""
 msgstr ""
 "%(site)s, Fiskeridirektoratet’in haritasındaki en yakın karides sahasından en az 1000 m uzakta "
 "mı? %(medicine)s bundan daha yakında kullanılmaz (akvakulturdriftsforskriften § 15a)."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Is Arctic char \"laksefisk\" for the lice duty (lakselusforskriften § 2)?"
+msgstr "Alp alabalığı, bit yükümlülüğü bakımından “laksefisk” sayılır mı (lakselusforskriften § 2)?"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Is a farm accepted as the reporter of a planned slaughter, and is the kilo basis round or gutted "
+"weight? Does the weekday mean the slaughter day?"
+msgstr ""
+"Planlı kesimi bildiren olarak bir çiftlik kabul edilir mi ve kilo canlı ağırlık mı, iç "
+"temizlenmiş ağırlık mı? Haftanın günü kesim günü anlamına mı gelir?"
 
 msgid "Is the diagnosis suspected or confirmed?"
 msgstr "Tanı şüpheli mi, doğrulanmış mı?"
@@ -13869,6 +14099,9 @@ msgstr "O zamanki bitişi"
 msgid "Its feed conversion leaves out %(tanks)s: no weighing at the move."
 msgstr "Yem dönüşümü %(tanks)s tankını dışarıda bırakır: taşınma anında tartım yok."
 
+msgid "Its feeding assignment ends with it."
+msgstr "Tankın yemleme ataması da onunla birlikte biter."
+
 msgid "Its first day has not come yet."
 msgstr "İlk günü henüz gelmedi."
 
@@ -14094,8 +14327,15 @@ msgstr "Laboratuvar analizleri"
 msgid "Laboratory reference"
 msgstr "Laboratuvar referansı"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Labour Day"
 msgstr "İşçi Bayramı"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Labour Day, Ascension Day"
+msgstr "İşçi Bayramı, Göğe Yükseliş Günü"
 
 msgid "Lake or reservoir"
 msgstr "Göl veya baraj gölü"
@@ -14651,6 +14891,11 @@ msgstr "Tuzlanıyor görünüyor: son (gün) içinde tuz kanıtı"
 msgid "Looks salted: the first and last proof more than (hours) apart"
 msgstr "Tuzlanıyor görünüyor: ilk ve son kanıt arası şundan fazla (saat)"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Loop"
+msgstr "Döngü"
+
 #, python-format
 msgid ""
 "Looser than the starting values, which follow the Working Environment Act: %(limits)s. This needs"
@@ -14820,6 +15065,11 @@ msgstr "Çalışma süresi gruplarını yönet"
 msgid "Manager"
 msgstr "Yönetici"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Manual sample"
+msgstr "Elle tartılan örnek"
+
 msgid "Manufacturer"
 msgstr "Üretici"
 
@@ -14893,6 +15143,8 @@ msgstr "Mattilsynet izni"
 msgid "Mattilsynet’s permission: %(permission)s"
 msgstr "Mattilsynet izni: %(permission)s"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Maundy Thursday"
 msgstr "Kutsal Perşembe"
 
@@ -14926,6 +15178,15 @@ msgstr "Azami debi"
 
 msgid "Maximum temperature"
 msgstr "Azami sıcaklık"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"May the average weight of a day be the farm’s estimate from its feeding between two weighings, as"
+" the biomass at the month’s end is?"
+msgstr ""
+"Bir günün ortalama ağırlığı, ay sonundaki biyokütle gibi, çiftliğin iki tartım arasındaki "
+"yemlemeden çıkardığı tahmin olabilir mi?"
 
 msgid "Meal board"
 msgstr "Öğün panosu"
@@ -15140,6 +15401,8 @@ msgstr "Ölçer veya test kiti"
 msgid "Method"
 msgstr "Yöntem"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Middle"
 msgstr "Orta"
 
@@ -15233,6 +15496,41 @@ msgstr "Aylık"
 
 msgid "Monthly biomass"
 msgstr "Aylık biyokütle"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Monthly biomass from January 2027: a loss whose cause is not in the categories (LAW-1)"
+msgstr "Ocak 2027’den itibaren aylık biyokütle: nedeni kategorilerde olmayan bir kayıp (LAW-1)"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Monthly biomass from January 2027: count corrections and unaccounted fish (LAW-1)"
+msgstr "Ocak 2027’den itibaren aylık biyokütle: sayım düzeltmeleri ve açıklanamayan balık (LAW-1)"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Monthly biomass from January 2027: land sites, hatcheries and cleaner fish (LAW-1)"
+msgstr "Ocak 2027’den itibaren aylık biyokütle: kara sahaları, kuluçkahaneler ve temizleyici balık (LAW-1)"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Monthly biomass from January 2027: the average weight of a day (D-7)"
+msgstr "Ocak 2027’den itibaren aylık biyokütle: bir günün ortalama ağırlığı (D-7)"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Monthly biomass from January 2027: which form (LAW-1, D-12)"
+msgstr "Ocak 2027’den itibaren aylık biyokütle: hangi form (LAW-1, D-12)"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Monthly biomass, yearly stock of a land site and the escape notice (R20, R21, R24)"
+msgstr "Aylık biyokütle, kara sahasının yıllık stoku ve kaçış bildirimi (R20, R21, R24)"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Monthly biomass: fish harvested and then destroyed or ensiled (HRP-3)"
+msgstr "Aylık biyokütle: hasat edilip sonra imha edilen veya silaj yapılan balık (HRP-3)"
 
 msgid "Monthly report: a weighing counts for (days)"
 msgstr "Aylık rapor: bir tartım şu kadar geçerlidir (gün)"
@@ -15615,6 +15913,8 @@ msgstr "Yeni"
 msgid "New %(name)s"
 msgstr "Yeni %(name)s"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "New Year’s Day"
 msgstr "Yılbaşı"
 
@@ -15772,11 +16072,15 @@ msgstr "Buradaki stokta hiçbir parti ufuk içinde bu yemi yemiyor."
 msgid "No board"
 msgstr "Pano yok"
 
+msgid ""
+"No calibrations to show. Without one, values are stored as the device sends them (after the unit "
+"conversion)."
+msgstr ""
+"Gösterilecek kalibrasyon yok. Kalibrasyon olmadan değerler cihazın gönderdiği gibi saklanır "
+"(birim dönüşümünden sonra)."
+
 msgid "No calibrations yet. Use “Add calibration” to add a row."
 msgstr "Henüz kalibrasyon yok. Satır eklemek için “Kalibrasyon ekle”yi kullanın."
-
-msgid "No calibrations: values are stored as the device sends them (after the unit conversion)."
-msgstr "Kalibrasyon yok: değerler cihazın gönderdiği gibi saklanır (birim dönüşümünden sonra)."
 
 msgid "No cards yet. Use “Add unit” to add a row."
 msgstr "Henüz kart yok. Satır eklemek için “Birim ekle”yi kullanın."
@@ -15787,8 +16091,8 @@ msgstr "Kategori yok"
 msgid "No changes match these filters."
 msgstr "Bu filtrelerle eşleşen değişiklik yok."
 
-msgid "No changes recorded yet."
-msgstr "Henüz kaydedilmiş değişiklik yok."
+msgid "No changes to show."
+msgstr "Gösterilecek değişiklik yok."
 
 msgid "No channel is listened to yet."
 msgstr "Henüz hiçbir kanal dinlenmiyor."
@@ -15875,9 +16179,6 @@ msgstr "%(time)s sonrasında diyagram yok: %(why)s"
 msgid "No diagram: the sensor’s pH cannot be put on the NBS scale (%(why)s)."
 msgstr "Diyagram yok: sensörün pH’ı NBS ölçeğine dönüştürülemiyor (%(why)s)."
 
-msgid "No dosing advice"
-msgstr "Dozlama önerisi yok"
-
 msgid "No email was sent to this person."
 msgstr "Bu kişiye hiç e-posta gönderilmedi."
 
@@ -15898,6 +16199,9 @@ msgstr "Son tartıma kadar yem kaydedilmedi."
 
 msgid "No feed was given to the cleaner fish"
 msgstr "Temizleyici balıklara yem verilmedi"
+
+msgid "No feeding in this unit to show."
+msgstr "Bu ünitede gösterilecek yemleme yok."
 
 msgid "No feeding matches these filters."
 msgstr "Bu filtrelere uyan yemleme yok."
@@ -15927,9 +16231,6 @@ msgstr ""
 
 msgid "No feeding recorded for these filters."
 msgstr "Bu filtrelerle kayıtlı yemleme yok."
-
-msgid "No feeding recorded in this unit yet."
-msgstr "Bu birimde henüz yemleme kaydedilmedi."
 
 msgid "No feeding recorded yet"
 msgstr "Henüz yemleme kaydedilmedi"
@@ -16009,9 +16310,6 @@ msgstr ""
 
 msgid "No fish were lost."
 msgstr "Hiç balık kaybedilmedi."
-
-msgid "No fish: nothing to dose."
-msgstr "Balık yok: dozlanacak bir şey yok."
 
 msgid "No flip link"
 msgstr "Geçiş bağlantısı yok"
@@ -16128,8 +16426,8 @@ msgstr "Lot numarası yok"
 msgid "No manager"
 msgstr "Yönetici yok"
 
-msgid "No measured weight in this unit yet."
-msgstr "Bu birimde henüz ölçülmüş ağırlık yok."
+msgid "No measured weight in this unit to show."
+msgstr "Bu ünitede gösterilecek ölçülmüş ağırlık yok."
 
 msgid "No medicine withdrawal in force."
 msgstr "Yürürlükte ilaç arınma süresi yok."
@@ -16389,9 +16687,6 @@ msgstr "Hedef ağırlık belirlenmedi: plan %(date)s tarihinden sonra %(days)d g
 msgid "No target weight is set: the plan runs %(days)d days from today, today the first."
 msgstr "Hedef ağırlık belirlenmedi: plan bugünden itibaren %(days)d gün sürer, ilk günü bugün."
 
-msgid "No target, reagent or dosing volume is set for these fish yet."
-msgstr "Bu balıklar için henüz hedef, reaktif veya dozlama hacmi tanımlanmadı."
-
 msgid "No task completed or cancelled yet"
 msgstr "Henüz tamamlanan veya iptal edilen görev yok"
 
@@ -16429,8 +16724,8 @@ msgstr "Bu sayfada metin yok."
 msgid "No text was read from the PDF, so the quote could not be looked for in it."
 msgstr "PDF'den metin okunamadı; bu yüzden alıntı içinde aranamadı."
 
-msgid "No treatment in this unit in the last 90 days."
-msgstr "Son 90 günde bu birimde tedavi yok."
+msgid "No treatment in this unit to show from the last 90 days."
+msgstr "Bu ünitede son 90 günden gösterilecek tedavi yok."
 
 msgid "No treatment matches these filters."
 msgstr "Bu filtrelere uyan tedavi yok."
@@ -16646,9 +16941,9 @@ msgid ""
 " setting or a rule they are computed by changed. Check the figures below before filing a "
 "correction."
 msgstr ""
-"Bu raporun okuduğu kayıtların hiçbiri gönderildiğinden beri değişmedi: rakamlar, hesaplandıkları "
-"bir ayar ya da kural değiştiği için farklı. Bir düzeltme göndermeden önce aşağıdaki rakamları "
-"kontrol edin."
+"Bu raporun okuduğu kayıtların hiçbiri sunulduğundan beri değişmedi: rakamlar, hesaplandıkları bir"
+" ayar ya da kural değiştiği için farklı. Bir düzeltme sunmadan önce aşağıdaki rakamları kontrol "
+"edin."
 
 msgid "None on hand here"
 msgstr "Burada stok yok"
@@ -16724,7 +17019,7 @@ msgid ""
 " third-party slaughterhouse does not owe it; Q5 asks whether a farm may report the planned "
 "slaughter."
 msgstr ""
-"Yapılmadı (karar D-3): sistemde kalite sınıfı başına işkembesiz kilo yok. Üçüncü taraf "
+"Yapılmadı (karar D-3): sistemde kalite sınıfı başına iç temizlenmiş kilo yok. Üçüncü taraf "
 "kesimhaneye satan bir çiftlik bunu borçlu değildir; Q5, çiftliğin planlı kesimi bildirip "
 "bildiremeyeceğini sorar."
 
@@ -16932,6 +17227,9 @@ msgstr "Girilmedi"
 msgid "Not set up for reports"
 msgstr "Raporlar için kurulmamış"
 
+msgid "Not shown to you. It stays as it is."
+msgstr "Size gösterilmiyor. Olduğu gibi kalır."
+
 msgid "Not shown to you. It stays as it is: the last day can be set."
 msgstr "Size gösterilmiyor. Olduğu gibi kalır: son gün belirlenebilir."
 
@@ -16944,6 +17242,9 @@ msgstr "Gösterilmiyor: %(why)s."
 
 msgid "Not shown: a unit of it is in confidential work"
 msgstr "Gösterilmiyor: birimlerinden biri gizli çalışmada"
+
+msgid "Not shown: confidential work"
+msgstr "Gösterilmiyor: gizli çalışma"
 
 msgid "Not shown: you may not see the fish of all its units."
 msgstr "Gösterilmiyor: tüm birimlerinin balıklarını görme yetkiniz yok."
@@ -17110,7 +17411,7 @@ msgid "Nothing is known to be missing: the site is not set up for its reports."
 msgstr "Eksik olduğu bilinen bir şey yok: saha, raporları için ayarlanmamış."
 
 msgid "Nothing is owed there: it was filed, closed already or is not due."
-msgstr "Orada bir şey gerekmiyor: bildirildi, zaten kapatıldı veya zamanı gelmedi."
+msgstr "Orada bir şey gerekmiyor: sunuldu, zaten kapatıldı veya zamanı gelmedi."
 
 msgid "Nothing is sent until the push transport is connected."
 msgstr "Push aktarımı bağlanana kadar hiçbir şey gönderilmez."
@@ -17169,6 +17470,9 @@ msgstr "Dikkat gerektiren bir şey yok"
 msgid "Nothing of the sensors is open to you yet: ask for a right on the Roles page."
 msgstr "Sensörlerle ilgili henüz hiçbir şeye erişiminiz yok: Roller sayfasından bir yetki isteyin."
 
+msgid "Nothing of this unit to show."
+msgstr "Bu üniteye ait gösterilecek bir şey yok."
+
 msgid "Nothing on hand"
 msgstr "Elde bir şey yok"
 
@@ -17177,12 +17481,6 @@ msgstr "Bugün ya da daha sonraki tarihli bir kaydı yok."
 
 msgid "Nothing recorded for this item yet"
 msgstr "Bu kalem için henüz kayıt yok"
-
-msgid "Nothing recorded in this unit yet."
-msgstr "Bu birimde henüz bir şey kaydedilmedi."
-
-msgid "Nothing recorded yet."
-msgstr "Henüz kayıt yok."
 
 msgid "Nothing to compare"
 msgstr "Karşılaştırılacak bir şey yok"
@@ -17201,6 +17499,9 @@ msgstr "Bildirilecek bir şey yok"
 
 msgid "Nothing to show yet"
 msgstr "Henüz gösterilecek bir şey yok"
+
+msgid "Nothing to show."
+msgstr "Gösterilecek bir şey yok."
 
 msgid ""
 "Nothing was acknowledged: the total shown is no longer the one to acknowledge. Look at the "
@@ -17632,13 +17933,13 @@ msgid "Only a feeder has feed calibrations."
 msgstr "Yem kalibrasyonu yalnızca yemleme makinelerinde olur."
 
 msgid "Only a filed report has the id the authority’s API returned."
-msgstr "Yalnızca bildirilmiş bir raporun, kurumun API’sinin döndürdüğü kimliği vardır."
+msgstr "Yalnızca sunulmuş bir raporun, kurumun API’sinin döndürdüğü kimliği vardır."
 
 msgid "Only a filed report is corrected: change the draft itself."
 msgstr "Yalnızca sunulmuş bir rapor düzeltilir: taslağın kendisini değiştirin."
 
 msgid "Only a filed report is late or on time."
-msgstr "Yalnızca bildirilmiş bir rapor geç veya zamanındadır."
+msgstr "Yalnızca sunulmuş bir rapor geç veya zamanındadır."
 
 #, python-format
 msgid ""
@@ -18200,6 +18501,8 @@ msgstr "Sonuç"
 msgid "Outdoor store"
 msgstr "Açık depo"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Outlet"
 msgstr "Çıkış"
 
@@ -18737,6 +19040,11 @@ msgstr "Planlanan canlı ağırlık (kg)"
 msgid "Planned slaughter"
 msgstr "Planlı kesim"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Planned slaughter: who reports, and the kilo basis (R14)"
+msgstr "Planlı kesim: kimin raporladığı ve kilonun neye göre verildiği (R14)"
+
 msgid "Planned that day"
 msgstr "O gün için planlanan"
 
@@ -18916,6 +19224,10 @@ msgstr "Yazdır"
 
 msgid "Print report"
 msgstr "Raporu yazdır"
+
+#, python-format
+msgid "Printed by %(name)s"
+msgstr "Yazdıran: %(name)s"
 
 msgid "Priority"
 msgstr "Öncelik"
@@ -19649,6 +19961,16 @@ msgstr "Kaldır"
 msgid "Remove the file"
 msgstr "Dosyayı kaldır"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Rensefisk: where do fish delivered out of the company or sent to slaughter go (antallFlyttetUt or"
+" antallKanIkkeGjøresRedeFor)? Is the feed the cleaner-fish batches only, or all feed of the unit?"
+msgstr ""
+"Rensefisk: şirket dışına teslim edilen veya kesime gönderilen balıklar nereye yazılır "
+"(antallFlyttetUt mu, antallKanIkkeGjøresRedeFor mu)? Yem yalnızca temizleyici balık partilerinin "
+"mi, yoksa birimin bütün yemi mi?"
+
 msgid "Reopen"
 msgstr "Yeniden aç"
 
@@ -19729,7 +20051,7 @@ msgid "Reports due"
 msgstr "Verilecek raporlar"
 
 msgid "Reports for this species cannot be filed without it."
-msgstr "Bu balık türünün resmî bildirimleri bu kod olmadan gönderilemez."
+msgstr "Bu balık türünün raporları bu kod olmadan sunulamaz."
 
 msgid "Reports from"
 msgstr "Raporların başlangıcı"
@@ -20413,6 +20735,11 @@ msgstr "Deniz biti sayımı kaydedildi: %(unit)s, %(date)s."
 msgid "Sea-lice counts"
 msgstr "Deniz biti sayımları"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Sea-lice duty: which species (R33)"
+msgstr "Deniz biti yükümlülüğü: hangi türler (R33)"
+
 msgid "Sea-lice limit area"
 msgstr "Deniz biti sınır bölgesi"
 
@@ -20421,6 +20748,16 @@ msgstr "Deniz biti sınırları"
 
 msgid "Sea-lice medicine"
 msgstr "Deniz biti ilacı"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Sea-lice report: the amount of an active substance (virkestoff.mengde, coverage R03)"
+msgstr "Deniz biti raporu: bir etken maddenin miktarı (virkestoff.mengde, kapsam R03)"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Sea-lice report: the type of a treatment (R04)"
+msgstr "Deniz biti raporu: tedavinin türü (R04)"
 
 msgid "Search"
 msgstr "Ara"
@@ -20564,6 +20901,8 @@ msgstr "Deniz suyu ölçeği (SWS)"
 msgid "Seaweed"
 msgstr "Deniz yosunu"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Second Day of Christmas"
 msgstr "Noel’in ikinci günü"
 
@@ -20869,6 +21208,15 @@ msgstr "Durumu Kapalı yapın; saha o güne kadar açık kalır."
 msgid "Set up the site"
 msgstr "Sahayı ayarla"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Settefisk: what is the month-end count of a unit emptied during the month, and may one karId "
+"appear twice for two species?"
+msgstr ""
+"Settefisk: ay içinde boşaltılan bir birimin ay sonu sayısı nedir ve aynı karId iki tür için iki "
+"kez yer alabilir mi?"
+
 msgid "Settings"
 msgstr "Ayarlar"
 
@@ -20937,6 +21285,11 @@ msgstr "Vardiya"
 
 msgid "Shift schedule"
 msgstr "Vardiya çizelgesi"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Shift, night or weekend work"
+msgstr "Vardiyalı, gece veya hafta sonu çalışması"
 
 msgid "Shifts"
 msgstr "Vardiyalar"
@@ -21037,6 +21390,8 @@ msgstr "Kenar (m)"
 msgid "Side of the count"
 msgstr "Sayımdan önce mi, sonra mı"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Side outlet"
 msgstr "Yan çıkış"
 
@@ -21188,6 +21543,11 @@ msgstr "Küçük boy"
 msgid "Smolt"
 msgstr "Smolt"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Smolt report: a unit emptied in the month, and two species in one tank (R07)"
+msgstr "Smolt raporu: ay içinde boşaltılan bir birim ve bir tankta iki tür (R07)"
+
 msgid "Smoltification"
 msgstr "Smoltlaşma"
 
@@ -21247,6 +21607,13 @@ msgstr "Sodyum hidroksit"
 
 msgid "Solar"
 msgstr "Güneş"
+
+msgid ""
+"Some of that time lies in confidential work that is not shared with you: where the channel was "
+"then is not changed by you."
+msgstr ""
+"Bu sürenin bir kısmı sizinle paylaşılmayan gizli çalışmaya denk geliyor: kanalın o sırada nerede "
+"olduğunu siz değiştiremezsiniz."
 
 msgid "Some readings came late, and when they came is not kept."
 msgstr "Bazı okumalar geç geldi ve ne zaman geldikleri saklanmaz."
@@ -21543,6 +21910,53 @@ msgstr ""
 "Aralarından seçip değiştirebileceğiniz başlangıç noktaları. Siz rol olarak kaydedip Kullanıcılar "
 "sayfasında birine verene kadar hiçbiri kimsede değildir. Bir kişinin birden fazla rolü olabilir; "
 "yetkileri toplanır."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Starting value: check it with your veterinarian. BIM (2022): feed withdrawal at least 24 to 48 h "
+"before grading, by water temperature and fish size. RSPCA (2015, FW 6.2): not above 48 h before "
+"grading. A grading is also checked against the transport rule; the longer applies."
+msgstr ""
+"Başlangıç değeri: veterinerinizle kontrol edin. BIM (2022): boylamadan önce, su sıcaklığına ve "
+"balık boyuna göre en az 24 ila 48 sa aç bırakma. RSPCA (2015, FW 6.2): boylamadan önce 48 sa "
+"üzerinde değil. Bir boylama taşıma kuralına göre de denetlenir; uzun olanı geçerlidir."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Starting value: check it with your veterinarian. BIM (2022): withdrawal periods commonly 24 to 48"
+" h before handling. RSPCA (2024): as short as possible, at most 48 h before physical delousing "
+"and 72 h before a freshwater bath. The medicine’s product information wins."
+msgstr ""
+"Başlangıç değeri: veterinerinizle kontrol edin. BIM (2022): elleçlemeden önce genellikle 24 ila "
+"48 sa aç bırakma. RSPCA (2024): olabildiğince kısa; fiziksel bitten arındırmadan önce en fazla 48"
+" sa, tatlı su banyosundan önce en fazla 72 sa. İlacın ürün bilgisi önceliklidir."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Starting value: check it with your veterinarian. BIM (2022, Fish Welfare During Handling): feed "
+"withdrawal at least 24 to 48 h before crowding, by water temperature and fish size. RSPCA (2015, "
+"T 2.9): pre-transport fasting never above 48 h unless a vet specifies it."
+msgstr ""
+"Başlangıç değeri: veterinerinizle kontrol edin. BIM (2022, Fish Welfare During Handling): "
+"balıklar sıkıştırılmadan önce, su sıcaklığına ve balık boyuna göre en az 24 ila 48 sa aç bırakma."
+" RSPCA (2015, T 2.9): taşıma öncesi aç bırakma, bir veteriner belirtmedikçe hiçbir zaman 48 sa "
+"üzerinde değil."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Starting value: check it with your veterinarian. Mattilsynet asks that no feed is left in stomach"
+" and gut at slaughter (an outcome, no hours). Gut-clearing feed withdrawal is typically 48–72 h "
+"(Hvas et al. 2024, Reviews in Aquaculture, doi:10.1111/raq.12898), longer in cold water. BIM "
+"(2022) and RSPCA (2015) advise no more than 72 h before harvest."
+msgstr ""
+"Başlangıç değeri: veterinerinizle kontrol edin. Mattilsynet, kesimde mide ve bağırsakta yem "
+"kalmamasını ister (bir sonuç; saat vermez). Bağırsağı boşaltan aç bırakma genellikle 48–72 sa "
+"sürer (Hvas et al. 2024, Reviews in Aquaculture, doi:10.1111/raq.12898), soğuk suda daha uzundur."
+" BIM (2022) ve RSPCA (2015), hasattan önce en fazla 72 sa önerir."
 
 #, python-format
 msgid "Starts %(day)s"
@@ -22271,8 +22685,8 @@ msgstr ""
 msgid "The activity log has no entry of what was recorded."
 msgstr "Etkinlik günlüğünde kaydedilen şeyin bir girdisi yok."
 
-msgid "The address for orders and questions; contact persons have their own below."
-msgstr "Siparişler ve sorular için adres; kişilerin kendi adresleri aşağıdadır."
+msgid "The address for orders and questions; contact persons have their own."
+msgstr "Siparişler ve sorular için adres; ilgili kişilerin kendi adresleri ayrıdır."
 
 #, python-brace-format
 msgid "The address is a JSON object, e.g. {\"unit_id\": 1, \"function\": 3, \"register\": 40001}."
@@ -22437,6 +22851,11 @@ msgstr ""
 msgid "The annual duties of each site"
 msgstr "Her sahanın yıllık yükümlülükleri"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "The annual report on cleaner-fish broodstock (stamfisk): form, deadline and channel."
+msgstr "Temizleyici balık damızlıklarının (stamfisk) yıllık raporu: form, son tarih ve sunma yolu."
+
 #, python-format
 msgid "The approval %(ref)s ended on %(day)s."
 msgstr "%(ref)s onayı %(day)s tarihinde bitti."
@@ -22519,6 +22938,17 @@ msgid "The bands must meet: one starts at %(start)s g, the band before it ends a
 msgstr ""
 "Ağırlık aralıkları birbirine bitişik olmalı: biri %(start)s g’dan başlıyor, ondan önceki %(end)s "
 "g’da bitiyor."
+
+msgid ""
+"The bar of a unit’s capacity on the monitoring cards has a tick here and turns amber above it: "
+"how full the unit is, of the greatest biomass its max density and water volume give. It is said "
+"before the unit is over its capacity, which is always above 100 %. 1 to 100; 80 until you set "
+"another."
+msgstr ""
+"İzleme kartlarındaki kapasite çubuğunda burada bir işaret vardır ve çubuk bunun üstünde sarıya "
+"döner: birimin, azami yoğunluğu ile su hacminin verdiği en büyük biyokütleye göre ne kadar dolu "
+"olduğu. Birim kapasitesini aşmadan önce söylenir; kapasite aşımı her zaman %100’ün üstüdür. 1 ile"
+" 100 arası; siz değiştirene kadar 80."
 
 msgid "The batch is in no unit now."
 msgstr "Parti şu anda hiçbir birimde değil."
@@ -22754,6 +23184,11 @@ msgstr "Sayımda bulunan"
 msgid "The count is right"
 msgstr "Sayım doğru"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "The county report of a land site with a discharge permit (R31)"
+msgstr "Deşarj izni olan bir kara sahasının il raporu (R31)"
+
 msgid "The credential was created."
 msgstr "Kimlik bilgisi oluşturuldu."
 
@@ -22847,12 +23282,10 @@ msgstr "Sayılan günlerin verdiği"
 
 msgid ""
 "The days it has been in the experiment stay as they are, and what it gave up to its last day "
-"stays in the figures. The replicate keeps its number. Its feeding assignment ends with it, and "
-"the new tank gets the diet of the group for its days."
+"stays in the figures."
 msgstr ""
 "Tankın deneyde bulunduğu günler olduğu gibi kalır ve son gününe kadar verdiği değerler rakamlarda"
-" kalır. Tekrar numarasını korur. Yemleme ataması onunla birlikte biter ve yeni tank, günleri için"
-" grubun yem rejimini alır."
+" kalır."
 
 msgid "The days of its tanks have run out."
 msgstr "Tanklarının günleri doldu."
@@ -23928,8 +24361,8 @@ msgid ""
 " and says so. Filed reports stay as they were filed. 1 to 366; 30 until you set another."
 msgstr ""
 "Aylık biyokütle raporu, birim ay sonundan en fazla bu kadar gün önce tartıldıysa ölçülen ağırlığı"
-" alır; daha önce tartıldıysa yemlemeden hesaplanan ağırlığı alır ve bunu belirtir. Gönderilmiş "
-"raporlar gönderildikleri gibi kalır. 1 ile 366 arası; siz başka bir değer verene kadar 30."
+" alır; daha önce tartıldıysa yemlemeden hesaplanan ağırlığı alır ve bunu belirtir. Sunulmuş "
+"raporlar sunuldukları gibi kalır. 1 ile 366 arası; siz başka bir değer verene kadar 30."
 
 msgid "The most days in a row one person is planned. Starts at 6."
 msgstr "Bir kişinin art arda planlanacağı en çok gün. Başlangıç değeri 6."
@@ -24591,6 +25024,13 @@ msgstr ""
 "Deneyin dayandığı hayvan deneyi onayının (FOTS) referansı. Tanklarına bakan kişi bunu yürütücünün"
 " adı ve telefonuyla birlikte görür."
 
+msgid ""
+"The replicate keeps its number. Its feeding assignment ends with it, and the new tank gets the "
+"diet of the group for its days."
+msgstr ""
+"Tekrar numarasını korur. Yemleme ataması onunla birlikte biter ve yeni tank, günleri için grubun "
+"yem rejimini alır."
+
 msgid "The report is computed in a newer way than when it was filed."
 msgstr "Rapor, sunulduğundan daha yeni bir yöntemle hesaplanıyor."
 
@@ -24747,14 +25187,6 @@ msgid "The scale must span at least half a pH unit, from the lower end to the hi
 msgstr "Ölçek, alt uçtan üst uca en az yarım pH birimi kapsamalıdır."
 
 msgid ""
-"The scale the pH above was measured on. Other than NBS: for sea water of 5 ‰ or more; the chart "
-"and every value are then worked out and drawn on the NBS scale. The target pH and the pH limits "
-"are NBS."
-msgstr ""
-"Yukarıdaki pH’ın ölçüldüğü ölçek. NBS dışında: 5 ‰ ve üzeri deniz suyu için; grafik ve bütün "
-"değerler o zaman NBS ölçeğinde hesaplanıp çizilir. Hedef pH ve pH sınırları NBS’tir."
-
-msgid ""
 "The scale the pH was measured on. Other than NBS (a seawater sensor calibrated with TRIS reads on"
 " the total scale): for sea water of 5 ‰ or more, with the temperature and the salinity of the "
 "same sample. The pH is then stored and shown on the NBS scale, with what was measured beside it."
@@ -24762,6 +25194,14 @@ msgstr ""
 "pH’ın ölçüldüğü ölçek. NBS dışında (TRIS ile kalibre edilmiş bir deniz suyu sensörü toplam "
 "ölçekte okur): 5 ‰ ve üzeri deniz suyu için, aynı numunenin sıcaklığı ve tuzluluğuyla birlikte. "
 "pH o zaman NBS ölçeğinde saklanır ve gösterilir; ölçülen değer yanında durur."
+
+msgid ""
+"The scale the pH was measured on. Other than NBS: for sea water of 5 ‰ or more; the chart and "
+"every value are then worked out and drawn on the NBS scale. The target pH and the pH limits are "
+"NBS."
+msgstr ""
+"pH’ın ölçüldüğü ölçek. NBS dışında: 5 ‰ ve üzeri deniz suyu için; grafik ve bütün değerler o "
+"zaman NBS ölçeğinde hesaplanıp çizilir. Hedef pH ve pH sınırları NBS’tir."
 
 msgid ""
 "The scale the probe reports its pH on: NBS (calibrated with NBS/NIST buffers), or the total "
@@ -25120,7 +25560,7 @@ msgid ""
 "The system does not send it: you filed it outside the system. This records when and the receipt, "
 "so the reminder stops."
 msgstr ""
-"Sistem bunu göndermez: sistem dışında bildirdiniz. Bu, ne zaman ve makbuzu kaydeder, böylece "
+"Sistem bunu göndermez: sistem dışında sundunuz. Bu, ne zaman ve makbuzu kaydeder, böylece "
 "hatırlatma durur."
 
 #, python-format
@@ -25399,11 +25839,11 @@ msgid "The unit the instrument sends, when it differs from the quantity’s."
 msgstr "Parametreninkinden farklıysa cihazın gönderdiği birim."
 
 msgid ""
-"The unit the phosphate above is in. As PO₄ the number is 3.07 times the number as P: everything "
-"is worked out with it as P, and every dose says the phosphate it was worked out with."
+"The unit the phosphate is in. As PO₄ the number is 3.07 times the number as P: everything is "
+"worked out with it as P, and every dose says the phosphate it was worked out with."
 msgstr ""
-"Yukarıdaki fosfatın birimi. PO₄ olarak sayı, P olarak sayının 3,07 katıdır: her şey P olarak "
-"hesaplanır ve her doz hangi fosfatla hesaplandığını söyler."
+"Fosfatın birimi. PO₄ olarak sayı, P olarak sayının 3,07 katıdır: her şey P olarak hesaplanır ve "
+"her doz hangi fosfatla hesaplandığını söyler."
 
 msgid ""
 "The unit the round’s phosphates are in. As PO₄ the number is 3.07 times the number as P: each is "
@@ -25638,6 +26078,12 @@ msgid_plural "The weight as stocked %(date)s, %(days)s days ago, with no estimat
 msgstr[0] "%(date)s tarihinde stoklandığındaki ağırlık (%(days)s gün önce), o zamandan beri tahmin yok"
 msgstr[1] "%(date)s tarihinde stoklandığındaki ağırlık (%(days)s gün önce), o zamandan beri tahmin yok"
 
+msgid "The weight as stocked, the day not shown, with no estimate since"
+msgstr "Stoklandığındaki ağırlık (günü gösterilmiyor), o zamandan beri tahmin yok"
+
+msgid "The weight as weighed, the day not shown, with no estimate since"
+msgstr "Tartılan ağırlık (günü gösterilmiyor), o zamandan beri tahmin yok"
+
 msgid ""
 "The weight between two weighings is an estimate from the feed given. When the last measured "
 "weight is older than this many days, the meal board and the monitoring cards say “Weigh soon”. 1 "
@@ -25808,7 +26254,7 @@ msgid ""
 msgstr ""
 "Bütün (canlı) ağırlıkları, kg olarak. Plan bu olmadan da kaydedilir; ancak o haftanın planlı "
 "kesim bildirimi (Üretim › Raporlar) bu kiloları bildirir ve kilosu olmayan bir plan için "
-"gönderilemez."
+"sunulamaz."
 
 msgid "Their weight (kg)"
 msgstr "Toplam ağırlıkları (kg)"
@@ -25859,6 +26305,13 @@ msgstr ""
 
 msgid "There is no time to confirm: the stretch was closed meanwhile."
 msgstr "Onaylanacak saat yok: kayıt bu arada kapatıldı."
+
+msgid "There is none to choose yet."
+msgstr "Henüz seçilecek bir kayıt yok."
+
+#, python-format
+msgid "There is none to choose yet: add it under %(place)s."
+msgstr "Henüz seçilecek bir kayıt yok: önce %(place)s altında ekleyin."
 
 msgid "There is nothing to copy to this week. Choose another week."
 msgstr "Bu haftaya kopyalanacak bir şey yok. Başka bir hafta seçin."
@@ -27064,6 +27517,16 @@ msgstr "Şu zamandan beri iletilemiyor"
 msgid "Under maintenance"
 msgstr "Bakımda"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Under tap, or elsewhere, does a farm report fish a recount or an emptied unit found missing "
+"(before: tellefeil and uforklarlig), and fish found above the book?"
+msgstr ""
+"Yeniden sayımda veya boşaltılan bir birimde eksik çıkan balıkları (önceden: tellefeil ve "
+"uforklarlig) ve kayıttan fazla bulunan balıkları çiftlik tap altında mı, yoksa başka bir yerde mi"
+" bildirir?"
+
 msgid "Under withdrawal today"
 msgstr "Bugün arınma süresinde"
 
@@ -27241,15 +27704,6 @@ msgid ""
 msgstr ""
 "Girilene kadar balıklar %(days)s ve en az %(degrees)s tutulur; buna yaklaşık %(date)s tarihinde "
 "ulaşırlar."
-
-msgid ""
-"Until something of these fish is recorded after that day (a weighing, a count, a death), people "
-"outside the experiment who do not hold Oversee read the tank as being in confidential work and "
-"cannot record a death in it. Record a weighing or a count of them once the tank has left."
-msgstr ""
-"O günden sonra bu balıklar için bir şey kaydedilene kadar (tartım, sayım, ölüm), deneyin "
-"dışındaki, Gözetim yetkisi olmayan kişiler tankı gizli çalışmada olarak görür ve orada ölüm "
-"kaydedemez. Tank çıktıktan sonra balıklar için bir tartım ya da sayım kaydedin."
 
 msgid "Until this is answered the withdrawal counts from the planned day."
 msgstr "Bu yanıtlanana kadar arınma süresi planlanan günden sayılır."
@@ -27966,8 +28420,8 @@ msgid ""
 "down who asked and when, and record the answer here."
 msgstr ""
 "Yalnızca kurumun yanıtlayabileceği ve bir rapor kuralının dayandığı sorular. Bir soru yanıtlanana"
-" kadar kural doğrulanmamıştır: rapor bildirilirken bunu söyler. Soruları gönderin, kimin ne zaman"
-" sorduğunu yazın ve yanıtı buraya kaydedin."
+" kadar kural doğrulanmamıştır: rapor sunulurken bunu söyler. Soruları gönderin, kimin ne zaman "
+"sorduğunu yazın ve yanıtı buraya kaydedin."
 
 msgid "What opens most"
 msgstr "En sık açılanlar"
@@ -28110,13 +28564,16 @@ msgid "What would it have done?"
 msgstr "Ne yapmış olurdu?"
 
 msgid "What you are about to record as filed"
-msgstr "Bildirildi olarak kaydetmek üzere olduğunuz içerik"
+msgstr "Sunuldu olarak kaydetmek üzere olduğunuz içerik"
 
 msgid "What you entered is not saved."
 msgstr "Girdikleriniz kaydedilmedi."
 
 msgid "What you entered was NOT saved — enter it again."
 msgstr "Girdikleriniz KAYDEDİLMEDİ — yeniden girin."
+
+msgid "What, in parts"
+msgstr "Ne, parçalar halinde"
 
 msgid "When"
 msgstr "Ne zaman"
@@ -28344,6 +28801,15 @@ msgstr ""
 msgid "Which alarms"
 msgstr "Hangi alarmlar"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Which category takes a dead fish whose cause is unknown, or stress, starvation, cannibalism or a "
+"genetic cause? And a fish culled at grading because it is small, deformed or grows poorly?"
+msgstr ""
+"Nedeni bilinmeyen ya da nedeni stres, açlık, yamyamlık veya genetik olan ölü bir balık hangi "
+"kategoriye girer? Peki boylamada küçük, deforme ya da zayıf büyüdüğü için itlaf edilen bir balık?"
+
 msgid "Which feed every batch will eat, when it runs out and when to order it:"
 msgstr "Her partinin hangi yemi yiyeceği, yemin ne zaman biteceği ve ne zaman sipariş edileceği:"
 
@@ -28409,9 +28875,13 @@ msgstr "Her sağlık olayının ilgilendirdiği birimler; tüm saha için hiçbi
 msgid "Which units each treatment was given in."
 msgstr "Her tedavinin uygulandığı birimler."
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Whit Monday"
 msgstr "Pentekost Pazartesisi"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
 msgid "Whit Sunday"
 msgstr "Pentekost Pazarı"
 
@@ -28778,6 +29248,25 @@ msgstr "%(name)s sisteminin pH ve sıcaklık değerleriyle hesaplandı."
 msgid "Working"
 msgstr "Çalışan"
 
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Working Environment Act § 10-4 (4). Starting values: confirm them with your agreements."
+msgstr "Çalışma Ortamı Yasası § 10-4 (4). Başlangıç değerleri: anlaşmalarınıza göre doğrulayın."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Working Environment Act § 10-4 (5). Starting values: confirm them with your agreements."
+msgstr "Çalışma Ortamı Yasası § 10-4 (5). Başlangıç değerleri: anlaşmalarınıza göre doğrulayın."
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid ""
+"Working Environment Act § 10-5 (1). Only with a written agreement: write its date here, then set "
+"it active."
+msgstr ""
+"Çalışma Ortamı Yasası § 10-5 (1). Yalnızca yazılı bir anlaşmayla: tarihini buraya yazın, sonra "
+"grubu aktif yapın."
+
 msgid "Working days"
 msgstr "Çalışma günleri"
 
@@ -28862,6 +29351,11 @@ msgstr "Eyalet valiliğine yıllık rapor (Statsforvalteren)"
 
 msgid "Yearly stock of a land site"
 msgstr "Kara sahasının yıllık stoku"
+
+#. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
+#. and sources.
+msgid "Yearly stock of a land site, and a site taken into use or emptied (R21)"
+msgstr "Kara sahasının yıllık stoku ve kullanıma alınan ya da boşaltılan saha (R21)"
 
 msgid "Yersiniosis"
 msgstr "Yersiniozis"
@@ -29091,6 +29585,13 @@ msgstr ""
 "%(scale)s ölçülen bir pH yalnızca 5 ‰ ve üzeri deniz suyu için alınır (tuz eklenmiş tatlı su için"
 " değil); prob NBS/NIST tamponlarıyla kalibre edildiyse kanalın pH ölçeğini NBS yapın"
 
+msgid ""
+"a pH on the total, the seawater or the free scale is taken for sea water of 5 ‰ or more only: "
+"check the salinity, or give the pH on the NBS scale"
+msgstr ""
+"toplam, deniz suyu veya serbest ölçekteki bir pH yalnızca 5 ‰ ve üzeri deniz suyu için kabul "
+"edilir: tuzluluğu kontrol edin veya pH’yi NBS ölçeğinde girin"
+
 msgid "a restricted batch"
 msgstr "kısıtlı bir parti"
 
@@ -29112,8 +29613,21 @@ msgstr "bir tedavi"
 msgid "a unit or a loop"
 msgstr "bir birim veya döngü"
 
+msgid "a value is missing or is no number: check what was entered"
+msgstr "bir değer eksik veya sayı değil: girilenleri kontrol edin"
+
+msgid ""
+"a value is outside what the formulas hold for: check the temperature, the salinity, the "
+"alkalinity and the conductivity"
+msgstr ""
+"bir değer formüllerin geçerli olduğu aralığın dışında: sıcaklığı, tuzluluğu, alkaliniteyi ve "
+"iletkenliği kontrol edin"
+
 msgid "a value the chart needs is missing"
 msgstr "grafiğin gerektirdiği bir değer eksik"
+
+msgid "a weighing, the day not shown"
+msgstr "bir tartım, günü gösterilmiyor"
 
 msgid "acknowledged loss of kept messages"
 msgstr "tutulan mesajların onaylanmış kaybı"
@@ -29336,6 +29850,9 @@ msgstr "stoklamada %(date)s"
 msgid "as stocked on %(date)s"
 msgstr "%(date)s tarihindeki stoklama"
 
+msgid "as stocked, the day not shown"
+msgstr "stoklandığındaki, günü gösterilmiyor"
+
 msgid "assistant"
 msgstr "asistan"
 
@@ -29464,11 +29981,17 @@ msgid_plural "biomass as stocked %(days)s days ago"
 msgstr[0] "%(days)s gün önce stoklandığı gibi biyokütle"
 msgstr[1] "%(days)s gün önce stoklandığı gibi biyokütle"
 
+msgid "biomass as stocked, the day not shown"
+msgstr "stoklamadaki biyokütle, günü gösterilmiyor"
+
 #, python-format
 msgid "biomass as weighed %(days)s day ago"
 msgid_plural "biomass as weighed %(days)s days ago"
 msgstr[0] "%(days)s gün önce tartılan biyokütle"
 msgstr[1] "%(days)s gün önce tartılan biyokütle"
+
+msgid "biomass as weighed, the day not shown"
+msgstr "tartımdaki biyokütle, günü gösterilmiyor"
 
 #, python-format
 msgid "book %(book)s · %(difference)s (%(percent)s)"
@@ -29700,6 +30223,10 @@ msgstr "teslimat kayıtları"
 
 msgid "device"
 msgstr "cihaz"
+
+msgctxt "alarm step"
+msgid "device clocks"
+msgstr "cihaz saatleri"
 
 msgid "device state"
 msgstr "cihaz durumu"
@@ -30034,6 +30561,9 @@ msgstr "boş"
 msgid "empty, %(max)s kg max"
 msgstr "boş, azami %(max)s kg"
 
+msgid "end not shown"
+msgstr "bitiş gösterilmiyor"
+
 msgid "end unknown"
 msgstr "sonu bilinmiyor"
 
@@ -30087,7 +30617,7 @@ msgstr "tahmini: son ölçülen ağırlıktan beri verilen yem hesaba katıldı"
 
 #, python-format
 msgid "every period since %(date)s with fish is filed"
-msgstr "%(date)s tarihinden beri balık bulunan her dönem bildirildi"
+msgstr "%(date)s tarihinden beri balık bulunan her dönemin raporu sunuldu"
 
 msgid "every sea site that produces broodstock: also a site not to be in use in the period"
 msgstr "damızlık üreten her deniz sahası: dönemde kullanılmayacak saha da"
@@ -30215,9 +30745,7 @@ msgid "filed %(day)s"
 msgstr "%(day)s tarihinde sunuldu"
 
 msgid "filed by the slaughterhouse or packing plant: a farm owes it only when it runs its own"
-msgstr ""
-"kesimhane veya paketleme tesisi tarafından bildirilir: çiftlik yalnızca kendi tesisi varsa "
-"borçludur"
+msgstr "kesimhane veya paketleme tesisi tarafından sunulur: çiftlik yalnızca kendi tesisi varsa borçludur"
 
 #, python-format
 msgid "filed on %(day)s, before the period was over"
@@ -30316,6 +30844,10 @@ msgstr "grup düzeyleri"
 
 msgid "half way"
 msgstr "orta nokta"
+
+msgctxt "alarm step"
+msgid "handed over"
+msgstr "devir"
 
 msgid "handling acknowledgement"
 msgstr "elleçleme onayı"
@@ -30458,6 +30990,13 @@ msgstr "depo işlemi"
 
 msgid "inventory operations"
 msgstr "depo işlemleri"
+
+msgid ""
+"ionic strength above 0.5, outside what the fresh-water formulas hold for: check the conductivity "
+"and its unit (µS/cm), and give the salinity if it is sea water"
+msgstr ""
+"iyonik şiddet 0,5’in üzerinde, tatlı su formüllerinin geçerli olduğu aralığın dışında: "
+"iletkenliği ve birimini (µS/cm) kontrol edin; su deniz suyuysa tuzluluğu girin"
 
 msgid "it did not meet the rule of the day it was closed"
 msgstr "kapatıldığı gün geçerli olan kuralı karşılamadı"
@@ -30772,7 +31311,7 @@ msgstr "bu değer için sınır tanımlı değil"
 
 #, python-format
 msgid "no listed disease without a filed notice since %(date)s"
-msgstr "%(date)s tarihinden beri bildirimi yapılmamış listeli hastalık yok"
+msgstr "%(date)s tarihinden beri bildirimi yapılmamış listelenmiş hastalık yok"
 
 msgid "no number"
 msgstr "numarasız"
@@ -30866,6 +31405,13 @@ msgstr "saat kaydedilmemiş"
 msgid "no value of %(values)s"
 msgstr "şu değerler yok: %(values)s"
 
+msgid ""
+"no water has this pH with so little alkalinity: check the pH, the alkalinity and, where it is "
+"given, the phosphate"
+msgstr ""
+"hiçbir su bu kadar düşük alkaliniteyle bu pH’ye sahip olamaz: pH’yi, alkaliniteyi ve girildiyse "
+"fosfatı kontrol edin"
+
 msgid "no withdrawal of these fish any more"
 msgstr "bu balıklar için artık arınma süresi yok"
 
@@ -30924,8 +31470,15 @@ msgstr "hiçbir pH'de ulaşılmaz"
 msgid "not reached in the chart's range (4 to 12.5)"
 msgstr "çizelgenin aralığında ulaşılmaz (4 ile 12,5)"
 
+msgid "not shown"
+msgstr "gösterilmiyor"
+
 msgid "nothing"
 msgstr "hiçbir şey"
+
+msgctxt "alarm step"
+msgid "notify"
+msgstr "bildirim"
 
 msgid "now"
 msgstr "şimdi"
@@ -31257,6 +31810,10 @@ msgstr "kalite bayrağı"
 msgid "quality flags"
 msgstr "kalite bayrakları"
 
+msgctxt "alarm step"
+msgid "queues"
+msgstr "kuyruklar"
+
 msgid "rainbow trout"
 msgstr "gökkuşağı alabalığı"
 
@@ -31388,6 +31945,10 @@ msgstr "saniye"
 msgid "see the alarm list"
 msgstr "alarm listesine bakın"
 
+msgctxt "alarm step"
+msgid "send"
+msgstr "gönderme"
+
 msgid "sensitivity test"
 msgstr "duyarlılık testi"
 
@@ -31406,6 +31967,10 @@ msgstr "sensör kimlik bilgileri"
 msgid "sensor event to mirror"
 msgstr "yansıtılacak sensör olayı"
 
+msgctxt "alarm step"
+msgid "sensor events"
+msgstr "sensör olayları"
+
 msgid "sensor events to mirror"
 msgstr "yansıtılacak sensör olayları"
 
@@ -31414,6 +31979,10 @@ msgstr "sensör okuması"
 
 msgid "sensor readings"
 msgstr "sensör okumaları"
+
+msgctxt "alarm step"
+msgid "sensor rules"
+msgstr "sensör kuralları"
 
 msgid "shared a unit"
 msgstr "bir birimi paylaştı"
@@ -31439,6 +32008,9 @@ msgstr[1] "%(minutes)s dakika sonra sessiz sayılır"
 #, python-format
 msgid "since %(date)s"
 msgstr "%(date)s tarihinden beri"
+
+msgid "since a day not shown"
+msgstr "gösterilmeyen bir günden beri"
 
 #, python-format
 msgid "since the takeover on %(date)s"
@@ -31484,6 +32056,9 @@ msgstr "eski"
 
 msgid "stand-in temperature"
 msgstr "yedek sıcaklık"
+
+msgid "start not shown"
+msgstr "başlangıç gösterilmiyor"
 
 msgid "starts later"
 msgstr "daha sonra başlıyor"
@@ -31676,9 +32251,7 @@ msgstr "en eskisi %(since)s itibarıyla"
 msgid ""
 "the operating plan, the lice coordination plan and the others the authorities require that are "
 "not filed here."
-msgstr ""
-"işletme planı, deniz biti koordinasyon planı ve kurumların istediği, burada bildirilmeyen "
-"diğerleri."
+msgstr "işletme planı, deniz biti koordinasyon planı ve kurumların istediği, burada sunulmayan diğerleri."
 
 msgid "the options must be a set of named values."
 msgstr "seçenekler adlandırılmış değerler kümesi olmalı."
@@ -31732,6 +32305,9 @@ msgstr "birimin kendi su hacmi, ölçülerinden ve su derinliğinden: sisteminin
 msgid "the unit’s water volume, from its size and water depth"
 msgstr "birimin su hacmi, ölçülerinden ve su derinliğinden"
 
+msgid "the values are too large for the chart: check the alkalinity, the pH and the target"
+msgstr "değerler grafik için çok büyük: alkaliniteyi, pH’yi ve hedefi kontrol edin"
+
 msgid "the view chosen on this screen"
 msgstr "bu ekranda seçilen görünüm"
 
@@ -31751,6 +32327,11 @@ msgstr "tüm saha"
 
 msgid "the whole year"
 msgstr "tüm yıl"
+
+msgid ""
+"these values give no result together: check the temperature, the salinity, the pH and the "
+"alkalinity"
+msgstr "bu değerler birlikte bir sonuç vermiyor: sıcaklığı, tuzluluğu, pH’yi ve alkaliniteyi kontrol edin"
 
 msgid "this card’s own scale"
 msgstr "ölçek bu karta özgü"
@@ -31956,6 +32537,10 @@ msgstr "%(value)s altı uyarı"
 msgid "warning limit %(bound)s"
 msgstr "uyarı sınırı %(bound)s"
 
+msgctxt "alarm step"
+msgid "water"
+msgstr "su"
+
 msgid "water freshness"
 msgstr "su tazeliği"
 
@@ -31978,6 +32563,9 @@ msgstr "%(first)s–%(last)s. haftalar"
 #, python-format
 msgid "weighed %(date)s"
 msgstr "%(date)s tartıldı"
+
+msgid "weighed, the day not shown"
+msgstr "tartıldı, günü gösterilmiyor"
 
 msgid "weight source"
 msgstr "ağırlık kaynağı"

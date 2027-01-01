@@ -53,7 +53,7 @@
 <section class="tab-panel history" role="tabpanel" data-panel="history">
   {% heading "panel-title" %}{% trans "History" %}{% endheading %}
   <p class="panel-help">{% blocktrans trimmed %}The latest changes to this {{ name }}.{% endblocktrans %}{% if history_url %} <a href="{{ history_url }}">{% trans "See all in the activity log" %}</a>{% endif %}</p>
-  {% include "core/_audit_entries.html" with entries=history empty_text=_("No changes recorded yet.") %}
+  {% include "core/_audit_entries.html" with entries=history empty_text=_("No changes to show.") %}
 </section>
 {% endif %}
 {% endblock %}

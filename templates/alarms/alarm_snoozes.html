@@ -16,7 +16,7 @@
     <tbody>
       {% for snooze in snoozes %}
       <tr>
-        <td><a href="{% url 'alarms:alarm_detail' snooze.alarm_id %}">{{ snooze.alarm.summary }}</a><span class="row-sub">{{ snooze.alarm.get_severity_display }}</span></td>
+        <td><a href="{% url 'alarms:alarm_detail' snooze.alarm_id %}">{{ snooze.alarm.said }}</a><span class="row-sub">{{ snooze.alarm.get_severity_display }}</span></td>
         <td>{{ snooze.user.get_full_name|default:snooze.user.get_username }}</td>
         <td>{{ snooze.shelved_at|site_clock:snooze.alarm.site|date:"DATETIME_FORMAT" }}</td>
         <td>{{ snooze.until|site_clock:snooze.alarm.site|date:"DATETIME_FORMAT" }}</td>

@@ -5,7 +5,7 @@ monitor (owner decision 7, 2026-11-12): the state, the worst reason, the oxygen 
 the pH, the calculated CO₂ and the pH window, FITTED (its measure in card units, catalogue.MEASURE_W), so every tank
 of a hall is on one screen; Big is the card of one tank read from across the room (owner decisions 4, 10, 11, 12): its
 four first values large, the unit's Deffeyes chart DOMINANT (more than half of the card), then every value with where
-it came from and when, what to dose, the other sampling points and the stock, FITTED too. Migrations 0002, 0005 and
+it came from and when, the other sampling points and the stock, FITTED too. Migrations 0002, 0005 and
 0006 froze the same layouts in the database (a test keeps the two
 equal); a trigger keeps any writer from changing or deleting them, so a change to a built-in is a new migration, never
 an edit. To change one for a farm, copy it.
@@ -76,7 +76,7 @@ SMALL_MEASURE = (31, 12)
 
 # Twenty-one rows of a card 48 units wide and 61 high: the four first values on two, the chart on eleven (more than
 # half of the card's rows), every value of the middle point on six (a row each for up to fourteen values, never a cut
-# source), then what to dose, the other points and the stock.
+# source), then the other points and the stock (and what to dose, which waits: catalogue.drawn).
 BIG_LAYOUT = {'schema': 1, 'widgets': [
     _w('w1', 'value', 0, 0, 3, 2, bind={'parameter': 'oxygen_mg_l'}),
     _w('w2', 'value', 3, 0, 3, 2, bind={'parameter': 'temperature_c'}),

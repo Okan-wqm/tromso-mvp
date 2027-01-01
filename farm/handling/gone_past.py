@@ -90,7 +90,7 @@ def _filtered(params, request):
     nothing there is dropped (a stale link shows everything)."""
     handling, changes = _handling(), health_read.guard_warnings()
     batches = stock_read.every_batch()
-    choices = {'batch': [(str(batch.pk), f'{batch.code} · {batch.name}' if batch.name else batch.code) for batch in batches],
+    choices = {'batch': [(str(batch.pk), f'{batch.code} · {batch.called}' if batch.called else batch.code) for batch in batches],
                'kind': [(kind, str(label)) for kind, label in KINDS.items()]}
     for key, offered in choices.items():
         if params[key] not in {value for value, _label in offered}:

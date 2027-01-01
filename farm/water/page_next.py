@@ -48,9 +48,9 @@ def latest_props(request, context):
         said = point_said(water)
         cells = {
             'point': L.cell(owner.code, href=row['history_url'], strong=True,
-                            sub=[f'{point.name} · {point.get_kind_display()}' if point else _('No middle point'), place]),
+                            sub=[f'{point.shown_name} · {point.get_kind_display()}' if point else _('No middle point'), place]),
             'status': L.cell(chip=L.chip(POINT_CHIP.get(water.status, 'neutral'), said),
-                             sub=[water.why_no_limit, *water.why_unevaluated, *water.why_silent]),
+                             sub=[water.why_no_limit, *water.why_unevaluated, *water.why_silent, *water.why_unshown]),
             **{parameter.code: value_cell(reading, whole=True)
                for parameter, reading in zip(context['columns'], row['cells'])},
         }
@@ -85,7 +85,7 @@ def waiting_props(request, context):
         place = owner.site.name if row['loop'] else f'{owner.production_department.name}, {owner.production_department.site.name}'
         rows.append(L.row('-'.join(map(str, owner_key(owner))), {
             'point': L.cell(owner.code, href=row['history_url'], strong=True,
-                            sub=[f'{point.name} · {point.get_kind_display()}' if point else _('No sampling point'), place]),
+                            sub=[f'{point.shown_name} · {point.get_kind_display()}' if point else _('No sampling point'), place]),
             'waits': L.cell(sub=row['waits']),
         }, [L.link(row['record_url'], _('Record sample'), 'plus', labelled=True)] if row['record_url'] else []))
     return {
@@ -117,7 +117,7 @@ def history_props(request, context):
         groups=[(label, [(value, text) for value, text, _selected in options]) for label, options in context['owner_groups']])]
     if owner is not None:
         filters.append(L.choice('point', _('Sampling point'), point.pk if point else '',
-                                [('', _('All its points')), *((each.pk, f'{each.name} · {each.get_kind_display()}')
+                                [('', _('All its points')), *((each.pk, f'{each.shown_name} · {each.get_kind_display()}')
                                                               for each in context['point_choices'])]))
     filters += [L.day('from', _('From'), context['start']), L.day('to', _('To'), context['end']),
                 L.check('alerts', _('Only warnings and criticals'), context['alerts_only'])]
@@ -131,7 +131,7 @@ def history_props(request, context):
         cells = {
             'measured': L.cell(moment, sub=voided),
             'point': L.cell(sample.point.owner.code, href=row.history_url, strong=True,
-                            sub=[f'{sample.point.name} · {sample.point.get_kind_display()}']),
+                            sub=[f'{sample.point.shown_name} · {sample.point.get_kind_display()}']),
             'source': L.cell(sample.get_source_display(), sub=[sample.notes]),
             **{parameter.code: value_cell(reading, latest=False, whole=True)
                for parameter, reading in zip(context['columns'], row.cells)},
@@ -147,6 +147,7 @@ def history_props(request, context):
         notices.append(L.notice('clipped', 'warning', ngettext(
             'A page shows at most %(days)s day: the first day was moved.',
             'A page shows at most %(days)s days: the first day was moved.', context['span']) % {'days': context['span']}))
+    notices += [L.notice(f'unshown-{at}', 'neutral', line, whole=True) for at, line in enumerate(context['unshown'])]
     if rows:
         notices.append(L.notice('file', 'neutral', context['file_holds'], link=(context['files']['csv'], _('Download the samples (CSV)')),
                                 more=[(context['files']['excel'], str(words.FOR_EXCEL))]))

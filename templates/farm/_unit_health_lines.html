@@ -15,7 +15,7 @@
   {% for treatment in treatments %}<li>{% blocktrans trimmed with start=treatment.start_date|date:"DATE_FORMAT" end=treatment.end_date|date:"DATE_FORMAT" %}{{ start }} – {{ end }}{% endblocktrans %} · {{ treatment.what }} · {{ treatment.why }}</li>{% endfor %}
 </ul>
 {% else %}
-<p class="muted">{% trans "No treatment in this unit in the last 90 days." %}</p>
+<p class="muted">{% trans "No treatment in this unit to show from the last 90 days." %}</p>
 {% endif %}
 {% if treatments_url %}<p><a href="{{ treatments_url }}">{% blocktrans trimmed with unit=unit_code %}All treatments of {{ unit }}{% endblocktrans %}</a></p>{% endif %}
 {% endif %}

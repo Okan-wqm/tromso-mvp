@@ -153,7 +153,7 @@ class MovedOutTests(SealedPlaceTestCase):
             binding.point = point_of(self.open_tank)
             with rewriting(Binding):
                 binding.save()
-            audit.record(self.boss, AuditLog.Action.UPDATE, self.sealed_channel, {'Placed at': ['XQZ-1', 'T-01']})
+            audit.record(self.boss, AuditLog.Action.UPDATE, self.sealed_channel, {'Bound to': ['XQZ-1', 'T-01']})
         self.assertKeptWithTheTrial(self.sealed_channel)
 
     def test_one_transactions_places_are_not_the_nexts(self):
@@ -181,6 +181,13 @@ class MovedOutTests(SealedPlaceTestCase):
         self.assertKeptWithTheTrial(self.device)
         self.place_the_device(point_of(self.open_tank), 10)
         self.assertKeptWithTheTrial(self.device)
+        # the channel is the open tank's from now on and read by who reads that tank, its name with it: the trial's tanks are
+        # what stays unnamed (the channel's own name holds the canary)
+        with sealing.as_viewer(self.editor):
+            self.assertTrue(Channel.objects.filter(pk=self.sealed_channel.pk).exists())
+            self.assertEqual(list(self.sealed_channel.bindings.values_list('point', flat=True)), [point_of(self.open_tank).pk])
+        with sealing.system('the test'):
+            Channel.objects.filter(pk=self.sealed_channel.pk).update(name='Oxygen')
         self.assertNamedToNobodyOutside(self.editor, pages)
 
     def test_a_device_moved_between_open_places_is_everybodys(self):

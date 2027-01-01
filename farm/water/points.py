@@ -6,7 +6,8 @@ row can hold (farm/models/water_point.py has the model and the rules one row can
   bottom drain; a pond an inlet, a middle and an outlet; a cage its middle; a system its loop. A piece of equipment
   gets none (its inlet and outlets are the person's to add). The Tank and System tabs call it when a record is
   created (their `after_save`); migration farm/0019 made them for the units and systems that existed before the points
-  did. The names are stored as written here, in English, like any name a person types.
+  did. The names are stored as written here, in English, and said in the reader's language while nobody changed them
+  (core/seeded.py): a new one needs its translations.
 - `share_notes` reports the owners whose outlet shares do not add up to 100 %: the database cannot hold a rule that
   spans rows, so the form refuses more than 100 (SamplingPoint.clean) and the list says when it is less."""
 from dataclasses import dataclass

@@ -4,6 +4,9 @@ The ingest builds against sensors/CONTRACT.md as merged from wip/sensors (c525f0
 Django side by the ingest branch; each item is either a mismatch found while building and testing, or a choice the
 ingest had to make that the contract does not spell out. Evidence: the test named with each item.
 
+**Every request is answered (looked up 2027-01-01); this file is the record of what was asked.** 1 to 3 and 5 to 8 are in
+CONTRACT.md's own words now; 4, 9, 10, 11, 12 and 13 say below where the answer is.
+
 ## Mismatches (please correct the contract or the schema)
 
 1. **Readings insert without a conflict target.** CONTRACT.md says `INSERT ... ON CONFLICT (channel_no, ts) DO
@@ -25,6 +28,8 @@ ingest had to make that the contract does not spell out. Evidence: the test name
    (oxygen) the safe rule is `now - least(last_good_at, last_value_ts) <= fresh_s` (a device clock running slightly
    behind then reads stale, which is the safe direction). Request: the Django freshness rule (one place:
    `evaluate.is_fresh` with `fresh_for`) takes `last_value_ts` into account.
+   **Done:** fresh while `now - least(last_good_at, last_value_ts) <= fresh_s` (CONTRACT.md, `sensors_channel_state`;
+   `sensors/read.py` `State.fresh_from`).
 5. **`ignored_total` now counts duplicates.** A sample at exactly the channel's newest time (a device publishing the
    same message twice, the last message of a batch redelivered after a crash) writes no row and adds one to the
    device's `ignored_total` (src/reduce.rs, test `an_older_or_equal_time_takes_the_late_path...`). Before this rule a
@@ -48,10 +53,13 @@ ingest had to make that the contract does not spell out. Evidence: the test name
    (messages the database refused, dead-lettered as `bad_value`), `discarded_stale` (envelopes of an old session after
    a database failure) and the commit percentiles are only in `/healthz`. Request for contract v2: columns
    `qos0_dropped bigint`, `poison_total bigint` on `sensors_ingest_status`, so the Sensors overview can show them.
+   **Done:** both columns (sensors 0006), written with every status (`db::write_status`).
 10. **Simulated and device-bad bits are never set.** Nothing in the view says a device is simulated (bit 128) or where
     a device reports its own quality (bit 32). The Node-RED simulator's values are therefore stored as clean. Request:
     `sensors_device.is_simulated` in the view (the ingest then sets 128), and, if wanted, a payload format
     `quality_path` with the list of good values (the ingest then sets 32).
+    **Done:** `is_simulated` is in the view (sensors 0006) and the ingest sets 128. A device's own quality was not
+    wanted: no payload format has a place for it, and 32 is set by nothing.
 
 ## For `manage.py sensor_broker_sync` (not in the ingest branch)
 
@@ -61,8 +69,9 @@ ingest had to make that the contract does not spell out. Evidence: the test name
     rotated credential is cut off at the reload. Lines: `user <username>` then `topic write <topic>` for each device
     topic of that credential; for each active Connection's `username` (the ingest) `topic read <topic>` for every
     device topic of the connection. `sensors/credentials.py hash_secret` already writes the `$7$` line S0f verified.
+    **Done:** the command exists.
 12. The ingest's own broker password is the file named by its Connection's `secret_file` under `/run/secrets`
-    (compose secret `mqtt_ingest`); the Connection page should say so next to the field.
+    (compose secret `mqtt_ingest`); the Connection page should say so next to the field. **Done:** it does.
 
 ## TimescaleDB finding (affects any writer of a compressed hypertable)
 
@@ -74,3 +83,5 @@ ingest had to make that the contract does not spell out. Evidence: the test name
     (src/db.rs `write_batch`; tests/db.rs `late_rows_and_duplicates_reach_compressed_and_recent_chunks`). Any other
     code that bulk-inserts into `sensors_reading` (a backfill or import command) must do the same. Worth re-testing
     on the next TimescaleDB upgrade and reporting upstream.
+    **Done:** tested again on 2.32.1, which keeps the rows (`sensors/tests/test_timescale.py`
+    `CompressedChunkInsertTests` pins it); one row per statement stays the ingest's rule.

@@ -120,7 +120,7 @@ class NorwayHolidaysForm(forms.Form):
         for day, name in norway.public_holidays(year):
             row = stored.get(day)
             if row is not None and not row.is_deleted:
-                there.append((day, row.name))
+                there.append((day, row.shown_name))
             else:
                 offered.append((day, name, gettext('taken away before') if row is not None
                                 else gettext('already gone') if day < self.today else None))

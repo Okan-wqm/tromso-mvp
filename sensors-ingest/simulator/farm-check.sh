@@ -4,7 +4,8 @@
 # (farm-config.sh), the compose
 # services (broker, ingest, Node-RED) under the project sensors-farm, and farm-check.js on the MQTT side. Proves for
 # each parameter code: values sent in the window = samples the database accounts for (rows + open runs), and nothing
-# dead-lettered. Own database sensors_farm; everything removed at the end (KEEP=1 keeps it).
+# dead-lettered. The parameters are those of the channels Django made, so a probe the simulator does not send is a FAIL.
+# Own database sensors_farm and the login role sensors_ingest_e2e; everything removed at the end (KEEP=1 keeps it).
 #   simulator/farm-check.sh [SECONDS=60]
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -27,7 +28,7 @@ cleanup() {
   [ "${KEEP:-0}" = 1 ] && return
   "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1
   docker run --rm --network balik-ciftligi_default -e PGPASSWORD=balik "$PG_IMAGE" psql -h db -U balik -d postgres -q \
-    -c "DROP DATABASE IF EXISTS $E2E_DB WITH (FORCE)" >/dev/null 2>&1
+    -c "DROP DATABASE IF EXISTS $E2E_DB WITH (FORCE)" -c "DROP ROLE IF EXISTS sensors_ingest_e2e" >/dev/null 2>&1
 }
 trap cleanup EXIT
 
@@ -58,6 +59,8 @@ DJ=(docker run --rm --network balik-ciftligi_default -v "$REPO:/app" -w /app -e 
 # it: a fresh copy made here has the ordinary mode
 cat "$ST/secrets/sim_farm.django" > "$ST/secrets/sim_farm"
 bash sensors-ingest/simulator/farm-config.sh $E2E_DB "$ST/farm/farm-devices.json"
+MADE=$(sql "SELECT string_agg(DISTINCT quantity, ' ') FROM sensors_channel")
+check "$([ -n "$MADE" ] && echo 1)" "the demo's channels measure: $MADE"
 
 "${COMPOSE[@]}" build -q sensors-ingest || exit 1
 "${COMPOSE[@]}" up -d --no-deps mosquitto sensors-ingest node-red >/dev/null 2>&1 || exit 1
@@ -72,7 +75,7 @@ totals() { sql "SELECT c.quantity || ' ' || (coalesce(sum((SELECT sum(n) FROM se
 LOG="$ST/check.log"
 docker run --rm --network sensors-farm_e2e -v "$(win "$PWD/sensors-ingest/simulator"):/sim:ro" -v "$(win "$PWD/$ST/farm"):/farm:ro" \
   -e BROKER=mqtt://mosquitto:1883 -e MQTT_USER=ingest -e MQTT_PASSWORD="$INGPW" -e NODE_RED=http://node-red:1880 \
-  -e FARM_FILE=/farm/farm-devices.json -e SECONDS="$SECS" --entrypoint node "$NODERED" /sim/farm-check.js > "$LOG" 2>&1 &
+  -e FARM_FILE=/farm/farm-devices.json -e WANT="$MADE" -e SECONDS="$SECS" --entrypoint node "$NODERED" /sim/farm-check.js > "$LOG" 2>&1 &
 CHK=$!
 until grep -q "MARK before" "$LOG" || ! kill -0 $CHK 2>/dev/null; do sleep 0.5; done
 totals > "$ST/before.txt"; DL0=$(sql "SELECT count(*) FROM sensors_dead_letter")
@@ -91,7 +94,7 @@ for q in $(echo "$COUNTS" | grep -o '"[a-z0-9_]*"' | tr -d '"'); do
   printf '%-20s %6s %6s\n' "$q" "$SENT" "$D"
   check "$([ "$SENT" = "$D" ] && echo 1)" "$q: every value sent is stored or suppressed ($D of $SENT)"
 done
-for q in temperature_c oxygen_mg_l oxygen_saturation_pct ph alkalinity_mg_l co2_mg_l tan_mg_l nitrite_n_mg_l nitrate_n_mg_l tgp_pct salinity_ppt turbidity_ntu; do
+for q in $MADE; do
   R=$(sql "SELECT count(*) FROM sensors_reading r JOIN sensors_channel c ON c.channel_no = r.channel_no WHERE c.quantity = '$q'")
   check "$([ "${R:-0}" -gt 0 ] && echo 1)" "$q: $R rows stored"
 done

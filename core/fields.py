@@ -42,6 +42,26 @@ class LinesField(forms.CharField):
         return super().to_python(value).replace('\r\n', '\n')
 
 
+class WithheldField(forms.CharField):
+    """A day or a moment of a standing row that is not for whoever is looking (core.sealing.StandingRow): its words in a box
+    nobody types in, and what is stored stays as it is."""
+
+    def __init__(self, row, name, label, help_text):
+        super().__init__(label=label, help_text=help_text, disabled=True, required=False, initial=row.said(name))
+        self.kept = getattr(row, name)
+
+    def clean(self, value):
+        return self.kept
+
+    @classmethod
+    def put(cls, form, help_texts=None):
+        """Puts one in the place of every such day among the fields of a form of a standing row; `help_texts` by name."""
+        for name in form.instance.withheld & form.fields.keys():
+            form.fields[name] = cls(form.instance, name, form.fields[name].label,
+                                    (help_texts or {}).get(name, _('Not shown to you. It stays as it is.')))
+            form.initial[name] = form.fields[name].initial
+
+
 # How deep the lists and named values of a typed JSON may stand in one another. What the project keeps (a card's layout, a
 # channel's address) needs five; Python's reader and every later reader of the value give up with an error far deeper.
 MOST_NESTED = 20

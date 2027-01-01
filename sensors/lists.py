@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import listprops as L
 from core.templatetags.dates import company_clock, site_clock, zone_for
 
+from . import withheld
 from .templatetags.sensors import measured
 
 DASH = '—'
@@ -166,8 +167,8 @@ def bindings(view, objects, context):
                                    sub=[f'{row.channel.device.code} · #{row.channel.channel_no}']),
                  'target': L.cell(row.target, href=view.url('detail', row.pk), sub=[row.note]),
                  'role': L.cell(row.get_role_display()),
-                 'from': L.cell(moment(row.valid_from, row.clock)),
-                 'until': L.cell(moment(row.valid_to, row.clock)) if row.valid_to
+                 'from': L.cell(row.said_from),
+                 'until': L.cell(row.said_to) if row.valid_to
                  else L.cell(chip=L.chip('accent', _('now'))),
              }, L.edit_delete(view, context, row, row.channel.code)) for row in objects]}
     if context.get('channel'):
@@ -191,16 +192,30 @@ def binding_filters(view, context):
             L.choice('role', _('Role'), context.get('chosen_role', ''), [('', _('All roles')), *context.get('roles', ())])]
 
 
+def shown_span(row, now):
+    """(from, to) of a binding as its line is drawn: to `now` while it holds, and, where its start or its end is withheld
+    from the reader, from the end of that time or to its beginning."""
+    first, last = row.valid_from, row.valid_to or now
+    for begins, ends in withheld.times().get(row.channel.channel_no, ()) if row.withheld else ():
+        if 'valid_from' in row.withheld and begins <= row.valid_from < ends:
+            first = ends
+        if 'valid_to' in row.withheld and begins < last <= ends:
+            last = begins
+    return first, max(first, last)
+
+
 def binding_timeline(rows, now):
     """One channel's bindings (the list's own rows under `?channel=`) as lanes (frontend/islands/ui/Timeline.tsx): a
     lane per place in the order the channel first went there, each binding a span from its start to its end (to now
     while it holds), placed in % of the window from its first start to now, worded as the table's From and Until on the
-    place's clock; about five day ticks and "now" at the end. None without rows."""
-    rows = sorted(rows, key=lambda row: row.valid_from)
+    place's clock; about five day ticks and "now" at the end. A start or an end that is withheld from the reader (`said`) is
+    drawn where the withheld time ends or begins. None without rows."""
+    spans = {row.pk: shown_span(row, now) for row in rows}
+    rows = sorted(rows, key=lambda row: spans[row.pk][0])
     if not rows:
         return None
-    start = rows[0].valid_from
-    end = max([now, *(row.valid_to for row in rows if row.valid_to)])
+    start = spans[rows[0].pk][0]
+    end = max([now, *(last for _first, last in spans.values())])
     seconds = max((end - start).total_seconds(), 3600)
 
     def at(when):
@@ -208,12 +223,11 @@ def binding_timeline(rows, now):
 
     lanes = {}
     for row in rows:
-        label = f'{row.get_role_display()} · {moment(row.valid_from, row.clock)} – ' + (
-            moment(row.valid_to, row.clock) if row.valid_to else _('now'))
+        label = f'{row.get_role_display()} · {row.said_from} – {row.said_to or _("now")}'
+        first, last = spans[row.pk]
         lane = lanes.setdefault(f'{row.target_kind}:{row.target.pk}', {
             'key': f'{row.target_kind}:{row.target.pk}', 'label': str(row.target), 'spans': []})
-        lane['spans'].append({'key': str(row.pk), 'x': at(row.valid_from),
-                              'width': round(at(row.valid_to or end) - at(row.valid_from), 2), 'tone': row.role,
+        lane['spans'].append({'key': str(row.pk), 'x': at(first), 'width': round(at(last) - at(first), 2), 'tone': row.role,
                               'open': row.valid_to is None, 'label': label})
     zone = zone_for(rows[0].clock)
     local_start, local_end = timezone.localtime(start, zone), timezone.localtime(end, zone)

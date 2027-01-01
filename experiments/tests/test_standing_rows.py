@@ -5,6 +5,7 @@ all its days are inside cells; a day of it that has come inside a cell is withhe
 as without the trial, for a refusal or a word there would tell the booking. That an outsider's pages are the same with and
 without the trial is test_confidential's (NonInterferenceTests); here is what differs on purpose, the rule against its
 plain statement, and the writes."""
+from contextlib import contextmanager
 from datetime import datetime, time, timedelta
 from unittest import mock
 from zoneinfo import ZoneInfo
@@ -51,6 +52,13 @@ class StandingCase(TestCase):
 
     def day(self, ahead):
         return self.today + timedelta(days=ahead)
+
+    @contextmanager
+    def taken_back(self, **said):
+        """A subtest whose rows are taken back after it: a placement is never deleted, and one trial would stand in the next."""
+        with self.subTest(**said), transaction.atomic():
+            yield
+            transaction.set_rollback(True)
 
     def trial(self, first, last, **kwargs):
         return world.build_standing_trial(self, self.day(first), self.day(last), **kwargs)
@@ -279,6 +287,20 @@ class WithheldDayTests(StandingCase):
             with self.subTest('the file', user=user.username):      # it has no words: the start alone
                 file = world.page_text(self.client.get(url, {'from': start, 'format': 'csv'}))
                 self.assertEqual(len(file.strip().splitlines()) > 2, shown, file[:400])
+
+
+class HistoryWordsTests(StandingCase):
+    def test_a_row_changed_by_the_trial_is_never_said_to_be_unchanged(self):
+        """"No changes recorded yet." was said to whoever may not read the changes there are. What the history says now is true of
+        a row nobody changed and of one whose changes are the trial's, and is the same of both."""
+        trial = self.trial(-5, 2)
+        self.assertEqual(self.edit(self.standing_row, user=self.lead, notes='XQZ seen to'), [])
+        ReplicateUnit.objects.filter(replicate__group__experiment=trial).update(until_on=self.day(-1))
+        for look in ('', 'next'):
+            text = self.read('protocolassignment_detail', self.standing_row.pk, look=look)
+            self.assertIn('No changes to show.', text)
+            self.assertNotIn('recorded yet', text)
+            self.assertNotIn('No changes to show.', self.read('protocolassignment_detail', self.standing_row.pk, look=look, user=self.lead))
 
 
 class DaysAheadTests(StandingCase):

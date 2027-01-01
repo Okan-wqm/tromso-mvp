@@ -21,7 +21,7 @@ def close_batches(user, units, species, feed, today, years):
     """A batch a year in each of `units` for each of `years` (1: gone a year ago): 1,000 fish stocked, fed every day
     of FED_DAYS, bathed with a medicine whose withdrawal is counted in days and with one in degree-days (which no age ends
     by itself), given medicated feed no course covers, and all gone at the end. Returns the batches."""
-    made = []
+    made, number = [], 900 + Batch.all_objects.count()
     with withdrawal_gate.opened('test fixture: years of closed batches written straight in the database'):
         medicated = Feed.objects.get_or_create(code='OLD-MED', defaults={
             'name': 'Old medicated', 'feed_type': 'medicated', 'pellet_size_mm': 4})[0]
@@ -36,7 +36,7 @@ def close_batches(user, units, species, feed, today, years):
             for unit in units:
                 first = today - timedelta(days=365 * year + FED_DAYS)
                 last = first + timedelta(days=FED_DAYS)
-                batch = Batch.objects.create(code=f'B-{first.year}-{900 + len(made)}', species=species, input_stage='fry',
+                batch = Batch.objects.create(code=f'B-{first.year}-{number + len(made)}', species=species, input_stage='fry',
                                              origin='own_hatchery', provenance='farmed', input_date=first, medicine_before='none', created_by=user)
                 for kind, day, count, weight, reason in (
                         ('input', first, 1000, Decimal(50), ''), ('mortality', first + timedelta(days=9), -10, None, 'disease'),

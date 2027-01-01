@@ -505,20 +505,20 @@ def units_reached(places, first):
 
 
 def were_there(places, day):
-    """{batch id} of the fish in the units of `units_reached` on the days nobody had measured at `places` before `day`, up to
-    now, those that left before `day` among them. Such days are counted at the species' assumed temperature, but no higher
+    """{batch id} of the fish in the units of `units_reached` on the days nobody had measured in the unit before `day`, up
+    to now, those that left before `day` among them. Such days are counted at the species' assumed temperature, but no higher
     than the first one measured after them, whether the fish are still there or not (farm/water/degree_days.py `unit_cap`):
     so a first cold sample in a tank moves the withdrawal of the fish that left it before. The withdrawal guard was not told
-    of them: it brought a harvest of theirs inside a withdrawal with nobody asked (found 1.1.2027). Each place by its own
-    days: another place of the unit may have been measured meanwhile, and a batch too many is only asked about."""
-    places = [(point, system) for point, system in places if system is not None or point.unit_id or point.system_id]
-    since = unmeasured_since([point for point, _system in places if point is not None],
-                             [system for point, system in places if point is None], day)
-    first = {}
-    for point, system in places:
-        began = since[(sources.POINT, point.pk) if point is not None else (sources.SYSTEM, system.pk)] or date.min
-        for unit_id in units_reached([(point, system)], day):
-            first[unit_id] = min(began, first.get(unit_id, began))
+    of them: it brought a harvest of theirs inside a withdrawal with nobody asked (found 1.1.2027).
+
+    How far back that is, is the unit's own (`unmeasured_since`): to the last day measured in it. **The first temperature of
+    a unit nobody ever measured counts for every day before it**, so a harvest of years ago can come inside its withdrawal
+    by it, and all the fish that were ever there are asked about: once in the life of a unit, and bounded by nothing the
+    books say (a day at 0 °C or below adds no degree-day, so no withdrawal is too old to be moved)."""
+    reached = units_reached(places, day)
+    since = unmeasured_since(Tank.all_objects.select_related('production_department__site').filter(pk__in=reached), day)
+    # a unit the person writing may not read is not among them: as one never measured, a batch too many is only asked about
+    first = {unit_id: since.get(unit_id) or date.min for unit_id in reached}
     return {batch_id for _unit_id, batch_id in stock_read.there_since_each(first)}
 
 

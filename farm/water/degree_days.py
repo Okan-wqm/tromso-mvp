@@ -413,20 +413,32 @@ def newest_of(points, places, floor, before):
     return found
 
 
-def unmeasured_since(points, systems, day):
-    """{place: the first day of the days nobody measured there before `day`; None: nobody ever had}, of these points and
-    systems' own sensors. Such days count no more than what is measured after them (`BatchWater.unit_cap`), so they are
-    the days before its own that a temperature of `day` counts for. Looked for in the last month first: of a place
-    measured every week the years before are not read."""
-    points = {point.pk: point for point in points}
-    places = {**{(sources.POINT, pk): None for pk in points}, **{(sources.SYSTEM, system.pk): None for system in systems}}
+def unmeasured_since(units, day):
+    """{unit id: the first day of the days nobody measured in it before `day`; None: nobody ever had}. Such days count no
+    more than what is measured after them (`BatchWater.unit_cap`), so they are the days before its own that a temperature
+    of `day` counts for in the unit, whichever of its places it is measured at: a new point in a tank another point has
+    measured for years reaches back to that one's last day, not to the tank's first. Each place counts on the days it was
+    the unit's water, as it stood then (`Temperatures.stays`). Looked for in the last month first: of a unit measured every
+    week the years before are not read."""
+    units = list(units)
+    water = Temperatures(units, day, day - DAY)              # where the water of each was read; no day of it is
+    since = dict.fromkeys(water.stays)
     for floor in (day - LOOKBACK_DAYS * DAY, None):
-        left = [place for place, since in places.items() if since is None]
-        if not left:
-            break
-        newest = newest_of({pk: point for pk, point in points.items() if (sources.POINT, pk) in left}, left, floor, day)
-        places.update({place: last + DAY for place, last in newest.items()})
-    return places
+        asked = defaultdict(list)                            # {the day asked up to: [(unit id, place, first day there)]}
+        for unit_id in (pk for pk, found in since.items() if found is None):
+            for place, stays in water.stays[unit_id].items():
+                for first, last in stays:
+                    before = day if last >= day else last + DAY
+                    if first < before:
+                        asked[before].append((unit_id, place, first))
+        for before, wanted in asked.items():
+            places = {place for _unit_id, place, _first in wanted}
+            newest = newest_of({pk: point for pk, point in water.points.items() if (sources.POINT, pk) in places}, places,
+                               floor, before)
+            for unit_id, place, first in wanted:
+                if place in newest and newest[place] >= first:
+                    since[unit_id] = max(newest[place] + DAY, since[unit_id] or date.min)
+    return since
 
 
 def _system_tier(span):

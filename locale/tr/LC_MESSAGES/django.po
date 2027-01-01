@@ -12311,11 +12311,6 @@ msgstr "01.01.1900 ile 31.12.2100 arasında bir tarih girin."
 msgid "Give a number above 0, or leave it empty."
 msgstr "0’dan büyük bir sayı girin veya boş bırakın."
 
-msgid "Give a start before the end on the site’s clock, a step in seconds and a cursor inside the range."
-msgstr ""
-"Tesisin saatine göre bitişten önce bir başlangıç, saniye cinsinden bir adım ve aralığın içinde "
-"bir imleç verin."
-
 msgid "Give a target pH and alkalinity for the recipes."
 msgstr "Reçeteler için bir hedef pH ve alkalinite girin."
 
@@ -12710,6 +12705,9 @@ msgstr ""
 
 msgid "Harvest or live delivery"
 msgstr "Hasat veya canlı teslimat"
+
+msgid "Harvest pages"
+msgstr "Hasat sayfaları"
 
 msgid "Harvest plan"
 msgstr "Hasat planı"
@@ -16595,14 +16593,6 @@ msgstr "Burada numune noktası yok."
 
 msgid "No sea-lice count recorded yet"
 msgstr "Henüz deniz biti sayımı kaydedilmedi"
-
-#, python-format
-msgid ""
-"No sensor channel is bound to %(place)s in this time, so there is no chart. Manual samples are on"
-" the Water chemistry page."
-msgstr ""
-"Bu zaman aralığında %(place)s yerine atanmış bir sensör kanalı yok, bu yüzden grafik yok. Manuel "
-"numuneler Su kimyası sayfasındadır."
 
 msgid "No sensor reading has been stored for too long, or this could not be asked."
 msgstr "Çok uzun süredir hiçbir sensör ölçümü saklanmadı veya bu sorulamadı."

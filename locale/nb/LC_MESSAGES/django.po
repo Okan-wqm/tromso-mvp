@@ -12262,11 +12262,6 @@ msgstr "Oppgi en dato fra 01.01.1900 til 31.12.2100."
 msgid "Give a number above 0, or leave it empty."
 msgstr "Oppgi et tall over 0, eller la feltet stå tomt."
 
-msgid "Give a start before the end on the site’s clock, a step in seconds and a cursor inside the range."
-msgstr ""
-"Oppgi en start før slutten etter anleggets klokke, et steg i sekunder og en markør innenfor "
-"perioden."
-
 msgid "Give a target pH and alkalinity for the recipes."
 msgstr "Oppgi en mål-pH og en målalkalitet for oppskriftene."
 
@@ -12661,6 +12656,9 @@ msgstr ""
 
 msgid "Harvest or live delivery"
 msgstr "Høsting eller levende levering"
+
+msgid "Harvest pages"
+msgstr "Sider om høsting"
 
 msgid "Harvest plan"
 msgstr "Høsteplan"
@@ -16532,14 +16530,6 @@ msgstr "Ingen prøvepunkter her."
 
 msgid "No sea-lice count recorded yet"
 msgstr "Ingen lusetelling registrert ennå"
-
-#, python-format
-msgid ""
-"No sensor channel is bound to %(place)s in this time, so there is no chart. Manual samples are on"
-" the Water chemistry page."
-msgstr ""
-"Ingen sensorkanal er knyttet til %(place)s i dette tidsrommet, så det finnes ikke noe diagram. "
-"Manuelle prøver ligger på Vannkjemi-siden."
 
 msgid "No sensor reading has been stored for too long, or this could not be asked."
 msgstr "Ingen sensormåling er lagret på for lenge, eller dette kunne ikke spørres om."

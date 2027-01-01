@@ -41,7 +41,7 @@ from ..stock.dates import earliest, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.feeding import amount
 from ..templatetags.stock import tonnes
-from . import pages, read, services
+from . import export, pages, read, services
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
 RECORDS, BOARD = 'farm:feeding_records', 'farm:meal_board'
@@ -121,22 +121,23 @@ def feeding_records(request):
         return _by_day(request)
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
     records, choices = _filtered(params, request)
-    totals = records.aggregate(count=Count('pk'), kilos=read.given())
+    if request.GET.get('format') in export.FILES:
+        return export.answer(records, request.GET['format'] == 'excel')
+    totals = records.aggregate(count=Count('pk'), kilos=read.given(), **export.FIRST_AND_LAST)
     page = Paginator(records, PAGE_SIZE).get_page(request.GET.get('page'))
     rows = list(page.object_list)
-    split = read.split_of(rows)
+    fed = read.batches_fed(rows)
     outside = read.fed_outside(rows)                     # counted at the table's nearest column (8-G1)
     # the voided ones entered again, through the live records the person sees (a column, no join into them)
     replaced = set(FeedingRecord.objects.filter(replaces__in=[row.pk for row in rows if row.is_deleted])
                    .values_list('replaces', flat=True))
-    batches = Batch.all_objects.in_bulk({batch_id for parts in split.values() for batch_id in parts})
     can_void, can_record = request.user.has_perm(VOID), request.user.has_perm(RECORD)
     here = request.get_full_path()
     kept = {key: value for key, value in params.items() if value}
     return _page(request, 'farm/feeding_list.html', _context(
         rows=[{
             'record': record,
-            'batches': sorted((batches[batch_id] for batch_id in split.get(record.pk, {})), key=lambda b: b.code),
+            'batches': fed.get(record.pk, []),
             'outside': record.pk in outside,
             'void_url': f'{reverse("farm:feeding_void", args=[record.pk])}?{urlencode({"next": here})}'
             if can_void and not record.is_deleted and record.date >= earliest(record.unit) else '',
@@ -148,7 +149,21 @@ def feeding_records(request):
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:feeding_records'), views=_views(request, LIST),
         record_url=_with_next(reverse('farm:feeding_new'), request) if request.user.has_perm(RECORD) else '',
+        files={form: f'{reverse(RECORDS)}?{urlencode({**kept, "format": form})}' for form in export.FILES},
+        file_holds=_file_holds(export.days(totals['first'], totals['last'])),
     ), pages.records_props)
+
+
+def _file_holds(span):
+    """What the list's file holds (`export.days`), in words; '' of no feedings."""
+    if span is None:
+        return ''
+    first, last, cut = span
+    said = _('The feedings chosen from %(start)s to %(end)s are in the file.') % {'start': shown_date(first), 'end': shown_date(last)}
+    return said if not cut else said + ' ' + ngettext(
+        'A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs.',
+        'A file holds at most %(days)d days: choose the days of earlier feedings for a file of theirs.',
+        export.FILE_DAYS) % {'days': export.FILE_DAYS}
 
 
 def _views(request, current):

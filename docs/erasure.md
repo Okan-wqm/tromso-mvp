@@ -27,6 +27,7 @@ stranger's address" below). No page and no ordinary statement can.
 | A task's and a recurring task's description | `tasks.description`, `task_series.description` | Private text |
 | A task's note | `task_notes.body` | Private text: that a note was added, by whom, when |
 | A task's completion note and reason for cancelling | `tasks.completion_note`, `cancel_reason`; after a reopening `task_notes.body` (see below) | Private text |
+| An experiment's on-call phone | `experiments.on_call_phone` | Private text |
 | A note on an alarm's acknowledgement and why it was corrected | `alarm_acknowledgement_notes.note`, `why` (append-only: a database trigger refuses a change) | Private text |
 
 **The digest** (`core.audit.digest`, the one mechanism, also used for HR's leave reasons and notes) is eight hex digits
@@ -89,9 +90,10 @@ company keeps its data-protection records, with the date and who carried it out.
 
 | # | What | Where | Who | What happens |
 |---|---|---|---|---|
-| 1 | A contact person of a site or a supplier | Setup › Sites / Suppliers, the record's Contact tab: remove the row, or empty its e-mail and phone | Anyone with Edit on Sites or Suppliers | The contact list is saved as a whole: the old rows are deleted from the table (a real DELETE; the contact rows have no soft delete). The log gets one row: the list before and after, by name and role, the rest private. |
+| 1 | A contact person of a site or a supplier | Company › Facility › Sites, or Production › Setup › Purchasing › Suppliers, the record's Contact tab: remove the row, or empty its e-mail and phone | Anyone with Edit on Sites or Suppliers | The contact list is saved as a whole: the old rows are deleted from the table (a real DELETE; the contact rows have no soft delete). The log gets one row: the list before and after, by name and role, the rest private. |
 | 2 | A site's or a supplier's own contact e-mail and phone | The record's form, Contact tab: empty the fields | Anyone with Edit on Sites or Suppliers | The columns are emptied. The log shows "Private text" changed to empty. |
 | 3 | The contact of a report that is **not filed** | The draft's form, Contact person tab | Anyone with Edit on Regulatory reports | As 2. |
+| 3a | An experiment's on-call phone | The experiment's form, Approval tab: empty the field (after the start and the end too) | Its team, with Edit on Experiments | As 2. |
 | 4 | A record **in the bin** (a deleted site or supplier keeps its contact rows and fields and has no edit page) | The admin: restore it, do step 1 or 2, delete it again | The platform admin | Three log rows (restored, changed, deleted). |
 | 5 | A task's description | The task's (or the recurring task's) form | Anyone with Edit on Tasks | The column is changed; the log shows "Private text" changed. |
 | 6 | A task's note, completion note or reason for cancelling; a note on an alarm's acknowledgement | No page changes them: they are part of the work record | The platform's database administrator, on the DPO's written instruction | The statement below: the text is replaced, and one log row says that it was, with no words. For an alarm's note (`UPDATE alarm_acknowledgement_notes SET note = …`, and `why` where there is one; the record type is `alarm acknowledgement`) the owner role sets its trigger aside first and back in the same transaction: `ALTER TABLE alarm_acknowledgement_notes DISABLE TRIGGER trg_alarm_acknowledgement_notes_append_only`, then `ENABLE`. |

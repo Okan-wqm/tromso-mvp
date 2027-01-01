@@ -1,14 +1,14 @@
 # Chapter 4: reference data
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 22beb99d (2026-12-06), on the branch
-`wip/behaviour-ch04-05`; every claim cites the file and line it was read from. The end-to-end walk of this chapter is
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 22beb99d (2026-12-06);
+every claim cites the file and line it was read from, as the lines stood then. The end-to-end walk of this chapter is
 `StoreStory.chapter_04` in `farm/tests/story_ch04_05.py`, run by `farm/tests/test_e2e_ch04_05.py` after chapters 0-3.
 
 The reference lists the production side picks from: who the farm buys from, the species, the feeds, the medicines, how a
-weight was measured, the water limits per species and how long a water value counts as fresh. Three lists of the same
+weight was measured, the water limits per species and how long a water value counts as fresh. The other lists of the
 Reference data menu belong to later chapters, where what reads them is walked: handling rules (the fast before fish are
-handled, chapters 6 and 10), slaughter facilities (chapter 11), and the monitoring cards' templates, rules and pH window
-scales (chapter 9).
+handled, chapters 6 and 10), sea-lice limits and health controls (chapter 10), and the monitoring cards' templates, rules
+and pH window scales (chapter 9). Slaughter facilities are in the group Harvest and logistics beside it (chapter 11).
 
 ## 4.1 Pages and actions
 

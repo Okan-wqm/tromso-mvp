@@ -22,12 +22,13 @@ What works today:
 - A database viewer (`/database/`): every table as a spreadsheet-style grid, for the platform admin
   (see Database viewer).
 - Three panels, switched from the top left: **Company** (overview, Facility › Sites and Storage locations,
-  Knowledge, Alarms, Administration, and HR) and **Production** (overview, production departments, systems, equipment, tanks,
-  ponds & cages, species, feeds, water limits, medicines, slaughter facilities, handling rules, suppliers, and
-  under Operations the production units with their fish, the water chemistry, the store (Storage), the tasks and
-  the recurring tasks, Feeding: the meal board, the records, the feeding protocols and their assignments,
-  Harvest: harvested, harvest plan, production plans, and Health: treatments, health events and sea-lice
-  counts; and under Communication the messages). The third, **Sensors**, holds the MQTT connections, devices, channels and their bindings, the charts and live values, dead letters and alarms (see Sensors). Each has its own overview. A
+  Knowledge, Alarms, Administration, and HR) and **Production** (overview; under Operations the production units with
+  their fish, Monitoring, the water chemistry, the store (Storage), the tasks and the recurring tasks, Feeding: the meal
+  board, the records, the feeding protocols and their assignments, the feed plan and the temperature profiles with
+  theirs, Harvest: harvested, harvest plan, production plans, and Health: treatments, health events, sea-lice counts and
+  the warnings gone past; Research › Experiments; Reports; under Communication the messages; Team, the production
+  people; and under Setup the facility structure, the reference data, the slaughter facilities and the suppliers). The
+  third, **Sensors**, holds the MQTT connections, devices, channels and their bindings, the charts and live values, dead letters and alarms (see Sensors). Each has its own overview. A
   panel is offered only to people who can use something in it (Company to everyone), and the panel
   a person works in is remembered for pages that belong to neither (change password).
 - Messages (`/messages/`): direct conversations and channels between people, with the unread count in the
@@ -38,8 +39,8 @@ What works today:
   entries**, each a statement with exactly one source and a review, which AI agents will later watch the farm
   with and cite (see Knowledge).
 - Three languages, English, Norwegian (bokmål) and Turkish, chosen with the EN / TR / NB switch in the
-  user menu and on the sign-in pages (see Languages).
-- The console shell: a left menu that collapses (296 px to 110 px, icon over label), remembers the
+  top bar and on the sign-in pages (see Languages).
+- The console shell: a left menu that collapses (240 px, 248 px in the new look, to 72 px of icons), remembers the
   choice, collapses by itself below 1100 px when no choice is saved and slides in from the left on
   phones; a sticky top bar with the page title and the user menu.
 
@@ -65,8 +66,7 @@ delete is a soft delete. Differences from the source:
 - Editing is guarded by the `version` column: a save based on an old version is refused.
 - A site with live units is not deleted (the confirmation says how many hold it): their fish and feed are counted
   for a site only through it (F-212). Without units, its production departments, systems and equipment are deleted
-  with it and come back with it when it is restored (see the delete plan); the other dependants join the delete plan
-  as their tabs arrive. Its health events stay with it, out of sight, and come back with it.
+  with it and come back with it when it is restored (see the delete plan). Its health events stay with it, out of sight, and come back with it.
 - **A Closed site takes no fish** (behaviour catalogue 2-G11): a site whose units have stock records is set Closed
   instead of deleted, so Closed says the locality is done. Its units are not offered for a stocking, a move from
   another site or a planned transport (`farm.models.stock.takes_fish_now`, `takes_fish`: the forms' lists and the
@@ -122,7 +122,7 @@ delete is a soft delete. Differences from the source:
   digits, a database check; one whose first or last digit cannot be right is refused with the reason, `farm/organisation.py`, the
   one rule for a Norwegian supplier's number too; one stored before that is kept, asked at the next edit, and keeps the site's
   reports from being ready; it replaces the source's free-text override), its **production form** (juveniles,
-  food fish or broodstock, which decides the reports it owes), **reports from**, the day its reports are listed
+  food fish, broodstock, or research and other production, which decides the reports it owes), **reports from**, the day its reports are listed
   as due from (the periods before were filed elsewhere), and its **max biomass**, what its permits allow it to hold at any time
   (MTB, akvakulturdriftsforskriften § 47; LAW-8): the site's card says what it holds now of it, at the estimate that density and
   capacity read, and marks a site above it (`farm/stock/permitted.py`); fish that take it above are asked about when they are recorded (Production units, A
@@ -134,9 +134,9 @@ delete is a soft delete. Differences from the source:
 ### Production departments (`/production-departments/`)
 
 The farm's production departments: a hatchery hall, a nursery, a grow-out unit on a site. They are not the
-company's organisational departments (management, HR and the like), which come with the HR module.
+company's organisational departments (management, HR and the like), which are Company › HR › Departments.
 Table `production_departments` (renamed from `departments` by migration 0004, data kept): a table (production
-department, type, site, capacity) with search by name or code, a
+department, type, site, manager, capacity) with search by name or code, a
 site filter that includes "without a site" (rows from before F-212), a flat form in the dialog and delete. Differences from
 the source:
 
@@ -169,8 +169,8 @@ The bugs found in the source while porting are listed in
 ### Facility › Systems (`/systems/`)
 
 Table `systems`: a table (system, type, status, site, production department, volume, max biomass), nested
-systems shown under their parent, search by name or code, filters by site and by production department
-(including "without a production department"), a form in the dialog and delete. A system belongs to a site
+systems shown under their parent, search by name or code, filters by site, by production department
+(including "without a production department") and by status, a form in the dialog and delete. A system belongs to a site
 (chosen once) and optionally to a production department of that site and to a parent system of that site. A new
 system starts with its loop point (a sampling point of the kind middle, named "Loop"); each row links to its points.
 Differences from the source:
@@ -250,7 +250,7 @@ Differences from the source:
 Tables `equipment`, `equipment_systems`, `feeder_calibrations` and the catalogue `equipment_types`.
 Pumps, filters, feeders, heaters, sensors, generators (equipment has no sampling points until its inlet and
 outlets are added under Setup › Facility structure › Sampling points; each row links there): a table (equipment, type, production department
-and site, systems, parts, status, make and model) with parts listed under the equipment they belong to,
+and site, systems, parts, status, make and model, supplier) with parts listed under the equipment they belong to,
 search by name, code or serial number, filters by site, production department, system (or "not linked
 to any system", with a notice that counts them), category, type and status, a form in the dialog and
 delete. The form has four inner tabs:
@@ -414,9 +414,9 @@ Differences from the source:
 Table `species`: the species the farm grows or stocks, Atlantic salmon, rainbow trout, lumpfish,
 picked later by batches, feeds and the water limits. A table (species with its local name,
 scientific name with family and genus, code, official code with a "Missing" mark when there is none,
-category, water, cleaner fish, status), search by common, local or scientific name, code or official
+category, water, cleaner fish, size limit, status), search by common, local or scientific name, code or official
 code, filters by category, water environment, cleaner fish (any, lumpfish, wrasse, none) and status,
-50 species a page, a form in the dialog and delete. The form has four inner tabs:
+50 species a page, a form in the dialog and delete. The form has five inner tabs:
 
 - **Basic info**: common name (English), local name (the farm's own language, e.g. Laks),
   scientific name, code, description.
@@ -431,8 +431,10 @@ code, filters by category, water environment, cleaner fish (any, lumpfish, wrass
   optimum to hold it against, is said after the save, never refused (4-G7). It counts only for a day with nothing measured (no closed
   probe day, no water sample) and never above the coldest day measured around the gap (see Operations › Health, the
   degree-days).
-- **Stocking**: under **Batches of different sizes**, the **max weight ratio of batches in one unit** (1 to 1000, a
-  database check, empty allowed): how many times heavier, on average, one batch of the species may be than another
+- **Stocking**: under **Rations**, the species' **optimum temperature** (°C, 0 to 40, empty allowed): the water
+  temperature a ration is read at where none is measured and no temperature profile is in force; empty, the default
+  temperature for rations of Platform settings. Under **Batches of different sizes**, the **max weight ratio of batches
+  in one unit** (1 to 1000, a database check, empty allowed): how many times heavier, on average, one batch of the species may be than another
   sharing a unit with it (the owner: fish of very different weights of the same species must not be in the same tank;
   the bigger ones outcompete the smaller at feeding). A stocking, transfer or grading beyond it asks for an
   acknowledgement first, and a unit holding such a mix says so (see Production units). Empty means no check, and the
@@ -467,8 +469,8 @@ and there is no "add from catalogue" action.
 Deleting a species: a batch links to it with `on_delete=PROTECT`, so a species with batches is set
 to discontinued instead of deleted. The feeds that suit it keep their suitability rows for it (a
 many-to-many link of the feed, `CASCADE`): the confirmation lists those feeds, the rows stop showing and
-come back with the species when it is restored (see Reference data › Feeds). Later report code must
-send the official code and never fall back to the internal code.
+come back with the species when it is restored (see Reference data › Feeds). The reports send the official code
+and never fall back to the internal code: without one they say so and are not ready.
 
 Differences from the source:
 
@@ -488,11 +490,11 @@ Differences from the source:
 - Not ported: tags, the species-level supplier (it belongs to the batch), market and breeding
   information, documents, the image, the light regime (a production protocol, not a species
   constant), the "compatible feeds" section (never stored by the source; it belongs to the Feeds
-  tab) and the JSON blobs. Two parts come back with later tabs as typed tables, never as JSON, and
-  with no silent defaults: the water limits per species and parameter, each in its parameter's unit
-  (Reference data › Water limits, see Operations › Water chemistry; SPC-05, SPC-19, SPC-23), and growth
-  bands, target FCR, survival and harvest weight per stage (the growth model, with the batches tab;
-  SPC-20, SPC-21). Deleting a species deletes its water limits with it (listed in the confirmation).
+  tab) and the JSON blobs. Two parts are typed tables of their own, never JSON, and with no silent defaults:
+  the water limits per species and parameter, each in its parameter's unit (Reference data › Water limits, see
+  Operations › Water chemistry; SPC-05, SPC-19, SPC-23), and the feeding rate, the expected FCR and the expected
+  mortality, which are a feeding protocol's (Operations › Feeding), with the target weight on the batch's production
+  plan (SPC-20, SPC-21). Deleting a species deletes its water limits with it (listed in the confirmation).
 
 ### Reference data › Feeds (`/feeds/`)
 
@@ -510,7 +512,8 @@ form has four inner tabs:
 - **Analysis**: the composition as fed, in % of the feed as delivered (crude protein, crude fat,
   carbohydrate as NFE, crude fibre, ash, moisture, phosphorus), and the gross and digestible energy in
   MJ/kg.
-- **Price and notes**: the price per kg with its currency (three letters, e.g. NOK), notes.
+- **Price and notes**: the price per kg with its currency (three letters, e.g. NOK), the delivery time in days (0 to
+  365; empty: the manufacturer's, see Purchasing › Suppliers; the feed plan's order-by day reads it), notes.
 - **Suitable for**, once the feed exists: a row per species and life stage (every stage, larvae,
   post-larvae, fry, fingerlings, juveniles, smolt, adults, broodstock) with the fish weights in grams
   and a note; at most 50, saved as a whole list like a feeder's calibrations and logged on the feed.
@@ -542,9 +545,9 @@ out of sight (`FeedSuitability.objects` holds the rows of live species; `Feed.sp
 many-to-many link through them): the species' confirmation lists the feeds linked to it, saving a
 feed's list leaves those rows alone, and restoring the species brings them back.
 
-Not on this tab, each with a tab of its own later: the feed stock (lots, quantities, expiry, storage
-conditions, where it is kept), purchase orders and the feeding records; the feeding tables (feeding rate per fish
-weight and temperature, FCR) are Operations › Feeding › Protocols, built from these feeds.
+Not on this tab: the feed stock (lots, quantities, expiry, where it is kept) is Operations › Storage, the feeding
+records are Operations › Feeding › Records, and the feeding tables (feeding rate per fish weight and temperature, FCR)
+are Operations › Feeding › Protocols, built from these feeds. Purchase orders are not built.
 
 What the feeding tabs can rely on: a feed is `farm.Feed` (UUID, live ones through `Feed.objects`), with
 `status` active, inactive or discontinued (offer active ones for new feeding plans; a record keeps its
@@ -553,8 +556,8 @@ equality; the analysis and energy are typed decimals or `NULL` (not stated, neve
 `price_per_kg` and `currency` come together or not at all; the suitability is
 `feed.suitability.all()` (live species only) with `growth_stage`, whose values are a batch's
 `input_stage` values (`FeedSuitability.GrowthStage` is built from `InputStage`, without eggs, plus
-"every stage"), and `suits(weight_g)` for the band. A feed record of a later tab should link to the feed
-with `PROTECT`, as batches link to a species.
+"every stage"), and `suits(weight_g)` for the band. A feeding record links to the feed with `PROTECT`, as batches
+link to a species.
 
 Differences from the source:
 
@@ -595,7 +598,8 @@ and status, 50 suppliers a page, a form in the dialog and delete. The form has f
   phone, at most one primary), saved as a whole list like a site's contacts.
 - **Address**: street, postal code, city, country.
 - **Sites**: the sites it delivers to or works at.
-- **Terms and notes**: payment terms, notes.
+- **Terms and notes**: payment terms, the delivery time in days (0 to 365, 3 until set otherwise; its feeds inherit it
+  unless a feed has its own, and the feed plan's order-by day reads it), notes.
 
 What a supplier supplies is a list of categories, several at once (`Supplier.supplies`, a PostgreSQL
 array of choices, `core.fields.ChoiceArrayField`): live fish and eggs, feed, equipment and spare parts,
@@ -619,8 +623,10 @@ is set inactive rather than deleted.
 
 A feed links to its manufacturer the same way (`Feed.manufacturer`, a live supplier of feed, see
 Reference data › Feeds), and like bought fish, a supplier that makes live feeds cannot be deleted. Every
-link to a supplier is a `SupplierLink` (`farm/models/supplier.py`): equipment, a feed's manufacturer, bought
-fish, a slaughter facility's operator, a harvest's transport, a delivery or return of the store. One
+link to a supplier is a `SupplierLink` (`farm/models/supplier.py`): equipment, a feed's and a medicine's manufacturer,
+bought fish, a slaughter facility's operator, a harvest's and a planned harvest's transport, a treatment's and a health
+event's vet, the supplier of a medicine bought for a treatment, a health event's laboratory, a delivery or return of the
+store. One
 declaration per link holds the category it takes (`limit_choices_to`, the model's validation and the form's
 list; or, for the store, `category_field`: the category of each item it brought), the words the supplier's
 form says when the category must stay ticked (`needed`, checked by `Supplier.clean`), and, for a `PROTECT`
@@ -654,8 +660,9 @@ Differences from the source:
 Every tank, pond and cage of Setup with the fish in it now, and the operations on them: the platform's
 `/sites/tanks`. Tables `batches`, `stock_operations` and `stock_movements`.
 
-**The page.** A Production tab with the number of stocked units (the cleaner-fish tab comes later), a
-search (unit, batch, species), **New batch**, one row of filters (site, kind, stocked or empty, status),
+**The page.** A Production tab with the number of stocked units and beside it Stock records (below), the buttons
+**Mortality round** (below) and **New batch**, a
+search (unit, batch, species), one row of filters (site, kind, stocked or empty, status),
 the count line ("14 units · 3.2 t") and a table with the source's nine default columns: unit (code,
 production department · site), batch ("B-2026-001 + B-2026-004" and the species, or "Empty — ready to
 stock"), fish, average weight, biomass, density · capacity with its bar, biological FCR (bFCR), survival and last
@@ -682,7 +689,8 @@ threshold reads (REVIEW-06-08 M5: no growth above a day's ration), so the chip a
 feeding was within its ration, and after feed above a stand-in's ration the chip's weight is the lower one; cleaner fish
 against their own species only. The filters and the open unit are in the address, so a view can be linked and the back
 button works; a row is one link. Two empty states: no units at all (with a link to Setup) and no match
-(with "Clear filters"). The column chooser and sorting come next.
+(with "Clear filters"). The columns are fixed and the units stand by site, production department and code:
+there is no column chooser and no sorting.
 For people who may read the water (see Water chemistry), the table also has **Temp. (°C)** and **O₂ (mg/L)**
 after survival, each the latest value of the unit's middle sampling point coloured by its status, stale ones grey
 (time and age on hover), a status dot by the unit's code (its worst fresh status), and the count line says how many units
@@ -931,7 +939,7 @@ these kinds), logged as critical and shown in the drawer and on Stock records. A
 is asked of neither, nor of the brackish water between, so smolt go to sea without a question; a recount and a void put no fish anywhere and are not asked.
 
 **A site at sea** (Site type sea cage; `farm/stock/at_sea.py`). Three rules of akvakulturdriftsforskriften are asked about where
-fish are put, never refused; each number is the platform owner's (Settings › Platform settings, Sites at sea), the law's
+fish are put, never refused; each number is the platform owner's (Platform settings › Sites at sea), the law's
 until set otherwise:
 
 - **Fish in one unit** (LAW-9, § 47a: at most 200 000 in one production unit at sea). A stocking, an opening balance, a
@@ -1025,7 +1033,8 @@ void (`farm.stock.services.entering`); `farm/tests/test_entering_questions.py` r
 against a unit over its capacity, so a new kind fails until it is classified. A weighing, a mortality or any operation
 that brings no fish in is never asked (a weighing that shows a mix is warned about on the pages instead). The unit's status follows its fish:
 the first fish make a preparing or fallow unit active, the last fish out make an active one fallow and
-a harvesting or quarantined one due for cleaning; a void that brings fish back makes the unit active.
+a harvesting or quarantined one due for cleaning; a void that brings fish back gives the unit the status the
+operation had moved it from (above).
 Every operation, every void and every status change is in the activity log ("Voided", with the reason).
 
 **Cleaner fish** (lumpfish, wrasse: a species with a cleaner-fish type) are batches like any other, in the same
@@ -1113,9 +1122,9 @@ Differences from the source (details in the bug document, STK-01 to STK-73):
 - The medicine withdrawal of a unit's fish is on its row and in its drawer (see Operations › Health); the
   harvest dialog's warning and acknowledgement are the handling check's (farm/handling). A transfer or a grading
   moves live fish: it is not warned of a medicine withdrawal.
-- Not ported: a cleaner-fish tab of its own (the announced one; their figures are on the unit's line and drawer
-  for now), sensors (the water comes from the samples, see Water chemistry), lot numbers, buyers and prices, batch
-  documents and costs. Harvest
+- Not ported: a cleaner-fish tab of its own (their figures are on the unit's line and drawer), lot numbers, buyers and
+  prices, batch documents and costs. The water shown comes from the samples and the bound sensors (see Water chemistry).
+  Harvest
   plans and the handling check are on
   Operations › Harvest; the medicine withdrawal they check is the health records' (Operations › Health),
   through the registry of farm/handling/withdrawal.py. The registry answers for many units at once (a provider
@@ -1224,12 +1233,11 @@ tall enough, how old it is and where it came from: the oxygen in mg/L with its s
 the state's shape and colour and its word under it; an old value says "old" in its label whatever the card's height and
 is set in italics; a missing one is said in words ("no data"), never as a dash. The unit's status when it is not in use,
 the withdrawal (the word; its batches and dates in its title, and "until 25.11.2026" in the reason line of a Note card),
-a source that could not be read and the flip link (to Detailed, until the Big card exists) are on the frame.
+a source that could not be read and the flip link (to Detailed) are on the frame.
 The **calculated CO₂** is the figure the chemistry core's analysis gives for the unit's chart (from the pH, the
 alkalinity, the temperature and the salinity; owner decision 2: a probe's value never enters the chart), tagged
-"calculated" with the age of the oldest of those four values. In this first phase it is SHOWN, NOT JUDGED: the card's
-state is what the readings say, as before, so a card can say OK while its pH window shows the water in the CO₂ region;
-that changes when the calculated CO₂ becomes a judged value (after the chemistry branch has landed).
+"calculated" with the age of the oldest of those four values. It is SHOWN, NOT JUDGED: the card's state is what the
+readings say, so a card can say OK while its pH window shows the water in the CO₂ region.
 The **pH window** (`monitoring.cards.render.ph_window`, drawn by the server as an SVG in percentages, with no script and
 no style attribute) is the Deffeyes chart's one-line slice at the unit's own alkalinity, on the scale the farm has set for the unit's
 WATER TYPE (owner decision 15, 2026-11-16: `monitoring.PhWindowScale`, one row for each of the product's water types,
@@ -1511,9 +1519,9 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
     drawn around it by its own `::after`, from its top down (never above a fitted card's edge, which clips), taking no
     room, so no length of the card's type changes. The band's chips are a row of codes closer than 44 px and keep their
     own size.
-  - It keeps the template's reading order (the four first values above the chart, owner decisions 10 to 12), where the
-    design puts the chart first; the design's pH window under the chart is not on it (it is not in the Big template, and
-    reading the farm's pH scales for it would add a query to every wall of Big cards).
+  - Where the card is fitted (the pane, a wall) it keeps the template's reading order: the four first values stand above
+    the chart (owner decisions 10 to 12) and there is no pH window under it (it is not in the Big template, and reading
+    the farm's pH scales for it would add a query to every wall of Big cards).
 - **The pane beside the overview** (the design's "Focus · the big card beside the overview"): on a desk of 1400 px and
   more the page is two columns while a pane is open, the cards on the left and the pane on the right at five twelfths,
   never narrower than its card's least width (at 1440 px one column of Small cards beside it); the pane stays first in the
@@ -1588,7 +1596,7 @@ foot (both looks: a fix of the wall, not of a look; `frontend/test/wall.browser.
 `frontend/test/pages/alarm-watch.html` from `templates/alarms/_watch.html`, above the wall in both looks).
 
 **The wall of fitted cards** (`?wall=1&mode=small`; `static/css/monitor.css`, `frontend/wall.ts`). A template with a
-**measure** (its card's width and height in the card's own unit: Small is 31 by 10) is FITTED: the card is drawn at the
+**measure** (its card's width and height in the card's own unit: Small is 31 by 12) is FITTED: the card is drawn at the
 size of its cell, and every length inside it is a multiple of ONE unit taken from the card's own size (`--u`, container
 units), in four type sizes (0.8, 1, 1.25 and 2.4 of the unit: `tw:text-u-s`, `-m`, `-l`, `-xl`) and two weights, so the
 same card reads on a 1080-high desk screen and a 2160-high wall. The wall is exactly one screen: the band and columns by
@@ -1844,13 +1852,13 @@ a fitted card (`measure_w`, `measure_h`: its width and height in the card's own 
 neither: a CHECK, said with IS NOT NULL since a range test of a NULL lets a CHECK pass; the form's General tab has the two
 fields, and a fitted layout takes at most 24 rows). The database holds
 the layout's shape (an object whose widgets are a list), at most 40 widgets, at most 32 KB and the version stamp, so a hand
-edit cannot store what no card can read; everything that needs the catalogue is the validator's. Four templates are built in
-(`monitoring/cards/builtin.py`, frozen the same in migrations 0002 and 0005, a test keeps them equal): **Simple** and
+edit cannot store what no card can read; everything that needs the catalogue is the validator's. Five templates are built in
+(`monitoring/cards/builtin.py`, frozen the same in migrations 0002, 0005 and 0006, a test keeps them equal): **Simple** and
 **Detailed**, the cards as they were (each flips to the other), **Operator view** (the oxygen and the temperature large and
-first, then O₂ %, pH and TAN; offered, not a default) and **Small** (fitted, 31 by 10 units: the oxygen, the temperature,
-the pH, the calculated CO₂ and the pH window; it flips to Detailed until the Big card exists). A trigger refuses any change
-and any delete of a built-in,
-whoever writes; a CHECK allows only those four ids to be built in and never deleted (so a database emptied and loaded
+first, then O₂ %, pH and TAN; offered, not a default), **Small** (fitted, 31 by 12 units: the oxygen, the temperature,
+the pH, the calculated CO₂ and the pH window) and **Big** (fitted, 48 by 61 units: one tank read from across the room,
+below); the last three flip to Detailed. A trigger refuses any change and any delete of a built-in,
+whoever writes; a CHECK allows only those five ids to be built in and never deleted (so a database emptied and loaded
 again, a test run's rollback or a restored dump, gets them back). Copy a built-in to change it (the copy keeps its measure).
 `monitor_card_assignments`: which template a unit's card gets, a rule for one unit, system, system type (hatchery and nursery
 reachable here), species or unit kind, or with none the global rule (migration 0002 makes it: every unit gets Simple). One
@@ -1925,9 +1933,9 @@ A FITTED card (a template with a measure, `Resolved.measure`) has the same frame
 (`templates/monitoring/_card_fit.html`) and its widgets in equal rows that share the card's height; it is drawn with
 `tw:` utilities (as `/production/` is), the page's own sheets loading before `tw.css` (`app_base.html` block
 `page_styles`), and `static/css/monitor.css` holds only what a utility cannot say: the card's unit, the wall's cells and
-the pH window's marks. Of the widgets, the value (`widgets/_value_fit.html`, `render.tile`) and the pH window have a
-fitted look; the others keep their flowing markup, so a fitted template of one's own should hold those two until the Big
-card brings the rest.
+the pH window's marks. The value (`widgets/_value_fit.html`, `render.tile`), the water table, the pH window, the drawn
+chart, the dosing advice, the other sampling points and the stock in one line have a fitted look; a fitted template can
+hold no other widget (above).
 
 **Setup › Reference data › Card templates** (`/card-templates/`) and **Card template rules** (`/card-template-rules/`), tabs on
 `core.crud` (`monitoring/resources.py`). A template's form has a General tab (name, description, the template its flip link
@@ -2238,7 +2246,7 @@ so the credit there is an upper bound; above the last column it is one only when
 optimum temperature (appetite falls above it). A table whose last column is below the optimum (a winter table used in
 summer, a trout table ending at 12 °C in 15 °C water) credits less than the fish grow there, and a 0 % nearest cell
 credits nothing though fed fish eat some. The estimate is marked "weigh soon" after 14 days since its measured
-point and "weigh now: the estimate is unreliable" after 28 (owner decision Q6; Platform settings › Feeding, `core.platform.weigh_days`).
+point and "weigh now" after 28 (owner decision Q6; Platform settings › Feeding, `core.platform.weigh_days`).
 Feeding days without an expected FCR are counted and dated ("(01.12.2026, 02.12.2026, 03.12.2026 and 2 more)", 8-G7).
 
 **Whose a day's feed was, when fish left the unit that day** (FED-2, FED-6, 11-G7; `farm/feeding/order.py`): a stock operation
@@ -2346,10 +2354,9 @@ ready: per day a deviation within ±10 % is noise (hand weighing and feeder cali
 salmonids), ±10–20 % a warning, beyond ±20 % critical, and underfeeding below −20 % on two days running critical
 (appetite loss is an early sign of disease, low oxygen or a temperature drop); per meal ±20 % a warning, ±35 %
 critical; judged only after the day's last meal or once a meal's time has passed; shown on the board, Records and
-Production units, nobody notified. Also later: sensors as temperature sources, an oxygen gate before a meal, meal
-times and feeding windows, fasting and medication calendars, catch-up of missed meals, stored day plans and pours,
-hysteresis and manual band pins, rate adjustments and FCR overrides per assignment, a learned FCR from the realised
-intervals, forecasts and the production plan.
+Production units, nobody notified. Nor are there: an oxygen gate before a meal, meal times and feeding windows, catch-up
+of missed meals, stored day plans and pours, hysteresis and manual band pins, rate adjustments and FCR overrides per
+assignment, a learned FCR from the realised intervals.
 
 **Read for many units.** `feeding.read.figures(stock, details=(), ration=False, corrected_from=None)` answers for any number of
 units in the same few walks, each no longer than it needs: the feed of every stay for its feed conversion, today's rations from the
@@ -2474,16 +2481,12 @@ need their own days.
   site left) counts on the company's day, as everywhere. The query reads only the records of the days some clock
   counts, never the whole table (`FourClocks*Tests`: four clocks, a site ahead, a site behind, the two nights the
   clocks change).
-- **What still reads the company's day over sites of several clocks** (found while the two figures above were
-  changed; none changed here). The owner decided on 12.11.2026 that the first three go to the site's own day on a
-  branch of their own: Feeding › Records › By unit and day (its last day and its default seven days,
-  `farm/feeding/views.py` `_by_day`); the water history's date filter; the default date of a form opened without a
-  unit (a harvest, a feeding protocol's first day). Not decided: the feeding protocols' "in force today" count and
-  filter and the check that refuses to retire a protocol assigned "for today or later"
-  (`farm/resources/feeding_protocol.py`, `farm/models/feeding_protocol.py`); HR's head counts, organisation chart,
-  the attendance list's default days, the roster's default week and who is in a person's scope today (`hr/read.py`,
-  `hr/resources/attendance.py`, `hr/resources/roster.py`, `hr/scope.py`). The reports' deadlines read Oslo's day on
-  purpose: they are the authority's.
+- **What reads the company's day over sites of several clocks**: the default date of a form opened without a unit (a
+  harvest, a feeding protocol's or a profile's first day); the feeding protocols' "in force today" count and the
+  assignments' filter (`farm/resources/feeding_protocol.py`, `farm/resources/assignment_tab.py`); HR's head counts,
+  organisation chart, the attendance list's default days, the roster's default week and who is in a person's scope today
+  (`hr/read.py`, `hr/resources/attendance.py`, `hr/resources/roster.py`, `hr/scope.py`). The reports' deadlines read
+  Oslo's day on purpose: they are the authority's.
 
 **Who may do what:** the area Feeding records in the role matrix (Production · Operations · Feeding): Read
 the Meal board, Records and the feeding part of a unit's drawer, Create records a feeding or a meal, Delete voids
@@ -2509,8 +2512,8 @@ Differences from the source (details in the bug document, FDR-01 to FDR-41):
   under a kilogram, with at most two decimals from a kilogram (FDR-35, FDR-40; Shared page parts).
 - Not ported: planned amounts and variance stored on a record (the ration is computed on read, see the Meal
   board and Records above), waste, cost and currency, method, environment, behaviour, duration, verified-by,
-  stored day plans and meal rows, feed stock (lots, deductions), the feeder's shots and calibrations (the feeder
-  is recorded, the kilos are typed), the batch page's FCR, SGR and alerts.
+  stored day plans and meal rows, the feeder's shots (the feeder is recorded, the kilos are typed), the batch page's FCR,
+  SGR and alerts. The feed store draws the recorded feedings itself (Storage), nothing of it is asked when feeding.
 
 ### Operations › Water chemistry (`/operations/water/`) and Reference data › Water limits (`/water-limits/`)
 
@@ -2573,8 +2576,8 @@ any other measured value must leave it as it was unless it is declared `uncounte
 when it was written, its basis, so a conversion never moves. That basis is the oxygen's alone
 (`read.Context._oxygen_temperature`); a voided temperature, or another point's, never reaches an NH₃. A sample without
 a temperature of its own gives no NH₃, as before, and says so: "Needs the pH and the temperature of the same sample".
-A sensor's NH₃ takes the fresh sensor temperature it was combined with. Taking the place's probe temperature for a
-typed sample is the separate branch wip/probe-temperature.
+A sensor's NH₃ takes the fresh sensor temperature it was combined with. The temperature of the place's probe is not
+taken for a typed sample: where the NH₃ is wanted, the temperature is typed with the TAN and the pH.
 
 **The judgement of a worked-out value is one pure module** (`farm/water/judge.py`; the coordinator's architecture of
 2026-11-26). It has no database, no clock and no settings, and it is the only decider.
@@ -3080,7 +3083,7 @@ it was taken at, coloured as judged now, worked-out values in italics; Void whil
 and **Calculator** (below). **Record sample** opens the dialog (a sampling point chosen from the points grouped
 by what owns them, "T-01 › Middle"; date and time on the site's clock (a time the
 clocks skip is refused; one they show twice is the later of the two, the earlier while the later is still to come,
-and the page says which: `forms.water.sampled_at`, WAT-7), source, the fourteen values in four
+and the page says which: `forms.water.sampled_at`, WAT-7), source, the fifteen values in four
 groups, notes). Opened from a unit, a loop or a piece of equipment (`?unit=`, `?system=`, `?equipment=`) it
 offers that owner's active points with its middle point chosen, so a routine sample takes no more fields than
 before, and when the owner has only one point it is fixed; each field's help shows the limits of the fish
@@ -3273,8 +3276,8 @@ without values it shows its defaults.
   is put on the seawater scale with a Davies-type activity coefficient whose Debye-Hückel A is the temperature's (an
   in-house variant of Zeebe & Wolf-Gladrow's, not a published method; cross review F2), not CO2SYS's apparent coefficient of Takahashi et al. (1982): at 35 ‰ the two differ by −0.048 pH at 0 °C, −0.038 at
   5 °C, +0.001 at 25 °C and +0.034 at 40 °C (formula 1, with a fixed ε of 79: −0.073, −0.058, +0.004, +0.051). Closer
-  to it at 20 to 35 ‰ for t ≤ 15 °C and at 35 ‰ at every temperature; not at 10 ‰ from 10 to 20 °C (B1.md; formula 4,
-  Takahashi's fH for 20 to 40 ‰, is the planned follow-up).
+  to it at 20 to 35 ‰ for t ≤ 15 °C and at 35 ‰ at every temperature; not at 10 ‰ from 10 to 20 °C. Formula 4's step
+  (above) took its place in salt water.
 - **The pH's scale** (the K_NH4 panel's proposal, built by the owner's decision of 2026-11-11;
   `chemcore/core/src/scale.rs`, `chemcore/findings/pH-scale.md`): every pH stored, shown, judged and worked out from is
   on the NBS scale, what a meter calibrated with NBS/NIST buffers reads, and its field says so with the size of the
@@ -3362,7 +3365,7 @@ without values it shows its defaults.
     `sensors-ingest`: a dated ignore on main, not on this branch; since solved without an ignore, the ingest moved from
     chrono to `time`).
 - **After the water-chemistry audit of 2026-11-19** (`F:\dev\balik-notes\chem-audit-fable\AUDIT.md`; no constant and no
-  formula moved, the golden files keep their bytes; F2, a published NBS conversion in salt water, waits for the owner):
+  formula moved, the golden files keep their bytes; F2, a published NBS conversion in salt water, is formula 4, below):
   - *A sensor's pH has a scale* (F1, owner decision 1 of 2026-11-17). A pH channel says the scale its probe reports on
     (`sensors.Channel.ph_scale`: NBS, the default for every channel there is; total, as a TRIS-calibrated ISFET or
     optical sea-water probe reports; seawater; free). The ingest stores what the device sends. Where the water is read
@@ -3569,8 +3572,8 @@ without values it shows its defaults.
   Plummer & Busenberg; the chart's lines and regions against the formulas, the point at its coordinates;
   the page, its live parts, the report and the values of a unit in each language. What the source did
   wrong is in the bug document (WQ-30 to WQ-46).
-- **Not ported**: the fish type and size (they changed nothing, WQ-37: here the fish come with a unit),
-  the measurement points' reading sources and sensor sets of the values bar (no sensors here yet).
+- **Not ported**: the fish type and size (they changed nothing, WQ-37: here the fish come with a unit). The values bar's
+  reading sources are one choice here, a unit or a loop: the samples and the sensors' values of its water.
 
 **A unit's own chart** (`/operations/water/units/<id>/chart/`, for the monitoring cards' window): the same chart
 and calculation, from the latest readings of one of the unit's sampling points (its middle point by default,
@@ -3591,10 +3594,8 @@ latest data that came in"): an input that is no longer fresh does not refuse it.
 water the caller already holds, with one read of the fish's limits for all the units (`read.limits_of`), each answer
 `chart_of(unit)`'s figure for figure (`farm/tests/test_charts_of.py`).
 `calculation.inputs_from` is the one mapping from field values to the analysis, used by the calculator's form
-and by this chart. Still to come: total sulfide, calcium and H₂S become parameters (a column each, a migration,
-a limit parameter for H₂S); the pH and the alkalinity are taken from the same sample, or their age difference
-is shown, since the latest value of each may come from different samples (the calculator shows each value's
-age); and a point's history can draw its samples as a track.
+and by this chart. Total sulfide, calcium and H₂S are no water parameters: they are typed in the calculator alone. The
+latest pH and the latest alkalinity may come from different samples: the chart and the calculator show each value's age.
 
 **Who may do what**: the area Water chemistry (Production · Operations): Read the page (the calculator
 too), Create records a sample or a round, Delete voids one; the area Water limits (Production · Setup ·
@@ -3634,11 +3635,10 @@ Differences from the source (details in the bug document, WQ-01 to WQ-49):
   (WQ-40), shows an acid overdose as acid (WQ-41), judges each step as the water is (WQ-43), says the
   amounts are of the pure substance (WQ-44) and flags stripping below the air's CO₂ (WQ-45); its small
   charts keep the water on them (WQ-42).
-- Not ported: sensors and their reading sources (their channels, the priority of a primary and a backup source,
-  the inheritance of a site's values), charts and daily means,
-  notifications, H₂S as a sample parameter, the other lab
-  parameters, detection limits ("< 0.02"), attachments, limits per life stage or site, a sampling plan
-  per unit, and a site's intake water. The rations read the latest water temperature from here and keep
+- Sensors, charts of a place's water over time and alarms are here too, in an order of their own (Sensors, Tank › Water,
+  Alarms), not as the source has them. Not ported: the inheritance of a site's values, H₂S as a sample parameter, the
+  other lab parameters, detection limits ("< 0.02"), attachments, limits per life stage or site, a sampling plan
+  per unit (the interval is per parameter, for every unit: Waiting for a sample), and a site's intake water. The rations read the latest water temperature from here and keep
   no copy of their own (WQ-02; `farm/feeding/temperature.py`).
 
 ### Setup › Facility structure › Sampling points (`/sampling-points/`)
@@ -3710,16 +3710,13 @@ confirmation of a point is the one of any record and says why a point with sampl
 
 **Preparing for a mass balance.** What is stored: for every owner, its points with their kind and so their flow
 role, a design or last-known flow on each inlet and outlet, and the share of the outflow of each outlet, all of them
-tied to the samples taken there (concentration at the point). What a future balance still needs, none of it built here:
+tied to the samples taken there and the sensor channels bound there (concentration at the point). What a future balance still needs, none of it built here:
 - **Stream links**: which outlet feeds which inlet (a tank's side outlet to the drum filter's inlet, the filter's
   clean outlet to the biofilter's inlet, a loop's make-up inlet to the supply), a table of point to point rows, so
   that the streams between pieces of equipment form a graph the balance walks. A point on a unit and a point on
   equipment need no change; the link is a new table pointing at two points.
 - **Measured flows**: a flow over time at a point (from a flow meter or a pump's curve), read where the design flow
   is now; `flow_m3_h` stays the figure to use when none was measured.
-- **Sensor channels assigned to points**: a sensor's channel belongs to a point (the source binds a channel to a
-  point, a position and a depth: WQ-47), so that a continuous series stands beside the manual samples at the
-  same place and the balance can use either.
 - **What a point's water is at a moment**: the latest sample at or before it (`read.Series`, `read.samples_of`), the
   mass flow being concentration × flow; the loss of a piece of equipment its inlet less its outlets, per parameter.
 
@@ -3728,8 +3725,8 @@ each for the tab; recording a sample at a point is the Water chemistry area's.
 
 ### Operations › Storage (`/operations/storage/`) and Facility › Storage locations (`/storage-locations/`)
 
-The store: where the farm keeps feed and medicines (chemicals and consumables when their records are ported), the lots
-it holds, and what came in and went out. Its own app,
+The store: where the farm keeps feed and medicines (chemicals and consumables have no record here), the lots it holds,
+and what came in and went out. Its own app,
 `inventory`, with its own tables and migrations: `storage_locations`, `inventory_items`, `inventory_lots`,
 `inventory_operations`, `inventory_lines` and `inventory_reorder_levels`.
 
@@ -4042,10 +4039,9 @@ choose a **product** (a feed or a medicine: "Grower 4 (GR-4)", "Salmosan (medici
 medicine the store never held; the suppliers of medicines are offered beside those of feed (each line checked against
 what its supplier supplies); a reorder level names a feed only (LAW-2); the locations list
 says what a location holds in kg and in L apart, never added; the company overview's feed block lists feed's low stock
-only. **A treatment's medicine is not read like the feeding** (this note said so before): a feeding names no lot and is
-only estimated, while a treatment must name its lot, never use an expired one and never take stock below 0, so it will
-leave the store as a recorded issue of a named lot, its taking (slice 2 of the plan, with its link to the treatment
-sealed with the treatment).
+only. **A treatment's medicine is not read like the feeding**: a feeding names no lot and is only estimated, while a
+treatment must name its lot, never use an expired one and never take stock below 0, so it leaves the store as a recorded
+issue of a named lot, its taking (**Take from the store**, above), sealed with the treatment.
 
 Differences from the source (details in the bug document, STR-01 to STR-28):
 
@@ -4562,8 +4558,8 @@ happened).
   delivery's words, "… (B-2026-004, the fish may leave the farm from 19.11.2026): keep them out of the live
   delivery."), and the unit's own line still shows it (`farm/tests/test_withdrawal_cleaner_fish.py`). The health records register their provider in `farm/apps.py` (`farm/handling/withdrawal.py`:
   `register(provider)`, `blocks(unit, day)`, `WithdrawalBlock(batch, until, approximate, reason, source)`; see
-  Operations › Health). With no provider registered the harvest dialog would say "Medicine withdrawal not
-  checked" and warn nothing.
+  Operations › Health). With no provider registered the harvest dialog says "Medicine withdrawal not checked" and a
+  harvest for food is refused (above).
   It reads "Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 14.12.2026". **A withdrawal's
   end is said in one wording everywhere** (`farm.handling.withdrawal.harvest_from`, the template filter
   `harvest_from`): "harvest from <the first day the fish may be harvested>", "harvest from about …" when projected,
@@ -4704,8 +4700,8 @@ Differences from the source (details in the bug document, HRV-01 to HRV-23):
 - A harvest is the stock operation, so a harvest empties its unit on every path (the web's "Complete Harvest"
   never moved a fish, HRV-06), and a void is the only undo (edit could cancel without moving stock, HRV-07).
 - Every harvest for food names its slaughter facility; there is no default facility to lose (HRV-08, HRV-09). Round weight
-  is labelled as round; gutted kilos and the quality-class split come with the slaughter result, never as a
-  default class (HRV-03, HRV-04).
+  is labelled as round; gutted kilos and the quality-class split belong to the slaughter result, which is not recorded,
+  and are never a default class (HRV-03, HRV-04).
 - The withdrawal is a provider's computed end, never an episode's status (HRV-01), read inside the save's
   transaction (HRV-10); the plan shows the check, not "harvest allowed" (HRV-11).
 - Fasting is tied to every handling and to the plans (HRV-22); a plan names its unit (HRV-13), its kilos are
@@ -4713,8 +4709,8 @@ Differences from the source (details in the bug document, HRV-01 to HRV-23):
   target weight (HRV-23).
 - Not ported: the slaughter result (gutted kilos per quality class, yield) and Mattilsynet's weekly slaughter
   reports, lot numbers, buyers and prices, customer deliveries, size-grade distribution, an approval workflow for
-  plans, temperature scenarios, a "fasted too long" warning (6 days in a slaughter pen, akvakulturdriftsforskriften §
-  54), and alarms.
+  plans, temperature scenarios, a warning of the 6 days fish may wait in a slaughter pen (akvakulturdriftsforskriften §
+  54; the longest fast a handling rule may state is not that), and alarms.
 
 ### Operations › Health and Reference data › Medicines
 
@@ -4787,7 +4783,8 @@ the rule of what is missing is one function, `farm.health.read.missing_details`.
 (`farm/health/dose.py`, the one place that works it out; the owner's suggestions, A1): mg/kg a day × the fish's estimated
 biomass of the first day (`farm.feeding.read.thresholds_of`, what the question about a day's feed reads) × the days, mg/L ×
 the units' water × the days (a bath only), or mL × the fish (each once), divided by the medicine's strength. An amount
-further from that than the farm's limit (Settings › Typed wrong?, 50 % until set otherwise, to be confirmed with the vet)
+further from that than the farm's limit (Platform settings › Typed wrong?, 50 % until set otherwise, to be confirmed with
+the vet)
 is a question gone past with the dialog's box, never a refusal, and the log entry is critical; it is asked with the
 treatment, in Complete the paperwork (`dose_ack`), and in Take from the store of all its takings together. Too little is not
 asked about in a bath (the water is lowered, or the bath is in a tarpaulin or a wellboat: what the amount is enough for is
@@ -5314,7 +5311,7 @@ known", and so are the units whose fish are of a species without its official co
 the report's words), so the page and the report never name different units. A unit with a stock line or a count in confidential work
 that is hidden from the reader is not named to them.
 
-Over the limit is a warning on the page; nobody is alerted yet. The weekly report to Mattilsynet (§ 10) is under Production ›
+Over the limit is a warning on the page; it raises no alarm. The weekly report to Mattilsynet (§ 10) is under Production ›
 Reports.
 
 **Warnings gone past** (Operations › Health, `farm/handling/gone_past.py`; XCK-7): every handling warning and every warning
@@ -5399,14 +5396,15 @@ The database's CHECK holds that a `harvested` or `delivered` row names an operat
 harvest, a live delivery: `models.handling.OPERATION_NAMED`) is a cross-table rule, which `check_stock` holds
 (`farm/stock/integrity.py`). An acknowledgement covers the end it was given for: `check_withdrawal` says "Not acknowledged (acknowledged until …; now
 …)" once a withdrawal ends later than that. A harvest the write records itself is asked about by its own handling check,
-not twice. Whether a second person must approve going on past a withdrawal is a setting of the platform owner's (owner
-answer, 2026-11-06); it is asked in one place, `farm.handling.check.second_person_must_approve(user, kinds, record)`, which
-answers no until that setting exists.
+not twice. Whether a second person must approve going on past a withdrawal is a setting of the platform owner's (Platform
+settings › Records, off by default); it is asked in one place, `farm.handling.check.second_person_must_approve(user, kinds,
+record)`. There is no approval by a second person in the program: with the setting ticked, going on past a withdrawal is
+refused with that reason, so leave it off unless nobody is to go on past one.
 
 
 Differences from the source (details in the bug document, HLT-01 to HLT-23):
 
-- One treatment record, read by the withdrawal and (later) the lice report; the source had two that never met
+- One treatment record, read by the withdrawal and the lice report; the source had two that never met
   (HLT-03). The withdrawal is the medicine's, in degree-days or days, from the last treatment day, worked out on
   read; the source's date started at the click, was days only, was lifted by resolving the disease and could be
   edited away (HLT-01, HLT-02, HLT-04, HLT-08).
@@ -5414,9 +5412,9 @@ Differences from the source (details in the bug document, HLT-01 to HLT-23):
   the server's reasons on the field (HLT-17); a reviewed disease catalogue with ILA as the listed, endemic disease
   it is (HLT-11); the statutory lice limits and the cage-mean average (HLT-10, HLT-22).
 - Not ported: the `health_events` JSON, quarantine as a flag (a unit status), the stats tiles, the chemical
-  master as a medicine catalogue, welfare scores, escape incidents, vaccination details, medicine stock, lab
-  result values, the reports to Mattilsynet, treatment effect and resistance tests, cleaner-fish health
-  (health-maturity §4d). The water temperature at a treatment is not typed on it: it is the water samples'.
+  master as a medicine catalogue, welfare scores, vaccination details, lab result values, treatment effect and resistance
+  tests, cleaner-fish health (health-maturity §4d). Medicine stock is in the store (Storage), an escape is a stock operation
+  with its notice, and the reports to Mattilsynet are under Production › Reports. The water temperature at a treatment is not typed on it: it is the water samples'.
 **Read for many units.** `health.read.recent_treatments(units)`, `open_events(units)` and `latest_counts(unit_ids)` (one
 `DISTINCT ON` row a unit) answer for many units in a constant number of queries; the drawer calls them with its one unit and the
 monitoring cards with all of theirs.
@@ -5501,7 +5499,7 @@ finishes one silently. A row is one link otherwise: it opens **the drawer**
 (`?task=`) with the place (shown "Place deleted" once its place is deleted), batch, due date, people,
 recurring task, who started, completed or cancelled it, the checklist with a tick per line, the notes, and
 what the person may do: Start, Complete, Reopen, Edit, Cancel task, Delete. **New task** opens the dialog;
-`?place=unit:<id>` starts it at a place (for a "New task" button on a unit's drawer later). A form sent twice
+`?place=unit:<id>` in the address starts it at a place. A form sent twice
 creates one task (its key, `core.crud.ENTRY_KEY`). The production overview has two tiles, the tasks due
 today and the overdue ones; each opens the tasks it counted, by the list's filter on when a task is due (`?due=today`,
 `?due=overdue`: `tasks.read.DUE`, the conditions the counts count by; the Completed view does not ask).
@@ -5548,7 +5546,7 @@ and delete; see Statuses for start, complete, tick and notes.
 assistant's direct message in Messages, a menu badge, an e-mail digest), auto rules (from the prototype's
 own write paths with a dedupe key, e.g. a critical water value opens a task at that unit, not the source's
 free-text conditions), maintenance (preventive maintenance as a recurring task at an equipment place, a
-repair as a task), a calendar, people without a login (with HR), and the AI assistants (reading
+repair as a task), a calendar, people without a login, and the AI assistants (reading
 `tasks/read.py`, writing through `tasks/services.py` with the person's confirmation). Task notes are not a
 Messages conversation: a conversation is for its members only and not in the activity log, while a task's
 notes are part of the farm's record that a supervisor, the next shift or an auditor reads on the task (the
@@ -5582,7 +5580,8 @@ The reference (what a day means, the allocation method id, every constraint and 
 checked live) is [`docs/experiments.md`](docs/experiments.md).
 
 **What is stored** (tables `experiments`, `experiment_factors`, `experiment_levels`, `experiment_groups`,
-`experiment_group_levels`, `experiment_replicates`, `experiment_replicate_units`, `experiment_members`; migration
+`experiment_group_levels`, `experiment_replicates`, `experiment_replicate_units`, `experiment_replicate_systems` (a system
+booked whole), `experiment_members`, and `experiment_shares` (Confidentiality, below); migration
 `experiments/0001_initial`, which depends on the farm's migration 0018 only, so the order in which other branches add
 farm migrations does not matter):
 
@@ -5598,8 +5597,8 @@ farm migrations does not matter):
   level has a label and optionally a number (a dose, a setting). A **group** has a role (test, control, negative or
   positive control: both kinds of control may exist) and a level of every factor (**group levels**); it has
   **replicates**, numbered within it (the number is stored: a replaced tank must not renumber R2). A **placement** books
-  one tank to one replicate for a range of days, both included (the tank, not a system: `Tank.system` changes and has no
-  history, so a system is only a shortcut on the page that books its tanks).
+  one tank to one replicate for a range of days, both included; the tanks of a system can be booked with the system itself,
+  which is then booked whole for those days.
 - The **team**: a person and a role (lead, researcher, student, technician, advisor), one lead.
 
 **What the database holds** (constraints, tested one by one by writes that check nothing; the rest is said below):
@@ -5630,10 +5629,10 @@ not guarded.
 What PostgreSQL cannot say without copying columns (a tank on the experiment's site, a window inside the experiment's
 span, a level for every factor, a diet applied at the start) is checked by the services and says so where it is.
 The owner decided five things: a draft reserves its tanks; no trial is registered beyond the farm's 31-day
-window; a tank that was ever in a trial is never deleted (set it inactive); a hypothesis and a primary endpoint are
-needed to start; one species and one site per experiment.
+window (the correction window of Platform settings, 31 days by default); a tank that was ever in a trial is never deleted
+(set it inactive); a hypothesis and a primary endpoint are needed to start; one species and one site per experiment.
 
-**The pages** (Production panel, under a main heading of its own, **Research**, between Operations and Communication;
+**The pages** (Production panel, under a main heading of its own, **Research**, between Operations and Reports;
 the tab is a `core.crud` Resource, `experiments/resources.py`):
 
 - **The list** has three views, Experiments, Mine (the ones the person is in the team of) and Templates, filtered by
@@ -5641,7 +5640,8 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   Delete beside it for those who may (a started experiment has no Delete). The counts are of the live groups and
   replicates.
 - **The form** has the tabs **Details** (name, species and site, chosen once; hypothesis; primary endpoint; day 0;
-  duration; notes), **Design**, **Places**, **Team** and History. Creating opens the details only, then opens the new experiment: its number is
+  duration; notes), **Approval** (the approval's reference and last day, the on-call phone, the care instructions; editable
+  after the start), **Design**, **Places**, **Team** and History. Creating opens the details only, then opens the new experiment: its number is
   given on saving, inside the creating transaction (`core.codes.next_code`, `E-<year of the site's clock>-<n>`), its
   creator is its lead (logged as a change of its team), and a form sent twice creates one. Once the experiment has
   started its hypothesis, endpoint, day 0 and duration are fixed beside their fields ("Copy it to change the design"),
@@ -5659,9 +5659,9 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   with tanks is not removed. The save is one transaction that locks the experiment, refuses a stale version or a started
   experiment, and writes one activity-log row on the experiment ("Design", before and after as text in English); the parts
   it removes are deleted through the delete plan, one row each.
-- **What is wrong with a design** is one list, `design.problems(experiment)`, which the Design tab shows and the Start dialog and
-  `manage.py check_experiments` will: errors block Start (no hypothesis, primary endpoint, day 0 or lead; a day 0 older than
-  the farm's 31 days; no group; a group without a replicate or without a level of some factor; two groups with the same
+- **What is wrong with a design** is one list, `design.problems(experiment)`, which the Design tab, the Overview of a draft and
+  the Start dialog show: errors block Start (no hypothesis, primary endpoint, day 0 or lead; a day 0 older than the
+  correction window; no group; a group without a replicate or without a level of some factor; two groups with the same
   levels; a diet protocol that is not active or is of another species), warnings are acknowledged at Start (one group;
   fewer than two replicates in a group; no control; unequal replicates; a protocol not yet assigned, so its table can change
   until Start; feeding tables that differ in more than the feed; **the approval** (the Approval tab) missing, ended, ending before the
@@ -5755,7 +5755,7 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   all bounded by the days: **no "since stocking" figure ever sits beside a trial figure**, no figure is stored or copied, and a draft
   has none. A dash says why (hover it: not weighed, no feed, no growth); a replacement tank without a measured point at the
   move leaves a gap in the replicate's conversion window, and the page says which tank it leaves out. No figure of a group is
-  made: a mean over replicates is a statistic, which the statistics come with. The queries do not grow with the tanks (a test counts
+  made: a mean over replicates is a statistic, and the program does none (the raw data are for that). The queries do not grow with the tanks (a test counts
   them for 6 and for 60).
   **Survival** is the product-limit estimate (Kaplan and Meier 1958; with entry after the start: Pollock and others 1989),
   day by day from the end of the replicate's first day (`read._survive`): of the fish there on a day, the share not lost on it,
@@ -5770,8 +5770,7 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   The **Data** tab lists each tank with its days, the feeding records of them and the feed given (one read of the feeding),
   and links, for those who may read them, to the farm's own lists with the tank and the days chosen: Feeding records, Treatments,
   Sea-lice counts, Water chemistry (its history) and the unit's drawer. `read.placements(unit_ids, day)` says which placement each
-  tank has on a day (at most one: the exclusion constraint), for whoever asks which experiment a tank is in (the record lock to
-  come).
+  tank has on a day (at most one: the exclusion constraint), for whoever asks which experiment a tank is in.
 - **Running amendments** (the **Release** and **Replace** buttons on the Data tab of a running experiment, for those who may
   edit; `services.release_unit`, `replace_unit`). A tank that leaves is released: its placement ends on the last day it was in
   the experiment (yesterday at the earliest, the farm's rule for ending a row that has started; never later than it was booked,
@@ -5831,9 +5830,10 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   be deleted while it does.
 
 **Who may do what**: the area Experiments (Production · Research): Read the list and the read pages, Create makes and copies an
-experiment, Edit changes it, saves its design, its places and its team, and starts it, Delete removes a draft. The recommended roles are data in Roles (no built-in roles): a researcher all four, a
-student Read, Create and Edit, a technician and an advisor Read. Rights per experiment (a student edits only the
-experiments they are in the team of) come with the permissions plan, which reads the team. The admin lists experiments,
+experiment, Edit changes it, saves its design and its places, and starts, amends and ends it, Delete removes a draft; the team and
+the sharing are its lead's alone. Edit and Delete reach only the experiments the person works on: those they are in the team of, and
+the open ones (the platform admin every one but the private). A role for it is ticked under Roles: a researcher all four, a student
+Read, Create and Edit, a technician and an advisor Read. The admin lists experiments,
 deleted ones too, and restores an experiment with the parts its delete took along.
 
 **Confidentiality** (`core/sealing.py`, `experiments/sealing.py`; plan and decisions in

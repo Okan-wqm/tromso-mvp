@@ -2308,7 +2308,8 @@ with the board's filters; `farm/feeding/feeding_round.py`). A round as the morta
 production department or a system of it, a row for the fish of each unit and one for the cleaner fish beside them, with the feed
 given in kilos, the feed and a remark; the day, the time of the last meal and the meals are the round's, for every row. **Nothing
 is filled in as given**: the next meal and what is left of the day's ration are said in the row as the Meal board says them
-(`read.meal_of`, which Record meal fills in too), or why there is none, and only the next meal's feed is chosen beforehand. A row
+(`read.meal_of`, which Record meal fills in too), or why there is none, with the temperature the ration is read at, a stand-in as
+a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand. A row
 without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration, its reasons and the
 water stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
 writable. Each row with an amount is the feeding the unit's own dialog records (`services.record_feeding`, once a row, under
@@ -2322,7 +2323,8 @@ and the answer is kept in the record's log entry ("Unusual figures confirmed", c
 day before, when the page was opened, asked once above the rows. A round sent twice is recorded once (a key a row,
 `services.feeding_key`). No row asks anything of the feed store, as no feeding does: the store's book draws the feedings itself, in
 their order (Inventory), a round's as the same feedings recorded one by one. A second feed in a unit, a feeder, or a meal at another
-time is recorded from the unit.
+time is recorded from the unit. Once for the round, not once a row: the guard of confidential work (the units and the day first, the
+rows written last), the locks, the fish and their estimated biomass (`services.Held`).
 
 **Records** has two views: the feeding records (the list below) and **By unit and day** (`?view=days`; site, unit,
 batch, from and to, the last 7 days by default, each unit's up to its own site's today, a unit deleted since marked as
@@ -2385,7 +2387,14 @@ feed it is, which feeds suit and how it is split are asked of the fish of the fe
 (FED-4: yesterday's feed of lumpfish culled today was stored as the salmon's); "Enter again" of a voided feeding shows its
 day's (FED-10). A unit with two batches of the
 target says how the feed is split ("Split by the book biomass at the start of 2 Nov:
-B-2026-001 71 %, B-2026-004 29 %"). The rules, in one write path (`farm/feeding/services.py`), each with
+B-2026-001 71 %, B-2026-004 29 %"). **Two people, one meal**: what is recorded of these fish on the day stands beside the amount
+("Recorded already on 02.11.2026: 1.25 kg GR-4 · 1 meal · kari 07:41"; in a unit with cleaner fish of each kind until it is said whose the
+feed is, then of those), and what somebody recorded or voided after the dialog was opened is asked about when it is saved, the same
+question by the same function as a round's row (`services._not_as_shown`), with the box "The figures are right" and the critical
+entry of the stock's dialogs. So is a dialog opened on an earlier day and still dated that day. The ids of what was shown travel with
+the dialog (`shown_mark`), so a second meal of the same size asks nothing; another day chosen shows that day's. A person who may record
+feedings but not read them is shown none and asked about none. This holds for Record meal, Record feeding and Enter again (which
+does not count the voided record). The rules, in one write path (`farm/feeding/services.py`), each with
 the server's reason on its field:
 
 - the date as for the stock: the farm's today at the latest, at most the correction window (Platform settings) back;

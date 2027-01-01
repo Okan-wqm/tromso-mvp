@@ -275,7 +275,7 @@ SCREENS = {
         delete=(feeding.void_feeding,),
         read=(feeding.feeding_records, feeding.meal_board, stock.production_units),
         forms=(feeding_forms.FeedingForm, feeding_forms.FeedingRoundForm, feeding_forms.FeedingRowForm),
-        extra_fields={'token': TOKEN},
+        extra_fields={'token': TOKEN, 'shown_mark': 'the feedings of the day the dialog showed: what came after them is asked about'},
         columns={'void_reason': VOIDED, 'unit': system('the unit whose drawer or list row opened the dialog')},
     ),
     'ProtocolBand': Screen(

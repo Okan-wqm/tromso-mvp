@@ -1557,10 +1557,15 @@ def meal_of(lines):
 def meal_notes(lines):
     """What is said beside the next meals of `lines` of the temperature they are read at (REVIEW-5 P5-1), as the meal board says
     it: each batch's source (`said`) and, for a stand-in, its warning (`stand_in`)."""
-    due = [(line['batch'].code, line['share']) for line in lines if line['share'].next_meal_kg is not None]
-    return {'stand_in': [f'{code}: {share.end.stand_in_note}' for code, share in due if share.end.stand_in_note],
-            'said': [f'{code}: {share.end.temperature_said}' for code, share in due if not share.end.stand_in_note]
-            + [f'{code}: {share.elsewhere_said}' for code, share in due if share.elsewhere_said]}
+    return ration_notes([line for line in lines if line['share'].next_meal_kg is not None])
+
+
+def ration_notes(lines):
+    """`meal_notes` of every one of `lines` that has a ration, also one that is given or of a day that is over."""
+    shares = [(line['batch'].code, line['share']) for line in lines if line['share'].ration_kg is not None]
+    return {'stand_in': [f'{code}: {share.end.stand_in_note}' for code, share in shares if share.end.stand_in_note],
+            'said': [f'{code}: {share.end.temperature_said}' for code, share in shares if not share.end.stand_in_note]
+            + [f'{code}: {share.elsewhere_said}' for code, share in shares if share.elsewhere_said]}
 
 
 def fast_said(share, batch):

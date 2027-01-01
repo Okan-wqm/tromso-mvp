@@ -670,6 +670,7 @@ class TemperatureProfileTests(PlanTestCase):
             # the feed plan's page of the unit's feed at its site: the batches that eat it, each with its temperatures
             'feed plan': lambda look: self.client.get(reverse('inventory:feed_plan_line', args=[
                 unit.production_department.site.pk, self.feed.pk]), {'ui': look}),
+            'feeding round': lambda look: self.client.get(reverse('farm:feeding_round'), {'site': self.bergen.pk, 'ui': look}),
         }
         from .test_ration_source_said import RATION_PAGES
         self.assertEqual(set(pages), RATION_PAGES)
@@ -714,7 +715,7 @@ class TemperatureProfileTests(PlanTestCase):
         plan = 'no temperature measured: plan at 12.0 °C, the species optimum — record a temperature'
         said = {name: plan if name in ('growth plan', 'batch plan', 'production plans', 'feed plan') else ration
                 for name in ('meal board', 'drawer', 'feeding days', 'record meal', 'growth plan', 'batch plan',
-                             'production plans', 'monitor card', 'feed plan')}
+                             'production plans', 'monitor card', 'feed plan', 'feeding round')}
         self.assert_says(self.ration_pages(self.t2), said)
         profile = {name: 'temperature profile Hall A' for name in said}
         self.assert_says(self.ration_pages(self.t1), profile)

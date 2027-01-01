@@ -164,7 +164,8 @@ normal closings; its withdrawals wait meanwhile, and a floor a person lifts duri
 (README, Operations › Health, degree-days). A catch-up whose clock no place is on any more (a site's time zone changed
 during it) ends with days of its own not closed, said as an error in the jobs' log ("A catch-up ended with days of its
 own not closed"). The heartbeat says a catch-up under way and fails when one is older than
-`HEARTBEAT_CATCHUP_HOURS` (6): look at the jobs' log for why it does not get through. A stop of the container is passed
+`HEARTBEAT_CATCHUP_HOURS` (6): look at the jobs' log for why it does not get through. The farm sees one on Water
+chemistry › Temperature days: since when, and how many days it has left. A stop of the container is passed
 on to the job under way by the loop, which ends once it has (`stop_grace_period` 30 s).
 A farm whose jobs need longer every time sets `JOBS_TIMEOUT_SECONDS` (and `JOBS_STALE_SECONDS`, which must stay more
 than 10 s longer) in `farm.env` and recreates the service (`dc up -d jobs`); the loop refuses timings that make no

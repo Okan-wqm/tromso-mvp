@@ -86,17 +86,28 @@ no withdrawal:
 dc run --rm manage python manage.py withdrawal_acknowledge --by <user> --reason "<what was decided, and by whom>"
 ```
 
-## What only a command does
+## A withdrawal kept longer, or counted from a wrong probe day
+
+Both are done on a page, with a reason, and the page asks the withdrawal question before anything is saved:
 
 - **A floor lifted.** A withdrawal kept from ending earlier than it was shown to ("Held to ... by a floor") ends by itself on its day.
-  Before that day a named person may lift it, when the earlier end is known to be the right one (the vet says so): `dc run --rm manage
-  python manage.py withdrawal_floors list` has each with its number, its day and the day the days counted give; `... withdrawal_floors
-  lift --id <number> --by <user> --reason "..."` shows which fish it would free and asks as above.
+  Before that day whoever may edit treatments may lift it, when the earlier end is known to be the right one (the vet says so):
+  Operations › Treatments, Show "Held by a floor", "Lift the floor of ...".
 - **A closed probe day corrected.** A day of a temperature probe that is over does not change by itself. When the probe turns out to
-  have hung somewhere else, or read wrong, that day counts wrongly in the medicine withdrawals: first put the device's place or its
-  offset right on its page, then `dc run --rm manage python manage.py probe_days list --units <unit>` for the day's number and
-  `... probe_days correct --id <number> --by <user> --reason "..."`: the day is voided and worked out again from the readings as
-  they stand now, and the withdrawal question is asked when an end moves.
+  have hung somewhere else, that day counts wrongly in the medicine withdrawals: first put the device's place or the channel's range
+  right on its page, then Operations › Water chemistry › Temperature days, "Work out again" on that day. It is worked out from the
+  readings as they are stored, and a new calibration does not change them: a probe that **read wrong** is first taken out of the
+  water on its page, since the moment it began to. Its days from then on, worked out again, are voided and not replaced: they count by
+  the water samples of those days, or by the species' assumed temperature.
+
+The same from the server when the pages cannot be reached: `dc run --rm manage python manage.py withdrawal_floors list`, then `...
+withdrawal_floors lift --id <number> --by <user> --reason "..."`; and `... probe_days list --units <unit>`, then `... probe_days
+correct --id <number> --by <user> --reason "..."`.
+
+## What only a command does
+
+- **Probe days from before the program closed them.** `dc run --rm manage python manage.py probe_days backfill` works out the past days
+  of the units and the period it is given, many at once, and asks the withdrawal question first.
 - **An experiment nobody leads.** Its lead left, or their time on it ended: nobody can share it or change who reads it. The platform
   admin takes it over, with a reason that stands in its log, and names a new lead on its team page afterwards: `dc run --rm manage
   python manage.py experiments_take_lead <number, e.g. E-2026-001> --as <the platform admin> --reason "..."`. Refused while it has a

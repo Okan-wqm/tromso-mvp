@@ -5023,7 +5023,8 @@ corrected temperature or a backdated transfer changes it at once:
     action of a person (`manage.py probe_days backfill`, from the readings and the bindings as they stand then, each
     row marked backfilled), which asks the withdrawal question first, for the fish of every unit the days count for (a
     loop probe's are its other tanks' too: `services.units_reached`, WAT-V2); a closed day is corrected the same way
-    (`probe_days correct`: the row is voided with who, when and why, and worked out again). Both tables and the
+    (Temperature days › Work out again, or `probe_days correct`: the row is voided with who, when and why, and worked
+    out again). Both tables and the
     floors are registered whole in the withdrawal gate (`farm/withdrawal_gate.py`): no write of them outside the guard.
   - **A day a probe is still expected for is not closed yet**: a past day after the last one the job closed, at a
     place that had a probe day row on one of the 7 last closed days of its clock (`EXPECTED_DAYS`: a probe silent for
@@ -5071,7 +5072,8 @@ corrected temperature or a backdated transfer changes it at once:
     baseline too. A withdrawal a live floor already holds is not floored again. A course recorded while a catch-up runs
     is judged against what it was first seen as. The owner-approved floor of 2026-11-29 that a stopped run set on every
     withdrawal is replaced by this, on the review's consensus (review 2, N1). The heartbeat says a catch-up under way,
-    and fails when one is older than `HEARTBEAT_CATCHUP_HOURS` (6).
+    and fails when one is older than `HEARTBEAT_CATCHUP_HOURS` (6); the page Temperature days says one too, since when and
+    how many days it has left, and the dialog that lifts a floor says to wait for it.
   - **A past day with nothing measured** counts at **the batch species' assumed water temperature** (Reference data ›
     Species; one query reads the species of all the batches), **but never above the cap**: the coldest daily mean
     measured in the 7 calendar days (Platform settings) before the gap of unmeasured days began, and not above the
@@ -5128,9 +5130,19 @@ corrected temperature or a backdated transfer changes it at once:
   (above). A deadband channel's mean is its lower bound (done, REVIEW-2 N-7).
   **The probe days are on a page** (XCK-7): Water chemistry › **Temperature days** (`farm/water/days_page.py`) lists the days
   closed for each place, newest first: what each probe gave, the hours it covered of the hours asked for, the hold it was
-  closed with, and a day voided with who and why. It is read by whoever may read the water; backfilling and correcting a
-  day stay with the commands above. The floors of a treatment are written with its withdrawal on Treatments, a lifted one with who
-  lifted it and why; lifting one stays with `manage.py withdrawal_floors`;
+  closed with, and a day voided with who and why. It is read by whoever may read the water. Whoever may void a water sample
+  has **Work out again** on each live day (1.1.2027): the day is voided with the reason and worked out again from the
+  sensor's stored readings, by where the sensor was that day and by its range as they are set now; nobody types a
+  temperature. A calibration entered later changes no reading already stored, so it changes no closed day either. A
+  day for which the sensor has no reading at that place any more is voided and not replaced.
+  The floors of a treatment are written with its withdrawal on Treatments, a lifted one with who lifted it and why. Whoever
+  may edit treatments has **Lift the floor of** the batch there while it holds (`WithdrawalFloor.holds_on`), and the filter
+  Show › "Held by a floor" (`?show=floor`) finds the treatments that have one (1.1.2027).
+  Both dialogs write through the services the commands use (`correct_probe_day`, `lift_floor`): a reason is asked, and
+  the withdrawal question before anything is written; where a second person must approve they say so and write nothing.
+  `manage.py probe_days` and `withdrawal_floors` do the same from the server. Only the **backfill** stays there alone: one
+  run writes many days of the past at once, for the units and the period it is given, and is needed once, where probes
+  measured before the program closed days (`farm/tests/test_withdrawal_on_screen.py`);
 - both given, the later end wins; a running course counts from its planned last day;
 - **medicated feed** (a feed of the type Medicated) fed to a batch on a day no live in-feed treatment of the unit
   covers holds it with an unknown end until the treatment is recorded or the feeding voided; the feeding dialog
@@ -7168,7 +7180,7 @@ the device.
   time before closed days of a temperature channel leaves those days counting its readings as the water of the place it
   left (a closed day does not change by itself), so a withdrawal there can end too early. The dialog names the place and
   the days and asks for a tick (`bindings.closed_days_left`; the box carries exactly what was shown); going on is logged
-  as critical, never blocked. The days are corrected afterwards: `manage.py probe_days correct`.
+  as critical, never blocked. The days are worked out again afterwards: Water chemistry › Temperature days › Work out again.
 - **Out of the water**: the same dialog with "Out of the water" ends every open binding (`unbind_device`). The device
   keeps sending: its readings are stored as they come and belong to no place, so no chart, latest value, value at a
   moment or replay frame of any place has them. The device list and the device's Placement tab say "Not placed", the
@@ -11038,11 +11050,11 @@ runs the server:
 | `/slaughter-facilities/` | Harvest and logistics › Slaughter facilities |
 | `/handling-rules/` | Reference data › Handling rules |
 | `/medicines/` | Reference data › Medicines |
-| `/operations/health/treatments/` | Operations › Treatments; `new/` records one (`?unit=<id>` ticks a unit, `?replaces=<id>` corrects one in its place), `<id>/last-day/` changes its last day, `<id>/void/` voids it |
+| `/operations/health/treatments/` | Operations › Treatments; `new/` records one (`?unit=<id>` ticks a unit, `?replaces=<id>` corrects one in its place), `<id>/last-day/` changes its last day, `<id>/void/` voids it; `?show=floor` lists those a floor holds, `floors/<id>/lift/` lifts one |
 | `/operations/health/events/` | Operations › Health events; `<id>/void/` voids one |
 | `/operations/health/lice/` | Operations › Sea-lice counts; `new/` records one (`?unit=<id>` chooses the unit), `<id>/void/` voids it |
 | `/operations/health/warnings/` | Operations › Warnings gone past: what somebody was warned of and went on with |
-| `/operations/water/temperature-days/` | Water chemistry › Temperature days: the days a probe's temperature was closed for the withdrawals |
+| `/operations/water/temperature-days/` | Water chemistry › Temperature days: the days a probe's temperature was closed for the withdrawals; `<id>/again/` voids one and works it out again |
 | `/lice-limits/` | Reference data › Sea-lice limits |
 | `/health-controls/` | Reference data › Health controls: how many a year, by production form and fish |
 | `/water-limits/`, `/water-freshness/` | Reference data › Water limits and Water freshness |
@@ -11231,8 +11243,8 @@ under the wrong kind, fails.
 | `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; `--check` fails when one that may have gone to food has been acknowledged by nobody; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `withdrawal_acknowledge` | farm | product | Says of every harvest and live delivery that `check_withdrawal --check` names that a person has looked at it: the withdrawal guard's question asked after the fact, `--acknowledge` with its fingerprint; stored and logged as critical on each | A person who may change treatments, named with `--by` (docs/ops/incident.md) |
 | `close_probe_days` | farm | product | Closes the temperature probes' days that are over (the probe days a withdrawal's and a fast's degree-days read), each day once, a day per transaction (`--days`), no day begun past `--budget` seconds (the rest the next run's), each step named before it begins and timed after it; an end it would move earlier is kept as a floor | The server's jobs, every hour, with four fifths of their time limit (a day not closed is said on the withdrawal, never assumed) |
-| `probe_days` | farm | product | `backfill`: the probe days of some units for days before they were closed; `correct`: voids a closed day and works it out again; `list`. Each write through the withdrawal guard (`--acknowledge` carries the question's fingerprint) | An operator, named with `--by` |
-| `withdrawal_floors` | farm | product | `list`: the floors that keep a withdrawal from ending earlier than it was shown to; `lift`: lifts one through the withdrawal guard | An operator, named with `--by` |
+| `probe_days` | farm | product | `backfill`: the probe days of some units for days before they were closed; `correct`: voids a closed day and works it out again (also on the page Temperature days); `list`. Each write through the withdrawal guard (`--acknowledge` carries the question's fingerprint) | An operator, named with `--by` |
+| `withdrawal_floors` | farm | product | `list`: the floors that keep a withdrawal from ending earlier than it was shown to; `lift`: lifts one through the withdrawal guard (also on the page Treatments) | An operator, named with `--by` |
 | `withdrawal_ends` | farm | product | `dump`: the end of every withdrawal holding fish today and the start of every planned fast; `compare`: against a dump made before a change of the rule, fails on an end that moved earlier unless `--floor` stores it as a floor | The landing of a change of the withdrawal rule (run `dump` on the code before, `compare` on the code after) |
 | `check_inventory` | inventory | product | Every rule of the store from scratch; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `check_reports` | reports | product | Every report against its frozen content and its key; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |

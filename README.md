@@ -1343,7 +1343,8 @@ large and the state as the design's chip (filled for critical, tinted with no bo
 tint for no recent data), the withdrawal a chip with an hourglass, each reason the state's glyph in the state's tone
 and the value against the bound it is past (the band's brief, `read.Reason.brief`: "O₂ (mg/L) 6.50 · warning limit
 7.00", the whole sentence for a screen reader: REVIEW-3 R3-M1), the figures in hairline boxes of three (the fish's
-sized by their cell as the design's, each on one line), the density bar the design's (grey, a tick at 80 %, amber
+sized by their cell as the design's, each on one line), the density bar the design's (grey, a tick where the unit
+is nearly full, 80 % of its capacity until the platform owner sets another, `core.platform.capacity_high_percent`, and amber
 above it), the water a row a
 value (its figure in its status's tone with its glyph: octagon, triangle, clock; its name never broken inside a word,
 and on a card narrower than Simple's least width, a board's compact one, where it came from on a line under it), each
@@ -1541,7 +1542,7 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
     chart at the proportion of its place on the template (from the card's measure and the place's columns and rows,
     no number of the sheet's own); below 30 rem of card one column in reading order. Two Big cards of a 1440 px window
     are narrower than the template's 48 units at the 14 px floor, so the desk does not hold a card to its measure's
-    proportion (rows sharing a proportional height let the dosing box run into the foot). The pane and the wall keep the
+    proportion (rows sharing a proportional height let the last box run into the foot). The pane and the wall keep the
     card fitted.
   - **Every control a 44 px target** (the brief's): the Big card's code, water history, flip and chart-view links, the
     overview's code links that open the pane, the pane's Close, the band's card and chart switches; each link's box is
@@ -1845,7 +1846,7 @@ card still mixes the two reads while the clock is behind (the stock is the ledge
 the stock itself clock-aware is a larger change to a reader every page uses, and nothing but a replayed clock needs it.
 
 **A fitted template in the designer** (Phase 1D, review R7). Each widget has its LOOKS (`catalogue.WidgetSpec.looks`):
-value, water table, pH window, chart, dosing, points and stock have a fitted look; fish, feeding, health, tasks,
+value, water table, pH window, chart, points and stock have a fitted look; fish, feeding, health, tasks,
 experiments, the bar and the chart button have none. The validator takes the template's measure
 (`validate.validate(layout, measure)`): on a fitted card a widget with no fitted look is an ERROR that names it (it
 would be cut on a wall without a word), as is a layout of more than 24 rows; a place too low or too narrow for what
@@ -2033,8 +2034,10 @@ alkalinity band: a side that is not drawn never reads as safe), "last known posi
 it where the water is, said from the picture itself (the safe zone only when the water lies in the region the core
 drew; where the core could not draw it, its own sentence, "Safe zone: not drawn without the TAN.", naming the zone
 once). Then every value of the middle point, a row each (figure, strip, source in words, arrival as clock time or day
-and month, with its age: never cut), every reason in full under the head, the other sampling points, the stock, and the
-dosing box, which in this phase says "No dosing advice" and why. The dev copy's real waters come out at ×5 to ×12 in
+and month, with its age: never cut), every reason in full under the head, the other sampling points and the stock. What
+to dose is no card's yet: no page sets a target, a reagent or the volume it is dosed into, so the widget waits
+(`catalogue.WidgetSpec.waits`): a template may hold it, no card draws it, the designer does not offer it, and its place
+is shared by the widgets beside it (`catalogue.drawn`). The dev copy's real waters come out at ×5 to ×12 in
 the close view; ×12 is the smallest window, where a water lies within 0.06 mmol/L of its only border.
 
 **Characterised before card templates** (2026-11-04): `monitoring/tests/test_golden.py` renders a fixed farm of twenty units in
@@ -7523,9 +7526,9 @@ owner's data. A site with holidays is not deleted. **Add Norway's public holiday
 list, for who may add a holiday) saves typing them: the days of a year worked out from the calendar's rules (`hr/norway.py`, Easter
 with them; two on one day are one holiday with both names), shown with a tick each before anything is saved. Ticked are the days
 to come; a day already gone and one the company took away before are offered without a tick, and a day that is in the list
-already is named and left as it is. Each ticked day becomes a holiday of every site like one typed in, under the name it is read
-under, all or none; it is changed or deleted like any other. The eves are no public holidays and are typed in where the company
-gives them.
+already is named and left as it is. Each ticked day becomes a holiday of every site like one typed in, all or none; it is changed
+or deleted like any other. Its name is stored in English and said in each reader's language until HR changes it (`core/seeded.py`).
+The eves are no public holidays and are typed in where the company gives them.
 
 ### Time & shifts › Shift schedule (`/hr/schedule/`)
 
@@ -7680,7 +7683,8 @@ how the plan of a coming day will be changed.
 **Who is where is read** (`hr.read.board`, `hr.rules.status`, pure): for each person of the viewer's team the planned shift today on the
 person's own site clock (or the night that began yesterday and is still running), their stretches from the punch window before the start
 (a setting) and their approved leave give one state: *upcoming* (before the start plus the grace), *not in yet* (until the later of the
-grace and the absent-after minutes), *absent*, *present* or *late* (clocked in, past the grace) while in, *done* once out, *on leave*. A
+grace and the absent-after minutes), *absent*, *present* or *late* (clocked in past the grace; the minutes said are those since the
+shift's start, the grace not taken off) while in, *done* once out, *on leave*. A
 record is a fact and the plan an intent: a person who is there but not planned is listed as present, "not planned", and **a clock-in
 beats leave**: whoever clocked in is on the board whatever their plan or leave (the headcount on site, in an emergency), and an open
 clock-in counts whatever the punch window (someone called in hours before their shift is present, not upcoming or absent; only
@@ -7701,7 +7705,8 @@ or none is.
 
 **People on site** (`/hr/today/on-site/`, a button on Today; `hr.read.on_site`) is the list by name for an evacuation, to read out or
 print (on paper with a box to tick before each name). Site by site: who is clocked in and since when, a forgotten clock-out last and
-said as such; then who is planned now and not clocked in, of whom it says that nobody knows. The names and the count of On site
+said as such; then who is planned now and not clocked in, of whom it says that nobody knows (with the
+time they clocked out of that shift, when they did). The names and the count of On site
 now are the same people at the same sites: `muster` counts the rows of the one reader of who is where (`hr.read.DutyRoster`), so
 a night begun at one site stays there after midnight, in the count too. The whole farm is on it from either panel. **Whose names**: the
 people the viewer reaches today, for who has Read on Attendance or on the Shift schedule; the others are counted, never left out
@@ -8025,7 +8030,8 @@ from which device, how late) is logged. The server side is built; the push trans
 - **Who is notified**: the alarm recipient rules (a tab: a site or every site, a production department or every one, the
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
   board's own rule and the one reader of who is on shift, `DutyRoster`), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
-  is open.
+  is open. The same rule is not kept twice (`uq_alarm_recipient_rules_live`): it would tell nobody twice, but who removes
+  one to stop being told would go on being told by the other.
   Above the rules the page says **who would be told now** (`alarms.read.told_now`, both looks): per site, and per
   department a rule names, whom a critical and a warning alarm opened at that moment would reach first and whom after them
   while nobody acknowledges it, with a level that names nobody now and a place where nobody is told marked. It asks
@@ -8370,6 +8376,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   § 47a, § 25 and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
 - **Chitin synthesis inhibitors** (LAW-11): the months between two courses in the feed on one site (6 to 36, 6, which is the
   law's least; `chitin_months`, `farm/health/chitin.py`; Operations › Health).
+  - **Production units**: above which share of its capacity a unit is nearly full, the tick on its bar on the monitoring
+    cards and the bar amber above it (1 to 100 %, 80; `capacity_high_percent`, `farm/stock/read.py` `nearly_full`).
 - **Limits the code held until 2026-12**, each with the value it had, its one reader in `core.platform`:
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a
@@ -9348,6 +9356,8 @@ person's choice is also saved on their account (`Profile`) and the admin can set
 so an invitation email arrives in the new person's language, and the page its link opens is shown in it
 (`core.views.SetPasswordView`), the pages after it too: a password set there puts the language in the browser's cookie. Numbers and dates follow the language
 (`60,3913`); a date is shown and typed the European way in every language (`02.11.2026`, `02.11.2026 13:05`, owner rule). The activity log is stored in English and shown translated, each choice as the word it was written as, a number and a date as the language writes them (one English word can be two in Norwegian: [docs/i18n.md](docs/i18n.md)).
+The words the product itself writes into a farm's rows (the ready weight source, the handling rules' notes, the working time groups, the questions for the
+authorities, a new unit's sampling points, Norway's holidays) are said in the reader's language until the farm changes them, and then as typed (`core/seeded.py`).
 
 GNU gettext is not needed: `manage.py update_catalogs` and `manage.py compile_catalogs` (Babel) do
 what `makemessages` and `compilemessages` do; they skip the system checks, so they run without the
@@ -9761,7 +9771,8 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   selects that follow another field and keep their groups' headings and switched-off options, box groups, radios, a
   single box, files with the stored one, the role matrix, link lists, the handling acknowledgement), the required fields
   unmarked and the
-  others marked "optional", the server's errors on their fields and the tab that holds them open, a submit busy until
+  others marked "optional", the server's errors on their fields and the tab that holds them open (of a refusal of the whole
+  form by a check of the table, "Choose a role or a person.", the tab of the field it is about: `TabbedForm.fields_meant`), a submit busy until
   the answer, the History tab and the delete link; the delete confirmation says the delete plan in the old page's words.
   `core/formprops.py` decides which forms the island draws (`drawable`: the shared crud/form.html or a template of its
   own whose panels the tab words, no question asked before a save but the withdrawal guard's, no context of the page's
@@ -10506,7 +10517,7 @@ shows the current tab, the charts' text size):
   a form the server draws stands in `{% folded_filters %}`, which reads the filters back from the form's own markup (a new
   form without it fails `core/tests_folded.py`; `templates/crud/list.html` has it around every tab's block `filters`).
   The button is a `<details>` that holds nothing: ds.css hides what follows it while it is closed, so it needs no script, the
-  keyboard and a screen reader know it, and from 640 px and on paper no box is another than before. An introduction is cut
+  keyboard and a screen reader know it, and from 640 px no box is another than before. An introduction is cut
   from 240 characters (`info` and `neutral` notices of words alone, a tab's block `notice` or `{% folded_intro %}`); a
   warning never is, nor what says a state of today (`whole` in `listprops.notice`). `frontend/test/filters.browser.test.ts`
   holds both.
@@ -10517,6 +10528,18 @@ shows the current tab, the charts' text size):
   colours of `:root` do. Nothing stands under the last line, or an empty sheet comes out after it. A report's printed form
   says how the report stands as its page does (`templates/reports/_standing.html`: what is missing, what is worth checking,
   when it was filed, how the records differ since). `frontend/test/paper.browser.test.ts` prints and measures.
+- **A paper says whose it is and how old.** `{% paper_line %}` (`core/templatetags/paper.py`), in the shell of both looks and
+  on the calculator's report, on paper alone: the company (`COMPANY_NAME`), when the system showed it, on the company's clock with
+  its zone, and who printed it. The time is when the page was drawn, never when it is printed, so a page left open does not
+  pass for a fresh one. It stands at the head of the first sheet and, with the sheet's number, at the foot of every sheet
+  (`frontend/paper.ts` hands the words to the `@page` margin boxes of ds.css; a browser without them prints the head alone).
+  A list's controls are not printed; what it covers is, in words, every choice with what it stands at ("Site: All sites ·
+  Status: Open"; `covered` in `core/folded.py`), for the first choice of a list may narrow it too. Other tabs and a pager's links
+  are left off, "Page 1 of 2" stays. A part to act in is marked `ui-screen-only`, a plate `{% plate … paper=False %}`.
+- **No table is wider than its sheet.** What stood past it was shrunk, then cut without a word (the severity rules lost
+  the last of their fourteen columns). In print words wrap, a figure never breaks, and from nine and from thirteen columns the type is
+  smaller. `frontend/test/paper.pages.ts` measures every page of the menu in both looks, in Turkish, as
+  `core/tests_paper.py` keeps them: a new list is held from its first day.
 - **A form's buttons** (`.form-actions`): the others first, then at most one filled button, the primary (or a danger
   button), last, on one row, each as wide as its words. A tab saved on its own (a row list such as a medicine's
   withdrawal, the history) shows only its own buttons: the record form's buttons show with its own fields.

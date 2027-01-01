@@ -6,7 +6,7 @@
 // A table that is read across, a value against its neighbours (a shift plan's days, a trial's replicates), stays a table: it says so
 // with data-across, or is one of the kinds below. So does one with no heads of its own, or with heads over heads.
 const LISTS = 'table.data-table, table.ui-table';
-const ACROSS = '[data-across], .roster, .report-figures, .data-grid, .calc-steps, .round-table';
+const ACROSS = '[data-across], .roster, .report-figures, .data-grid, .calc-steps';
 
 /** The columns' names, "" for one that only a screen reader is told (Actions); null for a table that is no list. */
 function names(table: HTMLTableElement): string[] | null {

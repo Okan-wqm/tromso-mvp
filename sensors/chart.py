@@ -140,7 +140,7 @@ def _where(chart, segment):
     the scale of a pH that is not on NBS."""
     place = segment.binding.target
     owner = getattr(chart.target, 'owner', chart.target)            # a point's chart: of its unit or its system
-    name = place.name if getattr(place, 'owner', None) == owner else str(place)
+    name = place.shown_name if getattr(place, 'owner', None) == owner else str(place)
     return f'{name} ({messages.PH_SCALES[segment.ph_scale]})' if segment.ph_scale else name
 
 

@@ -352,6 +352,11 @@ class RecipientRule(AuditedModel):
             models.CheckConstraint(condition=Q(role__isnull=False, user__isnull=True)
                                    | Q(role__isnull=True, user__isnull=False), name='chk_alarm_recipient_rules_who',
                                    violation_error_message=_('Choose a role or a person.')),
+            # the same rule twice tells nobody twice (a person once a level), but who removes one goes on being told by the other
+            models.UniqueConstraint(
+                fields=['site', 'production_department', 'min_severity', 'level', 'role', 'user', 'on_shift_only', 'channel'],
+                condition=Q(is_deleted=False), nulls_distinct=False, name='uq_alarm_recipient_rules_live',
+                violation_error_message=_('There is already a rule for this.')),
             models.CheckConstraint(condition=Q(level__lte=MAX_LEVEL), name='chk_alarm_recipient_rules_level'),
             models.CheckConstraint(condition=Q(min_severity__in=Severity.values),
                                    name='chk_alarm_recipient_rules_severity'),

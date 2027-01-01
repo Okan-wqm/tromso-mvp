@@ -1,4 +1,4 @@
-{% load i18n %}{% comment %} One row of a list with a heading row (crud/_row_list.html): its fields without visible labels
+{% load i18n crud %}{% comment %} One row of a list with a heading row (crud/_row_list.html): its fields without visible labels
    (the heading row names them), and "Remove".{% endcomment %}<fieldset class="contact-row {{ kind }}" data-row>
   <legend class="sr-only">{{ words.legend }}</legend>
   {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}
@@ -9,7 +9,7 @@
   {% else %}
   <div class="field{% if field.errors %} has-error{% endif %}">
     <label class="sr-only" for="{{ field.id_for_label }}">{{ field.label }}</label>
-    {{ field }}
+    {% with box=field|drawn %}{{ box }}{% with none_yet=field|nothing_to_choose:box %}{% if none_yet %}<p class="help">{{ none_yet }}</p>{% endif %}{% endwith %}{% endwith %}
     {{ field.errors }}
   </div>
   {% endif %}

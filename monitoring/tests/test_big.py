@@ -10,6 +10,7 @@ from farm.water import calculation, deffeyes
 
 from .. import read
 from ..cards import builtin
+from ..models import CardTemplate
 from .test_band import band_of
 from .test_small import SmallCase, card_of, nodes, text
 
@@ -52,7 +53,7 @@ class ViewTests(BigCase):
         card = card_of(html, self.t2)
         placed = [each.classes[1:] for each in card.walk() if each.classes[:1] == ['w']]
         self.assertEqual([place[0] for place in placed],
-                         ['w-value'] * 4 + ['w-chart', 'w-water_table', 'w-dosing', 'w-points', 'w-stock'])
+                         ['w-value'] * 4 + ['w-chart', 'w-water_table', 'w-points', 'w-stock'])
         # the chart: eleven rows of 21, and the least height it gives way to, 24.5 card units (in half units: REVIEW-FINAL
         # F10, both looks)
         self.assertEqual(placed[4][1:], ['gx-0', 'gy-2', 'gw-12', 'gh-11', 'cm-49'])
@@ -182,19 +183,17 @@ class BigCardTests(BigCase):
         self.assertIn('Nothing is assumed for a missing value.', said)
         self.assertIn('No chart', said)
 
-    def test_no_dosing_advice_and_why(self):
+    def test_no_card_speaks_of_dosing_while_nothing_of_it_can_be_set(self):
+        """FPG-21: "No target, reagent or dosing volume is set for these fish yet", with no page to set one. The place of
+        what to dose is the other boxes' meanwhile, and the stored layout keeps it."""
         self.good_water()
-        card = card_of(self.page(), self.t2)
-        (box,) = [each for each in card.walk() if 'w-dosing' in each.classes]
-        self.assertEqual([text(each) for each in box.walk() if each.tag == 'p'],
-                         ['No dosing advice', 'No target, reagent or dosing volume is set for these fish yet.'])
-        # (its name: the heading over it where the Big card has the room, render._titled; else its aria-label)
-        section = next(each for each in box.walk() if each.tag == 'section')
-        heading = next((each for each in section.walk() if each.tag == 'h4'), None)
-        self.assertEqual(text(heading) if heading is not None else section.attrs.get('aria-label'), 'Dosing advice')
-        if heading is not None:
-            self.assertEqual(section.attrs['aria-labelledby'], heading.attrs['id'])
-        self.assertNotIn('truncate', ' '.join(' '.join(each.classes) for each in box.walk()))
+        html = self.page()
+        self.assertNotIn('osing advice', html)
+        self.assertNotIn('w-dosing', html)
+        boxes = {name: next(each for each in card_of(html, self.t2).walk() if f'w-{name}' in each.classes) for name in ('points', 'stock')}
+        self.assertEqual([[each for each in box.classes if each[:3] in ('gx-', 'gw-', 'gy-', 'gh-')] for box in boxes.values()],
+                         [['gx-0', 'gy-19', 'gw-6', 'gh-2'], ['gx-6', 'gy-19', 'gw-6', 'gh-2']])
+        self.assertIn('dosing', [widget['type'] for widget in CardTemplate.objects.get(pk=builtin.BIG).layout['widgets']])
 
     def test_the_stock_and_the_other_points(self):
         self.good_water()

@@ -12,6 +12,7 @@ class PlacesForm(forms.Form):
     round that is asked for more of them (the water round's columns) adds its own fields."""
 
     site = forms.ModelChoiceField(label=_('Site'), queryset=Site.objects.order_by('name'), required=False)
+    site.needed = True      # the round lists nothing before it is chosen: without a site the list says where one is added
     production_department = forms.ModelChoiceField(label=_('Production department'), required=False,
                                                    queryset=ProductionDepartment.objects.none())
     system = forms.ModelChoiceField(label=_('System'), required=False, queryset=System.objects.none())

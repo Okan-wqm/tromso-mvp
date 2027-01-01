@@ -1,4 +1,4 @@
-{% load assets i18n look %}<!doctype html>
+{% load assets i18n look paper %}<!doctype html>
 {# The signed-in console (docs/design/system): the rail, the top bar, the page head and, below 1024 px, the bottom bar. #}
 {% comment %} In the new look (data-ui="next", core/ui.py: ?ui=next) the same markup is drawn as the design console draws it
    (the ds and app style sheets), with the status strip in the top bar and the menu group over the title. {% endcomment %}
@@ -24,6 +24,7 @@
 </head>
 <body>
   <a class="skip" href="#content">{% trans "Skip to content" %}</a>
+  {% paper_line %}
   <div class="shell">
     <aside class="rail" id="rail" aria-label="{% trans "Main navigation" %}">
       <div class="rail-head ui-rail-head">

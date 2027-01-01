@@ -214,7 +214,7 @@ class BuildTests(MonitoringCase):
 
     def test_every_widget_that_can_be_placed_has_its_partial(self):
         for spec in catalogue.WIDGETS.values():
-            if spec.enabled:
+            if spec.enabled and not spec.waits:
                 with self.subTest(widget=spec.type):
                     self.assertTrue((Path(settings.BASE_DIR) / 'templates' / spec.renderer).is_file())
 

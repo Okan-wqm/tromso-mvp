@@ -5324,8 +5324,8 @@ msgid "Abnormal swimming"
 msgstr "Unormal svømming"
 
 #, python-format
-msgid "About %(field)s"
-msgstr "Om %(field)s"
+msgid "About %(box)s"
+msgstr ""
 
 msgid "Above"
 msgstr "Over"
@@ -10564,8 +10564,8 @@ msgstr ""
 msgid "Everyone"
 msgstr "Alle"
 
-msgid "Everyone active with this role; or choose one person below instead."
-msgstr "Alle aktive med denne rollen; eller velg én person nedenfor i stedet."
+msgid "Everyone active with this role; or choose one person instead."
+msgstr "Alle aktive med denne rollen; eller velg én person i stedet."
 
 msgid "Everyone clocked in, all teams"
 msgstr "Alle innstemplet, alle team"
@@ -11184,11 +11184,11 @@ msgid "Fill it in to cancel the plan; clear it to plan it again."
 msgstr "Fyll ut for å avlyse planen; tøm for å planlegge den igjen."
 
 msgid ""
-"Fill them in above when the bag or the delivery note has them. Tick it only when neither does "
-"(the activity log marks it critical)."
+"Fill them in when the bag or the delivery note has them. Tick it only when neither does (the "
+"activity log marks it critical)."
 msgstr ""
-"Fyll dem ut over når de står på sekken eller følgeseddelen. Kryss av bare når ingen av dem har "
-"dem (aktivitetsloggen merker det som kritisk)."
+"Fyll dem ut når de står på sekken eller følgeseddelen. Kryss av bare når ingen av dem har dem "
+"(aktivitetsloggen merker det som kritisk)."
 
 #, python-format
 msgid ""
@@ -12267,6 +12267,9 @@ msgstr "Fortsett: de lukkede dagene blir stående"
 
 msgid "Go to the overview"
 msgstr "Gå til oversikten"
+
+msgid "Goes to"
+msgstr "Går til"
 
 msgid "Going on is logged as critical."
 msgstr "Å fortsette logges som kritisk."
@@ -22219,8 +22222,8 @@ msgstr ""
 msgid "The activity log has no entry of what was recorded."
 msgstr "Aktivitetsloggen har ingen oppføring av det som ble registrert."
 
-msgid "The address for orders and questions; contact persons have their own below."
-msgstr "Adressen for bestillinger og spørsmål; kontaktpersonene har sine egne nedenfor."
+msgid "The address for orders and questions; contact persons have their own."
+msgstr "Adressen for bestillinger og spørsmål; kontaktpersonene har sine egne."
 
 #, python-brace-format
 msgid "The address is a JSON object, e.g. {\"unit_id\": 1, \"function\": 3, \"register\": 40001}."
@@ -24700,14 +24703,6 @@ msgid "The scale must span at least half a pH unit, from the lower end to the hi
 msgstr "Skalaen må spenne over minst en halv pH-enhet, fra den nedre enden til den øvre."
 
 msgid ""
-"The scale the pH above was measured on. Other than NBS: for sea water of 5 ‰ or more; the chart "
-"and every value are then worked out and drawn on the NBS scale. The target pH and the pH limits "
-"are NBS."
-msgstr ""
-"Skalaen pH-verdien over ble målt på. Annet enn NBS: for sjøvann på 5 ‰ eller mer; diagrammet og "
-"alle verdier blir da beregnet og tegnet på NBS-skalaen. Mål-pH og pH-grensene er NBS."
-
-msgid ""
 "The scale the pH was measured on. Other than NBS (a seawater sensor calibrated with TRIS reads on"
 " the total scale): for sea water of 5 ‰ or more, with the temperature and the salinity of the "
 "same sample. The pH is then stored and shown on the NBS scale, with what was measured beside it."
@@ -24715,6 +24710,14 @@ msgstr ""
 "Skalaen pH ble målt på. Annet enn NBS (en sjøvannssensor kalibrert med TRIS måler på "
 "totalskalaen): for sjøvann på 5 ‰ eller mer, med temperaturen og saliniteten fra samme prøve. pH "
 "lagres og vises da på NBS-skalaen, med det som ble målt ved siden av."
+
+msgid ""
+"The scale the pH was measured on. Other than NBS: for sea water of 5 ‰ or more; the chart and "
+"every value are then worked out and drawn on the NBS scale. The target pH and the pH limits are "
+"NBS."
+msgstr ""
+"Skalaen pH-verdien ble målt på. Annet enn NBS: for sjøvann på 5 ‰ eller mer; diagrammet og alle "
+"verdier blir da beregnet og tegnet på NBS-skalaen. Mål-pH og pH-grensene er NBS."
 
 msgid ""
 "The scale the probe reports its pH on: NBS (calibrated with NBS/NIST buffers), or the total "
@@ -25349,11 +25352,11 @@ msgid "The unit the instrument sends, when it differs from the quantity’s."
 msgstr "Enheten instrumentet sender, når den avviker fra parameterens."
 
 msgid ""
-"The unit the phosphate above is in. As PO₄ the number is 3.07 times the number as P: everything "
-"is worked out with it as P, and every dose says the phosphate it was worked out with."
+"The unit the phosphate is in. As PO₄ the number is 3.07 times the number as P: everything is "
+"worked out with it as P, and every dose says the phosphate it was worked out with."
 msgstr ""
-"Enheten fosfatet over er i. Som PO₄ er tallet 3,07 ganger tallet som P: alt regnes ut med det som"
-" P, og hver dose sier hvilket fosfat den er regnet ut med."
+"Enheten fosfatet er i. Som PO₄ er tallet 3,07 ganger tallet som P: alt regnes ut med det som P, "
+"og hver dose sier hvilket fosfat den er regnet ut med."
 
 msgid ""
 "The unit the round’s phosphates are in. As PO₄ the number is 3.07 times the number as P: each is "
@@ -25804,6 +25807,13 @@ msgstr ""
 
 msgid "There is no time to confirm: the stretch was closed meanwhile."
 msgstr "Det er ikke noe tidspunkt å bekrefte: oppmøtet ble lukket i mellomtiden."
+
+msgid "There is none to choose yet."
+msgstr "Det er ingen å velge ennå."
+
+#, python-format
+msgid "There is none to choose yet: add it under %(place)s."
+msgstr "Det er ingen å velge ennå: legg til under %(place)s."
 
 msgid "There is nothing to copy to this week. Choose another week."
 msgstr "Det er ingenting å kopiere til denne uken. Velg en annen uke."

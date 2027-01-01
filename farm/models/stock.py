@@ -18,6 +18,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy, pgettext_lazy
 
+from core import seeded
 from core.dates import day_name
 from core.models import AuditedModel, SealedManager
 from core.sealing import SealedMixin, made_unseen
@@ -547,8 +548,10 @@ class WeightSource(AuditedModel):
             models.CheckConstraint(condition=~Q(code='manual') | Q(is_deleted=False), name='chk_weight_sources_manual_kept'),
         ]
 
+    shown_name, shown_notes = seeded.shown('name'), seeded.shown('notes')
+
     def __str__(self):
-        return self.name
+        return self.shown_name
 
     @classmethod
     def manual(cls):

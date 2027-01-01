@@ -1,7 +1,10 @@
-from django import template
+import re
+
+from django import forms, template
 
 from core import listprops
 from core.crud import mount_of, mounted_name
+from core.formpayload import none_yet
 
 register = template.Library()
 
@@ -46,3 +49,19 @@ def is_noted(field, notes):
     for a single control, and only for a help longer than NOTE_LONGER_THAN characters."""
     return bool(notes) and not field.use_fieldset and field.widget_type != 'checkbox' and \
         len(str(field.help_text or '')) > NOTE_LONGER_THAN
+
+
+@register.filter
+def drawn(field):
+    """The field as `{{ field }}` draws it, drawn once: for a template that also asks of it whether it lists anything."""
+    return str(field)
+
+
+_OFFERS = re.compile(r'<option value="[^"]')
+
+
+@register.filter
+def nothing_to_choose(field, box):
+    """What the picklist `field` says when it must be answered and lists nothing (core.formpayload.none_yet); `box`: the
+    field as drawn. '' for every other field."""
+    return none_yet(field, _OFFERS.search(box)) if isinstance(field.field.widget, forms.Select) else ''

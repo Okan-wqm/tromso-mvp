@@ -5,6 +5,7 @@ the copy logged as a new record."""
 from core import access, audit, copies
 from core.models import EntryKey
 
+from .cards import validate
 from .models import CardTemplate
 
 ADD, CHANGE = 'monitoring.add_cardtemplate', 'monitoring.change_cardtemplate'
@@ -22,7 +23,7 @@ def copy_template(user, source, key=None):
         if made is not None:
             return made
         copy = CardTemplate.objects.create(
-            name=name, description=source.description, layout=source.layout, schema_version=source.schema_version,
+            name=name, description=source.description, layout=validate.shown(source.layout), schema_version=source.schema_version,
             expanded=source.expanded, measure_w=source.measure_w, measure_h=source.measure_h, created_by=user,
             updated_by=user)
         if key is not None:

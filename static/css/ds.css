@@ -173,7 +173,7 @@
 /* On a phone (core/folded.py) a list's filters stand behind one button, and a long introduction is cut after its second line.
    Each button is a <details> that holds nothing: the filters after it are hidden, the text before it is cut, while it is
    closed; the filters in force stand beside it in words then. From 640 px, and on paper, neither is there. */
-.ui-filters, .ui-filters-said, .ui-more { display: none; }
+.ui-filters, .ui-filters-said, .ui-filters-covered, .ui-more { display: none; }
 @media screen and (max-width: 639px) {
   .ui-filters { display: block; flex: none; }
   .ui-filters > .ui-btn { margin: 0; padding-block: 0; list-style: none; }
@@ -209,7 +209,7 @@
 @media print { :is(.ui-table-wrap, .table-wrap) { overflow: visible; background: none; } }
 /* What only paper has (a box to tick before a name) and what only a screen can use (its buttons). */
 @media screen { .ui-paper-only { display: none; } }
-@media print { .ui-screen-only { display: none; } }
+@media print { .ui-screen-only { display: none !important; } }     /* whatever draws it: a grid, a flex row */
 .ui-paper-box { display: inline-block; width: 1.1em; height: 1.1em; border: 1.5px solid var(--line-control); }
 :is(.ui-table, .data-table) { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-body); }
 :is(.ui-table, .data-table) :is(th, td) { padding: 10px var(--space-3); border-bottom: 1px solid var(--line-hair); text-align: left; vertical-align: top; }
@@ -1069,13 +1069,39 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
    pressed stays off it: the pinned actions lay over the row's last values. What a colour's fill says is printed with its
    fill, for without it a critical chip's white words were near white on white. The page's frame (app.css) and an open
    panel or dialog (components.css) have their rules where they are drawn; a night theme's colours are for the screen
-   (scripts/tokens.mjs). */
+   (scripts/tokens.mjs). Every sheet says at its foot whose figures these are, when the page was drawn and which sheet it is
+   (frontend/paper.ts; templates/_paper_line.html says it once at the head, for a browser that draws no margin boxes). */
+@page {
+  size: A4 landscape; margin: 8mm 8mm 12mm;
+  @bottom-left { content: var(--paper-line, ""); width: 88%; vertical-align: top; font: 8pt/1.2 var(--font-text); }
+  @bottom-right { content: counter(page) " / " counter(pages); width: 12%; text-align: right; vertical-align: top; font: 8pt/1.2 var(--font-text); }
+}
 @media print {
   :is(.ui-chip, .badge, .ui-strip-item, .ui-shift-code, .shift-chip, .ui-meter, .meter) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   :is(.ui-btn, .button, .icon-button, .op-void, .ui-scroll-cue) { display: none; }
-  :is(.ui-table, .data-table) :is(th, td):is(.ui-actions, .row-actions, .sticky-end) { display: none; }
+  .paper-line { margin: 0 0 var(--space-2); font-size: var(--fs-caption); }
+  /* A list's filters are words: what the list covers (core/folded.py). The controls, the other views' tabs and the pager's
+     links do nothing on paper ("Page 1 of 2" stays: there is more), nor does a search nobody made. */
+  .ui-filters ~ :not(.ui-filters-covered) { display: none !important; }     /* whatever draws a control, as on a phone */
+  .ui-filters ~ .ui-filters-covered { display: block; margin: 0; font-size: var(--fs-small); font-weight: 600; }
+  :is(.ui-search, .search):has(input:placeholder-shown) { display: none; }
+  :is(nav.ui-tabs a:not([aria-current]), .pager a) { display: none; }
+  /* A plate has no frame: its empty box stood at the foot of a sheet while its heading and its words went on to the next. */
+  .ui-plate { border: 0; }
+  /* A table has the sheet's width, never more: what stood past it was shrunk, then cut without a word (the severity rules'
+     fourteen columns). Words wrap, a figure never breaks; a table of many columns is set smaller. */
+  :is(#content, #modal) :is(.ui-table, .data-table) :is(th, td) { min-width: 0; max-width: none; padding: 5px 6px; }
+  :is(#content, #modal) :is(.ui-table, .data-table) :is(th, td:not(.num, .number)) { white-space: normal; }     /* "1 475 kg" stays on one line */
+  :is(#content, #modal) :is(.ui-table, .data-table) :is(th, td) :is(.nowrap, .ui-gauge-text, .row-sub, .ui-sub, .ui-cell-sub) { white-space: normal; }
+  :is(#content, #modal) .grid-table select { min-width: 0; }
+  :is(#content, #modal) :is(.ui-chip, .badge) { flex: 0 1 auto; max-width: 100%; white-space: normal; }
+  :is(#content, #modal) :is(.ui-table, .data-table) thead th { position: static; }
+  :is(#content, #modal) :is(.ui-table, .data-table):has(thead th:nth-child(9)) { font-size: var(--fs-caption); }
+  :is(#content, #modal) :is(.ui-table, .data-table):has(thead th:nth-child(9)) :is(th, td) { padding-inline: 4px; }
+  :is(#content, #modal) :is(.ui-table, .data-table):has(thead th:nth-child(13)) :is(th, td) { font-size: calc(var(--fs-caption) * .85); }
+  :is(#content, #modal) :is(.ui-table, .data-table):has(thead th:nth-child(13)) :is(.ui-chip, .badge, .row-sub, .ui-cell-sub) { padding-inline: 2px; font-size: inherit; }
+  :is(#content, #modal) :is(.ui-table, .data-table) :is(th, td):is(.ui-actions, .row-actions, .sticky-end) { display: none; }
   .ui-table :is(th, td).sticky-first { position: static; }
-  :is(.ui-table, .data-table) :is(th, td) { padding: 6px var(--space-2); }
   :is(.ui-table, .data-table) tr, .field { break-inside: avoid; }
   :is(.ui-table-wrap, .table-wrap) { border: 0; }   /* its right line ran through the last column of a table wider than the sheet */
   /* paper has no title to read the rest of a tile's words in */

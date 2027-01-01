@@ -49,7 +49,7 @@ def point_label(point):
 
 def how_measured(point):
     """How a measured weight was measured, in words: its source (a stocking has none) and its sample where it has one."""
-    how = [point.source.name] if point.source is not None else []
+    how = [point.source.shown_name] if point.source is not None else []
     if point.sample_count:
         how.append(_('%(fish)s fish weighed, %(kilos)s') % {'fish': fish(point.sample_count),
                                                            'kilos': kilos(point.sample_weight_kg)})

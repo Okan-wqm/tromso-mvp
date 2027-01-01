@@ -241,7 +241,7 @@ def forgotten(clock_in, clock_out, now, forgotten_after_hours):
 @dataclass(frozen=True)
 class Standing:
     """A person's state now: `state`, the first clock-in and the last clock-out that count for the shift, and the
-    minutes late (past the grace)."""
+    minutes late, counted from the shift's start once the grace is past: 06:40 for 06:00 is 40 minutes late, whatever the grace."""
     state: str
     first_in: object = None
     last_out: object = None
@@ -274,7 +274,8 @@ def status(span, punches, on_leave, now, grace_minutes, absent_after_minutes, wi
         first_in = min(punch[0] for punch in (inside or counted))
         late = 0
         if span is not None and inside and not on_leave:  # called in on a day of leave is never late
-            late = max(0, int((first_in - span[0]).total_seconds() // 60) - grace_minutes)
+            late = int((first_in - span[0]).total_seconds() // 60)
+            late = late if late > grace_minutes else 0
         if any(punch[1] is None for punch in counted):
             return Standing(LATE if late else PRESENT, first_in, None, late)
         return Standing(DONE, first_in, max(punch[1] for punch in counted), late)

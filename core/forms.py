@@ -181,6 +181,7 @@ PLATFORM_TABS = [
     ('schedule', _('Shift schedule'), ['plan_batch_cells']),
     ('feed_plan', _('Feed plan'), ['feed_plan_margin_days', 'feed_plan_default_days', 'feed_plan_warning_days',
                                    'feed_plan_order_margin_days', 'feed_plan_cover_days']),
+    ('units', _('Production units'), ['capacity_high_percent']),
     ('feeding', _('Feeding'), ['feeding_ack_percent', 'weigh_soon_days', 'weigh_now_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
     ('reports', _('Reports'), ['report_weighing_days', 'duty_soon_days']),
@@ -335,6 +336,10 @@ class PlatformSettingsForm(TabbedForm):
                                      'biomass, estimated at the start of that day, the person recording it has to tick that '
                                      'the amount is right. It catches a kilo typed for a gram; a hatchery that feeds its fry '
                                      'more sets it higher. 1 to 100; 10 until you set another.'),
+            'capacity_high_percent': _('The bar of a unit’s capacity on the monitoring cards has a tick here and turns amber '
+                                       'above it: how full the unit is, of the greatest biomass its max density and water '
+                                       'volume give. It is said before the unit is over its capacity, which is always above '
+                                       '100 %. 1 to 100; 80 until you set another.'),
             'weigh_soon_days': _('The weight between two weighings is an estimate from the feed given. When the last measured '
                                  'weight is older than this many days, the meal board and the monitoring cards say “Weigh '
                                  'soon”. 1 to 364; 14 until you set another.'),

@@ -108,11 +108,11 @@ def _attention(context, clock):
     for row in (water or {}).get('alerts', ()):
         point, owner, status = row['point'], row['owner'], row['water'].point_status
         if row['loop']:
-            where = f'{point.name}, {owner.site.name}'
+            where = f'{point.shown_name}, {owner.site.name}'
         else:
             # (a unit read at its system or nowhere is its own row, without a point: farm.water.views.overview)
             department = owner.production_department
-            where = ', '.join([*([point.name] if point is not None else []), department.name,
+            where = ', '.join([*([point.shown_name] if point is not None else []), department.name,
                                *([department.site.name] if department.site else [])])
         # A unit with fish whose oxygen has no fresh value says why (PointWater.why_silent, owner decision of 2026-11-23).
         where = ' · '.join([where, *(str(why) for why in (*row['water'].why_silent, *row['water'].why_unshown))])

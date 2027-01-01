@@ -2,7 +2,8 @@
 makemessages and compilemessages do, so a Windows machine without gettext can build them too.
 
 - `extract()` reads every msgid from the code and the templates (templates go through Django's own
-  `templatize`, as makemessages does);
+  `templatize`, as makemessages does), and the texts the product writes into the farm's rows from the
+  seeds that write them (core.seeded);
 - `update(language)` adds the new msgids to the language's .po file and drops the ones no longer used;
 - `compile(language)` writes the .mo file Django loads. The .mo files are built, not committed.
 
@@ -22,6 +23,8 @@ from django.conf import settings
 from django.template.base import Origin
 from django.utils.translation import gettext_noop, templatize, to_locale
 
+from . import seeded
+
 # What Django's makemessages looks for, in Babel's keyword notation (the argument positions).
 KEYWORDS = {
     '_': None, 'gettext': None, 'gettext_lazy': None, 'gettext_noop': None,
@@ -30,6 +33,8 @@ KEYWORDS = {
     'npgettext': ((1, 'c'), 2, 3), 'npgettext_lazy': ((1, 'c'), 2, 3),
 }
 TRANSLATOR_COMMENT = 'Translators:'
+# What a translator is told of a text that stands in a row, not in the code; the migrations themselves are not read.
+SEEDED_COMMENT = f'{TRANSLATOR_COMMENT} a text the product writes into a row of the farm (config/seeded.py): keep its numbers and sources.'
 # Django's own texts its Norwegian catalog lacks: translated in ours, which Django asks before its own.
 DJANGOS_OWN = (gettext_noop('- Select an option -'),)          # a plain choice field's empty choice
 # Code that never shows text to people: build output, dependencies, migrations, the catalogs themselves.
@@ -86,6 +91,8 @@ def extract():
             settings.BASE_DIR, method_map, keywords=KEYWORDS, comment_tags=[TRANSLATOR_COMMENT],
             directory_filter=keep_directory):
         catalog.add(message, locations=[(filename, line)], auto_comments=comments, context=context)
+    for text in seeded.texts():
+        catalog.add(text, auto_comments=[SEEDED_COMMENT])
     return catalog
 
 

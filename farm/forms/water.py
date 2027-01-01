@@ -23,6 +23,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
 from core.crud import Fieldset, TabbedForm, tab_fields
 from core.dates import on_clock, on_clock_or_earlier, on_clock_or_later
+from core.numbers import takes_negative
 from core.widgets import MomentInput
 
 from ..models import (Equipment, SamplingPoint, Site, Species, System, Tank, WaterFreshness,
@@ -527,6 +528,9 @@ class WaterLimitForm(TabbedForm):
         code = self.current('parameter')
         if code in parameters.BY_CODE:
             measure = parameters.get(code)
+            if measure.low < 0:                                        # the temperature: sea water freezes under 0 °C
+                for bound in BOUNDS:
+                    takes_negative(self.fields[bound])
             self.tab_help['limit'] = ngettext(
                 '%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimal.',
                 '%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimals.', measure.decimals) % {

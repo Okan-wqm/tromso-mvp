@@ -12,12 +12,14 @@ SPEC.md decisions 5, 10, 12, 14, 17 and 18), through the real pages:
   - the temperature's source a line each, its change marked;
   - a plan that cannot run says why in words on the charts of the days, its measured weights still drawn;
   - the page costs the same queries whatever the number of measured points (the segments' temperatures read at once);
-  - a feeding table's curves are its table's rows, the entered values marked, a step where the protocol steps.
+  - a feeding table's curves go through its table's rows and between them show what the fish are fed, the entered values
+    marked, a step where the protocol steps.
 
 The props of the pages are kept for the browser test (frontend/test/prodrest.pages.ts), which draws them in a real
 browser at 1440 and 390 px and keeps the screenshots."""
 from datetime import date
 from decimal import Decimal
+from math import asinh
 
 from django.db import connection
 from django.test import SimpleTestCase
@@ -315,6 +317,30 @@ class ProtocolCurvesTests(ChartsTestCase):
         self.assertEqual(len(blocks), 1)
         return props, blocks[0]
 
+    @staticmethod
+    def on_the_axis(points, weight):
+        """What the chart draws at `weight`: a straight line from one point to the next on an axis of asinh(g)."""
+        (low, start), (high, end) = next(pair for pair in zip(points, points[1:]) if pair[0][0] <= weight <= pair[1][0])
+        return start + (end - start) * (asinh(weight) - asinh(low)) / (asinh(high) - asinh(low))
+
+    def test_the_line_drawn_between_two_bands_is_what_the_fish_are_fed(self):
+        # FBK-3. By hand: a band 10–1000 g at 3 % (its middle 505 g) and one 1000–3000 g at 1 % (its middle 2000 g). Fish of
+        # 1000 g: 3 - 2 x (1000 - 505) / (2000 - 505) = 2.338 %. A straight line on the axis drew 2.007 % there.
+        made = self.protocol_through_its_pages(name='Wide bands', uneaten_pct='', rows=[
+            self.band(min_weight_g='10', max_weight_g='1000', sfr_100='3', sfr_120='3'),
+            self.band(min_weight_g='1000', max_weight_g='3000', sfr_100='1', sfr_120='1')])
+        table = tables([made.pk])[made.pk]
+        self.assertEqual([each.weight_g for each in table.used()], [10, 505, 1000, 2000])
+        charts = {chart['key']: chart for chart in self.curves(made)[1]['charts']}
+        line = self.series(charts['sfr'], 'sfr-0')
+        self.assertAlmostEqual(self.on_the_axis([(505, 3), (2000, 1)], 1000), 2.007, 3)
+        self.assertAlmostEqual(self.on_the_axis(line, 1000), 2.338, 3)
+        for weight in range(10, 2001, 7):
+            fed = 3 if weight <= 505 else 3 - 2 * (weight - 505) / (2000 - 505)
+            self.assertAlmostEqual(self.on_the_axis(line, weight), fed, delta=0.004, msg=weight)
+        for weight, value in line:                                # and each point is what the ration reads at that very weight
+            self.assertEqual(value, float(table.sfr_at(D(str(weight)), D(10)).value), weight)
+
     def test_each_curve_is_its_tables_rows_the_entered_values_marked(self):
         made = self.two_bands()
         props, block = self.curves(made)
@@ -328,7 +354,9 @@ class ProtocolCurvesTests(ChartsTestCase):
                                       ('sfr', 'sfr-0', lambda each: each.sfr[0]), ('sfr', 'sfr-1', lambda each: each.sfr[1])):
             with self.subTest(chart=key, series=series):
                 chart = charts[key]
-                self.assertEqual(self.series(chart, series), [(w, float(value_of(each))) for w, each in zip(weights, used)])
+                drawn = dict(self.series(chart, series))                          # the table's rows, and weights between them
+                self.assertEqual({w: drawn.get(w) for w in weights}, {w: float(value_of(each)) for w, each in zip(weights, used)})
+                self.assertEqual((min(drawn), max(drawn)), (weights[0], weights[-1]))
                 self.assertEqual(self.series(chart, f'{series}-entered'),
                                  [(float(each.weight_g), float(value_of(each))) for each in used if each.anchor])
                 self.assertEqual([x for x, _value in self.series(chart, f'{series}-entered')], anchors)

@@ -85,6 +85,17 @@ class ReaderTests(SimpleTestCase):
             'en': {**everywhere, '4.200': D('4.2'), '1,234.5': D('1234.5'), '1,234,567': D('1234567'), '1,234': 'ambiguous',
                    '7,5': 'separator', '1.234,5': 'separator', '1 234.5': 'separator'}})
 
+    def test_the_minus_the_pages_print_is_a_minus(self):
+        """FBK-5: −5, copied from a page (U+2212), was "Enter a number."; the keyboard's - and it read the same everywhere."""
+        from farm.templatetags.stock import signed
+        for language, decimal in (('en', '−1.5'), ('nb', '−1,5'), ('tr', '−1,5')):
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual((read(read_whole, '−5'), read(read_whole, ' −5 '), read(read_decimal, '−5'),
+                                  read(read_decimal, decimal)), (-5, -5, -5, D('-1.5')))
+                self.assertEqual(read(read_decimal, signed(-12)), -12)                  # as a page writes it
+        for text in ('−', '−−5', '5−', '-−5', '5−3'):
+            self.assertEqual((read(read_whole, text), read(read_decimal, text)), ('invalid', 'invalid'), text)
+
     def test_the_refusals_say_how_to_write_it(self):
         for language, reader, text, words in (
                 ('en', read_decimal, '1,250', '“1,250” can be read two ways: write 1250 or 1.25.'),

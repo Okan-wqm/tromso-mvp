@@ -10,7 +10,7 @@ from farm.tests.helpers import role
 
 from .. import credentials, services
 from ..models import Credential, DeadLetter
-from . import SensorsCase
+from . import SensorsCase, signs_in
 
 
 class WritePathTests(SensorsCase):
@@ -27,7 +27,7 @@ class WritePathTests(SensorsCase):
             credentials.rotate(self.keeper, credential.pk, credential.version + 1)
         self.assertEqual(Credential.objects.get(pk=credential.pk).password_hash, credential.password_hash)
         rotated, secret = credentials.rotate(self.keeper, credential.pk, credential.version)
-        self.assertTrue(credentials.verify(secret, rotated.password_hash))
+        self.assertTrue(signs_in(secret, rotated.password_hash))
         self.assertEqual(rotated.version, credential.version + 1)
 
     def test_a_resolution_asks_who_may(self):

@@ -1942,7 +1942,7 @@ hold no other widget (above).
 shows) and a Design tab (the layout, checked by the validator; each refusal names its widget, nothing is stored); the
 version guards two designers (the second is told). The list shows the built-ins first with a mark, and how many rules,
 boards and board cards use each; a built-in opens read-only (saving it is refused, as by the database) and **Copy** makes an
-editable one ("Simple (copy)", "(copy 2)" …), with the add right. The activity log says the layout as one English line per
+editable one ("Simple (copy)", "(copy 2)" …, `core/copies.py`), with the add right. The activity log says the layout as one English line per
 widget ("w1 value 3x2 at 0,0 binds oxygen_mg_l"). Deleting one lists the rules that go with it and the boards and templates
 that lose their pointer; restoring brings back the template only. A rule's form is a template and at most one of unit,
 system, system type, species, kind (none: every unit); the list is in the ladder's order, the global rule last, which
@@ -2070,7 +2070,9 @@ production plan alike; nothing else in the code turns feed into weight.
   very functions the ration and the growth read: there is no second copy of the rule, in Python, SQL or the browser.
   In the new look the same rows are drawn under the table (`farm/feeding/curves.py`): the FCR, the uneaten share and
   the SFR at each column over the weight (an arcsinh weight axis, so fry and grown fish are both legible; only 1, 2 and 5 × 10ⁿ g labelled, the top of the range first, then the powers of ten, the 5s and the 2s, never one label over another, the other ticks a gridline only; a browser test reads the labels from the pixels drawn), a step at the
-  band's edge where the protocol steps, straight between the anchors where it is smooth, the entered values as points.
+  band's edge where the protocol steps, the entered values as points. Smooth is linear in grams, which is a bend on that axis:
+  the line is read at more weights than the table lists (the same functions, about a tenth more weight from one to the next),
+  so what it shows at a weight is what fish of that weight are fed.
   The classic look opens a protocol in a dialog that runs no script, so it keeps the table only.
 - **An expected mortality** in % a month (`mortality_pct_month`, 0–30, on the protocol and per band, empty: none) is read
   by the production plan only: it lowers the fish, so the biomass and the feed, never the average weight. A month is
@@ -5845,7 +5847,8 @@ deleted ones too, and restores an experiment with the parts its delete took alon
 
 - **Sealed** (the default, and every experiment that existed before): its team, the people or roles its lead shares a
   part with, and the platform admin for support. Each read by someone outside the team is in the read log
-  (`core_access_events`: a view, or `support` for the platform admin) and the lead reads it on the **Who looked** tab.
+  (`core_access_events`: a view, or `support` for the platform admin) and the lead reads it on the **Who looked** tab. The whole
+  log is read in one place, the database viewer (`/database/core_access_events/`, the platform admin); it is not in the admin.
 - **Private**: its team and its shares only, not the platform admin either (amendment C4).
 - **Open**: everyone who reads experiments, as before.
 
@@ -5928,7 +5931,7 @@ book count every unit whoever asks; what a page prints of them is read as the pe
 is "a restricted unit"), **except the regulatory reports**: a legal figure is never partial, so a report names every unit by
 its code with its stock, feed, treatments and deaths, a confidential experiment's tanks too, to whoever holds the right to
 read reports; the Sharing page and the role matrix say so. Every read of a sealed experiment by someone outside its team (its pages, the list, the
-activity log, the database viewer, the admin, the Oversee card) is in the read log (the Oversee cards of a wall in one
+activity log, the database viewer, the admin's list, a record's page and its history there, the Oversee card) is in the read log (the Oversee cards of a wall in one
 statement, one row per experiment); the monitoring screens' change token moves only with what the person may read,
 at the cost it had before: each activity-log entry is stamped when it is written with the works of every sealed record it
 names: those its own record lies in (`core.audit.stamp`, `core.sealing.works_of`: the seal read from the row to the works,
@@ -6457,8 +6460,11 @@ the records now, and say which.
   is offered: the interface needs its own category and species codes, and the farm's Maskinporten access; nothing is sent.
 - Open questions T1 to T6 of the register say what the page leaves unanswered.
 
-**`manage.py check_reports`** checks every report from scratch (a filed one has its content and the content its hash, a draft has
-none, a correction corrects a filed report of the same key, a notice is of its event's site); the tests run it after their writes.
+**`manage.py check_reports`** checks every report from scratch: a filed one has its content, the content its hash, which is the one
+the activity log has of the filing, and the report the kind, the period or day and the site or facility its content was filed
+with (a site renamed since is the same site while its name, code or lokalitetsnummer is); a draft has no content; every filing in
+the activity log still has its report (a filed report is never deleted, not softly either: the database refuses both); a correction
+corrects a filed report of the same key; a notice is of its event's site. The tests run it after their writes.
 
 **Roles.** The area **Regulatory reports** (Production · Reports): Read the page, a report and its exports; Create starts a report, a
 notice or a correction; Edit fills in a draft and records the filing; Delete discards a draft.
@@ -7479,8 +7485,9 @@ filled cells (an empty one has nothing to clear, F-024). Leave and
 holidays are joined when the week is read, there is no publish step, and every change is logged with its before and after.
 
 **Real instants, not wall-clock sums** (`hr/clock.py`): a shift on a day becomes two UTC instants through the site's time zone, so
-22:00-06:00 is 7 hours on the night the clocks go forward and 9 on the night they go back, and the rest between shifts is the
-real gap, across a week's border and for a night shift (the source computed 1920 minutes where 480 is right: HR-08).
+22:00-06:00 is 7 hours on the night the clocks go forward and 9 on the night they go back (a start or an end inside the hour
+they skip is the moment they change, `core.dates.on_clock_or_change`, so no shift has less than no hours), and the rest between
+shifts is the real gap, across a week's border and for a night shift (the source computed 1920 minutes where 480 is right: HR-08).
 
 **The rules** (`hr/rules.py`, pure functions, one place each): two shifts that overlap and a shift on a day of approved leave
 always block; a rest shorter than the minimum warns or blocks by the setting; more hours than the person's week or day, more
@@ -9234,7 +9241,7 @@ Turkish (`tr`) are translations kept in `locale/<language>/LC_MESSAGES/django.po
 language of the cookie set by the switch, otherwise of the browser, otherwise English; a signed-in
 person's choice is also saved on their account (`Profile`) and the admin can set it on the user form,
 so an invitation email arrives in the new person's language, and the page its link opens is shown in it
-(`core.views.SetPasswordView`). Numbers and dates follow the language
+(`core.views.SetPasswordView`), the pages after it too: a password set there puts the language in the browser's cookie. Numbers and dates follow the language
 (`60,3913`); a date is shown and typed the European way in every language (`02.11.2026`, `02.11.2026 13:05`, owner rule). The activity log is stored in English and shown translated, each choice as the word it was written as (one English word can be two in Norwegian: [docs/i18n.md](docs/i18n.md)).
 
 GNU gettext is not needed: `manage.py update_catalogs` and `manage.py compile_catalogs` (Babel) do
@@ -9460,6 +9467,9 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
   the activity log stores its labels with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`).
   A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
+- `sign-key.ts` the "±" button of a number box that takes a value below 0 (`input[data-sign]`, `core.numbers.SIGN`), shown on a
+  touch screen only (`.ui-sign` in `ds.css`): it changes the sign of what is typed, or puts the minus in an empty box, and keeps
+  the focus in it. The boxes the server draws get it here, a row added later too; an island's `TextField` draws it (`sign`).
 - `announce.ts` what the monitoring wall says aloud: after each merge of the grid poll.ts sends `poll:merged` (what it replaced,
   inserted and removed); a card whose `data-state` got worse (ok, note, no recent data, warning, critical) is said in one of two
   live regions beside the grid (`#monitor-announce`, never inside the polled grid): a critical one assertively, the others
@@ -10278,7 +10288,7 @@ What one tab needed and the next ones will too lives in `core/`:
   the page's way and they save as what they are.
 - `core/numbers.py`: the one reader of a typed number, installed on every form's number field: the language's own way of
   writing it (a thousand is `1.000` in Turkish), or a refusal in words when it can be read two ways (docs/i18n.md,
-  Numbers and dates).
+  Numbers and dates). `SIGN` is the "±" button a box that takes a value below 0 has on a touch screen.
 - A tab's page heading is what the menu calls it (`Resource.title`, from the menu entry), so
   "Tanks, ponds & cages" lists units.
 - `Resource.search`: what the list's search box does; by default the text in one of `search_fields`, a
@@ -10331,6 +10341,10 @@ What one tab needed and the next ones will too lives in `core/`:
   `B-2026-001`, an experiment's `E-2026-001`): one more than the highest number under the prefix, deleted
   records counted, so a number is never given twice; an advisory lock keyed on the table makes two creators
   take turns, so call it inside the saving transaction.
+- `copies.make(model, name, create)` and `copies.copy_name` (`core/copies.py`): a copy of a record (a feeding protocol, a
+  temperature profile, a card template; the name a copied experiment is offered). Its name is the first free one, "… (copy)",
+  "… (copy 2)", in the person's language, the name before it cut with "…" where it would not fit its column, so a name of any
+  length is copied; copies of one kind take turns, as `next_code`'s do. What is refused is said on the page.
 - `check.require_acknowledged(assessment, seen, field)` (`farm/handling/check.py`): a save with warnings
   is refused until the person has ticked the box for exactly the warnings as they are now; the stock forms'
   box is `handling_ack`, another form (an experiment's start) names its own.
@@ -10354,6 +10368,9 @@ shows the current tab, the charts' text size):
   keeps at least 10 rem, so a table wider than its frame does not squeeze it to a word a line; on a phone the first
   column's lines wrap so the next column shows beside it. A row's actions (`td.row-actions`) stand apart, and from 640 px
   stay at the frame's right edge while the table scrolls.
+- **A field keeps its distance from what follows it**, in both looks: a grid of fields gives it (`.form-grid`, `.ui-form-grid`), a
+  field that stands in its form or a notice itself has it as its own margin. Without it a label is read as the box's above it.
+  `frontend/test/fieldgap.browser.test.ts` reads from the templates what a field stands in and measures each, a new one too.
 - **On a phone a list's row is a card** (under 640 px, both looks): its name, then each value under its column's name, two
   on a line, its actions at the foot. A row's warning, the word behind its colour and its actions are mostly its last
   columns, and stood past a sideways scroll on some 70 lists. One rule, ds.css `table[data-cards]`: `frontend/cards.ts`
@@ -10887,6 +10904,7 @@ runs the server:
 | `core/widgets.py`, `core/links.py` | `DependentSelect`: a choice that belongs to another field's value (a production department to its site); `Output`: a value shown, not typed; `LinkList`: check boxes for a record's links, with their details |
 | `core/fields.py` | Model fields the tabs share: `ChoiceArrayField`, several choices stored as an array |
 | `core/people.py` | People as the pages name and offer them: a person's name, and the active users who hold a permission (tasks' assignees, an experiment's team) |
+| `core/copies.py` | A copy of a record: its name (cut to fit, the next free one) and the making of it, one rule for every kind |
 | `core/codes.py` | The next generated code of a kind of record (a batch's, an experiment's), under an advisory lock |
 | `core/schema.py` | Fields described by a schema (a type's specifications): the form fields and the check of stored values |
 | `farm/equipment_types.py` | The equipment type catalogue, written into the database by migrations |

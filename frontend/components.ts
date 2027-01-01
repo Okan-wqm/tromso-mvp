@@ -26,6 +26,7 @@ import { initFieldNotes } from './field-note.js';
 import { required, SAID } from './dom.js';
 import { Redraw, redrawOf } from './redraw.js';
 import { type Answer, filesOf, go, type Note, noteOf, putFiles, send, showMessages, shut, TYPED, word } from './save.js';
+import { initSignKeys } from './sign-key.js';
 
 // ---- inner tabs ----------------------------------------------------------------------------
 function initTabs(root: ParentNode & Element | Document): void {
@@ -130,6 +131,7 @@ function initFormsets(root: ParentNode): void {
       initDependents(row);
       initRefresh(row);
       initFieldNotes(row);
+      initSignKeys(row);
       row.querySelector<HTMLElement>('input:not([type="hidden"])')?.focus();
     });
   });
@@ -460,6 +462,7 @@ function init(root: Element | Document): void {
   initOmitEmpty(root);
   initPrint(root);
   initFieldNotes(root);
+  initSignKeys(root);
 }
 
 // ---- dialog --------------------------------------------------------------------------------

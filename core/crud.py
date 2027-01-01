@@ -52,6 +52,7 @@ from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_me
                         unchanged)
 from .find import matching
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
+from .numbers import takes_negative
 from .people import SAME_NAME
 from .softdelete import plan_delete
 from .ui import PARAM as LOOK, is_next
@@ -144,13 +145,14 @@ def bounded_inputs(form):
     """Gives each number input of a model form the bounds its model field holds (its MinValueValidator and
     MaxValueValidator: the same figures as the database's check), so the browser says them as the save does. Only the
     fields the form takes from the model (a field the form declares itself says its own bounds) and only a NumberInput
-    (a decimal given a plain text box has none). Applied once, by BoundedModelForm."""
+    (a decimal given a plain text box has none); a number box of either kind whose lowest value is below 0 gets its ± button
+    (core.numbers.SIGN). Applied once, by BoundedModelForm."""
     from django.core.exceptions import FieldDoesNotExist
     from django.core.validators import MaxValueValidator, MinValueValidator
     from django.db import connection
     declared = type(form).declared_fields
     for name, field in form.fields.items():
-        if name in declared or not isinstance(field.widget, forms.NumberInput):
+        if name in declared or not isinstance(field, forms.IntegerField):           # the decimals and floats are its kinds
             continue
         try:
             column = form._meta.model._meta.get_field(name)
@@ -164,7 +166,10 @@ def bounded_inputs(form):
                 continue                        # another rule, the type's range, or a bound worked out at each check
             # a whole number as it is, a decimal as its text (an attribute, and a form payload, carry no Decimal)
             limit = validator.limit_value if isinstance(validator.limit_value, int) else str(validator.limit_value)
-            field.widget.attrs['min' if isinstance(validator, MinValueValidator) else 'max'] = limit
+            if isinstance(field.widget, forms.NumberInput):
+                field.widget.attrs['min' if isinstance(validator, MinValueValidator) else 'max'] = limit
+            if isinstance(validator, MinValueValidator) and validator.limit_value < 0:
+                takes_negative(field)
 
 
 class BoundedModelForm(forms.ModelForm):

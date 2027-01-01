@@ -134,6 +134,9 @@ test('a field with the server\'s errors is invalid, says them in words and is de
   assert.match(field, /<ul class="errorlist" id="[^"]+-errors"><li class="ui-field-error"><svg[^>]*>.*<\/svg>Enter nine digits\.<\/li><\/ul>/);
   assert.doesNotMatch(html(<TextField name="n" label="Name" />), /aria-invalid|has-error/);
   assert.match(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /<span class="ui-unit"><input[^>]*inputMode="decimal"[^>]*><span class="ui-unit-label">kg<\/span>/);
+  // a figure that may be below 0 has its ± inside the unit's frame too; any other has none (FBK-4)
+  assert.match(html(<TextField name="o" label="Offset" unit="°C" numeric sign="Change the sign (+/−)" />), /<span class="ui-unit"><span class="ui-sign"><input[^>]*><button type="button" class="ui-sign-key" tabindex="-1" aria-label="Change the sign \(\+\/−\)">±<\/button><\/span><span class="ui-unit-label">/);
+  assert.doesNotMatch(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /ui-sign/);
   assert.match(html(<SelectField name="s" label="Site" options={[{ value: '1', label: 'Test Site North' }]} />), /<select[^>]*><option value="1">Test Site North<\/option><\/select>/);
   assert.match(html(<CheckboxGroup name="x" label="Supplies" options={[{ value: 'f', label: 'Feed' }]} />), /^<fieldset class="field field-set"><legend>Supplies<\/legend>/);
   const form = html(<ServerForm action="/save/" csrfToken="t0k" formErrors={['Two people changed it.']} actions={<Button type="submit">Save</Button>}>x</ServerForm>);

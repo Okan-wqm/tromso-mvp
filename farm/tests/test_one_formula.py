@@ -85,6 +85,11 @@ class OneFormulaTests(SimpleTestCase):
             with self.subTest(module=name):
                 self.assertEqual(sorted(defined & set(functions)), [])
 
+    def test_the_module_says_the_formula_it_works_by(self):
+        """FBK-15: its first lines said formula 3 was the application's, a version after it no longer was."""
+        from farm.water import chemistry
+        self.assertIn(f'FORMULA_VERSION, formula {chemistry.FORMULA_VERSION}:', ' '.join(chemistry.__doc__.split()))
+
     def test_the_chemistry_names_are_the_cores(self):
         for name in ('equilibria', 'solve', 'oxygen_solubility', 'co2_from_air', 'pressure_atm', 'nh3_fraction',
                      'k1_sws', 'kw_total', 'kb_total', 'k_h2s_total', 'ksp_calcite', 'MG_CACO3_PER_MEQ',

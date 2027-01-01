@@ -28,6 +28,33 @@ class SpanTests(SimpleTestCase):
         self.assertEqual(clock.minutes(*clock.span(date(2026, 10, 24), NIGHT, OSLO)), 540)   # clocks back: 9 h
         self.assertEqual(clock.minutes(*clock.span(date(2026, 10, 25), NIGHT, OSLO)), 480)
 
+    def test_a_shift_over_a_change_of_the_clocks_has_the_hours_that_pass_never_less_than_none(self):
+        """FBK-13. By hand, Oslo: on 28.03.2027 02:00 is 03:00 (01:00 UTC), on 31.10.2027 03:00 is 02:00 again (01:00 UTC)."""
+        spring, autumn = date(2027, 3, 28), date(2027, 10, 31)
+        for day, starts, ends, rest, whole, net in (
+                (spring, time(2, 30), time(3), 0, 0, 0),                  # was planned with minus half an hour
+                (spring, time(2, 30), time(3), 30, 0, 0),                 # no hours left to take the break off
+                (spring, time(2, 15), time(3, 10), 0, 10, 10),            # 03:00 to 03:10; was minus five minutes
+                (spring, time(1, 30), time(2, 30), 0, 30, 30),            # until the clocks change
+                (spring, time(2, 30), time(10, 30), 30, 450, 420),        # from 03:00
+                (spring - timedelta(1), time(22), time(2, 30), 0, 240, 240),
+                (spring - timedelta(1), time(22), time(6), 30, 420, 390),
+                (autumn - timedelta(1), time(22), time(6), 30, 540, 510),
+                (autumn - timedelta(1), time(22), time(2, 30), 0, 270, 270),       # the first 02:30
+                (autumn, time(2, 30), time(10, 30), 30, 540, 510),                 # from the first 02:30
+                (autumn, time(2), time(3), 0, 120, 120), (autumn, time(3), time(11), 0, 480, 480)):
+            with self.subTest(day=day, starts=starts, ends=ends, rest=rest):
+                start, end = clock.span(day, SimpleNamespace(starts_at=starts, ends_at=ends), OSLO)
+                self.assertEqual((clock.minutes(start, end), clock.net_minutes(start, end, rest)), (whole, net))
+        start, _end = clock.span(spring, SimpleNamespace(starts_at=time(2, 30), ends_at=time(10)), OSLO)
+        self.assertEqual(start.isoformat(), '2027-03-28T01:00:00+00:00')
+        quarters = [time(quarter // 4, quarter % 4 * 15) for quarter in range(96)]
+        for day in (spring - timedelta(1), spring, autumn - timedelta(1), autumn):                    # every shift there can be
+            for starts in quarters:
+                for ends in quarters:
+                    start, end = clock.span(day, SimpleNamespace(starts_at=starts, ends_at=ends), OSLO)
+                    self.assertLessEqual(start, end, (day, starts, ends))
+
     def test_the_instants_are_utc_and_follow_the_sites_zone(self):
         start, end = clock.span(date(2026, 1, 15), EARLY, AUCKLAND)       # UTC+13 in January
         self.assertEqual((start.isoformat(), end.isoformat()), ('2026-01-14T17:00:00+00:00', '2026-01-15T01:00:00+00:00'))

@@ -2,13 +2,11 @@
 bands go and the bands given are written with their cells, in one transaction, logged on the protocol as one change
 ("Feeding table", before and after, in English like every log row). A protocol that is assigned keeps its table
 (owner decision Q3): the rations of its past days are read from it, so a change is made on a copy."""
-import re
-
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import access, audit
+from core import access, audit, copies
 from core.models import AuditLog
 from farm.models import FeedingProtocol, ProtocolBand, ProtocolRate
 from farm.models.feeding_protocol import ProtocolStatus
@@ -86,25 +84,15 @@ def save_table(user, protocol, columns, rows, version, column_name):
         return protocol
 
 
-def copy_name(name):
-    """The first free name of a copy: "Trout grow-out (copy)", then "(copy 2)" and so on."""
-    base = re.sub(r' \(copy(?: \d+)?\)$', '', name)
-    taken = {item.lower() for item in FeedingProtocol.objects.values_list('name', flat=True)}
-    for number in range(1, 1000):
-        candidate = f'{base} (copy)' if number == 1 else f'{base} (copy {number})'
-        if candidate.lower() not in taken and len(candidate) <= FeedingProtocol._meta.get_field('name').max_length:
-            return candidate
-    raise ValidationError({NON_FIELD_ERRORS: _('Rename the protocol first: its copies have used every name.')})
-
-
 def duplicate(user, protocol, snapshot):
     """A draft copy of the protocol and its table, to change and assign from a date; logged as created, with its
-    fields (`snapshot`: the tab's) and its table."""
+    fields (`snapshot`: the tab's) and its table. Its name is a copy's (core.copies)."""
     access.require(user, ADD)
-    with transaction.atomic():
-        source = FeedingProtocol.objects.get(pk=protocol.pk)
-        copy = FeedingProtocol(name=copy_name(source.name), status=ProtocolStatus.DRAFT, created_by=user,
-                               updated_by=user, **{name: getattr(source, name) for name in COPIED})
+    source = FeedingProtocol.objects.get(pk=protocol.pk)
+
+    def create(name):
+        copy = FeedingProtocol(name=name, status=ProtocolStatus.DRAFT, created_by=user, updated_by=user,
+                               **{field: getattr(source, field) for field in COPIED})
         copy.full_clean()
         copy.save()
         for band in source.bands.prefetch_related('rates').order_by('min_weight_g'):
@@ -117,3 +105,5 @@ def duplicate(user, protocol, snapshot):
             values = {**snapshot(copy), str(TABLE): describe(copy)}
             audit.record_create(user, copy, values)
         return copy
+
+    return copies.make(FeedingProtocol, source.name, create)

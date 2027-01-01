@@ -469,8 +469,19 @@ class ChartTests(ReadCase):
         svg = chart.draw(found, title='<T-01>')
         self.assertIn('&lt;T-01&gt;', svg)
         self.assertIn('class="chart-gap"', svg)
-        self.assertIn('class="chart-line"', svg)
+        self.assertIn('class="chart-point"', svg)                    # each value stands alone: a dot, no line
         self.assertIn('data-tier="raw"', svg)
+
+    def test_a_value_with_a_gap_on_both_sides_is_drawn_as_a_dot(self):
+        """FPG-2: a line and a band of one point draw nothing, so a critical value between two gaps was on no chart."""
+        minutes = [*range(10), 50, *range(90, 100)]
+        insert(self.temp.channel_no, [(self.start + timedelta(minutes=each), 6.2 if each == 50 else 9.0) for each in minutes])
+        found = read.series(self.t1, 'temperature_c', self.start, self.start + timedelta(hours=2), max_points=120)
+        svg = chart.draw(found, title='T-01')
+        self.assertEqual((svg.count('class="chart-point"'), svg.count('class="chart-line"')), (1, 2))
+        self.assertEqual(svg.count('<rect class="chart-band"'), 1)
+        for points in re.findall(r'<(?:polyline|polygon)[^>]* points="([^"]*)"', svg):
+            self.assertGreater(len(points.split()), 1)
 
     def test_an_empty_chart_says_so(self):
         found = read.series(self.t1, 'temperature_c', self.start - timedelta(days=3), self.start - timedelta(days=2))

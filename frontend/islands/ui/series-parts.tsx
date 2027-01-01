@@ -255,6 +255,15 @@ export function linesOf(times: number[], series: Series[], ahead: number | undef
   });
 }
 
+/** The indexes of a line's values that stand alone: the value before and the one after are a gap (null), or there is none (the
+ *  line's first or last). A line through one point draws nothing, so each is drawn as a dot of its own: a pH of 6.2 between
+ *  two hours without a value is seen. Another series' moment (undefined) is no gap. */
+export function lonePoints(values: (number | null | undefined)[]): number[] {
+  const own = values.flatMap((value, index) => (value === undefined ? [] : [{ index, value }]));
+  return own.filter(({ value }, at) => value !== null && (own[at - 1]?.value ?? null) === null && (own[at + 1]?.value ?? null) === null)
+    .map(({ index }) => index);
+}
+
 /** What the readout under a chart says for the moment at `index`: its x, then each series with a value there, its value
  *  as the page writes it and the words of that point (how a weight was measured). '' where no series has a value. */
 export function readoutText(index: number, times: number[], series: Series[], format: (value: number) => string,

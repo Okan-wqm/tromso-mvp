@@ -182,6 +182,10 @@ function Gallery({ rows, errors }: GalleryProps) {
               gaps={[[7200, 10800]]}
               markers={[{ at: 5400, label: '01:30 · Calibrated', href: '#calibrated' }, { at: 16200, label: '04:30 · O₂ 6.2 mg/L', status: 'critical' }]} />
           </div>
+          <div id="series-alone">
+            <SeriesChart unit="pH" emptyLabel="No values in this range." times={[0, 3600, 7200, 10800, 14400]} range={[0, 14400]}
+              series={[{ label: 'Sensor', series: 1, values: [7.1, null, 6.2, null, 7.3] }]} />
+          </div>
           <div id="series-listed">
             <SeriesChart unit="mg/L" emptyLabel="No values in this range." times={[0, 3600, 7200]} marksListed
               series={[{ label: 'Sensor', series: 1, values: [9.1, 8.8, 8.5] }]} markers={[{ at: 3600, label: '01:00 · Fed 0.8 kg', href: '#fed' }]} />

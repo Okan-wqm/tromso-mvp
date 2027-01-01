@@ -129,12 +129,13 @@ class Table:
         for a table that does not soft-delete. A hypertable's rows are the database's estimate from its statistics
         (approximate_row_count; counting a hypertable reads every chunk), its deleted rows not counted. `quick`, for a page
         that counts every table at once: one of more than QUICK_FROM rows is said as the database's estimate too, to two
-        figures (ten years of the activity log took four seconds to count), its deleted rows counted all the same."""
+        figures (ten years of the activity log took four seconds to count), its deleted rows counted all the same. Not for a
+        person from whom something of it is hidden: the estimate knows every row, and beside what they may count it would say so."""
         if self.hypertable:
             with connection.cursor() as cursor:
                 cursor.execute('SELECT approximate_row_count(%s::regclass)', [connection.ops.quote_name(self.name)])
                 return {'rows': cursor.fetchone()[0], 'deleted': None, 'estimated': True}
-        if quick and estimates().get(self.name, 0) > QUICK_FROM:
+        if quick and estimates().get(self.name, 0) > QUICK_FROM and not (sealing.seal_of(self.model) and sealing.reach_key()):
             about = estimates()[self.name]
             rounded = round(about, 2 - len(str(about)))
             deleted = (sealing.narrow(self.model._base_manager.filter(is_deleted=True), said=True).count()

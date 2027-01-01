@@ -19,23 +19,57 @@ def facility(user):
     from alarms import read as alarms
     from core import ui
     found = alarms.attention()
-    bad = found.critical + found.unreadable
-    return [Sign(CRITICAL if at == 0 and bad else WARNING, text, reverse(ui.MONITORING))
+    bad = bool(found.critical) + bool(found.unreadable)         # said first, each on its own
+    return [Sign(CRITICAL if at < bad else WARNING, text, reverse(ui.MONITORING))
             for at, text in enumerate(ui.attention_said(found, alarms=False))]
 
 
+def _lots(rows):
+    """How many lots `rows` (inventory.read.Bucket, one per lot and place) are of."""
+    return len({row.lot.pk for row in rows})
+
+
+# Everything the Storage page warns of: {the list of inventory.read.Overview it stands in: (how many, the words)}. A list added there
+# without words here fails core/tests_control.py: the board would say "In order" over it.
+STORAGE = {
+    'expired': (_lots, lambda n: ngettext('%(count)s lot past its expiry date', '%(count)s lots past their expiry date', n)),
+    'undelivered': (len, lambda n: ngettext('%(count)s feed fed and never delivered', '%(count)s feeds fed and never delivered', n)),
+    'low': (len, lambda n: ngettext('%(count)s item below its reorder level', '%(count)s items below their reorder level', n)),
+    'over': (len, lambda n: ngettext('%(count)s place over its capacity', '%(count)s places over their capacity', n)),
+    'stranded': (_lots, lambda n: ngettext('%(count)s lot in a deleted place', '%(count)s lots in deleted places', n)),
+    'leftover': (_lots, lambda n: ngettext('%(count)s lot of medicine left over', '%(count)s lots of medicine left over', n)),
+    'expiring': (_lots, lambda n: ngettext('%(count)s lot expires soon', '%(count)s lots expire soon', n)),
+    'emptied': (lambda rows: len({place.pk for place, _item, _day in rows}),
+                lambda n: ngettext('%(count)s emptied place to count', '%(count)s emptied places to count', n)),
+}
+# The same of the items of a site (inventory.read.SiteItem), by the figure that is not nought.
+STORAGE_ITEMS = {
+    'uncovered': lambda n: ngettext('%(count)s item fed beyond the stock', '%(count)s items fed beyond the stock', n),
+    'expired_used': lambda n: ngettext('%(count)s item fed from an expired lot', '%(count)s items fed from expired lots', n),
+}
+
+
 def storage(user):
+    """What the Storage page warns of (inventory.views._overview), and the feeds the Feed plan says to order."""
     if not user.has_perm('inventory.view_inventoryoperation'):
         return None
-    from inventory import read as inventory
-    found, url = inventory.overview(), reverse('inventory:storage')
-    return [Sign(WARNING, words, url) for count, words in (
-        (len(found.expired), _count(ngettext('%(count)s lot past its expiry date', '%(count)s lots past their expiry date',
-                                             len(found.expired)), len(found.expired))),
-        (len(found.low), _count(ngettext('%(count)s item below its reorder level', '%(count)s items below their reorder level',
-                                         len(found.low)), len(found.low))),
-        (len(found.over), _count(ngettext('%(count)s place over its capacity', '%(count)s places over their capacity',
-                                          len(found.over)), len(found.over)))) if count]
+    from farm.health import read as health
+    from farm.stock.dates import site_today
+    from inventory import feed_plan, read as inventory, services
+    found, url, plan = inventory.overview(), reverse('inventory:storage'), reverse('inventory:feed_plan')
+    lines = feed_plan.plan().lines
+    now, soon = (sum(line.status == status for line in lines) for status in (feed_plan.CRITICAL, feed_plan.WARNING))
+    waiting = len(health.waiting_for_store(site_today(None))) if user.has_perm(services.TREATMENT_READ) else 0
+    counted = [
+        (CRITICAL, now, lambda n: ngettext('%(count)s feed to order now', '%(count)s feeds to order now', n), plan),
+        *((WARNING, count(getattr(found, name)), words, url) for name, (count, words) in STORAGE.items()),
+        *((WARNING, sum(1 for item in found.site_items if getattr(item, name)), words, url)
+          for name, words in STORAGE_ITEMS.items()),
+        (WARNING, waiting, lambda n: ngettext('%(count)s treatment waiting for its medicine',
+                                              '%(count)s treatments waiting for their medicine', n), url),
+        (WARNING, soon, lambda n: ngettext('%(count)s feed to look at in the feed plan',
+                                           '%(count)s feeds to look at in the feed plan', n), plan)]
+    return [Sign(status, _count(words(count), count), where) for status, count, words, where in counted if count]
 
 
 def reports(user):
@@ -43,15 +77,12 @@ def reports(user):
     found = _upcoming(user)
     if found is None:
         return None
-    url, signs = reverse('reports:report_list'), []
-    late = len(found['late']) + len(found['late_duties'])
-    if late:
-        signs.append(Sign(WARNING, _count(ngettext('%(count)s overdue', '%(count)s overdue', late), late), url))
-    if found['at_once']:
-        now = len(found['at_once'])
-        signs.append(Sign(WARNING, _count(ngettext('%(count)s notice to file at once', '%(count)s notices to file at once', now),
-                                          now), url))
-    return signs
+    url, late, now, unset = reverse('reports:report_list'), found.get('overdue', 0), len(found['at_once']), len(found['not_set_up'])
+    return [Sign(WARNING, _count(words, count), url) for count, words in (
+        (late, ngettext('%(count)s overdue', '%(count)s overdue', late)),
+        (now, ngettext('%(count)s notice to file at once', '%(count)s notices to file at once', now)),
+        # what such a site owes is not known, so nothing is due for it: that is not "in order"
+        (unset, ngettext('%(count)s site not set up for reports', '%(count)s sites not set up for reports', unset))) if count]
 
 
 def tasks(user):
@@ -65,13 +96,20 @@ def tasks(user):
 
 
 def people(user):
-    if not user.has_perm('hr.view_leaverequest'):
+    """The leave requests the person may decide, and the clock-outs forgotten, whose people still count as on site."""
+    leave, clocked = user.has_perm('hr.view_leaverequest'), user.has_perm('hr.view_attendancerecord')
+    if not leave and not clocked:
         return None
+    from core import ui
     from hr import read as hr
+    from hr.models import SchedulingSettings
     from hr.scope import OFFICE, PRODUCTION
-    waiting = hr.pending_leave(user, OFFICE) + hr.pending_leave(user, PRODUCTION)
-    return [Sign(WARNING, _count(ngettext('%(count)s leave request to decide', '%(count)s leave requests to decide', waiting),
-                                 waiting), reverse('hr:leaverequest_list'))] if waiting else []
+    waiting = hr.pending_leave(user, OFFICE) + hr.pending_leave(user, PRODUCTION) if leave else 0
+    left = hr.muster(timezone.now(), SchedulingSettings.get().forgotten_after_hours)[2] if clocked else 0
+    return [Sign(WARNING, _count(words, count), url) for count, words, url in (
+        (left, ngettext('%(count)s forgotten clock-out', '%(count)s forgotten clock-outs', left), ui.url_open(user, *ui.TODAY)),
+        (waiting, ngettext('%(count)s leave request to decide', '%(count)s leave requests to decide', waiting),
+         reverse('hr:leaverequest_list'))) if count]
 
 
 def sensors(user):

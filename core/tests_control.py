@@ -1,9 +1,12 @@
 """The Control centre (core.control, config.control): every table of the database viewer is in one area, what no page does is said in
 words and no words outlive their gap, an area whose reader fails says so and takes no other's answer with it, and the pages are for
 who may browse the database."""
+from dataclasses import fields
+from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
@@ -151,6 +154,77 @@ class ControlTests(LookPages, TestCase):
                 self.assertEqual(self.client.get(url).status_code, 403)
         self.client.logout()
         self.assertEqual(self.client.get(reverse('core:control')).status_code, 302)
+
+
+class SignTests(TestCase):
+    """An area is "In order" only where its own pages warn of nothing, and what is counted is what there is."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+
+    def setUp(self):
+        cache.clear()
+
+    def said(self, key):
+        area = next(area for area in control.areas() if area.key == key)
+        with sealing.as_viewer(self.admin):
+            return [(sign.status, str(sign.text)) for sign in control.signs_of(area, self.admin)[1]]
+
+    def test_every_list_the_storage_page_warns_from_has_its_words(self):
+        """A warning added to the store's overview and not here would stand under "In order"."""
+        from inventory.read import Overview, SiteItem
+        warned = {field.name for field in fields(Overview) if isinstance(getattr(Overview(), field.name), list)}
+        self.assertEqual(set(words.STORAGE), warned - {'site_items'})
+        self.assertLessEqual(set(words.STORAGE_ITEMS), {field.name for field in fields(SiteItem)})
+
+    def test_all_the_store_warns_of_is_said_and_a_lot_in_two_places_is_one(self):
+        from inventory.read import Overview
+        lot = [SimpleNamespace(lot=SimpleNamespace(pk=1)), SimpleNamespace(lot=SimpleNamespace(pk=1))]
+        found = Overview(expired=lot, undelivered=[1], low=[1, 2], over=[1], stranded=lot, leftover=lot, expiring=lot,
+                         emptied=[(SimpleNamespace(pk=1), 'feed', None), (SimpleNamespace(pk=1), 'other', None)],
+                         site_items=[SimpleNamespace(uncovered=3, expired_used=0), SimpleNamespace(uncovered=0, expired_used=2)])
+        lines = [SimpleNamespace(status=status) for status in ('critical', 'warning', 'warning', 'ok')]
+        with mock.patch('inventory.read.overview', lambda: found), mock.patch('farm.health.read.waiting_for_store', lambda day: [1]), \
+                mock.patch('inventory.feed_plan.plan', lambda: SimpleNamespace(lines=lines)):
+            self.assertEqual(self.said('storage'), [
+                ('critical', '1 feed to order now'), ('warning', '1 lot past its expiry date'), ('warning', '1 feed fed and never delivered'),
+                ('warning', '2 items below their reorder level'), ('warning', '1 place over its capacity'),
+                ('warning', '1 lot in a deleted place'), ('warning', '1 lot of medicine left over'), ('warning', '1 lot expires soon'),
+                ('warning', '1 emptied place to count'), ('warning', '1 item fed beyond the stock'),
+                ('warning', '1 item fed from an expired lot'), ('warning', '1 treatment waiting for its medicine'),
+                ('warning', '2 feeds to look at in the feed plan')])
+
+    def test_an_empty_store_is_in_order(self):
+        self.assertEqual(self.said('storage'), [])
+
+    def test_a_site_with_fish_that_no_report_is_known_of_is_not_in_order(self):
+        from farm.tests.helpers import stock_fish
+        from farm.tests.test_stock import make_unit
+        self.assertEqual(self.said('reports'), [])
+        hall = ProductionDepartment.objects.create(site=Site.objects.create(name='Bergen', code='BG'), name='Hall', code='HA')
+        stock_fish(self.admin, make_unit('T-01', hall), 100, '50', days_ago=5)
+        self.assertIn(('warning', '1 site not set up for reports'), self.said('reports'))
+
+    def test_every_overdue_report_is_counted_not_those_the_overview_lists(self):
+        rows = [SimpleNamespace(overdue=True, deadline=None) for _each in range(12)]
+        with mock.patch('reports.due.due', lambda: SimpleNamespace(rows=rows, duties=[], not_set_up=[])):
+            self.assertEqual(self.said('reports'), [('warning', '12 overdue')])
+
+    def test_units_critical_and_units_unread_are_both_red(self):
+        from alarms import read as alarms
+        with sealing.as_viewer(self.admin):
+            found = alarms.attention()
+        found = SimpleNamespace(**{**{name: getattr(found, name) for name in dir(found) if not name.startswith('_')},
+                                   'alarms': 0, 'critical': 2, 'unreadable': 3, 'warning': 1})
+        with mock.patch('alarms.read.attention', lambda: found):
+            self.assertEqual(self.said('facility'), [('critical', '2 units critical'), ('critical', '3 units cannot be read'),
+                                                     ('warning', '1 unit with a warning')])
+
+    def test_a_forgotten_clock_out_needs_a_look(self):
+        self.assertEqual(self.said('people'), [])
+        with mock.patch('hr.read.muster', lambda moment, limit: (4, [], 2)):
+            self.assertEqual(self.said('people'), [('warning', '2 forgotten clock-outs')])
 
 
 class QuickCountTests(TestCase):

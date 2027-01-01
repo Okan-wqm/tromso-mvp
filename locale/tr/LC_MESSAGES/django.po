@@ -2253,6 +2253,12 @@ msgstr[0] "%(people)s kişi hiçbir departmana yerleştirilmemiş, bu yüzden ş
 msgstr[1] "%(people)s kişi hiçbir departmana yerleştirilmemiş, bu yüzden şemada yok."
 
 #, python-format
+msgid "%(people)s person was notified."
+msgid_plural "%(people)s people were notified."
+msgstr[0] "%(people)s kişiye bildirildi."
+msgstr[1] "%(people)s kişiye bildirildi."
+
+#, python-format
 msgid "%(percent)s of capacity"
 msgstr "kapasitenin %(percent)s kadarı"
 
@@ -2283,6 +2289,12 @@ msgstr "%(person)s %(day)s tarihinde ayrıldı."
 #, python-format
 msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
+
+#, python-format
+msgid "%(person)s: %(notifications)s, about %(alarms)s alarm"
+msgid_plural "%(person)s: %(notifications)s, about %(alarms)s alarms"
+msgstr[0] "%(person)s: %(notifications)s, %(alarms)s alarm için"
+msgstr[1] "%(person)s: %(notifications)s, %(alarms)s alarm için"
 
 #, python-format
 msgid "%(place)s, %(low)s"
@@ -3908,6 +3920,16 @@ msgstr ""
 
 msgid "A feeding table has at least one band."
 msgstr "Bir yemleme tablosunda en az bir ağırlık aralığı olmalı."
+
+#, python-format
+msgid "A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs."
+msgid_plural "A file holds at most %(days)d days: choose the days of earlier feedings for a file of theirs."
+msgstr[0] ""
+"Bir dosya en çok %(days)d gün içerir: daha önceki yemlemelerin dosyası için onların günlerini "
+"seçin."
+msgstr[1] ""
+"Bir dosya en çok %(days)d gün içerir: daha önceki yemlemelerin dosyası için onların günlerini "
+"seçin."
 
 msgid "A file name that begins with mqtt_, of letters, digits, dot, hyphen and underscore."
 msgstr "mqtt_ ile başlayan, harf, rakam, nokta, tire ve alt çizgiden oluşan bir dosya adı."
@@ -5609,6 +5631,16 @@ msgstr "Alarm ertelemeleri, yana kaydırılır"
 
 msgid "Alarms"
 msgstr "Alarmlar"
+
+#, python-format
+msgid ""
+"Alarms counted: %(alarms)s, opened from %(start)s to %(end)s. Each is in one of three: somebody "
+"acknowledged it, the system cleared it and nobody has acknowledged it, or it is open and nobody "
+"has. Notifications are the ones written for people about these alarms, sent or waiting."
+msgstr ""
+"Sayılan alarm: %(alarms)s, %(start)s ile %(end)s arasında açıldı. Her biri üçünden biridir: biri "
+"onayladı, sistem kapattı ve kimse onaylamadı, ya da açık ve kimse onaylamadı. Bildirimler, bu "
+"alarmlar için kişilere yazılanlardır; gönderilmiş ya da bekliyor."
 
 msgid "Alarms in the flood message"
 msgstr "Sel mesajındaki alarmlar"
@@ -8102,6 +8134,9 @@ msgstr "Kapandı"
 msgid "Cleared at"
 msgstr "Kapanma zamanı"
 
+msgid "Cleared, not acknowledged"
+msgstr "Kapandı, onaylanmadı"
+
 msgid "Client id"
 msgstr "İstemci kimliği"
 
@@ -9473,6 +9508,9 @@ msgstr "Her günü indir (CSV)"
 
 msgid "Download the drawn values (CSV)"
 msgstr "Çizilen değerleri indir (CSV)"
+
+msgid "Download the feedings (CSV)"
+msgstr "Yemlemeleri indir (CSV)"
 
 msgid "Download the raw data (CSV)"
 msgstr "Ham verileri indir (CSV)"
@@ -13928,6 +13966,10 @@ msgstr "Son hareket"
 msgid "Last name"
 msgstr "Soyad"
 
+#, python-format
+msgid "Last opened %(moment)s"
+msgstr "Son açılma %(moment)s"
+
 msgid "Last pass at"
 msgstr "Son tur zamanı"
 
@@ -15381,6 +15423,9 @@ msgstr "Hiçbir alarm ertelenmedi."
 
 msgid "No alarm is open."
 msgstr "Açık alarm yok."
+
+msgid "No alarm opened on these days."
+msgstr "Bu günlerde hiç alarm açılmadı."
 
 msgid ""
 "No alarm recipient rule is active: nobody is told of any alarm. Make the recipient rules (Company"
@@ -16869,6 +16914,9 @@ msgstr "Bildirim"
 msgid "Notification answered"
 msgstr "Yanıtlanan bildirim"
 
+msgid "Notifications"
+msgstr "Bildirimler"
+
 msgid "Notifications waiting"
 msgstr "Bekleyen bildirimler"
 
@@ -17493,6 +17541,9 @@ msgstr "Yeni parola belirlemek için bu bağlantıyı açın:"
 
 msgid "Open this link to set your password; then you can sign in:"
 msgstr "Parolanızı belirlemek için bu bağlantıyı açın; ardından giriş yapabilirsiniz:"
+
+msgid "Open, not acknowledged"
+msgstr "Açık, onaylanmadı"
 
 msgid "Opened"
 msgstr "Açıldı"
@@ -22735,6 +22786,10 @@ msgstr ""
 "Çiftliğin yemlemede uyduğu yemleme tabloları: ağırlık aralığına ve su sıcaklığına göre yem ve "
 "günde verilen yemin vücut ağırlığına oranı."
 
+#, python-format
+msgid "The feedings chosen from %(start)s to %(end)s are in the file."
+msgstr "%(start)s ile %(end)s arasında seçilen yemlemeler dosyadadır."
+
 msgid ""
 "The feeds that suit the species and average weight of these fish (Reference data › Feeds) come "
 "first."
@@ -26145,6 +26200,9 @@ msgstr ""
 msgid "Times on the site’s clock (%(zone)s)."
 msgstr "Saatler tesisin saatine göre (%(zone)s)."
 
+msgid "Times opened"
+msgstr "Açılma sayısı"
+
 msgid "Times without a value are shaded, never filled."
 msgstr "Değeri olmayan süreler taranır, asla doldurulmaz."
 
@@ -27382,6 +27440,9 @@ msgstr ""
 " kadar kural doğrulanmamıştır: rapor bildirilirken bunu söyler. Soruları gönderin, kimin ne zaman"
 " sorduğunu yazın ve yanıtı buraya kaydedin."
 
+msgid "What opens most"
+msgstr "En sık açılanlar"
+
 msgid "What the authority said, and where (the mail, the page). Needed to mark it answered."
 msgstr "Kurumun ne dediği ve nerede (e-posta, sayfa). Yanıtlandı olarak işaretlemek için gerekli."
 
@@ -27835,6 +27896,9 @@ msgid ""
 msgstr ""
 "Kim yapacak: Görevleri görebilen aktif kullanıcılar. Her biri görür ve herhangi biri başlatıp "
 "tamamlayabilir."
+
+msgid "Who got most notifications"
+msgstr "En çok bildirim alanlar"
 
 msgid ""
 "Who is at another site today: each person stands under the site they are placed at, and who is "
@@ -28675,6 +28739,12 @@ msgstr "ve temizleyici balığa %(kilos)s"
 #, python-format
 msgid "and %(more)s more"
 msgstr "ve %(more)s tane daha"
+
+#, python-format
+msgid "and %(more)s more person"
+msgid_plural "and %(more)s more people"
+msgstr[0] "ve %(more)s kişi daha"
+msgstr[1] "ve %(more)s kişi daha"
 
 msgid "another text"
 msgstr "başka bir metin"
@@ -31091,6 +31161,12 @@ msgstr "%(date)s tarihine kadar"
 #, python-format
 msgid "to %(date)s, the last day it is eaten"
 msgstr "%(date)s tarihine kadar, yendiği son gün"
+
+#, python-format
+msgid "to %(people)s person"
+msgid_plural "to %(people)s people"
+msgstr[0] "%(people)s kişiye"
+msgstr[1] "%(people)s kişiye"
 
 #, python-format
 msgid "to %(unit)s"

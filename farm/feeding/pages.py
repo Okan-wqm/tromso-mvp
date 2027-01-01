@@ -297,7 +297,10 @@ def records_props(request, context):
     else:
         empty = {'title': str(words.NO_FEEDING_RECORDED_YET), 'text': str(words.FEED_GIVEN_TO_A_UNIT_IS_RECORDED),
                  'link': None, 'add': None}
-    return L.page_props(request, label=context['title'], tabs=_views(context), columns=columns, rows=rows,
+    files = context['files']
+    notices = [L.notice('file', 'neutral', context['file_holds'], link=(files['csv'], _('Download the feedings (CSV)')),
+                        more=[(files['excel'], str(words.FOR_EXCEL))], whole=True)] if rows else []
+    return L.page_props(request, label=context['title'], tabs=_views(context), columns=columns, rows=rows, notices=notices,
                         filters=filters, add=_record_link(context), lines=[
                             f"{context['count_line']} · {tonnes(context['kilos'])}"],
                         empty=empty, page=context['page'], pager_query=context['pager_query'])

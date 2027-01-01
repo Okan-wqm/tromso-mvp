@@ -1,0 +1,51 @@
+{% extends base_template %}
+{% load dates folded i18n readpage %}
+{% comment %} Company › Alarms › Alarms, "What opens most" (alarms.views.opens_most): the alarms opened on the days asked, counted by the
+   rule, the limit or the place they are about, with whom they called and the way to the rule or the limit. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+{% include "alarms/_most_above.html" %}
+{% folded_filters %}<form method="get" class="filters">
+  <div class="field">
+    <label for="f-state">{% trans "Show" %}</label>
+    <select id="f-state" name="state">
+      <option value="open">{% trans "Open alarms" %}</option>
+      <option value="all">{% trans "Every alarm" %}</option>
+      <option value="most" selected>{% trans "What opens most" %}</option>
+    </select>
+  </div>
+  <div class="field"><label for="f-from">{% trans "From" %}</label>{% day_input "from" first id="f-from" %}</div>
+  <div class="field"><label for="f-to">{% trans "To" %}</label>{% day_input "to" last id="f-to" %}</div>
+  <div class="filters-actions"><button type="submit" class="ui-btn">{% trans "Filter" %}</button></div>
+</form>{% endfolded_filters %}
+<p class="panel-help">{{ said }}</p>
+{% if clipped %}{% notice "warning" as="p" %}{{ clipped }}{% endnotice %}{% endif %}
+{% if people %}{% notice "info" %}<strong class="ui-notice-title">{{ people.title }}</strong>{{ people.text }}<ul class="ui-notice-items">{% for item in people.items %}<li>{{ item }}</li>{% endfor %}</ul>{% endnotice %}{% endif %}
+{% if tuned %}<p class="panel-help">{{ tuned_words }} {% for href, label in tuned %}<a href="{{ href }}">{{ label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{% if lines %}
+<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+  <table class="ui-table">
+    <thead><tr>{% for key, label, figure in columns %}<th scope="col"{% if figure %} class="num"{% endif %}>{{ label }}</th>{% endfor %}<th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
+    <tbody>
+      {% for line in lines %}
+      <tr>
+        <td>{% include "ui/_chip.html" with kind=line.chip.kind text=line.chip.text %}</td>
+        <td><a href="{{ line.alarm }}">{{ line.what }}</a>{% for said in line.sub %}<span class="row-sub">{{ said }}</span>{% endfor %}</td>
+        <td class="num">{{ line.opened }}</td>
+        <td class="num">{{ line.acknowledged }}</td>
+        <td class="num">{{ line.cleared }}</td>
+        <td class="num">{{ line.waiting }}</td>
+        <td class="num">{{ line.notifications }}<span class="row-sub">{{ line.told }}</span>{% if line.who %}<details class="ui-cell-details"><summary>{% trans "Who" %}</summary>{% for person in line.who %}<span class="row-sub">{{ person }}</span>{% endfor %}</details>{% endif %}</td>
+        <td>{% if line.lead.0 %}<a class="ui-btn" href="{{ line.lead.0 }}">{{ line.lead.1 }}</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.paginator.num_pages > 1 %}{% include "crud/_pager.html" %}{% endif %}
+{% else %}
+<p class="panel-help">{% trans "No alarm opened on these days." %}</p>
+{% endif %}
+{% endblock %}

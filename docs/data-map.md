@@ -171,7 +171,7 @@ The outbox: one alarm for one person through one channel at one level, queued by
 - **read**: alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_notifications
 - **constraints**: uq_alarm_notifications_once (unique: alarm, recipient, channel, level); uq_alarm_notifications_snooze_once (unique: shelve, recipient, channel, kind); uq_alarm_notifications_round_once (unique: alarm, recipient, channel, round); chk_alarm_notifications_kind (check); chk_alarm_notifications_channel (check); chk_alarm_notifications_level (check)
-- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_review.py`, `experiments/tests/world.py` and 18 more
+- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_review.py`, `experiments/tests/world.py` and 19 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -438,7 +438,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 57 more
+- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 58 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -558,7 +558,7 @@ A link a delete cleared on a record that stays (SET_NULL, core.softdelete.execut
 | id | bigint |  |  | system: primary key |  |  |
 | entity_type | varchar(100) |  |  | system: written by core.softdelete.execute when a delete clears the link | core | core |
 | entity_id | varchar(64) |  |  | system: written by core.softdelete.execute when a delete clears the link | core | core |
-| link | varchar(100) |  |  | system: written by core.softdelete.execute when a delete clears the link | config, core, core/database, crud, experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr/resources, inventory, knowledge/models, knowledge/resources, mail, monitoring, sensors, sensors-ingest/src, tasks, templates | config, core, core/database, crud, experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr/resources, inventory, knowledge/resources, mail, monitoring, sensors, tasks, templates |
+| link | varchar(100) |  |  | system: written by core.softdelete.execute when a delete clears the link | alarms, config, core, core/database, crud, experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr/resources, inventory, knowledge/models, knowledge/resources, mail, monitoring, sensors, sensors-ingest/src, tasks, templates | alarms, config, core, core/database, crud, experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr/resources, inventory, knowledge/resources, mail, monitoring, sensors, tasks, templates |
 | target_type | varchar(100) |  |  | system: written by core.softdelete.execute when a delete clears the link | core | core |
 | target_id | varchar(64) |  |  | system: written by core.softdelete.execute when a delete clears the link | core | core |
 | deleted_at | timestamp with time zone |  |  | system: author, time, version or delete mark |  |  |
@@ -1415,7 +1415,7 @@ Feed given to one unit on one day: the farm's feeding record.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › feeding_records
 - **forms**: `FeedingForm`
 - **constraints**: chk_feeding_records_amount (check); chk_feeding_records_target (check); chk_feeding_records_meals (check); chk_feeding_records_void_reason (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_ready_roles.py` and 42 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_ready_roles.py` and 43 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1516,7 +1516,7 @@ One warning a person went on past when recording a handling (a harvest, a transf
 | withdrawal_approximate | boolean |  |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
 | withdrawal_reason | varchar(500) |  |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | config, farm, farm/handling, farm/models | config, farm, farm/handling |
 | last_fed_at | timestamp with time zone | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/feeding, farm/handling, farm/models | farm/feeding, farm/handling |
-| feeding_id | uuid | yes | feeding_records (PROTECT) | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | config, experiments, farm, farm/handling, farm/health, farm/stock, inventory, monitoring, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates | config, experiments, farm, farm/handling, farm/health, inventory, monitoring, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates |
+| feeding_id | uuid | yes | feeding_records (PROTECT) | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | config, experiments, farm, farm/feeding, farm/handling, farm/health, farm/stock, inventory, monitoring, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates | config, experiments, farm, farm/feeding, farm/handling, farm/health, inventory, monitoring, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates |
 | fasted_hours | numeric(6, 1) | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
 | required_hours | smallint | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
 | fasted_degree_days | numeric(6, 1) | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
@@ -1969,7 +1969,7 @@ One CLOSED day of one temperature probe at one place: a stored fact, like a wate
 | how | varchar(12) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/management/commands, farm/stock, farm/water, reports, reports/compute, sensors-ingest/src, tasks | farm, farm/stock, farm/water, reports, reports/compute, tasks |
 | note | varchar(500) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 | voided_at | timestamp with time zone | yes |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/management/commands, farm/water, sensors | farm, farm/water, sensors |
-| voided_by_id | integer | yes | auth_user (PROTECT) | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/stock, farm/water | farm, farm/stock, farm/water |
+| voided_by_id | integer | yes | auth_user (PROTECT) | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/feeding, farm/stock, farm/water | farm, farm/feeding, farm/stock, farm/water |
 | void_reason | varchar(500) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 
 <a id="farmproductiondepartment"></a>
@@ -2752,7 +2752,7 @@ The water a species is kept in: for one parameter, the bounds outside which a va
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › water_limits
 - **forms**: `WaterLimitForm`
 - **constraints**: uq_water_limits_live (unique: species, parameter, water_type); chk_water_limits_parameter (check); chk_water_limits_water_type (check); chk_water_limits_any_bound (check); chk_water_limits_critical_low (check); chk_water_limits_warning_low (check); chk_water_limits_warning_high (check); chk_water_limits_critical_high (check); chk_water_limits_order (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_data_access.py` and 30 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_data_access.py` and 31 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4078,7 +4078,7 @@ A person's record that an annual duty outside this system was done for a site an
 | year | smallint |  |  | system: the year the link names | reports | reports |
 | done_on | date |  |  | DutyDoneForm | reports | reports |
 | reference | varchar(200) |  |  | DutyDoneForm | reports | reports |
-| recorded_by_id | integer | yes | auth_user (SET_NULL) | system: the person who recorded it | farm, farm/stock, farm/water, reports | farm, farm/stock, farm/water, reports |
+| recorded_by_id | integer | yes | auth_user (SET_NULL) | system: the person who recorded it | farm, farm/feeding, farm/stock, farm/water, reports | farm, farm/feeding, farm/stock, farm/water, reports |
 | recorded_at | timestamp with time zone |  |  | system: set when saved | machine: when it was recorded: the activity log says it with who |  |
 
 <a id="reportslosscategory"></a>
@@ -4367,7 +4367,7 @@ A time a rule held for a channel: when it opened and closed and the furthest val
 - **read**: sensors.views.alarm_events (`/sensors/alarm-events/`); sensors.views.home (`/sensors/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_alarm_event
 - **constraints**: uq_sensors_alarm_event_open (unique: rule, channel_no); chk_sensors_alarm_event_period (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 16 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 17 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4392,7 +4392,7 @@ When a channel needs a look: no fresh value, its device offline, above or below 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_alarm_rule
 - **forms**: `AlarmRuleForm`
 - **constraints**: chk_sensors_alarm_rule_scope (check); chk_sensors_alarm_rule_kind (check); chk_sensors_alarm_rule_severity (check); chk_sensors_alarm_rule_quantity (check); chk_sensors_alarm_rule_threshold (check); chk_sensors_alarm_rule_numbers (check); chk_sensors_alarm_rule_default (check); uq_sensors_alarm_rule_default (unique: quantity)
-- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 20 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 21 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4411,7 +4411,7 @@ When a channel needs a look: no fresh value, its device offline, above or below 
 | threshold | double precision | yes |  | AlarmRuleForm › Alarm rule | alarms, sensors, sensors/models | the read page of alarm rules, sensors |
 | for_s | integer |  |  | AlarmRuleForm › Alarm rule | alarms, sensors, sensors/models | the read page of alarm rules, sensors |
 | hysteresis | double precision |  |  | AlarmRuleForm › Alarm rule | sensors, sensors/models | the read page of alarm rules, sensors |
-| severity | varchar(10) |  |  | AlarmRuleForm › Alarm rule | alarms, sensors | the read page of alarm rules, sensors |
+| severity | varchar(10) |  |  | AlarmRuleForm › Alarm rule | alarms, sensors | the read page of alarm rules, alarms, sensors |
 | is_active | boolean |  |  | AlarmRuleForm › Alarm rule | alarms, sensors, sensors/models | the read page of alarm rules, alarms, sensors |
 | is_default | boolean |  |  | system: not editable: set by the code | sensors, sensors/models | sensors |
 | off_reason | varchar(300) |  |  | AlarmRuleForm › Alarm rule | alarms, sensors, sensors/models | the read page of alarm rules, sensors |
@@ -4524,13 +4524,13 @@ One value a device sends: what it measures (a quantity of sensors/quantities.py)
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |  |  |
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
-| channel_no | integer |  |  | system: not editable: set by the code | alarms, monitoring, sensors, sensors/management/commands, sensors/models | monitoring, sensors |
-| device_id | uuid |  | sensors_device (CASCADE) | ChannelForm › Source | alarms, monitoring, sensors, sensors/models | the read page of channels, monitoring, sensors |
+| channel_no | integer |  |  | system: not editable: set by the code | alarms, monitoring, sensors, sensors/management/commands, sensors/models | alarms, monitoring, sensors |
+| device_id | uuid |  | sensors_device (CASCADE) | ChannelForm › Source | alarms, monitoring, sensors, sensors/models | the read page of channels, alarms, monitoring, sensors |
 | code | varchar(60) |  |  | ChannelForm › Source | alarms, core, monitoring, reports, sensors, sensors/management/commands, sensors/models | the read page of channels, core, monitoring, sensors |
 | name | varchar(100) |  |  | ChannelForm › Source | alarms, core, crud, messaging, monitoring, reports, sensors | the read page of channels, alarms, core, crud, messaging, monitoring, sensors |
 | quantity | varchar(30) |  |  | ChannelForm › Quantity and unit | alarms, sensors, sensors/management/commands, sensors/models | the read page of channels, sensors |
 | is_water | boolean |  |  | system: not editable: set by the code | sensors | sensors |
-| unit | varchar(20) |  |  | ChannelForm › Quantity and unit | monitoring, reports, sensors | the read page of channels, monitoring, sensors |
+| unit | varchar(20) |  |  | ChannelForm › Quantity and unit | alarms, monitoring, reports, sensors | the read page of channels, alarms, monitoring, sensors |
 | unit_factor | double precision |  |  | ChannelForm › Quantity and unit | sensors-ingest/src | the read page of channels |
 | unit_offset | double precision |  |  | ChannelForm › Quantity and unit | sensors-ingest/src | the read page of channels |
 | value_path | varchar(200) |  |  | ChannelForm › Source | sensors, sensors-ingest/src | the read page of channels, sensors |

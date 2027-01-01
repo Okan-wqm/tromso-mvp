@@ -269,8 +269,7 @@ def unit_counts(unit_ids):
     lines are left out, a unit emptied counts 0)."""
     unit_ids = list(unit_ids)
     with sealing.system('the count of a unit a rule asks about, as stored'):
-        rows = live_lines().filter(unit_id__in=unit_ids).values('unit_id').annotate(fish=Sum('count_delta'))
-        return {row['unit_id']: row['fish'] for row in rows}
+        return {row['unit_id']: row['fish'] for row in _summed('unit_id', unit_id__in=unit_ids)}
 
 
 def fish_of_batch(batch_id):

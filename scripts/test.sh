@@ -11,6 +11,8 @@
 #   TEST_MIDNIGHT=utc scripts/test.sh farm            a midnight (utc or company) between each test's set-up and body
 #   TEST_SHARD=3/8 scripts/test.sh                    only shard 3 of 8 of the suite, as CI runs it (config/test_shards.py)
 #   TEST_RECORD=.build/test-record scripts/test.sh    write down the tests run and each class's seconds there (CI does)
+#   RANDOM_FARMS=100-139 RANDOM_FARM_STEPS=250 scripts/test.sh farm.tests.test_random_farms        more farms, longer
+#   RANDOM_STORES=100-139 RANDOM_STORE_STEPS=400 scripts/test.sh inventory.tests.test_random_stores  more stores, longer
 #
 # Deprecation warnings and naive datetimes are errors (scripts/testrunner/in-container.sh, config/test_runner.py).
 # Each run starts its own database server (the development database's image, TimescaleDB 2.32.1, pinned below) in a
@@ -88,6 +90,8 @@ docker run --rm --name "$TESTS" --network "$NET" -v "$REPO:/app" -w /app \
   -e DB_HOST="$DB" -e DB_PORT=5432 -e DB_NAME=balik -e DB_USER=balik -e DB_PASSWORD="$DB_PASSWORD" \
   -e DB_TEST_NAME=test_balik -e CHECKS="$CHECKS" -e SUITE="$SUITE" -e TEST_CLOCK="${TEST_CLOCK:-}" -e TEST_MIDNIGHT="${TEST_MIDNIGHT:-}" \
   -e TEST_SHARD="${TEST_SHARD:-}" -e TEST_RECORD="${TEST_RECORD:-}" \
+  -e RANDOM_FARMS="${RANDOM_FARMS:-}" -e RANDOM_FARM_STEPS="${RANDOM_FARM_STEPS:-}" \
+  -e RANDOM_STORES="${RANDOM_STORES:-}" -e RANDOM_STORE_STEPS="${RANDOM_STORE_STEPS:-}" \
   "$IMAGE" sh scripts/testrunner/in-container.sh "${parallel[@]}" "$@" &
 wait $! || status=$?
 echo "scripts/test.sh: workers $WORKERS, checks $CHECKS, suite $SUITE, $(( $(date +%s) - start )) s, exit $status"

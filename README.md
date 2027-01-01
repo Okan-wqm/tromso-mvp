@@ -11251,6 +11251,40 @@ refuses it). Two tests are left out of the check, each by its exact id and with 
 (`core.testing.MIDNIGHT_EXEMPT`, which may only shrink: `MIDNIGHT_EXEMPT_MOST`): the two that run makemigrations, which
 reads migration files that name `django.utils.timezone.now` as a value, under the check a mock it cannot deconstruct.
 
+### Farms and stores run at random, read twice
+
+The stock, the feeding, the withdrawals and the store are read by readers that ask only what the days shown need. What such a
+reader may get wrong is a case nobody thought of, so two tests make farms nobody thought of and read each twice:
+
+- `farm/tests/test_random_farms.py`: nine units of two sites (one on Oslo's clock, one on Santiago's), several batches that stand
+  together for years, everything the program lets a farm do (stockings, opening balances, moves, splits, gradings, fish sent on
+  through up to nine units and back, deaths, culls, escapes, harvests, deliveries, weighings, feedings, water, tables, treatments in
+  days and in degree-days, corrected in their place, floors, a medicine's rows and the platform's ceiling changed, units deleted and
+  restored, voids, records dated back and entered again, a confidential trial), all of it through the program's own services: what is
+  refused is refused, and asserted to be. `random_farm.py` makes the farm; `plain_farm.py` and `plain_holds.py` read it plainly, everything from the first
+  day by the shortest path, written from the rules and using none of the product's folds. Compared to the last digit: the stock,
+  presence, estimates, rations, the last meal, the feed conversion (to twenty digits), who is held until when and
+  why, and what a write asks before it is saved. Every batch whose withdrawal a write changed was locked by it, wherever its fish
+  are by then, and a harvest already recorded that it brings inside one was asked about: the first cold sample of a tank, after the
+  fish of a course in degree-days have left it, is drawn on purpose. A mortality round leaves and asks what the same records do,
+  made one by one. Somebody outside the trial reads the same weights, and the rations of the tables they may read.
+- `inventory/tests/test_random_stores.py` with `plain_store.py`: three silos counted together, one by one, in part or never, emptied,
+  deleted and made again with the same code, and a site of one store on another clock; a medicine cabinet, and what is taken from it
+  for the treatments of a confidential trial's tank. The book is asked from any day on, another at each site, of every item or of
+  some (`folds_since`), at moments past, and as somebody outside the trial: the figures of the store are the same whoever looks. A
+  write is refused as short when the whole history says so, and not otherwise.
+
+**A failure names its farm** (the seed), the step and the figure; the same seed and steps make the same farm again. The suite runs a
+few short ones. After a change to a reader, more and longer ones are run by hand:
+
+```
+RANDOM_FARMS=100-139 RANDOM_FARM_STEPS=250 scripts/test.sh farm.tests.test_random_farms
+RANDOM_STORES=100-139 RANDOM_STORE_STEPS=400 scripts/test.sh inventory.tests.test_random_stores
+```
+
+A rule that changes on purpose changes in the plain reading too, by hand and from the rule: copied from the reader, it proves
+nothing.
+
 ### The behaviour catalogue and the end-to-end story
 
 `docs/behaviour/NN-<chapter>.md` is the behaviour catalogue (owner, 27.11.2026), one file per chapter in the farm's own

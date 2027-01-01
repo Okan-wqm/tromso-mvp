@@ -6,28 +6,36 @@ dates (farm/stock/dates.py), the form's token, and one void for every daily reco
 
 A failure raises ValidationError (a dict of field to message: 'unit', 'date', 'feed', 'feeder', 'target',
 'amount_kg', 'meals', 'time' (later than now; a fast's first day needs the last meal's time), 'high_rate_ack', 'reason' or
-NON_FIELD_ERRORS) and nothing is written."""
+NON_FIELD_ERRORS) and nothing is written. Several at once, a hall's round: `record_feeding_round`."""
+import uuid
+from dataclasses import dataclass, replace
 from datetime import datetime
+from decimal import Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, audit, platform
 from core.dates import on_clock_or_sooner
-from core.models import EntryKey
+from core.models import AuditLog, EntryKey
 from farm.handling import fasting
 from farm.health import withdrawal
-from farm.models import Feed, FeedingRecord
+from farm.models import Feed, FeedingRecord, Tank
 from farm.models.feeding import FeedTarget
 from farm.models.site import zone_of
-from farm.stock.dates import check_date, local_today, shown_date, sites_of
-from farm.stock.services import AlreadyRecorded, lock_fish, refuse_withheld, voided
+from farm.stock import unusual
+from farm.stock.dates import check_date, earliest_today, local_today, shown_date, sites_of
+from farm.stock.services import (
+    ROUND_ROWS, AlreadyRecorded, lock_fish, refuse_withheld, voided, write_rows,
+)
 from farm.templatetags.feeding import amount
 from farm.templatetags.stock import number
 
 from . import read
+from .said import fed_said
 
 # The fields the activity log shows for a feeding.
 LOGGED = ['unit', 'date', 'time', 'feed', 'target', 'amount_kg', 'meals', 'feeder', 'notes']
@@ -45,7 +53,7 @@ VIEW, RECORD, VOID = 'farm.view_feedingrecord', 'farm.add_feedingrecord', 'farm.
 
 
 def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, feeder=None, notes='', ack=False,
-                   target=FeedTarget.PRODUCTION, token=None, withdrawal_ack=None, replaces=None):
+                   target=FeedTarget.PRODUCTION, token=None, withdrawal_ack=None, replaces=None, answer=None, held=None):
     """Feed given to `unit` on `day`, for its production fish or for the cleaner fish beside them (`target`, D-1).
     It needs fish of its target in the unit at the start or the end of that day (the stock ledger), a feed that is
     active, and, above the platform owner's limit (core.platform.feeding_ack_percent) of their biomass estimated at the start of the
@@ -55,13 +63,18 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
     owner's decision of 2026-12-06; here, so every way in obeys it: the dialog shows the refusal on its field).
     `replaces`: the voided record it is entered again in place of, once; on its day in its unit it keeps that one's
     place in the store's book (`placed_by`), and one written before farm 0063, its time the same, is drawn where it
-    was, before its day's counts (its mark, `legacy`: R4-M1 of REVIEW-4)."""
+    was, before its day's counts (its mark, `legacy`: R4-M1 of REVIEW-4).
+    `answer` (farm.stock.unusual.Answer): what the person at a page that shows the day's feedings says of them
+    (`_not_as_shown`); None: nothing is asked. `held`: what a round did once for all its rows (`Held`)."""
     access.require(user, RECORD)
     with transaction.atomic():
-        # first, before anything of the day is read: "… holds no fish on …" and the fast's time of a day inside a cell
-        # the person may not read are the cell's (core-fixes-6 A1)
-        refuse_withheld(user, [unit.pk], dated=(FeedingRecord, day))
-        unit, batch_ids = _lock_fish(unit, day)
+        if held is None:
+            # first, before anything of the day is read: "… holds no fish on …" and the fast's time of a day inside a cell
+            # the person may not read are the cell's (core-fixes-6 A1)
+            refuse_withheld(user, [unit.pk], dated=(FeedingRecord, day))
+            unit, batch_ids = _lock_fish(unit, day)
+        else:
+            unit = held.units[unit.pk]
         if token is not None:
             done = EntryKey.record_of(token, FeedingRecord)
             if done is not None:
@@ -74,11 +87,12 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         if feed.is_deleted or feed.status != Feed.Status.ACTIVE:
             raise ValidationError({'feed': _('%(feed)s is %(status)s: a new feeding takes an active feed.') % {
                 'feed': feed, 'status': _('deleted') if feed.is_deleted else str(feed.get_status_display()).lower()}})
-        book = read.book_on(unit, day).of(target)
+        of_day = read.book_on(unit, day) if held is None else held.books[unit.pk]
+        book = of_day.of(target)
         if not book.has_fish:
             text = (_('%(unit)s holds no cleaner fish on %(date)s.') if target == FeedTarget.CLEANER_FISH
                     else _('%(unit)s holds no fish on %(date)s.'))
-            raise ValidationError({'target' if read.book_on(unit, day).has_fish else 'date': text % {
+            raise ValidationError({'target' if of_day.has_fish else 'date': text % {
                 'unit': unit.code, 'date': shown_date(day)}})
         placed_by, legacy = None, False
         if replaces is not None:
@@ -95,6 +109,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         # the first day of a fast needs the last meal's time, after the fish and the feed are known (review 4, N6)
         if time is None and (needed := fasting.time_needed(unit, day, target)) is not None:
             raise ValidationError({'time': needed})
+        passed = [] if answer is None else [*answer.passed, *_not_as_shown(unit, day, target, answer)]
         record = FeedingRecord(unit=unit, date=day, time=time, feed=feed, target=target, amount_kg=amount_kg,
                                meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user)
         record.full_clean()
@@ -108,15 +123,22 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
             # Q-F5 reads the estimate of the day: only once the guard of the record just written has passed (REVIEW-2
             # H1: a feeding dated inside a confidential cell the person may not read, in a unit open today, is refused
             # there, never asked first with the cell's biomass of that day)
-            if _high_rate(user, unit, day, target, book, ack):
+            if _high_rate(user, unit, day, target, book, ack, None if held is None else held.biomass_kg[unit.pk, target]):
                 saved.high_rate_ack = True
                 saved.save(update_fields=['high_rate_ack'])
             if token is not None:
                 EntryKey.note(token, saved)
             with audit.source_language():
                 names = [*LOGGED, *(['high_rate_ack'] if saved.high_rate_ack else [])]
-                audit.record_create(user, saved, audit.snapshot(saved, names), label=label(saved))
+                changes = audit.snapshot(saved, names)
+                if passed:
+                    changes[str(_('Unusual figures confirmed'))] = ' '.join(say() for say in passed)
+                audit.record_create(user, saved, changes, label=label(saved),
+                                    severity=AuditLog.Severity.CRITICAL if passed else AuditLog.Severity.NORMAL)
             return saved
+
+        if held is not None:
+            return write()          # inside the round's own guard
 
         # A medicated feeding no in-feed treatment covers holds the fish (withdrawal rule 6): through the guard.
         return withdrawal.guarded(user, batch_ids, local_today(unit), write, seen=withdrawal_ack)
@@ -131,18 +153,46 @@ def _check_time(unit, day, at):
         raise ValidationError({'time': _('The time cannot be in the future.')})
 
 
-def _high_rate(user, unit, day, target, book, ack):
+def _not_as_shown(unit, day, target, answer):
+    """[the question] of a page whose feedings of the day for these fish, as the person may read them, are not those it showed
+    (`answer.shown`): somebody recorded or voided one since, so the same meal is not entered by two people. Asked until the
+    person's tick answers this very question; [] when they are, or when the page shows none."""
+    if answer.shown is None:
+        return []
+    records = read.recorded_on([unit.pk], day).get((unit.pk, target), [])
+    if {str(record.pk) for record in records} == answer.shown:
+        return []
+    site = unit.production_department.site
+    asked = [lambda: _('What is recorded as fed in %(unit)s on %(date)s is no longer what this page showed you. Recorded now: '
+                       '%(now)s. Enter only feed that is not among them.') % {
+        'unit': unit.code, 'date': shown_date(day), 'now': '; '.join(fed_said(record, site) for record in records) or _('nothing')}]
+    _answered(asked, answer.ack)
+    return asked
+
+
+def _answered(asked, ack):
+    """Refuses while `ack` is not the fingerprint of the questions `asked` (farm.stock.unusual), which the refusal carries."""
+    if asked and ack != (shown := unusual.fingerprint(asked)):
+        refusal = ValidationError({'unusual_ack': [say() for say in asked]})
+        refusal.unusual = shown
+        raise refusal
+
+
+def _high_rate(user, unit, day, target, book, ack, biomass_kg=None):
     """Q-F5: whether the day's feedings of the target in the unit, the one just saved included (the unit is locked, so
     two feedings of one day take turns; audit F-081), are above the platform owner's limit (%) of the biomass estimated at the start
     of the day (8-G2: the book does not grow between weighings), the estimate whose growth never goes above the ration
     (REVIEW-06-08 M5: read.threshold_of, as the system and of the fish at the start of the day); asked when they are and
     the person has not ticked it (`ack`). `book`: the target's fish of the day (fold.Day). The question's count of
-    feeding days fed outside the table is the person's (REVIEW-2 M1 and M2: read.counts_shown)."""
+    feeding days fed outside the table is the person's (REVIEW-2 M1 and M2: read.counts_shown). `biomass_kg`: that estimate
+    when the caller read it (a round, for all its rows at once); the question's words are then read only for a day above it."""
     day_kg = FeedingRecord.objects.filter(unit=unit, date=day, target=target).aggregate(total=read.given())['total']
+    limit = platform.feeding_ack_percent()
+    if biomass_kg is not None and 100 * (day_kg or 0) / biomass_kg <= limit:
+        return False
     threshold = read.threshold_of(unit, day, book)
     biomass_kg = threshold.biomass_kg
     rate = 100 * (day_kg or 0) / biomass_kg
-    limit = platform.feeding_ack_percent()
     if rate <= limit:
         return False
     if ack:
@@ -159,6 +209,92 @@ def _high_rate(user, unit, day, target, book, ack):
     # the estimate's days fed outside the table, as every page that shows it says them (REVIEW-1 of core-fixes-4, L3)
     outside = threshold.outside_said_to(user)
     raise ValidationError({'high_rate_ack': f'{asked} {outside}.' if outside else asked})
+
+
+@dataclass(frozen=True)
+class FedRow:
+    """A row of a feeding round: what `record_feeding` is told of one unit's fish of one target."""
+    unit: Tank
+    target: str
+    feed: Feed
+    amount_kg: Decimal
+    notes: str = ''
+    ack: bool = False
+    answer: unusual.Answer | None = None
+    withdrawal_ack: str | None = None
+
+
+@dataclass(frozen=True)
+class Held:
+    """What a round did once for all its rows, so that `record_feeding` does it again for none of them: its units asked of the
+    guard of confidential work (`refuse_withheld`) and their fish locked, in the one order, those fish on the day (`books`:
+    fold.Day) and the biomass the question of a high rate is asked of ({(unit id, target): kg}). A row written with it stands inside the round's own medicine-withdrawal guard."""
+    units: dict
+    books: dict
+    biomass_kg: dict
+
+
+def feeding_key(token, unit, target):
+    """The key of one row of a feeding round, as a mortality round's (farm.stock.services.death_key)."""
+    return uuid.uuid5(token, f'feeding:{unit.pk}:{target}')
+
+
+def record_feeding_round(user, *, day, rows, time=None, meals=None, token=None, opened=None, ack=''):
+    """What was fed in several units on one day (`rows`: [FedRow], a unit's fish of a target once), a feeding each, together or
+    not at all; returns the records. Each is `record_feeding`'s own, with its checks, its questions and their answers, so a round
+    says and keeps what the same records made one by one do; `time` (of the last meal) and `meals` are every row's. Every batch
+    and unit is locked first, in the one order of every stock and feeding write (`lock_fish`): two rounds, or a round and a
+    transfer, take turns. `opened`: the day the page was opened on, asked about once for the round when it is still dated that
+    day later; `ack`: the answer.
+
+    Once for the round and not once a row: the locks, the books and the estimates (`Held`), and the medicine-withdrawal guard:
+    feed without a medicine holds and frees no fish. With medicated feed among the rows each is written in a guard of its own, so
+    its question stands on its row."""
+    access.require(user, RECORD)
+    if not rows:
+        raise ValidationError({NON_FIELD_ERRORS: _('Enter the feed given on at least one row.')})
+    if len(rows) > ROUND_ROWS:
+        raise ValidationError({NON_FIELD_ERRORS: _('A round takes at most %(rows)d rows.') % {'rows': ROUND_ROWS}})
+    if len({(row.unit.pk, row.target) for row in rows}) != len(rows):
+        raise ValidationError({NON_FIELD_ERRORS: _('Each unit can be listed once.')})
+    ids = {row.unit.pk for row in rows}
+    keyed = [(row, feeding_key(token, row.unit, row.target) if token is not None else None) for row in rows]
+    with transaction.atomic():
+        refuse_withheld(user, ids, dated=(FeedingRecord, day))          # first, as record_feeding does
+        units, batch_ids = lock_fish(ids, day)
+        prefetch_related_objects(list(units.values()), 'production_department__site')
+        for _row, key in keyed:
+            done = EntryKey.record_of(key, FeedingRecord) if key is not None else None
+            if done is not None:
+                raise AlreadyRecorded(done)
+        # the round's own day and time: said once, not on every row
+        check_date(day, units.values())
+        for unit in units.values():
+            _check_time(unit, day, time)
+        today = earliest_today(units.values())
+        passed = unusual.left_open(day, opened, today)
+        _answered(passed, ack)
+
+        def write(held=None):
+            def fed(each):
+                row, key = each
+                answer = replace(row.answer or unusual.Answer(), passed=tuple(passed))
+                return record_feeding(user, unit=row.unit, day=day, feed=row.feed, amount_kg=row.amount_kg, time=time, meals=meals,
+                                      notes=row.notes, ack=row.ack, target=row.target, token=key,
+                                      withdrawal_ack=row.withdrawal_ack, answer=answer, held=held)
+            return write_rows(keyed, fed)
+
+        if not any(row.withdrawal_ack or row.feed.feed_type == Feed.Type.MEDICATED for row in rows):
+            books, biomass_kg = read.books_on(ids, day), {}
+            for target in {row.target for row in rows}:
+                fed_to = {row.unit.pk: fish for row in rows if row.target == target
+                          and (fish := books[row.unit.pk].of(target)).has_fish}
+                biomass_kg.update({(unit_id, target): each.biomass_kg for unit_id, each in read.thresholds_of(fed_to, day).items()})
+            try:
+                return withdrawal.guarded(user, batch_ids, today, lambda: write(Held(units, books, biomass_kg)))
+            except withdrawal.WithdrawalChanged:            # the feed was made medicated since the page was drawn
+                pass
+        return write()
 
 
 def void_feeding(user, record, reason, withdrawal_ack=None):

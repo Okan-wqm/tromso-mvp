@@ -9,6 +9,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
+{% block head_actions %}{% if round_url %}<div class="ui-head-actions"><a class="ui-btn" href="{{ round_url }}">{% trans "Feeding round" %}</a></div>{% endif %}{% endblock %}
 {% block head_status %}
 <div class="ui-head-status">
   <span class="ui-chip" data-status="neutral">{% blocktrans trimmed count count=rows|length %}{{ count }} unit{% plural %}{{ count }} units{% endblocktrans %}</span>

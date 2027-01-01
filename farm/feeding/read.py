@@ -33,7 +33,7 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
@@ -1398,6 +1398,27 @@ def meal_lines(unit_day, batches, today):
             for share in shares]
 
 
+def meal_of(lines):
+    """The next meal of the fish of `lines` (`meal_lines`) together, as Record meal fills it in and a round's row says it: its
+    kilos at the estimate now, to the gram (`amount_kg`), and the band's `feed` when their batches eat one; None when one of them
+    has no ration or none has a meal to come."""
+    due = [line['share'] for line in lines if line['share'].next_meal_kg is not None]
+    if not due or any(line['share'].ration_kg is None for line in lines):
+        return None
+    feeds = {share.end.band.feed for share in due}
+    return {'amount_kg': sum(share.next_meal_kg for share in due).quantize(Decimal('0.001'), ROUND_HALF_UP),
+            'feed': feeds.pop() if len(feeds) == 1 else None}
+
+
+def meal_notes(lines):
+    """What is said beside the next meals of `lines` of the temperature they are read at (REVIEW-5 P5-1), as the meal board says
+    it: each batch's source (`said`) and, for a stand-in, its warning (`stand_in`)."""
+    due = [(line['batch'].code, line['share']) for line in lines if line['share'].next_meal_kg is not None]
+    return {'stand_in': [f'{code}: {share.end.stand_in_note}' for code, share in due if share.end.stand_in_note],
+            'said': [f'{code}: {share.end.temperature_said}' for code, share in due if not share.end.stand_in_note]
+            + [f'{code}: {share.elsewhere_said}' for code, share in due if share.elsewhere_said]}
+
+
 def fast_said(share, batch):
     """What a line says of a batch's day (`why`, whether it is `fasting`, `feed_until`), the fast first whatever the
     ration's state (review 3 of core-fixes-2, F2: water outside the table hid the fast): on a day a fast covers whole,
@@ -1411,6 +1432,17 @@ def fast_said(share, batch):
         untimed = end.fast.untimed_said()
         feed_until = fasting.feed_until_text(end.until, end.fast.item.unit) + (f'. {untimed}' if untimed else '')
     return {'why': end.fast.why() if fasts else end.why(batch), 'fasting': fasts, 'feed_until': feed_until}
+
+
+def recorded_on(unit_ids, day):
+    """{(unit id, target): [the live feedings of `day`, the first entered first]} of these units, each with its feed and who
+    recorded it, as the person looking may read them: what a round's row shows beside the amount to enter
+    (farm/feeding/feeding_round.py), and what is compared with it at the save (services `_not_as_shown`)."""
+    found = defaultdict(list)
+    for record in (FeedingRecord.objects.filter(unit_id__in=list(unit_ids), date=day).select_related('feed', 'created_by')
+                   .order_by('created_at', 'pk')):
+        found[record.unit_id, record.target].append(record)
+    return found
 
 
 def untimed_on(unit_id, day, target=FeedTarget.PRODUCTION):

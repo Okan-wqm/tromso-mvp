@@ -23,6 +23,7 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
 | Page (address) | Actions | Code |
 |---|---|---|
 | Meal board (`/operations/feeding/board/`) | Today, on each site's clock, per unit with fish: the fish, their measured and estimated weight, the water temperature, the protocol and why (or why none), the band, SFR, ration, meals, feed and pellet, fed today, remaining, the next meal, and **Record meal** (the next meal filled in). Filters: site, department, system. | farm/feeding/views.py:250-303; farm/feeding/pages.py:167-226 |
+| Feeding round (`/operations/feeding/board/round/`) | What was fed in the units of a site, a production department or a system: a row for the fish of each unit and one for the cleaner fish beside them, recorded together. The next meal is said, never filled in. | farm/feeding/feeding_round.py; farm/feeding/services.py `record_feeding_round` |
 | Records (`/operations/feeding/`) | **List**: every feeding, with filters for site, unit, batch, feed, from/to and voided. **By unit and day**: the calculated ration against the feed given, the deviation, and the weighings' corrections; 7 days by default, at most 31 a page. | farm/feeding/views.py:116-241; pages.py:244-388 |
 | Record feeding (`/operations/feeding/new/`, then `/operations/units/<unit>/feeding/`) | Choose a unit: those with fish, plus those whose fish left on a day that may still be dated. Then the dialog: date, feed, kilos, meals, time, feeder, notes, "fed to" (production or cleaner fish), and the high-rate box. | farm/feeding/views.py:328-427; farm/forms/feeding.py |
 | Void (`/operations/feeding/void/<pk>/`) | Void with a reason. | farm/feeding/views.py:449-469; farm/feeding/services.py:147-163 |
@@ -40,6 +41,9 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
 - **Fish of its target are required** at the start or the end of its day, else it is refused: "TT-01 holds no fish on
   …" or "… no cleaner fish …" (farm/feeding/services.py:70-75). A later stock operation that would leave a feeding
   without fish is refused in turn (chapter 7).
+- **The feeding round** records many at once, each as its own dialog does: all or none, every refusal and question on its own row, a
+  row without an amount or with 0 skipped. What is recorded of the day already stands in the row, and what came after the page was
+  opened is asked about (farm/feeding/services.py `_not_as_shown`). It asks nothing of the store, as no feeding does.
 - **The feed must be active and not deleted** (farm/feeding/services.py:66-69). The feeds that suit the fish of the feeding's day are offered first. Another
   active feed gives a notice, not a refusal (farm/feeding/views.py:388-394).
 - **The feeder must be equipment of the Feeding category on the unit's site** (farm/models/feeding.py:20-26, 116-119).

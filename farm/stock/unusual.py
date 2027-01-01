@@ -44,20 +44,27 @@ LOSSES = (MovementKind.MORTALITY, MovementKind.CULL)
 @dataclass(frozen=True)
 class Answer:
     """What a person's dialog says with its save: the questions ticked (`ack`, their fingerprint; '' none), the day it
-    was opened on, at the farm, and the ids of the day's deaths it showed beside the entry (`shown`; None: it shows none)."""
+    was opened on, at the farm, the ids of what was recorded of the day it showed beside the entry (`shown`; None: it shows
+    none), and the questions of its whole round the person went on past, kept with each of its records (`passed`)."""
     ack: str = ''
     opened: date | None = None
     shown: frozenset | None = None
+    passed: tuple = ()
+
+
+def left_open(day, opened, today):
+    """[the question] of what is still dated the day it was opened on, earlier than `today`; [] of anything else."""
+    if opened is None or not day == opened < today:
+        return []
+    return [lambda: _('This was opened on %(opened)s and is still dated that day; today is %(today)s. Change the '
+                      'date if it happened today.') % {'opened': _day(day), 'today': _day(today)}]
 
 
 def questions(kind, day, entries, answer, today, species=None, by=None, place=None):
     """What looks typed wrong of an operation about to be written: a list of `() -> words`, each said in the language of
     whoever reads it. Read before its rows are written: the book and the estimate are those without it. `species`: a
     stocking's, whose batch is not there yet; `by`: who writes it; `place`: the place in the day it keeps, entered again."""
-    found = []
-    if answer.opened is not None and day == answer.opened < today:
-        found.append(lambda: _('This was opened on %(opened)s and is still dated that day; today is %(today)s. Change the '
-                               'date if it happened today.') % {'opened': _day(day), 'today': _day(today)})
+    found = left_open(day, answer.opened, today)
     book = {}
     for entry in entries:
         key = _key(entry)

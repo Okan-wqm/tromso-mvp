@@ -9,17 +9,18 @@ from django.db.models import Case, When
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import DRAFT, BoundedModelForm
+from core.widgets import DayInput
 
 from ..feeding import read as feeding_read
 from ..feeding import services
 from ..models import Equipment, Feed, FeedingRecord
-from ..models.feeding import FeedTarget, feeders_for
-from ..stock import read as stock_read
+from ..models.feeding import MAX_MEALS, FeedTarget, feeders_for
+from ..stock import read as stock_read, unusual
 from ..stock.dates import earliest, local_today
 from ..stock.services import GUARD
 from ..templatetags.feeding import amount
 from ..templatetags.stock import grams
-from .stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
+from .stock import DATE, DECIMAL, NOTES, Acknowledged, FiguresAsked, ServiceErrors
 
 
 def feed_label(feed):
@@ -38,11 +39,13 @@ class DaysFish:
     """The fish a feeding of `unit` on `day` is given to (farm.feeding.read.book_on: those there at the start of the day, or
     at its end when there were none), each target's own: whose feed it is, which feeds suit them and how it is split are asked
     of these, never of the fish there now (FED-4: yesterday's feeding of lumpfish culled today was stored as the salmon's).
-    The page asks `stock.read.day_shown` for the day first."""
+    The page asks `stock.read.day_shown` for the day first. A page of many units gives the `book` of each and the `batches`
+    they name, read once for all of them."""
 
-    def __init__(self, unit, day):
-        self.day, self.book = day, feeding_read.book_on(unit, day)
-        batches = stock_read.batches_of({*self.book.start, *self.book.end}) if self.book.start or self.book.end else {}
+    def __init__(self, unit, day, book=None, batches=None):
+        self.day, self.book = day, book if book is not None else feeding_read.book_on(unit, day)
+        if batches is None:
+            batches = stock_read.batches_of({*self.book.start, *self.book.end}) if self.book.start or self.book.end else {}
         self.of = {}                # target -> [(batch, its average weight in g)], heaviest first; only those with fish
         for target in FeedTarget.values:
             fish = self.book.of(target)
@@ -57,6 +60,41 @@ class DaysFish:
         """Their average weight together (g)."""
         fish = self.book.of(target)
         return sum(fish.weights.values()) / sum(fish.fish.values())
+
+    def suiting(self, feeds):
+        """{target: {the ids of those of `feeds` that suit its fish: any batch of them (several cleaner species may share a
+        cage)}}"""
+        return {target: {feed.pk for feed in feeds if any(suits(feed, batch.species, weight_g) for batch, weight_g in fish)}
+                for target, fish in self.of.items()}
+
+    def unlisted_said(self, feed, target, suiting):
+        """That `feed` is not listed as suitable for the fish of `target` while other active feeds are (`suiting`: theirs); ''
+        when it is, when none is, or when there are no such fish. A notice, never a refusal."""
+        if feed is None or not suiting or feed.pk in suiting:
+            return ''
+        return _('%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).') % {
+            'feed': feed, 'species': self.species(target), 'weight': grams(self.weight_g(target))}
+
+
+def active_feeds():
+    """The feeds a new feeding takes, with what each suits."""
+    return Feed.objects.filter(status=Feed.Status.ACTIVE).prefetch_related('suitability')
+
+
+def feed_choices(feeds, suiting):
+    """The choices of `feeds`: those that suit the fish (`suiting`: their ids) first, the others under "Other active feeds" (a
+    choice among them is allowed: the page says so)."""
+    choices = [('', '---------')]
+    if not suiting:
+        return choices + [(feed.pk, feed_label(feed)) for feed in feeds]
+    groups = [(_('Suitable for these fish'), [feed for feed in feeds if feed.pk in suiting]),
+              (_('Other active feeds'), [feed for feed in feeds if feed.pk not in suiting])]
+    return choices + [(group, [(feed.pk, feed_label(feed)) for feed in members]) for group, members in groups if members]
+
+
+def high_rate_field():
+    return forms.BooleanField(label=_('Feed above the usual rate'), required=False,
+                              help_text=_('Tick it only when the amount is right, e.g. for fry that are fed more.'))
 
 
 class FeederChoice(forms.ModelChoiceField):
@@ -81,9 +119,7 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
     feed = FeedChoice(label=_('Feed'), queryset=Feed.objects.none())
     feeder = FeederChoice(label=_('Feeder'), queryset=Equipment.objects.none(), required=False,
                           help_text=_('Optional: the feeder that gave it, on the unit’s site.'))
-    high_rate_ack = forms.BooleanField(
-        label=_('Feed above the usual rate'), required=False,
-        help_text=_('Tick it only when the amount is right, e.g. for fry that are fed more.'))
+    high_rate_ack = high_rate_field()
     target = forms.ChoiceField(
         label=_('Fed to'), required=False,
         help_text=_('The production fish or the cleaner fish beside them: each feed goes to its own fish. Left as '
@@ -127,7 +163,7 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         elif not self.initial.get('replaces'):
             self.initial['date'] = local_today(unit) if stock is not None else None
         self.fields['token'].initial = uuid.uuid4()
-        self.fields['feed'].queryset = Feed.objects.filter(status=Feed.Status.ACTIVE).prefetch_related('suitability')
+        self.fields['feed'].queryset = active_feeds()
         self.fish, self.suiting, self.suiting_for = None, set(), {}
         if not self.is_bound:                    # what was sent is read on the day it names (`clean_date`)
             self._read_offered_day()
@@ -160,22 +196,11 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         self.fields['feed'].choices = self._feed_choices()
 
     def _feed_choices(self):
-        """The active feeds; when the unit held fish on the day, those that suit their species and average weight
-        first (of its production fish and of its cleaner fish), the others under "Other active feeds" (a choice
-        among them is allowed: the page says so)."""
+        """The active feeds (`feed_choices`), those that suit the day's production fish or its cleaner fish first."""
         feeds = list(self.fields['feed'].queryset)
-        # target -> the feeds that suit those fish: any batch of them (several cleaner species may share a cage)
-        self.suiting_for = {target: {feed.pk for feed in feeds if any(suits(feed, batch.species, weight_g)
-                                                                      for batch, weight_g in fish)}
-                            for target, fish in (self.fish.of if self.fish is not None else {}).items()}
+        self.suiting_for = self.fish.suiting(feeds) if self.fish is not None else {}
         self.suiting = set().union(*self.suiting_for.values())
-        choices = [('', '---------')]
-        if not self.suiting:
-            return choices + [(feed.pk, feed_label(feed)) for feed in feeds]
-        groups = [(_('Suitable for these fish'), [feed for feed in feeds if feed.pk in self.suiting]),
-                  (_('Other active feeds'), [feed for feed in feeds if feed.pk not in self.suiting])]
-        return choices + [(group, [(feed.pk, feed_label(feed)) for feed in members]) for group, members in groups
-                          if members]
+        return feed_choices(feeds, self.suiting)
 
     def clean_date(self):
         """The day, refused when a feeding of this unit dated then would be hidden from the person looking (the guard of
@@ -214,14 +239,9 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         return None if ours == theirs else FeedTarget.CLEANER_FISH if ours else FeedTarget.PRODUCTION
 
     def unlisted_said(self, feed, target):
-        """That `feed` is not listed as suitable for the day's fish of `target` while other active feeds are; '' when it is,
-        when none is, or when there are no such fish. A notice, never a refusal: said at the field before the save
-        (`say_feed`) and after it (views.record_feeding)."""
-        suiting = self.suiting_for.get(target)
-        if feed is None or not suiting or feed.pk in suiting:
-            return ''
-        return _('%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).') % {
-            'feed': feed, 'species': self.fish.species(target), 'weight': grams(self.fish.weight_g(target))}
+        """`DaysFish.unlisted_said` of the day's fish: said at the field before the save (`say_feed`) and after it
+        (views.record_feeding)."""
+        return self.fish.unlisted_said(feed, target, self.suiting_for.get(target)) if self.fish is not None else ''
 
     def say_feed(self):
         """The feed's own note under the field, for the feed the dialog is drawn with: the one filled in, chosen or sent (A6)."""
@@ -245,3 +265,99 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
             time=data['time'], meals=data['meals'], feeder=data['feeder'], notes=data['notes'],
             ack=data['high_rate_ack'], target=data['target'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'], replaces=data.get('replaces'))
+
+
+# ---- the feeding round (farm/feeding/feeding_round.py) --------------------------------------------------------------
+class FeedingRoundForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
+    """What the rows of a feeding round share: the day, the site's today unless changed, the time of its last meal and the meals
+    each amount was given in. `lost`: what was typed on rows that can no longer be drawn."""
+
+    token = forms.UUIDField(widget=forms.HiddenInput)
+    opened_on = forms.DateField(required=False, widget=forms.HiddenInput)
+    # a changed day draws the rows again, with what is recorded on it
+    date = forms.DateField(label=_('Date'), widget=DayInput(attrs={'data-refresh': DRAFT}))
+    time = forms.TimeField(label=_('Time of the last meal'), required=False,
+                           widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                           help_text=_('Optional, kept with every row: a fast is counted from it.'))
+    meals = forms.IntegerField(label=_('Meals'), required=False, min_value=1, max_value=MAX_MEALS,
+                               help_text=_('Optional, kept with every row: how many meals each amount was given in.'))
+
+    ack_fields = ('unusual_ack',)
+
+    def __init__(self, *args, today, lost=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lost = lost
+        self.fields['token'].initial = uuid.uuid4()
+        self.fields['date'].initial = self.fields['opened_on'].initial = today
+
+    def clean(self):
+        if self.lost:
+            self.add_error(None, _('Feed was entered on a row that is no longer here (%(amounts)s): its unit was moved or closed since '
+                                   'this page was opened. Nothing is saved yet: check that feed, then record the other rows.') % {
+                'amounts': ', '.join(self.lost)})
+        return super().clean()
+
+
+class FeedingRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
+    """One unit's fish of one target in a feeding round: the feed given, which feed, and a remark, with the questions of its own.
+    Its prefix names both (`prefix_of`). `fish`: the day's (DaysFish; None: a day the person may not read); `feeds`: the active
+    feeds ({id as text: feed}); `meal`: what Record meal would fill in, whose feed the row is drawn with, never its amount; `recorded`:
+    the day's feedings of these fish, whose ids travel with the row (`shown_mark`), so that what somebody else recorded
+    meanwhile is asked about."""
+
+    amount_kg = forms.DecimalField(label=_('Feed given (kg)'), max_digits=10, decimal_places=3, min_value=0, required=False,
+                                   localize=True, widget=forms.TextInput(attrs=DECIMAL))
+    # drawn with the next meal's feed: what it was drawn with travels beside it, so only a feed the person chose is an entry
+    feed = forms.ChoiceField(label=_('Feed'), required=False, show_hidden_initial=True)
+    notes = forms.CharField(label=_('Remark'), max_length=2000, required=False)
+    shown_mark = forms.CharField(required=False, widget=forms.HiddenInput)
+    high_rate_ack = high_rate_field()
+
+    ack_fields = ('unusual_ack', 'high_rate_ack')
+    none_given = False                  # 0 was typed
+
+    def __init__(self, *args, unit, target, fish=None, feeds=None, meal=None, recorded=(), **kwargs):
+        super().__init__(*args, prefix=self.prefix_of(unit.pk, target), **kwargs)
+        self.unit, self.target, self.fish, self.feeds, self.meal = unit, target, fish, feeds or {}, meal
+        self.suiting = fish.suiting(self.feeds.values()).get(target, set()) if fish is not None else set()
+        self.fields['feed'].choices = feed_choices(self.feeds.values(), self.suiting)
+        next_feed = meal['feed'] if meal is not None else None
+        if next_feed is not None and str(next_feed.pk) in self.feeds:
+            self.fields['feed'].initial = str(next_feed.pk)
+        self.fields['shown_mark'].initial = ','.join(str(record.pk) for record in recorded)
+
+    @staticmethod
+    def prefix_of(unit_id, target):
+        return f'fed-{unit_id}-{target}'
+
+    def entered(self):
+        """Whether the row records anything: a row without an amount, or with 0, is skipped."""
+        return bool(self.cleaned_data.get('amount_kg'))
+
+    def clean(self):
+        data = super().clean()
+        if 'amount_kg' in self.errors:
+            return data
+        self.none_given = data.get('amount_kg') == 0
+        if data.get('amount_kg'):
+            if not data.get('feed') and 'feed' not in self.errors:
+                self.add_error('feed', self.fields['feed'].error_messages['required'])
+        elif data.get('notes') or (data.get('feed') and 'feed' in self.changed_data):
+            self.add_error('amount_kg', _('Enter the feed given, or clear the feed and the remark: alone they are not recorded.'))
+        else:
+            # A skipped row holds nothing: neither its 0 nor the feed it was drawn with, which a round sent twice would
+            # otherwise be told was changed (core.already).
+            data['amount_kg'], data['feed'] = None, ''
+        return data
+
+    def unlisted_said(self):
+        """`DaysFish.unlisted_said` of the feed the row is drawn with or was sent with: said in the row, and after the save."""
+        return self.fish.unlisted_said(self.feeds.get(self['feed'].value()), self.target, self.suiting) if self.fish is not None else ''
+
+    def row(self):
+        """What the service is told of it (services.FedRow)."""
+        data = self.cleaned_data
+        return services.FedRow(
+            self.unit, self.target, self.feeds[data['feed']], data['amount_kg'], data['notes'], ack=data['high_rate_ack'],
+            withdrawal_ack=data['withdrawal_ack'],
+            answer=unusual.Answer(data['unusual_ack'], shown=frozenset(filter(None, data['shown_mark'].split(',')))))

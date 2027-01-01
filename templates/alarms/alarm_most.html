@@ -7,19 +7,15 @@
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}
 {% include "alarms/_most_above.html" %}
-{% folded_filters %}<form method="get" class="filters">
-  <div class="field">
-    <label for="f-state">{% trans "Show" %}</label>
-    <select id="f-state" name="state">
-      <option value="open">{% trans "Open alarms" %}</option>
-      <option value="all">{% trans "Every alarm" %}</option>
-      <option value="most" selected>{% trans "What opens most" %}</option>
-    </select>
-  </div>
-  <div class="field"><label for="f-from">{% trans "From" %}</label>{% day_input "from" first id="f-from" %}</div>
-  <div class="field"><label for="f-to">{% trans "To" %}</label>{% day_input "to" last id="f-to" %}</div>
-  <div class="filters-actions"><button type="submit" class="ui-btn">{% trans "Filter" %}</button></div>
-</form>{% endfolded_filters %}
+{% list_bar often="state from to" %}<form method="get" class="ui-list-filters" aria-label="{% trans "Filter" %}">
+  <label><span>{% trans "Show" %}</span><select name="state">
+    <option value="open">{% trans "Open alarms" %}</option>
+    <option value="all">{% trans "Every alarm" %}</option>
+    <option value="most" selected>{% trans "What opens most" %}</option>
+  </select></label>
+  <label><span>{% trans "From" %}</span>{% day_input "from" first id="f-from" %}</label>
+  <label><span>{% trans "To" %}</span>{% day_input "to" last id="f-to" %}</label>
+</form>{% endlist_bar %}
 <p class="panel-help">{{ said }}</p>
 {% if clipped %}{% notice "warning" as="p" %}{{ clipped }}{% endnotice %}{% endif %}
 {% if people %}{% notice "info" %}<strong class="ui-notice-title">{{ people.title }}</strong>{{ people.text }}<ul class="ui-notice-items">{% for item in people.items %}<li>{{ item }}</li>{% endfor %}</ul>{% endnotice %}{% endif %}

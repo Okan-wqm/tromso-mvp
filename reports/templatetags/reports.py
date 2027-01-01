@@ -2,6 +2,10 @@
 from urllib.parse import urlencode
 
 from django import template
+from django.urls import reverse
+from django.utils.translation import gettext as _
+
+from core import listprops as L
 
 register = template.Library()
 
@@ -45,3 +49,12 @@ def daily(content):
     """The days of a monthly report as the page shows them (reports.labels.daily)."""
     from ..labels import daily as days_of
     return days_of(content)
+
+
+@register.simple_tag
+def report_actions(report, may_change, may_delete):
+    """What the list offers on a report that is not filed yet (core.listprops.link), for who may."""
+    if report.submitted_at:
+        return []
+    return [*([L.link(reverse('reports:report_edit', args=[report.pk]), _('Edit the report'), 'pencil', word=_('Edit'))] if may_change else []),
+            *([L.link(reverse('reports:report_delete', args=[report.pk]), _('Discard the draft'), 'trash', danger=True)] if may_delete else [])]

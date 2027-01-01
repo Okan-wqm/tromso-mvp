@@ -1,0 +1,5 @@
+{% load i18n dates %}{% comment %} The week a page is of and the ways to its neighbours, beside the page's filters (hr/overview_next.html): `week`. {% endcomment %}<nav class="ui-week-ways" aria-label="{% trans 'Week' %}">
+    <a class="ui-btn" href="{% querystring week=week.previous|date:'Y-m-d' page=None ui=None %}">{% trans "Previous week" %}</a>
+    <strong class="ui-head-range">{{ week.start|date:"DATE_FORMAT" }} – {{ week.end|date:"DATE_FORMAT" }}</strong>
+    <a class="ui-btn" href="{% querystring week=week.next|date:'Y-m-d' page=None ui=None %}">{% trans "Next week" %}</a>
+  </nav>

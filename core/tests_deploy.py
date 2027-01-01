@@ -2,6 +2,7 @@
 production image holds every application, every image a server runs is pinned by digest, and no secret is in the
 repository. What the files do is proved by the production stack's workflow (.github/workflows/go-live-stack.yml)."""
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -321,6 +322,19 @@ case "$verb" in
   -D) grep -Fqx -e "$rule" "$RULES" && { grep -Fvx -e "$rule" "$RULES" > "$RULES.new"; mv "$RULES.new" "$RULES"; } ;;
 esac
 """
+
+
+class AccessExampleTests(SimpleTestCase):
+    """deploy/cloudflare/access-application.example.json is what a person copies into Cloudflare: it may not allow what
+    docs/ops/access.md forbids (the one-time PIN by e-mail as the only thing asked)."""
+
+    def test_every_policy_requires_a_login_with_a_second_factor(self):
+        example = json.loads((BASE / 'deploy' / 'cloudflare' / 'access-application.example.json').read_text(encoding='utf-8'))
+        for policy in example['policies']:
+            with self.subTest(policy=policy['name']):
+                [asked] = policy['require']
+                self.assertIn('second factor', asked['login_method']['id'])
+                self.assertNotIn('pin', asked['login_method']['id'].lower())
 
 
 class FirewallRulesTests(SimpleTestCase):

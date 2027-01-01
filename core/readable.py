@@ -19,6 +19,7 @@ from django.utils import formats
 from django.utils.encoding import force_str
 from django.utils.translation import gettext as _, pgettext
 
+from . import numbers
 from .formpanels import list_words
 from .formpayload import kind_of, widget_payload
 from .links import LinkList
@@ -37,10 +38,7 @@ def value(text=None, *, items=None, href=None):
 
 def _number(number):
     """A stored number in the language of the page: no zeros at its end (12.500 is 12.5), a whole one as it is typed."""
-    if isinstance(number, Decimal):
-        number = Decimal(format(number.normalize(), 'f'))
-        return formats.number_format(number, use_l10n=True, force_grouping=True)
-    return formats.localize(number)
+    return numbers.said(number) if isinstance(number, Decimal) else formats.localize(number)
 
 
 def _labels(choices, values):

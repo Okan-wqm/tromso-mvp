@@ -11,7 +11,10 @@ core apps, as core.dates has them for a date):
 
 What the product itself puts into a box is a number, not text, so Django writes it in the language and it reads back as
 the same number; a number an address carries (a link's `planned_kg=1234.500`) is a machine's text and is read by
-`from_address`, never as if a person had typed it."""
+`from_address`, never as if a person had typed it.
+
+The other way, a stored number as a page says it: `said` (a record's read page, the activity log), and `logged_numbers` for
+the numbers inside a sentence of the activity log."""
 import re
 from decimal import Decimal
 
@@ -145,3 +148,30 @@ def install():
     for field, read in ((forms.IntegerField, read_whole), (forms.DecimalField, read_decimal),
                         (forms.FloatField, read_decimal)):
         field.to_python = _reading(read, field.to_python)
+
+
+def said(number, decimals=0):
+    """A stored decimal number in the language of the page, its thousands grouped: no zeros at its end (12.500 is 12.5)
+    beyond the `decimals` its pages always say (a pH of 7.40); nothing that was stored is rounded or cut off."""
+    number = Decimal(format(Decimal(number).normalize(), 'f'))
+    return formats.number_format(number, max(decimals, -number.as_tuple().exponent), use_l10n=True, force_grouping=True)
+
+
+# The units the product writes after a number: what the store counts in, the equipment catalogue's, a feeding table's, a price's
+# currency. Held against the code by core/tests_log_numbers.py.
+UNIT = (r'(?:kg|g|mg/L|t|L|mm|µm|m|m²|m³|m²/m³|m³/h|L/h|g/h|°C|%|‰|kW|W|V|mbar|mJ/cm²|h|min|units|[A-Z]{3})'
+        r'(?![\w/.])')
+# In a label's part ("Feeding · T-01 · 26.10.2026 · 12.375 kg") and in a sentence ("weighed 5.2 kg", "FCR 1.05", "× 1.02 + -0.1").
+_IN_A_LABEL = re.compile(rf'(?:(?<= · )|^)()([0-9]+\.[0-9]+)(?= {UNIT}(?: · |$))')
+_IN_A_SENTENCE = re.compile(rf'(?<![\w.,/–-])([+-]?)([0-9]+\.[0-9]+)(?= {UNIT})'
+                            r'|(?:(?<=FCR )|(?<=× )|(?<= \+ ))(-?)([0-9]+\.[0-9]+)(?![\w.,])')
+
+
+def logged_numbers(text, sentence=False):
+    """A text of the activity log, stored in English (12.375 kg), with the numbers the product wrote into it as the page's
+    language writes them (12,375 kg: a reader of Turkish took the stored one for twelve tonnes). Only a number
+    with its unit after it: a code, a serial number or a version that looks like a number stays as it was typed."""
+    def shown(found):
+        sign, number = [each for each in found.groups() if each is not None]
+        return sign + said(number)
+    return (_IN_A_SENTENCE if sentence else _IN_A_LABEL).sub(shown, text) if isinstance(text, str) else text

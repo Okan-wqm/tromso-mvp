@@ -9153,7 +9153,7 @@ language of the cookie set by the switch, otherwise of the browser, otherwise En
 person's choice is also saved on their account (`Profile`) and the admin can set it on the user form,
 so an invitation email arrives in the new person's language, and the page its link opens is shown in it
 (`core.views.SetPasswordView`). Numbers and dates follow the language
-(`60,3913`); a date is shown and typed the European way in every language (`02.11.2026`, `02.11.2026 13:05`, owner rule). The activity log is stored in English and shown translated, each choice as the word it was written as (one English word can be two in Norwegian: [docs/i18n.md](docs/i18n.md)).
+(`60,3913`); a date is shown and typed the European way in every language (`02.11.2026`, `02.11.2026 13:05`, owner rule). The activity log is stored in English and shown translated, each choice as the word it was written as, a number and a date as the language writes them (one English word can be two in Norwegian: [docs/i18n.md](docs/i18n.md)).
 
 GNU gettext is not needed: `manage.py update_catalogs` and `manage.py compile_catalogs` (Babel) do
 what `makemessages` and `compilemessages` do; they skip the system checks, so they run without the
@@ -9376,7 +9376,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   (owner rule; `6.11.2026 9:19` becomes `06.11.2026 09:19`), before a filter's autosubmit reads it; what is not a date stays as
   typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
-  the activity log stores its labels with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`).
+  the activity log stores its labels and values with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`,
+  `core.audit.spoken`).
   A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `announce.ts` what the monitoring wall says aloud: after each merge of the grid poll.ts sends `poll:merged` (what it replaced,
   inserted and removed); a card whose `data-state` got worse (ok, note, no recent data, warning, critical) is said in one of two

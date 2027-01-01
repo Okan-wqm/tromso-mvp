@@ -5175,7 +5175,8 @@ The admin shows voided treatments, events and counts and does not restore them. 
 works out every unit's withdrawal from scratch and lists the fish held, with the end and why, and then **every harvest
 and every live delivery already recorded inside a withdrawal** of its own batch or of a production batch that had fish in its unit at any moment of that day ("… lies inside a
 withdrawal of B-2026-001, in the same unit (harvest from …)"; "Live delivery of … (300 fish to Nordic Smolt AS) lies
-inside a withdrawal (the fish may leave the farm from …)"; medicated fish that may have gone to food), however it came to (a treatment entered
+inside a withdrawal (the fish may leave the farm from …)"; medicated fish that may have gone to food, unless the harvest is
+recorded as not for food, which the line says: "It is recorded as “Destroyed, not for food”."), however it came to (a treatment entered
 after the harvest, a longer course, a corrected temperature, a medicine's withdrawal changed), each with whether someone
 acknowledged it or not: an acknowledgement counts only for the harvest, the batch and the withdrawal it names (when the
 harvest was recorded, or when the write that brought it inside was), never for another withdrawal of the same harvest.
@@ -5212,7 +5213,8 @@ them in the same order, so the two take turns), works out their withdrawals, mak
 works them out again from what it left. It asks when the write
 
 - brings a harvest already recorded inside a withdrawal, or makes the withdrawal it lies inside end later than before
-  (medicated fish may have gone to food: a treatment entered up to 31 days back, a longer course, a backdated medicated
+  (medicated fish may have gone to food, or, of a harvest not for food, "It is recorded as “Destroyed, not for food”.", in
+  the question and in the log: `HarvestInside.message`; a treatment entered up to 31 days back, a longer course, a backdated medicated
   feeding, a corrected temperature, a longer medicine withdrawal, a backdated move of held fish, a void, a longer
   ceiling), or does any of that to a **live delivery** already recorded (the owner's decision 13 of 19.11.2026: its
   fish left alive and may be eaten). Both are read by one rule (`_harvest_lines` reads every line of

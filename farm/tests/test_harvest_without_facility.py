@@ -10,6 +10,7 @@ import uuid
 from decimal import Decimal
 
 from django.contrib.messages import get_messages
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 
@@ -301,3 +302,29 @@ class GuardWordsTests(HealthTestCase):
         said = ' '.join(warning.message() for warning in asked.exception.change.warnings)
         self.assertIn('10 fish to no slaughter facility)', said)
         self.assertNotIn('unknown', said)
+
+    def test_fish_recorded_as_not_for_food_are_never_said_to_have_gone_there(self):
+        food, medicine = 'medicated fish may have gone to food', self.medicine(days=30)
+        facility = make_facility()
+        for purpose, said in (('food', ''), ('destruction', 'Destroyed, not for food'), ('ensilage', 'Ensilage, not for food')):
+            with self.subTest(purpose=purpose):
+                services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.today, count=10, purpose=purpose,
+                                        measured_weight_kg=Decimal('1.25'), loss_reason='sick' if said else '',
+                                        facility=None if said else facility)
+        with self.assertRaises(WithdrawalChanged) as asked:
+            self.treat(medicine, 5, 5)
+        change = asked.exception.change
+        treatment = self.treat(medicine, 5, 5, withdrawal_ack=change.fingerprint)
+        entry = AuditLog.objects.get(entity_id=str(treatment.pk), severity='critical')
+        logged_there = logged(entry, 'Withdrawal warnings acknowledged')
+        for text in (' '.join(warning.message() for warning in change.warnings), logged_there):
+            self.assertEqual([text.count(each) for each in (
+                food, 'It is recorded as “Destroyed, not for food”.', 'It is recorded as “Ensilage, not for food”.')], [1, 1, 1])
+        out = io.StringIO()
+        call_command('check_withdrawal', stdout=out)
+        lines = [line for line in out.getvalue().splitlines() if line.startswith('Harvest of ')]
+        ending = 'Acknowledged when the treatment was recorded.'
+        for went, recorded in ((facility.name, ''), ('no slaughter facility', 'It is recorded as “Destroyed, not for food”. '),
+                               ('no slaughter facility', 'It is recorded as “Ensilage, not for food”. ')):
+            [line] = [line for line in lines if f'(10 fish to {went})' in line and recorded in line]
+            self.assertTrue(line.endswith(f'. {recorded}{ending}'), line)

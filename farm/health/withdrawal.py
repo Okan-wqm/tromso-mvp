@@ -115,6 +115,7 @@ from farm.models import (Batch, ClosingBaseline, FeedingRecord, HandlingAcknowle
                          Tank, Treatment, WithdrawalAcknowledgement, WithdrawalFloor)
 from farm.models.feed import FeedType
 from farm.models.handling import AcknowledgedWarning, WithdrawalWarning
+from farm.models.harvest import NOT_FOR_FOOD
 from farm.models.health import TreatmentMethod, WithdrawalBasis
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
@@ -1071,7 +1072,7 @@ def of_treatments(treatments):
 class HarvestInside:
     """A harvest recorded on a day a withdrawal holds fish of its unit: its own batch, or a batch that shared the unit
     that day (`held`; a net cannot separate the batches of a unit, flow fault S-02): fish that may have gone to food
-    medicated. It arises
+    medicated, unless the harvest is recorded as destroyed or sent to ensilage (`not_for_food`: said so). It arises
     when the withdrawal is entered or grows after the harvest (a backdated treatment, a longer course, a corrected
     temperature, a medicine's withdrawal changed); a harvest made while the withdrawal was known is warned of then
     (farm/handling/check.py). As a warning of a treatment's dialog it is acknowledged like the handling warnings
@@ -1146,6 +1147,13 @@ class HarvestInside:
         return _('no slaughter facility') if hasattr(self.line.operation, 'harvest_record') else _('an unknown facility')
 
     @property
+    def not_for_food(self):
+        """Where the fish of a harvest not for food went, in the words of the harvest's own page ("Destroyed, not for food"); ''
+        for fish for food, a live delivery, and a harvest recorded before the record existed, which does not say."""
+        record = getattr(self.line.operation, 'harvest_record', None)
+        return record.get_purpose_display() if record is not None and record.purpose in NOT_FOR_FOOD else ''
+
+    @property
     def batch(self):
         """The batch the withdrawal holds: the harvest's own, or the one that shared its unit that day."""
         return self.held if self.held is not None else self.line.batch
@@ -1170,15 +1178,18 @@ class HarvestInside:
     def message(self):
         """The warning in the person's language (the activity log builds it in English). A harvest (a live delivery) the
         person may not read is said without its day, unit, batch, fish or where they went, nor how another batch's
-        withdrawal holds them (core-fixes-6a A1's rule for a message about another record, REVIEW-1 M3): the withdrawal's
-        end and the question stand; a unit or a batch they may not see today is not named (`_shown`)."""
+        withdrawal holds them (core-fixes-6a A1's rule for a message about another record, REVIEW-1 M3), and the same whether
+        they went to food or not: the withdrawal's end and the question stand; a unit or a batch they may not see today is not
+        named (`_shown`)."""
         if hidden_rows(StockMovement, [self.line.pk]):
             if self.delivery:
                 return _('A live delivery in confidential work that is not shared with you lies inside this withdrawal '
                          '(%(end)s): medicated fish sold alive may have been eaten.') % {
                     'end': leave_from(self.until, self.approximate)}
             return _('A harvest in confidential work that is not shared with you lies inside this withdrawal (%(end)s): '
-                     'medicated fish may have gone to food.') % {'end': harvest_from(self.until, self.approximate)}
+                     'medicated fish may have gone to food.') % {
+                'end': harvest_from(self.until, self.approximate)} + ' ' + _(
+                'Those who may read that work can see whether they did.')
         sealing.name(StockMovement, [self.line.pk])
         unit, batch = self.line.unit.code, self.line.batch.code
         params = {'date': shown_date(self.line.operation.date), 'unit': _code(Tank, unit),
@@ -1188,6 +1199,10 @@ class HarvestInside:
             text = _('Live delivery of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside '
                      'this withdrawal (%(end)s): medicated fish sold alive may have been eaten.') % {
                 **params, 'end': leave_from(self.until, self.approximate)}
+        elif self.not_for_food:
+            text = _('Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this '
+                     'withdrawal (%(end)s). It is recorded as “%(purpose)s”.') % {
+                **params, 'end': harvest_from(self.until, self.approximate), 'purpose': self.not_for_food}
         else:
             text = _('Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this '
                      'withdrawal (%(end)s): medicated fish may have gone to food.') % {

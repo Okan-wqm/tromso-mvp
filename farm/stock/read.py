@@ -377,6 +377,25 @@ def there_since(unit_ids, day):
                            .values_list('unit_id', 'batch_id').distinct())
 
 
+def there_since_each(days):
+    """`there_since` of units each from a day of its own ({unit id: day}), in as many statements as for one: of a unit that
+    was filled last month nothing of the year before is read because another has held its fish for so long."""
+    if not days:
+        return set()
+    units = list(days)
+    found = {(row['unit_id'], row['batch_id']) for row in fish_now('unit_id', 'batch_id', unit_id__in=units)}
+    with sealing.system('the batches that were in a unit, as stored'):
+        rows = list(live_lines().filter(operation__date__gte=min(days.values()), unit_id__in=units).order_by()
+                    .values_list('unit_id', 'batch_id').annotate(last=Max('operation__date')))
+    return found | {(unit_id, batch_id) for unit_id, batch_id, last in rows if last >= days[unit_id]}
+
+
+def batches_since_each(days):
+    """The batches of `there_since_each`, less those the person looking may not read (as `batches_since`)."""
+    found = {batch_id for _unit_id, batch_id in there_since_each(days)}
+    return found - sealing.hidden_among(Batch, found)
+
+
 def batches_since(unit_ids, day):
     """The ids of the batches of `there_since`, less those the person looking may not read (as `batches_ever_in`, whose
     answer it is part of): what a fold for the days from `day` on reads. A batch gone from the units before has no fish in
@@ -429,11 +448,11 @@ class Spans:
         asked = {unit_id: day for unit_id, day in days.items() if day < min(self._everywhere, self._since.get(unit_id, date.max))}
         if not asked:
             return
-        day = min(asked.values())
         if step < self.STEPS:
-            self.batches({batch_id for _unit_id, batch_id in there_since(asked, day)})
-            self._since.update(dict.fromkeys(asked, day))
+            self.batches({batch_id for _unit_id, batch_id in there_since_each(asked)})
+            self._since.update(asked)
         else:
+            day = min(asked.values())
             self.batches({batch_id for _unit_id, batch_id in there_since(None, day)})
             self._everywhere = day
 

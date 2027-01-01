@@ -55,7 +55,7 @@ from farm.models.site import zone_of
 from farm.models.stock import MovementKind
 from farm.stock.dates import end_of, local_today, shown_date, start_of
 from farm.stock.fold import operations
-from farm.stock.read import Measured as stock_measured, batches_ever_in, batches_since, how_measured, ledger
+from farm.stock.read import Measured as stock_measured, batches_ever_in, batches_since, batches_since_each, how_measured, ledger
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
 from .order import LEAVES
@@ -114,12 +114,15 @@ def feedings(unit_ids=None, since=None):
             in rows.values_list('pk', 'unit_id', 'date', 'amount_kg', 'meals', 'time', 'created_at', 'target')]
 
 
-def _fed_by_day(unit_ids, since):
-    """The live feedings of these units dated `since` or later summed by the database, one fold.Feeding a unit, day and
-    target. The parts of a sum are the sums of the parts but for the last digits of 28, so this is for a figure that is
+def _fed_by_day(since):
+    """The live feedings of these units, each from a day of its own on (`since`: {unit id: day}), summed by the database, one
+    fold.Feeding a unit, day and target. The parts of a sum are the sums of the parts but for the last digits of 28, so this is for a figure that is
     shown rounded and goes nowhere else (the FCR of the units list and the drawer, `figures`): whatever is stored, filed or
     held against a limit splits each feeding by itself (`feedings`)."""
-    rows = (FeedingRecord.objects.filter(unit_id__in=unit_ids, date__gte=since).order_by()
+    each = Q(pk__in=[])
+    for unit_id, day in since.items():
+        each |= Q(unit_id=unit_id, date__gte=day)
+    rows = (FeedingRecord.objects.filter(each).order_by()
             .values('unit_id', 'date', 'target').annotate(kilos=given()))
     return [Feeding((row['unit_id'], row['date'], row['target']), row['unit_id'], row['date'], row['kilos'],
                     target=row['target']) for row in rows]
@@ -127,8 +130,10 @@ def _fed_by_day(unit_ids, since):
 
 def _walk(unit_ids, records, days=(), since=None):
     """The walk of these units with `records` (fold.Feeding): the ledger of the batches with fish in them from the day
-    `since` on, which the records and the `days` asked are not before; without it, of every batch ever in them."""
-    lines = ledger(batches_ever_in(unit_ids) if since is None else batches_since(unit_ids, since))
+    `since` on (or {unit id: a day of its own}), which the records and the `days` asked are not before; without it, of
+    every batch ever in them."""
+    lines = ledger(batches_ever_in(unit_ids) if since is None else batches_since_each(since) if isinstance(since, dict)
+                   else batches_since(unit_ids, since))
     return walk(lines, records, days, wasted=wasted_of(lines))
 
 
@@ -981,7 +986,7 @@ def last_fed_of(asked, lines=None, target=FeedTarget.PRODUCTION):
     batch_ids = {batch_id for _unit, _day, ids, _since in asked for batch_id in ids}
     if not batch_ids:
         return found
-    paths = Paths(ledger(batch_ids) if lines is None else lines)
+    paths = Paths(ledger(batch_ids) if lines is None else [line for line in lines if line.batch_id in batch_ids])
     places = {unit.pk: paths.where(unit.pk, ids, day, since) for unit, day, ids, since in asked}
     every = [place for found_for in places.values() for place in found_for]
     if not every:
@@ -1279,21 +1284,21 @@ def figures(stock, details=(), ration=False, corrected_from=None):
     every unit with fish. `corrected_from`: the first day a page lists weighings of; then also the corrections of the
     weighings of the fish that were in the units of `details` since, whole (None: the page prints none, and none is said).
 
-    Each walk reads no more than it needs: every unit's feed since its stay began, summed by day, for its FCR; the rations
-    from the last measured points (`rations_today`), for the page, the drawer and a wall of cards alike; and only for the
+    Each walk reads no more than it needs: every unit's feed since the stays of its fish began, summed by day, for its FCR;
+    the rations from the last measured points (`rations_today`), for the page, the drawer and a wall of cards alike; and only for the
     corrections the whole lives of the fish of the detailed units."""
     if not stock:
         return {}
     unit_ids = list(stock)
     today = {unit_id: local_today(item.unit) for unit_id, item in stock.items()}
-    since = min(item.since for item in stock.values())
+    since = {unit_id: min(share.since for share in item.shares) for unit_id, item in stock.items()}
     detailed = [unit for unit in details if unit.pk in stock]
     days = []
     for unit in detailed:
         first = today[unit.pk] - timedelta(days=WEEK - 1)
         days += [(unit.pk, first + timedelta(days=n)) for n in range(WEEK)]
-        since = min(since, first)
-    walked = _walk(unit_ids, _fed_by_day(unit_ids, since), days, since=since)
+        since[unit.pk] = min(since[unit.pk], first)
+    walked = _walk(unit_ids, _fed_by_day(since), days, since=since)
     ids, lives, rations = [unit.pk for unit in detailed], None, {}
     if detailed and corrected_from is not None:
         lives = project(ids, [(pk, today[pk]) for pk in ids], since=corrected_from)

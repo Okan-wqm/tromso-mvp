@@ -72,6 +72,18 @@ class ThereSinceTests(StockTestCase):
                     self.assertEqual(since.batches_during(self.t1.pk, self.day(on)),
                                      whole.batches_during(self.t1.pk, self.day(on)))
 
+    def test_units_each_from_a_day_of_their_own_are_found_as_each_alone(self):
+        stock_services.record_transfer(
+            self.user, source=self.t1, batch=self.b, day=self.day(4), legs=[(self.t2, 200)], reason='split',
+            handling_ack=check.assess('transport', self.t1, self.day(4), self.b).fingerprint)
+        for one in (20, 7, 6, 5, 0):
+            for other in (20, 5, 4, 3, -1):
+                days = {self.t1.pk: self.day(one), self.t2.pk: self.day(other)}
+                with self.subTest(one=one, other=other):
+                    self.assertEqual(read.there_since_each(days), set().union(
+                        *(read.there_since([unit_id], day) for unit_id, day in days.items())))
+        self.assertEqual((read.there_since_each({}), read.batches_since_each({})), (set(), set()))
+
     def test_whether_fish_were_there_is_said_as_from_every_line(self):
         """`Presence.whether`: one row a stay from the database, for the fish that never came back; here also some that did,
         some that came on two days, some that left the day they came, and a unit nothing was ever in."""
@@ -153,7 +165,8 @@ class TheSameFiguresTests(MixedFarm):
                 if more == units:
                     return batches
                 units = more
-        return mock.patch.multiple(feeding_read, batches_since=everything, _measured_from=lambda lines, days: None)
+        return mock.patch.multiple(feeding_read, batches_since=everything, batches_since_each=everything,
+                                   _measured_from=lambda lines, days: None)
 
     def test_the_days_asked_are_projected_as_from_the_whole_history(self):
         for unit in self.units:
@@ -221,8 +234,8 @@ class TheSameFiguresTests(MixedFarm):
         stock_services.record_weighing(self.user, unit=self.t3, batch=self.b, day=self.day(1), avg_weight_g=D('70.7'))
         stock = read.stock_of(self.units)
         found = feeding_read.figures(stock)
-        with mock.patch.object(feeding_read, '_fed_by_day', feeding_read.feedings):
-            one_by_one = feeding_read.figures(stock)
+        with self.ever(), mock.patch.object(feeding_read, '_fed_by_day', lambda since: feeding_read.feedings(list(since))):
+            one_by_one = feeding_read.figures(stock)                            # and of every one there ever was in the units
         for unit_id, figures in found.items():
             for share, whole in zip(figures.shares, one_by_one[unit_id].shares, strict=True):
                 self.assertAlmostEqual(share.fed_kg, whole.fed_kg, 9)

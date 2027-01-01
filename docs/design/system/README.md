@@ -193,7 +193,7 @@ behind `?ui=next` (`core/ui.py`, `<html data-ui="next">`) until the owner switch
 - **Patterns added for it** (`ds.css`, and the same classes in the islands, `frontend/islands/ui`): `ui-plate` and
   `ui-plates` (a 12-column grid, `data-span` 4, 6, 8, 12), `ui-tile` and `ui-tiles` (a stat tile: label, figure, sub-line,
   source; a 4 px edge and a glyph only when abnormal), `ui-notice` (safety, flash, error), `ui-empty`, `ui-loading`,
-  `ui-error`, `ui-chart` (the chart frame), `ui-unit` (a unit inside a field's frame), `ui-fixed`, `ui-checks`,
+  `ui-chart` (the chart frame), `ui-unit` (a unit inside a field's frame), `ui-fixed`, `ui-checks`,
   `ui-form-grid`, `ui-segmented` (the classic `.ui-seg` is another control), `ui-strip`; button variants `ghost` and `danger-text`, and busy (`data-pending` or
   `aria-busy`, a turning ring in place of the icon).
 

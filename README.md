@@ -9260,7 +9260,7 @@ language of the cookie set by the switch, otherwise of the browser, otherwise En
 person's choice is also saved on their account (`Profile`) and the admin can set it on the user form,
 so an invitation email arrives in the new person's language, and the page its link opens is shown in it
 (`core.views.SetPasswordView`), the pages after it too: a password set there puts the language in the browser's cookie. Numbers and dates follow the language
-(`60,3913`); a date is shown and typed the European way in every language (`02.11.2026`, `02.11.2026 13:05`, owner rule). The activity log is stored in English and shown translated, each choice as the word it was written as (one English word can be two in Norwegian: [docs/i18n.md](docs/i18n.md)).
+(`60,3913`); a date is shown and typed the European way in every language (`02.11.2026`, `02.11.2026 13:05`, owner rule). The activity log is stored in English and shown translated, each choice as the word it was written as, a number and a date as the language writes them (one English word can be two in Norwegian: [docs/i18n.md](docs/i18n.md)).
 
 GNU gettext is not needed: `manage.py update_catalogs` and `manage.py compile_catalogs` (Babel) do
 what `makemessages` and `compilemessages` do; they skip the system checks, so they run without the
@@ -9396,7 +9396,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   site → location → batch fits itself all the way down), fields that render the form again with what was
   entered (`data-refresh`, sent once per change however many fields it cleared; `redraw.ts`), a form of a page or a
   dialog sent by the page itself (`save.ts`),
-  link lists with one primary mark (`data-links`), a print button (`data-print`), and a link to a field
+  link lists with one primary mark (`data-links`; `link-list.ts`, in both looks: the links of another department are held back,
+  not sent and not cleared, so choosing it and the first one again loses nothing of what is saved), a print button (`data-print`), and a link to a field
   in a hidden tab opens the tab. A dialog opens with the focus on its first field (after a refused save on the wrong one,
   on a touch screen only on that), never on Close, and with something entered in it Esc, Close and the backdrop ask before
   they throw it away; a page with something entered in a form is left only after the browser has asked, except by that
@@ -9409,7 +9410,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   since (`X-Not-Saved`; the page's forms then carry the new `X-CSRFToken`) and any other refusal are said above the
   form's buttons, and nothing is ever sent again by itself: the person presses Save again, and a form with the key of its
   first sending or its record's version is recorded once. A refused form (422) is drawn in the form's place, another
-  form of the page and the chosen files kept. While it is out the form's fields are closed and "Saving…" stands beside
+  form of the page, the chosen files and the links held back (`link-list.ts`) kept. While it is out the form's fields are closed and "Saving…" stands beside
   its buttons. Left to the browser: the frame's forms (theme, language, sign out) and the sign-in pages. The texts stand
   on `dialog#modal` (`app_base.html`), in both looks (`core/tests_stay.py`, `frontend/test/savepage.browser.test.ts`,
   `modal.browser.test.ts`, `recordform.browser.test.ts`);
@@ -9483,7 +9484,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   (owner rule; `6.11.2026 9:19` becomes `06.11.2026 09:19`), before a filter's autosubmit reads it; what is not a date stays as
   typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
-  the activity log stores its labels with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`).
+  the activity log stores its labels and values with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`,
+  `core.audit.spoken`).
   A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `sign-key.ts` the "±" button of a number box that takes a value below 0 (`input[data-sign]`, `core.numbers.SIGN`), shown on a
   touch screen only (`.ui-sign` in `ds.css`): it changes the sign of what is typed, or puts the minus in an empty box, and keeps
@@ -9536,10 +9538,10 @@ root inside the server-rendered page. Django keeps the view, the shell, auth, CS
 validation and every chemistry judgement; the island draws the finished values it is given.
 
 - **Source.** `frontend/islands/<name>.tsx` is one island; it calls `mount('<name>', Component)`. The one component
-  library is `frontend/islands/ui/` (import from `./ui/index.js`): Button, LinkButton, IconButton, Chip, Plate and
+  library is `frontend/islands/ui/` (import from `./ui/index.js`): Button, LinkButton, Chip, Plate and
   Plates, Tile and Tiles, Table, Tabs and LinkTabs, TextField, SelectField, CheckboxGroup, FixedField, ServerForm, Notice,
-  EmptyState, LoadingState, ErrorState, ChartFrame, Icon, and SeriesChart (uPlot, imported on its own from
-  `./ui/SeriesChart.js`: an interactive series, gaps never bridged, colours from the chart roles). They draw the design system's classes (`static/css/ds.css`):
+  EmptyState, LoadingState, ChartFrame, Icon, and SeriesChart (uPlot, imported on its own from
+  `./ui/SeriesChart.js`: an interactive series, gaps never bridged and a value with a gap on both sides a dot of its own, as in the classic picture, colours from the chart roles). They draw the design system's classes (`static/css/ds.css`):
   a server-rendered page writes the same classes, so both look the same from one rule set. React Aria where a control
   needs behaviour (buttons, tabs); native `<select>`, `<dialog>` otherwise (no popover that would lock the scroll).
   Icons come from `templates/icons/` (`scripts/icons.mjs` builds `ui/icon-shapes.ts`, and `static/css/glyphs.css`: each icon as a CSS mask of the new look, `--glyph-<name>`, for a glyph drawn without markup; `npm test` fails when either is stale).
@@ -9638,13 +9640,14 @@ see it.
   the item every 30 s (`frontend/test/strip.browser.test.ts`). In the top bar it gives way before the language switch and the person's menu: its alarms item wraps onto a
   second line, never cut and never pushing them past the window (found by the monitoring page test at 1440 px).
 
-Pages drawn by an island in the new look (the classic page is unchanged behind `?ui=classic`):
+Pages drawn by an island in the new look (the classic page is behind `?ui=classic`):
 
-- **Company › Overview** (`/`, `templates/home_next.html`, island `company`, `frontend/islands/pages/Company.tsx`): the
+- **Company › Overview** (`/`, `templates/home_next.html`, island `company`, `frontend/islands/pages/Company.tsx`; the
+  classic look's `templates/_company_overview.html` draws the same board on the server, from the same words): the
   design's board. `config/company.py` reads each block by its area's own function (stock from the ledger, water from the
   Water page's own rows, alarms, the office board and muster, reports due, unread messages, feed on hand and cover, the
   latest log and knowledge entries), split per site from the same rows; `config/company_props.py` words it in the
-  request's language. A block is left out for a person who may not read its area. The water chip per site says the
+  request's language. A block is left out for a person who may not read its area, and who may read none is told so, in either look. The water chip per site says the
   sampling points' worst judgement (critical, warning, OK, or "Not measured"), and a unit with fish whose oxygen has
   no fresh value as "O₂ (mg/L): no recent data", critical, for every viewer (after a critical value, before a warning;
   a unit with no point of its own counts on its site: review 6, B2). The Open alarms tile and each site's
@@ -9740,7 +9743,8 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   (`Resource.list_next_props`): the arrow keys, Home and End move between the cells' controls; the paint works by
   keyboard (toggle buttons choose the paint and select the cells) and posts to the same batch route with the CSRF
   token, which plans all of them or none. A plan's link and "Plan this day" open the record's own page. They follow the design (Company Panel v2): a tile grid of one tile size (`data-fixed`: a secondary line too long for its
-  tile ends in an ellipsis and keeps its whole text in its title, never a figure or a state; six to a row on a wide screen,
+  tile ends in an ellipsis and keeps its whole text in its title, never a figure or a state, and on a phone, where a touch
+  opens no title, it wraps whole, as the bottom bar's names do; six to a row on a wide screen,
   two on a phone, four for the scheduling limits); Today's bar in the design's tones (here now in ink, not in yet dashed,
   absent in the warning colour, on leave light) with each part's figure before its words; a week's Previous, range, Next
   and Print in the page head; each shift's code in its own tone (`Shift.tone`, the tokens --tone-1..8); the roster's days
@@ -9926,7 +9930,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   with their read-only cells and the lots found, are a branch of their own). Messages' (`messaging/dialogs.py`): New
   message, New channel, and the questions Leave channel and Delete message (an empty form posted, the last owner's
   refusal its error, a deleted message's words set apart as an info notice, its line breaks kept). Regulatory reports' (`reports/dialogs.py`): Close without
-  filing (Close it the danger button) and Record as done. Sensors' (`sensors/dialogs.py`): Move device, each channel's
+  filing (its button the danger one) and Record as done. Sensors' (`sensors/dialogs.py`): Move device, each channel's
   landing a table read only after the fields and before Move device, as the classic dialog draws it, under its title in
   sight (a dialog's `after` blocks, in a polite live region filled a moment after the page is drawn, so a screen reader
   says a draft's new landing; a table block's `caption`), drawn again as the device, the place or the role changes (a
@@ -10474,6 +10478,9 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
    A form that names `copied` fields gives the tab a **Copy** (`Resource.copies`): the New form filled in from a record
    (`?copy=<id>`), saved by the same create. Name only what the record is, never what happened to it, and say on the form
    what is to be looked at again (Tanks, ponds & cages).
+   A form opens in the classic look's dialog, which takes a page's content without its head; one that needs a script or a
+   sheet of its own (the card designer) says `form_page = True` and is a page from every link. A class a dialog or a read
+   page draws has its rule in `static/css/components.css`, never in one page's own sheet (`core/tests_page_sheets.py`).
 3. **The permission matrix**: the area in `config/access.py`, so a role can be given it.
 4. **The menu entry** in `config/navigation.py`, in the right panel, under the right main heading
    (Setup for structure and reference lists, Operations for daily records) and group, with the read

@@ -113,11 +113,12 @@ class CatalogCompletenessTests(SimpleTestCase):
     GLOSSARY = {
         'overdue': {'nb': 'forfal', 'tr': 'gecik|günü geçti'},
         'cull': {'nb': 'utsort|avliv', 'tr': 'itlaf'},
+        'reorder': {'nb': 'bestillingspunkt', 'tr': 'seviye'},
     }
 
     def test_a_word_of_the_glossary_is_said_as_the_glossary_says(self):
         """UI-16: Norwegian "overdue" was "forsinket" in three counted texts, Turkish "culled" "ayıklanan" (sorted out) in
-        the feed ratios'."""
+        the feed ratios'. FPG-17: the reorder level had two names in both languages, one in Storage and one on the overview."""
         for word, languages in self.GLOSSARY.items():
             for language, said in languages.items():
                 messages = [message for message in self.messages(language)
@@ -127,6 +128,40 @@ class CatalogCompletenessTests(SimpleTestCase):
                     for text in forms_of(message.string):
                         with self.subTest(word=word, language=language, msgid=message.id):
                             self.assertRegex(text.replace('İ', 'i').lower(), said)
+
+    def test_the_turkish_percent_sign_stands_right_before_its_number(self):
+        """FPG-24: "20 % güvenlik payı" in five texts beside "%46,5" in all the others, and "% 7" in nine."""
+        seen = 0
+        for message in self.messages('tr'):
+            for text in forms_of(message.string):
+                said = re.sub(r'%(\(\w+\))?[sdr](?!\w)', 'N', text).replace('%%', '%')
+                seen += len(re.findall(r'%[N\d]', said))
+                with self.subTest(msgid=message.id):
+                    self.assertNotRegex(said, r'[N\d]\s?%(?![N\d])|%\s[N\d]')
+        self.assertGreater(seen, 30)
+
+    def test_a_turkish_button_over_a_kind_of_record_starts_with_its_own_word(self):
+        """FPG-15: the kind's name is lower case in the middle of a sentence (docs/i18n.md), so a button that puts it first
+        starts with a small letter: "yoklama kaydı kaydını görüntüle", on forty kinds of record."""
+        said = {message.id: forms_of(message.string)[0] for message in self.messages('tr')}
+        for word in ('View', 'Save', 'Create', 'Edit', 'Delete', 'Add', 'New'):
+            with self.subTest(button=word):
+                self.assertRegex(said[f'{word} %(name)s'], r'^[A-ZÇĞİÖŞÜ]')
+
+    def test_leaving_a_dialog_is_never_said_as_what_the_dialog_does(self):
+        """FPG-4: the Turkish void dialog's two buttons were "İptal" (leave it, nothing happens) and "İptal et" (void the
+        record), and a report closed without filing stood under "Kapat" beside the dialog's own "Kapat" (Close)."""
+        does = re.compile(r'^(Void|Cancel|Delete|Close|Reverse|Remove|Reject|Discard|End|Stop|Undo|Withdraw)\b(?! the big card| without saving)')
+        for language in catalogs.languages():
+            said = {message.id: forms_of(message.string)[0].replace('İ', 'i').lower() for message in self.messages(language)}
+            buttons = {msgid: text for msgid, text in said.items() if isinstance(msgid, str) and does.match(msgid)
+                       and msgid not in ('Cancel', 'Close') and len(msgid) < 40}
+            self.assertGreater(len(buttons), 15, language)
+            for msgid, text in buttons.items():
+                with self.subTest(language=language, msgid=msgid):
+                    self.assertNotIn(said['Cancel'], text)
+                    if msgid != 'Close it':             # a link to the form that closes an attendance, in no dialog
+                        self.assertNotEqual(said['Close'], text)
 
     def test_what_a_form_of_django_says_is_translated_or_named_for_our_catalogs(self):
         """UI-10: "- Select an option -" stood in English on 90 Norwegian pages, and a password that was too short was

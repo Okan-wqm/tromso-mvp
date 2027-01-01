@@ -387,7 +387,7 @@ export function ListPage({ csrfToken, tabs, toolbar, notices, lines, table, grou
         <Plates>
           {sections.map((section) => (
             <Plate key={section.key} title={section.title}>
-              {section.lines.map((line) => <p key={line} className="ui-cell-sub">{line}</p>)}
+              {section.lines.length ? <div className="ui-plate-body">{section.lines.map((line) => <p key={line} className="ui-cell-sub">{line}</p>)}</div> : null}
               <RowsTable label={section.title} columns={section.columns} rows={section.rows} actionsLabel={table.actionsLabel}
                 csrfToken={csrfToken} />
             </Plate>

@@ -7,7 +7,7 @@ import { createContext, type FormEvent, useContext, useEffect, useId, useRef, us
 import { flushSync } from 'react-dom';
 
 import { Redraw, redrawOf } from '../../redraw.js';
-import { filesOf, go, type Note, noteOf, putFiles, send, showMessages, word } from '../../save.js';
+import { go, type Note, noteOf, send, showMessages, unsentOf, word } from '../../save.js';
 import { changeSign, keepFocus } from '../../sign-key.js';
 import { Icon } from './Icon.js';
 import { drawIsland, readProps } from './mount.js';
@@ -348,11 +348,11 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
     flushSync(settle);
     if (ended.how === 'page') {
       const page = new DOMParser().parseFromString(ended.answer.text, 'text/html');
-      const files = filesOf(element);
+      const unsent = unsentOf(element);
       if (draw(page, true)) {
         showMessages(page);
         redraw?.reset();
-        if (form.current) putFiles(files, form.current);
+        if (form.current) unsent(form.current);
         if (!toWrong()) (form.current?.querySelector('[role="alert"]') ?? document.querySelector('main'))?.scrollIntoView({ block: 'center' });
         return;
       }

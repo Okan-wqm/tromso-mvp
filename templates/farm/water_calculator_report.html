@@ -32,7 +32,7 @@
       <table class="data-table report-table">
         <caption>{% trans "Values" %}</caption>
         <tbody>
-          {% for tab in form.tabs %}{% if tab.key != "reagents" and tab.key != "simulator" %}{% for field in tab.fields %}{% with value=field.value %}{% if value is not None and value != "" %}<tr><th scope="row">{{ field.label }}</th><td class="num">{{ value }}</td></tr>{% endif %}{% endwith %}{% endfor %}{% endif %}{% endfor %}
+          {% for label, value in entered %}<tr><th scope="row">{{ label }}</th><td class="num">{% include "crud/_read_value.html" %}</td></tr>{% endfor %}
           <tr><th scope="row">{% trans "Reagents to dose with" %}</th><td>{% for reagent in result.reagents %}{{ reagent.formula }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td></tr>
         </tbody>
       </table>

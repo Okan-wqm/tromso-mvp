@@ -1,14 +1,15 @@
 {% load i18n %}{% comment %} One metric card of a dashboard, the design system's stat tile (ui-tile, static/css/ds.css: the same tile the
    islands draw, frontend/islands/ui/Tiles.tsx) (Production › Overview, _production_overview.html), the whole card a link to where
    the figure comes from. `key` names it (data-metric), `label` says what is counted, `figure` is the figure (data-figure),
-   `sub` one more line, `chip` a warning chip with a clock in its place (what of it is overdue), `source` where the figure
+   `sub` one more line and `sub2` a second, `chip` a warning chip with a clock in its place (what of it is overdue), `source` where the figure
    comes from and when it was worked out (data-source). Grey by default; `status` critical or warning only for an abnormal
    figure: the 4 px edge, the glyph `icon` before the label (whose words say the status) and the figure in the status's
-   text colour. `small`: a breakdown cell, the figure (18 px) before its label on one line. The cards stand in a grid inside one sheet, each drawing
+   text colour. `status_label` the status in words for a screen reader, where the label does not say it. No `url`: a figure whose page the
+   person may not open, no link. `small`: a breakdown cell, the figure (18 px) before its label on one line. The cards stand in a grid inside one sheet, each drawing
    the hairline at its right and its foot; the grid stands 1 px out at the right and the foot, under the sheet's own
-   border (tw:-mr-px tw:-mb-px), so a row that is not full ends in the sheet's own ground. {% endcomment %}{% if small %}<a class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:min-w-0 tw:px-4 tw:py-2 tw:coarse:min-h-12 tw:border-r tw:border-b tw:border-hair tw:bg-sheet tw:text-ink-1 tw:no-underline tw:hover:bg-sunken" href="{{ url }}" data-metric="{{ key }}"><span class="tw:text-figure tw:font-semibold" data-figure>{{ figure }}</span><span class="tw:text-small tw:text-ink-2">{{ label }}</span></a>{% else %}<a class="ui-tile" href="{{ url }}" data-metric="{{ key }}"{% if status %} data-status="{{ status }}"{% endif %}>
-  <span class="ui-tile-label">{% if icon %}{% include "icons/_icon.html" with name=icon %}{% endif %}<span class="tw:min-w-0">{{ label }}</span></span>
+   border (tw:-mr-px tw:-mb-px), so a row that is not full ends in the sheet's own ground. {% endcomment %}{% if small %}<a class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:min-w-0 tw:px-4 tw:py-2 tw:coarse:min-h-12 tw:border-r tw:border-b tw:border-hair tw:bg-sheet tw:text-ink-1 tw:no-underline tw:hover:bg-sunken" href="{{ url }}" data-metric="{{ key }}"><span class="tw:text-figure tw:font-semibold" data-figure>{{ figure }}</span><span class="tw:text-small tw:text-ink-2">{{ label }}</span></a>{% else %}<{% if url %}a class="ui-tile" href="{{ url }}"{% else %}div class="ui-tile"{% endif %} data-metric="{{ key }}"{% if status %} data-status="{{ status }}"{% endif %}>
+  <span class="ui-tile-label">{% if icon %}{% include "icons/_icon.html" with name=icon %}{% endif %}{% if status_label %}<span class="sr-only">{{ status_label }}: </span>{% endif %}<span class="tw:min-w-0">{{ label }}</span></span>
   <span class="ui-tile-figure" data-figure title="{{ figure }}">{{ figure }}</span>
-  {% if chip %}<span class="tw:flex"><span class="ui-chip" data-status="warning">{% include "icons/_icon.html" with name="clock" %}{{ chip }}</span></span>{% elif sub %}<span class="ui-tile-sub">{{ sub }}</span>{% endif %}
+  {% if chip %}<span class="tw:flex"><span class="ui-chip" data-status="warning">{% include "icons/_icon.html" with name="clock" %}{{ chip }}</span></span>{% elif sub %}<span class="ui-tile-sub">{{ sub }}</span>{% endif %}{% if sub2 %}<span class="ui-tile-sub2">{{ sub2 }}</span>{% endif %}
   {% if source %}<span class="ui-tile-source" data-source>{{ source }}</span>{% endif %}
-</a>{% endif %}
+</{% if url %}a{% else %}div{% endif %}>{% endif %}

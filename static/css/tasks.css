@@ -1,5 +1,5 @@
 /* Operations › Tasks and Recurring tasks (templates/tasks/): the page uses the Production units layout (view tabs,
-   table, drawer, components.css); this adds the statuses, the overdue mark and the checklist. Only problems get
+   table, drawer, components.css); this adds the statuses and the overdue mark (the checklist, drawn in the dialog too, is in components.css). Only problems get
    colour: overdue and urgent are critical red, high is amber, done stays neutral. */
 /* A task's status badges map onto the chip tones in static/css/ds.css (Badge). */
 .priority-urgent { color: var(--crit-text); font-weight: 600; }
@@ -9,10 +9,6 @@
 .task-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: 0 0 .875rem; }
 .task-filters select { min-width: 9rem; }
 .task-description { margin: 0; white-space: normal; }
-.task-checklist { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
-.task-checklist li { display: grid; gap: .125rem; }
-.task-checklist li.is-done { color: var(--text-3); }
-.task-checklist form { margin: 0; }
 .tick {
   display: inline-flex; align-items: baseline; gap: .5rem; padding: .25rem 0; border: 0; background: none;
   color: inherit; font: inherit; text-align: left; cursor: pointer;
@@ -26,5 +22,4 @@
 .task-note-form .button { justify-self: start; }
 .drawer-actions form { display: contents; }
 .button-danger-text { color: var(--crit-text); }
-.checklist-row { grid-template-columns: minmax(0, 1fr) 5.5rem; }
 .task-table .row-actions > * { position: relative; }     /* Complete stands above the row's one link (.row-link) */

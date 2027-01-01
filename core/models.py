@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
 from .dates import logged_dates, moment_name
+from .numbers import logged_numbers
 from .ranges import InstantRange
 from .sealing import SealedMixin
 
@@ -327,8 +328,9 @@ class AuditLog(models.Model):
         return gettext(self.entity_type)
 
     def shown_label(self):
-        """The record's name as a page shows it, its dates dd.mm.yyyy (the stored row keeps them ISO)."""
-        return logged_dates(self.entity_label)
+        """The record's name as a page shows it, its dates dd.mm.yyyy and its amounts in the language's own writing (the
+        stored row keeps them ISO and with a point)."""
+        return logged_numbers(logged_dates(self.entity_label))
 
     def shown_changes(self):
         """[(label, old, new)] in the active language. The stored rows stay in English. A private value is shown as
@@ -336,19 +338,19 @@ class AuditLog(models.Model):
         one place a stored value becomes text on a page (the activity log and a record's History tab), so no page
         prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; ". A value that names
         records some readers may not see (core.audit.sealed: a withdrawal's warnings gone past) is said for whoever is
-        reading (core.audit.said)."""
-        from .audit import SEALED, in_words, label_in_words, said
+        reading (core.audit.said). A number is said as its field's pages say it, never as it is stored (core.audit.spoken)."""
+        from .audit import SEALED, in_words, label_in_words, said, spoken
 
-        def shown(value):
+        def shown(label, value):
             if isinstance(value, list):
                 nested = bool(value) and all(isinstance(item, list) for item in value)
-                return ('; ' if nested else ', ').join(shown(item) for item in value)
+                return ('; ' if nested else ', ').join(shown(label, item) for item in value)
             if isinstance(value, dict) and SEALED in value:
-                return shown(said(value))
+                return shown(label, said(value))
             if isinstance(value, dict):
                 return in_words(value)
-            return logged_dates(value)
-        return [(label_in_words(self.entity_type, label), shown(old), shown(new))
+            return spoken(self.entity_type, label, value)
+        return [(label_in_words(self.entity_type, label), shown(label, old), shown(label, new))
                 for label, (old, new) in self.changes.items()]
 
 

@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n %}
+{% load dates i18n %}
 {% comment %} A record as a sending recorded it (core.already.page, core:recorded): the link of the flash a form sent again
    is answered with. What the record's activity-log entry says it recorded, whether it was voided since, and the way to
    correct it: its void for a person who may void it, else who to ask. Plates in either look. {% endcomment %}
@@ -12,7 +12,7 @@
   <div class="ui-plate-head"><h2 id="recorded-what">{{ record }}</h2></div>
   <div class="ui-plate-body">
     {% if voided %}<p class="flash flash-warning" role="status">{% trans "This record has been voided since. To record it again, use a new form." %}</p>{% endif %}
-    {% if when %}<p class="help">{% blocktrans trimmed with by=by when=when %}Recorded by {{ by }} at {{ when }}.{% endblocktrans %}</p>{% endif %}
+    {% if when %}<p class="help">{% blocktrans trimmed with by=by when=when|company_clock|date:"DATETIME_FORMAT" %}Recorded by {{ by }} at {{ when }}.{% endblocktrans %}</p>{% endif %}
     {% if rows %}
     <dl class="ui-changes">
       {% for label, value in rows %}<div><dt>{{ label }}</dt><dd>{{ value|default:"—" }}</dd></div>{% endfor %}

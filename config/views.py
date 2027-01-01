@@ -4,7 +4,7 @@ from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
-from farm.models import Equipment, ProductionDepartment, Site, System, Tank
+from farm.models import Equipment, ProductionDepartment, System, Tank
 from farm.feeding.views import overview_tiles as feeding_tiles
 from farm.stock.views import overview as stock_overview, overview_tiles
 from farm.water.views import RECORD as WATER_RECORD, overview as water_overview
@@ -30,14 +30,15 @@ def _counts(user, *tiles):
 
 
 def home(request):
-    """The company's overview. In the new look (core.ui.is_next) the island draws the board of config/company_props.py."""
+    """The company's overview: the board of config/company_props.py, drawn by the island in the new look (core.ui.is_next)
+    and by templates/_company_overview.html in the classic one."""
+    from .company import overview
+    from .company_props import overview_props
+    found = overview(request.user)
+    props = overview_props(request.user, found=found)
     if is_next(request):
-        from .company_props import overview_props
-        return render(request, 'home_next.html', {'props': overview_props(request.user)})
-    return render(request, 'home.html', {
-        'tiles': _counts(request.user, (_('Sites'), Site, 'farm:site_list')),
-        'upcoming': overview_upcoming(request.user),
-    })
+        return render(request, 'home_next.html', {'props': props})
+    return render(request, 'home.html', {'board': props, 'upcoming': found['reports']})
 
 
 def _named(tiles):

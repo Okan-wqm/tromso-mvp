@@ -30,7 +30,7 @@ from django.utils import formats, timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext
 
-from core import already, navigation, ui
+from core import already, navigation, readable, ui
 from core.crud import done, render_page
 from core.dates import on_clock, on_clock_or_earlier, read_day, read_moment
 from core.query import paged
@@ -482,6 +482,9 @@ def calculator_report(request):
     data, _filled = _calculator_data(request.GET)
     context = _calculator_context(request, data, all_layers=True)
     context['generated_at'] = timezone.now()
+    # the values entered, each as its box says it: a choice by its words, a number in the language of the page
+    context['entered'] = [(field.label, said) for tab in context['form'].tabs() if tab['key'] not in ('reagents', 'simulator')
+                          for field in tab['fields'] if (said := readable.said_of(field)) and not said['empty']]
     context['printing'] = True        # on paper nothing is folded away (the new look's <details> stay out)
     return render(request, 'farm/water_calculator_report.html', context)
 

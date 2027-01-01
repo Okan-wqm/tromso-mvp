@@ -16,6 +16,7 @@ body {
 }
 
 h1, h2 { font-family: var(--font-display); font-weight: 600; }
+h1, h2, h3, h4 { overflow-wrap: anywhere; }      /* a serial number or a pasted code for a name has no place to break, and pushed a phone's page sideways (FPG-26) */
 
 .password-wrap { position: relative; }
 .field .password-wrap input:not([type="hidden"]) { padding-right: 4.75rem; }   /* over the field rule of ds.css */

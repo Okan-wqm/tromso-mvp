@@ -23,9 +23,10 @@
 // Everything is set up on the page and again on whatever the dialog loads.
 import { initDateInputs } from './date-input.js';
 import { initFieldNotes } from './field-note.js';
+import { offerLinks, watchLinks } from './link-list.js';
 import { required, SAID } from './dom.js';
 import { Redraw, redrawOf } from './redraw.js';
-import { type Answer, filesOf, go, type Note, noteOf, putFiles, send, showMessages, shut, TYPED, word } from './save.js';
+import { type Answer, go, type Note, noteOf, send, showMessages, shut, TYPED, unsentOf, word } from './save.js';
 import { initSignKeys } from './sign-key.js';
 
 // ---- inner tabs ----------------------------------------------------------------------------
@@ -158,7 +159,7 @@ function initAutosubmit(root: ParentNode): void {
 // ---- choices that belong to another field's value --------------------------------------------
 // A production department belongs to a site: after the site is chosen only its departments are
 // offered, and a choice that no longer fits is cleared. The options of a select, or the rows of a list
-// of check boxes, carry data-group: the value, or the space-separated values, of the other field they
+// of links (link-list.ts: held back, not cleared), carry data-group: the value, or the space-separated values, of the other field they
 // belong to; a choice that belongs to none (a production department without a site) carries the value
 // the source offers for "none" (core.widgets.NONE), so it is chosen like any other. Clearing a choice is
 // a change of the select too: a select that depends on it fits itself in turn (site → location → batch).
@@ -184,23 +185,9 @@ function initDependents(root: ParentNode): void {
         select.dispatchEvent(new Event('change', { bubbles: true }));
       }
     };
-    const fitRows = (): void => {
-      const rows = [...dependent.querySelectorAll<HTMLElement>('[data-group]')];
-      for (const row of rows) {
-        // The value set, not read back: `hidden` reads as boolean | "until-found" in the DOM types (TypeScript 7).
-        const hidden = !fits(row);
-        row.hidden = hidden;
-        row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select').forEach((input) => {
-          input.disabled = hidden;
-          if (hidden && input instanceof HTMLInputElement) input.checked = false;
-        });
-      }
-      const none = dependent.querySelector<HTMLElement>('[data-none]');
-      if (none) none.hidden = rows.some((row) => !row.hidden);
-    };
     const fit = (): void => {
       if (dependent instanceof HTMLSelectElement) fitSelect(dependent);
-      else fitRows();
+      else offerLinks(dependent, fits);
     };
     source.addEventListener('change', fit);
     fit();
@@ -330,11 +317,11 @@ async function savePage(form: HTMLFormElement, button: HTMLElement | null): Prom
   open();
   if (ended.how === 'page') {
     const page = new DOMParser().parseFromString(ended.answer.text, 'text/html');
-    const files = filesOf(form);
+    const unsent = unsentOf(form);
     const next = swapForm(form, page, false);
     if (next) {
       redraw.dispose();
-      putFiles(files, next);
+      unsent(next);
       initRedraws(document);
       showMessages(page);
       focusWrong(next);
@@ -399,37 +386,6 @@ function initLeaving(): void {
   });
 }
 
-// ---- link lists (core.links.LinkList) ----------------------------------------------------------
-// One radio button marks the primary link among the ticked boxes: the first box ticked gets it, and
-// unticking the marked one passes it on; marking an unticked row ticks its box. The server applies the
-// same rule; this only keeps the form honest while editing.
-function initLinkLists(root: ParentNode): void {
-  root.querySelectorAll<HTMLElement>('[data-links]').forEach((list) => {
-    const rows = [...list.querySelectorAll<HTMLElement>('[data-link]')];
-    const box = (row: HTMLElement): HTMLInputElement | null => row.querySelector('input[type="checkbox"]');
-    const mark = (row: HTMLElement): HTMLInputElement | null => row.querySelector('input[type="radio"]');
-    list.addEventListener('change', (event) => {
-      const input = event.target;
-      if (!(input instanceof HTMLInputElement)) return;
-      const row = input.closest<HTMLElement>('[data-link]');
-      if (!row) return;
-      if (input.type === 'radio' && input.checked) {
-        const ticked = box(row);
-        if (ticked) ticked.checked = true;
-      }
-      for (const other of rows) {
-        const radio = mark(other);
-        if (radio && !box(other)?.checked) radio.checked = false;
-      }
-      const ticked = rows.filter((other) => box(other)?.checked);
-      if (!ticked.some((other) => mark(other)?.checked)) {
-        const first = ticked[0] ? mark(ticked[0]) : null;
-        if (first) first.checked = true;
-      }
-    });
-  });
-}
-
 // ---- printing ------------------------------------------------------------------------------------------
 function initPrint(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>('button[data-print]').forEach((button) => {
@@ -458,7 +414,7 @@ function init(root: Element | Document): void {
   initAutosubmit(root);
   initDependents(root);
   initRefresh(root);   // after initDependents: a choice that no longer fits is cleared before the form is sent
-  initLinkLists(root);
+  root.querySelectorAll<HTMLElement>('[data-links]').forEach(watchLinks);
   initOmitEmpty(root);
   initPrint(root);
   initFieldNotes(root);
@@ -594,7 +550,7 @@ class Modal {
     this.saving = false;
     open();
     if (ended.how === 'page') {
-      if (asked === this.asked) this.draw(ended.answer, filesOf(form));
+      if (asked === this.asked) this.draw(ended.answer, unsentOf(form));
       return;
     }
     const note = noteOf(ended, form);
@@ -622,7 +578,7 @@ class Modal {
   }
 
   /** Draws an answer in the dialog, or does what it says instead: another page, or another dialog. */
-  private draw({ response, text }: Answer, files?: Map<string, FileList>): void {
+  private draw({ response, text }: Answer, unsent?: (drawn: HTMLFormElement) => void): void {
     const redirectTo = response.headers.get('X-Modal-Redirect');
     const next = response.headers.get('X-Modal-Load');
     if (redirectTo) window.location.assign(redirectTo);
@@ -630,11 +586,11 @@ class Modal {
       this.changed = true;
       void this.load(next);
     } else {
-      if (!files) this.typed = false;      // a dialog opened; a refused save still holds what was entered
+      if (!unsent) this.typed = false;      // a dialog opened; a refused save still holds what was entered
       this.content.innerHTML = text;
       const form = this.content.querySelector('form');
-      if (files && form) putFiles(files, form);
       this.show();
+      if (form) unsent?.(form);
     }
   }
 

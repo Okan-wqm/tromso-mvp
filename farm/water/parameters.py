@@ -54,9 +54,12 @@ class Parameter:
         return Decimal(1).scaleb(-self.decimals)
 
     def field(self):
-        """The model column: a decimal with the parameter's precision, empty when not measured."""
-        return models.DecimalField(self.label, max_digits=self.max_digits, decimal_places=self.decimals,
-                                   null=True, blank=True)
+        """The model column: a decimal with the parameter's precision, empty when not measured; said at it too (a pH of
+        7.40), in the activity log as on every page (core.audit.spoken)."""
+        column = models.DecimalField(self.label, max_digits=self.max_digits, decimal_places=self.decimals,
+                                     null=True, blank=True)
+        column.said_at = self.decimals
+        return column
 
     def plausible(self, value):
         return self.low <= value <= self.high

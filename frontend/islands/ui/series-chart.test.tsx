@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, pointFill, readoutText, spacedLabels, withinScale, type Overlay } from './series-parts.js';
+import { clockText, dayText, extent, figure, hasValues, linesOf, lonePoints, Marks, pointFill, readoutText, spacedLabels, withinScale, type Overlay } from './series-parts.js';
 
 test('the time axis says a day at the site\'s midnight and a time otherwise, never a day twice', () => {
   const midnight = Date.UTC(2026, 10, 20, 23, 0) / 1000;          // 00:00 on 21.11 in Oslo (UTC+1)
@@ -73,6 +73,16 @@ test('a plain line is cut at the moment the plan is ahead: the past as it is, th
   assert.deepEqual(linesOf(times, [{ label: 'Planned', series: 1, values: [1, 2, 3, 4] }], 0),
     [{ of: 0, values: [1, 2, 3, 4], ahead: true }]);
   assert.equal(linesOf(times, [{ label: 'Planned', series: 1, values: [1, 2, 3, 4] }], undefined)[0]?.ahead, false);
+});
+
+test('a value with a gap on both sides stands alone, the first and the last of a line beside a gap too', () => {
+  assert.deepEqual(lonePoints([7.1, null, 6.2, null, 7.3]), [0, 2, 4]);
+  assert.deepEqual(lonePoints([7.1, 7.0, null, 6.2, null, 7.2, 7.3]), [3]);
+  assert.deepEqual(lonePoints([undefined, 6.2, undefined]), [1]);                 // the one value of its series
+  assert.deepEqual(lonePoints([7.1, undefined, 7.0, null, undefined, 6.2, undefined, null]), [5]);      // another series' moment is no gap
+  assert.deepEqual(lonePoints([7.1, 7.0]), []);
+  assert.deepEqual(lonePoints([null, undefined]), []);
+  assert.deepEqual(lonePoints([0, null]), [0]);                                   // a zero is a value
 });
 
 test('the readout says the day and each value there as the page writes it, with the words of a measured point', () => {

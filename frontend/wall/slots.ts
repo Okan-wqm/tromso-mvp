@@ -84,12 +84,6 @@ export function pageOf(index: number, per: number): number {
   return Math.floor(Math.max(index, 0) / Math.max(per, 1)) + 1;
 }
 
-/** The page of the worst card: the first card in the first of `order` (the states, worst first) that any card is in;
- *  the first page when none is. `states`: each card's state, in the page's order. */
-export function worstPage(states: readonly string[], per: number, order: readonly string[]): number {
-  return worst(states, per, order)?.page ?? 1;
-}
-
 /** The worst card: the first card in the first of `order` that any card is in, with its place, its page and its
  *  state; null when no card is in any of them. */
 export function worst(states: readonly string[], per: number, order: readonly string[]):

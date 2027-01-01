@@ -1,6 +1,7 @@
 // An interactive time series (frontend redesign, decision 3: uPlot, the one library for every interactive chart), drawn
 // inside a ChartFrame. The values come from the server's series readers, finished: times in seconds, values or null.
-// A null is a gap and is never bridged (spanGaps off). Colours are the chart roles read from the page (--chart-s1 …
+// A null is a gap and is never bridged (spanGaps off); a value with a gap on both sides is a dot, its bucket's lowest to
+// highest a bar behind it (a line or a band of one point draws nothing: `lonePoints`). Colours are the chart roles read from the page (--chart-s1 …
 // --chart-s5, --chart-grid, --chart-tick-ink, --chart-warn, --chart-crit, --chart-stale), so the chart follows the
 // person's theme; nothing is written as a style attribute (uPlot sizes its canvas through the CSSOM, which the
 // Content-Security-Policy allows). No series with a value says `emptyLabel` in words instead of drawing an empty frame.
@@ -37,7 +38,7 @@ import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 
-import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, pointFill, readoutText, spacedLabels, withinScale, type Envelope, type Guide, type Limit,
+import { clockText, dayText, extent, figure, hasValues, linesOf, lonePoints, Marks, pointFill, readoutText, spacedLabels, withinScale, type Envelope, type Guide, type Limit,
   type Marker, type Overlay, type QuantityAxis, type Series, type Span, type Zone } from './series-parts.js';
 
 export { clockText, extent, hasValues, Marks };
@@ -176,6 +177,12 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
         if (first < 0) { ctx.beginPath(); ctx.moveTo(x, y); first = index; } else ctx.lineTo(x, y);
       });
       if (first >= 0) close(times.length - 1);
+      const wide = 4 * (devicePixelRatio || 1);
+      for (const index of lonePoints(envelope.high)) {
+        const x = u.valToPos(times[index] ?? 0, 'x', true);
+        const [top, bottom] = [envelope.high[index] ?? 0, envelope.low[index] ?? 0].map((value) => u.valToPos(value, 'y', true)) as [number, number];
+        ctx.fillRect(x - wide / 2, top, wide, bottom - top);
+      }
       ctx.restore();
     };
     const behind = (u: uPlot) => {
@@ -305,8 +312,9 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
       hooks: { drawClear: [behind], draw: [over], ...(readout !== undefined ? { setCursor: [(u: uPlot) => setHovered(u.cursor.idx ?? null)] } : {}) },
       series: [
         {},
-        ...lines.map(({ of, ahead: isAhead }) => {
+        ...lines.map(({ of, values, ahead: isAhead }) => {
           const each = series[of] as Series;
+          const alone = lonePoints(values);
           return {
             label: each.label,
             stroke: role(element, `--chart-s${each.series}`),
@@ -316,7 +324,8 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
             ...(each.points
               ? { paths: () => null, points: { show: true, size: 7, width: 2,
                 fill: pointFill(each, role(element, `--chart-s${each.series}`), role(element, '--surface-sheet')) } }
-              : { points: { show: false }, ...(each.step && uPlot.paths.stepped ? { paths: uPlot.paths.stepped({ align: 1 }) } : {}) }),
+              : { points: { show: false, filter: () => (alone.length ? alone : null), size: 6, width: 1,
+                fill: role(element, `--chart-s${each.series}`) }, ...(each.step && uPlot.paths.stepped ? { paths: uPlot.paths.stepped({ align: 1 }) } : {}) }),
           };
         }),
       ],

@@ -1,6 +1,5 @@
 {% extends "crud/form.html" %}
-{% load i18n tasks assets dates task_words %}
-{% block extra_head %}<link rel="stylesheet" href="{% asset 'css/tasks.css' %}">{% endblock %}
+{% load i18n tasks dates task_words %}
 {% comment %} A task's form adds its checklist on a tab of its own, saved as a list (core.crud.RowList) until a line is
    ticked; after that the lines are shown as they are, ticked on the Tasks page.{% endcomment %}
 {% block extra_tabs %}<button type="button" role="tab" class="ui-tab" data-tab="checklist">{{ row_words.checklist.title }}</button>{% endblock %}

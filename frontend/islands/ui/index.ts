@@ -2,8 +2,8 @@
 // the design system's classes (static/css/ds.css), so an island and a server-rendered page look the same without a second
 // implementation. Import from here: `import { Button, Plate, Table } from './ui/index.js'`.
 export { Icon, type IconName } from './Icon.js';
-export { Button, LinkButton, IconButton, type ButtonProps, type ButtonVariant } from './Button.js';
-export { Chip, Chips, type ChipKind, type ChipStatus, type ChipState } from './Chip.js';
+export { Button, LinkButton, type ButtonProps, type ButtonVariant } from './Button.js';
+export { Chip, type ChipKind, type ChipStatus, type ChipState } from './Chip.js';
 export { Plate, Plates, type PlateProps, type Span } from './Plate.js';
 export { Tile, Tiles, type TileProps } from './Tiles.js';
 export { Table, CellLines, type Column, type TableProps } from './Table.js';
@@ -14,7 +14,7 @@ export {
   type MatrixCell, type LinkRow,
 } from './FormParts.js';
 export { List, ListItem, AuditItem, type ListItemProps, type AuditItemProps } from './List.js';
-export { Notice, EmptyState, LoadingState, ErrorState, type NoticeTone } from './States.js';
+export { Notice, EmptyState, LoadingState, type NoticeTone } from './States.js';
 export { ChartFrame, type ChartKey } from './ChartFrame.js';
 // SeriesChart (uPlot) is imported from './SeriesChart.js' on its own, so an island without a series does not bundle uPlot.
 export { mount, readProps, PRESSABLE_STYLE_ID } from './mount.js';

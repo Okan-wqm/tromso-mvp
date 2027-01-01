@@ -85,9 +85,12 @@ class Watch:
         return error_said(self.row.last_error) if self.row is not None else ''
 
 
-def state(name='alarms'):
-    """The verdict on worker `name` now."""
-    row = AlarmWorkerStatus.objects.filter(name=name).annotate(db_now=Now()).first()
+def state(name=None):
+    """The verdict on worker `name` now; without one, on the worker that holds the alarms: the one that took the lock last,
+    whatever its name (one is active per database, and a standby started under a name of its own takes over from it; the
+    pages looked at the worker "alarms" and called the alarms unchecked while the other checked them)."""
+    rows = AlarmWorkerStatus.objects.annotate(db_now=Now())
+    row = (rows.filter(name=name) if name else rows.order_by('-started_at')).first()
     if row is None:
         return Watch(NEVER, None, None, None, None)
     limit = timedelta(seconds=row.stale_after_seconds)

@@ -569,7 +569,7 @@ def _plan(user, cells, note=KEEP, expected=WHATEVER, most=None, seen=None):
                     as_confirmed(row if row is not None and row.pk == expected.pk else None, seen,
                                  ShiftAssignment._meta.verbose_name)
                 elif expected is not WHATEVER and row is not None and row.pk != getattr(expected, 'pk', None):
-                    raise ValidationError({'day': ONE_PLAN.violation_error_message})
+                    raise ValidationError({'day': str(ONE_PLAN.get_violation_error_message())})
                 if shift is not CLEAR:
                     check_employed(employee, day)
             # Clearing a selection clears its filled cells: an empty one has nothing to clear (F-024).

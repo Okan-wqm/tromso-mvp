@@ -360,7 +360,7 @@ class TabbedForm(BoundedModelForm):
                 try:
                     constraint.validate(model, candidate)
                 except ValidationError:
-                    self.add_error(error_field, constraint.violation_error_message)
+                    self.add_error(error_field, str(constraint.get_violation_error_message()))
 
     def tab_list(self):
         """The inner tabs: their fieldsets of bound fields (fields outside a Fieldset form one without a
@@ -447,7 +447,7 @@ def constraint_error(form, error):
     names = []
     if isinstance(constraint, (models.UniqueConstraint, ExclusionConstraint)):
         names = [item for item in constrained_fields(constraint) if item in form.fields]
-    form.add_error(names[-1] if names else None, constraint.violation_error_message)
+    form.add_error(names[-1] if names else None, str(constraint.get_violation_error_message()))
     return True
 
 

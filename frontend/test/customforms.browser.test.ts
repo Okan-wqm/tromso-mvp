@@ -223,6 +223,9 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
       const at = await tab.locator('button:has-text("Add band")').boundingBox();
       assert.ok(at);
       await tab.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      // the row may stand there before the draft is asked for, or only once it has come: it is looked for when that is over
+      for (let tries = 0; tries < 200 && !sent.length; tries += 1) await tab.waitForTimeout(50);
+      await tab.waitForSelector('form:has(input[name="temperatures"]):not([data-drafting])', { state: 'attached' });
       await tab.waitForFunction((rows) => document.querySelectorAll('form:has(input[name="temperatures"]) tbody tr').length === rows, before + 1);
       assert.deepEqual(sent.map((each) => each.body.getAll('_draft')), [['temperatures']]);
       await tab.close();

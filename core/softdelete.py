@@ -516,7 +516,7 @@ def restore(record, user):
                 constraint = violated_constraint(type(item), error)
                 if constraint is None:
                     raise
-                raise ValidationError(constraint.violation_error_message) from None
+                raise ValidationError(str(constraint.get_violation_error_message())) from None
         for item in records:
             item.clean_fields()
             item.clean()       # the model's own rules, with everything that comes back live again

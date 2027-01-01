@@ -377,13 +377,19 @@ class TabTranslationTests(SimpleTestCase):
                                 if '%%' in f'{field.label} {field.help_text}'), [])
 
     def test_what_a_constraint_says_can_be_said(self):
-        """Django formats a constraint's message (`%(name)s`): a bare "%" in one is an error of the server in place of the words."""
+        """Django formats a constraint's message (`%(name)s`): a bare "%" in one is an error of the server in place of the words, and
+        one written "%%" is read only through Django's own formatting, or the page says "50 %%"."""
         for language in ('en', 'nb', 'tr'):
             with translation.override(language):
                 for model in apps.get_models():
                     for constraint in model._meta.constraints:
                         with self.subTest(language=language, constraint=constraint.name):
-                            self.assertNotIn('%', constraint.get_violation_error_message())
+                            self.assertNotIn('%%', constraint.get_violation_error_message())
+        raw = [path.relative_to(settings.BASE_DIR).as_posix() for app in settings.INSTALLED_APPS
+               for path in (settings.BASE_DIR / app).rglob('*.py') if (settings.BASE_DIR / app).is_dir()
+               and not re.search(r'/migrations/|/tests?[_/.]', path.as_posix())
+               and re.search(r'\.violation_error_message\b', path.read_text(encoding='utf-8'))]
+        self.assertEqual(raw, [], 'ask constraint.get_violation_error_message()')
 
     def test_a_tabs_model_texts_are_translatable(self):
         for tab in self.tabs:

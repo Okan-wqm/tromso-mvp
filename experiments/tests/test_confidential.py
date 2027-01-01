@@ -168,6 +168,7 @@ class WalkCase(TestCase):
         world.build_open(cls)
         world.build_sealed(cls)
         world.build_sealed_medicine(cls)
+        world.build_sealed_withdrawal(cls)
         cls.sealed = world.sealed_ids(cls)
         cls.touched = world.touched_ids(cls)
 

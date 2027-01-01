@@ -28,7 +28,7 @@ class UnitChoices(forms.ModelMultipleChoiceField):
 
 class BatchChoice(forms.ModelChoiceField):
     def label_from_instance(self, batch):
-        return f'{batch.code} · {batch.species}' + (f' · {batch.name}' if batch.name else '')
+        return f'{batch.code} · {batch.species}' + (f' · {batch.called}' if batch.called else '')
 
 
 class SubjectChoice(forms.ModelChoiceField):

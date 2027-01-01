@@ -1,9 +1,8 @@
 """A tank a confidential trial has left with its fish still in it, for a person outside the trial (EXP-17, EXP-V1): every line
 of the fish is dated inside the trial's days, so none is theirs to read. The tank read as empty and ready to stock (the next
-fish were put on top), and its status, size and site could be changed under the live fish. Now it says what a tank inside the
-trial says to a holder of its water, "In confidential work — fish data not shared", takes no record from them, and opens
-with the first line recorded in the open."""
-import uuid
+fish were put on top), and its status, size and site could be changed under the live fish. Then it said "fish data not shared"
+and took no record, so the people who were to feed the fish were told of none. Now they read the fish that are there, and
+record on them; what the trial did stays withheld (test_left_in_the_open)."""
 from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
@@ -49,14 +48,6 @@ class ReleasedTankTests(TestCase):
         client.force_login(user)
         return client
 
-    def stock_on_top(self, client):
-        return client.post(reverse('farm:stock_input'), {
-            'token': str(uuid.uuid4()), 'species': str(self.salmon.pk), 'input_stage': 'fry', 'origin': 'own_hatchery',
-            'input_date': self.today.isoformat(), 'count': '10', 'avg_weight_g': '40', 'supplier': '', 'name': '',
-            'medicine_before': 'none',
-            'units-TOTAL_FORMS': '1', 'units-INITIAL_FORMS': '0', 'units-MIN_NUM_FORMS': '0', 'units-MAX_NUM_FORMS': '50',
-            'units-0-unit': str(self.whole.pk), 'units-0-count': '10'})
-
     def test_the_page_never_says_empty(self):
         client = self.as_(self.worker)
         for look in ('classic', 'next'):
@@ -64,31 +55,25 @@ class ReleasedTankTests(TestCase):
                 with self.subTest(look=look, **query), translation.override('en'):
                     page = client.get(reverse('farm:production_units'), {**query, 'ui': look})
                     self.assertContains(page, 'XQZ-2')
-                    self.assertContains(page, WITHHELD)
-                    self.assertNotContains(page, 'Empty — ready to stock')
-                    self.assertNotContains(page, self.second_batch.code)
+                    self.assertNotContains(page, WITHHELD)
+                    self.assertContains(page, self.second_batch.code)
+                    self.assertContains(page, str(self.fish))
 
-    def test_nothing_is_stocked_on_top(self):
-        response = self.stock_on_top(self.as_(self.worker))
-        self.assertContains(response, 'confidential work whose fish data is not shared with you', status_code=422)
-        self.assertEqual(self.counted(self.whole), self.fish)
-
-    def test_a_dialog_opened_by_its_address_says_why_and_not_that_no_fish_are_there(self):
+    def test_a_dialog_opened_by_its_address_holds_the_fish(self):
         client = self.as_(self.worker)
         for name in ('stock_mortality', 'stock_weighing', 'stock_transfer', 'feeding_record'):
             with self.subTest(name=name), translation.override('en'):
                 page = client.get(reverse(f'farm:{name}', args=[self.whole.pk]))
-                self.assertContains(page, WITHHELD)
+                self.assertNotContains(page, WITHHELD)
+                self.assertContains(page, self.second_batch.code)
                 self.assertNotContains(page, 'No fish are in')
                 self.assertNotContains(page, 'no fish now')
 
-    def test_who_reads_the_fish_reads_them_and_the_first_open_line_opens_the_tank_to_everyone(self):
-        with world.as_person(self.watch):
-            self.assertEqual(stock_read.stock_of([self.whole])[self.whole.pk].count, self.fish)
-            self.assertFalse(stock_read.withheld([self.whole]))
-        with world.as_person(self.worker):
-            self.assertEqual((stock_read.stock_of([self.whole]), stock_read.withheld([self.whole])),
-                             ({}, frozenset([self.whole.pk])))
+    def test_everyone_who_keeps_the_tank_reads_the_fish_before_and_after_the_first_open_line(self):
+        for user in (self.watch, self.worker):
+            with world.as_person(user):
+                self.assertEqual(stock_read.stock_of([self.whole])[self.whole.pk].count, self.fish)
+                self.assertFalse(stock_read.withheld([self.whole]))
         stock.record_weighing(self.boss, unit=self.whole, batch=self.second_batch, day=self.today, avg_weight_g=Decimal(60))
         with world.as_person(self.worker):
             self.assertEqual(stock_read.stock_of([self.whole])[self.whole.pk].count, self.fish)
@@ -103,10 +88,11 @@ class ReleasedTankTests(TestCase):
             for units in ([self.shared], [self.open_tank, self.shared]):
                 with self.subTest(units=[unit.code for unit in units]):
                     self.assertEqual(stock_read.stock_of(units)[self.shared.pk].count, 95)
-            self.assertEqual(stock_read.batches_ever_in([self.shared.pk, self.whole.pk]), {self.open_batch.pk})
-            self.assertEqual(stock_read.batches_since([self.shared.pk, self.whole.pk], self.today), {self.open_batch.pk})
+            both = {self.open_batch.pk, self.second_batch.pk}
+            self.assertEqual(stock_read.batches_ever_in([self.shared.pk, self.whole.pk]), both)
+            self.assertEqual(stock_read.batches_since([self.shared.pk, self.whole.pk], self.today), both)
             self.assertEqual(stock_read.fish_of_batch(self.open_batch.pk)[self.shared.pk], 95)
-            self.assertNotIn(self.second_batch.pk, stock_read.batches_in_stock())
+            self.assertIn(self.second_batch.pk, stock_read.batches_in_stock())
 
     def edited(self, client, tank, **changes):
         url = reverse('farm:tank_edit', args=[tank.pk])
@@ -146,6 +132,7 @@ class TrialEndedByItsDaysTests(TestCase):
         with world.as_person(self.worker):
             tanks = list(Tank.objects.filter(pk__in=[tank.pk for tank in self.sealed_tanks]))
             self.assertEqual(len(tanks), 3)
-            self.assertEqual(stock_read.withheld(tanks), {self.sealed_tanks[0].pk, self.sealed_tanks[1].pk})
+            self.assertEqual(stock_read.withheld(tanks), frozenset())
+            self.assertEqual(set(stock_read.stock_of(tanks)), {self.sealed_tanks[0].pk, self.sealed_tanks[1].pk})
             self.assertEqual([tank.has_stock() for tank in sorted(tanks, key=lambda each: each.code)], [True, True, False])
-            self.assertFalse(Batch.objects.filter(pk=self.sealed_batch.pk).exists())
+            self.assertTrue(Batch.objects.get(pk=self.sealed_batch.pk).stocking_unseen)

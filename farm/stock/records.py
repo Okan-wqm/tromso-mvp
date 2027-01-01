@@ -99,7 +99,7 @@ def _choices(params):
                                  'supplier': Supplier.all_objects})
     return {'site': [(str(site.pk), site.name) for site in found['site']],
             'unit': [(str(unit.pk), f'{unit.code} · {unit.name}') for unit in found['unit']],
-            'batch': [(str(batch.pk), f'{batch.code} · {batch.name}' if batch.name else batch.code) for batch in found['batch']],
+            'batch': [(str(batch.pk), f'{batch.code} · {batch.called}' if batch.called else batch.code) for batch in found['batch']],
             'supplier': [(str(supplier.pk), supplier.name) for supplier in found['supplier']],
             'strain': [(strain, strain) for strain in sorted({batch.strain for batch in batches if batch.strain})],
             'kind': [(kind, str(label)) for kind, label in KINDS.items()]}

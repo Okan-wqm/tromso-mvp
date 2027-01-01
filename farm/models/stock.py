@@ -20,7 +20,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngett
 
 from core.dates import day_name
 from core.models import AuditedModel, SealedManager
-from core.sealing import SealedMixin
+from core.sealing import SealedMixin, made_unseen
 
 from .site import Site
 from .species import Species
@@ -364,6 +364,17 @@ class Batch(AuditedModel):
 
     def __str__(self):
         return self.code
+
+    @property
+    def stocking_unseen(self):
+        """Whether its stocking lies in confidential work hidden from whoever is looking: its fish are theirs to read where they
+        are now, its stocking day and the words written then are not (core.sealing.Seal.made_by)."""
+        return self.pk in made_unseen(Batch)
+
+    @property
+    def called(self):
+        """The name it was given, '' where it has none or it is not for whoever is looking (`stocking_unseen`)."""
+        return '' if self.stocking_unseen else self.name
 
     def delete_blockers(self):
         # core.softdelete does not follow the plain StockMovement link, so say it here.

@@ -649,6 +649,12 @@ class Seal:
       when the parent named is hidden;
     - `any_of`: (model label, link) of child rows: the row is shown when one of its children is (a batch is shown while
       one of its movements is), and hidden when it has children and none is shown;
+    - `there`: (with `any_of`) a function of the part that says, as an expression on OuterRef('pk'), whether the row stands in
+      the open today though every child of it is hidden: it is then shown. A batch stocked inside a trial whose fish are in a
+      tank the trial has left: fish nobody is told of are fed twice, or not at all, or harvested inside a withdrawal;
+    - `made_by`: (with `any_of`) the condition on the child the row was made with (a batch's stocking). While that one is
+      hidden, what it fixed on the row (its day, the words written then) is a record of that child's moment: the pages withhold
+      it (`made_unseen`), and a copy of the row as it is stored leaves the row out;
     - `hidden_with`: (model label, link) of child rows: the row is hidden while one of its children is (a store's
       operation with a draw for a sealed course);
     - `held_by`: (model label, link) of standing child rows that hold the row one at a time (a sensor channel's bindings): it
@@ -669,6 +675,8 @@ class Seal:
     work: str | None = None
     via: tuple = ()
     any_of: tuple = ()
+    there: object = None
+    made_by: object = None
     hidden_with: tuple = ()
     held_by: tuple = ()
     lay: tuple = ()
@@ -962,10 +970,14 @@ def hidden(seal, part=None, depth=None, said=False):
         child, link = _child(seal.any_of)
         shown, child_hidden = _shown(child, part, depth).filter(**{link: OuterRef('pk')}), _condition_of(child, depth)
         if child_hidden is not None:
-            a_shown = Subquery(shown.order_by().values('pk')[:1])
+            unseen = Q(IsNull(Subquery(shown.order_by().values('pk')[:1]), True))
+            if seal.there is not None:
+                unseen &= ~Q(seal.there(part))
             conditions.append(Q(Case(When(Exists(unsealed(child).filter(child_hidden, **{link: OuterRef('pk')})),
-                                          then=ExpressionWrapper(IsNull(a_shown, True), output_field=models.BooleanField())),
+                                          then=ExpressionWrapper(unseen, output_field=models.BooleanField())),
                                      default=Value(False), output_field=models.BooleanField())))
+            if said and seal.made_by is not None:
+                conditions.append(Q(Exists(unsealed(child).filter(seal.made_by, child_hidden, **{link: OuterRef('pk')}))))
     if seal.hidden_with:
         child, link = _child(seal.hidden_with)
         child_hidden = None if depth == 0 else hidden(seal_of(child), part, None if depth is None else depth - 1)
@@ -1525,6 +1537,25 @@ def hidden_places(model, places, part=None, own=False):
         met[str(unit)].append((begins, until))
     return {place for place, (first, last) in days.items()
             if any(until >= first and begins <= last for begins, until in met.get(str(place[0]), ()))}
+
+
+def made_unseen(model):
+    """The ids of the rows of `model` whose making (Seal.made_by: a batch's stocking) is hidden from whoever is looking: what
+    it fixed on them is withheld, in words. Read once a request; empty, with no query, for the system and for a person from
+    whom nothing is hidden."""
+    seal = seal_of(model)
+    child, link = _child(seal.any_of)
+    return frozenset(row[0] for row in hidden_values(child, link, where=seal.made_by))
+
+
+def hidden_values(model, *names, where=Q()):
+    """{the values `names` of each row of `model` hidden from whoever is looking}, of those `where` names: for a page that says
+    in words that something of its own rests on one (the day fish were last weighed). Read once a request, never shown;
+    empty, with no query, for the system and for a person from whom nothing is hidden."""
+    def read():
+        rows = _hidden_rows(seal_of(model))
+        return frozenset() if rows is None else frozenset(rows.filter(where).values_list(*names))
+    return memo(('hidden values', model, names, where, this_minute()), read)
 
 
 def withheld_days(row):

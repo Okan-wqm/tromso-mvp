@@ -58,7 +58,8 @@ from farm.models.stock import MovementKind
 from farm.stock.dates import end_of, local_today, shown_date, start_of
 from farm.stock.fold import operations
 from farm.stock.read import (
-    Measured as stock_measured, batches_ever_in, batches_of, batches_since, batches_since_each, how_measured, ledger,
+    Measured as stock_measured, batches_ever_in, batches_of, batches_since, batches_since_each, day_unread,
+    how_measured, ledger,
 )
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
@@ -619,6 +620,8 @@ class Estimate:
     factors: dict = field(default_factory=dict)
     feedings: frozenset = frozenset()
     blind_on: tuple = ()          # the days `blind_days` counts
+    measured_of: frozenset = frozenset()    # the batches measured on `measured_on`
+    unread: bool = False          # that day is not for the person it is printed for (farm.stock.read.day_unread)
 
     @property
     def estimated(self):
@@ -643,7 +646,13 @@ class Estimate:
         if self.measured_on is None or not (self.estimated or self.blind_days or self.outside_days or self.capped_days):
             return ''
         params = {'date': shown_date(self.measured_on), 'days': self.days}
-        if self.estimated and self.as_stocked:
+        if self.unread and self.estimated:
+            said = _('Estimated from the weight as stocked, the day not shown, and the feed since') if self.as_stocked else \
+                _('Estimated from the weight as weighed, the day not shown, and the feed since')
+        elif self.unread:
+            said = _('The weight as stocked, the day not shown, with no estimate since') if self.as_stocked else \
+                _('The weight as weighed, the day not shown, with no estimate since')
+        elif self.estimated and self.as_stocked:
             said = ngettext('Estimated from the weight as stocked %(date)s, %(days)s day ago, and the feed since',
                             'Estimated from the weight as stocked %(date)s, %(days)s days ago, and the feed since',
                             self.days)
@@ -682,9 +691,9 @@ def estimate_of(item, unit_day):
         if factor is not None:
             factors[share.batch.pk] = factor
         if found is not None and found.measured_on:
-            measured.append((found.measured_on, found.as_stocked and found.last_weighed == found.measured_on))
+            measured.append((found.measured_on, found.as_stocked and found.last_weighed == found.measured_on, share.batch.pk))
         elif share.last_weighed or share.since:
-            measured.append((share.last_weighed or share.since, getattr(share, 'as_stocked', False)))
+            measured.append((share.last_weighed or share.since, getattr(share, 'as_stocked', False), share.batch.pk))
         if found is not None:
             blind, outside = max(blind, found.blind_on, key=len), max(outside, found.outside_days)
             capped = max(capped, found.capped_days)
@@ -692,10 +701,10 @@ def estimate_of(item, unit_day):
     for share in unit_day.shares:            # the cleaner fish beside them: their size against their own species
         if share.batch_id not in factors and share.capped_factor is not None:
             factors[share.batch_id] = share.capped_factor
-    oldest = min((on for on, _stocked in measured), default=None)
-    stocked = bool(measured) and all(was for on, was in measured if on == oldest)
+    oldest = min((on for on, _stocked, _batch_id in measured), default=None)
+    stocked = bool(measured) and all(was for on, was, _batch_id in measured if on == oldest)
     return Estimate(biomass / 1000, book / 1000, oldest, unit_day.day, len(blind), outside, stocked, capped, True, factors,
-                    frozenset(feedings), blind)
+                    frozenset(feedings), blind, frozenset(batch_id for on, _stocked, batch_id in measured if on == oldest))
 
 
 def feed_shown(user=None):
@@ -765,7 +774,10 @@ def with_estimates(stock, days=None, now=None, user=None):
     for unit_id, counted in zip(counting, counts_shown(user, *(found[unit_id].feedings for unit_id in counting))):
         found[unit_id] = replace(found[unit_id], counted=counted)
     for unit_id, item in stock.items():
-        item.estimate = found[unit_id]
+        estimate = found[unit_id]
+        if estimate is not None and any(day_unread(batch_id, estimate.measured_on) for batch_id in estimate.measured_of):
+            estimate = replace(estimate, unread=True)
+        item.estimate = estimate
     return stock
 
 
@@ -908,12 +920,14 @@ def anchor_of(shares):
     "as stocked on 22.11.2026" when it is a stocking's mean weight, "the weighing on 22.11.2026" otherwise (a weighing, a
     grading's measured fish). What a question says its estimate is ("… (as stocked on 22.11.2026 and the growth since)"),
     never "the last weighing" of fish that were never weighed (the coordinator's call of 2026-12-12)."""
-    points = [(share.measured_on, share.as_stocked and share.last_weighed == share.measured_on)
+    points = [(share.measured_on, share.as_stocked and share.last_weighed == share.measured_on, share.batch_id)
               for share in shares if share.measured_on is not None]
     if not points:
         return ''
-    oldest = min(on for on, _stocked in points)
-    stocked = all(was for on, was in points if on == oldest)
+    oldest = min(on for on, _stocked, _batch_id in points)
+    stocked = all(was for on, was, _batch_id in points if on == oldest)
+    if any(day_unread(batch_id, oldest) for on, _stocked, batch_id in points if on == oldest):
+        return _('as stocked, the day not shown') if stocked else _('a weighing, the day not shown')
     return (_('as stocked on %(date)s') if stocked else _('the weighing on %(date)s')) % {'date': shown_date(oldest)}
 
 
@@ -1605,7 +1619,9 @@ def meal_lines(unit_day, batches, today):
     return [{'share': share, 'batch': batches[share.batch_id], **fast_said(share, batches[share.batch_id]),
              'cleaner': batches[share.batch_id].species.is_cleaner_fish,
              'drift': drift(today, share.measured_on),
-             'estimate_days': (today - share.measured_on).days if share.measured_on else None}
+             # None too where the day is not for the person looking: that the fish must be weighed is said all the same
+             'estimate_days': (today - share.measured_on).days
+             if share.measured_on and not day_unread(share.batch_id, share.measured_on) else None}
             for share in shares]
 
 

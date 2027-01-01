@@ -111,7 +111,7 @@ def _matches(unit, stock, params, sealed=False):
         words = [unit.code, unit.name]
         if stock is not None:
             for batch in (share.batch for share in stock.shares):
-                words += [batch.code, batch.name, batch.species.common_name, batch.species.local_name,
+                words += [batch.code, batch.called, batch.species.common_name, batch.species.local_name,
                           batch.species.scientific_name]
         return matches(query, *words)
     return True
@@ -665,11 +665,12 @@ def _estimate(unit, form, user):
     entered = average if average is not None else kilos * 1000 / count if count and kilos else None
     [counted] = (feeding_read.counts_shown(user, share.counted_feedings) if share.blind_days or share.outside_days
                  else [True])
+    unread = read.day_unread(share.batch_id, share.measured_on)
     return {'day': day, 'estimated_g': share.start_g, 'since': share.measured_on,
             'blind_said': blind_said(share.blind_days, counted, share.blind_on),
             # 8-G1, as every page that shows it (REVIEW-1 of core-fixes-4, L3)
             'outside_said': outside_said(share.outside_days, counted),
-            'days': (day - share.measured_on).days if share.measured_on else None, 'entered_g': entered,
+            'days': (day - share.measured_on).days if share.measured_on and not unread else None, 'entered_g': entered,
             'difference_g': entered - share.start_g if entered is not None else None,
             'difference_pct': 100 * (entered - share.start_g) / share.start_g if entered is not None else None}
 
@@ -683,7 +684,7 @@ def batch_details(request, pk):
     batch = get_object_or_404(Batch.objects.select_related('species', 'supplier'), pk=pk)
     chosen = _params(request)['unit']
     unit = Tank.objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
-    may_correct = request.user.has_perm(RECORD)
+    may_correct = request.user.has_perm(RECORD) and not batch.stocking_unseen
     context = _context(batch=batch, may_correct=may_correct, back_url=_back(request, unit),
                        came=arrival.came(batch)[0], given=arrival.rows(batch),
                        heading=_('Batch details: %(batch)s') % {'batch': batch.code})

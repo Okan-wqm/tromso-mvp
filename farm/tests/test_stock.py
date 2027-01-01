@@ -880,7 +880,7 @@ class PageTests(StockTestCase):
         self.assertContains(response, 'Stock this unit')
         self.assertContains(response, f'href="{reverse("farm:stock_input")}?unit={self.t2.pk}"')
         self.assertNotContains(response, 'Record mortality')
-        self.assertContains(response, 'Nothing recorded in this unit yet.')
+        self.assertContains(response, 'Nothing of this unit to show.')
         response = self.page(unit=self.p1.pk)
         self.assertNotContains(response, 'Stock this unit')
         self.assertContains(response, 'P-01 has the status maintenance: set it to preparing or fallow in Setup to '

@@ -113,10 +113,10 @@ def _weight(line):
     chips = []
     days = line['estimate_days']
     if line['drift'] == 'now':
-        chips.append(L.chip('critical', ngettext('Weigh now: the estimate is %(days)s day old',
+        chips.append(L.chip('critical', _('Weigh now: the estimate is not reliable') if days is None else ngettext('Weigh now: the estimate is %(days)s day old',
                                                  'Weigh now: the estimate is %(days)s days old', days) % {'days': days}))
     elif line['drift'] == 'soon':
-        chips.append(L.chip('warning', ngettext('Weigh soon: %(days)s day since the last measured weight',
+        chips.append(L.chip('warning', _('Weigh soon') if days is None else ngettext('Weigh soon: %(days)s day since the last measured weight',
                                                 'Weigh soon: %(days)s days since the last measured weight', days)
                             % {'days': days}))
     if share.blind_days:
@@ -239,7 +239,7 @@ def _unit_choices(units):
 
 
 def _batch_choices(batches):
-    return [(batch.pk, batch.code + (f' · {batch.name}' if batch.name else '')) for batch in batches]
+    return [(batch.pk, batch.code + (f' · {batch.called}' if batch.called else '')) for batch in batches]
 
 
 def _record_link(context):

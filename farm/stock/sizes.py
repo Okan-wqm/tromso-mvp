@@ -143,6 +143,9 @@ class Weight:
         from .dates import shown_date
         if self.estimated:
             return _('%(weight)s est.') % {'weight': grams(self.grams)}
+        from .read import day_unread
+        if day_unread(self.batch.pk, self.measured_on):
+            return f"{grams(self.grams)} {_('weighed, the day not shown') if self.how == WEIGHED else _('as stocked, the day not shown')}"
         if self.how == WEIGHED:
             return _('%(weight)s weighed %(date)s') % {'weight': grams(self.grams), 'date': shown_date(self.measured_on)}
         return _('%(weight)s as stocked %(date)s') % {'weight': grams(self.grams), 'date': shown_date(self.measured_on)}

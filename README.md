@@ -697,10 +697,15 @@ them for every unit of the page in one grouped statement, and `said.dead_said` w
   or a recount above" of Settings asks about one typed entry), so the column does not either.
 
 **Whether a unit holds fish, and how many, is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
-in it never reads as empty to a person outside it, and its fish of a batch they may not see are said as "In confidential work
-— fish data not shared" (`withheld`), on Production units, the stock dialogs and the feeding dialog, never by batch or count.
-Such a unit is never stocked, resized, set to a status of a unit without fish or deleted as empty. The first line of the
-batch recorded in the open (a weighing, a count, a death) opens the unit's fish to everyone. A row
+in it never reads as empty to a person outside it, and is never resized, set to a status of a unit without fish or deleted as
+empty. **Fish a confidential trial stocked and left in a tank are read by whoever keeps the tank now**, from the day after the
+trial's last one in it (`farm/sealing.py` `_in_an_open_unit`, the batch's seal `there`): how many, what they weigh today by the
+same estimate as everyone's, the table that feeds them, their deaths and dialogs, and a medicine withdrawal with its end, which
+holds their harvest. Fish nobody is told of would be fed twice, or not at all, or harvested inside a withdrawal. What was done to
+them on the trial's days stays withheld in words: the day they were stocked and the name and notes written then ("not shown",
+`Batch.stocking_unseen`), the day they were last weighed ("weighed, the day not shown", `farm.stock.read.day_unread`), the
+records, the survival and the feed of those days; the batch's own row is corrected by nobody who may not read its stocking. While
+a cell holds the tank today nothing of them is told (`withheld`, "In confidential work — fish data not shared"). A row
 picked (accent tint and bar) and a row over its max biomass (amber, an "Over" mark, a rust bar) look
 different. A unit holding lots of one species further apart in weight than the species' size limit (stocked with the
 acknowledgement, or weighed apart since) has a warning chip by its code, on this page and on the Meal board, at the
@@ -5825,9 +5830,9 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   that was still ahead one that has begun, so that a replacement or an end may no longer take it back ("The day changed while
   you were saving"). Everything else a trigger holds is checked under the experiment's lock: a refusal of it is a fault and stays one.
 - **What a tank that leaves leaves behind** (`read.leaving`, said in the Release, Replace and End dialogs before they are
-  confirmed): the fish that stay in it, by batch; of a confidential experiment also that people outside it who do not hold
-  Oversee read the tank as being in confidential work, and cannot record a death in it, until something of those fish is
-  recorded after the last day; and the records on it dated today or later (counted by kind, tasks by title), which after the
+  confirmed): the fish that stay in it, by batch; of a confidential experiment also that everyone who may read the tank reads
+  those fish from the day after the last one (how many, their weight, the table that feeds them, a withdrawal with its end),
+  and that what was done to them on the experiment's days stays not shown; and the records on it dated today or later (counted by kind, tasks by title), which after the
   last day are the farm's and read by everyone who may read the tank. The kinds are every model the seal finds on a unit or a
   system on a day (`core.sealing.registry`), so a new kind of record is counted without a line here.
 - **End the experiment** (the button on the read page of a running experiment, for its team with the right to edit; the dialog

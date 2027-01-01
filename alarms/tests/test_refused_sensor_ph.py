@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from django.db import connection
 
+from core import sealing
 from farm.models import WaterLimit
 from farm.tests.helpers import may_record
 from farm.tests.test_ph_scale import SeaTestCase
@@ -220,7 +221,7 @@ class CoverageTests(RefusedSensorPhCase):
         """The class, not the case: whichever value the limits judge comes refused, its unit's warning is there."""
         self.assertEqual(set(sources.REFUSABLE), {parameter.code for parameter in parameters.LIMITED})
         found = water_read.unit_water([self.sea], self.now)
-        subjects = sources._refused_subjects([self.sea], found, set(), False, self.now)
+        subjects = sources._refused_subjects([self.sea], found, set(), False, self.now, sealing.PlaceWorks())
         # one subject per quantity: the oxygen in mg/L and in % is one (review 2 of water-owner-keys, R2-4)
         self.assertEqual({subject.key for subject in subjects},
                          {f'system:unit:{self.sea.pk}:value_unevaluated:{sources.slot_of(parameter.code)}'

@@ -49,7 +49,7 @@ from ..models.feeding import FeedTarget
 from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, grams, number, tonnes, weighed_said
 from ..water import views as water_views
-from . import again, at_sea, loops, read, records, services
+from . import again, at_sea, loops, read, records, said, services
 from .services import AlreadyRecorded
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -169,12 +169,13 @@ def production_units(request):
     water = water_views.unit_water(request.user, shown)
     withdrawals = check.in_force_now([unit for unit in shown if unit.pk in stock])
     chips = placements.of(shown, request.user)
+    dead = read.deaths_lately([unit for unit in shown if unit.pk not in sealed], stock)
 
     context = _context(
         units=units, stocked=len(stock), tabs=records.tabs('units'),
         rows=[{'unit': unit, 'stock': stock.get(unit.pk), 'feeding': feeding.get(unit.pk),
                'water': water.get(unit.pk), 'withdrawal': withdrawals.get(unit.pk), 'placements': chips.get(unit.pk, ()),
-               'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
+               'dead': said.dead_said(dead.get(unit.pk)), 'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
                'href': page_url(params, unit=str(unit.pk)), 'takes_fish': takes_fish(unit) and unit.pk not in sealed}
               for unit in shown],
         biomass=biomass, biomass_estimated=estimated,

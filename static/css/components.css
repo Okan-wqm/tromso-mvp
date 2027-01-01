@@ -1224,9 +1224,11 @@ a.grid-name:hover { color: var(--action); text-decoration: underline; }
 .drawer-table th, .drawer-table td { padding: .5rem .625rem; }
 .drawer-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .drawer-actions .button { justify-content: center; }
-.facts { display: grid; gap: .25rem; margin: 0; }
-.facts div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: .75rem; }
-.facts dt { color: var(--text-2); }
+/* The labels' column is as wide as its longest label, up to 45 % of the list: no label is broken inside a word
+   ("Organisasjonsnum-mer", LATE-45). */
+.facts { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: .25rem .75rem; margin: 0; }
+.facts div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.facts dt { min-width: 9rem; color: var(--text-2); overflow-wrap: break-word; }
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .op-history { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .op-entry { padding: .5rem .75rem; border-left: 3px solid var(--line-hair); background: var(--surface-sunken); border-radius: 0 var(--radius-control) var(--radius-control) 0; }

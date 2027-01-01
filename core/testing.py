@@ -692,3 +692,43 @@ class MigrationTestCase(TransactionTestCase):
             restore_schema()
         finally:
             super()._fixture_teardown()
+
+
+# The filters that answer for a name that is not there: a template that uses one knows it may be absent.
+SAY_OTHERWISE = {'default', 'default_if_none', 'yesno'}
+
+
+@contextmanager
+def absent_names():
+    """Yields {a template's expression: how it failed} of every name the templates drawn inside asked for and did not find, which
+    Django draws as nothing at all: a report's page had no heading for five days because the property it named was gone. Not
+    counted: what follows from a None ("record.feeder.name" of a record without a feeder), a name with a filter that says what
+    stands in its place (SAY_OTHERWISE), and what `{% if %}` and `{% for %}` ask of the page, of a dict or of a form, which need
+    not hold it (a form shows a person the fields their role opens). What they ask of a record or another object is counted: an
+    `{% if object.overdue %}` of an attribute that is gone is never true, and says so to nobody."""
+    from django.forms import BaseForm, BaseFormSet
+    from django.template.base import FilterExpression, Variable, VariableDoesNotExist
+    from django.template.context import BaseContext
+    found, last = {}, [None, None, False]
+    read_name, read_expression = Variable.resolve, FilterExpression.resolve
+
+    def name(self, context):
+        try:
+            return read_name(self, context)
+        except VariableDoesNotExist as error:
+            if error.params[1] not in (None, ''):
+                last[:] = (self, f'no {error.params[0]!r} in {type(error.params[1]).__name__}',
+                           isinstance(error.params[1], (BaseContext, dict, BaseForm, BaseFormSet)))
+            raise
+
+    def expression(self, context, ignore_failures=False):
+        last[:] = None, None, False
+        value = read_expression(self, context, ignore_failures)
+        if last[0] is self.var and last[0] is not None and not (ignore_failures and last[2]) and not any(
+                getattr(each, '__name__', '') in SAY_OTHERWISE for each, _arguments in self.filters):
+            found.setdefault(str(self.var), last[1])
+        last[:] = None, None, False
+        return value
+
+    with mock.patch.object(Variable, 'resolve', name), mock.patch.object(FilterExpression, 'resolve', expression):
+        yield found

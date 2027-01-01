@@ -665,7 +665,7 @@ Every tank, pond and cage of Setup with the fish in it now, and the operations o
 search (unit, batch, species), one row of filters (site, kind, stocked or empty, status),
 the count line ("14 units · 3.2 t") and a table with the source's nine default columns: unit (code,
 production department · site), batch ("B-2026-001 + B-2026-004" and the species, or "Empty — ready to
-stock"), fish, average weight, biomass, density · capacity with its bar, biological FCR (bFCR), survival and last
+stock"), fish, dead fish (ours), average weight, biomass, density · capacity with its bar, biological FCR (bFCR), survival and last
 fed, both from the feeding records (see Feeding records; the source showed 0 and nothing). The survival column is
 **"Survival here"**, the stay's (the fish since they came into the unit), and under it, for a unit of one batch, the
 batch's own since it was stocked ("batch 98.0 %", 7-G2: after a split the tank the fish went into read 100 % while the
@@ -674,8 +674,29 @@ with "part of the batch is in confidential work", the stay's (and its losses, th
 stay is in confidential work" when a line of the stay lies in a confidential cell they may not read, a past one too (a
 trial tank's fish that stayed after the trial: REVIEW-1 M5; the count of fish there now is the tank's stock, shown as for
 any tank out of a cell; `farm.stock.read.LinesSeen`: one grouped statement, only for a person from whom work is hidden,
-and only when such a figure is shown, read as the person the stock was read for). **Whether a unit holds fish, and how many,
-is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
+and only when such a figure is shown, read as the person the stock was read for).
+
+**"Dead fish"**, beside the fish in both looks (A3), is there to see that the dead are rising: those recorded today with
+their share of the fish ("2,410 today, 1.67 %"), under it those of the last 7 days ("5,997 in 7 days, 4.05 %") and how many on
+each of them, the oldest first ("day by day: 12 · 15 · — · 480 · 1,250 · 1,830 · 2,410"). `farm.stock.read.deaths_lately` reads
+them for every unit of the page in one grouped statement, and `said.dead_said` words them for both looks.
+- *What counts*: the live mortality lines, as in the mortality round and in a stay's deaths (`read.DIED`, one definition). Culled
+  fish, fish taken as samples, escaped fish and a recount do not.
+- *Which days*: the unit's own site's days, today among them. Fish that came inside the 7 days are counted from the day they came,
+  and the words give the number ("9 in 4 days"); what died there before them is not theirs. A unit emptied by deaths
+  still says them.
+- *A day without a record* is a dash, and a unit without any says "none recorded in 7 days", never 0: no record of this
+  program says "looked, and found none dead".
+- *The share* is of the fish there at the end of today and those that left in the days counted (a recount's are left out); one too
+  small for two decimals is "under 0.01 %".
+- *Cleaner fish* beside production fish have a line of their own, when any are recorded dead.
+- *Confidential work*: a unit in a cell the person may not read says nothing here. When only a part of the 7 days lies in one, they
+  read today's and "7 days: part of these days is in confidential work", the same words whether any died in it or not
+  (a second statement, only for a person from whom work is hidden).
+- *No colour and no limit*: nothing in the program judges a unit's deaths today (there is no mortality alarm; "Ask about a loss
+  or a recount above" of Settings asks about one typed entry), so the column does not either.
+
+**Whether a unit holds fish, and how many, is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
 in it never reads as empty to a person outside it, and its fish of a batch they may not see are said as "In confidential work
 — fish data not shared" (`withheld`), on Production units, the stock dialogs and the feeding dialog, never by batch or count.
 Such a unit is never stocked, resized, set to a status of a unit without fish or deleted as empty. The first line of the
@@ -6259,8 +6280,8 @@ date dd.mm.yyyy, a notice's **Found at** on the site's clock as dd.mm.yyyy HH:MM
 the farm's own (a batch's biomass basis, a loss's cause, the harvest's condition, a feed's type, a cleaner fish's provenance and
 the reason it was culled for, a diagnosis: `labels.CODES`) in words, in a report's own table and in a filed report's differences too (HRP-12); a
 code of the authority (a species, a lice treatment's type) as it is typed in its form. The days in a report's title, its problems
-and its warnings are dd.mm.yyyy (`farm.stock.dates.shown_date`, `titled`), while the activity log keeps a record's name with its day
-in ISO. The content keeps the machine form, and so does the **CSV export**: the
+and its warnings are dd.mm.yyyy (`farm.stock.dates.shown_date`; in its name by `core.dates.day_name`, as in every record's). The
+content keeps the machine form, and so does the **CSV export**: the
 authority's field names, dates in ISO and an instant as ISO with its UTC offset (`2026-10-25T06:15:00+00:00`), so the file
 says its zone.
 
@@ -9521,7 +9542,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
   the activity log stores its labels and values with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`,
-  `core.audit.spoken`).
+  `core.audit.spoken`), where the product wrote them: a person's words are as typed (`core/logwords.py`).
   A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `sign-key.ts` the "±" button of a number box that takes a value below 0 (`input[data-sign]`, `core.numbers.SIGN`), shown on a
   touch screen only (`.ui-sign` in `ds.css`): it changes the sign of what is typed, or puts the minus in an empty box, and keeps
@@ -10712,9 +10733,8 @@ midnight (if a midnight passes in between, start again at step 3). The dumps hol
    F:/dev/balik-notes/degree-days/ends-dryrun.json` from the branch's checkout. It refuses unless the local `main`
    (what the dev server runs) is `origin/main`, an output path with a backslash or a space or where git does not say
    "not a git repository" (any other git answer or error), and a migration on the compose network or against the
-   compose database's host or published port (5433) on any network; then it makes a throwaway worktree of `main` (`F:\dev\balik-wt\landing-old`), copies the branch's `withdrawal_ends.py` into it (its `dump` reads only
-   what the old code has), builds the old image when missing, runs the dump on the compose network and removes the
-   worktree. It must finish and say how many withdrawals and fasts it wrote.
+   compose database's host or published port (5433) on any network; then it makes a throwaway worktree of `main` (`F:\dev\balik-wt\landing-old`), builds the old image when
+   missing, runs main's own `withdrawal_ends dump` on the compose network and removes the worktree. It must finish and say how many withdrawals and fasts it wrote.
 3. **Stop the dev server and the alarm worker** (`docker stop balik-dev-web balik-ciftligi-alarms-1`: the worker runs
    main's checkout and would import the new code after step 4), then the real dump with the old code: `bash
    scripts/withdrawal_ends_old.sh F:/dev/balik-notes/degree-days/ends-before-landing.json`.
@@ -10758,7 +10778,8 @@ rows against the dump's and removes it; the heartbeat says what it showed and ho
 `core/tests_backup_proof.py`). An upgrade is one command, `sh deploy/scripts/upgrade.sh to <release tag>`, and so is the way
 back (`back`): it runs the runbook's steps in their order, stops at the first that fails and says what state the farm is in
 and what to do; a server that restarts in the middle says `HALF DONE` in the heartbeat until somebody goes on; going back
-after a migration is a restore, says from when everything is lost and wants that moment typed; a medicine withdrawal that
+after a migration is a restore, says from when everything is lost and wants that moment typed, and is refused when the
+database was moved or migrated by hand, which the release before cannot run on; a medicine withdrawal that
 would end earlier on the new release stops it before anything serves that end (docs/ops/upgrade.md,
 `core/tests_upgrade.py`). The web image is
 the `web` stage of `docker/testrunner.Dockerfile`: gunicorn (`deploy/web/gunicorn.conf.py`, threaded workers), the
@@ -11272,7 +11293,9 @@ development-only tools and their licences are in [`THIRD_PARTY.md`](THIRD_PARTY.
 
 **Warnings are errors.** In every test run a `DeprecationWarning`, a `PendingDeprecationWarning` (so every Django
 `RemovedInDjango*Warning`) and Django's "received a naive datetime" `RuntimeWarning` fail the test that raised them, in every
-worker (`config.test_runner.strict_warnings`; its tests are `config/tests.py`). They fail wherever they are raised, so a
+worker (`config.test_runner.strict_warnings`; its tests are `config/tests.py`), and so does an entry of the activity log
+under a label nobody has said who writes (`core.logwords.Undecided`: name it in `core/logwords.py`). They fail wherever they
+are raised, so a
 warning a library attributes to its own frame while our call caused it fails too; a library's warning about its own
 internals goes, with its reason, in `THIRD_PARTY_WARNINGS` beside it, where it is reported but does not fail (the list is
 empty: the whole suite raises none). `scripts/test.sh` also runs every command with deprecations as errors from the first

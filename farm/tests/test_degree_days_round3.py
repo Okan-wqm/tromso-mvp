@@ -389,6 +389,13 @@ class ScriptTests(SourcesCase):
         self.assertEqual(done.returncode, 2, done.stderr)
         self.assertIn('compose', done.stderr)
 
+    def test_the_old_code_says_its_own_ends(self):
+        # Nothing of the new checkout goes into the old one: the new command names modules the old code has not.
+        script = (Path(__file__).resolve().parents[2] / 'scripts' / 'withdrawal_ends_old.sh').read_text(encoding='utf-8')
+        commands = [line.split()[0] for line in script.splitlines() if line.strip() and not line.startswith('#')]
+        self.assertNotIn('cp', commands)
+        self.assertIn('[ -f "$OLD/farm/management/commands/withdrawal_ends.py" ] || refuse', script)
+
 
 class OneTierRuleTests(SourcesCase):
     def test_the_sensors_trail_takes_a_units_tiers_from_the_one_resolver(self):

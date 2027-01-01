@@ -22,7 +22,7 @@ from django.db import models
 from django.test import SimpleTestCase, TestCase
 from django.utils import translation
 
-from .dates import day_name, logged_dates, moment_name, read_day, read_time
+from .dates import day_name, moment_name, read_day, read_time
 from .models import AuditLog
 from .testing import is_test_module
 from .widgets import DayInput, MomentInput
@@ -92,19 +92,19 @@ class DateInputTests(SimpleTestCase):
                                          and isinstance(model._meta.get_field(field), models.DateField), field)
 
     def test_the_log_is_stored_with_iso_dates_and_shown_the_european_way(self):
-        for stored, shown in (('2026-10-26', '26.10.2026'), ('Feeding · T-01 · 2026-10-26 · 12 kg', 'Feeding · T-01 · 26.10.2026 · 12 kg'),
-                              ('Water sample · T-01 › Middle · 2026-10-26 21:04', 'Water sample · T-01 › Middle · 26.10.2026 21:04'),
-                              ('2026-10-26T21:04:00+01:00', '26.10.2026 21:04:00 +01:00'),
-                              ('Treatment · T-01 · Lusalaks · 2026-10-26–2026-11-02',
-                               'Treatment · T-01 · Lusalaks · 26.10.2026–02.11.2026'),
-                              ('Away 2026-10-26–2026-11-02', 'Away 2026-10-26–2026-11-02'),
-                              ('Old system export 2026-10-26', 'Old system export 2026-10-26'),      # a person's own words
-                              ('B-2026-10-26', 'B-2026-10-26'), (12.5, 12.5), (None, None)):
+        for stored, shown in (('2026-10-26', '26.10.2026'), ('2026-10-26T21:04:00+01:00', '26.10.2026 21:04:00 +01:00'),
+                              ('Away 2026-10-26–2026-11-02', 'Away 2026-10-26–2026-11-02'), (12.5, 12.5), (None, None)):
             with self.subTest(stored=stored):
-                self.assertEqual(logged_dates(stored), shown)
-        entry = AuditLog(entity_label='Feeding · 2026-10-26', changes={'Date': [None, '2026-10-26']})
-        self.assertEqual((entry.shown_label(), entry.shown_changes(), entry.changes),
-                         ('Feeding · 26.10.2026', [('Date', None, '26.10.2026')], {'Date': [None, '2026-10-26']}))
+                self.assertEqual(AuditLog(changes={'Date': [None, stored]}).shown_changes(), [('Date', None, shown)])
+        for kind, stored, shown in (
+                ('feeding record', 'Feeding · T-01 · 2026-10-26 · 12 kg', 'Feeding · T-01 · 26.10.2026 · 12 kg'),
+                ('water sample', 'Water sample · T-01 › Middle · 2026-10-26 21:04', 'Water sample · T-01 › Middle · 26.10.2026 21:04'),
+                ('treatment', 'Treatment · T-01 · Lusalaks · 2026-10-26–2026-11-02', 'Treatment · T-01 · Lusalaks · 26.10.2026–02.11.2026'),
+                ('feed', 'Old system export 2026-10-26', 'Old system export 2026-10-26'),          # a person's own words
+                ('batch', 'B-2026-10-26', 'B-2026-10-26'), ('stock operation', 'Feeding · 2026-10-26', 'Feeding · 26.10.2026')):
+            with self.subTest(stored=stored):
+                entry = AuditLog(entity_type=kind, entity_label=stored)
+                self.assertEqual((entry.shown_label(), entry.entity_label), (shown, stored))
 
     def test_every_forms_date_field_reads_and_shows_the_european_way(self):
         """Every form of the project (every module of every app walked, the forms read from the classes, no instance
@@ -460,7 +460,7 @@ def of_an_error(day):
 class DaysSaidTests(SimpleTestCase):
     """A sentence a person reads says a day as every page does, dd.mm.yyyy (date_format(day, 'DATE_FORMAT'), or day_name):
     16 sentences said "2026-12-28". A label or a value of the activity log is stored as ISO and turned round
-    when it is shown (logged_dates); a sentence is not."""
+    when it is shown (core.logwords); a sentence is not."""
 
     def test_the_guard_sees_each_way(self):
         self.assertEqual(iso_days_said_in(ast.parse(ISO_SAID)), [3, 7, 9])

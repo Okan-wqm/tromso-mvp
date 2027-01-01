@@ -15619,9 +15619,12 @@
           "how": "system",
           "why": "reference data from the migrations; the form shows the type's name and its fields",
           "read_by": [
+            "core",
             "farm/models"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "core"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -19914,12 +19917,10 @@
           "why": "what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it",
           "read_by": [
             "farm/handling",
-            "farm/health",
             "farm/models"
           ],
           "shown_at": [
-            "farm/handling",
-            "farm/health"
+            "farm/handling"
           ],
           "unread": "",
           "unseen": ""
@@ -19936,12 +19937,10 @@
           "why": "what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it",
           "read_by": [
             "farm/handling",
-            "farm/health",
             "farm/models"
           ],
           "shown_at": [
-            "farm/handling",
-            "farm/health"
+            "farm/handling"
           ],
           "unread": "",
           "unseen": ""
@@ -25635,6 +25634,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_log_numbers.py",
         "core/tests_workspaces.py",
         "farm/tests/closed_years.py",
         "farm/tests/random_farm.py",
@@ -27619,6 +27619,7 @@
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_company_overview.py",
+        "farm/tests/test_dead_lately.py",
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_delete_plan.py",
@@ -30202,6 +30203,7 @@
         "core/tests_folded.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
+        "core/tests_log_numbers.py",
         "core/tests_log_words.py",
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
@@ -30225,6 +30227,7 @@
         "farm/tests/test_clocks.py",
         "farm/tests/test_company_overview.py",
         "farm/tests/test_count_correction.py",
+        "farm/tests/test_dead_lately.py",
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_delete_plan.py",
@@ -31983,6 +31986,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_log_numbers.py",
         "core/tests_log_words.py",
         "core/tests_rev.py",
         "core/tests_scope.py",
@@ -33940,6 +33944,7 @@
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_count_correction.py",
+        "farm/tests/test_dead_lately.py",
         "farm/tests/test_entering_questions.py",
         "farm/tests/test_escape_delivery.py",
         "farm/tests/test_farm_dialogs_next.py",
@@ -40517,6 +40522,7 @@
         "core/tests_data_access.py",
         "core/tests_date_inputs.py",
         "core/tests_entry_key.py",
+        "core/tests_log_numbers.py",
         "core/tests_ready_roles.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
@@ -67592,6 +67598,7 @@
       "tests": [
         "core/test_datamap.py",
         "core/test_world.py",
+        "core/tests_log_numbers.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
@@ -71033,6 +71040,7 @@
             "farm",
             "farm/handling",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "hr",
             "hr/resources",
@@ -71052,6 +71060,7 @@
             "farm",
             "farm/handling",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "hr",
             "hr/resources",

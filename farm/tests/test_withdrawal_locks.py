@@ -640,7 +640,8 @@ class HowFarATemperatureReachesTests(GoneTestCase):
             UnitSystemPeriod.objects.filter(unit=self.t1, system=None).update(valid_from=at)
         self.harvest()
         self.assertReaches(point_of(self.t1), set(), asks=False)
-        water_services.void(self.user, WaterMeasurement.objects.get(point=point_of(loop), measured_at__date=self.day(18)), 'typed twice')
+        oldest = WaterMeasurement.objects.filter(point=point_of(loop)).earliest('measured_at')             # of 18 days ago
+        water_services.void(self.user, oldest, 'typed twice')
         self.assertEqual(self.reached(point_of(self.t1)), {self.a.pk})
 
     def test_a_point_replaced_since_was_the_tanks_while_it_stood(self):
@@ -666,7 +667,7 @@ class HowFarATemperatureReachesTests(GoneTestCase):
         self.assertEqual([found.operation_id for found in asked.exception.change.harvested], [harvest.pk])
         self.sample(withdrawal_ack=asked.exception.change.fingerprint)
         self.assertEqual(self.reached(point_of(self.t1)), {self.a.pk})               # of today still: today has no day before it
-        self.assertEqual(water_services.were_there([(point_of(self.t1), None)], self.today + timedelta(days=1)), set())
+        self.assertEqual(water_services.were_there([(point_of(self.t1), None)], local_today(self.t1) + timedelta(days=1)), set())
 
 
 class GoneBeforeTheEditTests(GoneTestCase):

@@ -193,7 +193,7 @@ function uncut(tab: Page): Promise<string[]> {
         }
       }
       for (const node of Array.from(card.querySelectorAll<HTMLElement>(
-        'h3, .monitor-state-word, dd b, [data-old], dt .monitor-beside, .monitor-figure, .monitor-bound, .monitor-card-fish, .monitor-under-age'))) {
+        'h3, .monitor-state-word, dd b, [data-old], dt .monitor-beside, .monitor-figure, .monitor-bound, .monitor-card-fish, .monitor-under-own'))) {
         if (!node.offsetParent) continue;
         // (a value's row for a screen reader only: the design's Big card shows that value in its tile)
         // (nor the shown value's own age where a decided value took its line: REVIEW-FINAL-3 F3-1)

@@ -464,7 +464,6 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .
 /* (the line under the figure: the age on a line of its own where the cell is too narrow for both, never cut: "sensor · 39 …"
    said neither minutes nor days) */
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under { overflow: hidden; text-overflow: ellipsis; white-space: normal; }
-.monitor-under-age { white-space: nowrap; }
 
 /* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page, as the design's grid draws them: columns
    of at least the design's width by the screen's mode, as the design's: 330 px, 380 px on the Detailed screen (the

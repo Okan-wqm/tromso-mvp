@@ -1048,7 +1048,8 @@ class NextPagesTests(FrozenClock, TestCase):
                 rows = re.findall(r'<div class="tw:contents" role="row" data-bound>(.*?)</div>', article, re.S)
                 tiles = re.findall(r'<div class="w w-value monitor-big-tile">(.*?)</dl>', article, re.S)
                 ages = Counter(re.sub(r'<[^>]+>', '', row).replace('\xa0', ' ').rsplit(' · ', 1)[-1].strip() for row in rows)
-                shown = Counter(re.findall(r'<span class="monitor-under-age">([^<]*)</span>', ''.join(tiles)))
+                shown = Counter(re.findall(r'<span class="monitor-under-own">[^<]* · ([^<]*)</span>',
+                                                   ''.join(tiles).replace('\xa0', ' ')))
                 old = sum('data-old' in row for row in rows)
                 said = sum(bool(re.search(r'<dt [^>]*>(?:(?!</dt>).)*data-old', tile, re.S)) for tile in tiles)
                 tree = [node for node in Tree(article).root.walk() if 'monitor-big-tile' in node.classes]

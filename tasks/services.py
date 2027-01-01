@@ -372,14 +372,18 @@ def withdraw(user, series):
 
     Its open tasks are locked first, in a statement of its own, and judged after it: whoever starts, ticks or writes a
     note on one at this moment (each locks the task) is waited for, and what they did is seen. In one statement the ticks
-    and notes would be judged as they were before the wait, and the work was deleted with the task (COM-5)."""
+    and notes would be judged as they were before the wait, and the work was deleted with the task (COM-5).
+
+    Every one of them, whoever changes the rule: one due on a day booked for confidential work is hidden from them
+    (tasks/sealing.py), and left as it was it would be the old rule's beside the new one's."""
     atomic.required('tasks.services.withdraw')
-    list(Task.objects.select_for_update(of=('self',)).filter(series=series, status=Status.OPEN).order_by('pk')
-         .values_list('pk', flat=True))
-    for task in Task.planned(Task.objects.filter(series=series)):
-        with audit.source_language():
-            audit.record_delete(user, task)
-        task.delete()
+    with sealing.system('the plan of a recurring task, made again on every day it has'):
+        list(Task.objects.select_for_update(of=('self',)).filter(series=series, status=Status.OPEN).order_by('pk')
+             .values_list('pk', flat=True))
+        for task in Task.planned(Task.objects.filter(series=series)):
+            with audit.source_language():
+                audit.record_delete(user, task)
+            task.delete()
 
 
 def replan(user, series, created=False):

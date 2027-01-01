@@ -330,7 +330,8 @@ class OverviewTests(WorkspaceTestCase):
         System.objects.create(site=site, name='RAS', code='R1')
         System.objects.create(site=site, name='Pond', code='P1', status='maintenance')
         self.sign_in(self.admin)
-        self.assertEqual([(t['label'], t['count']) for t in self.page(reverse('home')).context['tiles']], [('Sites', 1)])
+        sites = next(tile for tile in self.page(reverse('home')).context['board']['today']['tiles'] if tile['key'] == 'sites')
+        self.assertEqual((sites['label'], sites['figure']), ('Sites', '1'))
         production = self.page(reverse('production_home'))
         self.assertEqual([(t['label'], t['count']) for t in production.context['tiles']],
                          [('Production departments', 1), ('Systems', 2), ('Equipment', 0), ('Tanks, ponds & cages', 0)])
@@ -340,7 +341,9 @@ class OverviewTests(WorkspaceTestCase):
     def test_tiles_and_breakdown_are_left_out_for_what_the_person_may_not_see(self):
         self.user.groups.add(role('Systems only', 'view_system'))
         self.sign_in(self.user)
-        self.assertEqual(self.page(reverse('home')).context['tiles'], [])
+        company = self.page(reverse('home'))
+        self.assertEqual(company.context['board']['today']['tiles'], [])
+        self.assertContains(company, 'Your role opens none of the company’s figures yet.')
         production = self.page(reverse('production_home'))
         self.assertEqual([t['label'] for t in production.context['tiles']], ['Systems'])
         self.assertEqual(production.context['units_by_kind'], [])

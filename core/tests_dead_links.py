@@ -46,8 +46,7 @@ class NoDeadLinkTests(FrozenClock, TestCase):
         cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
         world(cls.admin, Client())
         Site.objects.filter(pk=Site.objects.order_by('name').first().pk).update(production_form='')    # "Not set up for reports"
-        production.create()
-        research.create()
+        roles.create([*production.PRESETS, *research.PRESETS])
 
     def person(self, name, permissions=(), role=None, employee=None):
         with sealing.system('test'):

@@ -12,7 +12,7 @@
 //     set) and its word is there; no CSP violation, no critical or serious axe finding, every card text at 4.5:1 on
 //     what it stands on, nothing scrolls sideways;
 //   - the Big screen in English, Norwegian and Turkish: the design's Big card (its head over a hairline, its values and
-//     its water's tiles, the chart's frame, the three boxes, an empty unit's cells), nothing of a tile cut or out of
+//     its water's tiles, the chart's frame, the boxes, an empty unit's cells), nothing of a tile cut or out of
 //     its place, its text at 4.5:1 in the six themes;
 //   - the pane: the Big card of the unit gone into, filled by its own poll, with its own link to the water, the design's
 //     Big card, standing BESIDE the cards (never above them) at 1440 and 1920 px, its Close a 44 px target;
@@ -253,8 +253,8 @@ function covered(tab: Page): Promise<string[]> {
  *  over a hairline, nothing of it lying over the unit's code; its four first values hairline tiles; the Deffeyes chart
  *  in a hairline frame, the region the water is in hatched, an old mark hollow (the sheet's colour) even in a region;
  *  the water of its middle point as the design's tiles, four to a line or two on a phone, exactly where the server says
- *  they fit (`data-tiles`), a row a value elsewhere; what to dose, the other points (each value with its age) and the
- *  stock hairline boxes; a unit with no fish says the unit, the chart's place and the three boxes, and is no taller
+ *  they fit (`data-tiles`), a row a value elsewhere; the other points (each value with its age) and the stock
+ *  hairline boxes; a unit with no fish says the unit, the chart's place and the boxes, and is no taller
  *  than what it says. Never cut: every cell of a tile whole inside its tile, every row of the water inside its place,
  *  the card's foot ("State from") inside the card. [] when the cards are so. */
 function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<string[]> {

@@ -64,8 +64,8 @@ export interface TextFieldProps extends FieldBase {
   step?: string | undefined;
   autoComplete?: string | undefined;
   maxLength?: number | undefined;
-  /** a date or a moment typed the European way (frontend/date-input.ts tidies it when the box is left) */
-  dateInput?: 'day' | 'moment' | undefined;
+  /** a date, a time or a moment typed the European way (frontend/date-input.ts tidies it when the box is left) */
+  dateInput?: 'day' | 'time' | 'moment' | undefined;
   /** a figure that may be below 0: the spoken name of its ± button (frontend/sign-key.ts) */
   sign?: string | undefined;
   /** a code typed in capitals (the widget's data-uppercase): put in capitals while typing, as the classic page does */

@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm
 from core.formsets import formset_factory
-from core.widgets import EMPTY_CHOICE, DayInput
+from core.widgets import EMPTY_CHOICE, ClockInput, DayInput
 
 from .. import words
 from ..handling import check, fasting
@@ -1134,8 +1134,7 @@ class EscapeForm(OperationForm):
     suspected = forms.BooleanField(
         label=_('Only suspected'), required=False,
         help_text=_('Tick it when an escape is suspected but not confirmed: the number is then an estimate.'))
-    found_time = forms.TimeField(label=_('Time found'), required=False, widget=forms.TimeInput(
-        attrs={'type': 'time'}, format='%H:%M'), help_text=_('Optional, on the site’s clock.'))
+    found_time = forms.TimeField(label=_('Time found'), required=False, widget=ClockInput(), help_text=_('Optional, on the site’s clock.'))
     cause = forms.CharField(label=_('Cause'), max_length=2000, widget=NOTES,
                             help_text=_('What caused it, or what is thought to have.'))
     health_status = forms.CharField(label=_('Health status of the fish'), max_length=1000, required=False,

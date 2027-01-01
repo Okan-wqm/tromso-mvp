@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import TabbedForm, tab_fields
-from core.widgets import DependentSelect
+from core.widgets import ClockInput, DependentSelect
 
 from ..handling import check
 from ..harvest import enough
@@ -173,7 +173,7 @@ class HandlingPlanItemForm(TabbedForm):
             'time': _('Optional: when the fish are handled, on the site’s clock. The fast is counted to it; without '
                       'it, to the start of the day, and the fish fast longer by the hours before the handling.'),
         }
-        widgets = {'date': DATE, 'slaughter_on': DATE, 'time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+        widgets = {'date': DATE, 'slaughter_on': DATE, 'time': ClockInput(),
                    'planned_kg': forms.TextInput(attrs=DECIMAL),
                    'vessel': forms.TextInput(attrs={'placeholder': _('e.g. MS Ronja Harvest')}),
                    'notes': forms.Textarea(attrs={'rows': 3})}

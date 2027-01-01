@@ -1,6 +1,6 @@
-// The shared date box (core.widgets.DayInput, MomentInput: input[data-date-input="day|moment"]): a text box, never the
+// The shared date box (core.widgets.DayInput, ClockInput, MomentInput: input[data-date-input="day|time|moment"]): a text box, never the
 // browser's own date box, which says a date in the browser's language (11/06/2026 09:19 AM). A date is typed and shown the
-// European way in every language (owner rule): dd.mm.yyyy, and HH:MM on the 24-hour clock for a moment; when the box is
+// European way in every language (owner rule): dd.mm.yyyy, and HH:MM on the 24-hour clock for a time or a moment; when the box is
 // left, a date in that shape (or ISO) is put with its leading zeros (6.11.2026 9:19 -> 06.11.2026 09:19), and a time that can
 // only mean one is put as it is shown (7.30, 0730 -> 07:30: core.dates.clock_time, the server's own reading). Any other shape
 // (a slash, a dash, a two-digit year) is never reinterpreted: it stays as typed and the server refuses it with the shape it
@@ -30,9 +30,10 @@ function clock(text: string): string | null {
   return hours < 24 && minutes < 60 ? `${pad(hours)}:${pad(minutes)}` : null;
 }
 
-/** What `typed` is put as: dd.mm.yyyy, with ` HH:MM` when `moment` and a time was typed; else as typed (trimmed). */
-export function tidy(typed: string, moment: boolean): string {
-  const text = typed.trim();
+/** What `typed` is put as in a box of this `kind` (data-date-input): dd.mm.yyyy, HH:MM, or both; else as typed (trimmed). */
+export function tidy(typed: string, kind: string | undefined): string {
+  const [text, moment] = [typed.trim(), kind === 'moment'];
+  if (kind === 'time') return clock(text) ?? text;
   const [datePart, ...rest] = text.split(/[ T]+/);
   const timePart = rest.join(' ');
   if (rest.length > 1 || (timePart && !moment) || (moment && !timePart)) return text;
@@ -49,7 +50,7 @@ export function initDateInputs(root: ParentNode): void {
     if (input.dataset.dateReady) continue;
     input.dataset.dateReady = '1';
     input.addEventListener('change', () => {          // capture: before a filter's autosubmit reads the value
-      input.value = tidy(input.value, input.dataset.dateInput === 'moment');
+      input.value = tidy(input.value, input.dataset.dateInput);
     }, true);
   }
 }

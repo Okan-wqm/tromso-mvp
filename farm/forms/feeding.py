@@ -9,7 +9,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import DRAFT, BoundedModelForm
-from core.widgets import DayInput
+from core.widgets import ClockInput, DayInput
 
 from ..feeding import read as feeding_read
 from ..feeding import services
@@ -135,7 +135,7 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
     class Meta:
         model = FeedingRecord
         fields = ['date', 'feed', 'amount_kg', 'meals', 'time', 'feeder', 'notes', 'high_rate_ack']
-        widgets = {'date': DATE, 'time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+        widgets = {'date': DATE, 'time': ClockInput(),
                    'amount_kg': forms.TextInput(attrs=DECIMAL), 'notes': NOTES}
         localized_fields = ['amount_kg']
         help_texts = {
@@ -306,7 +306,7 @@ class FeedingRoundForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
     # a changed day draws the rows again, with what is recorded on it
     date = forms.DateField(label=_('Date'), widget=DayInput(attrs={'data-refresh': DRAFT}))
     time = forms.TimeField(label=_('Time of the last meal'), required=False,
-                           widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'))
+                           widget=ClockInput())
     meals = forms.IntegerField(label=_('Meals'), required=False, min_value=1, max_value=MAX_MEALS)
 
     ack_fields = ('unusual_ack',)

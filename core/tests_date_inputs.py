@@ -1,7 +1,7 @@
 """A date or a moment is typed and shown the European way in every language (owner rule): 06.11.2026 and 06.11.2026 09:19,
 day first, the 24-hour clock (config/formats/<language>/formats.py), ISO read too; never the browser's own date box, which
 says it in the browser's language (11/06/2026 09:19 AM). Every form's date field takes the shared inputs
-(core.widgets.DayInput, MomentInput) and reads 06.11.2026 and 06.11.2026 09:19; every list's date filter the shared
+(core.widgets.DayInput, ClockInput, MomentInput) and reads 06.11.2026 and 06.11.2026 09:19; every list's date filter the shared
 reading (core.dates.read_day)."""
 import ast
 import html
@@ -25,7 +25,7 @@ from django.utils import translation
 from .dates import day_name, moment_name, read_day, read_time
 from .models import AuditLog
 from .testing import is_test_module
-from .widgets import DayInput, MomentInput
+from .widgets import ClockInput, DayInput, MomentInput
 
 DAY, MOMENT = date(2026, 10, 26), datetime(2026, 10, 26, 21, 4)
 SHOWN = {language: ('26.10.2026', '26.10.2026 21:04') for language in ('en', 'nb', 'tr')}
@@ -136,6 +136,20 @@ class DateInputTests(SimpleTestCase):
                     self.assertEqual((value.year, value.month, value.day), (2026, 11, 6), where)
                     self.assertIn(f'value="{typed}"', field.widget.render(name, value), where)
         self.assertGreater(found, 20)
+        times = [(f'{form.__module__}.{form.__name__}.{name}', field) for form in all_subclasses(forms.BaseForm)
+                 if form.__module__.split('.')[0] in apps for name, field in getattr(form, 'base_fields', {}).items()
+                 if isinstance(field, forms.TimeField) and not field.widget.is_hidden]
+        for where, field in times:
+            self.assertIsInstance(field.widget, ClockInput, where)
+            drawn = field.widget.render('at', field.to_python('21.04'))
+            self.assertIn('type="text"', drawn, where)
+            self.assertIn('value="21:04"', drawn, where)
+        self.assertGreater(len(times), 8)
+
+    def test_a_time_box_says_the_24_hour_clock_and_loses_no_second_it_is_given(self):
+        for given, shown in ((time(7, 5), '07:05'), (time(7, 5, 30), '07:05:30'), ('7.5x', '7.5x')):
+            self.assertInHTML(f'<input type="text" name="at" value="{shown}" placeholder="07:30" autocomplete="off" '
+                              'data-date-input="time">', ClockInput().render('at', given))
 
     def test_no_page_or_form_has_a_browser_date_box(self):
         found = []
@@ -145,7 +159,7 @@ class DateInputTests(SimpleTestCase):
                                                           for part in relative.parts) or is_test_module(relative):
                 continue
             for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
-                if re.search(r'''attrs=\{'type': '(date|datetime-local)'|type="(date|datetime-local)"''', line):
+                if re.search(r'''attrs=\{'type': '(date|time|datetime-local)'|type="(date|time|datetime-local)"''', line):
                     found.append(f'{path.relative_to(settings.BASE_DIR).as_posix()}:{number}')
         self.assertEqual(found, [])
 

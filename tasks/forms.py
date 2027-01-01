@@ -16,7 +16,7 @@ from core import platform
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.fields import LinesField, WithheldField
 from core.formsets import inlineformset_factory
-from core.widgets import DayInput, DependentSelect, NONE
+from core.widgets import ClockInput, DayInput, DependentSelect, NONE
 from farm import recording
 from farm.models import Batch, Site, Tank
 from farm.models.site import zone_of
@@ -31,7 +31,7 @@ from .models import (
 RECORD_HELP = _('The record the job ends in, at the unit under Location. The task leads to its form, and says whether it was '
                 'made.')
 DATE = DayInput()
-TIME = forms.TimeInput(attrs={'type': 'time'}, format='%H:%M')
+TIME = ClockInput()
 
 
 def shared_today():

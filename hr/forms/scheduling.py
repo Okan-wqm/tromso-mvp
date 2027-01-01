@@ -5,7 +5,7 @@ from django.utils.translation import gettext, gettext_lazy as _
 from core.crud import DRAFT, CodedFormMixin, TabbedForm, tab_fields
 from farm.models import Site
 from farm.stock.dates import site_today
-from core.widgets import DayInput
+from core.widgets import ClockInput, DayInput
 
 from .. import norway
 from ..models import Holiday, SchedulingSettings, Shift, WorkingTimeGroup
@@ -41,8 +41,8 @@ class ShiftForm(CodedFormMixin, TabbedForm):
         widgets = {
             'name': forms.TextInput(attrs={'placeholder': _('e.g. Morning')}),
             'code': forms.TextInput(attrs={'placeholder': _('e.g. MORN'), 'data-uppercase': ''}),
-            'starts_at': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
-            'ends_at': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+            'starts_at': ClockInput(),
+            'ends_at': ClockInput(),
         }
 
     def clean(self):
@@ -204,7 +204,7 @@ class SchedulingSettingsForm(TabbedForm):
             'absent_after_minutes': _('Minutes after the start with no clock-in before a person is shown as absent. '
                                       'Default 30.'),
         }
-        widgets = {'holiday_eve_from': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M')}
+        widgets = {'holiday_eve_from': ClockInput()}
 
     def clean_working_weekdays(self):
         days = self.cleaned_data['working_weekdays']

@@ -204,7 +204,7 @@ function Action({ action, csrfToken }: { action: ListAction; csrfToken: string }
 
 /** The shared date box's rule (frontend/date-input.ts): a day typed the European way is put dd.mm.yyyy. */
 function tidied(input: EventTarget | null) {
-  if (input instanceof HTMLInputElement && input.dataset.dateInput) input.value = tidy(input.value, input.dataset.dateInput === 'moment');
+  if (input instanceof HTMLInputElement && input.dataset.dateInput) input.value = tidy(input.value, input.dataset.dateInput);
 }
 
 /** The list's toolbar: the search and the filters as one GET form, and the Add link (also the Shift schedule's). On a phone

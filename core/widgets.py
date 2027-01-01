@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, time
 
 from django import forms
 from django.utils import formats
@@ -75,9 +75,10 @@ class Output(forms.Widget):
         return True
 
 
-# ---- a date and a moment, the European way in every language (owner rule) -------------------------------------------
+# ---- a date, a time and a moment, the European way in every language (owner rule) -------------------------------------------
 # A browser's own date box says a date in the browser's language, not the page's (11/06/2026 09:19 AM), so a date is a
-# text box typed and shown dd.mm.yyyy and a moment dd.mm.yyyy HH:MM (config/formats/<language>/formats.py, ISO read too),
+# text box typed and shown dd.mm.yyyy and a moment dd.mm.yyyy HH:MM; a browser's own time box asks an English reader for AM
+# or PM, so a time of the day is one too, HH:MM on the 24-hour clock (config/formats/<language>/formats.py, ISO read too),
 # an example as its placeholder; frontend/date-input.ts puts what is typed that way. Every form takes these
 # (core/tests_date_inputs.py).
 EXAMPLE = datetime(2026, 10, 26, 7, 30)
@@ -93,6 +94,23 @@ class DayInput(forms.DateInput):
     def get_context(self, name, value, attrs):
         context = super().get_context(name, value, attrs)
         context['widget']['attrs'].setdefault('placeholder', formats.localize_input(EXAMPLE.date()))
+        context['widget']['attrs'].setdefault('autocomplete', 'off')
+        context['widget']['attrs'].setdefault('data-date-input', self.kind)
+        return context
+
+
+class ClockInput(forms.TimeInput):
+    input_type = 'text'
+    kind = 'time'
+
+    def format_value(self, value):
+        if isinstance(value, time):
+            return value.strftime('%H:%M:%S' if value.second else '%H:%M')
+        return super().format_value(value)
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        context['widget']['attrs'].setdefault('placeholder', EXAMPLE.strftime('%H:%M'))
         context['widget']['attrs'].setdefault('autocomplete', 'off')
         context['widget']['attrs'].setdefault('data-date-input', self.kind)
         return context

@@ -314,9 +314,10 @@ def install():
     """The rules of every form's date, time and moment field (called once, from core apps): the shared boxes, the shape said
     in the error, the window, a day the calendar does not have told so, the one reading of a time, and a moment's time
     required."""
-    from .widgets import DayInput, MomentInput
+    from .widgets import ClockInput, DayInput, MomentInput
 
     forms.DateField.widget = DayInput
+    forms.TimeField.widget = ClockInput
     forms.DateTimeField.widget = MomentInput
     for field, shape in ((forms.DateField, SHAPE), (forms.DateTimeField, MOMENT_SHAPE), (forms.TimeField, CLOCK_SHAPE)):
         field.default_error_messages = {**field.default_error_messages, 'invalid': shape}

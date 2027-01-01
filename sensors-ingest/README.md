@@ -41,8 +41,23 @@ that names the wrong role never writes (the data-layering audit, L-14).
 
 - Compose (repository root): `docker compose --profile sensors up -d` starts `mosquitto`, `sensors-ingest` and the
   `node-red` field simulator. Files it needs under `.sensors/` are listed at the top of docker-compose.yml.
-- Settings (environment, see src/env.rs): `INGEST_DB` (libpq string WITHOUT password), `INGEST_DB_PASSWORD_FILE`,
-  `INGEST_SECRETS_DIR`, `INGEST_MQTT_CA_FILE`, `INGEST_HTTP`, `INGEST_BATCH_MS`, `INGEST_BATCH_MAX`, `INGEST_BATCH_BYTES`, `INGEST_QUEUE`, `INGEST_QUEUE_BYTES`.
+- Settings (environment; the table with their meaning is in src/env.rs). A value outside its range stops the start, and
+  the log says which setting and which range; a name that begins with `INGEST_` and is none of these is a warning there.
+  A farm sets one of them, the log's level (`INGEST_LOG` in farm.env): the others have the values they were measured with.
+
+  | Setting | Default | Range |
+  |---|---|---|
+  | `INGEST_DB` | none, required | a libpq string WITHOUT password |
+  | `INGEST_DB_PASSWORD_FILE` | `/run/secrets/sensors_ingest_db` | its first line is the password, never empty |
+  | `INGEST_SECRETS_DIR` | `/run/secrets` | a folder |
+  | `INGEST_MQTT_CA_FILE` | the image's CA bundle | a file |
+  | `INGEST_HTTP` | `0.0.0.0:8080` | an address and port |
+  | `INGEST_BATCH_MS` | 250 | 1 to 10000: a reading is on no page before its batch is stored |
+  | `INGEST_BATCH_MAX` | 20000 | 1 to 200000 messages |
+  | `INGEST_BATCH_BYTES` | 32 MiB | 1 MiB to 256 MiB |
+  | `INGEST_QUEUE` | 40000 | 20000 (the broker's `max_inflight_messages`) to 400000 messages |
+  | `INGEST_QUEUE_BYTES` | 64 MiB | 1 MiB to 4294967295 bytes |
+  | `RUST_LOG` | `info` | `error`, `warn`, `info`, `debug`, `trace`; any other word is taken as `info`, and an error in the log says so |
 - `GET /healthz` (container health check): 200 when the writer holds the lock, wrote to the database within 60 s, no
   reading has waited in memory for longer than its batch time and 60 s, and every broker connection is up. While
   readings wait longer than that no heartbeat is written either, so the pages and the alarm worker say that the ingest

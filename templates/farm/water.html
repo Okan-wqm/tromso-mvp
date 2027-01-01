@@ -81,7 +81,7 @@
 {% if days_url %}<p><a href="{{ days_url }}">{% trans "Temperature days used for withdrawal" %}</a></p>{% endif %}
 {% if history %}
 <p class="units-count"><span>{{ file_holds }}</span> <a href="{{ files.csv }}">{% trans "Download the samples (CSV)" %}</a> · <a href="{{ files.excel }}">{{ fw.for_excel }}</a></p>
-<div class="table-wrap ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Water samples, scrolls sideways" %}">
+<div class="table-wrap ui-table-wrap" tabindex="0" role="group" aria-label="{% trans "Water samples, scrolls sideways" %}">
   <table class="ui-table water-table">
     <thead>
       <tr>
@@ -120,7 +120,7 @@
 <p class="panel-help">{{ sampled_every }}</p>
 {% if sensors_failed %}<p class="notice notice-warning" role="status">{% trans "The live sensor values could not be read: the values below come from the water samples only." %}</p>{% endif %}
 {% if rows %}
-<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Waiting for a sample" %}">
+<div class="ui-table-wrap" tabindex="0" role="group" aria-label="{% trans "Waiting for a sample" %}">
   <table class="ui-table">
     <thead>
       <tr>
@@ -150,7 +150,7 @@
 {% else %}
 {% if sensors_failed %}<p class="notice notice-warning" role="status">{% trans "The live sensor values could not be read: the values below come from the water samples only." %}</p>{% endif %}
 {% if rows %}
-<div class="table-wrap ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Latest water values, scrolls sideways" %}">
+<div class="table-wrap ui-table-wrap" tabindex="0" role="group" aria-label="{% trans "Latest water values, scrolls sideways" %}">
   <table class="ui-table water-table">
     <thead>
       <tr>

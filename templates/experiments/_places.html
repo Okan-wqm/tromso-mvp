@@ -1,11 +1,11 @@
-{% load i18n experiments_words %}{% experiment_words as ew %}{% comment %} The Places tab of an experiment (experiments.resources.ExperimentPlacesView): how the tanks were given to the
+{% load headings i18n experiments_words %}{% experiment_words as ew %}{% comment %} The Places tab of an experiment (experiments.resources.ExperimentPlacesView): how the tanks were given to the
    replicates (the banner), a pool and a seed for the seeded deal (Randomise), and a row a replicate to place tanks by hand
    (with the reason), optionally on days of their own. A tank booked to another experiment on these days is shown with
    those days and cannot be chosen: a draft reserves its tanks. A tank placed here and not shown to the person now is listed
    under the rows (`kept`): saving keeps it. Once the experiment has started its places are shown as they
    are. What is stored is the tanks; a system is only a shortcut that adds its tanks. {% endcomment %}
 <section class="tab-panel experiment-places" data-panel="places" aria-labelledby="places-title"{% if places_form.errors or places.errors or places.non_form_errors %} data-has-errors{% endif %}>
-  <h3 class="panel-title" id="places-title">{{ ew.places }}</h3>
+  {% heading "panel-title" id="places-title" %}{{ ew.places }}{% endheading %}
   {% if allocation %}<p class="notice">{{ allocation }}</p>{% endif %}
   {% if frozen %}
   <p class="panel-help">{{ ew.the_experiment_has_started_its_tanks }}</p>
@@ -22,14 +22,14 @@
     {% if places_form.non_field_errors %}<div class="form-error" role="alert">{{ places_form.non_field_errors }}</div>{% endif %}
     {% if places.non_form_errors %}<div class="form-error" role="alert">{{ places.non_form_errors }}</div>{% endif %}
     {{ places.management_form }}
-    <h4 class="section-title">{{ ew.randomise }}</h4>
+    {% heading "section-title" sub=1 %}{{ ew.randomise }}{% endheading %}
     <p class="panel-help">{{ ew.choose_as_many_tanks_or_systems }}</p>
     <div class="form-grid">
       {% with field=places_form.pool %}{% include "registration/_field.html" %}{% endwith %}
       {% with field=places_form.seed %}{% include "registration/_field.html" %}{% endwith %}
     </div>
     <p><button type="submit" name="action" value="randomise" class="button button-ghost">{{ ew.randomise }}</button></p>
-    <h4 class="section-title">{{ ew.by_hand }}</h4>
+    {% heading "section-title" sub=1 %}{{ ew.by_hand }}{% endheading %}
     <div class="table-wrap">
       <table class="data-table grid-table">
         <thead><tr><th scope="col">{{ ew.replicate }}</th><th scope="col">{{ ew.tanks }}</th><th scope="col">{{ ew.add_the_tanks_of_a_system }}</th><th scope="col">{{ ew.from }}</th><th scope="col">{{ ew.until }}</th></tr></thead>

@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n %}
+{% load headings i18n %}
 {% comment %} Delete confirmation of a tab (core.crud.DeleteView), in a dialog or as a page. For records that
    are soft-deleted `plan` says what else is affected (core.softdelete).{% endcomment %}
 {% block title %}{% blocktrans trimmed %}Delete {{ object }}{% endblocktrans %}{% endblock %}
@@ -20,32 +20,32 @@
 
   {% for group in losing %}
   <section class="affected">
-    <h3>{% blocktrans trimmed with label=group.label link=group.link %}{{ label }} that lose their {{ link }}{% endblocktrans %} <span class="count">{{ group.records|length }}</span></h3>
+    {% heading "" %}{% blocktrans trimmed with label=group.label link=group.link %}{{ label }} that lose their {{ link }}{% endblocktrans %} <span class="count">{{ group.records|length }}</span>{% endheading %}
     <ul>{% for record in group.records %}<li>{{ record }}</li>{% endfor %}</ul>
   </section>
   {% endfor %}
   {% if plan %}
     {% for group in plan.deleted_groups %}
     <section class="affected">
-      <h3>{% blocktrans trimmed with label=group.label %}{{ label }} deleted with it{% endblocktrans %} <span class="count">{{ group.records|length }}</span></h3>
+      {% heading "" %}{% blocktrans trimmed with label=group.label %}{{ label }} deleted with it{% endblocktrans %} <span class="count">{{ group.records|length }}</span>{% endheading %}
       <ul>{% for record in group.records %}<li>{{ record }}</li>{% endfor %}</ul>
     </section>
     {% endfor %}
     {% for group in plan.detached_groups %}
     <section class="affected">
-      <h3>{% blocktrans trimmed with label=group.label link=group.link %}{{ label }} that lose their {{ link }}{% endblocktrans %} <span class="count">{{ group.records|length }}</span></h3>
+      {% heading "" %}{% blocktrans trimmed with label=group.label link=group.link %}{{ label }} that lose their {{ link }}{% endblocktrans %} <span class="count">{{ group.records|length }}</span>{% endheading %}
       <ul>{% for record in group.records %}<li>{{ record }}</li>{% endfor %}</ul>
     </section>
     {% endfor %}
     {% for group in plan.kept_groups %}
     <section class="affected">
-      <h3>{% blocktrans trimmed with label=group.label %}{{ label }} kept with it{% endblocktrans %} <span class="count">{{ group.count }}</span></h3>
+      {% heading "" %}{% blocktrans trimmed with label=group.label %}{{ label }} kept with it{% endblocktrans %} <span class="count">{{ group.count }}</span>{% endheading %}
       <p class="affected-note">{{ group.note }}</p>
     </section>
     {% endfor %}
     {% for group in plan.unlinked_groups %}
     <section class="affected">
-      <h3>{% blocktrans trimmed with label=group.label %}{{ label }} linked to it{% endblocktrans %} <span class="count">{{ group.records|length }}</span></h3>
+      {% heading "" %}{% blocktrans trimmed with label=group.label %}{{ label }} linked to it{% endblocktrans %} <span class="count">{{ group.records|length }}</span>{% endheading %}
       <p class="affected-note">{% trans "They keep the link, but it does not count while this is deleted; restoring it brings the link back." %}</p>
       <ul>{% for record in group.records %}<li>{{ record }}</li>{% endfor %}</ul>
     </section>

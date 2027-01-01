@@ -1,6 +1,6 @@
-{% load i18n dates %}{% comment %} The message a device sends while somebody listens to it (sensors/heard.py `listening`), on its Last message tab in both
+{% load headings i18n dates %}{% comment %} The message a device sends while somebody listens to it (sensors/heard.py `listening`), on its Last message tab in both
    looks: drawn by sensors.views.device_listening_part alone. What a device sends may be anything: shown as text, escaped. {% endcomment %}
-<h4 class="ui-form-group">{% trans "The message itself" %}</h4>
+{% heading "ui-form-group" sub=1 %}{% trans "The message itself" %}{% endheading %}
 {% if listening.on %}<p>{% trans "Listening" as on %}{% include "ui/_chip.html" with kind="ok" text=on only %} {% blocktrans trimmed with at=listening.until|site_clock:listening.device.site|date:"TIME_FORMAT" %}until {{ at }}. The newest message is shown here as it comes.{% endblocktrans %}</p>
 {% if not listening.message %}<p class="panel-help">{% trans "None has come yet since the listening began." %}</p>{% endif %}
 {% else %}<p class="panel-help">{% if listening.message %}{% trans "Nobody listens now. This is the last message of the time somebody did; it is removed a day after." %}{% else %}{% trans "Nobody listens now. A message is kept only while somebody listens: then the newest one is shown here as it comes." %}{% endif %}</p>
@@ -9,7 +9,7 @@
 {% if listening.message %}{% with message=listening.message %}
 <p>{% blocktrans trimmed with at=message.at|site_clock:listening.device.site|date:"DATETIME_FORMAT" size=message.size %}Received {{ at }}. Its size in bytes: {{ size }}.{% endblocktrans %}{% if message.cut %} {% blocktrans trimmed with shown=message.cut %}Only the first {{ shown }} are kept and shown.{% endblocktrans %}{% endif %}</p>
 <div class="more mono"><pre tabindex="0" role="region" aria-label="{% trans "The message itself" %}">{{ message.text }}</pre></div>
-{% if listening.paths %}<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Looked for at" %}"><table class="ui-table">
+{% if listening.paths %}<div class="ui-table-wrap" tabindex="0" role="group" aria-label="{% trans "Looked for at" %}"><table class="ui-table">
   <thead><tr><th scope="col">{% trans "Channel" %}</th><th scope="col">{% trans "Looked for at" %}</th></tr></thead>
   <tbody>{% for code, where in listening.paths %}<tr><td>{{ code }}</td><td class="mono">{{ where }}</td></tr>{% endfor %}</tbody>
 </table></div>{% endif %}

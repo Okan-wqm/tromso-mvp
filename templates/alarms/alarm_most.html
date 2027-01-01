@@ -25,7 +25,7 @@
 {% if people %}{% notice "info" %}<strong class="ui-notice-title">{{ people.title }}</strong>{{ people.text }}<ul class="ui-notice-items">{% for item in people.items %}<li>{{ item }}</li>{% endfor %}</ul>{% endnotice %}{% endif %}
 {% if tuned %}<p class="panel-help">{{ tuned_words }} {% for href, label in tuned %}<a href="{{ href }}">{{ label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 {% if lines %}
-<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+<div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
   <table class="ui-table">
     <thead><tr>{% for key, label, figure in columns %}<th scope="col"{% if figure %} class="num"{% endif %}>{{ label }}</th>{% endfor %}<th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
     <tbody>

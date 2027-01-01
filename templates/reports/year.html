@@ -31,7 +31,7 @@
   </ul>{% else %}<p>{% if found.not_set_up %}{% trans "Nothing is known to be missing: the site is not set up for its reports." %}{% else %}{% trans "Nothing: every report owed for the year so far is filed or closed." %}{% endif %}</p>{% endif %}{% endwith %}
 {% endplate %}
 {% if found.months %}{% trans "Month by month" as by_month %}{% plate by_month span=12 %}
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=by_month %}{{ name }}, scrolls sideways{% endblocktrans %}">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{% blocktrans trimmed with name=by_month %}{{ name }}, scrolls sideways{% endblocktrans %}">
     <table class="ui-table" data-cards>
       <thead><tr><th scope="col">{% trans "Month" %}</th>{% for name in found.headings %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
       <tbody>{% for month in found.months %}

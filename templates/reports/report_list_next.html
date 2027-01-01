@@ -54,7 +54,7 @@
 {% if chosen_kind %}
 <section class="ui-plate" data-span="12">
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="lines-title">{% trans "Where it stands" %}</h2>{% if kind_start_url %}<a class="ui-plate-link" href="{{ kind_start_url }}">{% trans "Start one" %} <span aria-hidden="true">→</span></a>{% endif %}</div>
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="lines-title">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="lines-title">
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "For" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col">{% trans "Why" %}</th></tr></thead>
       <tbody>
@@ -100,7 +100,7 @@
 
 <section class="ui-plate" data-span="12">
 {% if objects %}
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
     <table class="ui-table">
       <thead>
         <tr><th scope="col">{% trans "Report" %}</th><th scope="col">{% trans "For" %}</th><th scope="col">{% trans "Deadline" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr>

@@ -410,7 +410,7 @@ td.row-actions > * + * { margin-left: .75rem; }         /* the actions of a row 
 .notice ul { margin: .375rem 0 0; padding-left: 1.125rem; }
 .confirm-question { margin: 0 0 1rem; font-size: var(--fs-figure); font-weight: 600; color: var(--text-1); }
 .affected { margin: 0 0 1rem; padding: .75rem 1rem; border: 1px solid var(--line-hair); border-radius: var(--radius-control); background: var(--surface-sheet); }
-.affected h3 { margin: 0 0 .375rem; font-size: var(--fs-body); }
+.affected :is(h2, h3) { margin: 0 0 .375rem; font-size: var(--fs-body); }
 .affected .affected-note { margin: 0 0 .375rem; font-size: .875rem; }
 .affected .count {
   margin-left: .375rem;
@@ -1135,7 +1135,7 @@ a.grid-name:hover { color: var(--action); text-decoration: underline; }
 .db-structure td:not(.mono) { white-space: nowrap; }
 .db-structure td.mono { white-space: pre-wrap; overflow-wrap: anywhere; }
 .db-relations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.5rem; }
-.db-relations h5 { margin: 0 0 .5rem; font-size: var(--fs-body); }
+.db-relations h4 { margin: 0 0 .5rem; font-size: var(--fs-body); }
 .db-links { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
 
 /* Overview pages: counts that link to their list, and a breakdown */

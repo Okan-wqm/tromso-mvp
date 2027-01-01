@@ -4,6 +4,8 @@
 // with uPlot), reading its colours from the chart roles (--chart-*). An empty series says so in words, never a flat line.
 import { useId, type ReactNode } from 'react';
 
+import { Heading } from './Heading.js';
+
 export interface ChartKey {
   label: ReactNode;
   /** the categorical series colour 1..5 (--chart-s1 … --chart-s5); none: the ink (a key of every colour) */
@@ -35,7 +37,7 @@ export function ChartFrame({ title, now, nowStatus, keys, caption, label, values
   return (
     <figure className="ui-chart">
       <div className="ui-chart-head">
-        <h3>{title}</h3>
+        <Heading>{title}</Heading>
         {now ? <span className="ui-chart-now" data-status={nowStatus}>{now}</span> : null}
       </div>
       <div className="ui-chart-draw" role={interactive ? 'group' : 'img'} aria-label={label} aria-describedby={values && values.length ? id : undefined}>{children}</div>

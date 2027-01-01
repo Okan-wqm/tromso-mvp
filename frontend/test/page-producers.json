@@ -11,7 +11,8 @@
    "prodrest.pages.ts"
   ],
   "core.tests_paper": [
-   "paper.pages.ts"
+   "paper.pages.ts",
+   "structure.pages.ts"
   ],
   "core.tests_ui_look": [
    "look-switch.pages.ts"

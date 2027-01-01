@@ -46,7 +46,7 @@ export function Table<Row>({ label, columns, rows, rowKey, rowStatus, statusLabe
   const cards = !across && columns.length + (actions ? 1 : 0) > 2;
   return (
     <>
-      <div className="ui-table-wrap" tabIndex={0} role="region" aria-label={label}>
+      <div className="ui-table-wrap" tabIndex={0} role="group" aria-label={label}>
         <table className="ui-table" data-cards={cards ? '' : undefined}>
           <thead>
             <tr>

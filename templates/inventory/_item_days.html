@@ -1,7 +1,7 @@
 {% load i18n inventory %}{% comment %} An item's day-by-day book at a site (inventory/item.html), in either look: in the new look inside a
    plate. Its table scrolls in a frame a keyboard reaches. A medicine is never fed: its book has no feeding columns.
    {% endcomment %}{% if item.feed_id %}<p class="panel-help">{% trans "The feed fed is read from the feeding records of the site's units and drawn from its lots first expired first out; what the book could not cover is fed beyond the recorded stock." %}</p>{% endif %}
-<div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=item %}{{ name }}, scrolls sideways{% endblocktrans %}">
+<div class="table-wrap" tabindex="0" role="group" aria-label="{% blocktrans trimmed with name=item %}{{ name }}, scrolls sideways{% endblocktrans %}">
   <table class="data-table">
     <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col" class="num">{% trans "In" %}</th><th scope="col" class="num">{% trans "Out" %}</th>{% if item.feed_id %}<th scope="col" class="num">{% trans "Fed from the book" %}</th><th scope="col" class="num">{% trans "Fed beyond the book" %}</th>{% endif %}<th scope="col" class="num">{% trans "Count difference" %}</th><th scope="col" class="num">{% trans "At the end of the day" %}</th></tr></thead>
     <tbody>

@@ -1,5 +1,5 @@
 {% extends "crud/form.html" %}
-{% load i18n dates sensors_words %}
+{% load headings i18n dates sensors_words %}
 {% comment %} A device's form adds its last message and why it is silent (sensors/heard.py), with the message itself while
    somebody listens (sensors/_listening.html, asked for by itself); its channels on a tab of their own,
    read-only: each channel is edited on its own form;
@@ -9,13 +9,13 @@
 {% block extra_panels %}{% sensor_words as sw %}
 {% if object %}
 <section class="tab-panel" role="tabpanel" data-panel="heard">
-  <h3 class="panel-title">{{ sw.last_message }}</h3>
+  {% heading "panel-title" %}{{ sw.last_message }}{% endheading %}
   <p>{% include "ui/_chip.html" with kind=heard.status.0 text=heard.status.1 only %} {{ heard.when }}</p>
   {% for line in heard.counts %}<p class="panel-help">{{ line }}</p>{% endfor %}
   {% for why in heard.why %}<div class="ui-notice" data-tone="warning">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{{ why }}</div></div>{% endfor %}
   {% if heard.rows %}
-  <h4 class="ui-form-group">{{ sw.what_each_channel_read }}</h4>
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ sw.what_each_channel_read }}">
+  {% heading "ui-form-group" sub=1 %}{{ sw.what_each_channel_read }}{% endheading %}
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ sw.what_each_channel_read }}">
     <table class="ui-table">
       <thead><tr><th scope="col">{{ sw.channel }}</th>{% if heard.values %}<th scope="col" class="num">{{ sw.value }}</th><th scope="col">{{ sw.measured }}</th>{% endif %}<th scope="col">{{ sw.state }}</th></tr></thead>
       <tbody>
@@ -31,7 +31,7 @@
   {% if listening %}<div data-poll="{{ listening.url }}" data-poll-every="{{ listening.seconds }}" data-poll-state="loading" data-poll-skip-same><p class="panel-help">{{ listening.loading }}</p></div>{% endif %}
 </section>
 <section class="tab-panel" role="tabpanel" data-panel="channels">
-  <h3 class="panel-title">{{ sw.channels }}</h3>
+  {% heading "panel-title" %}{{ sw.channels }}{% endheading %}
   {% if channels %}
   <div class="table-wrap">
     <table class="data-table">
@@ -46,7 +46,7 @@
   {% else %}<p class="panel-help">{{ sw.no_channels_yet_add_them_on }}</p>{% endif %}
 </section>
 <section class="tab-panel" role="tabpanel" data-panel="placement">
-  <h3 class="panel-title">{{ sw.placement }}</h3>
+  {% heading "panel-title" %}{{ sw.placement }}{% endheading %}
   <p class="panel-help">{% if placed_at %}{{ sw.placed_at }}: {% for place in placed_at %}{{ place }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% else %}{{ sw.not_placed_out_of_the_water }}{% endif %}
   {% if perms.sensors.add_binding %}<a class="button button-ghost" href="{% url 'sensors:device_move' %}?device={{ object.pk }}">{% include "icons/_icon.html" with name="target" %}{{ sw.move_device }}</a>{% endif %}</p>
   {% if placement_history %}

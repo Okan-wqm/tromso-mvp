@@ -10,6 +10,7 @@
 // every word comes from the server.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { Heading } from './Heading.js';
 import { Icon } from './Icon.js';
 import { Notice } from './States.js';
 
@@ -67,11 +68,11 @@ export function RowGrid({ prefix, management, legend, caption, columns, removeLa
   const cards = columns.length > 4;
   return (
     <div className="ui-form-grid-rows" data-wide="">
-      {caption ? <h3 className="ui-form-group">{legend}</h3> : null}
+      {caption ? <Heading className="ui-form-group">{legend}</Heading> : null}
       {errors.length ? <Notice tone="critical"><ul className="errorlist">{errors.map((each) => <li key={each}>{each}</li>)}</ul></Notice> : null}
       {management.map((each) => <input key={each.name} type="hidden" name={each.name} value={each.name === total ? String(all.length) : each.value} />)}
       {all.length ? (
-        <div className="ui-table-wrap" tabIndex={0} role="region" aria-label={legend}>
+        <div className="ui-table-wrap" tabIndex={0} role="group" aria-label={legend}>
           <table className="ui-table grid-table" data-cards={cards ? '' : undefined}>
             <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}
               {columns.length < width ? <th scope="col"><span className="sr-only">{removeLabel}</span></th> : null}</tr></thead>

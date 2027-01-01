@@ -744,7 +744,7 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
    from the chart roles (chart-*); the frame never draws data. */
 .ui-chart { display: flex; flex-direction: column; min-width: 0; margin: 0; }
 .ui-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); padding: 10px 14px var(--space-1); }
-.ui-chart-head h3 { margin: 0 auto 0 0; font-family: var(--font-display); font-size: var(--fs-body); font-weight: 600; line-height: 1.2; }
+.ui-chart-head :is(h2, h3) { margin: 0 auto 0 0; font-family: var(--font-display); font-size: var(--fs-body); font-weight: 600; line-height: 1.2; }
 .ui-chart-now { font-size: var(--fs-small); font-weight: 700; white-space: nowrap; }
 .ui-chart-now[data-status="critical"] { color: var(--crit-text); }
 .ui-chart-now[data-status="warning"] { color: var(--warn-text); }
@@ -839,7 +839,7 @@ a.ui-chart-mark { cursor: pointer; }
 
 /* The delete confirmation (the new look's ConfirmDelete): its question large, each group of the delete plan under its head. */
 .ui-confirm-question { margin: 0; font-family: var(--font-display); font-size: var(--fs-tab); font-weight: 600; }
-.ui-confirm-group h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-label); }
+.ui-confirm-group :is(h2, h3) { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-label); }
 
 /* Stacked bar (frontend/islands/ui/StackedBar.tsx, templates/ui/_stack.html): one whole cut into its parts, each segment
    as long as its share (an SVG whose viewBox is the whole), its tone's colour; a hairline of the sheet between two
@@ -1040,6 +1040,11 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
   .content .op-void { padding: 14px var(--space-3); margin-block: -14px; margin-right: calc(-1 * var(--space-3)); }
   .content summary { padding-block: var(--space-3); margin-block: calc(-1 * var(--space-3)); }
 }
+
+/* The other sampling points of a unit's chart (templates/farm/_unit_chart.html), one under another: 17 px of words was the
+   whole of a target. */
+.unit-chart-points :is(a, strong) { display: inline-flex; align-items: center; min-width: 24px; min-height: 28px; }
+@media (pointer: coarse) { .unit-chart-points a { min-width: 44px; min-height: 44px; } }
 
 /* Paper, both looks: a list is carried to the pens or handed to an inspector, printed from its own page. What can only be
    pressed stays off it: the pinned actions lay over the row's last values. What a colour's fill says is printed with its

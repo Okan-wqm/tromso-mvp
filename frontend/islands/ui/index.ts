@@ -4,6 +4,7 @@
 export { Icon, type IconName } from './Icon.js';
 export { Button, LinkButton, type ButtonProps, type ButtonVariant } from './Button.js';
 export { Chip, type ChipKind, type ChipStatus, type ChipState } from './Chip.js';
+export { Heading } from './Heading.js';
 export { Plate, Plates, type PlateProps, type Span } from './Plate.js';
 export { Tile, Tiles, type TileProps } from './Tiles.js';
 export { Table, CellLines, type Column, type TableProps } from './Table.js';

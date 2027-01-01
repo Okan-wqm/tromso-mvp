@@ -16,7 +16,7 @@ import { FormWords } from '../ui/Field.js';
 import { tidy } from '../../date-input.js';
 import { DRAFT } from '../../redraw.js';
 import {
-  Acknowledge, AuditItem, Button, Checkbox, CheckboxGroup, Chip, type ChipKind, EmptyState, FileField, FixedField, type IconName,
+  Acknowledge, AuditItem, Button, Checkbox, CheckboxGroup, Chip, type ChipKind, EmptyState, FileField, FixedField, Heading, type IconName,
   LinkButton, LinkList, List, ListCellView, type ListColumn, ListItem, type ListRow, LoadingState, Notice, PermissionMatrix, RadioGroup,
   RemoveBox, RowGrid, type GridRowOf, SelectField, sendDraft, ServerForm, Table, Tabs, TextField,
 } from '../ui/index.js';
@@ -394,7 +394,7 @@ function OwnForm({ block: given, csrfToken, optional }: { block: FormBlock; csrf
             case 'fields':
               return <div key={index} className="ui-form-grid">{part.fields.map((field) => <FieldOf key={field.name} field={field} optional={optional} source={() => undefined} />)}</div>;
             case 'heading':
-              return <h3 key={index} className="ui-form-group">{part.text}</h3>;
+              return <Heading key={index} className="ui-form-group">{part.text}</Heading>;
             case 'help':
               return <p key={index} className="help">{part.text}</p>;
             case 'button':
@@ -428,7 +428,7 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
     case 'help':
       return <p className="help">{block.text}</p>;
     case 'heading':
-      return <h3 className="ui-form-group">{block.text}</h3>;
+      return <Heading className="ui-form-group">{block.text}</Heading>;
     case 'notice':
       // an info notice is a sentence to read (a message quoted, a fact of the dialog), never a pending state: the info
       // glyph, not neutral's hourglass; its own line breaks kept (a message of several lines)
@@ -442,7 +442,7 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
     case 'table':
       return (
         <>
-        {block.caption ? <h3 className="ui-form-group">{block.label}</h3> : null}
+        {block.caption ? <Heading className="ui-form-group">{block.label}</Heading> : null}
         <Table<ListRow> label={block.label} rows={block.rows} rowKey={(row) => row.key}
           columns={block.columns.map((column, index) => ({ key: column.key, label: column.label, numeric: Boolean(column.numeric),
             rowHeader: index === 0, render: (row: ListRow) => { const cell = row.cells[column.key]; return cell ? <ListCellView cell={cell} /> : null; } }))} />
@@ -547,7 +547,7 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
       {tab.help ? <p className="help" data-wide="">{text(tab.help)}</p> : null}
       {tab.fieldsets.map((fieldset, index) => (
         <Fragment key={fieldset.label || `plain-${index}`}>
-          {fieldset.label ? <h3 className="ui-form-group">{fieldset.label}</h3> : null}
+          {fieldset.label ? <Heading className="ui-form-group">{fieldset.label}</Heading> : null}
           {fieldset.help ? <p className="help" data-wide="">{text(fieldset.help)}</p> : null}
           {fieldset.fields.map(fieldOf)}
         </Fragment>

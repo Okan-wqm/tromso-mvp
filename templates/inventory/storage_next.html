@@ -46,7 +46,7 @@
 {% endif %}
 <section class="ui-plate" data-span="{% if s.values %}8{% else %}12{% endif %}">
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="on-hand-title">{% trans "On hand per site" %}</h2></div>
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="on-hand-title">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="on-hand-title">
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Site" %}</th><th scope="col">{% trans "Item" %}</th><th scope="col" class="num">{% trans "On hand" %}</th><th scope="col" class="num">{% trans "Fed, last 7 days" %}</th><th scope="col" class="num">{% trans "Days of cover" %}</th></tr></thead>
       <tbody>
@@ -135,7 +135,7 @@
 {% else %}
 <div class="ui-plates">
 <section class="ui-plate" data-span="12">
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Location" %}</th><th scope="col">{% trans "Item" %}</th><th scope="col">{% trans "Lot" %}</th><th scope="col">{% trans "Expiry date" %}</th><th scope="col" class="num">{% trans "On hand" %}</th><th scope="col">{% trans "Last movement" %}</th><th scope="col" class="num">{% trans "Value" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
@@ -200,7 +200,7 @@
 <div class="ui-plates">
 <section class="ui-plate" data-span="12">
   <div class="ui-plate-body"><p class="ui-cell-sub">{% trans "The feed given, read from the feeding records: the store's book draws it from the site's lots, first expired first out." %}</p></div>
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Site" %}</th><th scope="col">{% trans "Feed" %}</th><th scope="col" class="num">{% trans "Feed given" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
@@ -219,7 +219,7 @@
 {% else %}
 <div class="ui-plates">
 <section class="ui-plate" data-span="12">
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Operation" %}</th><th scope="col">{% trans "Lines" %}</th><th scope="col">{% trans "Supplier" %}</th><th scope="col">{% trans "Recorded by" %}</th><th scope="col">{% trans "Notes" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
@@ -265,7 +265,7 @@
   <div class="ui-plate-body"><p class="ui-cell-sub">{% blocktrans trimmed with name=operation.created_by.get_username|default:"system" when=operation.created_at|company_clock|date:"DATETIME_FORMAT" %}Counted by {{ name }}, recorded {{ when }}{% endblocktrans %}{% if operation.notes %} · {{ operation.notes }}{% endif %}{% if operation.is_deleted %} · {% blocktrans trimmed with reason=operation.void_reason %}voided: {{ reason }}{% endblocktrans %}{% endif %}</p>
   {% if operation.is_deleted %}{% elif not entry.variances %}<p>{% trans "Nothing was there, and the book had nothing." %}</p>{% endif %}</div>
   {% if not operation.is_deleted and entry.variances %}
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="count-{{ forloop.counter }}">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="count-{{ forloop.counter }}">
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Item" %}</th><th scope="col">{% trans "Lot" %}</th><th scope="col" class="num">{% trans "Book" %}</th><th scope="col" class="num">{% trans "Counted" %}</th><th scope="col" class="num">{% trans "Difference" %}</th></tr></thead>
       <tbody>

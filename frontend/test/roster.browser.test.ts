@@ -25,6 +25,13 @@ const classic = () => `<!doctype html><html lang="en"><head><meta charset="utf-8
 <thead><tr><th scope="col">Employee</th>${WEEK.map((day) => `<th scope="col" class="roster-day">${day.weekday}<span class="row-sub">${day.key.slice(8)}.11.</span></th>`).join('')}<th scope="col" class="num">Planned (h)</th></tr></thead>
 <tbody><tr><th scope="row"><span class="row-title">Test Divertechnician-Haugland</span><span class="row-sub">Test Hall A</span></th>${WEEK.map((day) =>
     `<td class="roster-cell" data-weekday="${day.weekday}" data-roster-cell><a class="roster-add" href="#">+</a></td>`).join('')}<td class="num">0</td></tr></tbody></table></div></main></body></html>`;
+// the classic paint bar with its script
+const PAINT = ['class="roster-paint" data-roster-paint hidden>', '<input type="hidden" name="shift" value="">', 'data-shift="{{ shift.pk }}" aria-pressed="false"',
+  '<button type="button" class="button button-ghost" data-roster-clear>', '<button type="submit" class="button button-inline">'];
+const painted = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>classic</title>${linksOf('app_base.html')}<link rel="stylesheet" href="/css/hr.css"></head><body><main class="content">
+<form method="post" action="/plan" ${PAINT[0]}${PAINT[1]}<button type="button" class="shift-chip" data-shift="5" aria-pressed="false">TD</button>${PAINT[3]}Clear selection</button>${PAINT[4]}Apply to the selected days</button></form>
+<table class="data-table roster" data-roster><tbody><tr><th scope="row">Test Person</th>${WEEK.map((day) => `<td class="roster-cell" data-roster-cell data-cell="1:${day.key}"><a class="roster-add" href="#">+</a></td>`).join('')}</tr></tbody></table>
+</main><script type="module" src="/js/roster.js"></script></body></html>`;
 
 test('the roster grid in a browser', { skip: skipWithout(BROWSERS) }, async (t) => {
   const server = await serve((theme, language) => islandPage('rostergrid', ROSTER_PROPS, theme, language, 'Shift schedule'));
@@ -81,6 +88,37 @@ test('the roster grid in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
       assert.equal(await tab.locator('[aria-pressed="true"]').count(), 0);
       assert.equal(await tab.locator('button.ui-roster-pick').count(), 0, 'the cells are links again');
       await tab.close();
+    });
+
+    await t.test('the classic look: nothing to apply without a shift and a day, and the button says so', async () => {
+      assert.deepEqual(mirrors('hr/roster.html', ...PAINT, 'data-cell="{{ row.employee.pk }}:'), [], 'the classic paint is the template\'s');
+      const page = await serve(() => painted(), []);
+      const at = page.address();
+      const tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      try {
+        await tab.goto(`http://127.0.0.1:${typeof at === 'object' && at ? at.port : 0}/page/industry/en`);
+        await tab.waitForSelector('form[data-roster-paint]:not([hidden])');
+        const off = () => tab.isDisabled('button[type="submit"]');
+        assert.equal(await off(), true, 'nothing chosen');
+        await tab.click('button[data-shift="5"]');
+        assert.equal(await off(), true, 'a shift, no day');
+        await tab.click('td[data-cell="1:2026-11-23"] a');
+        assert.equal(await off(), false);
+        await tab.click('button[data-roster-clear]');
+        assert.equal(await off(), true, 'the days taken away');
+        await tab.click('td[data-cell="1:2026-11-23"] a');
+        await tab.click('button[data-shift="5"]');
+        assert.equal(await off(), true, 'the shift taken away');
+        await tab.click('button[data-shift="5"]');
+        await tab.click('td[data-cell="1:2026-11-24"] a');
+        await tab.evaluate(() => { document.addEventListener('submit', (event) => event.preventDefault()); });
+        await tab.click('button[type="submit"]');
+        assert.deepEqual(await tab.evaluate(() => [...new FormData(document.querySelector('form') as HTMLFormElement).entries()].map(([k, v]) => [k, String(v)])),
+          [['shift', '5'], ['cells', '1:2026-11-24']]);
+      } finally {
+        await tab.close();
+        page.close();
+      }
     });
 
     for (const look of ['next', 'classic']) {

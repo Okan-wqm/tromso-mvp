@@ -63,8 +63,11 @@ RETITLED = {'Economic feed conversion ratio: the feed given per kg of fish kept,
 #   85.0 g 15 days ago, 10 kg a day since, within the ration), is the farm's one such unit: 1,170 kg, 11.7 kg/m³.
 # Words every card that had them says differently since (1.1.2027):
 # - a species has one name for a reader, its common name in English (Species.shown_name); the cards said its local one;
-# - "no treatment" was untrue for who may not read a trial's: what there is to show is said, the same to everyone.
-REWORDED = [(re.compile(r'^Laks(?= ·|$)'), 'Atlantic salmon'),
+# - "no treatment" was untrue for who may not read a trial's: what there is to show is said, the same to everyone;
+# - no value is one mark everywhere, "–" (core.tests_templates, PagePartsTests); the cards had a longer dash.
+NO_VALUE = (re.compile('^—$'), '–')
+REWORDED = [NO_VALUE,
+            (re.compile(r'^Laks(?= ·|$)'), 'Atlantic salmon'),
             (re.compile(r'^No treatment in this unit in the last (.*)$'), r'No treatment in this unit to show from the last \1')]
 AS_STOCKED = re.compile(r'as stocked <day-\d+>')
 MEASURED = re.compile(r'(weighed|as stocked) <day-\d+>')
@@ -78,6 +81,7 @@ def decided(recorded, now):
     recorded_biomass = next((value for label, value in recorded if label == 'Biomass'), None)
     estimated = [['Biomass', ESTIMATED_BIOMASS.get(recorded_biomass)]] == [pair for pair in now if pair[0] == 'Biomass']
     for label, value in recorded:
+        value = NO_VALUE[0].sub(NO_VALUE[1], value)
         if estimated and label == 'Biomass':
             found.append([label, ESTIMATED_BIOMASS[value]])
         elif estimated and label == 'Avg. weight':

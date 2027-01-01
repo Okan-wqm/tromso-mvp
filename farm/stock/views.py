@@ -150,6 +150,7 @@ def production_units(request):
     site_options = sorted(((key, name) for key, name in sites.items() if key != NO_SITE), key=lambda item: item[1])
     if NO_SITE in sites:
         site_options.append((NO_SITE, sites[NO_SITE]))
+    round_site = params['site'] or (next(iter(sites)) if len(sites) == 1 else '')
     kinds_present = {unit.kind for unit in units}
     drawer_unit = next((unit for unit in units if str(unit.pk) == params['unit']), None)
     feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else ())
@@ -185,6 +186,8 @@ def production_units(request):
         can_record=request.user.has_perm(RECORD), can_void=request.user.has_perm(VOID),
         can_setup=request.user.has_perm('farm.view_tank'),
         new_batch_url=reverse('farm:stock_input') + _with_query(_query(params, unit='')),
+        # the day's dead on one page (farm/stock/mortality_round.py), of the site filtered by or the only one there is
+        round_url=reverse('farm:mortality_round') + _with_query('' if round_site in ('', NO_SITE) else f'site={round_site}'),
     )
     if drawer_unit is not None:
         context.update(_drawer(request, drawer_unit, stock.get(drawer_unit.pk), feeding.get(drawer_unit.pk),

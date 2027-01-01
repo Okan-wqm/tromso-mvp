@@ -449,8 +449,18 @@ td.wq-was-warning, .wq-value.wq-was-warning { color: var(--warn-text); font-weig
 .water-point { margin: 0 0 .75rem; font-size: var(--fs-figure); }
 .round-scope { margin: 0 0 1.5rem; }
 .round-table td { padding: .375rem .5rem; }
-.round-table td.field { margin: 0; }
+.round-table td.field { display: table-cell; margin: 0; }          /* a field of the new look is a column of its own (ds.css) */
 .round-table input { width: 100%; min-width: 5.5rem; }
+/* The mortality round (templates/farm/mortality_round.html): what is asked of a row belongs to it, and on a phone, where a row is a
+   card (ds.css, data-cards), the number and the cause stand side by side and the remark under them. */
+.dead-table td.field { display: table-cell; margin: 0; }
+.dead-table :is(input, select) { width: 100%; min-width: 5.5rem; }
+.dead-table .dead-said > td { border-top: 0; }
+@media (max-width: 639px) {
+  .dead-table.ui-table[data-cards][data-cards] > tbody > tr { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .dead-table.ui-table[data-cards][data-cards] > tbody > tr > td.field:not(.dead-remark) { grid-column: auto; }
+  .dead-table .dead-remark { grid-column: 1 / -1; }
+}
 .data-table tbody tr.group-row th { background: var(--surface-sunken); color: var(--text-1); }
 
 /* The calculator (templates/farm/water_calculator.html and farm/calculator/), laid out as the source's: where the

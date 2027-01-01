@@ -433,6 +433,82 @@ class MortalityForm(OperationForm):
             withdrawal_ack=data['withdrawal_ack'])
 
 
+class MortalityRoundForm(ServiceErrors, forms.Form):
+    """What the rows of a mortality round share: the day the fish died on, the site's today unless changed. `lost`: what was
+    typed on rows that can no longer be drawn (farm/stock/mortality_round.py)."""
+
+    token = forms.UUIDField(widget=forms.HiddenInput)
+    opened_on = forms.DateField(required=False, widget=forms.HiddenInput)
+    # a changed day draws the rows again, with what is recorded on it
+    date = forms.DateField(label=_('Date'), widget=DayInput(attrs={'data-refresh': DRAFT}))
+
+    def __init__(self, *args, today, lost=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lost = lost
+        self.fields['token'].initial = uuid.uuid4()
+        self.fields['date'].initial = self.fields['opened_on'].initial = today
+
+    def clean(self):
+        if self.lost:
+            self.add_error(None, _('Dead fish were entered on a row that is no longer here (%(counts)s): its unit or its batch was '
+                                   'moved, closed or voided since this page was opened. Nothing is saved yet: check those fish, '
+                                   'then record the other rows.') % {'counts': ', '.join(self.lost)})
+        return super().clean()
+
+
+class MortalityRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
+    """One batch in one unit of a mortality round: the dead, their cause and a remark, with the questions of its own. Its
+    prefix names both (`prefix_of`). `share`: the batch there now (farm.stock.read.BatchShare), None when it left since the
+    page was opened; `dead`: its deaths of the day recorded already, whose ids travel with the row (`shown_mark`), so that
+    what somebody else recorded meanwhile is asked about (farm/stock/unusual.py)."""
+
+    count = FishField(label=_('Dead fish'), min_value=0, required=False)
+    cause = forms.ChoiceField(label=pgettext_lazy('mortality', 'Cause'), choices=MortalityCause.choices, required=False,
+                              initial=MortalityCause.UNKNOWN)
+    notes = forms.CharField(label=_('Remark'), max_length=2000, required=False)
+    shown_mark = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    ack_fields = ('unusual_ack',)
+    none_dead = False                   # 0 was typed: looked, and found none dead
+
+    def __init__(self, *args, unit, batch, share=None, dead=(), **kwargs):
+        super().__init__(*args, prefix=self.prefix_of(unit.pk, batch.pk), **kwargs)
+        self.unit, self.batch, self.share, self.dead = unit, batch, share, dead
+        self.fields['shown_mark'].initial = ','.join(str(line.operation_id) for line in dead)
+
+    @staticmethod
+    def prefix_of(unit_id, batch_id):
+        return f'dead-{unit_id}-{batch_id}'
+
+    def entered(self):
+        """Whether the row records anything: a row without a number, or with 0, is skipped (no record says "looked, none
+        dead")."""
+        return bool(self.cleaned_data.get('count'))
+
+    def clean(self):
+        data = super().clean()
+        if 'count' in self.errors:
+            return data
+        self.none_dead = data.get('count') == 0
+        if data.get('count'):
+            if not data.get('cause') and 'cause' not in self.errors:
+                self.add_error('cause', self.fields['cause'].error_messages['required'])
+        elif data.get('notes') or data.get('cause') not in ('', None, MortalityCause.UNKNOWN):
+            self.add_error('count', _('Enter the number of dead fish: a cause or a remark is kept with dead fish only.'))
+        else:
+            # A skipped row holds nothing: neither its 0 nor the cause it was drawn with, which a round sent twice would
+            # otherwise be told was changed (core.already).
+            data['count'], data['cause'] = None, ''
+        return data
+
+    def row(self, opened):
+        """What the service is told of it (services.DeadRow), the page opened on the day `opened`."""
+        data = self.cleaned_data
+        return services.DeadRow(
+            self.unit, self.batch, data['count'], data['cause'], data['notes'], withdrawal_ack=data['withdrawal_ack'],
+            answer=unusual.Answer(data['unusual_ack'], opened, frozenset(filter(None, data['shown_mark'].split(',')))))
+
+
 class CullForm(OperationForm):
     count = FishField(label=_('Culled fish'))
     reason = forms.ChoiceField(label=_('Reason'), choices=CullReason.choices, help_text=CAUSE_HELP)

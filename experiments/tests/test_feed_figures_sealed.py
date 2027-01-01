@@ -15,6 +15,7 @@ from django.urls import reverse
 
 from core import sealing
 from core.island_props import props_of
+from core.testing import NoMidnightInside
 from farm import withdrawal_gate
 from farm.feeding import read as feeding_read
 from farm.handling import check
@@ -37,8 +38,9 @@ LAST_FED = 'The fish were last fed inside confidential work that is not shared w
 
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
-class PastCell(TestCase):
-    """The world, its readers and what they are told of T-05, a cell of X's until `until` days ago."""
+class PastCell(NoMidnightInside, TestCase):
+    """The world, its readers and what they are told of T-05, a cell of X's until `until` days ago: counted from the day the
+    class is made on, so no midnight of the company's passes inside it."""
     until = CELL_UNTIL
 
     @classmethod

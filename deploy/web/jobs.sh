@@ -10,8 +10,9 @@
 #                                   day per transaction, no day begun past four fifths of the time limit, the rest
 #                                   the next turn's)
 #   once a day                      sensors_housekeeping: dead letters older than 90 days, never one refused as too
-#                                   old (it holds a reading); clearsessions: expired
-#                                   sign-ins (Django's own); clear_kept_sendings: what create forms held, kept
+#                                   old (it holds a reading), and the message kept of a device somebody listened to;
+#                                   clearsessions: expired sign-ins (Django's own); clear_kept_sendings: what create
+#                                   forms held, kept
 #                                   with their keys for ENTRY_KEY_SENT_DAYS (30) to answer a second sending (core.already)
 # A job has JOBS_TIMEOUT_SECONDS (300) at most: then it is sent SIGTERM, and SIGKILL KILL_GRACE seconds later, and
 # counts as failed, so a job that hangs holds the others up for that long and no longer. Five minutes: the longest of

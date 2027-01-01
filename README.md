@@ -758,6 +758,13 @@ balances), by the platform owner."): a stock operation and its void, a feeding, 
 treatment, a lice count, a health event, a movement of the store, a harvest plan, a protocol assignment and an
 experiment's day 0 (`farm/tests/test_window_refusals.py`). A form sent twice records once (the form's key, stored with it in `entry_keys`).
 
+**After a save** the message says what was recorded and, in a sentence of its own, what the unit holds now
+(`stock.views.state_now`, called by the stock operations, a feeding, a treatment of one unit and a water sample of a unit's
+point): "C-01 now: 2,000 fish, mean weight 125 g (weighed 02.12.2026), last fed today (08:30); 9,960 cleaner fish, …". The weight
+is the last measured one with its day, never today's estimate; an emptied unit says "no fish". Fish that all went to one
+unit are said at both ends. The last feeding is said to who may read the feedings, the rest to who may read the stock; of
+a unit whose fish data is withheld from the person nothing more is said.
+
 **The opening balance** (F-197; Company › Administration › Opening balances, `/administration/opening-balances/`): the fish
 a farm already has on the day it starts using the platform. The platform owner (Platform settings: Edit; nobody else, checked
 in the view and in the service) registers each batch with the stocking dialog's form and unit rows plus the takeover day,
@@ -2212,7 +2219,9 @@ changes; the drawer shows it next to the weighing in its operations, and Records
 system), a line per batch: fish and estimated biomass, the estimated and the measured average (weighed when, drift
 mark), the temperature with its age and whether it is the unit's or a loop's (Record water sample), the protocol and
 which row applied ("via unit T-01", "via batch B-2026-001", "via B-2026-001 in T-01"), the band, feed and pellet,
-the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg, fed today, what is left and the
+the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg, fed today
+with when the fish were last fed ("last fed today (08:30)", else the day and the hour; "no time recorded" for a feeding
+entered without one: `handling.check.last_fed_said` over the one reader, `feeding.read.last_fed_in`), what is left and the
 next meal (the one rule above); a unit without a ration says why in the row. Cleaner fish beside production fish without a feeding table
 of their own (no protocol row applies to them: they eat what the salmon leave, their own feed block and the lice) are
 no fault (cleaner fish alone in a unit, a hatchery's tank of lumpfish, are its production fish: no table is a gap, said
@@ -2279,7 +2288,9 @@ or a gram of the book (only measured weights enter it).
 units, or **Record feeding** on the list (it lists the units with fish). The dialog has the date (the
 farm's today), the feed (the active feeds; those whose suitability rows suit the fish's species and
 average weight first, the others under "Other active feeds": choosing one of those is allowed and
-noticed), the kilos (`0.035` for 35 g), meals, time, feeder (a feeder of the unit's site) and notes; in a unit
+noticed, at the field as soon as it is chosen and again after the save, `FeedingForm.unlisted_said`; the dialog is drawn
+again, nothing saved, when the day, the feed or whom it is for changes, so the feeds, the split and a fast follow the
+day), the kilos (`0.035` for 35 g), meals, time, feeder (a feeder of the unit's site) and notes; in a unit
 that holds cleaner fish, or held them on a day that may still be dated, also **Fed to** (production fish, cleaner fish, or
 "as the feed suits": the only fish there on the feeding's day, else the cleaner fish's when the feed suits only them). Whose
 feed it is, which feeds suit and how it is split are asked of the fish of the feeding's own day, never of those there now
@@ -6628,8 +6639,13 @@ What works:
   the messages refused as late as its last ones, with the reason, and a clock far off (`alarms/clock.py`). It works out
   nothing of its own: device status, ingest state, dead letters and channel state are read where they are kept. The
   values need Sensor readings: Read, the reasons of a refusal Dead letters: Read; a channel of a hidden trial leaves no
-  sign. The message itself is not shown: the ingest keeps none that it took (a second step, with a change of the
-  contract). The page does not follow by itself: it says as of when it is.
+  sign. The page does not follow by itself: it says as of when it is.
+  **Listen for ten minutes**, on the same tab, shows the message itself, as text, beside where each channel is looked for,
+  so a wrong path is seen and mended; it asks again every 5 seconds by itself (`frontend/poll.ts`). The ingest keeps a
+  message only while somebody listens, the newest one, its first 4096 bytes (`sensors_device_listening`, contract version
+  4): every message of every device would be gigabytes of the database's log a day. No reading waits for it. For who may
+  edit the device, read sensor values and see every channel of it, since a message holds them all; anybody else finds no
+  word of it. Listening is logged; what was kept goes a day after it ended (`manage.py sensors_housekeeping`).
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly
   the drawn buckets; `sensors:chart_data` gives the same chart as data for the redesigned page behind `?ui=next`:
   `sensors/chart.py` `data`, exactly what the SVG draws, each manual sample with its source, meter or lab, the fish's
@@ -7039,7 +7055,8 @@ the device.
   a judged water quantity without an active "No fresh value" rule (`sensors.W001`), of the sensor data's storage
   (`sensors.W002`, Storage), of devices of two gateways whose topics can name the same message (`sensors.W003`) and of a
   connection whose secret file is not a broker's password file, `mqtt_...` (`sensors.W004`: the ingest reads no other file for a broker); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
-  one refused as too old (it holds a reading, kept for ever like the readings).
+  one refused as too old (it holds a reading, kept for ever like the readings), and the message kept while somebody
+  listened to a device, a day after.
 - `manage.py sensors_storage --check` checks the sensor data's storage (Storage: no job deletes it by age, the readings
   and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;
   the heartbeat runs it every five minutes. `manage.py sensors_storage [--days 7]`, the pilot's week-1 measurement,
@@ -9105,7 +9122,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
 - `nav-boot.ts` sets the rail state before the first paint and owns the open/collapsed rule;
 - `shell.ts` the rail toggle, the rail as a sheet below 1024 px (opened from the bottom bar's More) and the popup menus;
 - `panel.ts` the side panel of a list (`?task=`, `?unit=`; `data-panel` with its Close link `data-panel-close`): it has the
-  focus when its page comes, Escape closes it, and closed the focus is back on its row;
+  focus when its page comes, Escape closes it, and closed the focus is back on its row; what the page says of itself (a
+  save, signed out) stands under the head of a panel that lies over the page, at every width, never behind it;
 - `components.ts` the shared parts every tab uses through data attributes: the dialog
   (`data-modal`), inner tabs, upper-case inputs, row lists and check boxes that need another one
   (`data-requires`, the role matrix), GET forms that leave empty fields out of the address
@@ -10712,7 +10730,7 @@ under the wrong kind, fails.
 | `run_alarms` | alarms | product | One pass of the alarms and one round through the outbox, now: opens, clears, notifies, escalates, sends | An operator; the worker runs the same for as long as it runs |
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
-| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
+| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings), and the message kept of a device somebody listened to, a day after | The server's jobs, once a day |
 | `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay. Deletes the record of sign-ins older than Platform settings › Sign-in says (`core.signin.clear`) | The server's jobs, once a day |
 | `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |

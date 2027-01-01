@@ -6,8 +6,12 @@
 //     a note, a box that is typed in);
 //   - closed, the focus is back on the row it was opened from;
 //   - a panel that lies over the page keeps Tab to itself. Beside it the mouse still picks another row; where it covers the
-//     whole page (a phone) nothing behind it is reached or read out, and what the page says of itself (saved, not saved,
-//     signed out) stands at its top: it was hidden behind it.
+//     whole page (a phone) nothing behind it is reached or read out;
+//   - what the page says of itself (saved, not saved, signed out) stands in such a panel, at every width, right under its
+//     head, so that Close keeps its place: behind it, the end of the sentence was hidden, and with it what the unit holds
+//     now after a save.
+import { SAID } from './dom.js';
+
 const KEY = 'suderra.panel';
 
 function remember(key: string): void {
@@ -58,9 +62,12 @@ function behind(panel: HTMLElement): HTMLElement[] {
 
 /** A panel that lies over the page (.drawer): `cover` follows the window, a phone turned on its side included. */
 function overlay(panel: HTMLElement): void {
+  const said = document.querySelectorAll(SAID);
+  const head = panel.querySelector(':scope > .drawer-head');
+  if (head) head.after(...said);
+  else panel.prepend(...said);
   const cover = (): void => {
     const covers = panel.getBoundingClientRect().width >= document.documentElement.clientWidth - 1;
-    if (covers) panel.prepend(...document.querySelectorAll('main > .flash-list'));
     for (const each of behind(panel)) each.inert = covers;
   };
   cover();

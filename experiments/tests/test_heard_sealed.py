@@ -9,7 +9,7 @@ from django.utils import timezone
 from core import sealing
 from farm.tests.helpers import role
 from sensors import heard
-from sensors.models import Channel, ChannelState, Device, DeviceState, IngestStatus
+from sensors.models import Channel, ChannelState, Device, DeviceListening, DeviceState, IngestStatus
 
 from . import world
 
@@ -56,3 +56,22 @@ class HeardSealedTests(TestCase):
             Channel.all_objects.filter(pk=self.sealed_channel.pk).update(is_deleted=True)
             self.assertEqual(with_it, self.said(self.researcher))
             Channel.all_objects.filter(pk=self.sealed_channel.pk).update(is_deleted=False)
+
+    def test_the_message_itself_is_for_who_sees_every_channel_of_the_device(self):
+        """A message holds every channel's value at once: who may not see one of them, deleted here and still sent too, may
+        not listen, is refused as anybody without the right, and finds no word of it on the page."""
+        self.heard(timedelta(0))
+        DeviceListening.objects.create(device_id=self.device.pk, until=self.now + timedelta(minutes=5),
+                                       payload=b'{"XQZ": 77.7}', payload_len=13, received_at=self.now)
+        part, listen = (reverse(f'sensors:{name}', args=[self.device.pk]) for name in ('device_listening_part', 'device_listen'))
+        for deleted in (False, True):
+            Channel.all_objects.filter(pk=self.sealed_channel.pk).update(is_deleted=deleted)
+            for user, seen in ((self.lead, True), (self.researcher, False)):
+                self.client.force_login(user)
+                with self.subTest(user=user.username, deleted=deleted):
+                    answer = self.client.get(part)
+                    self.assertEqual((answer.status_code, '77.7' in answer.content.decode()), (200, True) if seen else (403, False))
+                    self.assertEqual(self.client.post(listen).status_code, 302 if seen else 403)
+                    for look in ('classic', 'next'):
+                        page = self.client.get(reverse('sensors:device_edit', args=[self.device.pk]), {'ui': look})
+                        self.assertEqual('listening' in page.content.decode(), seen)

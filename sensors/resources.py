@@ -19,7 +19,7 @@ from farm.forms.freshness import longer_fresh
 from farm.models import Equipment, Site, System, Tank
 from farm.models.site import zone_of
 
-from . import alarms, bindings, credentials, heard, lists, read, words
+from . import alarms, bindings, credentials, heard, lists, read, services, words
 from .forms import (AlarmRuleForm, BindForm, BindingForm, CalibrationFormSet, ChannelForm, ConnectionForm,
                     CredentialForm, DeviceForm, PayloadFormatForm, default_fresh_s, place_of)
 from .models import AlarmRule, Binding, Channel, Connection, Credential, Device, PayloadFormat, Role
@@ -101,11 +101,21 @@ class DeviceResource(Resource):
 
     @classmethod
     def edit_extras(cls, request, obj):
-        return {**super().edit_extras(request, obj), 'heard': heard.said(obj, request.user),
+        return {**super().edit_extras(request, obj), 'heard': heard.said(obj, request.user), **cls._listening(request, obj),
+                **({'open_tab': heard.TAB} if request.GET.get('tab') == heard.TAB else {}),
                 'channels': obj.channels.order_by('code'),
                 'placed_at': bindings.placements([obj])[obj.pk], 'placement_history': bindings.placement_history(obj)}
 
-    next_extras = frozenset({'heard', 'channels', 'placed_at', 'placement_history'})
+    next_extras = frozenset({'heard', 'listening', 'channels', 'placed_at', 'placement_history'})
+
+    @staticmethod
+    def _listening(request, device):
+        """The part of the Last message tab that shows the message itself (sensors.views.device_listening_part), for who may
+        listen to the device; nothing at all for anybody else."""
+        if not services.may_listen(request.user, device):
+            return {}
+        return {'listening': {'url': reverse('sensors:device_listening_part', args=[device.pk]),
+                              'seconds': heard.FOLLOWED_EVERY_S, 'loading': words.LOADING}}
 
     @classmethod
     def next_panels(cls, view, form, device, extra):
@@ -131,7 +141,7 @@ class DeviceResource(Resource):
         where = (f"{words.PLACED_AT}: {', '.join(places)}." if places
                  else words.NOT_PLACED_OUT_OF_THE_WATER)
         return [
-            formpanels.panel('heard', words.LAST_MESSAGE, cls._heard_blocks(extra['heard'])),
+            formpanels.panel('heard', words.LAST_MESSAGE, cls._heard_blocks(extra['heard'], extra.get('listening'))),
             formpanels.panel('channels', words.CHANNELS, [channel_table] if channels else [
                 formpanels.help_text(words.NO_CHANNELS_YET_ADD_THEM_ON)]),
             formpanels.panel('placement', words.PLACEMENT, [
@@ -150,7 +160,7 @@ class DeviceResource(Resource):
         ]
 
     @staticmethod
-    def _heard_blocks(heard):
+    def _heard_blocks(heard, listening):
         def read_by(row):
             values = {'value': listprops.cell(row['value']),
                       'at': listprops.cell(row['at'] or lists.DASH, sub=[row['age']])} if heard['values'] else {}
@@ -166,7 +176,7 @@ class DeviceResource(Resource):
                 formpanels.table(words.WHAT_EACH_CHANNEL_READ, columns, [read_by(row) for row in heard['rows']], caption=True)
                 if heard['rows'] else formpanels.help_text(words.NO_CHANNELS_YET_ADD_THEM_ON),
                 formpanels.link(heard['letters'], words.DEAD_LETTERS) if heard['letters'] else None,
-                formpanels.help_text(heard['as_of'])]
+                formpanels.help_text(heard['as_of']), formpanels.live(**listening) if listening else None]
 
 
 class ChannelCalibrations(RowHistory):

@@ -9,9 +9,10 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from farm.models import HandlingPlanItem
+from farm.models import HandlingPlanItem, SamplingPoint
 from farm.stock import services as stock_services
 from farm.tests.helpers import may_record, role
+from farm.water import services as water_services
 
 from .. import changed, compute, due, services
 from ..models import Report, ReportSnapshot
@@ -83,6 +84,26 @@ class ChangedRecordsTests(ReportTestCase):
             self.assertContains(page, str(made.pk))                   # the way to its entries
         self.assertContains(self.client.get(new.url), 'ola')
         self.assertNotContains(self.client.get(reverse('reports:report_print', args=[self.report_filed.pk])), HEADING)
+
+    def test_a_water_sample_corrected_since_is_one_correction(self):
+        """The lice week gives the sea's temperature. A sample names the one it is entered in place of by its id alone (no foreign
+        key points at a hypertable): the page of every filed report that reads water was a server error."""
+        may_record(self.user, 'view_watermeasurement')
+        three = SamplingPoint.objects.create(unit=self.m1, name='3 m', kind='depth', depth_m=Decimal('3.0'))
+        sample = lambda warm, **more: water_services.record(
+            self.user, point=three, measured_at=datetime(2026, 10, 7, 8, tzinfo=utc.utc),
+            source='manual', values={'temperature_c': Decimal(warm)}, **more)
+        first = sample('11.0')
+        report = self.report(Report.Kind.SEA_LICE, Period(WEEK, date(2026, 10, 5)), site=self.sea, channel='altinn', reference='AR-3',
+                             submitted_at=datetime(2026, 11, 10, 11, tzinfo=utc.utc), submitted_by=self.user)
+        found = compute.compute(report).content
+        ReportSnapshot.objects.create(
+            report=report, format_version=compute.FORMAT_VERSION, content=found, content_sha256=compute.content_hash(found),
+            scope_version=compute.scope_version(report.kind), sources_fingerprint=compute.fingerprint(compute.scope(report)))
+        self.assertNotContains(self.page(report), HEADING)
+        sample('10.0', replaces=first.pk, void_reason='Misread')
+        line, = self.lines(report)
+        self.assertEqual((line.how, bool(line.in_place_of)), ('Corrected', True))
 
     def test_a_record_entered_again_is_one_correction(self):
         stock_services.void(self.user, self.dead, 'Counted twice')

@@ -5715,6 +5715,7 @@
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
         "sensors/tests/test_freshness_asks.py",
+        "sensors/tests/test_heard.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_ph_scale.py",
@@ -16230,6 +16231,7 @@
       },
       "tests": [
         "farm/tests/test_cleaner_fish.py",
+        "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeds.py"
@@ -18503,6 +18505,7 @@
         "farm/tests/test_fast_first_day.py",
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
+        "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_gone_past.py",
@@ -19523,6 +19526,7 @@
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_fasting_clock_change.py",
+        "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeds.py",
@@ -40189,6 +40193,7 @@
         "farm/tests/test_overview_asks.py",
         "farm/tests/test_partial_treatment.py",
         "farm/tests/test_second_approval_said_first.py",
+        "farm/tests/test_state_after_save.py",
         "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_dose.py",
@@ -43411,6 +43416,7 @@
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
+        "reports/tests/test_changed.py",
         "reports/tests/test_lice.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_rawdata.py",
@@ -68241,6 +68247,7 @@
       },
       "tests": [
         "sensors/tests/test_contract.py",
+        "sensors/tests/test_heard.py",
         "alarms/tests/test_clock.py"
       ]
     },
@@ -68761,13 +68768,11 @@
           "how": "system",
           "why": "not editable: set by the code",
           "read_by": [
-            "config",
             "sensors",
             "sensors-ingest/src",
             "sensors/models"
           ],
           "shown_at": [
-            "config",
             "sensors"
           ],
           "unread": "",
@@ -69827,6 +69832,218 @@
         "sensors/tests/test_topics_apart.py",
         "alarms/tests/test_clock.py",
         "alarms/tests/test_critical_stays.py"
+      ]
+    },
+    {
+      "app": "sensors",
+      "model": "DeviceListening",
+      "table": "sensors_device_listening",
+      "description": "Until when somebody listens to a sensor device, and its newest message meanwhile; removed a day after.",
+      "columns": [
+        {
+          "name": "device_id",
+          "field": "device_id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "until",
+          "field": "until",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "ten minutes from the press (sensors.services.LISTEN_FOR)",
+          "read_by": [
+            "sensors",
+            "sensors-ingest/src",
+            "sensors/management/commands"
+          ],
+          "shown_at": [
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "payload",
+          "field": "payload",
+          "type": "bytea",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "sensors",
+            "sensors-ingest/src",
+            "sensors/models"
+          ],
+          "shown_at": [
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "payload_len",
+          "field": "payload_len",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest: the whole message's size",
+          "read_by": [
+            "sensors",
+            "sensors-ingest/src"
+          ],
+          "shown_at": [
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "received_at",
+          "field": "received_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest: when it came",
+          "read_by": [
+            "sensors",
+            "sensors-ingest/src"
+          ],
+          "shown_at": [
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_sensors_device_listening_message",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_sensors_device_listening_payload",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_sensors_device_listening_len",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "sensors.views.device_listen",
+              "url_names": [
+                "sensors:device_listen"
+              ],
+              "routes": [
+                "/sensors/devices/<uuid:pk>/listen/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "sensors.views.device_listen",
+              "url_names": [
+                "sensors:device_listen"
+              ],
+              "routes": [
+                "/sensors/devices/<uuid:pk>/listen/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "deleted by manage.py sensors_housekeeping a day after the listening ended"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "sensors.views.device_listening_part",
+              "url_names": [
+                "sensors:device_listening_part"
+              ],
+              "routes": [
+                "/sensors/devices/<uuid:pk>/listening/part/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "sensors:device_edit",
+              "url_names": [
+                "sensors:device_edit"
+              ],
+              "routes": [
+                "/sensors/devices/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "Listen for ten minutes, on the Last message tab of a device; logged. The ingest keeps the newest message only while somebody listens.",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Sensors",
+        "masked": [
+          "payload"
+        ],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_data_access.py",
+        "experiments/tests/test_heard_sealed.py",
+        "sensors/tests/test_contract.py",
+        "sensors/tests/test_heard.py",
+        "sensors/tests/test_operations.py"
       ]
     },
     {

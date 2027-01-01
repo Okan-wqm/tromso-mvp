@@ -154,16 +154,18 @@ def _meal():
     temperature = Temperature(value_c=Decimal('11.6'), measured_at=measured, point=N(code='RAS-1', site=None),
                               via='loop', age=NOW - measured, fresh=False)
     day = N(fed_kg=Decimal('0'), feedings=[], meals_done=0)
+    # a feeding without a time, of the day before: the longest the board says of one (A4)
+    last_fed = 'last fed 04.11.2026 (no time recorded: counted from the end of the day) in HA-K02'
     rows = [
-        {'unit': N(code='HA-K02', production_department=department), 'day': day, 'temperature': temperature,
+        {'unit': N(code='HA-K02', production_department=department), 'day': day, 'last_fed': last_fed, 'temperature': temperature,
          'placements': [], 'record_url': '#', 'water_url': '#',
          'lines': [line('B-2026-001', share(Decimal('0.761'), fish=3000, blind=5, outside=12), drift='soon')]},
-        {'unit': N(code='HA-K03', production_department=department), 'day': day, 'temperature': temperature,
+        {'unit': N(code='HA-K03', production_department=department), 'day': day, 'last_fed': last_fed, 'temperature': temperature,
          'placements': [], 'record_url': '#', 'water_url': '#',
          'lines': [line('B-2026-001', share(None, fish=1000, end=basis(missing='outside_table')),
                         why='13.1 °C is outside this table (8.0–12.0 °C).')]},
         {'unit': N(code='RT-01', production_department=N(name='Research hall', site=N(name='Bergen Hatchery'))),
-         'day': day, 'temperature': temperature, 'record_url': '#', 'water_url': '#', 'stand_in': True,
+         'day': day, 'last_fed': last_fed, 'temperature': temperature, 'record_url': '#', 'water_url': '#', 'stand_in': True,
          'placements': [N(url='#', title='Experiment E-2026-002', label='E-2026-002 · EPA+DHA 1.0 %, low density · R1')],
          'lines': [line('B-2026-003', share(Decimal('0.025'), fish=100,
                                             end=basis('R&D diet trial – EPA+DHA 1.0 %, low density', stand_in=True)))]},

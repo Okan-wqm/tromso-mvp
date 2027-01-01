@@ -382,6 +382,119 @@ async fn a_configuration_change_is_picked_up_without_a_restart() {
     assert_eq!(count(&a, &format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {ch2}")).await, 1);
 }
 
+/// Somebody listens to the device until then, as its form asks (Django `sensors.services.listen`).
+async fn listen(a: &tokio_postgres::Client, device: Uuid, until: Ts) {
+    a.execute("INSERT INTO sensors_device_listening (device_id, until) VALUES ($1, $2)", &[&device, &until])
+        .await
+        .unwrap();
+}
+
+/// What is kept of the device's newest message.
+async fn kept_message(
+    a: &impl tokio_postgres::GenericClient,
+    device: Uuid,
+) -> (Option<Vec<u8>>, Option<i32>, Option<Ts>) {
+    let sql = "SELECT payload, payload_len, received_at FROM sensors_device_listening WHERE device_id = $1";
+    let r = a.query_one(sql, &[&device]).await.unwrap();
+    (r.get(0), r.get(1), r.get(2))
+}
+
+#[tokio::test]
+async fn the_newest_message_is_kept_while_somebody_listens_and_no_reading_waits_for_it() {
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let mut a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    let dev = Uuid::from_u128(0xD101);
+    let mut h = start(settings(&url), fx.connection);
+    let (g, _) = h.ready().await;
+    let began = t0();
+    let at = |s: i64| began + Duration::seconds(s);
+    let said = |s: i64| {
+        let bytes = serde_json::to_vec(&body(at(s), s as f64)).unwrap();
+        let len = i32::try_from(bytes.len()).unwrap();
+        (Some(bytes), Some(len), Some(at(s)))
+    };
+    listen(&a, dev, at(100)).await;
+    loop {
+        match tokio::time::timeout(std::time::Duration::from_secs(10), h.events.recv()).await.unwrap().unwrap() {
+            Event::ConfigChanged(c) if c.route(fx.connection, "zz/plc").unwrap().listen_until == Some(at(100)) => break,
+            _ => {}
+        }
+    }
+    let epoch = count(&a, "SELECT config_epoch FROM sensors_contract").await;
+    h.send(g, 1, "zz/plc", body(at(1), 1.0), at(1)).await;
+    for _ in 0..200 {
+        if kept_message(&a, dev).await == said(1) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(kept_message(&a, dev).await, said(1));
+    // a page holds the row: the readings are committed and acknowledged all the same, their messages skipped (the
+    // second's acknowledgement comes after the first one's message was tried)
+    let tx = a.transaction().await.unwrap();
+    tx.execute("SELECT 1 FROM sensors_device_listening FOR UPDATE", &[]).await.unwrap();
+    for (id, s) in [(2, 2), (3, 3)] {
+        h.send(g, id, "zz/plc", body(at(s), s as f64), at(s)).await;
+        h.wait_acked(id as usize).await;
+    }
+    assert_eq!(kept_message(&tx, dev).await, said(1));
+    tx.rollback().await.unwrap();
+    // free again: the next one is kept, the one that comes once the time is over is not
+    for (id, s) in [(4, 4), (5, 100)] {
+        h.send(g, id, "zz/plc", body(at(s), s as f64), at(s)).await;
+        h.wait_acked(id as usize).await;
+    }
+    assert_eq!(h.stop().await.ids(), [1, 2, 3, 4, 5]);
+    assert_eq!(kept_message(&a, dev).await, said(4));
+    assert_eq!(count(&a, "SELECT sum(n)::int8 FROM sensors_reading").await, 5, "every reading is stored");
+    // what the ingest keeps is no change of the configuration: it would load it again at every message
+    assert_eq!(count(&a, "SELECT config_epoch FROM sensors_contract").await, epoch);
+}
+
+#[tokio::test]
+async fn another_contract_is_refused_by_its_version_and_a_running_ingest_goes_on_with_what_it_has() {
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, ch) = plc(&a).await;
+    let mut h = start(settings(&url), fx.connection);
+    let (g, _) = h.ready().await;
+    // the contract before this one: its version, and a view without the newest column; a change of a device says so
+    a.batch_execute(
+        "ALTER VIEW sensors_ingest_config RENAME COLUMN listen_until TO not_yet; \
+         UPDATE sensors_contract SET schema_version = 3; UPDATE sensors_device SET note = 'x'",
+    )
+    .await
+    .unwrap();
+    let mut c = ingest(&url).await;
+    let refused = config::load(&mut c).await;
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    h.send(g, 1, "zz/plc", body(t0(), 5.0), t0()).await;
+    let mut redeliver = false;
+    for _ in 0..100 {
+        if !h.log.ids().is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    while let Ok(e) = h.events.try_recv() {
+        redeliver |= matches!(e, Event::RedeliverRequired);
+    }
+    let log = h.stop().await;
+    a.batch_execute(
+        "ALTER VIEW sensors_ingest_config RENAME COLUMN not_yet TO listen_until; \
+         UPDATE sensors_contract SET schema_version = 4",
+    )
+    .await
+    .unwrap();
+    assert!(matches!(refused, Err(config::ConfigError::Version { found: 3, expected: 4 })), "{refused:?}");
+    assert!(!redeliver, "no session was closed");
+    assert_eq!(log.ids(), [1]);
+    assert_eq!(count(&a, &format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {ch}")).await, 1);
+}
+
 #[tokio::test]
 async fn a_second_ingest_stands_by_until_the_first_stops() {
     let Some(url) = url() else { return };

@@ -7,6 +7,8 @@
 //   data-poll-every="<s>"      seconds between two requests, each wait a little shorter or longer by chance so
 //                              screens never line up; none while the page is hidden, one at once when it is shown
 //                              again; after a failure the wait doubles, up to a minute
+//                              An answer whose X-Poll-Next header is empty is the last one: what the element followed is
+//                              over (a device nobody listens to any more), and it stays as that answer drew it
 //   data-poll-append           the fragment's rows go at the end (new messages) instead of replacing the content;
 //                              the response's X-Poll-Next header is the address of the next request
 //   data-poll-merge="<attr>"   the fragment's elements each carry <attr> (a key); the one of the page with the same
@@ -51,6 +53,8 @@
 //   `poll:now` event           asks at once; detail.url (optional) is the address to ask from now on. A person's
 //                              asking, so it is use of the session; a timed request says it is a poll (X-Poll: 1),
 //                              no use: a page left open idles out (7-G9, core.middleware.SessionTimeMiddleware)
+//   `poll:watch` event         sent by an element with data-poll that came after the page (an island's part): it is asked
+//                              for from then on
 //   `poll:merged` event        sent by a merged element after each merge: detail.replaced ({old, node}), inserted,
 //                              removed (what frontend/announce.ts reads a state's rise from)
 //   data-poll-url="<url>"      on a link inside a polled element: a click asks that element for <url> at once (the
@@ -351,6 +355,12 @@ function start(element: HTMLElement): () => void {
     last = html;
   };
 
+  /** Where to ask next, as the answer says; nowhere when it says that it was the last. */
+  const next = (response: Response): void => {
+    url = response.headers.get('X-Poll-Next') ?? url;
+    if (url === '') stop();
+  };
+
   /** Asks the element's address. `asked`: a person asked for it (`poll:now`: a click, a pane opened), which is use of
    *  the session; a timed poll says it is one (X-Poll), so a page left open idles out (core.middleware, 7-G9). */
   async function refresh(asked = false): Promise<void> {
@@ -386,7 +396,7 @@ function start(element: HTMLElement): () => void {
           failed();
           return;
         }
-        url = response.headers.get('X-Poll-Next') ?? url;
+        next(response);
         failures = 0;
         apply(html);
         filled = true;     // the first answer is in place: live from now on (frontend/announce.ts says nothing of it)
@@ -397,7 +407,7 @@ function start(element: HTMLElement): () => void {
       // the rows are read whole before the address moves past them: an answer cut off on the way is asked for again (UI-4)
       const html = response.status === 204 ? null : await response.text();
       if (dropped.has(request)) return;   // asked meanwhile for another address (`poll:now`), which stays
-      url = response.headers.get('X-Poll-Next') ?? url;
+      next(response);
       failures = 0;
       state('live');
       if (html !== null) apply(html);
@@ -580,6 +590,9 @@ function live(form: HTMLFormElement): void {
   window.addEventListener('online', again);
 }
 
+document.addEventListener('poll:watch', (event) => {
+  if (event.target instanceof HTMLElement) watch(event.target);
+});
 document.addEventListener('click', (event) => {
   const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-poll-url]');
   const polled = link?.closest<HTMLElement>('[data-poll]');

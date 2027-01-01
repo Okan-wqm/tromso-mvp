@@ -57,6 +57,7 @@ class ChannelTests(DeletedCase):
         self.assertEqual([self.rows(**asked) for asked in ({}, {'q': 'hall a'}, {'q': 'hall b'}, {'back': 'back'}, {'area': 'messages'})],
                          [[channel], [channel], [], [channel], [channel]])
         self.assertContains(self.client.get(LIST), 'Hall A')
+        self.assertEqual(self.client.get(self.url(channel)).context['along'], [('Participants', 1, (), 0)])     # who was in it is not said
         self.assertRedirects(self.client.post(self.url(channel)), LIST)
         self.assertEqual([member.user for member in Conversation.objects.get(pk=channel.pk).participants.all()], [self.admin])
 

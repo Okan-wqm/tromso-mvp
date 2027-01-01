@@ -281,7 +281,9 @@ def _said(request, record, back, may, kept):
     return {
         'title': _name(record), 'eyebrow': capfirst(meta.verbose_name), 'record': record, 'back': back, 'may': may, 'kept': kept,
         'reason': _why(record),
-        'along': [(capfirst(model._meta.verbose_name_plural), len(rows), rows[:SHOWN_ALONG], max(len(rows) - SHOWN_ALONG, 0))
+        # of a kind the list leaves out (config.control.NOT_LISTED: who was in a channel), how many, never who
+        'along': [(capfirst(model._meta.verbose_name_plural), len(rows), *((rows[:SHOWN_ALONG], max(len(rows) - SHOWN_ALONG, 0))
+                                                                          if model in kinds() else ((), 0)))
                   for model, rows in groups.items()],
         **(_in_the_way(request, record) if back else {}),
         'page_of': page_of(type(record), request.user), 'entries': list(entries[:ENTRIES])}

@@ -11193,8 +11193,11 @@ reader may get wrong is a case nobody thought of, so two tests make farms nobody
   day by the shortest path, written from the rules and using none of the product's folds. Compared to the last digit: the stock,
   presence, estimates, rations, the last meal, the feed conversion (to twenty digits), who is held until when and
   why, and what a write asks before it is saved.
-- `inventory/tests/test_random_stores.py` with `plain_store.py`: three silos counted together, one by one, in part or never, and a
-  site of one store.
+- `inventory/tests/test_random_stores.py` with `plain_store.py`: three silos counted together, one by one, in part or never, emptied,
+  deleted and made again with the same code, and a site of one store on another clock; a medicine cabinet, and what is taken from it
+  for the treatments of a confidential trial's tank. The book is asked from any day on, another at each site, of every item or of
+  some (`folds_since`), at moments past, and as somebody outside the trial: the figures of the store are the same whoever looks. A
+  write is refused as short when the whole history says so, and not otherwise.
 
 **A failure names its farm** (the seed), the step and the figure; the same seed and steps make the same farm again. The suite runs a
 few short ones. After a change to a reader, more and longer ones are run by hand:

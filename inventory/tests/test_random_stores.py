@@ -1,7 +1,8 @@
 """The store's readers against its plain full reading (plain_store.py), on stores run at random for more than a year: two sites,
-silos counted together, one by one, in part or never, lots delivered twice, expired, moved, written off, feedings with and without
-a time, records dated back, voided and entered again. A reader that begins at a count, or adds up a day's feedings, must say what
-the whole history says, to the gram.
+silos counted together, one by one, in part or never, emptied, deleted and made again with the same code, lots delivered twice, expired,
+without a number, moved, written off, feedings with and without a time, a medicine taken for a trial's tank, records dated back, voided
+and entered again. A reader that begins at a count, or adds up a day's feedings, must say what the whole history says, to the gram, from
+any day on and whoever looks; and a write is refused when the whole history leaves something short, not otherwise.
 
     RANDOM_STORES=100-139 RANDOM_STORE_STEPS=400 scripts/test.sh inventory.tests.test_random_stores
 
@@ -10,7 +11,7 @@ import os
 import random
 import uuid
 from collections import Counter, defaultdict
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from time import perf_counter
 from unittest import mock
@@ -21,18 +22,23 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.test import TestCase
 
+from core import sealing, softdelete
 from core.testing import CLOCK
+from experiments.models import Experiment, ExperimentGroup, Replicate, ReplicateUnit
+from experiments.tests.world import area_perms, person
+from farm import withdrawal_gate
 from farm.feeding import services as feeding_services
-from farm.models import Feed, FeedingRecord, ProductionDepartment, Site, Supplier
+from farm.models import Feed, FeedingRecord, Medicine, ProductionDepartment, Site, Supplier, Treatment
 from farm.tests.helpers import make_species, stock_fish
 from farm.tests.test_random_farms import Differences, seeds
 from farm.tests.test_stock import make_unit
 from inventory import read, services
-from inventory.models import InventoryItem, InventoryOperation, StorageLocation
+from inventory.models import ACKS, InventoryItem, InventoryOperation, StorageLocation
 
-from .plain_store import PlainBook
+from .plain_store import PlainBook, left_by_departures
 
 D, DAY, ZERO = Decimal, timedelta(days=1), Decimal(0)
+STARTED = date(2025, 3, 3)
 STEPS = int(os.environ.get('RANDOM_STORE_STEPS') or 60)
 EVERY = 14
 GIVEN = tuple(seeds(os.environ.get('RANDOM_STORES')))
@@ -42,7 +48,9 @@ WINDOW = 31
 class RandomStore:
     def __init__(self, seed, steps):
         self.rng, self.seed, self.steps, self.tally = random.Random(seed), seed, steps, Counter()
-        self.now, self.gone, self.counted = datetime(2025, 3, 3, 9, 30, tzinfo=UTC), [], []
+        self.now, self.gone, self.counted = datetime.combine(STARTED, time(9, 30), tzinfo=UTC), [], []
+        self.moments = []                                # (place, day, time) of the counts
+        self.judged = []                                 # (what was written, refused as short, short plainly)
 
     def build(self):
         self.user = get_user_model().objects.create_superuser('store', 'store@example.com', 'x')
@@ -61,22 +69,55 @@ class RandomStore:
             unit = make_unit(f'T-{site.code}', hall, max_density_kg_m3=D(300))
             stock_fish(self.user, unit, 9000, '1500', days_ago=20, species=species)
             self.units.append(unit)
+        self.medicine = Medicine.objects.create(name='Bath', kind='lice', administration='bath', active_substance='azamethiphos',
+                                                lice_report_code='AZAMETHIPHOS')
+        self.pharmacy = Supplier.objects.create(name='Pharmacy', code='PH', supplies=['medicines'])
+        self.cabinet = StorageLocation.objects.create(site=self.sites[0], name='Cabinet', code='MC-1', kind='medicine_cabinet')
+        self.products = [*self.feeds, self.medicine]
+        self.begin_trial(species)
+        self.outsider = person('outsider', *area_perms(exclude_apps=('experiments',)))      # reads the store, never the trial
         return self
+
+    def begin_trial(self, species):
+        """A tank in confidential work, whose treatments take their medicine from the farm's cabinet."""
+        self.tank, today = make_unit('T-X', self.units[0].production_department, max_density_kg_m3=D(300)), self.today(self.sites[0].pk)
+        stock_fish(self.user, self.tank, 900, '150', days_ago=20, species=species)
+        experiment = Experiment.objects.create(code='E-2025-001', name='Diet trial', site=self.sites[0], species=species, duration_days=900,
+                                               starts_on=today, hypothesis='x', primary_endpoint='bfcr')
+        replicate = Replicate.objects.create(group=ExperimentGroup.objects.create(experiment=experiment, name='Group'), number=1)
+        ReplicateUnit.objects.create(replicate=replicate, unit=self.tank, from_on=today, until_on=today + DAY * 900)
+        Experiment.objects.filter(pk=experiment.pk).update(status='running', allocation_method='manual', allocation_note='x')
 
     def today(self, site_id):
         return self.now.astimezone(self.zone[site_id]).date()
 
-    def book(self, feed, also=None):
-        return PlainBook(feed, InventoryItem.objects.filter(feed=feed).first(), also)
+    def item(self, product):
+        return InventoryItem.objects.filter(**{'medicine' if product == self.medicine else 'feed': product}).first()
 
-    def moment(self, site_id):
-        """(a day in the window, a time of it that has been)."""
-        rng, today = self.rng, self.today(site_id)
+    def book(self, product, also=None):
+        return PlainBook(None if product == self.medicine else product, self.item(product), also)
+
+    def moment(self, site_id, rng=None):
+        """(a day in the window, often one something was counted on, a time of it that has been)."""
+        rng, today = rng or self.rng, self.today(site_id)
         day = today - DAY * rng.choice([0, 0, rng.randint(0, 5), rng.randint(0, WINDOW)])
+        counted = [each for where, each in self.counted[-6:] if where == site_id and today - each <= DAY * WINDOW]
+        if counted and rng.random() < .35:
+            day = rng.choice(counted)
         at = rng.choice([None, time(rng.randint(0, 23), rng.choice([0, 0, 15, 30]))])
         if at is not None and datetime.combine(day, at, tzinfo=self.zone[site_id]) > self.now:
             at = None
         return day, at
+
+    def before_a_count(self, place, day_at):
+        """A place and a moment of what leaves it: now and then just before a count of the last weeks, whose day it then shares."""
+        rng = self.rng
+        recent = [(each, day, at) for each, day, at in self.moments[-8:] if at.hour and each in (*self.places, self.cabinet)
+                  and self.today(each.site_id) - day < DAY * WINDOW]
+        if day_at is None and recent and rng.random() < .4:
+            place, day, at = rng.choice(recent)
+            return place, (day, time(rng.randint(0, at.hour - 1), 30))
+        return place, day_at or self.moment(place.site_id)
 
     def go(self, said, call):
         self.now += timedelta(milliseconds=1)                   # no two records are entered at the same moment
@@ -93,7 +134,8 @@ class RandomStore:
         rng = self.rng
         self.now += timedelta(hours=rng.uniform(0.1, 200))
         chance = rng.random()
-        for most, what in ((.16, self.deliver), (.28, self.count), (.38, self.move), (.43, self.throw), (.52, self.void), (.58, self.again)):
+        for most, what in ((.17, self.deliver), (.29, self.count), (.38, self.move), (.43, self.throw), (.52, self.void), (.58, self.again),
+                           (.64, self.take), (.67, self.renew)):
             if chance < most:
                 return what()
         return self.feed()
@@ -101,16 +143,21 @@ class RandomStore:
     def deliver(self, day_at=None, **again):
         rng, place = self.rng, self.rng.choice(self.places)
         day, at = day_at or self.moment(place.site_id)
+        if rng.random() < .2:
+            place, number = self.cabinet, rng.choice(['M1', 'M2', f'M{rng.randint(3, 9)}'])
+            rows = [(self.medicine, number, day + DAY * rng.randint(20, 300), place, D(rng.randint(50, 900)) / 10, None, '')]
+            return self.go('delivery', lambda: services.receive(self.user, supplier=self.pharmacy, day=day, lines=rows, at=at,
+                                                                units={self.medicine: 'kg'}, acks=ACKS, **again))
         rows = [(rng.choice(self.feeds[:2]), rng.choice(['', 'A1', 'A2', 'B7', f'L{rng.randint(1, 99)}']),
                  rng.choice([None, day + DAY * rng.randint(5, 200)]), place, D(rng.randint(50, 9000)) / 10, None, '')]
         return self.go('delivery', lambda: services.receive(self.user, supplier=self.mill, day=day, lines=rows, at=at, **again))
 
-    def count(self, day_at=None, places=None, **again):
-        """One silo, or every one of its site on a day; some without what the book has right, some lots found."""
+    def count(self, day_at=None, places=None, empty=False, **again):
+        """One silo, or every one of its site on a day; some without what the book has right, some lots found. `empty`: nothing left."""
         rng = self.rng
-        first = rng.choice([each for each in self.places if each != self.never])
+        first = rng.choice([each for each in [*self.places, self.cabinet] if each != self.never])
         together = rng.random() < .4
-        places = places or ([each for each in self.places if each.site_id == first.site_id and each != self.never] if together else [first])
+        places = places or ([each for each in [*self.places, self.cabinet] if each.site_id == first.site_id and each != self.never] if together else [first])
         day, at = day_at or self.moment(places[0].site_id)
         self.counted.append((places[0].site_id, day))
         for place in places:
@@ -120,33 +167,83 @@ class RandomStore:
             if at is None and moment is None:
                 at = time(12)
             moment = moment or datetime.combine(day, at, tzinfo=zone)
+            self.moments.append((place, day, moment.astimezone(zone).time()))
             lines = []
-            for feed in self.feeds[:2]:
-                book = self.book(feed, also=(place.pk, day, moment))
+            for product in (*self.feeds[:2], self.medicine):
+                book = self.book(product, also=(place.pk, day, moment))
                 for lot, (kilos, _counted) in sorted(book.found('also').items(), key=lambda row: str(row[0])):
-                    lines.append((book.lots[lot], rng.choice([kilos, kilos, ZERO, (kilos * rng.randint(60, 120) / 100).quantize(D('0.001'))])))
-            found = [(self.feeds[1], f'F{rng.randint(1, 30)}', None, D(rng.randint(1, 300)))] if rng.random() < .15 else []
+                    lines.append((book.lots[lot], ZERO if empty else rng.choice([kilos, kilos, ZERO, (kilos * rng.randint(60, 120) / 100).quantize(D('0.001'))])))
+            found = [(self.feeds[1], f'F{rng.randint(1, 30)}', None, D(rng.randint(1, 300)))] if rng.random() < .15 and not empty and place != self.cabinet else []
             self.go('count', lambda: services.count(self.user, location=place, day=day, lines=lines, found=found, at=at, **again))
+
+    def renew(self):
+        """A silo emptied, deleted and made again with the same code and name: two of one code in the book."""
+        place = self.rng.choice(self.places)
+        if self.rng.random() < .8:
+            self.count((self.today(place.site_id), None), [place], empty=True)
+        plan = softdelete.plan_delete(place)
+        if plan.blockers:
+            self.tally['deleted refused'] += 1
+            return
+        self.go('deleted', lambda: softdelete.execute(plan, self.user))
+        again = StorageLocation.objects.create(site=place.site, name=place.name, code=place.code, kind=place.kind)
+        self.places[self.places.index(place)] = again
+        self.never = again if self.never == place else self.never
+
+    def take(self, day_at=None, **again):
+        """Medicine taken from the cabinet for a treatment of the trial's tank."""
+        day, at = day_at or self.moment(self.cabinet.site_id)
+        lot, kilos = self._kilos(self.cabinet, day)
+        if lot is None:
+            return
+        if again:
+            treatment = Treatment.objects.get(draws__operation=again['replaces'])
+        else:
+            with withdrawal_gate.opened('test fixture: a course straight in the database, the store is what is tested'):
+                treatment = Treatment.objects.create(method='bath', medicine=self.medicine, medicine_source='store', reason='sea_lice',
+                                                     start_date=day, end_date=day)
+                treatment.units.set([self.tank])
+        return self.go('taking', lambda: services.draw_for_treatment(
+            self.user, treatment=treatment, location=self.cabinet, lot=lot, day=day, quantity=kilos, at=at,
+            acks=(*ACKS, services.DOSE_ACK), **again))
+
+    def judge(self, real):
+        """The services' own check of a write, and what the whole history says of it."""
+        def check(item_ids, day, new_op_id=None, removed_op_id=None):
+            short = False
+            for item in InventoryItem.objects.filter(pk__in=item_ids):
+                after, before = left_by_departures(item), left_by_departures(item, new_op_id, removed_op_id)
+                short |= any(kilos < min(before.get(line, ZERO), ZERO) for line, kilos in after.items())
+            said = f'the {"void" if removed_op_id else "record"} of {day}'
+            try:
+                real(item_ids, day, new_op_id=new_op_id, removed_op_id=removed_op_id)
+            except ValidationError as error:
+                self.judged.append((said, 'is deleted and would hold stock' not in str(error), short))
+                raise
+            self.judged.append((said, False, short))
+        return check
 
     def _kilos(self, place, day):
         """A lot the book has in a place, and some kilos of it."""
-        held = [(book.lots[lot], kilos) for feed in self.feeds[:2] for book in [self.book(feed)]
+        products = [self.medicine] if place == self.cabinet else self.feeds[:2]
+        held = [(book.lots[lot], kilos) for product in products for book in [self.book(product)]
                 for (where, lot), kilos in sorted(book.on_hand(lambda _site: day).items(), key=lambda row: str(row[0])) if where == place.pk]
         if not held:
             return None, None
         lot, kilos = self.rng.choice(held)
-        return lot, max(D('0.001'), (kilos * self.rng.choice([100, self.rng.randint(1, 110)]) / 100).quantize(D('0.001')))
+        return lot, max(D('0.001'), (kilos * self.rng.choice([100, self.rng.randint(1, 110), self.rng.randint(1, 250)]) / 100).quantize(D('0.001')))
 
     def move(self, day_at=None, **again):
-        source, target = self.rng.sample(self.places, 2)
-        day, at = day_at or self.moment(source.site_id)
+        source, (day, at) = self.before_a_count(self.rng.choice(self.places), day_at)
+        if source == self.cabinet:
+            return None
+        target = self.rng.choice([each for each in self.places if each != source])
         lot, kilos = self._kilos(source, day)
         return lot and self.go('transfer', lambda: services.transfer(
             self.user, source=source, lot=lot, destination=target, day=day, quantity=kilos, at=at, **again))
 
     def throw(self, day_at=None, **again):
-        place = self.rng.choice(self.places)
-        day, at = day_at or self.moment(place.site_id)
+        place, (day, at) = self.before_a_count(self.rng.choice([*self.places, self.cabinet]), day_at)
         lot, kilos = self._kilos(place, day)
         return lot and self.go('write-off', lambda: services.write_off(
             self.user, location=place, lot=lot, day=day, quantity=kilos, reason='expired', at=at, **again))
@@ -182,7 +279,7 @@ class RandomStore:
         """A voided record entered again in its place."""
         if not self.gone:
             return
-        rng, pk = self.rng, self.gone.pop(self.rng.randrange(len(self.gone)))
+        rng, pk = self.rng, self.gone.pop(-self.rng.randint(1, min(3, len(self.gone))))
         meal = FeedingRecord.all_objects.select_related('unit', 'feed').filter(pk=pk).first()
         if meal is not None:
             self.go('again', lambda: feeding_services.record_feeding(
@@ -195,71 +292,123 @@ class RandomStore:
         if stored.kind == 'count':
             self.count((stored.date, at), [place], replaces=stored)
         else:
-            {'receipt': self.deliver, 'transfer': self.move, 'write_off': self.throw}[stored.kind]((stored.date, at), replaces=stored)
+            {'receipt': self.deliver, 'transfer': self.move, 'write_off': self.throw, 'issue': self.take}[stored.kind]((stored.date, at), replaces=stored)
 
 
 class Comparison:
-    def __init__(self, store, found):
+    def __init__(self, store, found, number):
         self.store, self.found = store, found
+        self.rng = random.Random(f'asked {store.seed} {number}')     # its own dice: what is asked does not change what becomes of the store
+        self.books = {product: store.book(product) for product in store.products}
+        self.items = {product: store.item(product) for product in store.products}
+        some = self.books[store.feeds[0]]
+        self.code = {pk: f'{place.code} {str(pk)[:4]}' for pk, place in some.places.items()}
+        self.code.update({pk: f'{lot.number or lot.expiry_date} {str(pk)[:4]}' for pk, lot in some.lots.items()})
 
     def everything(self):
-        store, found = self.store, self.found
-        books = {feed: store.book(feed) for feed in store.feeds}
-        items = {feed.pk: InventoryItem.objects.filter(feed=feed).first() for feed in store.feeds}
-        code = {place.pk: place.code for place in store.places}
-        code.update({pk: f'{lot.number or lot.expiry_date}' for pk, lot in books[store.feeds[0]].lots.items()})
-
-        def named(held):
-            return {f'{code[place]} {code[lot]} {str(lot)[:4]}': kilos for (place, lot), kilos in held.items()}
-        for back in (0, 1, store.rng.randint(1, WINDOW), store.rng.randint(1, WINDOW)):
-            def day(site, back=back):
-                return store.today(site) - DAY * back
-            if back and day(store.sites[0].pk) != day(store.sites[1].pk):
-                continue                                    # a day asked is one day of every site
-            rows = read.buckets(day=day(store.sites[0].pk) if back else None)
-            found.table(f'what each place holds, {back} days ago', named({(row.location.pk, row.lot.pk): row.quantity for row in rows}),
-                        named({key: kilos for book in books.values() for key, kilos in book.on_hand(day).items()}))
+        store, books = self.store, self.books
+        self.holding()
         held = {feed: books[feed].on_hand(store.today) for feed in store.feeds}
         totals = defaultdict(lambda: ZERO)
         for feed, buckets in held.items():
             for (place, _lot), kilos in buckets.items():
                 totals[(books[feed].places[place].site_id, feed.pk)] += kilos
-        found.table('what a site has', read.site_stock(), dict(totals))
+        self.found.table('what a site has', read.site_stock(), dict(totals))
         self.overview(books, totals)
-        for feed in store.feeds[:2]:
-            if items[feed.pk] is None:
-                continue
-            for site in store.sites:
+        for product, item in self.items.items():
+            for site in store.sites if item is not None else ():
                 got = {row.day: (row.arrived, row.left, row.fed, row.uncovered, row.expired_used, row.variance, row.closing)
-                       for row in read.item_days(items[feed.pk], site)}
-                want = books[feed].days(site.pk)
-                found.table(f'the days of {feed.code} at {site.code}', {day: row for day, row in got.items() if any(row[:6])},
-                            {day: row for day, row in want.items() if any(row[:6])})
+                       for row in read.item_days(item, site)}
+                want = books[product].days(site.pk)
+                self.found.table(f'the days of {product.name} at {site.code}', {day: row for day, row in got.items() if any(row[:6])},
+                                 {day: row for day, row in want.items() if any(row[:6])})
+        self.counted()
+        self.a_count_asked()
+        for _once in range(3):
+            self.from_a_day()
+        with sealing.as_viewer(store.outsider):                 # the store is the farm's: its figures count what is hidden
+            self.found.where += ', an outsider'
+            self.holding()
+            self.found.table('what a site has', read.site_stock(), dict(totals))
+            self.counted()
+            self.a_count_asked()
+            self.from_a_day()
+
+    def holding(self):
+        """What each place holds today, and at the end of a day of the window and of any day before."""
+        store, rng = self.store, self.rng
+        begun = (store.now.date() - STARTED).days
+        for back in (0, 1, rng.randint(1, WINDOW), rng.randint(1, begun + 2)):
+            def day(site, back=back):
+                return store.today(site) - DAY * back
+            if back and day(store.sites[0].pk) != day(store.sites[1].pk):
+                continue                                    # a day asked is one day of every site
+            rows = read.buckets(day=day(store.sites[0].pk) if back else None)
+            self.found.table(f'what each place holds, {back} days ago', self.named({(row.location.pk, row.lot.pk): row.quantity for row in rows}),
+                             self.named({key: kilos for book in self.books.values() for key, kilos in book.on_hand(day).items()}))
+
+    def named(self, held):
+        return {f'{self.code[place]} {self.code[lot]}': kilos for (place, lot), kilos in held.items()}
+
+    def counted(self):
         counts = list(InventoryOperation.objects.filter(kind='count').order_by('entered'))
-        for rows in (counts, counts[-2:], counts[:1]):
+        for rows in (counts, counts[-2:], counts[:1], self.rng.sample(counts, min(1, len(counts)))):
             got = read.variances_of(rows)
             for count in rows:
-                want = {lot: row for book in (books[feed] for feed in store.feeds[:2]) for lot, row in book.found(count.pk).items()}
-                found.table(f'what a count of {count.date} found', {lot.pk: (book, counted) for lot, book, counted, _difference in got[count.pk]}, want)
-        self.a_count_asked()
+                want = {lot: row for book in self.books.values() for lot, row in book.found(count.pk).items()}
+                self.found.table(f'what a count of {count.date} found', {lot.pk: (book, counted) for lot, book, counted, _difference in got[count.pk]}, want)
+
+    def from_a_day(self):
+        """The books asked from a day on, another at each site, of every item or of some: each day's balances from the eve on, and all
+        that happened since; the whole book now and then."""
+        store, rng, found = self.store, self.rng, self.found
+        stocked = {item.pk: product for product, item in self.items.items() if item is not None}
+        since = None if rng.random() < .1 else {site.pk: store.today(site.pk) + DAY - DAY * rng.choice([
+            0, rng.randint(1, WINDOW), rng.randint(1, (store.now.date() - STARTED).days + 3)]) for site in store.sites}
+        some = None if rng.random() < .5 or not stocked else rng.sample(sorted(stocked, key=str), rng.randint(1, len(stocked)))
+        got = read.folds_since(since, None if some is None else InventoryItem.objects.filter(pk__in=some))
+        found.same('the items asked', set(got), set(stocked if some is None else some))
+        for item, book in got.items():
+            plain = self.books[stocked[item]]
+            for site in store.sites:
+                first, today = since[site.pk] if since else STARTED - DAY * 40, store.today(site.pk)
+                said = f'{stocked[item].name} at {site.code} from {first} on'
+                asked = {first - DAY, first, today, *(first + DAY * rng.randint(0, max((today - first).days, 0)) for _once in range(4))}
+                here = [key for key in {*plain.stretches, *book.segments} if plain.places[key[0]].site_id == site.pk]
+                for day in sorted(asked):
+                    found.table(f'{said}: what is there on {day}', self.named({key: kilos for key in here if (kilos := book.balance(key, day))}),
+                                self.named({key: kilos for key in here if key in plain.stretches and (kilos := plain.holds(key, day))}))
+                drawn, short = defaultdict(lambda: ZERO), defaultdict(lambda: ZERO)
+                for draw in book.draws:
+                    if draw.site == site.pk:
+                        drawn[(draw.expired, draw.bucket, draw.day)] += draw.kg
+                for where, day, kilos in book.uncovered:
+                    if where == site.pk:
+                        short[day] += kilos
+                want = plain.what(first, site.pk)
+                found.table(f'{said}: what was drawn', dict(drawn), want[0])
+                found.table(f'{said}: what was short', dict(short), want[1])
+                found.table(f'{said}: what the counts found', {
+                    (each.op.id, each.bucket[1]): (each.book, each.counted) for each in book.variances
+                    if plain.places[each.op.location].site_id == site.pk and (each.book or each.counted)}, want[2])
 
     def a_count_asked(self):
         """The book a count dialog begins from: just before a moment of a day in the window, and at a day's end."""
         store, found = self.store, self.found
-        for place in store.places:
-            day, at = store.moment(place.site_id)
+        for place in (*store.places, store.cabinet):
+            day, at = store.moment(place.site_id, self.rng)
             moment = datetime.combine(day, at or time(6), tzinfo=store.zone[place.site_id])
-            books = [store.book(feed, also=(place.pk, day, moment)) for feed in store.feeds[:2]]
+            books = [store.book(product, also=(place.pk, day, moment)) for product in store.products]
             found.table(f'the book of {place.code} before {moment}', {lot.pk: kilos for lot, kilos in read.book_at(place, day, moment)},
                         {lot: book for each in books for lot, (book, _counted) in each.found('also').items() if book})
-            books = [store.book(feed) for feed in store.feeds[:2]]
             found.table(f'the book of {place.code} on {day}', {lot.pk: kilos for lot, kilos in read.book_at(place, day)},
-                        {lot: kilos for each in books for (where, lot), kilos in each.on_hand(lambda _site: day).items() if where == place.pk})
+                        {lot: kilos for each in self.books.values() for (where, lot), kilos in each.on_hand(lambda _site: day).items()
+                         if where == place.pk})
 
     def overview(self, books, totals):
         store, found, got = self.store, self.found, read.overview()
         want, never = {}, {}
-        for feed, book in books.items():
+        for feed, book in ((feed, books[feed]) for feed in store.feeds):
             for site in store.sites:
                 today, key = store.today(site.pk), (site.pk, feed.pk)
                 short = [(day, kilos) for day, where, kilos in book.short if where == site.pk and day >= today - DAY * WINDOW]
@@ -273,7 +422,7 @@ class Comparison:
                     never[key] = row[1:3]
         found.table('the overview', {
             (row.site.pk, row.item.feed_id): (row.on_hand, row.uncovered, row.uncovered_since, row.expired_used, row.fed_week)
-            for row in got.site_items}, {key: row for key, row in want.items() if any(row) or key in {
+            for row in got.site_items if row.item.feed_id}, {key: row for key, row in want.items() if any(row) or key in {
                 (row.site.pk, row.item.feed_id) for row in got.site_items}})
         found.table('fed and never delivered', {(row.site.pk, row.feed.pk): (row.kilos, row.since) for row in got.undelivered}, never)
 
@@ -293,14 +442,19 @@ class RandomStores:
                 'uuid.uuid4', side_effect=lambda: uuid.UUID(int=ids.getrandbits(128), version=4)):
             store.build()
             for number in range(1, STEPS + 1):
-                store.step()
+                store.judged, found = [], Differences(f'store {seed}, step {number}')
+                with mock.patch.object(services, '_check_timeline', store.judge(services._check_timeline)):
+                    store.step()
+                for said, refused, short in store.judged:
+                    found.same(f'whether {said} is refused as short', refused, short)
+                store.tally['judged short'] += sum(short for _said, _refused, short in store.judged)
+                found.where += f', {store.now:%d.%m.%Y %H:%M}'
                 if number % EVERY == 0 or number == STEPS:
-                    found = Differences(f'store {seed}, step {number}, {store.now:%d.%m.%Y %H:%M}')
-                    Comparison(store, found).everything()
-                    compared += found.compared
-                    if found:
-                        self.fail(f'Store {seed} (RANDOM_STORES={seed} RANDOM_STORE_STEPS={STEPS}): {len(found)} differences\n'
-                                  + '\n'.join(found[:12]))
+                    Comparison(store, found, number).everything()
+                compared += found.compared
+                if found:
+                    self.fail(f'Store {seed} (RANDOM_STORES={seed} RANDOM_STORE_STEPS={STEPS}): {len(found)} differences\n'
+                              + '\n'.join(found[:12]))
         if GIVEN:
             print(f'store {seed}: {STEPS} steps to {store.now:%d.%m.%Y}, {compared} figures, {perf_counter() - began:.0f} s, '
                   f'{dict(sorted(store.tally.items()))}')

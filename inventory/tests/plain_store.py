@@ -7,6 +7,8 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from django.db.models import Q
+
 from core import sealing
 from farm.models import FeedingRecord, Site
 from inventory.models import InventoryLine, InventoryLot, InventoryOperation, StorageLocation
@@ -104,7 +106,7 @@ class PlainBook:
         def order(bucket):
             lot = self.lots[bucket[1]]
             return (lot.expiry_date is not None and lot.expiry_date < day, lot.expiry_date is None, lot.expiry_date or date.max,
-                    self.came.get(lot.pk, date.max), lot.number, self.places[bucket[0]].code)
+                    self.came.get(lot.pk, date.max), lot.number, self.places[bucket[0]].code, str(bucket[0]))   # of one code: one is deleted
         for bucket in sorted((each for each in self.stretches if self.places[each[0]].site_id == site), key=order):
             stretch = [each for each in self.stretches[bucket] if each.count is None or each.count[0] < day
                        or each.count[0] == day and (each.count[1][0], each.count[2]) < at][-1]
@@ -117,6 +119,21 @@ class PlainBook:
                 kilos -= take
         if kilos > 0:
             self.short.append((day, site, kilos))
+
+    def what(self, day, site):
+        """All that happened at a site from a day on: {of an expired lot or not, bucket, day: the kilos drawn}, {day: the kilos short},
+        {(count, lot): (the book before it, what it counted)}."""
+        drawn, short, found = defaultdict(lambda: ZERO), defaultdict(lambda: ZERO), {}
+        for on, where, bucket, kilos, expired in self.draws:
+            if where == site and on >= day:
+                drawn[(expired, bucket, on)] += kilos
+        for on, where, kilos in self.short:
+            if where == site and on >= day:
+                short[on] += kilos
+        for on, _seq, _entered, location, pk in self.counts:
+            if on >= day and self.places[location].site_id == site:
+                found.update({(pk, lot): row for lot, row in self.found(pk).items()})
+        return dict(drawn), dict(short), found
 
     # ---- reading it ----------------------------------------------------------------------------------------------------
     def holds(self, bucket, day):
@@ -159,3 +176,29 @@ class PlainBook:
                 rows[day][5] += counted - book
         return {day: (*row, sum((self.holds(bucket, day) for bucket in self.stretches if bucket[0] in here), ZERO))
                 for day, row in rows.items()}
+
+
+def left_by_departures(item, without=None, also=None):
+    """{line id: the kilos a departure leaves of its lot in its location, by the lines alone}: of the live operations, `without` one
+    of them, or with a voided one (`also`). Within a day what arrives between two counts comes before what leaves."""
+    with sealing.system('test: the plain reading of every row'):
+        live = Q(is_deleted=False) | Q(pk=also)
+        operations = {op.pk: op for op in InventoryOperation._base_manager.filter(live).exclude(pk=without)}
+        lines = [line for line in InventoryLine._base_manager.filter(lot__item=item) if line.operation_id in operations]
+    left = {}
+    for location, lot in {(line.location_id, line.lot_id) for line in lines}:
+        mine = [line for line in lines if (line.location_id, line.lot_id) == (location, lot)]
+        listed = {line.operation_id: line.quantity for line in mine if line.kind == 'count'}
+        at = {pk: (op.date, op.ordered_at, op.entered) for pk, op in operations.items()}
+        counts, kilos = sorted((at[pk], pk) for pk, op in operations.items() if op.kind == 'count' and op.location_id == location), ZERO
+        for index in range(len(counts) + 1):
+            begins, ends = counts[index - 1][0] if index else None, counts[index][0] if index < len(counts) else None
+            for line in sorted((line for line in mine if line.kind != 'count' and (begins is None or begins < at[line.operation_id])
+                                and (ends is None or at[line.operation_id] < ends)),
+                               key=lambda line: (at[line.operation_id][0], line.kind not in ARRIVALS, at[line.operation_id], line.pk)):
+                kilos += line.quantity
+                if line.kind not in ARRIVALS:
+                    left[line.pk] = kilos
+            if index < len(counts):
+                kilos = listed.get(counts[index][1], ZERO)
+    return left

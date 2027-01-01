@@ -5,6 +5,8 @@ week's feed and a feed rate that left the cell's days out, an older feed as the 
 the cell, so a harvest the day after it was let through as fasted for days. The stock's own figure gives the trial's feed
 away (less the feed they may read, it is the cell's), so it is withheld, in words, as the survival of such a stay is; a
 figure no hidden row is in stays what it was. When the fish last ate counts for the fast of everyone, without its day."""
+import csv
+import io
 from datetime import timedelta
 from decimal import Decimal
 
@@ -247,6 +249,22 @@ class LastFedTests(PastCell):
         shown = client.get(reverse('farm:stock_harvest', args=[self.tank.pk]))
         self.assertContains(shown, LAST_FED)
         self.assertNotContains(shown, self.ago(1).strftime('%d.%m.%Y'))
+
+    def test_gone_past_it_is_read_back_without_its_moment(self):
+        """Warnings gone past and its file: the moment of the last feeding and the hours since stood in the file for everyone."""
+        with sealing.as_viewer(self.writer):
+            stock_services.record_harvest(self.writer, unit=self.tank, batch=self.batch, day=self.today, count=1,
+                                          measured_weight_kg=D('0.05'), purpose='destruction', loss_reason='sick',
+                                          handling_ack=self.harvest(self.writer).fingerprint)
+        for user in (*self.outsiders, *self.insiders):
+            told = user in self.insiders
+            with self.subTest(user=user.username):
+                text = page(self, user, 'farm:warnings_gone_past', 'classic', format='csv')
+                [row] = [row for row in csv.DictReader(io.StringIO(text)) if row['warning'] == 'fasting']
+                self.assertEqual((bool(row['last_fed_at_utc']), bool(row['fasted_hours']), row['required_hours']),
+                                 (told, told, '72'))
+                for look in ('classic', 'next'):
+                    self.assertEqual(LAST_FED in page(self, user, 'farm:warnings_gone_past', look), not told)
 
     def test_a_fast_long_enough_is_said_without_its_day(self):
         self.unfed(7, 1)

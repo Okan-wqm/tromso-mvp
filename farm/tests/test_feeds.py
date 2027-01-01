@@ -729,10 +729,9 @@ class FeedDatabaseViewerTests(TestCase):
     def test_the_tables_are_shown_with_their_descriptions_and_constraints(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}
         self.assertEqual(tables['feeds'].description,
-                         'A feed the farm uses: its maker, what it is made for, its pellet and its analysis, and the '
-                         'species and fish weights it suits.')
+                         'The feeds the farm uses: the maker, the pellet, the analysis and the price.')
         self.assertEqual(tables['feed_suitability'].description,
-                         'A species and life stage a feed suits, and the fish weights it suits them at.')
+                         'Which species, life stages and fish weights each feed suits.')
         structure = tables['feeds'].structure()
         names = {constraint.name for constraint in structure.constraints} | {index.name for index in structure.indexes}
         self.assertTrue({'uq_feeds_code_live', 'uq_feeds_name_live', 'chk_feeds_fractions', 'chk_feeds_phosphorus_in_ash',

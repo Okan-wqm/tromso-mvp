@@ -646,10 +646,9 @@ class SupplierDatabaseViewerTests(TestCase):
     def test_the_tables_are_shown_with_their_descriptions_and_constraints(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}
         self.assertEqual(tables['suppliers'].description,
-                         'A company the farm buys from: what it supplies (goods, live fish, services), how to reach it '
-                         'and on which terms.')
+                         'The companies the farm buys from: what they supply, their address, terms, rating and status.')
         self.assertEqual(tables['supplier_contacts'].description,
-                         'A person to contact at a supplier: sales, orders, technical support, the vet on call.')
+                         'The people to contact at each supplier: name, role, phone and e-mail.')
         self.assertEqual(tables['supplier_sites'].description, 'Which sites each supplier delivers to or works at.')
         structure = tables['suppliers'].structure()
         names = {constraint.name for constraint in structure.constraints} | {index.name for index in structure.indexes}

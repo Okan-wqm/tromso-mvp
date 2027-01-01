@@ -18,6 +18,7 @@ from django.test import Client, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from core.dates import company_today
 from core.island_props import props_of
 from core.models import AuditLog, PlatformSettings
 from core.testing import rewriting, until
@@ -304,7 +305,7 @@ class CatchUpTests(OnScreen, CatchUpCase):
         self.assertGreater(closed.left, 1)
         [line] = self.page().context['catching_up']
         self.assertIn(f'{closed.left} days up to {shown_date(self.day(1))} (UTC) are not closed yet.', line)
-        self.assertIn(f'catching up after a stop, since {shown_date(timezone.localdate())}', line)
+        self.assertIn(f'catching up after a stop, since {shown_date(company_today())}', line)
         for look in ('classic', 'next'):
             self.assertContains(self.page(look), line)
         services.catch_up_probe_days(self.at(1))

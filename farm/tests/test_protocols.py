@@ -917,7 +917,7 @@ class DeletePlanAndAccessTests(ProtocolTestCase):
                          'excl_protocol_assignments_batch_in_unit', 'chk_protocol_assignments_target'} <= names)
         names = {constraint.name for constraint in tables['feeding_protocol_bands'].structure().constraints}
         self.assertIn('excl_feeding_protocol_bands_overlap', names)
-        self.assertTrue(tables['feeding_protocols'].description.startswith('A feeding table for one species'))
+        self.assertTrue(tables['feeding_protocols'].description.startswith('The farm’s feeding tables, each for one species'))
         self.assertIn('feeding_protocol_rates', tables)
 
     def test_the_bands_of_a_protocol_never_overlap_in_the_database(self):

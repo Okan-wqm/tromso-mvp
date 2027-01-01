@@ -1255,7 +1255,7 @@ class TankDatabaseViewerTests(TankTestCase):
     def test_the_table_is_shown_with_its_generated_columns(self):
         unit = self.make()
         table = database.find('tanks')
-        self.assertEqual(table.description, 'A unit fish are held in: a tank, a pond or a cage.')
+        self.assertEqual(table.description, 'The units fish are held in: tanks, ponds and cages, with their measures, water and status.')
         columns = {column.name: column for column in table.structure().columns}
         self.assertTrue(columns['volume_m3'].default.startswith('generated always as ('), columns['volume_m3'].default)
         self.assertTrue(dbgrid.is_numeric(columns['volume_m3']))

@@ -1564,12 +1564,12 @@ class PermissionTests(HarvestTestCase):
 class DatabaseViewerTests(HarvestTestCase):
     def test_the_harvest_tables_are_shown_with_their_descriptions(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}
-        for name, start in (('slaughter_facilities', 'A slaughterhouse harvested fish go to'),
-                            ('harvest_records', 'Where a harvest went'),
-                            ('production_plans', "A batch's target"),
-                            ('handling_plan_items', 'A harvest or a transport planned'),
-                            ('handling_rules', 'How long the fish must have been without feed'),
-                            ('handling_acknowledgements', 'One warning a person went on past'),
+        for name, start in (('slaughter_facilities', 'The slaughterhouses harvested fish go to'),
+                            ('harvest_records', 'Where each harvest went'),
+                            ('production_plans', 'The target of each batch'),
+                            ('handling_plan_items', 'The planned harvests and transports'),
+                            ('handling_rules', 'How long fish must go without feed'),
+                            ('handling_acknowledgements', 'The warnings of a medicine withdrawal'),
                             ('slaughter_facility_species', 'Which species each slaughter facility takes.')):
             self.assertTrue(str(tables[name].description).startswith(start), name)
 

@@ -1240,10 +1240,9 @@ class ReadsOfAPeriodTests(StockTestCase):
 class DatabaseViewerTests(TestCase):
     def test_the_stock_tables_are_shown_with_their_descriptions_and_checks(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}
-        self.assertEqual(tables['batches'].description, 'A group of fish that came in together: its identity and '
-                                                        'origin, no counts.')
-        self.assertTrue(tables['stock_operations'].description.startswith('One thing a person did to the stock'))
-        self.assertTrue(tables['stock_movements'].description.startswith('A line of the stock ledger'))
+        for name, start in (('batches', 'A group of fish that came in together'), ('stock_operations', 'What people recorded of the fish'),
+                            ('stock_movements', 'Every movement of fish')):
+            self.assertTrue(str(tables[name].description).startswith(start), name)
         names = {constraint.name for constraint in tables['stock_movements'].structure().constraints}
         self.assertTrue({'chk_stock_movements_sign', 'chk_stock_movements_sample', 'chk_stock_movements_reason',
                          'uq_stock_movements_line'} <= names | {index.name for index in

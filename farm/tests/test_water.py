@@ -1254,8 +1254,8 @@ class ProductionUnitsTests(WaterTestCase):
 class DatabaseViewerTests(TestCase):
     def test_the_water_tables_are_shown_with_their_descriptions_and_checks(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}
-        self.assertTrue(tables['water_measurements'].description.startswith('A water sample: what a person measured'))
-        self.assertTrue(tables['water_limits'].description.startswith('The water a species is kept in'))
+        self.assertTrue(tables['water_measurements'].description.startswith('The water samples: what was measured'))
+        self.assertTrue(tables['water_limits'].description.startswith('The water each species can be kept in'))
         structure = tables['water_measurements'].structure()
         constraints = {constraint.name: constraint for constraint in structure.constraints}
         self.assertEqual(constraints['water_measurements_pkey'].definition, 'PRIMARY KEY (id, measured_at)')

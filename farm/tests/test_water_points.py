@@ -539,7 +539,7 @@ class PointPageTests(PointTestCase):
 
     def test_the_tab_is_in_the_database_viewer_and_the_admin(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}
-        self.assertTrue(tables['water_sampling_points'].description.startswith('Where a water sample is taken'))
+        self.assertTrue(tables['water_sampling_points'].description.startswith('The named places where water samples are taken'))
         structure = tables['water_sampling_points'].structure()
         self.assertTrue({'chk_water_sampling_points_one_owner', 'chk_water_sampling_points_share',
                          'chk_water_sampling_points_depth'} <= {constraint.name for constraint in structure.constraints})

@@ -904,7 +904,7 @@ class ConstraintTests(FeedingTestCase):
 class IntegrationTests(FeedingTestCase):
     def test_the_database_viewer_shows_the_table_with_its_checks(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}
-        self.assertTrue(tables['feeding_records'].description.startswith('Feed given to one unit on one day'))
+        self.assertTrue(tables['feeding_records'].description.startswith('The feed given: to which unit, on which day'))
         names = {constraint.name for constraint in tables['feeding_records'].structure().constraints}
         self.assertTrue({'chk_feeding_records_amount', 'chk_feeding_records_meals',
                          'chk_feeding_records_void_reason'} <= names)

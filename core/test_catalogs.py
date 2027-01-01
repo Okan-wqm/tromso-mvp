@@ -140,6 +140,14 @@ class CatalogCompletenessTests(SimpleTestCase):
                     self.assertNotRegex(said, r'[N\d]\s?%(?![N\d])|%\s[N\d]')
         self.assertGreater(seen, 30)
 
+    def test_a_turkish_button_over_a_kind_of_record_starts_with_its_own_word(self):
+        """FPG-15: the kind's name is lower case in the middle of a sentence (docs/i18n.md), so a button that puts it first
+        starts with a small letter: "yoklama kaydı kaydını görüntüle", on forty kinds of record."""
+        said = {message.id: forms_of(message.string)[0] for message in self.messages('tr')}
+        for word in ('View', 'Save', 'Create', 'Edit', 'Delete', 'Add', 'New'):
+            with self.subTest(button=word):
+                self.assertRegex(said[f'{word} %(name)s'], r'^[A-ZÇĞİÖŞÜ]')
+
     def test_leaving_a_dialog_is_never_said_as_what_the_dialog_does(self):
         """FPG-4: the Turkish void dialog's two buttons were "İptal" (leave it, nothing happens) and "İptal et" (void the
         record), and a report closed without filing stood under "Kapat" beside the dialog's own "Kapat" (Close)."""

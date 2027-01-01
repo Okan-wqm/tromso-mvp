@@ -716,6 +716,12 @@ msgstr[0] "%(count)d satır kaydedildi."
 msgstr[1] "%(count)d satır kaydedildi."
 
 #, python-format
+msgid "%(count)d row with 0 was skipped: none dead is not a record."
+msgid_plural "%(count)d rows with 0 were skipped: none dead is not a record."
+msgstr[0] "0 yazılan %(count)d satır atlandı: ölü bulunmaması kaydedilmez."
+msgstr[1] "0 yazılan %(count)d satır atlandı: ölü bulunmaması kaydedilmez."
+
+#, python-format
 msgid "%(count)d s"
 msgstr "%(count)d sn"
 
@@ -7905,6 +7911,9 @@ msgstr "Önce vardiyayı, sonra günleri seçin"
 msgid "Choose a site to list its sampling points."
 msgstr "Numune noktalarını listelemek için bir saha seçin."
 
+msgid "Choose a site to list its units with fish."
+msgstr "Balık bulunan birimleri listelemek için bir saha seçin."
+
 msgid "Choose a supplier of equipment and spare parts."
 msgstr "Bir ekipman ve yedek parça tedarikçisi seçin."
 
@@ -9020,6 +9029,16 @@ msgstr ""
 msgid "Dead fish"
 msgstr "Ölü balık"
 
+#, python-format
+msgid ""
+"Dead fish were entered on a row that is no longer here (%(counts)s): its unit or its batch was "
+"moved, closed or voided since this page was opened. Nothing is saved yet: check those fish, then "
+"record the other rows."
+msgstr ""
+"Artık burada olmayan bir satıra ölü balık yazıldı (%(counts)s): birimi veya partisi, bu sayfa "
+"açıldıktan sonra taşındı, kapatıldı veya iptal edildi. Henüz hiçbir şey kaydedilmedi: o balıkları"
+" kontrol edin, sonra diğer satırları kaydedin."
+
 msgid "Dead letter resolved."
 msgstr "Kaydedilemeyen mesaj çözüldü."
 
@@ -9670,6 +9689,9 @@ msgstr ""
 "bandının değeridir. Kural her büyüklük için Genel sekmesinde seçilir. Verilen yem üzerinden FCR, "
 "FCR bölü yenen paydır."
 
+msgid "Each batch of a unit can be listed once."
+msgstr "Bir birimdeki her parti bir kez yazılabilir."
+
 msgid "Each day"
 msgstr "Her gün"
 
@@ -10002,6 +10024,12 @@ msgid "Enter the email address on your account. We will send you a link to set a
 msgstr ""
 "Hesabınızdaki e-posta adresini girin. Yeni bir parola belirlemeniz için size bir bağlantı "
 "göndereceğiz."
+
+msgid "Enter the number of dead fish on at least one row."
+msgstr "En az bir satıra ölü balık sayısını yazın."
+
+msgid "Enter the number of dead fish: a cause or a remark is kept with dead fish only."
+msgstr "Ölü balık sayısını yazın: neden veya not yalnızca ölü balıkla birlikte saklanır."
 
 msgid "Entered again in place of"
 msgstr "Yerine yeniden girildiği kayıt"
@@ -15016,6 +15044,10 @@ msgstr "%(count)d bileşenden fazla: bu kadar dolu bir kart uzaktan zor okunur."
 msgid "More than %(rows)d points: choose a production department or a system."
 msgstr "%(rows)d noktadan fazla: bir üretim bölümü veya sistem seçin."
 
+#, python-format
+msgid "More than %(rows)d rows: choose a production department or a system."
+msgstr "%(rows)d satırdan fazla: bir üretim departmanı veya sistem seçin."
+
 msgid "More than 0."
 msgstr "0’dan büyük."
 
@@ -15031,6 +15063,15 @@ msgstr "Aylık ölüm oranı"
 #, python-format
 msgid "Mortality recorded: %(count)s fish of %(batch)s in %(unit)s."
 msgstr "Ölüm kaydedildi: %(unit)s içinde %(batch)s partisinden %(count)s balık."
+
+#, python-format
+msgid "Mortality recorded: %(fish)s fish in %(count)d unit."
+msgid_plural "Mortality recorded: %(fish)s fish in %(count)d units."
+msgstr[0] "Ölüm kaydedildi: %(count)d birimde %(fish)s balık."
+msgstr[1] "Ölüm kaydedildi: %(count)d birimde %(fish)s balık."
+
+msgid "Mortality round"
+msgstr "Ölüm turu"
 
 msgid "Most TAN at this pH"
 msgstr "Bu pH'de en fazla TAN"
@@ -17242,6 +17283,15 @@ msgstr "Kalem başına bir yeniden sipariş seviyesi."
 msgid "One reorder level per product."
 msgstr "Ürün başına bir yeniden sipariş seviyesi."
 
+msgid ""
+"One row for each batch in a unit with fish. A row without a number is skipped, and so is 0: that "
+"you looked and found none dead is not recorded. Weighed dead fish, a cull, or deaths under a "
+"health event are recorded from the unit itself."
+msgstr ""
+"Balık bulunan bir birimdeki her parti için bir satır. Sayı yazılmayan satır atlanır, 0 da öyle: "
+"bakıp ölü bulmadığınız kaydedilmez. Tartılan ölü balıklar, itlaf ve bir sağlık olayı kapsamındaki"
+" ölümler birimin kendisinden kaydedilir."
+
 msgid "One row per cause is made by the platform; it is changed, never added or deleted."
 msgstr "Platform her neden için bir satır oluşturur; değiştirilir, asla eklenmez ya da silinmez."
 
@@ -19123,6 +19173,10 @@ msgstr "Kayıt türü"
 msgid "Record water sample"
 msgstr "Su numunesi kaydet"
 
+#, python-format
+msgid "Recorded already on %(date)s: %(said)s"
+msgstr "%(date)s için zaten kayıtlı: %(said)s"
+
 msgid "Recorded as"
 msgstr "Kaydedildiği işlem"
 
@@ -19289,6 +19343,9 @@ msgstr "Bir tankı serbest bırak"
 
 msgid "Remaining"
 msgstr "Kalan"
+
+msgid "Remark"
+msgstr "Not"
 
 msgid "Remote"
 msgstr "Uzaktan"
@@ -20652,6 +20709,9 @@ msgstr "Seçilen birimleri göster"
 
 msgid "Show the points"
 msgstr "Noktaları göster"
+
+msgid "Show the units"
+msgstr "Birimleri göster"
 
 msgid "Show them"
 msgstr "Göster"
@@ -25397,6 +25457,9 @@ msgstr "Toplam ağırlıkları (kg)"
 msgid "Theme"
 msgstr "Tema"
 
+msgid "There are no fish to record on in these units."
+msgstr "Bu birimlerde kayıt yapılacak balık yok."
+
 msgid ""
 "There are tasks at the places of this experiment for people who do not see them: ask whoever "
 "plans the tasks to give them to someone who does."
@@ -27440,6 +27503,15 @@ msgstr ""
 
 msgid "What is recorded"
 msgstr "Kaydedilen"
+
+#, python-format
+msgid ""
+"What is recorded as dead of %(batch)s in %(unit)s on %(date)s is no longer what this page showed "
+"you. Recorded now: %(now)s. Enter only fish that are not among them."
+msgstr ""
+"%(date)s tarihinde %(unit)s biriminde %(batch)s için ölü olarak kaydedilenler artık bu sayfanın "
+"size gösterdiği gibi değil. Şu an kayıtlı: %(now)s. Yalnızca bunların arasında olmayan balıkları "
+"yazın."
 
 msgid "What it had counted"
 msgstr "O zamana kadar saydıkları"
@@ -30353,6 +30425,9 @@ msgstr "İK kaydı tümüyle Üretim'de olan kişi için değil"
 
 msgid "not in the model"
 msgstr "modelde yok"
+
+msgid "not in the unit any more"
+msgstr "artık birimde değil"
 
 msgid "not named"
 msgstr "belirtilmemiş"

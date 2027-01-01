@@ -707,6 +707,12 @@ msgstr[0] "%(count)d rad lagret."
 msgstr[1] "%(count)d rader lagret."
 
 #, python-format
+msgid "%(count)d row with 0 was skipped: none dead is not a record."
+msgid_plural "%(count)d rows with 0 were skipped: none dead is not a record."
+msgstr[0] "%(count)d rad med 0 ble hoppet over: at ingen er døde, blir ikke registrert."
+msgstr[1] "%(count)d rader med 0 ble hoppet over: at ingen er døde, blir ikke registrert."
+
+#, python-format
 msgid "%(count)d s"
 msgstr "%(count)d s"
 
@@ -7871,6 +7877,9 @@ msgstr "Velg en vakt, og så dagene"
 msgid "Choose a site to list its sampling points."
 msgstr "Velg en lokalitet for å vise prøvepunktene."
 
+msgid "Choose a site to list its units with fish."
+msgstr "Velg en lokalitet for å vise enhetene med fisk."
+
 msgid "Choose a supplier of equipment and spare parts."
 msgstr "Velg en leverandør av utstyr og reservedeler."
 
@@ -8980,6 +8989,16 @@ msgstr ""
 msgid "Dead fish"
 msgstr "Dødfisk"
 
+#, python-format
+msgid ""
+"Dead fish were entered on a row that is no longer here (%(counts)s): its unit or its batch was "
+"moved, closed or voided since this page was opened. Nothing is saved yet: check those fish, then "
+"record the other rows."
+msgstr ""
+"Dødfisk ble ført på en rad som ikke er her lenger (%(counts)s): enheten eller fiskegruppen er "
+"flyttet, stengt eller annullert etter at siden ble åpnet. Ingenting er lagret ennå: sjekk den "
+"fisken, og registrer så de andre radene."
+
 msgid "Dead letter resolved."
 msgstr "Den ulagrede meldingen er løst."
 
@@ -9633,6 +9652,9 @@ msgstr ""
 "eget bånds verdi. Regelen velges per størrelse på fanen Generelt. FCR på utfôret mengde er FCR "
 "delt på andelen som spises."
 
+msgid "Each batch of a unit can be listed once."
+msgstr "Hver fiskegruppe i en enhet kan bare stå én gang."
+
 msgid "Each day"
 msgstr "Hver dag"
 
@@ -9964,6 +9986,12 @@ msgstr "Skriv inn dagen i måneden."
 
 msgid "Enter the email address on your account. We will send you a link to set a new password."
 msgstr "Skriv inn e-postadressen på kontoen din. Vi sender deg en lenke for å velge nytt passord."
+
+msgid "Enter the number of dead fish on at least one row."
+msgstr "Oppgi antall dødfisk på minst én rad."
+
+msgid "Enter the number of dead fish: a cause or a remark is kept with dead fish only."
+msgstr "Oppgi antall dødfisk: en årsak eller en merknad lagres bare sammen med dødfisk."
 
 msgid "Entered again in place of"
 msgstr "Registrert på nytt i stedet for"
@@ -14944,6 +14972,10 @@ msgstr "Mer enn %(count)d elementer: et så fullt kort er vanskelig å lese på 
 msgid "More than %(rows)d points: choose a production department or a system."
 msgstr "Mer enn %(rows)d punkter: velg en produksjonsavdeling eller et system."
 
+#, python-format
+msgid "More than %(rows)d rows: choose a production department or a system."
+msgstr "Mer enn %(rows)d rader: velg en produksjonsavdeling eller et system."
+
 msgid "More than 0."
 msgstr "Mer enn 0."
 
@@ -14959,6 +14991,15 @@ msgstr "Dødelighet per måned"
 #, python-format
 msgid "Mortality recorded: %(count)s fish of %(batch)s in %(unit)s."
 msgstr "Dødelighet registrert: %(count)s fisk av %(batch)s i %(unit)s."
+
+#, python-format
+msgid "Mortality recorded: %(fish)s fish in %(count)d unit."
+msgid_plural "Mortality recorded: %(fish)s fish in %(count)d units."
+msgstr[0] "Dødfisk registrert: %(fish)s fisk i %(count)d enhet."
+msgstr[1] "Dødfisk registrert: %(fish)s fisk i %(count)d enheter."
+
+msgid "Mortality round"
+msgstr "Dødfiskrunde"
 
 msgid "Most TAN at this pH"
 msgstr "Mest TAN ved denne pH-en"
@@ -17182,6 +17223,15 @@ msgstr "Ett bestillingspunkt per vare."
 msgid "One reorder level per product."
 msgstr "Ett bestillingspunkt per produkt."
 
+msgid ""
+"One row for each batch in a unit with fish. A row without a number is skipped, and so is 0: that "
+"you looked and found none dead is not recorded. Weighed dead fish, a cull, or deaths under a "
+"health event are recorded from the unit itself."
+msgstr ""
+"Én rad for hver fiskegruppe i en enhet med fisk. En rad uten tall hoppes over, og det samme gjør "
+"0: at du så etter og ikke fant noen døde, blir ikke registrert. Veid dødfisk, utsortering og "
+"dødfisk under en helsehendelse registreres fra selve enheten."
+
 msgid "One row per cause is made by the platform; it is changed, never added or deleted."
 msgstr "Plattformen lager én rad per årsak; den endres, legges aldri til eller slettes."
 
@@ -19059,6 +19109,10 @@ msgstr "Posttype"
 msgid "Record water sample"
 msgstr "Registrer vannprøve"
 
+#, python-format
+msgid "Recorded already on %(date)s: %(said)s"
+msgstr "Allerede registrert %(date)s: %(said)s"
+
 msgid "Recorded as"
 msgstr "Registrert som"
 
@@ -19227,6 +19281,9 @@ msgstr "Frigi et kar"
 
 msgid "Remaining"
 msgstr "Gjenstår"
+
+msgid "Remark"
+msgstr "Merknad"
 
 msgid "Remote"
 msgstr "Fjernstyrt"
@@ -20591,6 +20648,9 @@ msgstr "Vis de valgte enhetene"
 
 msgid "Show the points"
 msgstr "Vis punktene"
+
+msgid "Show the units"
+msgstr "Vis enhetene"
 
 msgid "Show them"
 msgstr "Vis dem"
@@ -25314,6 +25374,9 @@ msgstr "Samlet vekt (kg)"
 msgid "Theme"
 msgstr "Tema"
 
+msgid "There are no fish to record on in these units."
+msgstr "Det er ingen fisk å registrere på i disse enhetene."
+
 msgid ""
 "There are tasks at the places of this experiment for people who do not see them: ask whoever "
 "plans the tasks to give them to someone who does."
@@ -27359,6 +27422,14 @@ msgstr ""
 
 msgid "What is recorded"
 msgstr "Hva som registreres"
+
+#, python-format
+msgid ""
+"What is recorded as dead of %(batch)s in %(unit)s on %(date)s is no longer what this page showed "
+"you. Recorded now: %(now)s. Enter only fish that are not among them."
+msgstr ""
+"Det som er registrert som dødt av %(batch)s i %(unit)s %(date)s, er ikke lenger det denne siden "
+"viste deg. Registrert nå: %(now)s. Før bare opp fisk som ikke er blant dem."
 
 msgid "What it had counted"
 msgstr "Det den hadde talt"
@@ -30269,6 +30340,9 @@ msgstr "ikke for en person med all HR i Produksjon"
 
 msgid "not in the model"
 msgstr "ikke i modellen"
+
+msgid "not in the unit any more"
+msgstr "ikke i enheten lenger"
 
 msgid "not named"
 msgstr "ikke nevnt"

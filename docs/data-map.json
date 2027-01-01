@@ -5563,6 +5563,7 @@
         "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_altitude.py",
         "farm/tests/test_migration_withdrawal_words.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_other_water.py",
         "farm/tests/test_partial_treatment.py",
@@ -7228,6 +7229,7 @@
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
         "core/tests_sealing.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_water_points.py",
         "tasks/tests/test_pages.py",
         "experiments/tests/test_review.py"
@@ -10820,6 +10822,7 @@
         "experiments/tests/test_last_day_sealed.py",
         "experiments/tests/test_lice_waiting_sealed.py",
         "experiments/tests/test_migration_copied_words.py",
+        "experiments/tests/test_mortality_round_sealed.py",
         "experiments/tests/test_one_clock.py",
         "experiments/tests/test_overview_asks_sealed.py",
         "experiments/tests/test_pages.py",
@@ -18250,7 +18253,8 @@
           "read_by": [
             "farm/feeding",
             "farm/handling",
-            "farm/resources"
+            "farm/resources",
+            "farm/stock"
           ],
           "shown_at": [
             "farm/feeding",
@@ -20187,6 +20191,7 @@
         "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_purging.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -23665,6 +23670,7 @@
           "read_by": [
             "farm",
             "farm/health",
+            "farm/stock",
             "reports/compute"
           ],
           "shown_at": [
@@ -27271,7 +27277,8 @@
           "why": "",
           "read_by": [
             "alarms",
-            "farm/resources"
+            "farm/resources",
+            "farm/stock"
           ],
           "shown_at": [
             "the read page of production departments",
@@ -27447,6 +27454,7 @@
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_treatment_source.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_overview_tiles.py",
         "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_departments.py",
@@ -30047,6 +30055,7 @@
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_site_zone.py",
         "farm/tests/test_migration_treatment_source.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_organisation_number.py",
         "farm/tests/test_overview_tiles.py",
         "farm/tests/test_overview_truth.py",
@@ -32018,6 +32027,7 @@
           "link": null,
           "on_form": [
             "MortalityForm.count",
+            "MortalityRowForm.count",
             "CullForm.count",
             "LegForm.count",
             "OutputForm.count",
@@ -32460,6 +32470,16 @@
                 "/operations/units/<uuid:pk>/transfer/",
                 "/operations/units/<uuid:pk>/weighing/"
               ]
+            },
+            {
+              "how": "with-parent",
+              "label": "with StockOperation: farm.stock.mortality_round.mortality_round",
+              "url_names": [
+                "farm:mortality_round"
+              ],
+              "routes": [
+                "/operations/units/round/"
+              ]
             }
           ],
           "why": ""
@@ -32536,6 +32556,16 @@
             "cause": "",
             "measured_weight_kg": "",
             "health_event": ""
+          }
+        },
+        {
+          "form": "MortalityRowForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "count": "",
+            "cause": "",
+            "notes": "",
+            "shown_mark": ""
           }
         },
         {
@@ -32714,6 +32744,7 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_loss_causes.py",
         "farm/tests/test_migration_production_plan.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock.py",
@@ -32730,6 +32761,7 @@
         "reports/tests/test_daily_losses.py",
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_change_token.py",
+        "experiments/tests/test_mortality_round_sealed.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_overview.py",
         "experiments/tests/test_partial_shares.py",
@@ -32949,7 +32981,8 @@
             "HarvestForm",
             "DeliveryForm",
             "EscapeForm",
-            "CountCorrectionForm"
+            "CountCorrectionForm",
+            "MortalityRoundForm"
           ],
           "how": "form",
           "why": "",
@@ -32989,6 +33022,7 @@
           "link": null,
           "on_form": [
             "MortalityForm",
+            "MortalityRowForm",
             "CullForm",
             "WeighingForm",
             "TransferForm",
@@ -33399,6 +33433,16 @@
                 "/operations/units/<uuid:pk>/transfer/",
                 "/operations/units/<uuid:pk>/weighing/"
               ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.mortality_round.mortality_round",
+              "url_names": [
+                "farm:mortality_round"
+              ],
+              "routes": [
+                "/operations/units/round/"
+              ]
             }
           ],
           "why": ""
@@ -33475,6 +33519,16 @@
             "cause": "",
             "measured_weight_kg": "",
             "health_event": ""
+          }
+        },
+        {
+          "form": "MortalityRowForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "count": "",
+            "cause": "",
+            "notes": "",
+            "shown_mark": ""
           }
         },
         {
@@ -33632,6 +33686,15 @@
           }
         },
         {
+          "form": "MortalityRoundForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "token": "",
+            "opened_on": "",
+            "date": ""
+          }
+        },
+        {
           "form": "StockVoidForm",
           "module": "farm.forms.stock",
           "fields": {
@@ -33682,6 +33745,7 @@
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_purging.py",
         "farm/tests/test_migration_withdrawal_words.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_other_water.py",
         "farm/tests/test_overview_truth.py",
@@ -35803,6 +35867,7 @@
         "farm/tests/test_loop_periods.py",
         "farm/tests/test_migration_loop_periods.py",
         "farm/tests/test_migration_points.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_overview_tiles.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_ph_scale_salt_added.py",
@@ -37610,6 +37675,7 @@
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_overview_tiles.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_permitted_biomass.py",
@@ -39875,6 +39941,7 @@
             "farm",
             "farm/handling",
             "farm/health",
+            "farm/stock",
             "monitoring",
             "reports/compute"
           ],
@@ -43690,7 +43757,8 @@
           "read_by": [
             "experiments",
             "farm",
-            "farm/resources"
+            "farm/resources",
+            "farm/stock"
           ],
           "shown_at": [
             "the read page of weight sources",
@@ -44231,6 +44299,16 @@
             },
             {
               "how": "view",
+              "label": "farm:mortality_round",
+              "url_names": [
+                "farm:mortality_round"
+              ],
+              "routes": [
+                "/operations/units/round/"
+              ]
+            },
+            {
+              "how": "view",
               "label": "farm:stock_harvest",
               "url_names": [
                 "farm:stock_harvest"
@@ -44322,6 +44400,7 @@
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_withdrawal_words.py",
+        "farm/tests/test_mortality_round.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery_after.py",
@@ -52782,11 +52861,13 @@
           "how": "system",
           "why": "not editable: set by the code",
           "read_by": [
+            "farm",
             "farm/health",
             "farm/water",
             "inventory"
           ],
           "shown_at": [
+            "farm",
             "farm/health",
             "farm/water",
             "inventory"
@@ -61361,6 +61442,7 @@
           "read_by": [
             "alarms",
             "experiments",
+            "farm",
             "farm/feeding",
             "farm/handling",
             "farm/harvest",
@@ -61377,6 +61459,7 @@
             "the read page of open questions",
             "alarms",
             "experiments",
+            "farm",
             "farm/feeding",
             "farm/handling",
             "farm/harvest",

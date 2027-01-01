@@ -233,7 +233,7 @@ def _harvest_problems(operations, lines_of):
                          'that combined fish with held fish.')
     # A later write's acknowledgement of fish that left the farm inside a withdrawal names that operation: a harvested
     # row a harvest, a delivered row a live delivery (the verification of the S-03 follow-up, §6; the only writer,
-    # farm.health.withdrawal._acknowledge, takes both from the same ledger line).
+    # farm.health.withdrawal.acknowledge, takes both from the same ledger line).
     for row in WithdrawalAcknowledgement.objects.filter(harvest__isnull=False).select_related('harvest'):
         named = OPERATION_NAMED.get(row.warning)
         if named is not None and row.harvest.kind != named:

@@ -5,6 +5,7 @@
 .sensor-chart .chart-head { font-size: var(--fs-small); fill: var(--text-1); font-weight: 600; }
 .sensor-chart .chart-band { fill: var(--chart-s1); fill-opacity: .25; stroke: none; }
 .sensor-chart .chart-line { fill: none; stroke: var(--chart-s1); stroke-width: 1.6; }
+.sensor-chart .chart-point { fill: var(--chart-s1); }
 .sensor-chart .chart-gap { fill: var(--line-hair); fill-opacity: .7; }
 .sensor-chart .chart-sample { fill: var(--chart-s2); stroke: var(--surface-sheet); stroke-width: 1; }
 .sensor-chart .chart-other-source { fill: var(--chart-s3); }

@@ -70,7 +70,10 @@ class FeedingRoundSealedTests(TestCase):
             with self.subTest(look=look), translation.override('en'):
                 page = self.as_(self.worker).get(f'{self.url}&ui={look}')
                 self.assertEqual(self.rows(page), ['T-01', 'XQZ-3'])                            # the third left X yesterday
+                # the tank that left X yesterday was fed inside it: its people are told that, without the day, feed or kilos
                 text = world.page_text(page)
+                self.assertEqual(text.count('last fed in confidential work'), 1)
+                text = text.replace('last fed in confidential work', '')
                 for said in ('XQZ-1', 'XQZ-2', self.sealed_batch.code, self.second_batch.code, str(self.sealed_tanks[0].pk),
                              'confidential', 'not shared', '0.123', 'XQZ diet'):
                     self.assertNotIn(said, text.replace('XQZ loop', ''))

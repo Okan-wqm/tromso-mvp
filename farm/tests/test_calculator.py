@@ -9,6 +9,7 @@ import math
 import re
 from datetime import timedelta
 from decimal import Decimal as D
+from html import unescape
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -685,6 +686,22 @@ class CalculatorPageTests(TestCase):
         self.assertNotIn('class="rail"', html)
         page = self.client.get(self.url, self.query(ph='7.2')).content.decode()
         self.assertIn(f'href="{self.report_url}?', page)
+
+    def test_the_report_says_what_was_entered_in_words(self):
+        """FPG-6: the printed report said "pH scale | nbs", "Phosphate unit | po4", "Water origin | salt_added"."""
+        sent = self.query(temperature_c='12.5', ph_scale='nbs', phosphate_unit='po4', water_origin='salt_added')
+        for language, number in (('en', '12.5'), ('nb', '12,5'), ('tr', '12,5')):
+            self.client.cookies['django_language'] = language
+            response = self.client.get(self.report_url, sent)
+            self.assertIsNotNone(response.context['result'])
+            form = response.context['form']
+            table = re.search(r'<table class="data-table report-table">.*?</table>', response.content.decode(), re.S).group()
+            said = {unescape(label): unescape(re.sub(r'<[^>]+>', '', value)).strip() for label, value in re.findall(
+                r'<th scope="row">(.*?)</th><td class="num">(.*?)</td>', table, re.S)}
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual({name: said[str(form.fields[name].label)] for name in ('ph_scale', 'phosphate_unit', 'water_origin')}, {
+                    name: str(dict(form.fields[name].choices)[sent[name]]) for name in ('ph_scale', 'phosphate_unit', 'water_origin')})
+                self.assertEqual(said[str(form.fields['temperature_c'].label)], number)
 
     def test_the_sources_name_the_ammonium_constants_and_how_each_water_is_judged_on_them(self):
         """The list of sources names the ammonium constants formula 4 works with (it said "Millero (1995)" alone):

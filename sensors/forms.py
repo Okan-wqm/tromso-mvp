@@ -17,6 +17,7 @@ from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, HistoryFormSet, T
 from core.dates import on_clock
 from core.fields import StoredJSONField
 from core.formsets import inlineformset_factory
+from core.numbers import SIGN
 from farm.forms.freshness import AsksLongerFresh
 from farm.forms.stock import AcknowledgeInput
 from farm.models import Equipment, SamplingPoint, Site, System, Tank
@@ -31,6 +32,7 @@ from .models import (AlarmRule, Binding, Calibration, Channel, ChannelStatus, Co
 from .models.alarm import DEFAULT_FIXED
 
 DECIMAL = {'inputmode': 'decimal'}
+SIGNED = {**DECIMAL, **SIGN}                # a factor, an offset, a range or a threshold may be below 0
 # A whole-second device time cannot tell apart two messages of one second, and the readings' key is (channel, time):
 # a device whose time is in whole seconds must send at most every two seconds.
 WHOLE_SECONDS_MIN_INTERVAL = 2
@@ -265,8 +267,8 @@ class ChannelForm(AsksLongerFresh, CodedFormMixin, TabbedForm):
         widgets = {
             'note': forms.Textarea(attrs={'rows': 2}),
             'address': forms.Textarea(attrs={'rows': 3, 'spellcheck': 'false'}),
-            **{name: forms.TextInput(attrs=DECIMAL) for name in ('unit_factor', 'unit_offset', 'deadband', 'range_min',
-                                                                  'range_max')},
+            **{name: forms.TextInput(attrs=SIGNED) for name in ('unit_factor', 'unit_offset', 'range_min', 'range_max')},
+            'deadband': forms.TextInput(attrs=DECIMAL),
         }
 
     def __init__(self, *args, **kwargs):
@@ -409,7 +411,7 @@ class CalibrationForm(BoundedModelForm):
         model = Calibration
         fields = ['valid_from', 'gain', 'offset', 'performed_by', 'note']
         localized_fields = ['gain', 'offset']
-        widgets = {'gain': forms.TextInput(attrs=DECIMAL), 'offset': forms.TextInput(attrs=DECIMAL),
+        widgets = {'gain': forms.TextInput(attrs=SIGNED), 'offset': forms.TextInput(attrs=SIGNED),
                    'note': forms.TextInput()}
 
     def __init__(self, *args, zone=None, **kwargs):
@@ -694,7 +696,7 @@ class AlarmRuleForm(TabbedForm):
         model = AlarmRule
         fields = tab_fields(ALARM_TABS)
         localized_fields = ['threshold', 'hysteresis']
-        widgets = {'threshold': forms.TextInput(attrs=DECIMAL), 'hysteresis': forms.TextInput(attrs=DECIMAL)}
+        widgets = {'threshold': forms.TextInput(attrs=SIGNED), 'hysteresis': forms.TextInput(attrs=DECIMAL)}
         help_texts = {
             'quantity': gettext_lazy('Instead of one channel: every active channel of this quantity.'),
             'threshold': gettext_lazy('In the quantity’s unit; for a rate, the change over the time below. A water value, '

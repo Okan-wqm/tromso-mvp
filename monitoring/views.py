@@ -19,6 +19,7 @@ from uuid import UUID
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -352,7 +353,11 @@ def copy_template(request, pk):
     except ValueError:
         key = None
     made = EntryKey.record_of(key, CardTemplate) if key is not None else None
-    copy = services.copy_template(request.user, source, key)
+    try:
+        copy = services.copy_template(request.user, source, key)
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+        return redirect('monitoring:cardtemplate_list')
     if made is not None:
         # the button sent again (a second press, a retried request): its first press made the copy (review D6-6)
         messages.info(request, _('This copy was made by the first press of the button; nothing more was made.'))

@@ -15,6 +15,8 @@ from django.conf import settings
 from django.core.checks import Error, Tags, Warning, register
 from django.utils.module_loading import import_string
 
+from core.management.owner import OWNER
+
 from .models import Channel
 from .transports import Transport
 
@@ -131,7 +133,7 @@ def _warnings(queue):
         found = queue_holds(queue)
     except DatabaseError:
         return []
-    return [Warning(f'{len(ids)} {said}: {_ids(ids)}.', hint=f"As the database's owner role: {repair}", id=queue.check)
+    return [Warning(f'{len(ids)} {said}: {_ids(ids)}.', hint=f'{OWNER}: {repair}', id=queue.check)
             for ids, (said, repair) in zip(found or ((), ()), (queue.missing, queue.stale)) if ids]
 
 

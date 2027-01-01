@@ -137,7 +137,7 @@ One small server for all farms, at another provider or data centre than any farm
    Its firewall lets in 8000 from the farms' servers' addresses only (and ssh from the owner's).
 3. **TLS:** a public certificate (Let's Encrypt, then remove `RESTIC_CACERT` from the farms' `farm.env`), or one from the
    owner's own CA (`sh scripts/certs.sh proxy-internal <backup host>` on the owner's machine makes both): its CA
-   certificate goes into each farm's `SECRETS_DIR/backup-ca.crt`, which compose hands to the backup and restore services
+   certificate goes into each farm's `SECRETS_DIR/backup-ca.crt`, which compose hands to the backup, proof and restore services
    as `/run/secrets/backup_ca`, and `RESTIC_CACERT=/run/secrets/backup_ca` in `farm.env`.
 4. **A farm's user:** on the backup machine, `htpasswd -B /srv/restic/.htpasswd farm-a` (bcrypt: rest-server refuses
    an `$apr1$` line; `htpasswd` is in the `apache2-utils` package; the `create_user` script does the same but ships only
@@ -177,9 +177,13 @@ would be backed up (`pg_stat_archiver`: `failed_count` grows, the backup turns u
 the snapshots keep the old WAL. After step 6, at once, `agent.sh now`: the new database's first base backup, which the
 loop would otherwise take only when the old one's 7 days are over.
 
-1. Install the server as in [install.md](install.md) steps 1 to 5, with the **same** `restic_password` and
-   `backup.env` (from the owner's safe) and the same `COMPOSE_PROJECT_NAME`, or set `RESTORE_FROM_HOST_TAG` to the
-   original's name.
+1. Install the server as in [install.md](install.md) steps 1 to 5, with the same `COMPOSE_PROJECT_NAME`, or set
+   `RESTORE_FROM_HOST_TAG` to the original's name. Before `make-secrets.sh` and `certs.sh` run, **put everything the owner's safe
+   holds of this farm into `SECRETS_DIR`**: every row of the one table in [rotate-secrets.md](rotate-secrets.md), "What must also
+   live off the server", that says yes. The two scripts keep what is there and make only what is missing, and say when it is one
+   of these. Made anew, `restic_password` opens no backup; `django_audit_digest_key` ends the comparing of the activity log's
+   private values with every one written before, for good; a new MQTT CA leaves every device refused, and its readings away,
+   until somebody has visited it.
 2. Start only the database (an empty farm database is made by its first start, with the roles):
    ```
    dc up -d db
@@ -213,7 +217,7 @@ loop would otherwise take only when the old one's 7 days are over.
    worker would ask the farm's dead man and keep it quiet while the farm's own worker is dead, and, once a transport is
    connected, tell the people on call of a copy's stale data ("The alarms were not checked from ... to ..."). The farm's
    own server, rebuilt, has no such line. The release step finds every migration applied (or applies the newer
-   release's). Then `sh scripts/check-roles.sh`, `dc run --rm manage python manage.py check --database default`
+   release's), and has every stored figure built again ("after a restore, the stored figures": step 4 left a mark for it). Then `sh scripts/check-roles.sh`, `dc run --rm manage python manage.py check --database default`
    (quiet: the alarms' two queues, alarms.W001 and W002, among the others), sign in, look at the newest records.
 
 The counts are taken in the dump's own snapshot (`agent.sh dump`: one session holds a read-only transaction and exports

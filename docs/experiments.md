@@ -12,9 +12,13 @@ booked. It is written once, **started**, and from then on the database itself re
 went is **read from the farm's own records** (stock, feeding, health, water) over the days of the placements; nothing of
 that is copied or stored in the experiment.
 
-Not here (left to the statistics, the report and the lifecycle plans): the statistical tests, the end-of-trial report, the
-record lock on a tank in a trial, the permissions per experiment (a student edits only the
-experiments they are in the team of), the sampling plan and the dataset.
+**Who may see it** is the experiment's own: a new one is **sealed** (its team, its shares, and what Oversee shows) until its lead
+opens it. For anyone else the experiment and every record on its tanks during its days do not exist. The seal, the shares, Oversee,
+the read log and the raw-data file are described in the README (Research › Experiments); the tables and rules that hold them are
+in "What the database holds" below.
+
+Not built: the statistical tests, the end-of-trial report, the record lock on a tank in a trial, a different right for each part
+of the team (only the lead changes the team and the sharing; everything else goes by the role's rights on Experiments), and the sampling plan.
 
 ## Days
 
@@ -34,8 +38,8 @@ day**; a bound that is not the day of a measured point gives no window and a das
 is the product-limit estimate with entry after the start (Kaplan and Meier 1958; Pollock, Winterstein, Bunck and Curtis 1989), from the end of
 the first day to the last day or today: S = Π over the days of (1 − lost on the day ÷ fish there on the day). The fish there on a day are those of the day
 before and those that came in on it; lost are the dead, the culled and the missing (an adjustment down, count corrections of a batch in a
-tank taken together); fish that leave alive (moved out, harvested, delivered, or gone with a tank that left the replicate) are there on
-the day they leave and not after it. A move between two tanks of the replicate is no change. There is **no "since stocking" figure beside a trial figure**, and no figure of a group: a mean over
+tank taken together); fish that leave alive (moved out, harvested, delivered, taken as samples, or gone with a tank that left the
+replicate) are there on the day they leave and not after it. A move between two tanks of the replicate is no change. There is **no "since stocking" figure beside a trial figure**, and no figure of a group: a mean over
 replicates is a statistic, which the statistics area comes with.
 
 ## Allocation
@@ -74,8 +78,8 @@ the activity log.
 
 ## What the database holds
 
-Constraints (migration 0001, tested one by one by ORM bypass in `experiments/tests/test_constraints.py`) and triggers (migration 0002,
-tested by raw SQL in `test_triggers.py`):
+Constraints (tested one by one by ORM bypass in `experiments/tests/test_constraints.py`) and triggers (tested by raw SQL in
+`test_triggers.py`):
 
 | Held by | Rule |
 |---|---|
@@ -92,8 +96,12 @@ tested by raw SQL in `test_triggers.py`):
 | `uq_experiment_group_levels_group_factor` | one level of each factor for a group |
 | `fk_experiment_group_levels_group` / `_factor` / `_level` (composite) | the group and the factor are of one experiment and the level is of that factor: a wrong row would put another trial's level in a group |
 | `uq_experiment_groups_name_live`, `chk_experiment_groups_role`, `uq_experiment_replicates_number_live`, `chk_experiment_replicates_number` | group names and replicate numbers are unique, the group's role and the replicate number are in range |
-| `uq_experiment_members_user`, `uq_experiment_members_lead`, `chk_experiment_members_role` | a person once in a team, one lead |
-| `trg_experiments_frozen` | an experiment is only ever inserted as a draft, a draft with placements is never made a template; once started, every column but the status, the name, the notes and the bookkeeping is fixed; the status goes only forward; the row is never deleted |
+| `uq_experiment_members_user`, `uq_experiment_members_lead`, `chk_experiment_members_role`, `chk_experiment_members_window` | a person once in a team, one lead; a person's days in the team end after they begin |
+| `chk_experiments_audience`, `chk_experiments_approval`, `chk_experiments_allocation_deal` | who sees it is one of the three choices; a last day of the approval has its reference; what was dealt is kept with a randomised allocation alone |
+| `chk_experiment_shares_*`, `uq_experiment_shares_user_part`, `uq_experiment_shares_group_part`, `trg_experiment_shares_written_once` | a share is for one person or one role, of one part, with a reason, ends after it begins and lasts at most two years; one live share of a part each; a share is never edited or deleted, only revoked with who and when |
+| `chk_experiment_bookings_period`, `trg_experiment_replicate_systems_frozen`, `trg_experiment_replicate_systems_holds`, `trg_experiment_replicate_units_booking`, `excl_replicate_systems_system` | a system booked whole is in one experiment at a time, follows the placements' rule once the experiment has started, and is not shortened past the tanks booked with it |
+| `trg_tanks_system_booked`, `trg_systems_parent_booked` (on the farm's tables) | no tank joins or leaves a system, and no system is put under another, while the system is booked from today on |
+| `trg_experiments_frozen` | an experiment is only ever inserted as a draft, a draft with placements is never made a template; once started, every column but the status, the name, the notes, who may see it, the approval, the on-call phone, the care instructions and the bookkeeping is fixed; the status goes only forward; the row is never deleted |
 | `trg_experiment_{factors,levels,groups,group_levels,replicates}_frozen` | no insert, update or delete of the design's parts unless the experiment is a draft |
 | `trg_experiment_replicate_units_frozen` | a draft's placements are free; a running experiment may get a new placement and shorten one (`until_on`, never longer) and say why (`left_reason`); a closed one allows nothing; a started placement is never deleted, only marked as deleted with its reason while its first day is ahead on the site's clock (0012); a template has none |
 | PROTECT and the delete plan | a tank, a protocol, a site or a species that an experiment names is not deleted while it does; a draft is deleted with its design |
@@ -134,21 +142,17 @@ Batches, then tanks (in primary-key order, `farm.stock.services.locked`), then t
 `version` under `select_for_update`: a form older than the stored version is refused, and the person is told someone else changed it. A
 form sent twice (a double click) creates one record (its key in `entry_keys`, core.models.EntryKey).
 
-## Where the code differs from the plan
-
-The plan (`plan/area1/PLAN.md`) and the code disagree in a few places, and the code wins:
-
+## Choices a reader of the code asks about
 - `Cell` carries the placement's own id (a tank is released or replaced by it); `Finding` carries what it is about, so that two findings of one rule stay two.
 - `release_unit` and `replace_unit` take the experiment's `version` (a form built on an older one is refused).
 - `assignments.save(user, made)` and `assignments.end(user, row, last_day)` take no `recorded` parameter: `assignments.recorded` is the one list of the fields the log shows.
 - There is no `experiments/views.py`: the pages are `ResourceView`s in `resources.py`, as the other tabs are.
-- `day_0_too_old` is asked of a draft only (the plan asked it of every experiment: a started one is not too old for the days that have passed).
-- `deviations` are `foreign_batch`, `transfer`, `feed_off_band` and `ration_off_diet` (the plan's D1, D2, D4, D5). A transfer **between two replicates**, or between a tank of the experiment and one that is not in it, is a deviation; a move
-  inside one replicate (a replacement's) is not: the plan's "between two placements" would have flagged every replacement. Only a protocol assigned to a
+- `day_0_too_old` is asked of a draft only: a started experiment is not too old for the days that have passed.
+- `deviations` are `foreign_batch`, `transfer`, `feed_off_band` and `ration_off_diet`. A transfer **between two replicates**, or between a tank of the experiment and one that is not in it, is a deviation; a move
+  inside one replicate (a replacement's) is not. Only a protocol assigned to a
   **batch in the unit** beats the unit's (the farm's rule: batch in unit, then the unit, then the whole batch), so a protocol
   assigned to a batch alone is not a deviation.
-- The placement badge (plan step 14) is built as the plan says, with one change: the provider is given the units and the person (`provider(units, user)`), not
-  unit ids and a day, because each unit is read on its own site's day and only those who may read experiments see it.
+- The chip's provider is given the units and the person (`provider(units, user)`), not unit ids and a day, because each unit is read on its own site's day and only those who may read experiments see it.
 
 ## What to check live
 
@@ -159,7 +163,7 @@ Tests run in Docker against a test database; these need a real browser and serve
 3. **A student's and a technician's walk-through**: what each sees and may do on every tab (the matrix is data in Roles).
 4. **Phone width and the Turkish and Norwegian labels** on the grids (the design and places grids wrap; the buttons on the Data tab; the dialogs).
 5. **A 180-day, 60-tank trial**: `EXPLAIN` of the `placements` read and the overview walk; the Overview page time.
-6. **Both merge orders** with the water sampling points (the Data tab's Water link, `farm/water/read.py`) and the withdrawal-scope branch (`farm/handling/check.py`, `farm/health/withdrawal.py`, farm migrations 0020 and 0021): then `check_stock` and `check_experiments`.
+6. **The checks after real use**: `manage.py check_stock` and `manage.py check_experiments` print nothing wrong.
 7. **A release and a replacement on the running trial** on a real tank: the diet row ends, the new tank's ration follows from its first day, and the Overview names the gap when there is no weighing at the move.
 8. **The activity log** of a started experiment (the `Places`, `Reason it left`, `Status` and `Warnings acknowledged` rows) read in all three languages.
-9. **The database viewer's Research section** shows the eight tables with their constraints and descriptions; the admin restores an experiment with the parts its delete took along.
+9. **The database viewer's Research section** shows the ten tables with their constraints and descriptions; the admin restores an experiment with the parts its delete took along.

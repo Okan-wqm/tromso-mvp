@@ -81,6 +81,8 @@ settings = dict(each.split('=', 1) for each in (farm / 'farm/deploy/farm.env').r
 image_of = lambda service: settings[{'db': 'DB_IMAGE', 'backup': 'BACKUP_IMAGE', 'proof': 'BACKUP_IMAGE', 'ingest': 'INGEST_IMAGE'}.get(service, 'WEB_IMAGE')]
 if words[0] == 'run': end(os.environ.get('NEW_DATABASE', 'PostgreSQL 17 TimescaleDB 2.32.1') if words[4].endswith(':r2') else 'PostgreSQL 17 TimescaleDB 2.32.1')
 if words[0] == 'pull': end()
+if words[0] == 'inspect': end(state['services']['web'][0] if words[-1] == 'web-1' else '', 0 if words[-1] == 'web-1' else 1)
+if words[0] == 'wait': end(str(state['release_exit']))
 if words[:2] == ['image', 'inspect']: end()
 if words[0] == 'volume':
     folder = volume(words[-1])
@@ -89,6 +91,9 @@ if words[0] == 'volume':
     end(str(folder), 0 if folder.parent.exists() or words[1] == 'rm' else 1)          # Docker knows the volume, not its folder
 assert words[0] == 'compose', line
 words = words[3:]
+if words[0] == '--env-file':                                                             # one more, whose lines win
+    settings |= dict(each.split('=', 1) for each in Path(words[1]).read_text().splitlines())
+    words = words[2:]
 if words[0] == '--profile': words = words[2:]
 command, rest = words[0], ' '.join(words[1:])
 services = state['services']
@@ -97,6 +102,7 @@ if command == 'build': end()
 if command == 'stop':
     for service in words[1:] or services: services[service][1] = 'exited'
     end()
+if command == 'ps' and words[1] == '-aq': end(f'{words[2]}-1' if words[2] == 'release' or words[2] in services else '')
 if command == 'ps': end('\n'.join(f'{service} {how} {os.environ.get("HEALTH", "healthy") if how == "running" else ""}' for service, (image, how) in services.items()))
 if command == 'logs': end(state['log'])
 if command == 'up':
@@ -104,18 +110,23 @@ if command == 'up':
         services['db'] = [image_of('db'), 'running']
         end()
     if '--remove-orphans' in words: services.pop('new-service', None)
+    alone = words[-1] == 'release'                                                       # made and started; how it ended: `docker wait`
+    def over(text, status):
+        state['release_exit'] = status
+        end(text, 0 if alone else status)
     services['db'] = [image_of('db'), 'running']
     data, wanted = database(), state['migrations'][state['head'][0]]
     refuses = os.environ.get('RELEASE_REFUSES')
     state['log'] = 'release: check --deploy'
-    if refuses: end('release: (core.E011) refused', 1)
+    if refuses: over('release: (core.E011) refused', 1)
     state['log'] += '\nrelease: migrate\n' + ('  No migrations to apply.' if data['migrations'] == wanted else '  Applying ...')
     assert data['migrations'] <= wanted, 'an old release on a new database'
     data['migrations'] = wanted
     write(data)
     if here('STOPS_AFTER'): stop_the_server()
-    if state['head'] == releases['broken']: end('service "release" did not complete successfully: exit 1', 1)
+    if state['head'] == releases['broken']: over('service "release" did not complete successfully: exit 1', 1)
     state['log'] += '\nrelease: done'
+    if alone: over('', 0)
     for service in services: services[service] = [image_of(service), 'running']
     end()
 if command == 'run':
@@ -125,6 +136,23 @@ if command == 'run':
         (kept / 'recovery.signal').touch()
         (kept / 'PG_VERSION').write_text('17')
     if 'base.tar.gz' in rest: end(status=0 if state['base'] else 1)
+    if 'withdrawal_ends' in rest:
+        # one withdrawal: its end is the running image's rule's, or its floor's
+        image = image_of('manage').rpartition(':')[2]
+        data = database()
+        now = max(state['ends'][image], data.get('floor', ''))
+        if 'test -f' in rest: end('there' if image not in os.environ.get('WITHOUT_ENDS', '').split() else 'missing')
+        folder = Path(words[words.index('-v') + 1].split(':')[0])
+        if ' dump ' in rest:
+            (folder / 'before.json').write_text(now)
+            end('1 withdrawals and 0 fasts written to /ends/before.json.')
+        assert not any(services[name][1] == 'running' for name in ('web', 'jobs')), 'compared while somebody can use the ends'
+        was = (folder / 'before.json').read_text()
+        if now < was and '--floor' in words:
+            write({**data, 'floor': was})
+            end('1 floors set, 1 of them hold')
+        end(f'EARLIER\tT-01\tB-26\tMedicine\tlast day 2026-12-20\twas {was}\tnow {now}\nCommandError: An end moved EARLIER' if now < was
+            else '1 withdrawals compared: 0 would end earlier or hold nobody any more.', int(now < was))
     end()
 assert command == 'exec', line
 sys.stdin.read()                                                                         # as docker compose exec does: all it is given
@@ -177,7 +205,8 @@ class UpgradeCase(SimpleTestCase):
         (self.volume('farm_pgdata') / 'PG_VERSION').write_text('17', encoding='utf-8')
         self.write_rows(['before'], 10)
         self.keep({'releases': RELEASES, 'head': RELEASES['r1'], 'log': '', 'base': '',
-                   'migrations': {'1': 10, '2': 10, '3': 11, '4': 12},
+                   'migrations': {'1': 10, '2': 10, '3': 11, '4': 12}, 'release_exit': 0,
+                   'ends': {name: '2027-01-20' for name in RELEASES},
                    'services': {name: [f'balik-{name}:r1', 'running'] for name in SERVICES}})
         (self.farm / 'bin').mkdir()
         for name, text in {'git': STAND_IN, 'docker': STAND_IN, 'sync': '#!/bin/sh\n'}.items():
@@ -244,12 +273,13 @@ class ToTests(UpgradeCase):
         """docs/ops/upgrade.md, "By hand": for the day the script cannot run. A step added to one alone turns this red."""
         block = re.search(r'(?s)\n## By hand\n.*?\n```\n(.*?)```', RUNBOOK)[1]
         by_hand = [re.sub(r'\s+#.*', '', line).replace('"', '').strip() for line in re.sub(r'\\\n\s*', '', block).splitlines()]
-        by_hand = [line.replace('<new release tag>', 'r2').replace('<the commit before>', RELEASES['r1'])
+        by_hand = [line.replace('/var/lib/balik/upgrade', str(self.farm / 'upgrade')).replace('<new release tag>', 'r2').replace('<the commit before>', RELEASES['r1'])
                    .replace('<the new commit>', RELEASES['r2']) for line in by_hand if line and not line.startswith('cd ')]
         self.assertEqual(self.upgrade('to', 'r2'), 0, self.said)
         ran = [line[2:] for line in self.said.splitlines() if line.startswith('+ ')]
-        ran = [line for line in ran if not line.startswith('sh scripts/heartbeat.sh') and 'pg_walfile_name' not in line]
-        self.assertEqual([line for line in by_hand if 'heartbeat' not in line and 'pg_switch_wal' not in line and 'git fetch' not in line], ran)
+        ran = [line for line in ran if not line.startswith(('sh scripts/heartbeat.sh', 'docker wait')) and 'pg_walfile_name' not in line]
+        self.assertEqual([line for line in by_hand if 'heartbeat' not in line and 'pg_switch_wal' not in line
+                          and not line.startswith(('git fetch', 'docker wait', 'mkdir'))], ran)
 
     def test_it_stops_at_the_first_that_fails_and_says_what_state_the_farm_is_in(self):
         runs, down = {'r1': set(OF_THE_FARM)}, {}
@@ -263,6 +293,8 @@ class ToTests(UpgradeCase):
                 ('check_pending_constraints', '4 images', runs, (before, untouched)),
                 ('clock_timestamp', '5 stop', down, ('are STOPPED', untouched)),
                 ('agent.sh ship', '5 stop', down, ('are STOPPED', untouched)),
+                ('withdrawal_ends dump', '5 stop', down, ('are STOPPED', untouched)),
+                ('withdrawal_ends compare', '6 start', down, ('are STOPPED', changed)),
                 ('functions.sql', '8 checks', {'r2': set(OF_THE_FARM)}, ('it runs on r2', changed)),
                 ('--database default', '8 checks', {'r2': set(OF_THE_FARM)}, ('it runs on r2', changed))):
             with self.subTest(at=at):
@@ -351,6 +383,95 @@ class ToTests(UpgradeCase):
     def test_a_service_that_does_not_turn_healthy_is_named(self):
         self.assertEqual(self.upgrade('to', 'r2', HEALTH='starting'), 1)
         self.assertRegex(self.said, r'STOPPED in step 7 health: not healthy after 1 s: db running starting, web running starting, ')
+
+
+class WithdrawalEndsTests(UpgradeCase):
+    """A release that works a medicine withdrawal out another way (OPS-1): its ends are held against those the farm was told,
+    after the migrations and before anybody can use the new ones. The stand-in has one withdrawal, whose end is its image's."""
+
+    def setUp(self):
+        super().setUp()
+        self.ends(r2='2027-01-12')
+
+    def ends(self, **ends):
+        self.keep({**self.state, 'ends': {**self.state['ends'], **ends}})
+
+    def stopped_at_the_ends(self, *words, **env):
+        self.assertEqual(self.upgrade('to', 'r2', *words, **env), 1, self.said)
+        self.assertIn('STOPPED in step 6 start: 1 medicine withdrawal(s) would end EARLIER on r2 than the farm was told', self.said)
+        self.assertEqual(self.running(), {})
+
+    def test_an_end_that_would_come_earlier_stops_the_upgrade_before_anything_serves_it_and_names_both_ways_on(self):
+        self.stopped_at_the_ends()
+        self.assertIn('EARLIER\tT-01\tB-26\tMedicine\tlast day 2026-12-20\twas 2027-01-20\tnow 2027-01-12\n', self.said)
+        self.assertIn('withdrawal_ends compare /ends/before.json --floor --reason "', self.said)
+        self.assertIn('to r2 --withdrawals-end-earlier "', self.said)
+        self.assertIn('are STOPPED', self.said)
+        self.assertEqual(self.upgrade('state'), 1)
+        self.stopped_at_the_ends()                                                      # the same command alone does not go past it
+
+    def test_the_ends_of_before_are_the_old_releases_own(self):
+        """By its image, not by the name in farm.env, which is the new one's by then."""
+        self.stopped_at_the_ends()
+        self.assertEqual((self.farm / 'upgrade' / 'web.before').read_text(encoding='utf-8'), 'WEB_IMAGE=balik-web:r1\n')
+        self.ends(r1='2027-01-12')
+        self.setUp()
+        self.ends(r1='2027-01-12')
+        self.assertEqual(self.upgrade('to', 'r2'), 0, self.said)
+
+    def test_kept_as_floors_it_goes_on(self):
+        self.stopped_at_the_ends()
+        typed = re.search(r'(?m)^ +docker (compose .* withdrawal_ends compare .* --floor --reason) "<', self.said)[1]
+        floors = subprocess.run([str(self.farm / 'bin' / 'docker'), *typed.split(), 'the rule of r2'], env=self.env(), cwd=self.deploy,
+                                capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        self.assertEqual((floors.returncode, floors.stdout), (0, '1 floors set, 1 of them hold\n'), floors.stderr)
+        self.assertEqual(self.upgrade('to', 'r2'), 0, self.said)
+        self.assertIn('0 would end earlier', self.said)
+        self.assertEqual(self.running(), {'r2': set(OF_THE_FARM)})
+
+    def test_gone_past_by_name_it_goes_on_and_the_record_keeps_who_said_so(self):
+        self.stopped_at_the_ends()
+        self.assertEqual(self.upgrade('to', 'r2', '--withdrawals-end-earlier', 'the fish health manager: the label says 12 days'), 0,
+                         self.said)
+        self.assertIn('gone past, as said on the command line: the fish health manager: the label says 12 days', self.said)
+        record = (self.farm / 'upgrade' / 'record').read_text(encoding='utf-8')
+        self.assertRegex(record, r'(?m)^ends_taken_by=the fish health manager: the label says 12 days$')
+        self.assertRegex(record, r'(?m)^ends_taken_at=\d{4}-\d\d-\d\d \d\d:\d\d UTC$')
+
+    def test_it_goes_past_the_lines_that_were_shown_and_no_others(self):
+        """Never in advance, never without a word of who, and another release's other ends are asked about again."""
+        for words in (('--withdrawals-end-earlier', 'the manager'), ('--withdrawals-end-earlier',), ('--withdrawals-end-earlier', ' ')):
+            with self.subTest(words=words):
+                self.assertEqual(self.upgrade('to', 'r2', *words), 1)
+                self.assertIn('REFUSED: ', self.said)
+                self.assertEqual(self.running(), {'r1': set(OF_THE_FARM)})
+        self.stopped_at_the_ends()
+        self.ends(r2='2027-01-02')
+        self.stopped_at_the_ends('--withdrawals-end-earlier', 'the manager: the 12th is right')
+        self.assertIn('now 2027-01-02', self.said)
+
+    def test_a_release_without_the_command_is_said_to_be_uncompared_and_goes_on(self):
+        self.assertEqual(self.upgrade('to', 'r2', WITHOUT_ENDS='r1'), 0, self.said)
+        self.assertIn('NOT COMPARED', self.said.split('== 6 start')[0])
+        self.assertIn('NOT COMPARED', self.said.split('DONE: the farm runs on r2.')[1])
+        self.assertNotIn('withdrawal_ends compare', self.calls)
+
+    def test_a_release_gone_forward_from_while_the_farm_used_it_is_held_against_what_that_one_said(self):
+        """r2 ended at its last step, in use since; the next one is compared with r2's ends, and nobody uses them meanwhile."""
+        self.ends(r2='2027-01-25')
+        self.assertEqual(self.upgrade('to', 'r2', FAILS_AT='functions.sql'), 1)
+        self.assertEqual(self.running(), {'r2': set(OF_THE_FARM)})
+        self.assertEqual(self.upgrade('to', 'r2'), 0, self.said)                        # the same one again: nothing is stopped
+        self.assertNotIn('compose --env-file farm.env stop', self.calls)
+        self.setUp()
+        self.ends(broken='2027-01-20', r2='2027-01-22', plain='2027-01-25')
+        self.assertEqual(self.upgrade('to', 'plain', FAILS_AT='functions.sql'), 1)
+        state = self.state
+        self.keep({**state, 'migrations': {**state['migrations'], '2': 11}})
+        record = self.farm / 'upgrade' / 'record'
+        record.write_text(record.read_text(encoding='utf-8').replace('database=same', 'database=changed'), encoding='utf-8')
+        self.stopped_at_the_ends()
+        self.assertIn('was 2027-01-25\tnow 2027-01-22', self.said)
 
 
 class HalfDoneTests(UpgradeCase):

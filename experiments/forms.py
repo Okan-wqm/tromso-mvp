@@ -14,6 +14,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngett
 from core.codes import next_code
 from core.crud import DRAFT, BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.formsets import formset_factory, inlineformset_factory
+from core.numbers import SIGN
 from core.people import person_name, who_can
 from farm.forms.stock import AcknowledgeInput
 from farm.models import FeedingProtocol, Site, Species, System, Tank
@@ -240,7 +241,7 @@ class GroupRowForm(forms.Form):
                 self.fields[f'label_{number}'] = forms.CharField(label=label, max_length=60, required=False)
                 self.fields[f'value_{number}'] = forms.DecimalField(
                     label=_('%(factor)s: number') % {'factor': label}, max_digits=12, decimal_places=4,
-                    required=False, localize=True, widget=forms.TextInput(attrs={'inputmode': 'decimal'}))
+                    required=False, localize=True, widget=forms.TextInput(attrs={'inputmode': 'decimal', **SIGN}))
 
     def cells(self):
         """[(column, [the bound fields of its cell])] in the order of the grid."""

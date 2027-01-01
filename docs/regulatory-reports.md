@@ -1,9 +1,16 @@
 # Regulatory reports: what the authorities ask, where each number comes from, and the design
 
-Phase 1 of porting the platform's regulatory reports (`apps/farm-service/src/regulatory/`, the farm module's
-`pages/reports/`) into the prototype. This is the map the code will be built from: every report the farm
-owes, every field of it with the place it comes from here, what is missing, what was found wrong in the
-source and on our side, and the design. No app code is written in this phase.
+The map the reports were built from: every report the farm owes, every field of it with the place it comes from here, what was
+found wrong in the source platform and on our side, and the design. The reports are built (`reports/`); how to read this today:
+
+- **Section 1** (what the authorities ask) and **section 7** (the open questions, the authority's interface) are kept as they
+  stand today; each says when its official text was read.
+- **Sections 2 to 4** are the state before the reports were built: a "gap", "missing" or "proposed" there says what was lacking
+  then, and most of it has been built since (4.1 says what was done; 5.13 what stands today). Their line numbers are of that
+  time.
+- **Section 5** is the design; where the program differs from it, **5.13** is right. What each page does is in the README,
+  Production › Reports › Regulatory reports.
+- **Section 6** holds the decisions, which the code names by their numbers (D-1 to D-20).
 
 **The owner's brief.** Reports are made from the site and its production units, automatically or
 semi-automatically: the cleaner-fish report's mortality, and the cage each count belongs to, come from the
@@ -18,8 +25,8 @@ fall due are listed per site and period with their deadlines without anyone crea
 - Source: `aquaculture_platform`, branch `snowball-test`, commit `352aa2a8` (2026-10-29). Backend paths are
   relative to `apps/farm-service/src/regulatory/` unless they start with another folder; UI paths to
   `web/modules/farm-module/src/pages/reports/`.
-- Ours: `wip/reports` at `2104a3a`; the health records from `wip/health` (`scratchpad/wt-health`, in progress,
-  marked **(health)**: they land before this work is built, and their line numbers may still move).
+- Ours: the code of 2026-11-03, before the reports were built; what is marked **(health)** was read in the health records' code
+  of that day.
 - The regulations, read on lovdata.no on 2026-11-03 (section 1 lists them), and Mattilsynet's public reporting
   API, Altinn's form pages and the authorities' guidance, where cited.
 
@@ -250,6 +257,8 @@ start and end are reported (§ 39 ✔). The notice form's own fields are **unver
 
 ## 2. Where each field comes from here
 
+The state before the reports were built (see the top of this document): what stands today is in 5.13.
+
 Notation. *Lines(K, P)*: the stock ledger's lines (`StockMovement`, `farm/models/stock.py:273-333` ✔) of kind K
 whose operation is live and dated in the period P. *The fold at D*: the stock as it was at the end of day D,
 by folding the live lines dated up to D (`farm/stock/fold.py:133-177` ✔; `share_on`, `farm/stock/read.py:52-55` ✔
@@ -381,8 +390,8 @@ suspected, the cleaner-fish commands and the report may not even read the same c
 
 ### 3.2 Here
 
-The README already says the cleaner-fish track comes "later, as batches of a cleaner-fish species"
-(README.md, Operations › Production units, "Not ported") ✔, and a species can be marked a cleaner fish
+As it was before it was built; cleaner fish now share the salmon's cage on a sea site (5.13; README, Operations › Production
+units). A species can be marked a cleaner fish
 (`Species.cleaner_fish_type`, `farm/models/species.py:47-51`, `:103-105` ✔). That is the right shape: one ledger,
 the same operations (stocking, mortality, cull, transfer, harvest), the same fold, so the cleaner-fish report's
 counts are the ledger's per unit, exactly as the owner asks. What blocks it:
@@ -453,13 +462,13 @@ here, with what was done about each.
 
 ### 4.1 Our side
 
-**Status after Phase 2.** Fixed as the last column says: OUR-01 to OUR-08, OUR-11 (a bought batch says it is wild-caught),
+**What was done.** Fixed as the last column says: OUR-01 to OUR-08, OUR-11 (a bought batch says it is wild-caught),
 OUR-12 (nine digits, with its check digit since LAW-24: `farm/organisation.py`), OUR-13 (the water module's depth points, read
-through `farm/water/read.py`), OUR-16, OUR-17, OUR-19 to OUR-25; OUR-03 gave an escape its dialog, a count correction up or
-down still has none. Not fixed, and why: OUR-09 (a planned harvest may still have no kilos: the planned-slaughter report names
+through `farm/water/read.py`), OUR-15 (the company's time zone is a setting, `COMPANY_TIME_ZONE`, Europe/Oslo unless the
+environment names another, and a site without one is given it), OUR-16, OUR-17, OUR-19 to OUR-25; OUR-03 gave an escape and a
+count correction their dialogs. Not fixed, and why: OUR-09 (a planned harvest may still have no kilos: the planned-slaughter report names
 it as a problem and cannot be filed), OUR-10 and OUR-14 (the health module's: the lice report names the treatment it cannot
-report and reads the week with `stock_on`), OUR-15 (a company time zone: out of the reports' scope, they run on Oslo's
-calendar), OUR-18 (the slaughter result: D-3 builds the planned slaughter only).
+report and reads the week with `stock_on`), OUR-18 (the slaughter result: D-3 builds the planned slaughter only).
 
 
 | ID | Sev. | Where | What is wrong | Fix (Phase 2 unless said) |
@@ -506,9 +515,8 @@ calendar), OUR-18 (the slaughter result: D-3 builds the planned slaughter only).
    columns or rows, never JSON (the house rule, README.md:287-288, :360, :913 ✔; E4).
 3. **A missing fact is recorded where it belongs.** A temperature at 3 m is a water sample with its depth, a
    cleaner fish's cull cause is the cull's reason, a year class is the batch's: the report links to the place to
-   record it and names what is missing; it does not take the value itself. One exception for now: a sensitivity
-   test's result is a health fact with no health record yet, so it is a row of the lice report until the health
-   records have lab results (then it moves there and the report reads it).
+   record it and names what is missing; it does not take the value itself. One exception: a sensitivity
+   test's result has no health record of its own, so it is a row of the lice report.
 4. **Nothing is sent.** No Altinn, Maskinporten or Mattilsynet API calls, no e-mails to authorities, no
    scheduler, retries or outbox (the source's whole submission pipeline is not ported). A person files and records
    that they did.
@@ -753,10 +761,8 @@ Snapshots are read-only in the admin.
   scheduler and its advisory locks, auto-submit), the source's per-tab wizards, the threshold tables
   (`utils/thresholds.ts`, REP-33, REP-41; the health records hold the lice limit and the disease lists).
 
-### 5.12 Order of work for Phase 2
+### 5.12 The order it was built in
 
-0. Start once the health work is on main: the reports read its lice counts, treatments and health events, and
-   every new farm migration comes after its `0018_health` (two 0018 leaves would conflict, E4).
 1. Shared fixes the reports stand on: OUR-12, OUR-07, OUR-06, OUR-19, OUR-20, OUR-21, OUR-22, OUR-23, OUR-24,
    OUR-25, the one formula guard (5.5); the new Site fields `production_form` and `reports_from` on the Sites
    form, with their CRUD tests, README Sites section and translations.
@@ -769,7 +775,7 @@ Snapshots are read-only in the admin.
    class and depth (OUR-16, OUR-13), the delivery operation (D-10), the slaughter result (D-3), the § 44a notices
    (D-13).
 
-### 5.13 As built (Phase 2)
+### 5.13 As built
 
 What was built follows 5.1 to 5.12. Where it does not, or where a choice the design left open was made, here:
 
@@ -889,7 +895,7 @@ What was built follows 5.1 to 5.12. Where it does not, or where a choice the des
   (4 to 6 characters; the farm holds FAO's three letters). Nothing here sends anything.
 - **Not built:** the season (spring or autumn) broodstock at sea were put out in and the permit a shared site reports for
   (§ 44 second paragraph: the biomass report warns that it has no field for them); the executed slaughter report and the slaughter result (D-3, OUR-18); the § 44a "continuous operation" refinements beyond the yearly stock and the two site
-  notices; a dialog for a count correction.
+  notices.
 
 ## 6. Decisions
 
@@ -921,8 +927,7 @@ override one; the change is then recorded here). Taken as recommended unless the
 
 ## 7. The coverage review of 2026-11-04
 
-Five experts compared this system with the authorities' machine-reporting pages and every sub-link; the lead's report is kept
-with the planning material (`coverage/COVERAGE.md`). Its claims were re-checked against the code and the saved official texts
+Five experts compared this system with the authorities' machine-reporting pages and every sub-link. Its claims were re-checked against the code and the saved official texts
 before anything was changed; what was built from it is in 5.13, and what could not be settled is here.
 
 ### 7.1 Open questions for the authority

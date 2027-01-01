@@ -125,6 +125,10 @@ test('a field\'s label, help, errors and its required or optional mark are drawn
   const optional = ORACLE.cases.find((each) => !each.field.required && each.field.widget.kind === 'text')?.field;
   assert.ok(optional);
   assert.match(renderToStaticMarkup(<FieldOf field={optional} optional="optional" source={() => undefined} />), /<span class="ui-field-mark">optional<\/span>/);
+  // a tick box is never "optional": the question a save asks back goes on only with its box ticked
+  const box = ORACLE.cases.find((each) => !each.field.required && each.field.widget.kind === 'checkbox')?.field;
+  assert.ok(box);
+  assert.doesNotMatch(renderToStaticMarkup(<FieldOf field={box} optional="optional" source={() => undefined} />), /ui-field-mark/);
 });
 
 test('a field in a row of a list posts what it posts alone, its label for a screen reader only, without help or mark', () => {

@@ -45,7 +45,7 @@ class AuthFlowTests(TestCase):
             reverse('login'), {'username': 'ali', 'password': 'eski-sifre-123'}
         )
         self.assertRedirects(response, reverse('home'))
-        self.assertContains(self.client.get(reverse('home')), 'Welcome, ali')
+        self.assertContains(self.client.get(reverse('home')), 'Your role opens none of the company’s figures yet.')
 
         response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('login'))

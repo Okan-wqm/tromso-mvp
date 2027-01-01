@@ -57,6 +57,8 @@ class ClearCause(models.TextChoices):
     # A unit that looked continuously salted: its water origin set to salt added, or its water type to sea or brackish
     # (alarms/sources.py `_salted_subjects`; review 11 of water-salinity-followups, R11-5).
     WATER_ORIGIN_SET = 'water_origin_set', _('The unit’s water origin was set')
+    # Open still when a trial's days in the place began or ended: raised anew for who keeps it now (sources.hand_over).
+    HANDED_OVER = 'handed_over', _('Confidential work began or ended there: raised anew for whoever keeps it now')
 
 
 class Outcome(models.TextChoices):

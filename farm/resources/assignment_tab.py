@@ -2,10 +2,12 @@
 same targets, the same rules, one page format). Each is a Resource of core.crud with `AssignmentTab` mixed in: its
 model (farm.models.assignment.TargetedAssignment), the table it assigns and that table's words (`kind`). The list, the
 dialog that writes a row per unit chosen, the rows' write path (farm/feeding/assignments.py) and the count of the fish
-each row applies to today (the one resolver, farm/feeding/resolve.py) are written once, here."""
+each row applies to today (the one resolver, farm/feeding/resolve.py) are written once, here; so is Duplicate, the way to
+change what is assigned (`DuplicateView`)."""
 from functools import reduce
 from operator import or_
 
+from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, F, Q, When
@@ -13,7 +15,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _, ngettext
 
 from core import sealing
-from core.crud import CreateView, done, filter_by, offered
+from core.crud import CreateView, ResourceView, done, filter_by, offered
 
 from ..feeding import assignments
 from ..feeding.resolve import Resolver
@@ -22,6 +24,27 @@ from ..stock import read as stock_read
 from ..stock.dates import local_today
 
 IN_FORCE, ENDED, PLANNED = 'now', 'ended', 'planned'
+
+
+class DuplicateView(ResourceView):
+    """A draft copy of a protocol or a profile with its table (the add permission), opened for editing. What is refused is said
+    on the page of the one it was asked of."""
+
+    action = 'add'
+    duplicate = None            # the service's own: (user, record, snapshot) -> the copy
+
+    def get(self, request, pk):
+        return done(request, reverse(self.resource.url_name('edit'), args=[pk]))
+
+    def post(self, request, pk):
+        r = self.resource
+        try:
+            copy = self.duplicate(request.user, self.get_object(pk), r.snapshot)
+        except ValidationError as error:
+            messages.error(request, ' '.join(error.messages))
+            return done(request, reverse(r.url_name('edit'), args=[pk]), stay=True)
+        messages.success(request, _('Copied as “%(copy)s”, a draft: change it, set it active and assign it.') % {'copy': copy})
+        return done(request, reverse(r.url_name('edit'), args=[copy.pk]), stay=True)
 
 
 class AssignmentCreateView(CreateView):

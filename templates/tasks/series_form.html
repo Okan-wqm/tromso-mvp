@@ -1,6 +1,5 @@
 {% extends "crud/form.html" %}
-{% load i18n assets %}
-{% block extra_head %}<link rel="stylesheet" href="{% asset 'css/tasks.css' %}">{% endblock %}
+{% load i18n %}
 {% comment %} A recurring task's form adds its checklist on a tab of its own, saved as a list (core.crud.RowList) and
    copied to every task it plans; saving it plans the untouched tasks from today on again.{% endcomment %}
 {% block extra_tabs %}<button type="button" role="tab" class="ui-tab" data-tab="checklist">{{ row_words.checklist.title }}</button>{% endblock %}

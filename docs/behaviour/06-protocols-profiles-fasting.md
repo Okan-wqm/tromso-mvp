@@ -1,8 +1,8 @@
 # Chapter 6: feeding protocols and assignments, temperature profiles, fasting rules
 
 Part of the behaviour catalogue (owner, 2026-11-27). Drafted read-only at `main` 2793ce7d, its citations moved to
-`main` 16656f18 (2026-12-07) on the branch `wip/behaviour-ch06-08`; every claim cites the file and line it was read
-from. What the walk does is checked by it; the claims on code changed since the draft (fasting, the first day's ration,
+`main` 16656f18 (2026-12-07); every claim cites the file and line it was read
+from, as the lines stood then. What the walk does is checked by it; the claims on code changed since the draft (fasting, the first day's ration,
 the estimate's credit, a Closed site, the backdating window) were read again; the rest is the draft's reading, cited.
 The end-to-end walk of this chapter is `FeedingStory.chapter_06` in `farm/tests/story_ch06_08.py`, run by
 `farm/tests/test_e2e_ch06_08.py` after chapters 0-5; what it needs fish for is walked in chapter 8.
@@ -63,7 +63,9 @@ the experiment's right (farm/feeding/assignments.py:1-5, 105-110). That is chapt
     refused when the protocol is assigned or was changed meanwhile, and an active protocol cannot lose its table
     (farm/feeding/protocols.py:61-86).
 - **Duplicate** writes a draft named "… (copy)", "… (copy 2)" …, with the general fields and the whole table
-  (farm/feeding/protocols.py:89-119). It needs the add right (farm/feeding/protocols.py:103; farm/resources/feeding_protocol.py:70-72).
+  (farm/feeding/protocols.py `duplicate`). The name is the next free one, cut with "…" where it would not fit, so a protocol whose
+  name fills its 100 characters is duplicated too (core/copies.py). It needs the add right; what is refused is said on the
+  page (farm/resources/assignment_tab.py `DuplicateView`).
 - **Delete** follows core.crud. A protocol that rows name is protected (`ProtocolAssignment.protocol` PROTECT,
   farm/models/feeding_protocol.py:270-271).
 
@@ -133,22 +135,24 @@ the experiment's right (farm/feeding/assignments.py:1-5, 105-110). That is chapt
   kinds are harvest, transport, grading and treatment (farm/models/handling.py:44-110). Walked: a second salmon harvest
   rule refused ("There is already a rule for this handling and species.").
 - **The platform's four starting rules**, for every species, flagged to be checked with the farm's vet: harvest 72 h,
-  transport, grading and treatment 24 h (farm/migrations/0017_handling_rules.py:19-41). Walked: the four listed.
+  transport, grading and treatment 24 h (farm/migrations/0017_handling_rules.py:19-41), each with a longest fast of a day
+  more (96 h and 48 h; farm/migrations/0064_plan_time_fast_maximum.py). A fast planned or checked that runs longer than the
+  rule's longest is said, never refused. Walked: the four listed.
 - **The fast** is stored in hours, 0 to 720, typed as a number of hours or days (5 days = 120 h; a rule of whole days
   is shown back as days); a harvest's rule may also, or instead, ask for purging in degree-days, 0 to 1000; the other
   kinds need hours (farm/models/handling.py:16-18, 71-111; farm/forms/handling.py:12-24). Walked: the salmon's harvest
   typed as 2 days, kept as 48 h; 31 days refused ("At most 720 hours (30 days)."); a salmon transport of 36 h.
 - **Which rule applies**: the species' own row, else the row for every species, else none; none means "not checked",
   never a default. A grading takes the longer of its own rule and the transport's (farm/handling/fasting.py:85-108).
-- **The hours fasted** run from the last feeding (its time, else the end of its day) to the start of the handling's
-  day on the site's clock, in **real** hours: across a clock change a fast from 00:00 two days before is 47 hours in
+- **The hours fasted** run from the last feeding (its time, else the end of its day) to the time of the plan the handling
+  is recorded from, or with no time to the start of the handling's day, on the site's clock, in **real** hours: across a clock change a fast from 00:00 two days before is 47 hours in
   spring, not 48 (farm/handling/fasting.py:12-16, 206-211; core/elapsed.py). The draft's bug 6-B1 (wall-clock hours) is
   fixed on main (core-fixes-2).
 - **Degree-days**: the daily means of the full days after the feeding day up to the day before the handling, the walk
   chapter 9 and the withdrawal share (farm/handling/fasting.py:17-22).
 - **When feeding must stop** for a planned harvest or transport on day D (`start_of_fast`, the one function the board,
   the plans and the earliest harvest date ask) is the earlier moment of two starts, so both are reached (the code's
-  docstrings say "the later", counted back from D): D's start less the rule's real hours, and the degree-days' day
+  docstrings say "the later", counted back from D): the plan's time, or D's start when it has none, less the rule's real hours, and the degree-days' day
   walked back (farm/handling/fasting.py:24-36, 319-338). **The day it starts on, when it starts inside it, is fed
   until then** (the owner's decision of 2026-12-06): its ration is the share of the day before the start in real
   hours, and a feeding of that day needs its time; every later day to D is a fasting day in full, for the whole unit

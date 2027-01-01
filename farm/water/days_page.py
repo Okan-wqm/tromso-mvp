@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import permission_required
-from django.core.paginator import Paginator
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import formats
@@ -16,6 +15,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from core.crud import render_page
 from core.dates import read_day
+from core.query import paged
 from core.templatetags.dates import company_clock
 from core.ui import is_next
 
@@ -114,8 +114,8 @@ def _filtered(params, request):
 def temperature_days(request):
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
     days, owner, choices = _filtered(params, request)
-    page = Paginator(days.select_related('point__unit', 'point__system', 'point__equipment', 'system', 'created_by',
-                                         'voided_by').order_by('-day', '-id'), PAGE_SIZE).get_page(request.GET.get('page'))
+    page = paged(days.select_related('point__unit', 'point__system', 'point__equipment', 'system', 'created_by', 'voided_by')
+                 .order_by('-day'), PAGE_SIZE, request.GET.get('page'))
     kept = {key: value for key, value in params.items() if value}
     site = None if owner is None else owner.production_department.site if isinstance(owner, Tank) else owner.site
     context = _context(

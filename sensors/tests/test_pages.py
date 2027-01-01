@@ -27,7 +27,7 @@ from sensors.forms import CalibrationFormSet
 from sensors.management.commands.sensor_broker_sync import acl_text, plain
 from sensors.models import Calibration, Channel, Connection, Credential, Device, PayloadFormat
 
-from . import SensorsCase, make_channel, make_device
+from . import SensorsCase, make_channel, make_device, signs_in
 from core.testing import delete_confirmed
 
 ALL = ('view', 'add', 'change', 'delete')
@@ -384,8 +384,8 @@ class CredentialPageTests(PagesCase):
         secret = response.context['secret']
         self.assertContains(response, secret)
         credential = Credential.objects.get(username='gateway-7')
-        self.assertTrue(credentials.verify(secret, credential.password_hash))
-        self.assertFalse(credentials.verify(secret + 'x', credential.password_hash))
+        self.assertTrue(signs_in(secret, credential.password_hash))
+        self.assertFalse(signs_in(secret + 'x', credential.password_hash))
         self.assertIsNotNone(credential.rotated_at)
         logged = ' '.join(str(entry.changes) for entry in AuditLog.objects.filter(entity_id=str(credential.pk)))
         self.assertNotIn(secret, logged)
@@ -396,8 +396,8 @@ class CredentialPageTests(PagesCase):
                                    {'version': credential.version})
         new_secret = rotated.context['secret']
         credential.refresh_from_db()
-        self.assertTrue(credentials.verify(new_secret, credential.password_hash))
-        self.assertFalse(credentials.verify(secret, credential.password_hash))
+        self.assertTrue(signs_in(new_secret, credential.password_hash))
+        self.assertFalse(signs_in(secret, credential.password_hash))
         self.assertEqual(credential.version, 2)
         entry = AuditLog.objects.filter(entity_id=str(credential.pk), action='update').get()
         self.assertEqual(entry.changes, {'Secret': ['(replaced)', '(replaced)']})
@@ -415,7 +415,7 @@ class CredentialPageTests(PagesCase):
         # Lines written by mosquitto_passwd 2.0.20 (sensors-ingest/spikes/s0f_mosquitto_hash.py), read back here.
         line = ('$7$101$eNpewiJraEJc6yAU$FA/w3SuMmL8poIy/iwcWjnlXtjIl+310YExJ7J5vkS3urYVSaj0T/Q+MkNVuVkFnTxGOueGZ5hEm'
                 'w/pDndsEiA==')
-        self.assertTrue(credentials.verify('s3cret-Pw', line))
+        self.assertTrue(signs_in('s3cret-Pw', line))
         made = credentials.hash_secret('abc')
         kind, iterations, salt, digest = made.split('$')[1:]
         self.assertEqual((kind, len(base64.b64decode(salt)), len(base64.b64decode(digest))), ('7', 12, 64))

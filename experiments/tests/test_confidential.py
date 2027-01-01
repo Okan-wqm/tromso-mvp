@@ -662,7 +662,7 @@ class NonInterferenceTests(TestCase):
         self.assertIn('confidential', [row['key'] for section in drill for row in section['rows']], 'the anonymous line')
         amounts = [answers[':inventory:feed_plan'].drawn['props']['table']['rows'] for answers in (without, eating)]
         self.assertEqual([[row['cells']['order']['text'] for row in rows if row['cells']['order']['sub']] for rows in amounts],
-                         [['Nothing to order'], ['\u2014']], 'an amount without X, and none with it')
+                         [['0\xa0kg'], ['\u2014']], 'an amount without X, and none with it')
         with self.subTest('X eating'):
             found = self.differences(without, eating, kilos=True)
             self.assertFalse(found, f'{len(found)} differences with X eating:\n' + '\n'.join(found))

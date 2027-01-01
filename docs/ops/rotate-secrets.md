@@ -14,7 +14,7 @@ Rotate on a schedule (yearly), when a person who could read a secret leaves, and
 | Database roles | `db_app_password`, `db_owner_password`, `db_ingest_password`, `db_backup_password`, `postgres_password` | web, jobs and alarms; release; ingest; backup; restore | `sh scripts/rotate-db-password.sh <role>` (below) | seconds: a new connection of a container not yet recreated is refused |
 | Django's secret key | `django_secret_key` | web, jobs, alarms, release | new value (below), recreate web, jobs and alarms | everyone is signed out; links in invitations and reset mails already sent stop working (send again) |
 | The log's digest key | `django_audit_digest_key` | web, jobs, alarms, release | **only on suspicion** (below) | the private values logged before can no longer be compared with new ones |
-| SMTP password | `email_password` | web, jobs, alarms, release | change it at the mail provider, write the file, recreate web, jobs and alarms | mails between the two steps fail and show on the user's row |
+| SMTP password | `email_password` | web, jobs, release | change it at the mail provider, write the file, recreate web and jobs | mails between the two steps fail and show on the user's row |
 | Backup repository password | `restic_password` | backup, proof, restore | `restic key add` / `key remove` (below) | none; the old password stops opening the repository |
 | Backup repository access keys | `backup.env` | backup, proof, restore | new key at the provider, write the file, recreate backup and proof, delete the old key at the provider | none |
 | The ingest's broker password | `mqtt_ingest`, `mqtt_passwd_extra` | ingest; jobs (writes the broker's users) | delete both files, `sh scripts/make-secrets.sh`, recreate jobs, then ingest | the ingest reconnects; the broker keeps its queue |
@@ -80,14 +80,16 @@ A server lost with its disks takes its `SECRETS_DIR` with it. What can be made a
 | `restic_password` | **yes, always** | without it no backup can ever be read |
 | `django_audit_digest_key` | **yes, always** | the activity log's private values are digested under it; a new key cannot be compared with the old digests |
 | The repository's credentials (`backup.env`) | yes | the restore service needs them on the new server (or the owner makes a new append-only user) |
-| The MQTT CA key (`mqtt-ca/ca.key`) | **only there**: it leaves the server once the devices have their certificates | a new CA means a new certificate on every device |
-| The proxy CA key (`proxy-ca/ca.key`, VPN-only consoles) | yes | a new CA means installing it again in every browser |
+| The MQTT CA: its key (`mqtt-ca/ca.key`) and its certificate (`mqtt/ca.crt`) | **yes, always**; the key **only there**: it leaves the server once the devices have their certificates | a new CA means a new certificate on every device: until then the broker refuses it and its readings stay away |
+| The proxy CA: its key and its certificate (`proxy-ca/ca.key`, `proxy-ca/ca.crt`; VPN-only consoles) | yes | a new CA means installing it again in every browser |
 | The WireGuard server's private key | yes | a new key means a new configuration on every peer |
 | `postgres_password`, the role passwords, `django_secret_key`, `mqtt_ingest` | no | made again by `make-secrets.sh` on the new server (the restored dump holds no role passwords; sessions and links are lost) |
 | `email_password`, `cloudflared.env` | no | at the provider |
 | The break-glass items ([incident.md](incident.md)) | yes | they are for when the server cannot be reached the usual way |
 
-The safe holds each with the farm's name and the date it was made; a rotation replaces the entry.
+The safe holds each with the farm's name and the date it was made; a rotation replaces the entry. On a new server for the same farm
+all of them go into `SECRETS_DIR` **before** `make-secrets.sh` and `certs.sh` run ([backup-and-restore.md](backup-and-restore.md),
+Restore, step 1): the two keep what is there, and say so when they make one of these anew.
 
 ## MQTT certificates: renewal
 

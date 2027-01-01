@@ -1,7 +1,6 @@
 """The library's pages besides its tabs: a document's file and its text, and the review of a knowledge entry."""
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -10,6 +9,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core import sendfile
 from core.crud import Crossed, DetailView, done, render_page
+from core.query import paged
 
 from . import services
 from .models import Document, EntryStatus, KnowledgeEntry
@@ -40,7 +40,7 @@ def document_text(request, pk):
     """The text read from a document's PDF, page by page: what the search finds and what the AI agents will read."""
     _allowed(request, DocumentResource, 'view')
     document = get_object_or_404(DocumentResource.queryset(), pk=pk)
-    page = Paginator(document.pages.all(), TEXT_PAGES).get_page(request.GET.get('page'))
+    page = paged(document.pages.all(), TEXT_PAGES, request.GET.get('page'))
     view = DetailView.as_page(DocumentResource, request)
     return render_page(request, 'knowledge/document_text.html', view.context(
         object=document, page=page, detail_url=reverse('knowledge:document_detail', args=[document.pk])))

@@ -54,7 +54,7 @@ from sensors.models import AlarmEvent, AlarmKind, Binding, Channel, Device
 from sensors.models.alarm import THRESHOLD_KINDS
 
 from . import clock, services
-from .place import UNIT_PREFIXES, bound, names_unit, unit_of_key, unit_subject, water_key, water_key_parts
+from .place import UNIT_PREFIXES, bound, names_unit, of_alarm, unit_of_key, unit_subject, water_key, water_key_parts
 from .routing import NO_CHANNEL, NO_RULES, QUEUES_REPAIRED, TO_OVERSEERS, UNREACHED
 from .models import OPEN, Alarm, AlarmSubjectState, ClearCause, Severity, Source
 
@@ -147,6 +147,58 @@ def _rule_off(rule):
         return said
 
 
+# ---- an alarm still open when a trial begins or ends in its place ------------------------------------------------------
+def hand_over(now, works):
+    """An alarm is sealed by its place and the day it opened (alarms/sealing.py), so one still open when a trial's last day
+    in the tank has passed would stay the trial's for ever: nobody of the farm told of it, no new one raised while it is
+    open, the tank in everybody's care again. So an open alarm whose place is not the same work's today as on the day it
+    opened ends here (`ClearCause.HANDED_OVER`) and is raised anew as of now, for the same subject with its timers, so it goes
+    to whoever keeps the place now, from the first level on; and the same way round when a trial begins (the farm's ends,
+    the trial's keepers are told). Whether the condition holds is not asked again: an alarm a value raised and nothing has
+    ended since is open, whoever keeps the tank. What was measured during the trial is not said (`_kept_back`).
+    `works`: the pass's core.sealing.PlaceWorks. Returns (raised anew, ended)."""
+    if not works.any():
+        return 0, 0
+    alarms = Alarm.objects.filter(OPEN).filter(
+        Q(sensor_event__isnull=True) | Q(sensor_event__closed_at__isnull=True)).select_related(
+        'point__unit', 'point__system', 'unit', 'system', 'sensor_event__rule', 'sensor_event__binding')
+    moved = [alarm for alarm in alarms if works.at(*of_alarm(alarm), alarm.opened_at) != works.at(*of_alarm(alarm), now)]
+    if not moved:
+        return 0, 0
+    states = {state.open_alarm_id: state for state in AlarmSubjectState.objects.select_for_update(of=('self',))
+              .filter(open_alarm__in=[alarm.pk for alarm in moved])}
+    services.clear_many([(alarm, now, ClearCause.HANDED_OVER) for alarm in moved])
+    for state in states.values():
+        state.open_alarm = None
+    services.save_states(list(states.values()), ['open_alarm', 'updated_at'])
+    anew = []
+    for alarm in moved:
+        if alarm.sensor_event is not None:
+            mirror(sensor_alarms.hand_over(alarm.sensor_event, now))
+            continue
+        spot = of_alarm(alarm)
+        anew.append((states[alarm.pk].key if alarm.pk in states else '', {
+            'at': now, 'severity': alarm.severity, 'source': alarm.source, 'point': alarm.point, 'device': alarm.device,
+            'parameter': alarm.parameter, 'site': alarm.site, 'production_department': alarm.production_department,
+            'place': spot, 'summary': (_still(alarm, states.get(alarm.pk)) if works.of_other(*spot, alarm.opened_at, now)
+                                       else alarm.summary)}))
+    services.raise_many([(key, spec) for key, spec in anew if key])
+    services.open_alarms([spec for key, spec in anew if not key])
+    return len(moved), len(moved)
+
+
+def _still(alarm, state):
+    """What an alarm handed over from a trial says: its place, quantity and level without the value. An alarm of the alarm
+    system that states a measured value's age or refusal says that one is missing; the others' texts hold no value."""
+    if alarm.source == Source.SYSTEM and not (state is not None and any(
+            part in (NO_FRESH_OXYGEN, VALUE_UNEVALUATED) for part in state.key.split(':'))):
+        return alarm.summary
+    what = parameters.get(alarm.parameter).label
+    if alarm.source == Source.SYSTEM:
+        what = _without(alarm.parameter, state.key.endswith(NO_FRESH_OXYGEN))
+    return _kept_back(_place_said(alarm.point, alarm.unit, alarm.system), what, alarm.severity)
+
+
 # ---- the water limits ------------------------------------------------------------------------------------------------
 # What each level holds on: the judgements that keep a unit's parameter at that level.
 HOLDS = {Severity.WARNING: ALERTS, Severity.CRITICAL: (Status.CRITICAL,)}
@@ -191,6 +243,42 @@ def _summary(point, reading, unit=None):
         if reading.last_own is not None:        # the unit's own stale value keeps the level (read.last_own, F3-9)
             said = f'{said}; {water_messages.last_own(reading.last_own)}'
         return said[:SUMMARY_LENGTH]
+
+
+def _without(code, silent):
+    """What the alarm system says of a value that is missing (`silent`) or refused, without its age or its figures."""
+    with audit.source_language():
+        return (_('%(label)s: no recent data') if silent else _('%(label)s cannot be evaluated')) % {
+            'label': parameters.get(code).label}
+
+
+def _kept_back(where, what, severity):
+    """An alarm's text where what was measured is confidential work's that is over there: its place, its quantity and its
+    level, never the value."""
+    with audit.source_language():
+        return (_('%(place)s: %(what)s, %(severity)s (what was measured during confidential work is not shown)') % {
+            'place': where, 'what': what, 'severity': str(Severity(severity).label).lower()})[:SUMMARY_LENGTH]
+
+
+def _place_said(point, unit=None, system=None):
+    """'T-01 · Middle', or the unit's or the system's code without a point."""
+    if point is not None:
+        return f'{getattr(point.owner, "code", point.owner)} · {point.name}'
+    return (unit or system).code
+
+
+def _of_a_trial(reading, unit, now, works):
+    """Whether a reading of the unit's water was measured in confidential work that is over there by `now`: an alarm
+    opened now says neither it nor its moment."""
+    return reading is not None and works.of_other(unit.pk, getattr(reading.point, 'system_id', None), reading.at, now)
+
+
+def _level_said(point, reading, unit, severity, now, works):
+    """`_summary`, or `_kept_back` where a value it would say was measured in confidential work that is over in the unit: the
+    alarm of an open tank is everyone's who keeps it, the trial's values are not."""
+    if any(_of_a_trial(each, unit, now, works) for each in (reading.worse or reading, reading.last_own)):
+        return _kept_back(_place_said(point, unit), parameters.get(reading.code).label, severity)
+    return _summary(point, reading, unit)
 
 
 def _where(point):
@@ -556,7 +644,7 @@ def _removed(units, now):
     return found
 
 
-def _water_subjects(unit, found, failed, rules, now):
+def _water_subjects(unit, found, failed, rules, now, works):
     """The water subjects of one unit's PointWater: per quantity, a warning and a critical level. A unit with no point of
     its own is read at its system (read.latest `units`): its levels are at the loop point, or, where the system has none,
     without a point (alarms 0022), always on the unit's own site and department and said for the unit: a card at a
@@ -572,7 +660,7 @@ def _water_subjects(unit, found, failed, rules, now):
                     reading, severity, rules, state.last_bad_at, now, own_held=state.own_held, unit_id=unit_id),
                 seen_at(reading.worse or reading, now), severity,
                 lambda severity=severity, reading=reading: {
-                    'at': now, 'severity': severity, 'summary': _summary(point, reading, unit),
+                    'at': now, 'severity': severity, 'summary': _level_said(point, reading, unit, severity, now, works),
                     'source': Source.WATER_LIMIT, 'point': point, 'parameter': reading.code, **where},
                 **_unjudged(reading), note=partial(_note_own, reading, severity, rules, unit_id)))
     return subjects
@@ -655,7 +743,7 @@ def _unevaluated_since(reading, now):
     return min(max(ph.since, stale_at), now)
 
 
-def _refused_subjects(units, found_water, unevaluated, failed, now):
+def _refused_subjects(units, found_water, unevaluated, failed, now, works):
     """A value the limits would judge that comes without a number for a stated reason (read.Reading.unevaluated: a
     conductivity past the Davies range makes the NH₃ of a TAN sample one; a sensor pH on the total scale without a
     temperature of its moment makes the pH one) is never silent (the verification of 2026-11-18, V-A; the review of the
@@ -696,7 +784,9 @@ def _refused_subjects(units, found_water, unevaluated, failed, now):
             summary = ''
             if holds:
                 with audit.source_language():
-                    summary = f'{unit.code}: {water_messages.unevaluated(reading)}'[:SUMMARY_LENGTH]
+                    summary = (_kept_back(unit.code, _without(code, silent=False), Severity.WARNING)
+                               if _of_a_trial(reading, unit, now, works)
+                               else f'{unit.code}: {water_messages.unevaluated(reading)}'[:SUMMARY_LENGTH])
             worked_out = (reading is not None and reading.value is not None and not reading.refused
                           and not reading.unevaluated)
             subject = system_subject(
@@ -904,7 +994,7 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
     return subjects
 
 
-def _silent_subjects(units, found_water, unevaluated, failed, now, oxygen_levels=frozenset(), oxygen_pass=None):
+def _silent_subjects(units, found_water, unevaluated, failed, now, works, oxygen_levels=frozenset(), oxygen_pass=None):
     """Owner decision of 2026-11-23: a unit that holds fish now whose oxygen has no fresh value (read.PointWater.silent_oxygen:
     a typed sample grown old, a unit without sensors, a unit with no point to read its water at; mg/L and % being one
     quantity) is a CRITICAL alarm of the alarm system, one per unit (subject `system:unit:<unit>:no_fresh_oxygen`), on
@@ -937,7 +1027,9 @@ def _silent_subjects(units, found_water, unevaluated, failed, now, oxygen_levels
         summary = ''
         if holds:
             with audit.source_language():
-                summary = f'{unit.code}: {found.why_silent[0]}'[:SUMMARY_LENGTH]
+                summary = (_kept_back(unit.code, _without(parameters.OXYGEN_MG_L, silent=True), Severity.CRITICAL)
+                           if _of_a_trial(silence.reading, unit, now, works)
+                           else f'{unit.code}: {found.why_silent[0]}'[:SUMMARY_LENGTH])
         subject = system_subject(
             unit_subject(unit.pk, NO_FRESH_OXYGEN), holds, Severity.CRITICAL, summary, now,
             parameter=parameters.OXYGEN_MG_L, where=_unit_where(unit), bad_at=silence.since if holds else None,
@@ -1006,7 +1098,7 @@ def _oxygen_levels(subjects):
                    .values_list('key', flat=True)}
 
 
-def water(now, rules, oxygen_pass=None):
+def water(now, rules, oxygen_pass=None, works=None):
     """Raises and clears the water limits' levels at `now` (alarms.rules `rules`), and the system alarms of live sources
     that cannot be read and of units that cannot be evaluated: (opened, cleared). While the live sources cannot be read
     nothing clears: a sample alone must never end an alarm a sensor raised (alarm plan, defect 3). A unit that cannot be
@@ -1014,6 +1106,7 @@ def water(now, rules, oxygen_pass=None):
     water alarms stay as they are (nothing clears them blind). Set-based: one read of the water, one of the subjects'
     rows, and the alarms, clearances, log entries and rows written in one statement each, however many units alarm at
     once (defect 7)."""
+    works = works or sealing.PlaceWorks()
     # The subjects are the live units, each through the point that stands for it (its middle point: A9.1, never an inlet);
     # a depth point's or the loop's value reaches it as the unit's own worst fresh value, judged for its fish. One read.
     units = list(Tank.objects.select_related('production_department__site'))
@@ -1028,7 +1121,7 @@ def water(now, rules, oxygen_pass=None):
         if found is None or not found.for_unit or unit.pk in unevaluated:
             continue
         try:
-            subjects += _water_subjects(unit, found, failed, rules, now)
+            subjects += _water_subjects(unit, found, failed, rules, now, works)
         except Exception:
             logger.exception('The water of unit %s could not be evaluated.', unit)
             unevaluated.add(unit.pk)
@@ -1046,9 +1139,10 @@ def water(now, rules, oxygen_pass=None):
     subjects += [system_subject(unit_subject(unit.pk, NO_WATER_POINT), unit.pk in stocked, Severity.WARNING, _text(_(
         '%(unit)s holds fish and has no active sampling point for its own water: its water raises no alarm until it '
         'has one.'), unit=unit.code), now, parameter=NO_WATER_POINT, where=_unit_where(unit)) for unit in units]
-    subjects += _refused_subjects(units, found_water, unevaluated, failed, now)
+    subjects += _refused_subjects(units, found_water, unevaluated, failed, now, works)
     subjects += _salted_subjects(units, found_water, unevaluated, failed, now)
-    subjects += _silent_subjects(units, found_water, unevaluated, failed, now, _oxygen_levels(subjects), oxygen_pass)
+    subjects += _silent_subjects(units, found_water, unevaluated, failed, now, works, _oxygen_levels(subjects),
+                                 oxygen_pass)
     # A unit whose water is read no more (no point to read it at, the parameter gone) keeps its alarm open: nothing says it
     # is over. A unit removed has nothing left to judge: its alarms end (cause "unit removed").
     return settle(subjects + _removed(units, now), now, rules)

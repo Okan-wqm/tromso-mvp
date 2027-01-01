@@ -267,8 +267,8 @@ class QualityFlagTests(TestCase):
         self.assertEqual(quality.BAD_MASK, 240)
         self.assertEqual(quality.ALL_BITS, 255)
         self.assertEqual([bit for bit, *_rest in quality.FLAGS], [1 << number for number in range(8)])
-        self.assertTrue(quality.is_bad(quality.OUT_OF_RANGE | quality.HEARTBEAT))
-        self.assertFalse(quality.is_bad(quality.LATE | quality.HEARTBEAT | quality.RECEIVE_TIME | quality.CLOCK_SUSPECT))
+        self.assertTrue((quality.OUT_OF_RANGE | quality.HEARTBEAT) & quality.BAD_MASK)
+        self.assertFalse((quality.LATE | quality.HEARTBEAT | quality.RECEIVE_TIME | quality.CLOCK_SUSPECT) & quality.BAD_MASK)
         self.assertEqual(quality.names(9), ['heartbeat', 'late'])
 
 

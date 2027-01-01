@@ -1,4 +1,4 @@
-"""The two production role presets (hr.roles, `manage.py hr_roles`): created once when absent, never overwriting a role an
+"""The two production role presets (hr.roles, `manage.py ready_roles`): created once when absent, never overwriting a role an
 administrator changed, every permission one the role matrix offers; a person holding one walks exactly the pages it is for."""
 from io import StringIO
 
@@ -17,7 +17,7 @@ from core.testing import delete_confirmed
 
 def run():
     out = StringIO()
-    call_command('hr_roles', stdout=out)
+    call_command('ready_roles', 'production-manager', 'production-worker', stdout=out)
     return out.getvalue()
 
 
@@ -172,7 +172,7 @@ class WalkTests(PeopleTestCase):
 
 
 class PresetLogTests(PeopleTestCase):
-    """The data-layering audit, L-3: a permission granted by `manage.py hr_roles` is in the activity log, as one granted on
+    """The data-layering audit, L-3: a permission granted by `manage.py ready_roles` is in the activity log, as one granted on
     the roles tab is (by the system, with the permissions as the matrix reads them); a role kept as it is logs nothing."""
 
     def test_each_role_made_is_logged_once(self):

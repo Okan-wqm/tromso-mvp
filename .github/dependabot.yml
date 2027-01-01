@@ -17,7 +17,8 @@ updates:
         exclude-patterns: ["Django", "django"]
         update-types: ["minor", "patch"]
 
-  # Development-only tools of the browser code (package.json); nothing from npm is shipped.
+  # The browser code's packages (package.json): its `dependencies` (React, React Aria, uPlot) are shipped in static/islands,
+  # its `devDependencies` are tools only.
   - package-ecosystem: npm
     directory: "/"
     schedule:

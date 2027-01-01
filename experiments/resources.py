@@ -19,7 +19,7 @@ from django.urls import path, reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy, pgettext_lazy
 
-from core import already, dialogs, formpanels, listprops as L, sealing as core_sealing
+from core import already, copies, dialogs, formpanels, listprops as L, sealing as core_sealing
 from core.crud import DRAFT, Resource, ResourceView, RowList, UpdateView, done, filter_by, offered, is_modal, render_page
 from core.find import matching
 from core.models import AccessEvent, EntryKey
@@ -714,7 +714,7 @@ class ExperimentCopyView(ResourceView):
         kind = CopyForm.TEMPLATE if request.GET.get('as') == CopyForm.TEMPLATE else CopyForm.EXPERIMENT
         # Of an experiment that is not open to everyone no name is proposed: the log keeps a copy's first name as it was
         # written, and is opened with the copy (EXP-5).
-        name = '' if source.audience in sealing.barred_audiences(False) else gettext('%(name)s (copy)') % {'name': source.name}
+        name = '' if source.audience in sealing.barred_audiences(False) else copies.copy_name(Experiment, source.name)
         return self.page(CopyForm(initial={'name': name, 'kind': kind}), source)
 
     def post(self, request, pk):

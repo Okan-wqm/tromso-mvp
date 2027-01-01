@@ -46,7 +46,10 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         action = options['action']
         if action == 'list':
-            for row in degree_days.probe_days_of(self.units(options["units"])):
+            rows = degree_days.probe_days_of(self.units(options['units']))
+            if not rows:
+                self.stdout.write(f'No closed probe day for {", ".join(options["units"])}.')
+            for row in rows:
                 state = 'voided' if row.voided_at else 'counts' if row.counts else 'does not count'
                 self.stdout.write(f'{row.pk}\t{row.day.isoformat()}\t{row.point or row.system}\t#{row.channel_no}\t'
                                   f'{row.mean_c} °C\t{row.hours} h\t{row.how}\t{state}')

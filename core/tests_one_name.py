@@ -79,9 +79,9 @@ class OneNameTests(TestCase):
 
     def test_a_preset_role_written_otherwise_is_the_role_there_is(self):
         kept = Group.objects.create(name='production WORKER')
-        call_command('hr_roles', stdout=StringIO())
+        call_command('ready_roles', 'production-worker', stdout=StringIO())
         self.assertEqual(same_name(Group, 'name', 'Production worker'), kept)
         self.assertFalse(kept.permissions.exists())             # left as it is, whatever was changed in it
         found = Group.objects.create(name='research collaborator')
-        call_command('experiments_roles', stdout=StringIO())
+        call_command('ready_roles', 'research-collaborator', stdout=StringIO())
         self.assertEqual(same_name(Group, 'name', 'Research collaborator'), found)

@@ -12,7 +12,10 @@ import io
 from decimal import Decimal
 from unittest import mock
 
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import translation
@@ -21,7 +24,7 @@ from core.models import AuditLog, PlatformSettings
 
 from .. import withdrawal_gate as gate
 from ..handling import check
-from ..health import services
+from ..health import services, withdrawal
 from ..health.withdrawal import WithdrawalChanged
 from ..models import HandlingAcknowledgement, Treatment, WithdrawalAcknowledgement
 from ..models.handling import HandlingKind
@@ -34,7 +37,7 @@ from .test_health import treatment_data
 from .test_stock import make_unit
 from .test_withdrawal_ceiling import SettingTestCase
 from .test_withdrawal_combined import CombinedTestCase
-from .test_withdrawal_guard import GuardTestCase
+from .test_withdrawal_guard import GuardTestCase, unguarded
 
 TO = 'Nordic Smolt AS'
 LOGGED = 'Withdrawal warnings acknowledged'
@@ -103,6 +106,36 @@ class CourseOverADeliveryTests(Delivered, GuardTestCase):
         treatment = self.acknowledged(change, self.treat, bath, 5, 5)
         self.stored(self.delivery, 'treatment', treatment.pk, self.batch, self.day(-3))
         self.assertEqual(self.logged('treatment', treatment.pk), change.messages()[0])
+
+    def test_one_that_came_inside_without_a_question_fails_the_daily_check_until_somebody_answers(self):
+        """A probe's day closed late, a release that counts a withdrawal otherwise: no write of a person, so nobody was asked."""
+        self.command('--check')                              # nothing lies inside: it passes
+        with mock.patch.object(withdrawal, 'guarded',
+                               side_effect=lambda user, batch_ids, today, write, **kw: unguarded(write)):
+            self.treat(self.medicine(days=7), 5, 5)
+        self.assertIn('Not acknowledged.', self.command())   # without --check it only lists, as ever
+        with self.assertRaisesMessage(CommandError, '1 of them went to food, or may have, and nobody has acknowledged it. Decide '
+                                                    'with the vet'):
+            self.command('--check')
+        answer = ['withdrawal_acknowledge', '--by', self.user.username, '--reason', 'Sold on; the vet informed the buyer.']
+        with self.assertRaisesMessage(CommandError, '--acknowledge ') as asked:
+            call_command(*answer, stdout=io.StringIO())      # it shows them first, and writes nothing
+        self.assertFalse(WithdrawalAcknowledgement.objects.exists())
+        call_command(*answer, '--acknowledge', str(asked.exception).rsplit(' ', 1)[1], stdout=io.StringIO())
+        self.stored(self.delivery, 'stock operation', self.delivery.pk, self.batch, self.day(-3))
+        entry = AuditLog.objects.get(entity_id=str(self.delivery.pk), severity=AuditLog.Severity.CRITICAL)
+        self.assertEqual(entry.changes['Reason'], [None, 'Sold on; the vet informed the buyer.'])
+        self.assertIn('Acknowledged when it was found afterwards.', self.command('--check'))
+        again = io.StringIO()
+        call_command(*answer, stdout=again)
+        self.assertEqual(again.getvalue().strip(), 'There is none to acknowledge.')
+
+    def test_answering_for_it_takes_the_right_to_change_treatments_and_a_reason(self):
+        nobody = get_user_model().objects.create_user('guest-of-the-vet', password='x')
+        with self.assertRaises(PermissionDenied):
+            services.acknowledge_inside(nobody, 'Looked at.')
+        with self.assertRaises(ValidationError):
+            services.acknowledge_inside(self.user, '  ')
 
     def test_the_treatment_dialog_shows_it_and_takes_its_box(self):
         bath = self.medicine(days=7)

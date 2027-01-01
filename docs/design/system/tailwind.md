@@ -1,6 +1,6 @@
 # Tailwind
 
-Suderra Platform works with Tailwind as a theme over the same CSS custom properties, so all five themes (Fjord, Polarnatt, Nordlys, Tang, Laks) switch with `data-theme` and no class changes. Load `tokens.css` first; Tailwind only names the variables.
+Suderra Platform works with Tailwind as a theme over the same CSS custom properties, so all six themes (Industry, Fjord, Polarnatt, Nordlys, Tang, Laks) switch with `data-theme` and no class changes. Load `tokens.css` first; Tailwind only names the variables.
 
 ## Tailwind v4 (recommended)
 

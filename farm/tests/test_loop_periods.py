@@ -15,8 +15,11 @@ from core.models import AuditLog
 from core.testing import delete_confirmed
 from farm import loops, withdrawal_gate as gate
 from farm.feeding import read as feeding_read, temperature
+from farm.handling import check
 from farm.models import (SamplingPoint, Species, System, SystemParentPeriod, Tank, UnitSystemPeriod, WaterMeasurement)
+from farm.models.handling import KIND_OF_OPERATION
 from farm.models.site import zone_of
+from farm.stock import services as stock_services
 from farm.water import read as water_read, services as water_services, sources
 from farm.water.degree_days import Temperatures
 from sensors import read as sensors_read
@@ -179,6 +182,34 @@ class MoveNowTests(MovesTestCase):
         before = self.held()[0].accrual.counted
         self.temperature(self.b, 1, '1')
         self.assertEqual((before, self.held()[0].accrual.counted), (D(7 * 8), D(7 * 8)))
+
+    def came_between(self, *moves):
+        """30 degree-days from 10 days ago at the 10 °C assumed are over 6 days ago. The fish went to T-02 the day after, which
+        was moved on the days of `moves` ([('a' or 'b', days ago)]), and RAS B is measured at 1 °C yesterday: (what held them
+        4 days ago, read before that sample; read after it)."""
+        self.world(None, None)
+        self.treat(self.medicine(degree_days=30), 10, 10)
+        asked = check.assess(KIND_OF_OPERATION['transfer'], self.t1, self.day(5), self.batch, operation='transfer')
+        stock_services.record_transfer(self.user, source=self.t1, batch=self.batch, day=self.day(5), legs=[(self.t2, 2000)],
+                                       reason='split', handling_ack=asked.fingerprint)
+        with gate.opened('test: moves of days gone by'):
+            for loop, ago in moves:
+                unit, system = Tank.objects.get(pk=self.t2.pk), getattr(self, loop)
+                loops.move(unit, system.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=ago))
+                Tank.all_objects.filter(pk=unit.pk).update(system=system)
+        before = self.held(self.t2, self.day(4))
+        self.temperature(self.b, 1, '1')
+        return before, self.held(self.t2, self.day(4))
+
+    def test_fish_that_came_between_two_moves_of_their_unit_are_not_held_again_by_its_last_loop(self):
+        """The unit's first move after the unmeasured days was before the fish came, so it ends nothing of theirs; the next one,
+        with them in it, does. Only the first was looked at: the cold loop counted for the days before the move after all."""
+        self.assertEqual(self.came_between(('a', 6), ('b', 3)), ([], []))
+
+    def test_a_move_before_the_fish_came_ends_none_of_their_unmeasured_days(self):
+        """Their water since is the one measured: what it says caps the days before, as in any unit they are moved to."""
+        before, after = self.came_between(('b', 6))
+        self.assertEqual((before, [held.accrual.counted for held in after]), ([], [D(9)]))
 
     def test_a_sample_of_the_old_loop_asks_about_the_fish_that_were_in_it_that_day(self):
         self.world('4', '16')

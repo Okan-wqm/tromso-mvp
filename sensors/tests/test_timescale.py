@@ -75,7 +75,7 @@ def expected(stored, width):
     """{bucket start: (n, sum, min, max, last)} over the clean rows, worked out directly."""
     found = {}
     for channel_no, moment, value, n, flags, run_sum, run_min, run_max in stored:
-        if quality.is_bad(flags):
+        if flags & quality.BAD_MASK:
             continue
         seconds = int(width.total_seconds())
         bucket = datetime.fromtimestamp(int(moment.timestamp()) // seconds * seconds, tz.utc)
@@ -296,7 +296,7 @@ class RollupValueTests(TestCase):
         self.assertEqual(found.keys(), wanted.keys())
         times = {}
         for _channel_no, moment, _value, _n, flags, *_runs in stored:
-            if not quality.is_bad(flags):
+            if not flags & quality.BAD_MASK:
                 bucket = datetime.fromtimestamp(int(moment.timestamp()) // 300 * 300, tz.utc)
                 first, last, count = times.get(bucket, (moment, moment, 0))
                 times[bucket] = (min(first, moment), max(last, moment), count + 1)

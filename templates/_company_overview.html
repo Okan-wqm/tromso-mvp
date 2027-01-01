@@ -1,0 +1,66 @@
+{% load i18n %}{% comment %} The body of Company › Overview in the classic look (home.html; config.views.home): `board`, the very props the new
+   look's island draws (config/company_props.py; frontend/islands/pages/Company.tsx), every word and figure finished there,
+   in the design system's plates and tiles. A block is there only for who may read its area; who may read none is told so.
+   The reports due are reports/_upcoming.html's, from the same reading. {% endcomment %}{% if board.empty %}
+<div class="empty">
+  {% include "icons/_icon.html" with name="home" %}
+  <h2>{{ board.empty.title }}</h2>
+  <p>{{ board.empty.text }}</p>
+</div>
+{% else %}
+<div class="ui-plates">
+  {% with block=board.today %}<section class="ui-plate" data-span="12" data-block="today">
+    <div class="ui-plate-head"><h2>{{ block.title }}</h2><span class="ui-plate-meta">{{ block.meta }}</span></div>
+    {% if block.tiles %}<div class="ui-tiles">{% for tile in block.tiles %}{% include "_company_tile.html" %}{% endfor %}</div>{% endif %}
+  </section>{% endwith %}
+  {% if board.sites %}{% with block=board.sites %}<section class="ui-plate" data-span="8" data-block="sites">
+    {% include "_plate_head.html" %}
+    {% if block.empty %}{% include "_plate_empty.html" %}{% else %}<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ block.title }}"><table class="ui-table">
+      <thead><tr><th scope="col">{{ block.columns.site }}</th><th scope="col">{{ block.columns.type }}</th><th scope="col" class="num">{{ block.columns.units }}</th><th scope="col" class="num">{{ block.columns.biomass }}</th><th scope="col">{{ block.columns.water }}</th><th scope="col" class="num">{{ block.columns.alarms }}</th><th scope="col" class="num">{{ block.columns.onSite }}</th></tr></thead>
+      <tbody>{% for row in block.rows %}<tr{% if row.status %} data-status="{{ row.status }}"{% endif %}>
+        <th scope="row"><span class="ui-cell-strong">{% if row.href %}<a href="{{ row.href }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</span><span class="ui-cell-sub">{{ row.code }}</span></th>
+        <td>{{ row.type }}</td>
+        <td class="num">{{ row.units|default_if_none:block.none }}</td>
+        <td class="num">{{ row.biomass|default_if_none:block.none }}</td>
+        <td>{% if row.water %}{% include "ui/_chip.html" with kind=row.water.kind text=row.water.text only %}{% else %}{{ block.none }}{% endif %}</td>
+        <td class="num">{% if row.alarms %}{{ row.alarms.figure }}{% if row.alarms.sub %}<span class="ui-cell-sub">{{ row.alarms.sub }}</span>{% endif %}{% else %}{{ block.none }}{% endif %}</td>
+        <td class="num">{{ row.onSite|default_if_none:block.none }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+  </section>{% endwith %}{% endif %}
+  {% if board.alarms %}{% with block=board.alarms %}<section class="ui-plate" data-span="4" data-block="alarms">
+    {% include "_plate_head.html" %}
+    {% if block.safety %}<p class="ui-notice" data-tone="warning">{% include "icons/_icon.html" with name="alert" %}<span class="ui-notice-body">{{ block.safety }}</span></p>{% endif %}
+    {% if block.units %}<p class="ui-notice" data-tone="{{ block.units.tone }}" role="status">{% if block.units.tone == "critical" %}{% include "icons/_icon.html" with name="octagon" %}{% else %}{% include "icons/_icon.html" with name="alert" %}{% endif %}<span class="ui-notice-body">{{ block.units.text }}</span></p>{% endif %}
+    {% if block.empty %}{% include "_plate_empty.html" %}{% elif block.rows %}<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ block.title }}"><table class="ui-table">
+      <thead><tr><th scope="col">{{ block.columns.severity }}</th><th scope="col">{{ block.columns.what }}</th></tr></thead>
+      <tbody>{% for row in block.rows %}<tr data-status="{{ row.kind }}"><td>{% include "ui/_chip.html" with kind=row.kind text=row.severity only %}</td><td><a href="{{ row.href }}">{{ row.what }}</a><span class="ui-cell-sub">{{ row.where }}</span></td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+    {% if block.more %}<div class="ui-table-foot"><a href="{{ block.link.href }}">{{ block.more }}</a></div>{% endif %}
+  </section>{% endwith %}{% endif %}
+  {% if board.people %}{% with block=board.people %}<section class="ui-plate" data-span="4" data-block="people">
+    {% include "_plate_head.html" %}
+    <div class="ui-tiles" data-size="small">{% for tile in block.tiles %}{% include "_company_tile.html" %}{% endfor %}</div>
+  </section>{% endwith %}{% endif %}
+  {% if upcoming %}<section class="ui-plate" data-span="4" data-block="upcoming"><div class="ui-plate-body">{% include "reports/_upcoming.html" %}</div></section>{% endif %}
+  {% if board.feed %}{% with block=board.feed %}<section class="ui-plate" data-span="4" data-block="feed">
+    {% include "_plate_head.html" %}
+    {% if block.empty %}{% include "_plate_empty.html" %}{% else %}<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ block.title }}"><table class="ui-table">
+      <thead><tr><th scope="col">{{ block.columns.item }}</th><th scope="col" class="num">{{ block.columns.onHand }}</th><th scope="col" class="num">{{ block.columns.cover }}</th></tr></thead>
+      <tbody>{% for row in block.rows %}<tr{% if row.status %} data-status="{{ row.status }}"{% endif %}><th scope="row">{{ row.item }}<span class="ui-cell-sub">{{ row.site }}{% if row.note %} · {{ row.note }}{% endif %}</span></th><td class="num">{{ row.onHand }}</td><td class="num">{{ row.cover|default_if_none:block.none }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+  </section>{% endwith %}{% endif %}
+  {% if board.messages %}{% with block=board.messages %}<section class="ui-plate" data-span="4" data-block="messages">
+    {% include "_plate_head.html" %}
+    {% if block.empty %}{% include "_plate_empty.html" %}{% else %}<ul class="ui-list" role="list" aria-label="{{ block.title }}">{% for row in block.rows %}<li class="ui-list-item"><span class="ui-list-main"><a href="{{ row.href }}">{{ row.title }}</a><span class="ui-cell-sub">{{ row.text }}</span></span><span class="ui-list-meta">{{ row.when }}</span></li>{% endfor %}</ul>{% endif %}
+  </section>{% endwith %}{% endif %}
+  {% if board.activity %}{% with block=board.activity %}<section class="ui-plate" data-span="4" data-block="activity">
+    {% include "_plate_head.html" %}
+    {% if block.empty %}{% include "_plate_empty.html" %}{% else %}<ol class="ui-list" role="list" aria-label="{{ block.title }}">{% for entry in block.entries %}<li class="ui-list-item ui-audit-item"{% if entry.critical %} data-status="critical"{% endif %}><span class="ui-audit-head"><strong class="ui-audit-action">{{ entry.action }}</strong>{% if entry.critical %}{% include "ui/_chip.html" with kind="critical" text=block.critical only %}{% endif %}<span class="ui-audit-record">{{ entry.record }}</span><span class="ui-audit-who">{{ entry.by.before }} <strong>{{ entry.by.name }}</strong> <span>{{ entry.by.after }}</span> <span aria-hidden="true">·</span> <span>{{ entry.when }}</span></span></span></li>{% endfor %}</ol>{% endif %}
+  </section>{% endwith %}{% endif %}
+  {% if board.knowledge %}{% with block=board.knowledge %}<section class="ui-plate" data-span="4" data-block="knowledge">
+    {% include "_plate_head.html" %}
+    {% if block.empty %}{% include "_plate_empty.html" %}{% else %}<ul class="ui-list" role="list" aria-label="{{ block.title }}">{% for row in block.rows %}<li class="ui-list-item"><span class="ui-list-main"><a href="{{ row.href }}">{{ row.text }}</a><span class="ui-cell-sub">{{ row.source }}</span></span>{% include "ui/_chip.html" with kind=row.kind text=row.chip only %}</li>{% endfor %}</ul>{% endif %}
+  </section>{% endwith %}{% endif %}
+</div>
+{% endif %}

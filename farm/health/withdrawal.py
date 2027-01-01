@@ -112,7 +112,7 @@ from farm.feeding import read as feeding_read
 from farm.handling import check
 from farm.handling.withdrawal import WithdrawalBlock, harvest_from, leave_from, source_key
 from farm.models import (Batch, ClosingBaseline, FeedingRecord, HandlingAcknowledgement, MedicineWithdrawal, StockMovement,
-                         Tank, Treatment, WithdrawalAcknowledgement, WithdrawalFloor)
+                         StockOperation, Tank, Treatment, WithdrawalAcknowledgement, WithdrawalFloor)
 from farm.models.feed import FeedType
 from farm.models.handling import AcknowledgedWarning, WithdrawalWarning
 from farm.models.harvest import NOT_FOR_FOOD
@@ -1426,6 +1426,45 @@ def harvests_inside():
     return found
 
 
+def acknowledgements(found):
+    """For each of `found` (HarvestInside) the acknowledgements that name its harvest, its batch and its withdrawal, as
+    [(when it was given, the end it was given for)]: the handling check's of the harvest itself, the guard's of the write
+    that brought it inside, and the one given once it was found inside (services.acknowledge_inside). An acknowledgement counts for what it names and never for another one (cross-review
+    2, 8). Its batch is the one that is held: the harvested one, or one that shared its unit (S-02), or the harvested batch
+    itself when its fish are held because they shared a unit before (S-03: the harvest's warning named them, the unit's line)."""
+    operations = {each.operation_id for each in found}
+    delivered = {each.operation_id for each in found if each.delivery}
+    given = defaultdict(list)
+    for operation, batch, source, until in HandlingAcknowledgement.objects.filter(
+            operation_id__in=operations, warning=AcknowledgedWarning.WITHDRAWAL, batch__isnull=False).values_list(
+            'operation_id', 'batch_id', 'withdrawal_source', 'withdrawal_until'):
+        given[(operation, batch, source)].append(
+            ('the delivery was recorded' if operation in delivered else 'the harvest was recorded', until))
+    itself = audit.entity_type_of(StockOperation)
+    for row in WithdrawalAcknowledgement.objects.filter(harvest_id__in=operations):
+        afterwards = (row.record_type, row.record_id) == (itself, str(row.harvest_id))
+        given[(row.harvest_id, row.batch_id, row.source)].append(
+            ('it was found afterwards' if afterwards else f'the {row.record_type} was recorded', row.until))
+    return [[row for batch_id in dict.fromkeys((each.batch.pk, each.line.batch_id))
+             for row in given.get((each.operation_id, batch_id, source_key(each.withdrawal.source)), [])] for each in found]
+
+
+def covering(rows, until):
+    """Those of `rows` (acknowledgements) that cover a withdrawal's end `until` (None: unknown): given for an end as late or
+    later. One whose end moved later since is not acknowledged."""
+    return [(what, given) for what, given in rows if given is None or (until is not None and until <= given)]
+
+
+def unacknowledged(found=None):
+    """The harvests and live deliveries inside a withdrawal (`harvests_inside`) whose fish may have gone to food and that
+    nobody has gone on past for the end it has now. Every write a person makes is asked about (`guarded`); these came inside
+    without one: a probe's day closed late, a release that counts a withdrawal otherwise, rows brought in. The daily check
+    fails on them (check_withdrawal --check) and services.acknowledge_inside answers them."""
+    found = harvests_inside() if found is None else found
+    return [each for each, rows in zip(found, acknowledgements(found))
+            if not each.not_for_food and not covering(rows, each.until)]
+
+
 # ---- the withdrawal guard: every write that changes a withdrawal (cross-reviews 1 and 2 of F-195, F-196) ----
 def _end(withdrawals):
     """The latest end of some withdrawals, None (unknown) being the latest of all; with none, there is no end."""
@@ -1846,16 +1885,17 @@ def guarded(user, batch_ids, today, write, *, seen=None, record_of=None, exclude
             check.require_acknowledged(found, seen, field=FIELD, user=user,
                                        refused=lambda errors: WithdrawalChanged(found, errors))
         if found.warnings:
-            _acknowledge(user, record_of(result) if record_of else result, found)
+            acknowledge(user, record_of(result) if record_of else result, found)
     return result
 
 
-def _acknowledge(user, record, found):
+def acknowledge(user, record, found, why=''):
     """One WithdrawalAcknowledgement per warning gone past, naming the record, the batch, the withdrawal and the
     harvest, with what was shown; and a critical log entry on the record with the warnings, in English. The entry's
     words are stored with the records they name and said to each reader at read time (core.audit.sealed: X's member's
     words named X's course and tank to everyone the entry was shown to, REVIEW-1 of core-fixes-6a M2); a row keeps the
-    words anybody may read (core.audit.said_by_nobody), its withdrawal's source by its key."""
+    words anybody may read (core.audit.said_by_nobody), its withdrawal's source by its key. `why`: what the person said of
+    it, when it was asked after the fact (services.acknowledge_inside)."""
     with audit.source_language():
         record_type = audit.english(audit.entity_type_of(type(record)))
         label = audit.bounded(audit.english(record))
@@ -1877,7 +1917,8 @@ def _acknowledge(user, record, found):
             withdrawal_until=warning.until, withdrawal_approximate=warning.approximate,
             withdrawal_reason=reason, withdrawal_source=source_key(warning.withdrawal.source))
         for warning, reason in zip(found.combined, reasons[len(acknowledged):])])
-    audit.record(user, AuditLog.Action.UPDATE, record, {'Withdrawal warnings acknowledged': [None, messages]},
+    audit.record(user, AuditLog.Action.UPDATE, record, {'Withdrawal warnings acknowledged': [None, messages],
+                                                        **({'Reason': [None, why]} if why else {})},
                  label=label, severity=AuditLog.Severity.CRITICAL)
 
 

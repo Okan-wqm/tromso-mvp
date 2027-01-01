@@ -16,14 +16,16 @@ B.2):
   segmenting at all, and an unsegmented rollup read a year's chart 5 to 13 times slower and a month in a 1,000-channel
   install up to 70 times (the panel's A6). A chunk keeps the settings it was compressed with: each compressed chunk is
   checked too.
-The jobs must also not have failed their last run (`job_stats`): a refresh policy or the daily job failing every day
-leaves the rollups behind as silently as a missing one.
+The jobs must also not have failed their last run (`job_stats`), not be switched off (`alter_job(scheduled => false)`),
+and not run less often than the migration that made each set it (`EVERY`): a refresh policy or the daily job that fails
+every day, never runs or runs once a year leaves the rollups behind as silently as a missing one.
 The dead letters are not a job's: Django deletes those older than 90 days (`manage.py sensors_housekeeping`), never one
 refused as too old, which holds readings; this module reads the database's jobs and catalogue only.
 What it cannot see (README, Sensors, Storage): a job that calls a function that calls `drop_chunks` (one level away),
 a job or a person that DELETEs readings by age, a host cron or `pg_cron` doing either; and it matches the daily job by
 its name, not its body."""
 import json
+from datetime import timedelta
 
 from django.db import connection
 
@@ -34,6 +36,12 @@ READINGS = 'sensors_reading'
 # Every continuous aggregate of the readings, finest first: the ones sensors/read.py reads (sensors 0019 and 0003).
 ROLLUPS = tuple(view for view, _width in sorted(TIERS.values(), key=lambda tier: tier[1]))
 LATE_JOB = 'sensors_refresh_late'
+# How often each job of ours runs, as its migration set it (sensors 0002, 0003 and 0019): a rollup's refresh once in its own
+# bucket's width, the compressions TimescaleDB's own half a day, the daily job once a day. A farm may run one more often.
+COMPRESSION_EVERY, LATE_EVERY = timedelta(hours=12), timedelta(days=1)
+EVERY = {('policy_compression', READINGS): COMPRESSION_EVERY, (LATE_JOB, ''): LATE_EVERY}
+for _view, _width in sorted(TIERS.values(), key=lambda tier: tier[1]):
+    EVERY |= {('policy_refresh_continuous_aggregate', _view): _width, ('policy_compression', _view): COMPRESSION_EVERY}
 SEGMENT_BY, ORDER_BY = 'channel_no', 'bucket'
 # timescaledb_information.compression_settings rows (column, segment-by index, order-by index, ascending), by column.
 READINGS_COMPRESSION = [('channel_no', 1, None, None), ('ts', None, 1, False)]
@@ -82,13 +90,14 @@ def chunks_otherwise(relation, settings):
 
 
 def jobs():
-    """[(job id, procedure, hypertable or '', its config, whether its procedure's source calls drop_chunks)]: every
-    scheduled job of the database."""
-    return [(job, proc, table, json.loads(config), drops) for job, proc, table, config, drops in _rows(
+    """[(job id, procedure, hypertable or '', its config, whether its procedure's source calls drop_chunks, whether it is
+    switched on, how often it runs)]: every job of the database, those switched off too."""
+    return [(job, proc, table, json.loads(config), drops, on, every) for job, proc, table, config, drops, on, every in _rows(
         "SELECT j.job_id, j.proc_name, coalesce(j.hypertable_name, ''), coalesce(j.config, '{}'::jsonb)::text, "
         "coalesce((SELECT bool_or(p.prosrc ILIKE '%%drop_chunks%%') FROM pg_proc p "
         'JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = j.proc_schema '
-        'AND p.proname = j.proc_name), false) FROM timescaledb_information.jobs j ORDER BY j.job_id')]
+        'AND p.proname = j.proc_name), false), j.scheduled, j.schedule_interval '
+        'FROM timescaledb_information.jobs j ORDER BY j.job_id')]
 
 
 def failed_jobs(job_ids):
@@ -106,30 +115,38 @@ def problems():
     names = {READINGS: READINGS, **{view: view for view in views},
              **{materialized: view for view, (_schema, materialized) in views.items()}}
     scheduled = jobs()
-    for job, proc, table, _config, drops in scheduled:
+    for job, proc, table, _config, drops, _on, _every in scheduled:
         if proc == 'policy_retention' and table in names:
             found.append(f'a retention job (job {job}) deletes {names[table]} by age: sensor data is never deleted by '
                          f'age')
         elif drops and proc != 'policy_retention':
             found.append(f'job {job} ({proc}) calls drop_chunks: no job may drop readings or their rollups')
-    have = {(proc, names[table]) for _job, proc, table, _config, _drops in scheduled if table in names}
-    wanted = [('policy_compression', READINGS)] + [(proc, view) for view in known for proc in (
-        'policy_refresh_continuous_aggregate', 'policy_compression')]
+    have = {(proc, names[table]) for _job, proc, table, *_rest in scheduled if table in names}
+    wanted = [(proc, table) for proc, table in EVERY if proc != LATE_JOB and (table == READINGS or table in known)]
     for proc, table in wanted:
         if (proc, table) not in have:
             found.append(f'{table} has no {proc} job')
-    if not any(proc == LATE_JOB for _job, proc, _table, _config, _drops in scheduled):
+    if not any(proc == LATE_JOB for _job, proc, *_rest in scheduled):
         found.append(f'the daily job {LATE_JOB} is missing: readings written before the refresh window would not reach '
                      f'the rollups')
-    # A job that is there but fails: the rollups (or the compression) fall behind as silently as without it.
-    watched = {job: (proc, names.get(table, '')) for job, proc, table, _config, _drops in scheduled
-               if proc == LATE_JOB or (proc, names.get(table)) in set(wanted)}
+    # A job that is there but fails, is switched off or runs too seldom: the rollups (or the compression) fall behind as
+    # silently as without it.
+    watched = {}
+    for job, proc, table, _config, _drops, on, every in scheduled:
+        table = '' if proc == LATE_JOB else names.get(table)
+        if (proc, table) not in EVERY:
+            continue
+        watched[job] = f'job {job} ({proc}{" of " + table if table else ""})'
+        if not on:
+            found.append(f'{watched[job]} is switched off: as the owner, SELECT alter_job({job}, scheduled => true)')
+        if every > EVERY[proc, table]:
+            found.append(f'{watched[job]} runs every {every}, not every {EVERY[proc, table]} as it was made: as the owner, '
+                         f"SELECT alter_job({job}, schedule_interval => INTERVAL '{EVERY[proc, table]}')")
     for job, at in failed_jobs(list(watched)):
-        proc, table = watched[job]
-        found.append(f'job {job} ({proc}{" of " + table if table else ""}) failed its last run ({at:%Y-%m-%d %H:%M} '
-                     f'UTC): timescaledb_information.job_errors says why')
+        found.append(f'{watched[job]} failed its last run ({at:%Y-%m-%d %H:%M} UTC): timescaledb_information.job_errors says '
+                     f'why')
     window = f'{REFRESH_WINDOW_DAYS} days'
-    for _job, proc, table, config, _drops in scheduled:
+    for _job, proc, table, config, *_rest in scheduled:
         if proc == 'policy_refresh_continuous_aggregate' and names.get(table) in known \
                 and config.get('start_offset') != window:
             found.append(f'{names[table]} refreshes over {config.get("start_offset")}, not the {window} the late limit '

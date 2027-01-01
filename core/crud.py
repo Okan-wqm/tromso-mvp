@@ -38,7 +38,6 @@ from django import forms
 from django.contrib import messages
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
-from django.core.paginator import Paginator
 from django.db import IntegrityError, models, transaction
 from django.db.models import F
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
@@ -53,6 +52,7 @@ from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_me
                         unchanged)
 from .find import matching
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
+from .numbers import takes_negative
 from .people import SAME_NAME
 from .softdelete import plan_delete
 from .ui import PARAM as LOOK, is_next
@@ -145,13 +145,14 @@ def bounded_inputs(form):
     """Gives each number input of a model form the bounds its model field holds (its MinValueValidator and
     MaxValueValidator: the same figures as the database's check), so the browser says them as the save does. Only the
     fields the form takes from the model (a field the form declares itself says its own bounds) and only a NumberInput
-    (a decimal given a plain text box has none). Applied once, by BoundedModelForm."""
+    (a decimal given a plain text box has none); a number box of either kind whose lowest value is below 0 gets its ± button
+    (core.numbers.SIGN). Applied once, by BoundedModelForm."""
     from django.core.exceptions import FieldDoesNotExist
     from django.core.validators import MaxValueValidator, MinValueValidator
     from django.db import connection
     declared = type(form).declared_fields
     for name, field in form.fields.items():
-        if name in declared or not isinstance(field.widget, forms.NumberInput):
+        if name in declared or not isinstance(field, forms.IntegerField):           # the decimals and floats are its kinds
             continue
         try:
             column = form._meta.model._meta.get_field(name)
@@ -165,7 +166,10 @@ def bounded_inputs(form):
                 continue                        # another rule, the type's range, or a bound worked out at each check
             # a whole number as it is, a decimal as its text (an attribute, and a form payload, carry no Decimal)
             limit = validator.limit_value if isinstance(validator.limit_value, int) else str(validator.limit_value)
-            field.widget.attrs['min' if isinstance(validator, MinValueValidator) else 'max'] = limit
+            if isinstance(field.widget, forms.NumberInput):
+                field.widget.attrs['min' if isinstance(validator, MinValueValidator) else 'max'] = limit
+            if isinstance(validator, MinValueValidator) and validator.limit_value < 0:
+                takes_negative(field)
 
 
 class BoundedModelForm(forms.ModelForm):
@@ -626,7 +630,7 @@ class RowHistory(RowList):
 
     @classmethod
     def read(cls, obj, number=None):
-        page = Paginator(cls.newest(obj).values_list('pk', flat=True), cls.PAGE).get_page(number)
+        page = address.paged(cls.newest(obj).values_list('pk', flat=True), cls.PAGE, number)
         return cls.formset(instance=obj, prefix=cls.key, queryset=cls.newest(obj).filter(pk__in=list(page))), page
 
     @classmethod
@@ -676,6 +680,8 @@ class Resource:
     search_fields = []
     list_template = ''    # extends crud/list.html and fills the `items` block
     form_template = 'crud/form.html'
+    form_page = False     # its form is always a page, never the dialog: a dialog takes a page's content without its head, so
+                          # a form that needs a script or a sheet of its own (the card designer) would be empty there
     icon = 'plus'         # shown in the empty list
     namespace = ''        # URL namespace; defaults to the model's app label
     actions = ('add', 'change', 'delete')   # what this tab offers besides the list
@@ -1078,15 +1084,12 @@ class ListView(ResourceView):
             objects = self.resource.search(objects, query)
         objects, filters = self.resource.filter_list(request, objects)
         if isinstance(objects, models.QuerySet):
-            # Always in its own order or the model's, the key last: rows that tie would else be put in any order, another
-            # one on each page (a row twice, another never), and a filter that counts with a GROUP BY drops the model's
-            # ordering (Django leaves Meta.ordering out of such queries). A tab that returns a list, e.g. in tree order,
-            # has put it in its order itself.
-            objects = objects.order_by(*(objects.query.order_by or self.resource.model._meta.ordering), 'pk')
+            # A tab that returns a list, e.g. in tree order, has put it in its order itself.
+            objects = address.ordered(objects)
         page = None
         if self.resource.page_size:
             # Paged on the server, after the search and the filters; the page links keep both.
-            page = Paginator(objects, self.resource.page_size).get_page(request.GET.get('page'))
+            page = address.paged(objects, self.resource.page_size, request.GET.get('page'))
             objects = page.object_list
         kept = request.GET.copy()
         kept.pop('page', None)
@@ -1112,6 +1115,8 @@ class FormView(ResourceView):
         (a refused row list, a protocol's table, an experiment's team: `UpdateView.as_page`), and the record's Save
         then went to that address and failed (flow fault B-04)."""
         r = self.resource
+        if r.form_page and is_modal(self.request) and self.request.method == 'GET':
+            return HttpResponse(status=204, headers={'X-Modal-Redirect': self.request.get_full_path()})
         history, read_url = {'history': [], 'history_url': ''}, ''
         if obj is not None:
             history = self.history(obj)

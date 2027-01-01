@@ -79,6 +79,7 @@ from core.already import AlreadyRecorded
 from core.codes import next_code
 from core.confirmed import ChangedMeanwhile, changed_meanwhile, unchanged
 from core.models import AuditLog, EntryKey
+from farm import words
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
 from farm.feeding.projection import outside_said
@@ -89,7 +90,7 @@ from farm.models import (
     OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, System, Tank, Treatment,
 )
 from farm.models.handling import KIND_OF_OPERATION, AcknowledgedWarning
-from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose
+from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose, needs_facility
 from farm.models.stock import (
     ARRIVAL_STATUSES, CLEANER_CULL_REASONS, MOVING_OPERATIONS, PLACING_OPERATIONS, PRODUCTION_CULL_REASONS,
     PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason, CullReason, MedicineBefore, MovementKind, OperationKind, TransferReason,
@@ -1369,6 +1370,8 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
             if record is not None:
                 changes.update({label_: [None, value] for label_, value in audit.snapshot(record, names).items()
                                 if value is not None})
+        if harvest is not None and harvest.facility is None:
+            changes[str(words.SLAUGHTER_FACILITY)] = [None, audit.message(words.NO_FACILITY)]
         if operation.replaces is not None:
             changes[str(_('Entered again in place of'))] = [None, label(operation.replaces)]
         if operation.opening is not None:
@@ -1735,7 +1738,7 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
                        replaces=replaces, answer=answer, **(disease or {}))
 
 
-def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility, transport=None, vessel='',
+def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility=None, transport=None, vessel='',
                    everything=False, notes='', handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
                    purpose=HarvestPurpose.FOOD, loss_reason='', replaces=None, answer=None, disease=None):
     """Fish harvested: their count and their round (live) kilos as weighed, a fact of their own beside the
@@ -1745,7 +1748,8 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
     the book holds beyond the count are an unaccounted loss (a count adjustment of the same operation,
     taken before the harvest so the harvest takes the rest of the book); it is kept on the record
     (`HarvestRecord.emptied`), and no correction of an earlier record leaves fish there after it. Where the fish went is its
-    HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle, and whether the
+    HarvestRecord: the slaughter facility (required of fish for food and of fish sorted out at the slaughterhouse; none for
+    fish destroyed or ensiled that went to none: `needs_facility`), the transport supplier and the wellboat or vehicle, and whether the
     fish go to food (`purpose`: food, unless destroyed or sent to ensilage; a harvest for food inside a medicine
     withdrawal is refused, `refuse_food`), and when not, why (`loss_reason`: from January 2027 they are reported as a loss
     with its cause; the dialog asks it, a harvest without one is said by the report). Cleaner fish are not harvested: they
@@ -1754,6 +1758,9 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
     if loss_reason and purpose not in NOT_FOR_FOOD:
         raise ValidationError({'loss_reason': _('Only fish that do not go to food have a reason why.')})
     needs_notes(loss_reason, notes)
+    if facility is None and needs_facility(purpose, loss_reason):
+        raise ValidationError({'facility': _('Choose the slaughterhouse the fish were sorted out at.') if loss_reason else
+                               _('Choose the slaughter facility the fish go to: fish for food always have one.')})
     if batch.species.is_cleaner_fish:
         raise ValidationError({'batch': _('Cleaner fish are not harvested: record their cull, with the reason “%(reason)s” '
                                           'at the end of their use.') % {'reason': CullReason.NOT_USED.label}})

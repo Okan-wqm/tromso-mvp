@@ -20,7 +20,8 @@ class Command(BaseCommand):
             'ledger and the water samples) and lists the fish a withdrawal holds today, unit by unit, with the end and '
             'why (the fish that were exposed, where they were moved, and the fish that shared a unit with them); then '
             'every harvest and every live delivery already recorded inside a withdrawal (medicated fish that may have '
-            'gone to food), however it came to, and whether someone acknowledged it.')
+            'gone to food; fish destroyed or sent to ensilage are said to be), however it came to, and whether someone '
+            'acknowledged it.')
 
     def add_arguments(self, parser):
         parser.add_argument('--listing', action='store_true', help=(
@@ -131,10 +132,11 @@ class Command(BaseCommand):
                 whose = f' of {each.batch.code}, through {each.hold.via_unit} shared with {each.hold.via_batch}'
             what = 'Live delivery' if delivery else 'Harvest'
             end = _end(each.until, each.approximate, delivery)
+            recorded = f'It is recorded as “{each.not_for_food}”. ' if each.not_for_food else ''
             self.stdout.write(self.style.ERROR(
                 f'{what} of {line.operation.date.isoformat()} from {line.unit.code} · {line.batch.code} '
                 f'({each.fish} fish to {each.taken_to}) lies inside a withdrawal{whose} ({end}): '
-                f'{withdrawal.describe(each.withdrawal)} {acknowledged}'))
+                f'{withdrawal.describe(each.withdrawal)} {recorded}{acknowledged}'))
         harvests = len({each.same_harvest() for each in found if each.operation_id not in delivered})
         deliveries = len({each.same_harvest() for each in found if each.operation_id in delivered})
         # One count line of each, also when it is none: a run that says nothing of deliveries never reads as "none".

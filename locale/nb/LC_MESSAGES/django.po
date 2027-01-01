@@ -8002,6 +8002,12 @@ msgstr "Velg formen; målene volumet beregnes ut fra, vises sammen med den."
 msgid "Choose the site first."
 msgstr "Velg lokaliteten først."
 
+msgid "Choose the slaughter facility the fish go to: fish for food always have one."
+msgstr "Velg slakteriet fisken går til: fisk til mat går alltid til et slakteri."
+
+msgid "Choose the slaughterhouse the fish were sorted out at."
+msgstr "Velg slakteriet der fisken ble sortert ut."
+
 msgid "Choose the substance as the lice report names it."
 msgstr "Velg virkestoffet slik luserapporten kaller det."
 
@@ -8028,6 +8034,13 @@ msgstr "Velg hvem oppgavene er for: noen som kan lese Oppgaver."
 
 msgid "Choose who weighs, or untick the tasks."
 msgstr "Velg hvem som veier, eller fjern krysset for oppgavene."
+
+msgid ""
+"Choose “No facility” when the fish went to no slaughterhouse: destroyed at the site, or taken to "
+"an ensilage tank. Fish sorted out at a slaughterhouse name it."
+msgstr ""
+"Velg «Ikke til slakteri» når fisken ikke gikk til noe slakteri: destruert på lokaliteten eller "
+"tatt til en ensilasjetank. For fisk som er sortert ut på et slakteri, oppgis slakteriet."
 
 msgid "Christmas Day"
 msgstr "Første juledag"
@@ -11109,6 +11122,9 @@ msgstr "Undersøkte fisk"
 msgid "Fish farm"
 msgstr "Fiskeoppdrett"
 
+msgid "Fish for food, and fish sorted out at the slaughterhouse, name their slaughter facility."
+msgstr "For fisk til mat, og fisk som er sortert ut på slakteriet, må slakteriet oppgis."
+
 msgid "Fish freed from a withdrawal"
 msgstr "Fisk frigjort fra en tilbakeholdelsestid"
 
@@ -12222,6 +12238,14 @@ msgstr "Høsting innenfor en tilbakeholdelsestid"
 #, python-format
 msgid ""
 "Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this "
+"withdrawal (%(end)s). It is recorded as “%(purpose)s”."
+msgstr ""
+"Høstingen %(date)s fra %(unit)s (%(batch)s, %(fish)s fisk til %(facility)s) ligger innenfor denne"
+" tilbakeholdelsestiden (%(end)s). Den er registrert som «%(purpose)s»."
+
+#, python-format
+msgid ""
+"Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this "
 "withdrawal (%(end)s): medicated fish may have gone to food."
 msgstr ""
 "Høstingen %(date)s fra %(unit)s (%(batch)s, %(fish)s fisk til %(facility)s) ligger innenfor denne"
@@ -12582,6 +12606,13 @@ msgstr ""
 " fisken (Drift › Fôring › Temperaturprofiler) rasjonen i stedet, og måltidstavlen sier at den "
 "målte er for gammel; uten en profil blir den målte stående, uansett hvor gammel. 1 til 8760 "
 "timer; 48 til du setter en annen."
+
+msgid ""
+"How long a value must hold before it is an alarm, and how far back it must come before the alarm "
+"clears, are set for all of them:"
+msgstr ""
+"Hvor lenge en verdi må vare før den blir en alarm, og hvor langt tilbake den må komme før alarmen"
+" oppheves, settes felles for alle:"
 
 msgid "How long after a failed attempt the notification is tried again. 1 to 3600."
 msgstr "Hvor lenge etter et mislykket forsøk varselet prøves igjen. 1 til 3600."
@@ -15542,6 +15573,9 @@ msgstr "Ingen estimat for disse fiskene i dag."
 msgid "No expiry date recorded."
 msgstr "Ingen utløpsdato registrert."
 
+msgid "No facility"
+msgstr "Ikke til slakteri"
+
 msgid "No feed is needed by a batch in stock, and none is on hand at a site."
 msgstr "Ingen fiskegruppe på lager trenger fôr, og ingen lokalitet har fôr på lager."
 
@@ -18312,6 +18346,14 @@ msgstr "Planlagt for"
 #, python-format
 msgid "Planned for %(date)s"
 msgstr "Planlagt til %(date)s"
+
+#, python-format
+msgid ""
+"Planned for %(date)s to %(facility)s: fish that do not go to food are not in the planned-"
+"slaughter notice; correct the notice if it was filed."
+msgstr ""
+"Planlagt til %(date)s til %(facility)s: fisk som ikke går til mat, er ikke med i varselet om "
+"planlagt slakting; rett varselet hvis det er sendt inn."
 
 #, python-format
 msgid ""
@@ -24511,11 +24553,11 @@ msgstr ""
 "Utsett hvis denne arten ikke trenger kontroll."
 
 msgid ""
-"The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest names"
-" its facility."
+"The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest for "
+"food names its facility."
 msgstr ""
-"Slakteriene høstet fisk går til, med godkjenningsnummer fra Mattilsynet: hver høsting oppgir sitt"
-" slakteri."
+"Slakteriene høstet fisk går til, med godkjenningsnummer fra Mattilsynet: hver høsting til mat "
+"oppgir sitt slakteri."
 
 msgid "The snooze ended; the alarm is still open"
 msgstr "Slumringen er over; alarmen er fortsatt åpen"
@@ -26022,6 +26064,9 @@ msgid ""
 msgstr ""
 "Dette ble skrevet mens skjemaet ble oppdatert, og står ikke i det lenger, fordi skjemaet nå spør "
 "om noe annet der. Skriv det inn på nytt der det hører hjemme:"
+
+msgid "Those who may read that work can see whether they did."
+msgstr "De som kan lese det arbeidet, kan se om den gjorde det."
 
 msgid "Three letters, e.g. NOK."
 msgstr "Tre bokstaver, f.eks. NOK."
@@ -30208,6 +30253,9 @@ msgstr "det har ikke vært laksefisk på %(site)s"
 #, python-format
 msgid "no salmonids in the sea at %(site)s since %(date)s"
 msgstr "ingen laksefisk i sjøen på %(site)s siden %(date)s"
+
+msgid "no slaughter facility"
+msgstr "intet slakteri"
 
 msgid "no such row"
 msgstr "ingen slik rad"

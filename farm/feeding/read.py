@@ -55,7 +55,9 @@ from farm.models.site import zone_of
 from farm.models.stock import MovementKind
 from farm.stock.dates import end_of, local_today, shown_date, start_of
 from farm.stock.fold import operations
-from farm.stock.read import Measured as stock_measured, batches_ever_in, batches_since, batches_since_each, how_measured, ledger
+from farm.stock.read import (
+    Measured as stock_measured, batches_ever_in, batches_of, batches_since, batches_since_each, how_measured, ledger,
+)
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
 from .order import LEAVES
@@ -834,7 +836,7 @@ def split_of(records):
 def batches_fed(records):
     """{record id: the batches it fed (`split_of`), by their code}: what the records list and its file name."""
     split = split_of(records)
-    batches = Batch.all_objects.in_bulk({batch_id for parts in split.values() for batch_id in parts})
+    batches = batches_of({batch_id for parts in split.values() for batch_id in parts})
     return {pk: sorted((batches[batch_id] for batch_id in parts), key=lambda batch: batch.code) for pk, parts in split.items()}
 
 

@@ -497,7 +497,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 230 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 231 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -701,7 +701,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
 - **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_minimum_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_feeding_ack_percent (check); chk_platform_settings_weigh_soon_days (check); chk_platform_settings_weigh_now_days (check); chk_platform_settings_expiry_warning_days (check); chk_platform_settings_signin_tries (check); chk_platform_settings_signin_wait_seconds (check); chk_platform_settings_signin_wait_max_minutes (check); chk_platform_settings_signin_log_days (check); chk_platform_settings_unusual_loss_percent (check); chk_platform_settings_unusual_weight_percent (check); chk_platform_settings_unusual_dose_percent (check); chk_platform_settings_report_weighing_days (check); chk_platform_settings_duty_soon_days (check); chk_platform_settings_task_ahead_days (check); chk_platform_settings_share_ending_days (check); chk_platform_settings_oxygen_tolerance_pct (check); chk_platform_settings_salted_window_days (check); chk_platform_settings_salted_spread_hours (check); chk_platform_settings_device_offline_intervals (check); chk_platform_settings_calibration_soon_days (check); chk_platform_settings_server_silent_minutes (check); chk_platform_settings_sea_unit_max_fish (check); chk_platform_settings_fallow_months (check); chk_platform_settings_cage_max_density (check); chk_platform_settings_chitin_months (check); chk_platform_settings_weigh_order (check); chk_platform_settings_salted (check); chk_platform_settings_kept (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 49 more
+- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 50 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1535,7 +1535,7 @@ A harvest or a transport planned for the fish of one batch in one unit on a day:
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › handling_plan_items
 - **forms**: `HandlingPlanItemForm`
 - **constraints**: chk_handling_plan_items_kind (check); chk_handling_plan_items_destination (check); chk_handling_plan_items_count (check); chk_handling_plan_items_kg (check); chk_handling_plan_items_other_unit (check); chk_handling_plan_items_slaughter (check); uq_handling_plan_items_operation (unique: operation)
-- **tests that mention it**: `core/test_world.py`, `core/tests_read_page.py`, `core/tests_workspaces.py` and 45 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_read_page.py`, `core/tests_workspaces.py` and 46 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1599,7 +1599,7 @@ How long the fish must have been without feed before they are handled: one row p
 <a id="farmharvestrecord"></a>
 ### farm.HarvestRecord (`harvest_records`)
 
-Where a harvest went: the slaughter facility (required) and, when someone else carried the fish, the transport supplier and the wellboat or vehicle.
+Where a harvest went: the slaughter facility (required of fish for food; none for fish destroyed or sent to ensilage without going to one: `needs_facility`) and, when someone else carried the fish, the transport supplier and the wellboat or vehicle.
 
 - **create**: farm:stock_harvest (`/operations/units/<uuid:pk>/harvest/`)
 - **edit**: none, by design: a ledger is never edited: a mistake is voided and recorded again
@@ -1607,16 +1607,16 @@ Where a harvest went: the slaughter facility (required) and, when someone else c
 - **read**: farm.stock.views.production_units (`/operations/units/`); farm.harvest.views.harvests (`/operations/harvests/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › harvest_records
 - **forms**: `HarvestForm`
-- **constraints**: chk_harvest_records_purpose (check); chk_harvest_records_loss_reason (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 8 more
+- **constraints**: chk_harvest_records_purpose (check); chk_harvest_records_loss_reason (check); chk_harvest_records_facility (check)
+- **tests that mention it**: `core/test_datamap.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 9 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | operation_id | uuid |  | stock_operations (PROTECT) | system: primary key |  |  |
-| facility_id | uuid |  | slaughter_facilities (PROTECT) | HarvestForm | farm/harvest, farm/health, farm/models, farm/stock, reports/compute | farm/harvest, farm/health, farm/stock, reports/compute |
+| facility_id | uuid | yes | slaughter_facilities (PROTECT) | HarvestForm | farm/harvest, farm/health, farm/models, farm/stock, reports/compute | farm/harvest, farm/health, farm/stock, reports/compute |
 | transport_id | uuid | yes | suppliers (PROTECT) | HarvestForm | farm/harvest, farm/stock | farm/harvest, farm/stock |
 | vessel | varchar(100) |  |  | HarvestForm | elsewhere: under the transport of a harvest: Harvests and the unit’s drawer (record.vessel) | elsewhere: under the transport of a harvest: Harvests and the unit’s drawer (record.vessel) |
-| purpose | varchar(12) |  |  | HarvestForm | farm, farm/harvest, farm/stock | farm, farm/harvest, farm/stock |
+| purpose | varchar(12) |  |  | HarvestForm | farm, farm/harvest, farm/health, farm/stock | farm, farm/harvest, farm/health, farm/stock |
 | loss_reason | varchar(20) |  |  | HarvestForm | farm, farm/harvest, farm/stock, reports/compute | farm, farm/harvest, farm/stock, reports/compute |
 | emptied | boolean |  |  | HarvestForm.everything | farm/harvest, farm/stock, inventory | farm/harvest, farm/stock, inventory |
 
@@ -1947,7 +1947,7 @@ One CLOSED day of one temperature probe at one place: a stored fact, like a wate
 - **how it works**: One closed day of one temperature probe at one place: what the degree-days read of the sensors.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › probe_days
 - **constraints**: chk_probe_days_place (check); chk_probe_days_how (check); chk_probe_days_void (check); uq_probe_days_point_live (unique: point, day, channel_no); uq_probe_days_system_live (unique: system, day, channel_no)
-- **tests that mention it**: `core/test_datamap.py`, `farm/tests/test_degree_days_round3.py`, `farm/tests/test_degree_days_sources.py` and 6 more
+- **tests that mention it**: `core/test_datamap.py`, `farm/tests/test_degree_days_round3.py`, `farm/tests/test_degree_days_sources.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2296,7 +2296,7 @@ One thing a person did to the stock (a stocking, a mortality, a weighing), the u
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › stock_operations
 - **forms**: `MortalityForm`, `CullForm`, `WeighingForm`, `TransferForm`, `LegForm`, `GradingForm`, `OutputForm`, `HarvestForm`, `DeliveryForm`, `EscapeForm`, `CountCorrectionForm`, `InputLineForm`, `StockVoidForm`
 - **constraints**: chk_stock_operations_kind (check); chk_stock_operations_void_reason (check); chk_stock_operations_ack_on_arrival (check); chk_stock_operations_size_mix_ack_on_arrival (check); chk_stock_operations_water_type_ack_on_placing (check); chk_stock_operations_fallow_ack_on_placing (check); chk_stock_operations_listed_disease_ack (check); chk_stock_operations_mattilsynet_permission (check); chk_stock_operations_health_event (check); chk_stock_operations_place (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_newlook_reads.py` and 64 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_newlook_reads.py` and 65 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2442,7 +2442,7 @@ A production system of a site: a RAS, a pond, a cage line, a hatchery.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › systems
 - **forms**: `SystemForm`
 - **constraints**: uq_systems_site_code_live (unique: site, code); chk_systems_total_volume (check); chk_systems_max_biomass (check); chk_systems_water_flow (check); chk_systems_not_its_own_parent (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_languages.py`, `core/test_world.py` and 75 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_languages.py`, `core/test_world.py` and 76 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

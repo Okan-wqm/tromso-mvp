@@ -219,9 +219,9 @@ FILE_FIELDS = (
     'unit__production_department__site__name', 'unit__code', 'batch__code', 'batch__species__common_name',
     'batch__supplier__name', 'batch__supplier_batch_ref', 'batch__strain', 'count_delta', 'avg_weight_g',
     'measured_weight_kg', 'sample_count', 'sample_weight_kg', 'size_class', 'reason',
-    'operation__delivery_record__destination', 'operation__harvest_record__facility__name', 'operation__notes',
-    'operation__created_by__username', 'operation__created_at', 'operation__is_deleted', 'operation__deleted_by__username',
-    'operation__deleted_at', 'operation__void_reason', 'operation__replaces_id',
+    'operation__delivery_record__destination', 'operation__harvest_record__facility__name',
+    'operation__harvest_record__purpose', 'operation__notes', 'operation__created_by__username', 'operation__created_at',
+    'operation__is_deleted', 'operation__deleted_by__username', 'operation__deleted_at', 'operation__void_reason', 'operation__replaces_id',
     *(f'operation__{name}' for name in said.ACCEPTED))
 
 
@@ -244,13 +244,14 @@ def _file(operations, params):
              .filter(**{lookup: value for lookup, value in said_of.items() if value not in ('', None)})
              .order_by('-operation__date', '-operation__created_at', '-operation__pk', 'pk'))
     for (operation, day, kind, opening, escape, line, site, unit, batch, species, supplier, supplier_batch, strain, fish,
-         average, weighed, sample_fish, sample_kilos, size, reason, destination, facility, notes, recorder, recorded, voided,
-         voider, voided_at, void_reason, replaces, *accepted) in lines.values_list(*FILE_FIELDS).iterator(chunk_size=csvfile.PART):
+         average, weighed, sample_fish, sample_kilos, size, reason, destination, facility, purpose, notes, recorder, recorded,
+         voided, voider, voided_at, void_reason, replaces, *accepted) in lines.values_list(*FILE_FIELDS).iterator(chunk_size=csvfile.PART):
+        # fish destroyed or sent to ensilage that went to no facility: said, never an empty cell (HRV-LATE-1)
+        to = destination if destination is not None else '' if purpose is None else facility or f'no facility ({purpose})'
         yield (str(operation), day.isoformat(), 'opening' if opening else 'escape' if escape else kind, line,
                names(site or ''), names(unit), names(batch), names(species), names(supplier or ''), names(supplier_batch),
                names(strain), '' if line == MovementKind.WEIGHING else fish, _plain(average), _plain(weighed),
-               _plain(sample_fish), _plain(sample_kilos), names(size), reason,
-               names(destination if destination is not None else facility or ''), names(notes),
+               _plain(sample_fish), _plain(sample_kilos), names(size), reason, names(to), names(notes),
                ' '.join(name for name, ticked in zip(said.ACCEPTED, accepted) if ticked), names(recorder or 'system'),
                _moment(recorded), names(voider or 'system') if voided else '', _moment(voided_at) if voided else '',
                names(void_reason), str(replaces or ''))

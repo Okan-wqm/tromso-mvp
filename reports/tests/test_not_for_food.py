@@ -121,6 +121,28 @@ class PlannedSlaughterTests(DueTestCase):
         self.assertEqual(self.owed(), ['2026-W43'])
         self.assertEqual(self.notice().content['items'], [str(plan.pk)])
 
+    def test_a_planned_harvest_destroyed_at_the_site_is_no_slaughter_of_any_facility(self):
+        """HRV-LATE-1: recorded without a facility (the fish went to none), the plan counts at none: the week's notice says
+        that its fish are not in it, is not owed, and can be read, filed and compared again as before."""
+        plan = HandlingPlanItem.objects.create(
+            kind='harvest', date=day(10, 20), unit=self.m1, batch=self.batch, planned_kg=Decimal(800),
+            facility=self.facility, created_by=self.user)
+        stock_services.record_harvest(
+            self.user, unit=self.m1, batch=self.batch, day=day(10, 20), count=200, measured_weight_kg=Decimal(800),
+            purpose='destruction', loss_reason='sick', plan_item=plan)
+        self.assertEqual(self.owed(), [])
+        result = self.notice()
+        self.assertEqual((result.content['localities'], result.content['items']), ({}, []))
+        self.assertIn('The fish of the planned harvest of M-01 on 20.10.2026 did not go to food (destroyed or ensilage): it is '
+                      'not in this report; correct the notice if it was filed.', result.warnings)
+        for version in (1, 2, 3):
+            rows = {name: queryset.count() for name, queryset in slaughter.scope(self.facility, WEEK_43, version)}
+            self.assertEqual((rows['plan_items'], rows['harvests']), (1, 0))
+        # a harvest for food of the same week is the only one in it
+        harvest(self, self.m1, self.batch, day(10, 21), 100, kilos=400)
+        site, = self.notice().content['localities'].values()
+        self.assertEqual({weekday: kilos for weekday, kilos in site['species']['SAL'].items() if kilos}, {'wednesday': 400})
+
 
 class From2027Tests(JanuaryTestCase):
     def setUp(self):

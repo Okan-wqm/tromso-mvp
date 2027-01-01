@@ -9819,7 +9819,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   with their read-only cells and the lots found, are a branch of their own). Messages' (`messaging/dialogs.py`): New
   message, New channel, and the questions Leave channel and Delete message (an empty form posted, the last owner's
   refusal its error, a deleted message's words set apart as an info notice, its line breaks kept). Regulatory reports' (`reports/dialogs.py`): Close without
-  filing (Close it the danger button) and Record as done. Sensors' (`sensors/dialogs.py`): Move device, each channel's
+  filing (its button the danger one) and Record as done. Sensors' (`sensors/dialogs.py`): Move device, each channel's
   landing a table read only after the fields and before Move device, as the classic dialog draws it, under its title in
   sight (a dialog's `after` blocks, in a polite live region filled a moment after the page is drawn, so a screen reader
   says a draft's new landing; a table block's `caption`), drawn again as the device, the place or the role changes (a

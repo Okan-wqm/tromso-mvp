@@ -62,7 +62,7 @@ class ReportPagesNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         _row, _address = self.owed()
         # the test client's GET takes the query as data (an address's own query would be dropped)
         props = self.assert_dialog_says_all('report-close', reverse('reports:due_close'), dict(_row.start_query))
-        self.assertEqual((props['submit'], props['cancel']['label'], props['danger']), ('Close it', 'Cancel', True))
+        self.assertEqual((props['submit'], props['cancel']['label'], props['danger']), ('Close without filing', 'Cancel', True))
         self.assertEqual(props['cancel']['href'], f"{reverse('reports:report_list')}?kind={_row.kind}")
 
     def test_a_refused_close_says_why_and_a_close_saves(self):

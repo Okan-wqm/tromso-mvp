@@ -879,10 +879,28 @@ msgstr[0] "%(count)s aktiv"
 msgstr[1] "%(count)s aktive"
 
 #, python-format
+msgid "%(count)s batch the feed plan counts with a reservation"
+msgid_plural "%(count)s batches the feed plan counts with a reservation"
+msgstr[0] "%(count)s fiskegruppe fôrplanen regner med et forbehold for"
+msgstr[1] "%(count)s fiskegrupper fôrplanen regner med et forbehold for"
+
+#, python-format
+msgid "%(count)s batch whose feed need is not counted"
+msgid_plural "%(count)s batches whose feed need is not counted"
+msgstr[0] "%(count)s fiskegruppe der fôrbehovet ikke er regnet ut"
+msgstr[1] "%(count)s fiskegrupper der fôrbehovet ikke er regnet ut"
+
+#, python-format
 msgid "%(count)s channel"
 msgid_plural "%(count)s channels"
 msgstr[0] "%(count)s kanal"
 msgstr[1] "%(count)s kanaler"
+
+#, python-format
+msgid "%(count)s channel whose silence raises no alarm"
+msgid_plural "%(count)s channels whose silence raises no alarm"
+msgstr[0] "%(count)s kanal som kan tie uten at noen alarm går"
+msgstr[1] "%(count)s kanaler som kan tie uten at noen alarm går"
 
 #, python-format
 msgid "%(count)s cleaner fish, mean weight %(weight)s (%(measured)s)"
@@ -1057,6 +1075,12 @@ msgstr[0] "%(count)s vare fôret fra et parti som er gått ut på dato"
 msgstr[1] "%(count)s varer fôret fra partier som er gått ut på dato"
 
 #, python-format
+msgid "%(count)s kind of fish with a value no limit judges"
+msgid_plural "%(count)s kinds of fish with a value no limit judges"
+msgstr[0] "%(count)s fiskeslag med en verdi ingen grense vurderer"
+msgstr[1] "%(count)s fiskeslag med en verdi ingen grense vurderer"
+
+#, python-format
 msgid "%(count)s last day to confirm"
 msgid_plural "%(count)s last days to confirm"
 msgstr[0] "%(count)s siste dag å bekrefte"
@@ -1067,6 +1091,12 @@ msgid "%(count)s leave request to decide"
 msgid_plural "%(count)s leave requests to decide"
 msgstr[0] "%(count)s permisjonssøknad å avgjøre"
 msgstr[1] "%(count)s permisjonssøknader å avgjøre"
+
+#, python-format
+msgid "%(count)s listed disease to notify Mattilsynet of"
+msgid_plural "%(count)s listed diseases to notify Mattilsynet of"
+msgstr[0] "%(count)s listeført sykdom å varsle Mattilsynet om"
+msgstr[1] "%(count)s listeførte sykdommer å varsle Mattilsynet om"
 
 #, python-format
 msgid "%(count)s lot expires soon"
@@ -1147,6 +1177,12 @@ msgid "%(count)s offline"
 msgstr "%(count)s frakoblet"
 
 #, python-format
+msgid "%(count)s old course whose withdrawal has no known end"
+msgid_plural "%(count)s old courses whose withdrawal has no known end"
+msgstr[0] "%(count)s gammel behandling der slutten på tilbakeholdelsestiden ikke er kjent"
+msgstr[1] "%(count)s gamle behandlinger der slutten på tilbakeholdelsestiden ikke er kjent"
+
+#, python-format
 msgid "%(count)s overdue"
 msgid_plural "%(count)s overdue"
 msgstr[0] "%(count)s forfalt"
@@ -1189,6 +1225,12 @@ msgstr[0] "%(count)s person på vakt, navngis bare for den som kan se vaktplanen
 msgstr[1] "%(count)s personer på vakt, navngis bare for den som kan se vaktplanen"
 
 #, python-format
+msgid "%(count)s piece of equipment in no system"
+msgid_plural "%(count)s pieces of equipment in no system"
+msgstr[0] "%(count)s utstyrsenhet uten system"
+msgstr[1] "%(count)s utstyrsenheter uten system"
+
+#, python-format
 msgid "%(count)s piece of equipment is not linked to any system."
 msgid_plural "%(count)s pieces of equipment are not linked to any system."
 msgstr[0] "%(count)s utstyrsenhet er ikke knyttet til noe system."
@@ -1207,6 +1249,12 @@ msgstr[0] "%(count)s sted venter på en vannprøve i dag"
 msgstr[1] "%(count)s steder venter på en vannprøve i dag"
 
 #, python-format
+msgid "%(count)s place whose outlets do not add up to 100 %%"
+msgid_plural "%(count)s places whose outlets do not add up to 100 %%"
+msgstr[0] "%(count)s sted der utløpene ikke blir 100 %% til sammen"
+msgstr[1] "%(count)s steder der utløpene ikke blir 100 %% til sammen"
+
+#, python-format
 msgid "%(count)s probe to calibrate"
 msgid_plural "%(count)s probes to calibrate"
 msgstr[0] "%(count)s sonde å kalibrere"
@@ -1217,6 +1265,12 @@ msgid "%(count)s production department is not on any site."
 msgid_plural "%(count)s production departments are not on any site."
 msgstr[0] "%(count)s produksjonsavdeling tilhører ingen lokalitet."
 msgstr[1] "%(count)s produksjonsavdelinger tilhører ingen lokalitet."
+
+#, python-format
+msgid "%(count)s production department on no site"
+msgid_plural "%(count)s production departments on no site"
+msgstr[0] "%(count)s produksjonsavdeling uten lokalitet"
+msgstr[1] "%(count)s produksjonsavdelinger uten lokalitet"
 
 #, python-format
 msgid "%(count)s record went along"
@@ -1261,12 +1315,36 @@ msgstr[0] "%(count)s prøvepunkt"
 msgstr[1] "%(count)s prøvepunkter"
 
 #, python-format
+msgid "%(count)s sampling point with a critical value"
+msgid_plural "%(count)s sampling points with a critical value"
+msgstr[0] "%(count)s prøvepunkt med en kritisk verdi"
+msgstr[1] "%(count)s prøvepunkter med en kritisk verdi"
+
+#, python-format
+msgid "%(count)s sampling point with a value that cannot be judged"
+msgid_plural "%(count)s sampling points with a value that cannot be judged"
+msgstr[0] "%(count)s prøvepunkt med en verdi som ikke kan vurderes"
+msgstr[1] "%(count)s prøvepunkter med en verdi som ikke kan vurderes"
+
+#, python-format
+msgid "%(count)s sampling point with a warning value"
+msgid_plural "%(count)s sampling points with a warning value"
+msgstr[0] "%(count)s prøvepunkt med en verdi i varselområdet"
+msgstr[1] "%(count)s prøvepunkter med en verdi i varselområdet"
+
+#, python-format
 msgid "%(count)s should have been made by now; none is recorded"
 msgstr "%(count)s skulle vært gjort til nå; ingen er registrert"
 
 #, python-format
 msgid "%(count)s should have been made by now; the last one was on %(date)s"
 msgstr "%(count)s skulle vært gjort til nå; den siste var %(date)s"
+
+#, python-format
+msgid "%(count)s site behind on its health controls"
+msgid_plural "%(count)s sites behind on their health controls"
+msgstr[0] "%(count)s lokalitet ligger etter med helsekontrollene"
+msgstr[1] "%(count)s lokaliteter ligger etter med helsekontrollene"
 
 #, python-format
 msgid "%(count)s site not set up for reports"
@@ -1295,10 +1373,22 @@ msgstr[0] "%(count)s enhet med fisk uten vannprøve"
 msgstr[1] "%(count)s enheter med fisk uten vannprøve"
 
 #, python-format
+msgid "%(count)s system in no department"
+msgid_plural "%(count)s systems in no department"
+msgstr[0] "%(count)s system uten avdeling"
+msgstr[1] "%(count)s systemer uten avdeling"
+
+#, python-format
 msgid "%(count)s system is not in any production department."
 msgid_plural "%(count)s systems are not in any production department."
 msgstr[0] "%(count)s system tilhører ingen produksjonsavdeling."
 msgstr[1] "%(count)s systemer tilhører ingen produksjonsavdeling."
+
+#, python-format
+msgid "%(count)s system with no water flow stated"
+msgid_plural "%(count)s systems with no water flow stated"
+msgstr[0] "%(count)s system uten oppgitt vannstrøm"
+msgstr[1] "%(count)s systemer uten oppgitt vannstrøm"
 
 #, python-format
 msgid "%(count)s taken as a sample"
@@ -1347,6 +1437,12 @@ msgid "%(count)s unit with critical or warning water has no open alarm."
 msgid_plural "%(count)s units with critical or warning water have no open alarm."
 msgstr[0] "%(count)s enhet med kritisk vann eller vann over et varsel har ingen åpen alarm."
 msgstr[1] "%(count)s enheter med kritisk vann eller vann over et varsel har ingen åpen alarm."
+
+#, python-format
+msgid "%(count)s unit with fish and no water value"
+msgid_plural "%(count)s units with fish and no water value"
+msgstr[0] "%(count)s enhet med fisk og ingen vannverdi"
+msgstr[1] "%(count)s enheter med fisk og ingen vannverdi"
 
 #, python-format
 msgid "%(count)s until now"
@@ -2413,6 +2509,12 @@ msgstr "%(name)s, rulles sidelengs"
 #, python-format
 msgid "%(names)s cannot use Messages."
 msgstr "%(names)s kan ikke bruke Meldinger."
+
+#, python-format
+msgid "%(names)s is linked to it again, unless it was changed since."
+msgid_plural "These are linked to it again, unless they were changed since: %(names)s"
+msgstr[0] "%(names)s knyttes til den igjen, med mindre den er endret siden."
+msgstr[1] "Disse knyttes til den igjen, med mindre de er endret siden: %(names)s"
 
 #, python-format
 msgid "%(number)s deleted"
@@ -17901,6 +18003,9 @@ msgstr "Ingenting å vise ennå"
 msgid "Nothing to show."
 msgstr "Ingenting å vise."
 
+msgid "Nothing waiting"
+msgstr "Ingenting venter"
+
 msgid ""
 "Nothing was acknowledged: the total shown is no longer the one to acknowledge. Look at the "
 "figures again."
@@ -23613,6 +23718,9 @@ msgstr[1] ""
 "%(through)s (%(zone)s) er ikke lukket ennå. En tilbakeholdelsestid regnet i døgngrader frigir "
 "ingen fisk før det er ferdig."
 
+msgid "The closing of the temperature days is catching up"
+msgstr "Avslutningen av temperaturdagene henger etter"
+
 msgid ""
 "The closing of the temperature days is catching up after a stop: its next step can set a floor "
 "lifted now again. Wait until it is done (Water chemistry › Temperature days says so)."
@@ -24856,6 +24964,9 @@ msgstr "Listene og de navngitte verdiene ligger inni hverandre i mer enn %(most)
 #, python-format
 msgid "The live delivery of %(date)s lies inside the medicine withdrawal of %(batch)s: %(end)s."
 msgstr "Den levende leveringen %(date)s ligger innenfor tilbakeholdelsestiden for %(batch)s: %(end)s."
+
+msgid "The live sensor values could not be read"
+msgstr "De direkte sensorverdiene kunne ikke leses"
 
 msgid "The live sensor values could not be read: the values below come from the water samples only."
 msgstr "Sanntidsverdiene fra sensorene kunne ikke leses: verdiene nedenfor kommer bare fra vannprøvene."
@@ -33915,11 +34026,15 @@ msgstr ""
 msgid "“Did open” is how often this rule opened an alarm in these days, as it was set then."
 msgstr "«Åpnet» er hvor ofte denne regelen åpnet en alarm i disse dagene, slik den var satt da."
 
+msgid ""
+"“Nothing waiting”: nothing this page watches in the area needs you now. “–”: it watches nothing "
+"there, or you may not read it; the area’s own pages say what they have."
+msgstr ""
+"«Ingenting venter»: ingenting av det denne siden følger med på i området, trenger deg nå. «–»: "
+"den følger ikke med på noe der, eller du kan ikke lese det; områdets egne sider sier hva de har."
+
 msgid "“Weigh soon” comes before “Weigh now”."
 msgstr "«Veg snart» kommer før «Vei nå»."
-
-msgid "“–”: the area has nothing of its own to watch, or you may not read it."
-msgstr "«–»: området har ikke noe eget å følge med på, eller du kan ikke lese det."
 
 msgid "‰"
 msgstr "‰"

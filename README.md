@@ -8763,18 +8763,28 @@ years of records. The board says at what moment it was read.
 
 - **Areas** (`config.control.AREAS`): 17, each the apps (of `farm` the modules of its models) whose records are its. Every table of
   the database viewer is in exactly one; a new one in none, or in two, fails `core/tests_control.py`.
-- **What needs a look** is asked of the area's own reader, the one its pages and the company overview ask: the units and the alarms
-  of the status strip, all the Storage page warns of and the feeds the Feed plan says to order, the late tasks and reports and the sites
-  not set up for their reports, leave to decide and the forgotten clock-outs, the sensors' tiles, the server's last word.
-  Nothing is judged here; a warning added to the store's overview and given no words here fails a test. An area without a reader, or one the person may not read, says "–" and never "In order"; a reader that
-  fails says "Could not be read" in its area, is logged, and takes no other area's answer with it.
+- **What needs a look** is asked of the area's own readers, the ones its pages and the overviews ask; nothing is judged here. Facility:
+  the units of the status strip, and the departments, systems and equipment linked to nothing. Water: the points with a critical or
+  warning value, the units with fish and no value, what cannot be judged or has no limit, outlets that do not add up, temperature days
+  behind. Health: a listed disease Mattilsynet was not told of (red), last days to confirm, old courses with no known end, sites behind
+  on their health controls. Harvest: the overdue plans. Storage: all its page warns of, the feeds to order, and the batches whose need
+  the Feed plan does not count (red) or counts with a reservation. Tasks: the late ones, and the recurring ones whose day is not made
+  yet. Alarms: first whether anybody checks and sends them at all (`alarms.watch`, red, in the Alarms page's own words), then the open
+  ones, that nothing is sent while no transport is connected, and the times nobody is on shift whom they count on. Sensors: the
+  overview's tiles and the channels whose silence raises no alarm. Reports: the late ones and the sites not set up. People: leave to
+  decide and forgotten clock-outs. Administration: the server's last word.
+- **"Nothing waiting"** says no more than that those readers found nothing; an area without one, or one the person may not read, says
+  "–". A warning a page writes above its list (`core.listprops.notice`) is named in `core/tests_control.py NOTICES` with the area whose
+  sign says it, or why the board does not; a new one named nowhere fails there. A reader that fails says "Could not be read" in its area,
+  is logged, and takes no other area's answer with it.
 - **What can be done with each kind of record** (seen, added, corrected, deleted or voided on a page) is read from the code as the
   data map reads it (`core.datamap.Paths`, kept for the server's life). An area opens on its kinds: the page each is on, its Add, what
   is done when one is wrong, its table in the viewer.
 - **What no page does yet** is the data map's gaps, each in words for the farm (`config.control.GAPS`; a gap without words, and
   words without a gap, fail a test).
 - **Rows** are the viewer's counts, through the seal. Here and on the viewer's list of tables one of more than 100,000 rows is said as
-  the database's own estimate to two figures, with "≈" (`Table.counts(quick=True)`); its own page counts it. Not for a person from whom a confidential trial is hidden: the estimate knows every
+  the database's own estimate to two figures, with "≈" (`Table.counts(quick=True)`; a hypertable's is its chunks'), its deleted rows
+  counted all the same; its own page counts it. Not for a person from whom a confidential trial is hidden: the estimate knows every
   row. Theirs are counted as far as 100,000 and said as "more than" that ("> 100,000"), here and on the table's own page, whose
   pages end there too and say so (`core.query.AsFar`): each row of the log is asked whether it is theirs.
 - **The search** finds a page of the person's menu, a kind of record, and a record by its tab's own search and rows.
@@ -8785,12 +8795,14 @@ the activity log kept it, area, kind, way back, who, from and to (days on the co
 its own kind and its own name too, on the other's line, which names it.
 
 - **Brought back** by the one restore (`core.softdelete.restore`, The delete plan below) after a look at what comes along. It asks
-  the right to change the kind besides. A name, a code or a number another record has taken meanwhile is asked for anew, of the record
-  and of what went along (`softdelete.taken`; only those, whatever is posted; one that need not be given may be left empty), and the
-  change is in the restore's log entry. Said before the button: a parent deleted too, with its own way back; a rule no new value mends
-  (one handling rule for a species); and that something that went along is hidden from the person, who then cannot bring it back.
+  the right to change the kind besides. What stayed and only lost its link (a department's systems, a supplier's equipment) is named,
+  and linked to it again. A name, a code or a number another record has taken meanwhile is asked for anew, of the record and of what
+  went along (`softdelete.taken`: the constraints, and a model's own rule no constraint holds, `AuditedModel.taken_values`; only those,
+  whatever is posted), by the rules of the form (`as_entered`); it may be left empty only where the record may be without it. The change
+  is in the restore's log entry. Said before the button: a parent deleted too, with its own way back; a rule no new value mends (one
+  handling rule for a species); and that something it reaches is hidden from the person, who then cannot bring it back.
 - **Entered again**: a voided record, and one its service alone writes, does not come back; its page is a press away.
-- Left out (`config.control.NOT_LISTED`, each with why): who left a channel. A confidential trial's deletions are seen by nobody outside
+- Left out (`config.control.NOT_LISTED`, each with why): a channel's participants. A confidential trial's deletions are seen by nobody outside
   it, and make no difference to what the others read (`experiments/tests/test_deleted_sealed.py`).
 
 ## Database viewer
@@ -10431,9 +10443,9 @@ refuses it on the field, and a posted text a view reads by itself is answered 40
 moment, so a restore brings back the record and what that delete took along (a site's production departments,
 systems and equipment, a draft experiment's design, a recurring task's planned tasks: F-029, F-067), parents first,
 each checked like a new one, all of it or nothing, one activity-log row each. A record deleted on its own before
-stays deleted, and a link the delete cleared (`SET_NULL`) stays cleared: what it pointed at is not kept (F-036), but
-for the links their model names (`AuditedModel.relinked_on_restore`; today a unit's system, behaviour catalogue 2-G9).
-The delete keeps those (`core.models.DetachedLink`: the record, the link, what it pointed at, the delete's moment) and
+stays deleted. A link the delete cleared (`SET_NULL`: a unit's system, a system's department, a piece of equipment's supplier)
+the delete kept (`core.models.DetachedLink`: the record, the link, what it pointed at, the delete's moment; behaviour catalogue
+2-G9, for every such link since review 2 of the Control centre), and
 the restore of that delete puts each back, logged on the record as the clearing was, and removes the row. What happened
 to the record since is kept, never undone: one deleted since, given another value since, or refused by its model's rules
 now (`clean`, `relink_refusals`: a unit moved to another site, a medicine withdrawal its loop would change) stays as it

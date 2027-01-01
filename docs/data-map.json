@@ -6259,7 +6259,7 @@
         "create": {
           "status": "none",
           "paths": [],
-          "why": "written by the code: a delete that clears a link its model names (AuditedModel.relinked_on_restore: a unit's system) keeps it (core.softdelete.execute)"
+          "why": "written by the code: a delete that clears a link of a record that stays (a unit's system, a system's department) keeps it (core.softdelete.execute)"
         },
         "edit": {
           "status": "none",
@@ -13386,6 +13386,7 @@
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_sealed_joins.py",
+        "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_sharing.py",
         "experiments/tests/test_standing_rows.py",
@@ -14718,6 +14719,7 @@
           "why": "",
           "read_by": [
             "alarms",
+            "config",
             "farm",
             "farm/models",
             "farm/resources",
@@ -14728,6 +14730,7 @@
           ],
           "shown_at": [
             "the read page of equipment",
+            "config",
             "farm",
             "farm/resources",
             "farm/water",
@@ -14815,11 +14818,13 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "farm",
             "farm/resources"
           ],
           "shown_at": [
             "the read page of equipment",
+            "config",
             "farm",
             "farm/resources"
           ],
@@ -15281,6 +15286,8 @@
         "core/test_datamap.py",
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_control.py",
+        "core/tests_deleted.py",
         "core/tests_noop_edits.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
@@ -15391,13 +15398,11 @@
           "why": "",
           "read_by": [
             "farm",
-            "farm/models",
-            "farm/resources"
+            "farm/models"
           ],
           "shown_at": [
             "the read page of equipment",
-            "farm",
-            "farm/resources"
+            "farm"
           ],
           "unread": "",
           "unseen": ""
@@ -15416,12 +15421,10 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm/resources",
             "farm/water"
           ],
           "shown_at": [
             "the read page of equipment",
-            "farm/resources",
             "farm/water"
           ],
           "unread": "information: how a system depends on it, for people",
@@ -15576,6 +15579,7 @@
       },
       "tests": [
         "core/test_languages.py",
+        "core/tests_control.py",
         "core/tests_log_words.py",
         "core/tests_noop_edits.py",
         "core/tests_rev.py",
@@ -15816,6 +15820,8 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_control.py",
+        "core/tests_deleted.py",
         "core/tests_log_said.py",
         "core/tests_rev.py",
         "core/tests_seeded.py",
@@ -23575,6 +23581,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_control.py",
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
         "core/tests_log_names.py",
@@ -35741,6 +35748,7 @@
           "why": "",
           "read_by": [
             "alarms",
+            "config",
             "experiments",
             "farm",
             "farm/feeding",
@@ -35754,6 +35762,7 @@
           ],
           "shown_at": [
             "the read page of systems",
+            "config",
             "experiments",
             "farm",
             "farm/feeding",
@@ -35785,6 +35794,7 @@
           "why": "",
           "read_by": [
             "alarms",
+            "config",
             "experiments",
             "farm",
             "farm/feeding",
@@ -35798,6 +35808,7 @@
           ],
           "shown_at": [
             "the read page of systems",
+            "config",
             "experiments",
             "farm",
             "farm/feeding",
@@ -36261,6 +36272,8 @@
         "core/test_datamap.py",
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_control.py",
+        "core/tests_deleted.py",
         "core/tests_deletepayload.py",
         "core/tests_formpayload.py",
         "core/tests_go_live.py",
@@ -38044,6 +38057,7 @@
         "core/test_lean_endpoints.py",
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_deleted.py",
         "core/tests_find.py",
         "core/tests_log_names.py",
         "core/tests_ready_roles.py",
@@ -43172,6 +43186,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_database.py",
         "core/test_languages.py",
         "core/test_text.py",
         "core/tests_data_access.py",
@@ -43229,6 +43244,7 @@
         "reports/tests/test_compute.py",
         "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_deleted_sealed.py",
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_oversee.py",
@@ -43944,6 +43960,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_database.py",
         "core/test_datamap.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
@@ -50695,6 +50712,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "crud",
             "hr",
             "hr/models",
@@ -50702,6 +50720,7 @@
           ],
           "shown_at": [
             "the read page of shifts",
+            "config",
             "crud",
             "hr",
             "hr/resources"
@@ -50722,12 +50741,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "hr",
             "hr/models",
             "hr/resources"
           ],
           "shown_at": [
             "the read page of shifts",
+            "config",
             "hr",
             "hr/resources"
           ],
@@ -50899,11 +50920,13 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "hr",
             "hr/resources"
           ],
           "shown_at": [
             "the read page of shifts",
+            "config",
             "hr",
             "hr/resources"
           ],
@@ -67592,6 +67615,7 @@
           "read_by": [
             "alarms",
             "alarms/templatetags",
+            "config",
             "monitoring",
             "sensors"
           ],
@@ -67599,6 +67623,7 @@
             "the read page of channels",
             "alarms",
             "alarms/templatetags",
+            "config",
             "monitoring",
             "sensors"
           ],
@@ -73887,6 +73912,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_control.py",
         "core/tests_logged_fields.py",
         "core/tests_panel_next.py",
         "core/tests_private_log.py",

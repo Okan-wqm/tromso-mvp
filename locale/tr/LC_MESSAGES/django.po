@@ -886,10 +886,28 @@ msgstr[0] "%(count)s aktif"
 msgstr[1] "%(count)s aktif"
 
 #, python-format
+msgid "%(count)s batch the feed plan counts with a reservation"
+msgid_plural "%(count)s batches the feed plan counts with a reservation"
+msgstr[0] "Yem planı %(count)s partiyi çekinceyle hesaplıyor"
+msgstr[1] "Yem planı %(count)s partiyi çekinceyle hesaplıyor"
+
+#, python-format
+msgid "%(count)s batch whose feed need is not counted"
+msgid_plural "%(count)s batches whose feed need is not counted"
+msgstr[0] "%(count)s partinin yem ihtiyacı hesaplanamadı"
+msgstr[1] "%(count)s partinin yem ihtiyacı hesaplanamadı"
+
+#, python-format
 msgid "%(count)s channel"
 msgid_plural "%(count)s channels"
 msgstr[0] "%(count)s kanal"
 msgstr[1] "%(count)s kanal"
+
+#, python-format
+msgid "%(count)s channel whose silence raises no alarm"
+msgid_plural "%(count)s channels whose silence raises no alarm"
+msgstr[0] "%(count)s kanal susarsa alarm çalmaz"
+msgstr[1] "%(count)s kanal susarsa alarm çalmaz"
 
 #, python-format
 msgid "%(count)s cleaner fish, mean weight %(weight)s (%(measured)s)"
@@ -1064,6 +1082,12 @@ msgstr[0] "Tarihi geçmiş lottan verilen %(count)s kalem"
 msgstr[1] "Tarihi geçmiş lottan verilen %(count)s kalem"
 
 #, python-format
+msgid "%(count)s kind of fish with a value no limit judges"
+msgid_plural "%(count)s kinds of fish with a value no limit judges"
+msgstr[0] "%(count)s balık türünde hiçbir sınırın değerlendirmediği değer var"
+msgstr[1] "%(count)s balık türünde hiçbir sınırın değerlendirmediği değer var"
+
+#, python-format
 msgid "%(count)s last day to confirm"
 msgid_plural "%(count)s last days to confirm"
 msgstr[0] "Onaylanacak %(count)s son gün"
@@ -1074,6 +1098,12 @@ msgid "%(count)s leave request to decide"
 msgid_plural "%(count)s leave requests to decide"
 msgstr[0] "Karar bekleyen %(count)s izin talebi"
 msgstr[1] "Karar bekleyen %(count)s izin talebi"
+
+#, python-format
+msgid "%(count)s listed disease to notify Mattilsynet of"
+msgid_plural "%(count)s listed diseases to notify Mattilsynet of"
+msgstr[0] "Mattilsynet'e bildirilecek %(count)s listelenmiş hastalık"
+msgstr[1] "Mattilsynet'e bildirilecek %(count)s listelenmiş hastalık"
 
 #, python-format
 msgid "%(count)s lot expires soon"
@@ -1155,6 +1185,12 @@ msgid "%(count)s offline"
 msgstr "%(count)s çevrim dışı"
 
 #, python-format
+msgid "%(count)s old course whose withdrawal has no known end"
+msgid_plural "%(count)s old courses whose withdrawal has no known end"
+msgstr[0] "%(count)s eski kürün arınma süresinin sonu bilinmiyor"
+msgstr[1] "%(count)s eski kürün arınma süresinin sonu bilinmiyor"
+
+#, python-format
 msgid "%(count)s overdue"
 msgid_plural "%(count)s overdue"
 msgstr[0] "%(count)s tane gecikmiş"
@@ -1197,6 +1233,12 @@ msgstr[0] "vardiyada %(count)s kişi; adı yalnızca vardiya çizelgesini göreb
 msgstr[1] "vardiyada %(count)s kişi; adları yalnızca vardiya çizelgesini görebilenlere gösterilir"
 
 #, python-format
+msgid "%(count)s piece of equipment in no system"
+msgid_plural "%(count)s pieces of equipment in no system"
+msgstr[0] "%(count)s ekipman hiçbir sisteme bağlı değil"
+msgstr[1] "%(count)s ekipman hiçbir sisteme bağlı değil"
+
+#, python-format
 msgid "%(count)s piece of equipment is not linked to any system."
 msgid_plural "%(count)s pieces of equipment are not linked to any system."
 msgstr[0] "%(count)s ekipman hiçbir sisteme bağlı değil."
@@ -1215,6 +1257,12 @@ msgstr[0] "%(count)s yer bugün su numunesi bekliyor"
 msgstr[1] "%(count)s yer bugün su numunesi bekliyor"
 
 #, python-format
+msgid "%(count)s place whose outlets do not add up to 100 %%"
+msgid_plural "%(count)s places whose outlets do not add up to 100 %%"
+msgstr[0] "%(count)s yerin çıkışları toplam %%100 etmiyor"
+msgstr[1] "%(count)s yerin çıkışları toplam %%100 etmiyor"
+
+#, python-format
 msgid "%(count)s probe to calibrate"
 msgid_plural "%(count)s probes to calibrate"
 msgstr[0] "Kalibre edilecek %(count)s prob"
@@ -1225,6 +1273,12 @@ msgid "%(count)s production department is not on any site."
 msgid_plural "%(count)s production departments are not on any site."
 msgstr[0] "%(count)s üretim departmanı hiçbir sahada değil."
 msgstr[1] "%(count)s üretim departmanı hiçbir sahada değil."
+
+#, python-format
+msgid "%(count)s production department on no site"
+msgid_plural "%(count)s production departments on no site"
+msgstr[0] "%(count)s üretim bölümü hiçbir sahada değil"
+msgstr[1] "%(count)s üretim bölümü hiçbir sahada değil"
 
 #, python-format
 msgid "%(count)s record went along"
@@ -1269,12 +1323,36 @@ msgstr[0] "%(count)s numune noktası"
 msgstr[1] "%(count)s numune noktası"
 
 #, python-format
+msgid "%(count)s sampling point with a critical value"
+msgid_plural "%(count)s sampling points with a critical value"
+msgstr[0] "%(count)s numune noktasında kritik değer"
+msgstr[1] "%(count)s numune noktasında kritik değer"
+
+#, python-format
+msgid "%(count)s sampling point with a value that cannot be judged"
+msgid_plural "%(count)s sampling points with a value that cannot be judged"
+msgstr[0] "%(count)s numune noktasında değerlendirilemeyen değer"
+msgstr[1] "%(count)s numune noktasında değerlendirilemeyen değer"
+
+#, python-format
+msgid "%(count)s sampling point with a warning value"
+msgid_plural "%(count)s sampling points with a warning value"
+msgstr[0] "%(count)s numune noktasında uyarı değeri"
+msgstr[1] "%(count)s numune noktasında uyarı değeri"
+
+#, python-format
 msgid "%(count)s should have been made by now; none is recorded"
 msgstr "şimdiye kadar %(count)s kontrol yapılmış olmalıydı; kayıtlı olan yok"
 
 #, python-format
 msgid "%(count)s should have been made by now; the last one was on %(date)s"
 msgstr "şimdiye kadar %(count)s kontrol yapılmış olmalıydı; sonuncusu %(date)s tarihindeydi"
+
+#, python-format
+msgid "%(count)s site behind on its health controls"
+msgid_plural "%(count)s sites behind on their health controls"
+msgstr[0] "%(count)s saha sağlık kontrollerinde geride"
+msgstr[1] "%(count)s saha sağlık kontrollerinde geride"
 
 #, python-format
 msgid "%(count)s site not set up for reports"
@@ -1303,10 +1381,22 @@ msgstr[0] "su numunesi olmayan %(count)s balıklı birim"
 msgstr[1] "su numunesi olmayan %(count)s balıklı birim"
 
 #, python-format
+msgid "%(count)s system in no department"
+msgid_plural "%(count)s systems in no department"
+msgstr[0] "%(count)s sistem hiçbir bölümde değil"
+msgstr[1] "%(count)s sistem hiçbir bölümde değil"
+
+#, python-format
 msgid "%(count)s system is not in any production department."
 msgid_plural "%(count)s systems are not in any production department."
 msgstr[0] "%(count)s sistem hiçbir üretim departmanında değil."
 msgstr[1] "%(count)s sistem hiçbir üretim departmanında değil."
+
+#, python-format
+msgid "%(count)s system with no water flow stated"
+msgid_plural "%(count)s systems with no water flow stated"
+msgstr[0] "%(count)s sistemin su akışı belirtilmemiş"
+msgstr[1] "%(count)s sistemin su akışı belirtilmemiş"
 
 #, python-format
 msgid "%(count)s taken as a sample"
@@ -1355,6 +1445,12 @@ msgid "%(count)s unit with critical or warning water has no open alarm."
 msgid_plural "%(count)s units with critical or warning water have no open alarm."
 msgstr[0] "Suyu kritik veya uyarı düzeyinde olan %(count)s birimin açık alarmı yok."
 msgstr[1] "Suyu kritik veya uyarı düzeyinde olan %(count)s birimin açık alarmı yok."
+
+#, python-format
+msgid "%(count)s unit with fish and no water value"
+msgid_plural "%(count)s units with fish and no water value"
+msgstr[0] "%(count)s balıklı birimde su değeri yok"
+msgstr[1] "%(count)s balıklı birimde su değeri yok"
 
 #, python-format
 msgid "%(count)s until now"
@@ -2425,6 +2521,12 @@ msgstr "%(name)s, yana kayar"
 #, python-format
 msgid "%(names)s cannot use Messages."
 msgstr "%(names)s Mesajlar'ı kullanamaz."
+
+#, python-format
+msgid "%(names)s is linked to it again, unless it was changed since."
+msgid_plural "These are linked to it again, unless they were changed since: %(names)s"
+msgstr[0] "%(names)s, sonradan değiştirilmediyse yeniden buna bağlanır."
+msgstr[1] "Sonradan değiştirilmedilerse bunlar yeniden buna bağlanır: %(names)s"
 
 #, python-format
 msgid "%(number)s deleted"
@@ -17961,6 +18063,9 @@ msgstr "Henüz gösterilecek bir şey yok"
 msgid "Nothing to show."
 msgstr "Gösterilecek bir şey yok."
 
+msgid "Nothing waiting"
+msgstr "Bekleyen yok"
+
 msgid ""
 "Nothing was acknowledged: the total shown is no longer the one to acknowledge. Look at the "
 "figures again."
@@ -23695,6 +23800,9 @@ msgstr[1] ""
 "tarihine kadar (o gün dahil, %(zone)s) %(count)d gün henüz kapatılmadı. Gün-dereceyle sayılan bir"
 " arınma süresi, telafi bitene kadar hiçbir balığı serbest bırakmaz."
 
+msgid "The closing of the temperature days is catching up"
+msgstr "Sıcaklık günlerinin kapanışı geriden geliyor"
+
 msgid ""
 "The closing of the temperature days is catching up after a stop: its next step can set a floor "
 "lifted now again. Wait until it is done (Water chemistry › Temperature days says so)."
@@ -24940,6 +25048,9 @@ msgstr "Listeler ve adlandırılmış değerler %(most)d düzeyden daha derin i�
 #, python-format
 msgid "The live delivery of %(date)s lies inside the medicine withdrawal of %(batch)s: %(end)s."
 msgstr "%(date)s tarihli canlı teslimat, %(batch)s partisinin ilaç arınma süresi içinde kalıyor: %(end)s."
+
+msgid "The live sensor values could not be read"
+msgstr "Canlı sensör değerleri okunamadı"
 
 msgid "The live sensor values could not be read: the values below come from the water samples only."
 msgstr "Canlı sensör değerleri okunamadı: aşağıdaki değerler yalnızca su numunelerinden gelir."
@@ -34024,11 +34135,15 @@ msgstr ""
 msgid "“Did open” is how often this rule opened an alarm in these days, as it was set then."
 msgstr "“Açtı”, bu kuralın o günlerde, o zamanki ayarıyla kaç kez alarm açtığıdır."
 
+msgid ""
+"“Nothing waiting”: nothing this page watches in the area needs you now. “–”: it watches nothing "
+"there, or you may not read it; the area’s own pages say what they have."
+msgstr ""
+"“Bekleyen yok”: bu sayfanın o alanda izlediği hiçbir şey şu anda sizi beklemiyor. “–”: orada "
+"hiçbir şey izlemiyor ya da okuma yetkiniz yok; ne olduğunu alanın kendi sayfaları söyler."
+
 msgid "“Weigh soon” comes before “Weigh now”."
 msgstr "“Yakında tartın”, “Şimdi tartın”dan önce gelir."
-
-msgid "“–”: the area has nothing of its own to watch, or you may not read it."
-msgstr "“–”: alanın izlenecek kendine ait bir şeyi yok ya da onu okuma yetkiniz yok."
 
 msgid "‰"
 msgstr "‰"

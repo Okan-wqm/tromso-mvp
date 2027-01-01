@@ -1934,7 +1934,7 @@ card brings the rest.
 shows) and a Design tab (the layout, checked by the validator; each refusal names its widget, nothing is stored); the
 version guards two designers (the second is told). The list shows the built-ins first with a mark, and how many rules,
 boards and board cards use each; a built-in opens read-only (saving it is refused, as by the database) and **Copy** makes an
-editable one ("Simple (copy)", "(copy 2)" …), with the add right. The activity log says the layout as one English line per
+editable one ("Simple (copy)", "(copy 2)" …, `core/copies.py`), with the add right. The activity log says the layout as one English line per
 widget ("w1 value 3x2 at 0,0 binds oxygen_mg_l"). Deleting one lists the rules that go with it and the boards and templates
 that lose their pointer; restoring brings back the template only. A rule's form is a template and at most one of unit,
 system, system type, species, kind (none: every unit); the list is in the ladder's order, the global rule last, which
@@ -10256,6 +10256,10 @@ What one tab needed and the next ones will too lives in `core/`:
   `B-2026-001`, an experiment's `E-2026-001`): one more than the highest number under the prefix, deleted
   records counted, so a number is never given twice; an advisory lock keyed on the table makes two creators
   take turns, so call it inside the saving transaction.
+- `copies.make(model, name, create)` and `copies.copy_name` (`core/copies.py`): a copy of a record (a feeding protocol, a
+  temperature profile, a card template; the name a copied experiment is offered). Its name is the first free one, "… (copy)",
+  "… (copy 2)", in the person's language, the name before it cut with "…" where it would not fit its column, so a name of any
+  length is copied; copies of one kind take turns, as `next_code`'s do. What is refused is said on the page.
 - `check.require_acknowledged(assessment, seen, field)` (`farm/handling/check.py`): a save with warnings
   is refused until the person has ticked the box for exactly the warnings as they are now; the stock forms'
   box is `handling_ack`, another form (an experiment's start) names its own.
@@ -10815,6 +10819,7 @@ runs the server:
 | `core/widgets.py`, `core/links.py` | `DependentSelect`: a choice that belongs to another field's value (a production department to its site); `Output`: a value shown, not typed; `LinkList`: check boxes for a record's links, with their details |
 | `core/fields.py` | Model fields the tabs share: `ChoiceArrayField`, several choices stored as an array |
 | `core/people.py` | People as the pages name and offer them: a person's name, and the active users who hold a permission (tasks' assignees, an experiment's team) |
+| `core/copies.py` | A copy of a record: its name (cut to fit, the next free one) and the making of it, one rule for every kind |
 | `core/codes.py` | The next generated code of a kind of record (a batch's, an experiment's), under an advisory lock |
 | `core/schema.py` | Fields described by a schema (a type's specifications): the form fields and the check of stored values |
 | `farm/equipment_types.py` | The equipment type catalogue, written into the database by migrations |

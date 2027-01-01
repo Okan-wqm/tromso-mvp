@@ -3,13 +3,12 @@
 not assigned; under them, the temperature the profile gives over the fish's weight (farm/feeding/profiles.py, `used`:
 the plan's own reading); Duplicate copies a profile into a draft. The assignment tab is farm/resources/
 assignment_tab.py's, the protocols' own."""
-from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.urls import path, reverse
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core import formpanels, listprops as L
-from core.crud import Resource, ResourceView, RowList, done, filter_by, offered
+from core.crud import Resource, RowList, filter_by, offered
 
 from .. import words
 from ..feeding import lists, profiles
@@ -20,7 +19,7 @@ from ..models import Species, TemperatureProfile, TemperatureProfileAssignment
 from ..models.temperature_profile import ProtocolStatus
 from ..templatetags.feeding import celsius
 from ..templatetags.stock import grams
-from .assignment_tab import AssignmentTab
+from .assignment_tab import AssignmentTab, DuplicateView
 
 
 class TemperaturePointList(RowList):
@@ -163,29 +162,13 @@ class TemperatureProfileResource(Resource):
     @classmethod
     def urls(cls):
         return [*super().urls(),
-                path(f'{cls.url_prefix}/<uuid:pk>/duplicate/', ProfileDuplicateView.as_view(resource=cls),
-                     name='temperatureprofile_duplicate')]
+                path(f'{cls.url_prefix}/<uuid:pk>/duplicate/',
+                     DuplicateView.as_view(resource=cls, duplicate=profiles.duplicate), name='temperatureprofile_duplicate')]
 
 
 def points_said(profile):
     points = sorted(profile.points.all(), key=lambda point: point.weight_g)
     return ' · '.join(f'{grams(point.weight_g)} {celsius(point.temperature_c)}' for point in points) or '—'
-
-
-class ProfileDuplicateView(ResourceView):
-    """A draft copy of a profile and its points (the add permission), opened for editing."""
-
-    action = 'add'
-
-    def get(self, request, pk):
-        return done(request, reverse(self.resource.url_name('edit'), args=[pk]))
-
-    def post(self, request, pk):
-        r = self.resource
-        copy = profiles.duplicate(request.user, self.get_object(pk), r.snapshot)
-        messages.success(request, gettext('Copied as “%(profile)s”, a draft: change it, set it active and assign '
-                                          'it.') % {'profile': copy})
-        return done(request, reverse(r.url_name('edit'), args=[copy.pk]), stay=True)
 
 
 class ProfileAssignmentResource(AssignmentTab, Resource):

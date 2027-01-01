@@ -18,7 +18,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core import access, database, navigation, platform
+from core import access, copies, database, navigation, platform
 from core.models import AuditLog, PlatformSettings, Profile
 
 from ..feeding import ration, read
@@ -700,6 +700,22 @@ class ProtocolPageTests(ProtocolTestCase):
         self.assertTrue(logged.changes['Feeding table'][1].startswith('0–100 g: GR-4, 4 meals; 12 °C 1.1 %'))
         self.client.post(reverse('farm:feedingprotocol_duplicate', args=[protocol.pk]))
         self.assertTrue(FeedingProtocol.objects.filter(name='Salmon grow-out (copy 2)').exists())
+
+    def test_a_name_of_any_length_is_duplicated_and_a_refusal_is_said_on_the_page(self):
+        # FBK-1: from 94 characters on the copy had no name that fitted, and the page answered with a server error
+        for length in (93, 94, 100):
+            protocol = self.make_protocol(name=f'{length} ' + 'p' * (length - len(f'{length} ')))
+            with self.subTest(length=length):
+                copied = self.client.post(reverse('farm:feedingprotocol_duplicate', args=[protocol.pk]), follow=True)
+                self.assertContains(copied, 'a draft: change it, set it active and assign it')
+                copy = FeedingProtocol.objects.exclude(pk=protocol.pk).get(name__startswith=f'{length} p')
+                self.assertEqual((copy.name[-7:], len(copy.name), copy.status, copy.bands.count()), (' (copy)', 100, 'draft', 2))
+        with mock.patch.object(copies, 'copy_name', return_value=protocol.name):           # taken at the same moment
+            for headers in ({}, {'X-Modal': '1'}):
+                refused = self.client.post(reverse('farm:feedingprotocol_duplicate', args=[protocol.pk]), headers=headers)
+                edit = reverse('farm:feedingprotocol_edit', args=[protocol.pk])
+                self.assertEqual(refused.get('X-Modal-Load') or refused.get('Location'), edit)
+                self.assertContains(self.client.get(edit), 'Another feeding protocol already has this name.')
 
     def test_names_are_unique_among_live_protocols_whatever_the_case(self):
         self.make_protocol()

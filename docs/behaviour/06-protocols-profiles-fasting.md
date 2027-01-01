@@ -63,7 +63,9 @@ the experiment's right (farm/feeding/assignments.py:1-5, 105-110). That is chapt
     refused when the protocol is assigned or was changed meanwhile, and an active protocol cannot lose its table
     (farm/feeding/protocols.py:61-86).
 - **Duplicate** writes a draft named "… (copy)", "… (copy 2)" …, with the general fields and the whole table
-  (farm/feeding/protocols.py:89-119). It needs the add right (farm/feeding/protocols.py:103; farm/resources/feeding_protocol.py:70-72).
+  (farm/feeding/protocols.py `duplicate`). The name is the next free one, cut with "…" where it would not fit, so a protocol whose
+  name fills its 100 characters is duplicated too (core/copies.py). It needs the add right; what is refused is said on the
+  page (farm/resources/assignment_tab.py `DuplicateView`).
 - **Delete** follows core.crud. A protocol that rows name is protected (`ProtocolAssignment.protocol` PROTECT,
   farm/models/feeding_protocol.py:270-271).
 

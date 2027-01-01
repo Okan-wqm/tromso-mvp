@@ -872,6 +872,9 @@ class TemperatureProfileTests(PlanTestCase):
         copy = TemperatureProfile.objects.get(name='Hall A (copy)')
         self.assertEqual((copy.status, sorted(copy.points.values_list('weight_g', 'temperature_c'))),
                          ('draft', [(D('0.00'), D('10.0')), (D('100.00'), D('12.0'))]))
+        TemperatureProfile.objects.filter(pk=copy.pk).update(name='H' * 100)            # any length is copied (FBK-1)
+        self.client.post(reverse('farm:temperatureprofile_duplicate', args=[copy.pk]))
+        self.assertEqual(TemperatureProfile.objects.get(name=f'{"H" * 92}… (copy)').points.count(), 2)
         twice = self.client.post(reverse('farm:temperatureprofile_points', args=[copy.pk]), rows_data(
             'points', [{'weight_g': '0', 'temperature_c': '9'}, {'weight_g': '0', 'temperature_c': '11'}],
             record=copy))

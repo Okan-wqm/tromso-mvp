@@ -415,7 +415,10 @@ SYSTEM_CALLS = {
                                                       'nor how many (feed-plan REVIEW-4)',
     'farm/feeding/read.py:_as_stored': 'the feeding walk: a weight of the stock is one figure whoever reads it, so every '
                                        'feeding of a batch’s lineage is credited by the table it was fed by; what lies '
-                                       'behind it is read as the person (`_as_the_person_reads`, FED-LATE-1)',
+                                       'behind it is read as the person (`_as_the_person_reads`, FED-LATE-1); and when '
+                                       'the fish last ate is a fact their fast counts from, whoever asks, as a '
+                                       'withdrawal is: one fed in a cell is said without its day, its hour or its unit '
+                                       '(`last_fed_of`, LastFed.hidden, FED-LATE-2)',
     'farm/feeding/read.py:project': 'the same walk: the temperatures and the temperature profiles its tables are read at, '
                                     'asked day by day',
     'farm/feeding/read.py:_lineage_units': 'the feeding walk: the clock and site of a unit of a batch’s lineage hidden '

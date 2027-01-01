@@ -70,11 +70,18 @@ def unit_of(row, units=None):
     return lines[0].unit if lines else None
 
 
+def _fed_unread(row, named):
+    """Whether the fast gone past counted from a feeding that whoever is looking may not read: its day, its hour and how long
+    before the handling it was are the cell's."""
+    fed = getattr(row, 'feeding_id', None)
+    return fed is not None and str(fed) not in named.feedings
+
+
 def _fast(row, named, units):
     fed = named.feedings.get(str(row.feeding_id)) if row.feeding_id else None
     asked = check.asks_text(row.required_hours, row.required_degree_days)
     unit, day = unit_of(row, units), row.treatment.start_date if row.treatment_id else row.operation.date
-    if unit is None or (row.feeding_id and fed is None):
+    if unit is None or _fed_unread(row, named):
         return _('The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule '
                  'asks for %(asked)s.') % {'kind': str(check.HandlingKind(row.kind).label).lower(), 'asked': asked}
     return check.fast_text(row.kind, unit, day, feeding_read.LastFed(row.last_fed_at, fed) if fed is not None else None,
@@ -117,9 +124,9 @@ def _changed(row, named):
 
 
 def told(rows, units=None):
-    """[(sentence, source)] for each acknowledgement of `rows` (both kinds), in their order: what the person went on past, with
-    the values stored then, and the key of the course or feeding that held the fish ('' of one whoever is looking may not
-    read). The rows' records are read by the caller (`operation__movements` with their units, `treatment__units`, `harvest`;
+    """[(sentence, source, unread)] for each acknowledgement of `rows` (both kinds), in their order: what the person went on past,
+    with the values stored then, the key of the course or feeding that held the fish ('' of one whoever is looking may not
+    read), and whether its fast counted from a feeding they may not read (`_fed_unread`). The rows' records are read by the caller (`operation__movements` with their units, `treatment__units`, `harvest`;
     `units`: as `unit_of`), so a page pays three queries for all of them."""
     rows = list(rows)
     if not rows:
@@ -127,12 +134,12 @@ def told(rows, units=None):
     named = _Named(rows)
     return [(_changed(row, named) if isinstance(row, WithdrawalAcknowledgement)
              else _held(row, named) if row.warning == AcknowledgedWarning.WITHDRAWAL else _fast(row, named, units),
-             source_of(row) if named.of(source_of(row)) is not None else '') for row in rows]
+             source_of(row) if named.of(source_of(row)) is not None else '', _fed_unread(row, named)) for row in rows]
 
 
 def facts(rows, units=None):
-    """[sentence] for each acknowledgement of `rows`: `told` without the sources."""
-    return [said for said, _source in told(rows, units)]
+    """[sentence] for each acknowledgement of `rows`: `told`, the words alone."""
+    return [said for said, _source, _unread in told(rows, units)]
 
 
 def facts_by(rows, record_id, units=None):

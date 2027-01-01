@@ -142,6 +142,7 @@ svg.ui-gauge-track .ui-gauge-fill { position: static; fill: var(--text-3); }
 .ui-table .ui-code a, a.ui-code { color: var(--text-1); text-decoration: none; }
 .ui-table a.ui-code:hover { color: var(--action); text-decoration: underline; }
 .ui-table .ui-sub + .ui-sub { margin-top: 2px; }
+.ui-table .ui-sub.is-words { min-width: 8rem; white-space: normal; }   /* why a figure is not shown: words in a figure's column */
 .ui-table abbr { text-decoration: none; }
 .ui-table tr.is-selected > * { background: var(--action-tint); }
 .ui-table tr.is-selected > :first-child { box-shadow: inset 4px 0 0 var(--action); }

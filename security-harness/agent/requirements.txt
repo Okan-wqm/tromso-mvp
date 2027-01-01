@@ -1,0 +1,4 @@
+# The scan agent's Python packages (security-harness/agent/Dockerfile), pinned by hash. paho-mqtt: EPL-2.0 OR
+# BSD-3-Clause, no dependencies. Nothing here is installed on a farm's server.
+paho-mqtt==2.2.0 \
+    --hash=sha256:3243630f7c2b05f71d1de8c6f59865eb04d3a59ae8c866e92377faed6753db4d

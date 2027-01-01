@@ -1,0 +1,124 @@
+# The security scan (security-harness/scan.sh; README, Security scan), laid over the production stack:
+#   docker compose --env-file <run>/scan.env -f deploy/compose.yml -f security-harness/compose.scan.yml ...
+# The target is a farm's own stack (deploy/compose.yml: nginx with TLS, gunicorn with DEBUG off, the app role, the broker
+# with client certificates), started under its own project name with throwaway secrets and the test world's synthetic
+# data only. Never a farm's server, never farm data.
+#
+# What this file changes, and nothing else:
+#   - nothing is published on the host (the proxy's and the broker's ports reset);
+#   - no service of the target has a way out: the network `egress` (the mail, the alarm worker's dead man) is made
+#     internal, and the mail goes to `mail`, a mail catcher the agent reads (invitations, password resets);
+#   - a network of its own, `scan`, internal too, where the agent meets the target the way a client does: the proxy
+#     (https://farm.scan.invalid) and the broker's TLS listener (mqtt.scan.invalid:8883), and nothing behind them;
+#   - `llm-gateway`, the only container with a way out: it passes the agent's requests to api.anthropic.com and adds the
+#     API key, so the agent never holds the key, and it passes nothing else;
+#   - `agent`, the scanning agent (Claude Code, headless): the source as a read-only copy, a writable folder for its
+#     findings, the test accounts; no way out but the gateway, no secret of the target, no host port.
+#
+# Paths here are read from deploy/, the folder of the first file (Compose resolves every file's relative paths there).
+
+services:
+  proxy:
+    ports: !reset []
+    networks:
+      scan:
+        aliases: [farm.scan.invalid]
+
+  mosquitto:
+    ports: !reset []
+    networks:
+      scan:
+        aliases: [mqtt.scan.invalid]
+
+  # The SMTP server the web server sends to (EMAIL_HOST=mail in the run's settings): it keeps every mail and sends none.
+  # Its API (http://mail:8025/api/v1/) lets the agent read an invitation's or a password reset's link.
+  mail:
+    image: axllent/mailpit:v1.35.2@sha256:6193f8a6c9c055a0534a217790bfd6249f03d8ae08c3a12b92f6816c66459b88
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: "5000"
+    read_only: true
+    tmpfs: [/data, /tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks:
+      egress:
+        aliases: [mail]
+      scan:
+        aliases: [mail]
+
+  llm-gateway:
+    image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    restart: unless-stopped
+    # The key is read from the scan's own environment (scan.sh), never from the run's folder or the agent's.
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?scan.sh sets ANTHROPIC_API_KEY for the gateway}
+      NGINX_ENVSUBST_FILTER: "^ANTHROPIC_API_KEY$"
+    volumes:
+      - ../security-harness/gateway:/etc/nginx/templates:ro
+    read_only: true
+    tmpfs: [/etc/nginx/conf.d, "/var/cache/nginx:size=64m", /var/run, /tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/gateway-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    # scan: where the agent asks; llm: the way out, to api.anthropic.com only (the nginx configuration has no other
+    # upstream)
+    networks: [scan, llm]
+
+  agent:
+    profiles: [scan]
+    image: balik-scan-agent:local
+    build:
+      context: ../security-harness
+      dockerfile: agent/Dockerfile
+    environment:
+      ANTHROPIC_BASE_URL: http://llm-gateway:8080
+      # a placeholder: the gateway replaces it with the real key on the way out
+      ANTHROPIC_API_KEY: held-by-the-gateway
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+      DISABLE_AUTOUPDATER: "1"
+      SCAN_MODEL: ${SCAN_MODEL:-claude-opus-5-5}
+      SCAN_EFFORT: ${SCAN_EFFORT:-high}
+      SCAN_BUDGET_USD: ${SCAN_BUDGET_USD:-20}
+      SCAN_LANGUAGE: ${SCAN_LANGUAGE:-tr}
+      SCAN_BASE_URL: https://farm.scan.invalid
+      SCAN_MQTT_HOST: mqtt.scan.invalid
+      SCAN_MAIL_URL: http://mail:8025
+    volumes:
+      - ${SCAN_DIR:?scan.sh sets SCAN_DIR}/src:/src:ro
+      - ${SCAN_DIR}/scan:/scan:ro
+      - ${SCAN_DIR}/work:/work
+      - ../security-harness/prompts:/harness/prompts:ro
+    read_only: true
+    # Claude Code keeps its settings and session files under the home folder; /tmp for the agent's own scratch files
+    tmpfs: ["/tmp:size=1g", "/home/scan:size=256m,uid=10003,gid=10003"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 512
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+          cpus: "2"
+    depends_on:
+      llm-gateway:
+        condition: service_healthy
+    # Docker's resolver answers the scan network's names; any other name is asked of a server that answers nobody
+    # (TEST-NET-1, as the proxy's), so no outside name resolves from the agent either
+    dns: [192.0.2.1]
+    networks: [scan]
+
+networks:
+  # The target's way out, closed for the scan: the web server's mail reaches the mail catcher on it, nothing else.
+  egress:
+    internal: true
+  # The agent and what it may reach: the proxy, the broker's TLS listener, the mail catcher's API, the gateway.
+  scan:
+    internal: true
+  # The gateway's way out. Nothing else is on it.
+  llm: {}

@@ -1,0 +1,38 @@
+# The scan's only way out (security-harness/compose.scan.yml, llm-gateway): the agent's requests to the Messages API,
+# passed on to api.anthropic.com with the API key added here. The agent holds a placeholder; whatever key or
+# authorization it sends is replaced. Any other path is refused, and there is no other upstream.
+server {
+    listen 8080;
+    # a request carries the whole conversation: large, and answered as a stream for minutes
+    client_max_body_size 64m;
+
+    location /v1/messages {
+        proxy_pass https://api.anthropic.com;
+        proxy_http_version 1.1;
+        proxy_ssl_server_name on;
+        proxy_ssl_name api.anthropic.com;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_set_header Host api.anthropic.com;
+        proxy_set_header Connection "";
+        proxy_set_header x-api-key "${ANTHROPIC_API_KEY}";
+        proxy_set_header Authorization "";
+        proxy_set_header X-Forwarded-For "";
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 900s;
+        proxy_send_timeout 900s;
+    }
+
+    location / {
+        return 403;
+    }
+}
+
+server {
+    listen 127.0.0.1:8081;
+    location = /gateway-health {
+        return 204;
+    }
+}

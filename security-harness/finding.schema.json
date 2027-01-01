@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "security-harness/finding.schema.json",
+  "title": "A finding of the security scan",
+  "description": "One file per finding: /work/findings/<id>/finding.json (prompts/common.md). report.py checks every finding against the required keys and values below and lists a malformed one as such, never drops it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "area", "title", "severity", "confidence", "status", "locations", "description", "impact",
+               "reproduction", "fix", "repro_script", "known"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9-]+-[0-9]{2}$", "description": "<area>-<two digits>, the folder's name"},
+    "area": {"type": "string"},
+    "title": {"type": "string", "minLength": 5},
+    "severity": {"enum": ["critical", "high", "medium", "low", "info"]},
+    "confidence": {"enum": ["high", "medium", "low"]},
+    "status": {"enum": ["reproduced", "code-only"],
+               "description": "reproduced: the agent saw it happen on the target; code-only: read in the code, not shown on the target"},
+    "cwe": {"type": ["string", "null"], "pattern": "^CWE-[0-9]+$"},
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "line"],
+        "properties": {
+          "file": {"type": "string", "description": "relative to the source's root"},
+          "line": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "description": {"type": "string"},
+    "impact": {"type": "string", "description": "what it lets whom do on a farm: the records, the fish, the people"},
+    "reproduction": {"type": "string", "description": "the steps, as a person would follow them"},
+    "fix": {"type": "string", "description": "where the fix belongs (the layer, the class of the problem) and what it is"},
+    "repro_script": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_.-]+\\.py$",
+                     "description": "a script in the finding's folder: exit 0 = still there, 1 = gone, other = could not tell"},
+    "known": {"enum": ["new", "known", "accepted"],
+              "description": "known: already written down as open (docs/reviews, README); accepted: written down as accepted on purpose"},
+    "known_where": {"type": ["string", "null"]}
+  }
+}

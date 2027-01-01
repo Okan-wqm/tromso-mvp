@@ -8,17 +8,30 @@ above the ceiling only the first rows are built, and it is refused as well (Djan
 SPARE is for the rows a person adds and takes out again before saving: they are sent too, marked for removal, and are not
 counted against the limit. core/tests_formsets.py holds every list of the project to these two functions."""
 from django import forms
+from django.forms.formsets import INITIAL_FORM_COUNT, TOTAL_FORM_COUNT
+from django.utils.functional import cached_property
 from django.utils.translation import ngettext_lazy
 
 SPARE = 50
 
 
 class RowsSaid(forms.BaseFormSet):
-    """What a list says over its limit, unless it has its own words (`default_error_messages`)."""
+    """What a list says over its limit, unless it has its own words (`default_error_messages`), and a count below zero refused
+    as a missing one is: read as "no rows", it would save an empty list in the place of the stored one."""
 
     default_error_messages = {
         'too_many_forms': ngettext_lazy('This list has at most %(num)d row.', 'This list has at most %(num)d rows.', 'num'),
     }
+
+    @cached_property
+    def management_form(self):
+        form = super().management_form
+        if self.is_bound:
+            for name in (TOTAL_FORM_COUNT, INITIAL_FORM_COUNT):
+                if form.cleaned_data[name] < 0:
+                    form.add_error(name, self.error_messages['missing_management_form'] % {'field_names': form.add_prefix(name)})
+                    form.cleaned_data[name] = 0
+        return form
 
 
 def _limited(max_num, formset, options):

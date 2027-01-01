@@ -36,7 +36,6 @@ export interface RowGridProps {
   /** a row added at a position (the formset's empty form, its __prefix__ put to `index`); null: rows are not added here */
   newRow: ((index: number) => GridRowOf) | null;
   addLabel: string | null;
-  addDisabled?: boolean | undefined;
   emptyText: string;
   errors: string[];
 }
@@ -51,7 +50,7 @@ export function RemoveBox({ name, label, defaultChecked }: { name: string; label
   );
 }
 
-export function RowGrid({ prefix, management, legend, caption, columns, removeLabel, rows, newRow, addLabel, addDisabled, emptyText, errors }: RowGridProps) {
+export function RowGrid({ prefix, management, legend, caption, columns, removeLabel, rows, newRow, addLabel, emptyText, errors }: RowGridProps) {
   const [added, setAdded] = useState(0);
   const body = useRef<HTMLTableSectionElement>(null);
   const grown = useRef(false);
@@ -97,7 +96,7 @@ export function RowGrid({ prefix, management, legend, caption, columns, removeLa
       ) : (emptyText ? <p className="contact-empty">{emptyText}</p> : null)}
       {addLabel !== null ? (
         <div className="ui-form-actions">
-          <button type="button" className="ui-btn" data-add-row="" disabled={Boolean(addDisabled) || !newRow}
+          <button type="button" className="ui-btn" data-add-row="" disabled={!newRow}
             onClick={() => { grown.current = true; setAdded(added + 1); }}><Icon name="plus" />{addLabel}</button>
         </div>
       ) : null}

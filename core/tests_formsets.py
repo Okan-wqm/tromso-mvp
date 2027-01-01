@@ -103,6 +103,13 @@ class CeilingTests(SimpleTestCase):
         self.assertFalse(lines.is_valid())
         self.assertEqual(lines.non_form_errors(), ['This list has at most 3 rows.'])
 
+    def test_a_count_below_zero_is_refused_and_never_read_as_an_emptied_list(self):
+        for counts in ({'form-TOTAL_FORMS': '-1'}, {'form-INITIAL_FORMS': '-1'}):
+            with self.subTest(counts=counts):
+                lines = self.Lines({'form-TOTAL_FORMS': '1', 'form-INITIAL_FORMS': '0', 'form-0-word': 'a', **counts})
+                self.assertFalse(lines.is_valid())
+                self.assertIn(next(iter(counts)), lines.non_form_errors()[0])
+
     def test_a_list_a_little_over_its_limit_is_refused_with_every_row_still_there(self):
         lines = self.bound(self.Lines, [{'word': f'w{n}'} for n in range(5)])
         self.assertFalse(lines.is_valid())

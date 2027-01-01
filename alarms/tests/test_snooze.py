@@ -94,6 +94,9 @@ class RuleTests(SnoozeCase):
         self.assertEqual(self.snooze(720, 'Calibration', alarm=warning).until - self.at(1), timedelta(minutes=720))
         with self.assertRaisesMessage(ValidationError, '1 to 720'):
             self.snooze(721, 'x', at=800, alarm=warning)
+        for minutes in (0, -5, None, int('9' * 30), -int('9' * 30)):      # more minutes than a length of time holds: refused, no error
+            with self.subTest(minutes=minutes), self.assertRaisesMessage(ValidationError, '1 to 720'):
+                self.snooze(minutes, 'x', at=800, alarm=warning)
         self.assertEqual(self.snooze(240).until, self.at(241))
 
     def test_one_at_a_time_and_only_an_open_alarm(self):

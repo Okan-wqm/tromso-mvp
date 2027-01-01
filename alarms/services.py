@@ -381,7 +381,7 @@ def shelve(alarm, user, minutes, reason, *, at=None):
             raise ValidationError(_('An alarm about the alarm system\'s own health is never snoozed: it says the alarms '
                                     'are not working as they should.'))
         longest = current().shelve_max(alarm.severity)
-        if not isinstance(minutes, int) or minutes < 1 or timedelta(minutes=minutes) > longest:
+        if not isinstance(minutes, int) or not 1 <= minutes <= longest // timedelta(minutes=1):
             raise ValidationError(_('A %(severity)s alarm is snoozed for 1 to %(minutes)d minutes.') % {
                 'severity': alarm.get_severity_display().lower(), 'minutes': longest // timedelta(minutes=1)})
         used = sum((min(row.ends_at(), at) - row.shelved_at for row in alarm.shelves.select_related('end')

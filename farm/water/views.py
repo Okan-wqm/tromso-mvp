@@ -168,6 +168,7 @@ def water_page(request):
     if showing_history and request.GET.get('format') in export.FILES:
         return _history_file(request, site, place)
     showing_waiting = not showing_history and request.GET.get('view') == WAITING
+    round_site = site or (sites[0] if len(sites) == 1 else None)
     context = _context(
         sites=sites, site=site, place=place, owner=place.owner, point=place.point, showing_history=showing_history,
         showing_waiting=showing_waiting, tab=HISTORY if showing_history else WAITING if showing_waiting else 'latest',
@@ -177,7 +178,8 @@ def water_page(request):
         calculator_url=reverse('farm:water_calculator'),
         can_record=request.user.has_perm(RECORD), can_void=request.user.has_perm(VOID),
         record_url=_dialog_url('farm:water_record', request, place.target),
-        round_url=reverse('farm:water_round') + (f'?{urlencode({"site": site.pk})}' if site else ''),
+        # of the site looked at, or the only one there is, as the mortality round's and the feeding round's are
+        round_url=reverse('farm:water_round') + (f'?{urlencode({"site": round_site.pk})}' if round_site else ''),
         # the days a withdrawal is counted from: those of the unit or the system looked at, else of every place
         days_url=days_url(place.owner) if place.owner is not None else reverse('farm:temperature_days'),
     )

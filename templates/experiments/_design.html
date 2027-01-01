@@ -59,7 +59,7 @@
     <template data-row-template></template>
     {% endif %}
     <div class="form-actions">
-      <button type="button" class="button button-ghost" data-add-row{% if not groups.columns %} disabled{% endif %}>{% include "icons/_icon.html" with name="plus" %}{{ ew.add_group }}</button>
+      <button type="button" class="button button-ghost" data-add-row>{% include "icons/_icon.html" with name="plus" %}{{ ew.add_group }}</button>
       <button type="submit" class="button button-inline">{{ ew.save_design }}</button>
     </div>
   </form>

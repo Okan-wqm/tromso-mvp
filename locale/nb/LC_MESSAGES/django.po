@@ -5324,8 +5324,8 @@ msgid "Abnormal swimming"
 msgstr "Unormal svømming"
 
 #, python-format
-msgid "About %(field)s"
-msgstr "Om %(field)s"
+msgid "About %(box)s"
+msgstr ""
 
 msgid "Above"
 msgstr "Over"
@@ -25807,6 +25807,13 @@ msgstr ""
 
 msgid "There is no time to confirm: the stretch was closed meanwhile."
 msgstr "Det er ikke noe tidspunkt å bekrefte: oppmøtet ble lukket i mellomtiden."
+
+msgid "There is none to choose yet."
+msgstr "Det er ingen å velge ennå."
+
+#, python-format
+msgid "There is none to choose yet: add it under %(place)s."
+msgstr "Det er ingen å velge ennå: legg til under %(place)s."
 
 msgid "There is nothing to copy to this week. Choose another week."
 msgstr "Det er ingenting å kopiere til denne uken. Velg en annen uke."

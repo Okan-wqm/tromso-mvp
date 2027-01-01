@@ -171,7 +171,7 @@ class WithoutFacilityTests(HarvestTestCase):
         page = self.client.get(reverse('farm:harvests'), {'ui': 'classic', 'facility': str(self.facility.pk)})
         self.assertEqual([row['harvest'].operation for row in page.context['rows']], [went])
         self.assertEqual(page.context['choices']['facility'], [self.facility])
-        said = 'No facility · Destroyed, not for food · Lastebil'
+        said = 'No facility · Destroyed, not for food · Sick · Lastebil'
         for look in LOOKS:
             for url, query in ((reverse('farm:production_units'), {'unit': str(self.t1.pk)}), (reverse('farm:stock_records'), {})):
                 page = self.client.get(url, {**query, 'ui': look})
@@ -185,6 +185,24 @@ class WithoutFacilityTests(HarvestTestCase):
         entry = AuditLog.objects.get(entity_id=str(none.pk))
         self.assertEqual(logged(entry, 'Slaughter facility'), 'No facility')
         self.assertTrue(str(HarvestRecord.objects.get(operation=none)).endswith('→ No facility'))
+
+    def test_fish_destroyed_at_a_facility_say_so_and_why_beside_its_name(self):
+        """Stock records and the unit's history said "To Fjord Slakteri" alone, which reads as food; the reason chosen stood nowhere."""
+        gone = self.harvest(count=200, kilos='10', facility=self.facility, purpose='destruction', loss_reason='sick')
+        self.harvest(count=100, kilos='5', facility=self.facility)
+        said = f'To {self.facility} · Destroyed, not for food · Sick'
+        for look in LOOKS:
+            for url, query in ((reverse('farm:production_units'), {'unit': str(self.t1.pk)}), (reverse('farm:stock_records'), {})):
+                with self.subTest(look=look, url=url):
+                    self.assertTrue(shown(said, self.client.get(url, {**query, 'ui': look})))
+        file = self.client.get(reverse('farm:stock_records'), {'format': 'csv'})
+        rows = [(row['record'] == str(gone.pk), row['to'], row['reason']) for row in csv.DictReader(
+            io.StringIO(b''.join(file.streaming_content).decode('utf-8-sig'))) if row['operation'] == 'harvest']
+        self.assertEqual(sorted(rows), [(False, 'Fjord Slakteri', ''), (True, 'Fjord Slakteri (destruction)', 'sick')])
+
+    def test_the_message_after_the_save_says_they_did_not_go_to_food(self):
+        saved = figures_right(self.client, self.url, self.data(facility=str(self.facility.pk)), follow=True)
+        self.assertTrue(shown('Ensilage, not for food · Sick.', saved))
 
     def test_a_planned_harvest_whose_fish_were_destroyed_at_the_site(self):
         self.facility.capacity_tonnes_per_day = Decimal(1)

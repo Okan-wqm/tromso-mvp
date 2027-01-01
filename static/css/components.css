@@ -466,8 +466,8 @@ td.wq-was-warning, .wq-value.wq-was-warning { color: var(--warn-text); font-weig
 .round-table td { padding: .375rem .5rem; }
 .round-table td.field { display: table-cell; margin: 0; }          /* a field of the new look is a column of its own (ds.css) */
 .round-table input { width: 100%; min-width: 5.5rem; }
-/* A round of units (templates/farm/mortality_round.html, feeding_round.html): what is asked of a row belongs to it, and on a phone,
-   where a row is a card (ds.css, data-cards), the figure and the choice stand side by side and the remark under them. */
+/* A round (templates/farm/mortality_round.html, feeding_round.html, water_round.html): what is asked of a row belongs to it, and on a
+   phone, where a row is a card (ds.css, data-cards), its fields stand side by side, none past a scroll, and the remark under them. */
 .places-table td.field { display: table-cell; margin: 0; }
 .places-table :is(input, select) { width: 100%; min-width: 5.5rem; }
 .places-table .places-said > td { border-top: 0; }
@@ -479,7 +479,7 @@ td.wq-was-warning, .wq-value.wq-was-warning { color: var(--warn-text); font-weig
   .places-table.ui-table[data-cards][data-cards] > tbody > tr { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .places-table.ui-table[data-cards][data-cards] > tbody > tr > td.field:not(.places-remark) { grid-column: auto; }
   .places-table .places-remark { grid-column: 1 / -1; }
-  .round-table tbody th.nowrap { white-space: normal; }               /* so the first figure stands in sight beside its point */
+  .round-table .places-remark { grid-column: 1 / -1; }                 /* a point's figures two and two, its note under them */
   .feeding-shared > .field > input:not([type="hidden"]) { min-width: 0; padding-inline: .5rem; }
   .feeding-shared > .field.has-error { grid-column: 1 / -1; }          /* what is wrong is read across, not down */
 }

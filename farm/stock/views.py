@@ -500,8 +500,10 @@ def _recorded(operation):
         return _('Escape recorded: %(count)s fish of %(batch)s from %(unit)s.') % params
     if operation.kind == 'harvest':
         harvest = next(item for item in lines if item.kind == 'harvest')
-        return _('Harvest recorded: %(count)s fish of %(batch)s from %(unit)s, %(kilos)s kg weighed.') % {
+        text = _('Harvest recorded: %(count)s fish of %(batch)s from %(unit)s, %(kilos)s kg weighed.') % {
             **params, 'count': number(-harvest.count_delta), 'kilos': number(harvest.measured_weight_kg, 1)}
+        gone = said.not_for_food(operation.harvest_record)
+        return f'{text} {" · ".join(gone)}.' if gone else text
     return _('Weighing recorded: %(batch)s in %(unit)s, average %(weight)s g.') % {
         **params, 'weight': number(line.avg_weight_g, 2)}
 

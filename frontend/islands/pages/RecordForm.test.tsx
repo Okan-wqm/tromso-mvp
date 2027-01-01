@@ -129,6 +129,27 @@ test('a field\'s label, help, errors and its required or optional mark are drawn
   const box = ORACLE.cases.find((each) => !each.field.required && each.field.widget.kind === 'checkbox')?.field;
   assert.ok(box);
   assert.doesNotMatch(renderToStaticMarkup(<FieldOf field={box} optional="optional" source={() => undefined} />), /ui-field-mark/);
+  // nor a list without an empty choice (where harvested fish go): one of its choices is stored whatever is done
+  const choice = ORACLE.cases.find((each) => !each.field.required && each.field.widget.kind === 'select'
+    && each.field.widget.groups?.some((group) => group.options.some((option) => option.value === '')))?.field;
+  assert.ok(choice);
+  const mark = /<span class="ui-field-mark">optional<\/span>/;
+  assert.match(renderToStaticMarkup(<FieldOf field={choice} optional="optional" source={() => undefined} />), mark);
+  const always = { ...choice, widget: { ...choice.widget, groups: choice.widget.groups?.map((group) => (
+    { ...group, options: group.options.filter((option) => option.value !== '') })) } } as typeof choice;
+  assert.doesNotMatch(renderToStaticMarkup(<FieldOf field={always} optional="optional" source={() => undefined} />), mark);
+});
+
+test('a picklist with nothing to choose says so under it, in a list\'s row too', () => {
+  const field = ORACLE.cases.find((each) => each.field.widget.kind === 'select' && each.field.help)?.field;
+  assert.ok(field, 'the oracle has a select with a help');
+  const noneYet = 'There is none to choose yet: add it under Company › Setup › Sites.';
+  const drawn = (each: Field, inRow: boolean) => squash(renderToStaticMarkup(<FieldOf field={each} optional="optional" source={() => undefined} inRow={inRow} />));
+  const help = drawn(field, false).replace(drawn({ ...field, help: null }, false), '').trim();
+  assert.ok(help);
+  assert.ok(drawn({ ...field, noneYet }, false).endsWith(`${help} ${noneYet}`), 'after its help');
+  assert.ok(drawn({ ...field, noneYet }, true).endsWith(noneYet));
+  assert.ok(!drawn(field, false).includes('none to choose'));
 });
 
 test('a field in a row of a list posts what it posts alone, its label for a screen reader only, without help or mark', () => {

@@ -43,8 +43,11 @@ that names the wrong role never writes (the data-layering audit, L-14).
   `node-red` field simulator. Files it needs under `.sensors/` are listed at the top of docker-compose.yml.
 - Settings (environment, see src/env.rs): `INGEST_DB` (libpq string WITHOUT password), `INGEST_DB_PASSWORD_FILE`,
   `INGEST_SECRETS_DIR`, `INGEST_MQTT_CA_FILE`, `INGEST_HTTP`, `INGEST_BATCH_MS`, `INGEST_BATCH_MAX`, `INGEST_BATCH_BYTES`, `INGEST_QUEUE`, `INGEST_QUEUE_BYTES`.
-- `GET /healthz` (container health check): 200 when the writer holds the lock, wrote to the database within 60 s and
-  every broker connection is up; the body has the counters (`sessions`: new broker sessions since the start, of
+- `GET /healthz` (container health check): 200 when the writer holds the lock, wrote to the database within 60 s, no
+  reading has waited in memory for longer than its batch time and 60 s, and every broker connection is up. While
+  readings wait longer than that no heartbeat is written either, so the pages and the alarm worker say that the ingest
+  is down instead of taking its heartbeat for stored readings. The body has the counters (`waiting_s`: how long the
+  oldest reading of the current batch has waited; `sessions`: new broker sessions since the start, of
   every reader it ran: a reconnect or a restart of the readers each adds one; `resumed`: those the broker resumed;
   `parked`, `park_full`, `stripped`: kept messages not written yet, `kept_lost`: kept messages lost since the start, `stale_acks`, `qos0_dropped`) and commit percentiles. `POST /decode` with
   `{format, channels, payload, received_at?}` returns what the ingest would decode, for a person at the container: no page asks it.

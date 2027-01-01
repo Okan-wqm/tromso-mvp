@@ -170,6 +170,9 @@ pub struct Settings {
     pub batch_bytes: usize,
     pub heartbeat: Duration,
     pub config_poll: Duration,
+    /// How long past its batch time a message may wait for its commit before the service says it does not work
+    /// (`wait_bound`).
+    pub wait_grace: Duration,
     pub version: String,
     pub dead_per_hour: usize,
 }
@@ -185,11 +188,26 @@ impl Settings {
             batch_bytes: BATCH_BYTES,
             heartbeat: Duration::from_secs(10),
             config_poll: Duration::from_secs(30),
+            wait_grace: WAIT_GRACE,
             version: env!("CARGO_PKG_VERSION").to_string(),
             dead_per_hour: crate::pipeline::DEAD_PER_HOUR,
         }
     }
+
+    /// The longest a message may wait in memory before /healthz and the heartbeat stop saying that the ingest works:
+    /// its batch time, as far as a batch time goes (`MAX_BATCH_MS`), and `wait_grace`.
+    pub fn wait_bound(&self) -> Duration {
+        Duration::from_millis(self.batch_ms.min(MAX_BATCH_MS)).saturating_add(self.wait_grace)
+    }
 }
+
+/// The longest batch time the settings take (`INGEST_BATCH_MS`): until its batch is committed a reading is on no page and
+/// raises no alarm.
+pub const MAX_BATCH_MS: u64 = 10_000;
+/// `Settings::wait_grace`: what a message may wait for besides its batch time while the service does work. A full queue
+/// (40,000 messages) is written in 8 s at the slowest rate of BENCH.md, and a commit is given up after 60 s (`db::connect`,
+/// statement_timeout), the age at which /healthz calls the last database write too old (`http::DB_STALE_S`).
+pub const WAIT_GRACE: Duration = Duration::from_secs(60);
 
 /// The default byte bound of a batch (`Settings::batch_bytes`, `INGEST_BATCH_BYTES`).
 pub const BATCH_BYTES: usize = 32 * 1024 * 1024;
@@ -205,6 +223,11 @@ pub struct Shared {
     pub stopping: AtomicBool,
     /// Unix seconds of the last successful database write (commit or heartbeat), 0 never.
     pub last_db_ok: AtomicI64,
+    /// Unix seconds at which the first message of the batch being filled or written came in, 0 while there is none. Each
+    /// connection's messages come in order of arrival: while this one waits, what is behind it in the queue waits too.
+    pub waiting_since: AtomicI64,
+    /// `Settings::wait_bound` in seconds, 0 before the writer runs.
+    pub wait_bound_s: AtomicI64,
     pub commits: AtomicU64,
     pub acked: AtomicU64,
     pub qos0_dropped: AtomicU64,
@@ -263,6 +286,20 @@ impl Shared {
         (at(50), at(99), v.last().copied().unwrap_or(0), v.len())
     }
 
+    /// How long (seconds) the oldest uncommitted message has been in memory; 0 while none is.
+    pub fn waited(&self) -> i64 {
+        match self.waiting_since.load(Ordering::SeqCst) {
+            0 => 0,
+            since => now_s().saturating_sub(since).max(0),
+        }
+    }
+
+    /// `waited`, where it is past the bound: readings come in and are not stored, whatever else works.
+    pub fn waited_too_long(&self) -> Option<i64> {
+        let bound = self.wait_bound_s.load(Ordering::SeqCst);
+        Some(self.waited()).filter(|waited| bound > 0 && *waited > bound)
+    }
+
     pub fn current_generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
@@ -277,6 +314,8 @@ pub async fn run(
     events: mpsc::UnboundedSender<Event>,
     mut shutdown: watch::Receiver<bool>,
 ) {
+    let bound = i64::try_from(settings.wait_bound().as_millis().div_ceil(1000)).unwrap_or(i64::MAX);
+    shared.wait_bound_s.store(bound, Ordering::SeqCst);
     let mut w = Writer {
         limiter: DeadLimiter::new(settings.dead_per_hour),
         settings,
@@ -602,6 +641,9 @@ impl Writer {
                 env = rx.recv() => match env {
                     Some(e) if e.generation == generation => {
                         self.say_stale();
+                        if batch.msgs.is_empty() {
+                            self.shared.waiting_since.store(e.msg.received_at.unix_secs(), Ordering::SeqCst);
+                        }
                         batch.push(e);
                         if deadline.is_none() {
                             deadline = Some(tokio::time::Instant::now() + Duration::from_millis(self.settings.batch_ms));
@@ -662,7 +704,18 @@ impl Writer {
                 _ = heartbeat.tick() => {
                     let st = self.status(None);
                     let Some(client) = self.client.as_ref() else { return db_failed(batch) };
-                    match db::write_status(client, &st).await {
+                    // The pages and the alarm worker take a fresh heartbeat for "readings are stored"
+                    // (sensors.read.ingest_state): none is written while they are not, and the database is only asked.
+                    let waited = self.shared.waited_too_long();
+                    let beat = match waited {
+                        None => db::write_status(client, &st).await,
+                        Some(waited_s) => {
+                            tracing::error!(waited_s, messages = batch.msgs.len(), "readings wait in memory and are not stored: no heartbeat is written");
+                            client.batch_execute("SELECT 1").await
+                        }
+                    };
+                    match beat {
+                        Ok(()) if waited.is_some() => {}
                         Ok(()) => self.shared.last_db_ok.store(now_s(), Ordering::SeqCst),
                         Err(e) => { tracing::error!(error = %e, "status heartbeat failed"); return db_failed(batch); }
                     }
@@ -738,7 +791,7 @@ impl Writer {
         let heard = std::mem::take(&mut out.heard);
         let status = self.status_committing(batch.kept());
         let Some(client) = self.client.as_mut() else { return false };
-        match db::write_batch(client, &out, &status).await {
+        let stored = match db::write_batch(client, &out, &status).await {
             Ok(_) => {
                 self.shared.record_commit(started.elapsed());
                 self.applied(out, batch.settles);
@@ -754,7 +807,11 @@ impl Writer {
                 said_lost(batch.kept(), "a batch the database did not commit");
                 false
             }
+        };
+        if stored {
+            self.shared.waiting_since.store(0, Ordering::SeqCst);
         }
+        stored
     }
 
     /// One message per transaction; a message the database refuses becomes a `bad_value` dead letter (its payload kept
@@ -825,6 +882,7 @@ impl Writer {
     /// and make every queued envelope stale so none is acknowledged.
     fn fail(&mut self) {
         self.shared.ready.store(false, Ordering::SeqCst);
+        self.shared.waiting_since.store(0, Ordering::SeqCst); // the batch is dropped: the broker has it
         let g = self.shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
         tracing::error!(
             generation = g,

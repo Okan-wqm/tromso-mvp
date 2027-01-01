@@ -6926,7 +6926,8 @@ What works:
 - **Administration**: Credentials (a publisher's sign-in at the broker; the secret is made on the server, shown once
   when made or replaced, stored only as Mosquitto's `$7$` PBKDF2-SHA512 hash, masked in the database viewer and never in
   the activity log).
-- **Overview**: the ingest alive, down (no heartbeat within 90 s) or not connected to its broker
+- **Overview**: the ingest alive, down (no heartbeat within 90 s: the ingest writes none while readings wait in its
+  memory for more than about a minute without being stored) or not connected to its broker
   ("Not connected to the broker", critical, however fresh the heartbeat), devices online, channels without a fresh value,
   dead letters of the last day, open alarms, devices not placed; each tile for the right that may read it. One function
   answers whether the ingest works (`sensors.read.ingest_state`): the tile, the State of each connection on Connections

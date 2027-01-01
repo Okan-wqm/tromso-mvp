@@ -31,9 +31,10 @@ def ordered(rows):
     """The rows of a list in their own order, or else the model's (a filter that counts with a GROUP BY drops it: Django leaves
     Meta.ordering out of such queries), with the key last: rows that tie (two feedings of one time, a whole round saved in
     one moment) would else come in any order, another one at each reading, so that a row stood on two pages and another on
-    none. A union, a part of a list and rows counted together are in the order they came in."""
+    none. A union, a part of a list, rows counted together and values told apart (`distinct`: the key beside them would tell
+    every row apart again, and a page would say one value twice and leave another out) are in the order they came in."""
     made = rows.query
-    if made.combinator or made.is_sliced or isinstance(made.group_by, tuple):
+    if made.combinator or made.is_sliced or isinstance(made.group_by, tuple) or made.distinct and made.values_select:
         return rows
     order = [*(made.order_by or rows.model._meta.ordering)]
     return rows.order_by(*order, *([] if order and order[-1] in ('pk', '-pk', 'id', '-id') else ['pk']))

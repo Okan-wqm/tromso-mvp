@@ -56,6 +56,12 @@ class PageTests(TestCase):
         self.assertEqual(list(query.paged(counted, 3, 1)), [{'last_name': 'One name', 'people': 7}])
         self.assertEqual(list(query.paged([3, 1, 2], 2, 'nonsense')), [3, 1])
 
+    def test_values_told_apart_stay_apart(self):
+        """The key put beside them told every row apart again: a page said one value twice and the last one stood on none."""
+        User.objects.create_user('alone', last_name='Another name')
+        apart = User.objects.exclude(last_name='').order_by('last_name').values_list('last_name', flat=True).distinct()
+        self.assertEqual([list(query.paged(apart, 1, number)) for number in (1, 2)], [['Another name'], ['One name']])
+
     def test_no_list_is_cut_another_way(self):
         """`Paginator` is named in core/query.py, and in the activity log's page, which counts its entries only so far."""
         root = Path(settings.BASE_DIR)

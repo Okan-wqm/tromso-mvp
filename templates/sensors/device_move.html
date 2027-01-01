@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n %}
+{% load headings i18n %}
 {% comment %} The Move device dialog (sensors.views.device_move): a whole device (a portable probe) to a unit, a sampling
    point, a system or a piece of equipment, or out of the water, from a moment; each channel's landing shown before it
    moves, a channel that cannot go there with its reason (then nothing moves). {% endcomment %}
@@ -14,7 +14,7 @@
     {% for field in form %}{% include "registration/_field.html" %}{% endfor %}
   </div>
   {% if plan %}
-  <h3 class="panel-title">{% trans "Where each channel goes" %}</h3>
+  {% heading "panel-title" %}{% trans "Where each channel goes" %}{% endheading %}
   <div class="table-wrap">
     <table class="data-table">
       <thead><tr><th scope="col">{% trans "Channel" %}</th><th scope="col">{% trans "Now" %}</th><th scope="col">{% trans "From then" %}</th></tr></thead>

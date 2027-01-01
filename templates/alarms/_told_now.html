@@ -3,7 +3,7 @@
 {% if told %}<section aria-labelledby="told-now">
 <h2 id="told-now">{% trans "Who would be told now" %}</h2>
 <p class="panel-help">{% blocktrans trimmed with at=told_at|site_clock|date:"DATETIME_FORMAT" %}Of an alarm opened at {{ at }}: whom the rules below name first, and whom after them while nobody acknowledges it. As it was when the page was loaded.{% endblocktrans %}</p>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="told-now">
+<div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="told-now">
   <table class="ui-table" data-told-now>
     <thead><tr><th scope="col">{% trans "Where" %}</th>{% for severity, steps in told.0.1 %}<th scope="col">{{ severity.label }}</th>{% endfor %}</tr></thead>
     <tbody>

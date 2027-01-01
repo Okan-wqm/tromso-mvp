@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n %}
+{% load headings i18n %}
 {% comment %} Copying a week of the Shift schedule (hr.views.copy_week): the week it goes to, a tick a person, what the rules say of
    the copied days; nothing saved until Copy the plan. Another week reads it again. {% endcomment %}
 {% block title %}{{ heading }}{% endblock %}
@@ -13,7 +13,7 @@
   {% with field=form.to %}{% include "registration/_field.html" %}{% endwith %}
   {% if form.offered %}{% with field=form.people %}{% include "registration/_field.html" %}{% endwith %}{% endif %}
   {% with marked=form.marked %}{% if marked %}
-  <h3 class="panel-title">{% trans "What the rules say of the copied days" %}</h3>
+  {% heading "panel-title" %}{% trans "What the rules say of the copied days" %}{% endheading %}
   <div class="ui-table-wrap">
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "What the marks say" %}</th></tr></thead>

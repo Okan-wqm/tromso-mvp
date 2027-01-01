@@ -26,7 +26,7 @@ export function OrgChart({ summary, unplaced, print, cue, label, nodes, empty }:
       </div>
       {empty ? <EmptyState title={empty.title}>{empty.text}</EmptyState> : (
         <>
-          <p className="ui-cell-sub" id={`${id}-cue`}>{cue}</p>
+          <p className="ui-cell-sub ui-scroll-cue" id={`${id}-cue`}>{cue}</p>
           <OrgTree label={label} describedBy={`${id}-summary ${id}-cue`} nodes={nodes} />
         </>
       )}

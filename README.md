@@ -10541,6 +10541,15 @@ shows the current tab, the charts' text size):
   the last of their fourteen columns). In print words wrap, a figure never breaks, and from nine and from thirteen columns the type is
   smaller. `frontend/test/paper.pages.ts` measures every page of the menu in both looks, in Turkish, as
   `core/tests_paper.py` keeps them: a new list is held from its first day.
+- **A page is heard and walked through as it is seen.** A part's heading is one level under what it stands in, so nobody who
+  moves by headings hears that a part is missing: a template writes `{% heading "panel-title" %}…{% endheading %}`
+  (`core/templatetags/headings.py`: an h2 on a page, an h3 in a dialog, whose own name is the h2; `sub=1` one deeper), an
+  island `<Heading>` (`frontend/islands/ui/Heading.tsx`, an h3 inside a plate with a title). How a heading looks is its
+  class's, never its level's. What scrolls inside itself and holds nothing to press takes the focus and is named after its
+  caption or its heading, for as long as it scrolls (`frontend/scrolls.ts`; an island's table says it itself). A table's
+  frame is a `group`, not a landmark: its plate is the landmark, and two of one name on a page tell nobody where
+  they are. `core/tests_headings.py` reads every tab's pages and dialogs, `frontend/test/structure.pages.ts` every page of
+  the menu in a browser, on a phone's width and an office screen's.
 - **A form's buttons** (`.form-actions`): the others first, then at most one filled button, the primary (or a danger
   button), last, on one row, each as wide as its words. A tab saved on its own (a row list such as a medicine's
   withdrawal, the history) shows only its own buttons: the record form's buttons show with its own fields.

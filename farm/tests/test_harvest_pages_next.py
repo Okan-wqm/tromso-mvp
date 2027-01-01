@@ -81,7 +81,7 @@ class HarvestPagesNextTests(FrozenClock, TestCase):
                     props = props_of(new, 'list-page')
                     self.assertTrue(props['table']['rows'])
                     self.assertEqual(unsaid(old, props, new_html=new, once=twice(language)), [])
-                    self.assertIn('aria-label="Harvest"' if language == 'en' else 'class="ui-tabs"', new)
+                    self.assertIn('aria-label="Harvest pages"' if language == 'en' else 'class="ui-tabs"', new)
                     if language == 'en':
                         keep(f'harvest-{key}-en', {'island': 'list-page', 'props': props})
 

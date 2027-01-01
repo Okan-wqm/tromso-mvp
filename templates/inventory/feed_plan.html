@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load folded i18n assets feeding %}
+{% load folded headings i18n assets feeding %}
 {% comment %} Operations › Feeding › Feed plan, and a feed at a site (inventory/feed_plan_page.py), in the classic look: the
    same props the new look's list page draws (filters, notices, lines, sections, the table), drawn here by the server,
    and the same shared charts island below them, so the two looks say the same. {% endcomment %}
@@ -25,13 +25,13 @@
 {% for line in props.lines %}<p class="panel-help">{{ line }}</p>{% endfor %}
 {% for section in props.sections %}
 <section class="panel" aria-labelledby="section-{{ section.key }}">
-  <h3 class="panel-title" id="section-{{ section.key }}">{{ section.title }}</h3>
+  {% heading "panel-title" id="section-" of=section.key %}{{ section.title }}{% endheading %}
   {% for line in section.lines %}<p class="contact-empty">{{ line }}</p>{% endfor %}
   {% if section.rows %}{% include "farm/_props_table.html" with columns=section.columns rows=section.rows label=section.title %}{% endif %}
 </section>
 {% endfor %}
 <section class="panel" aria-labelledby="plan-title">
-  <h3 class="panel-title" id="plan-title">{{ props.table.label }}</h3>
+  {% heading "panel-title" id="plan-title" %}{{ props.table.label }}{% endheading %}
   {% if props.table.rows %}{% include "farm/_props_table.html" with columns=props.table.columns rows=props.table.rows label=props.table.label %}
   {% else %}<p class="contact-empty">{{ props.empty.title }}{% if props.empty.text %} {{ props.empty.text }}{% endif %}</p>{% endif %}
 </section>

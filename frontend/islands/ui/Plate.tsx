@@ -4,6 +4,7 @@
 // (tiles, a table, a list). Plates stand in Plates, a 12-column grid: span 4, 6, 8 or 12.
 import type { ReactNode } from 'react';
 
+import { Within } from './Heading.js';
 import { Icon } from './Icon.js';
 
 export type Span = 4 | 6 | 8 | 12;
@@ -43,7 +44,7 @@ export function Plate({ title, meta, badge, link, safety, span = 12, label, foot
           <span className="ui-notice-body">{safety}</span>
         </p>
       ) : null}
-      {children}
+      {title ? <Within>{children}</Within> : children}
       {foot ? <div className="ui-table-foot">{foot}</div> : null}
     </section>
   );

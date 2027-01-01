@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n %}
+{% load headings i18n %}
 {% comment %} The create/edit form of a tab (core.crud.CreateView/UpdateView), in a dialog or as a page.
    Fields come from the form's tabs, some under a heading (core.crud.Fieldset); a tab's own template
    can add panels in `extra_panels` (give them data-panel="<tab key>" to show them on an existing tab,
@@ -27,7 +27,7 @@
   {% if withdrawal_change and question_template %}{% include question_template %}{% endif %}
   {% for tab in tabs %}
   <section class="tab-panel" role="tabpanel" data-panel="{{ tab.key }}"{% if tab.has_errors %} data-has-errors{% endif %}>
-    <h3 class="panel-title">{{ tab.label }}</h3>
+    {% heading "panel-title" %}{{ tab.label }}{% endheading %}
     {% if tab.help %}<p class="panel-help">{{ tab.help }}</p>{% endif %}
     {% for fieldset in tab.fieldsets %}
     {% if fieldset.label %}<fieldset class="form-fieldset"><legend>{{ fieldset.label }}</legend>{% if fieldset.help %}<p class="panel-help">{{ fieldset.help }}</p>{% endif %}{% endif %}
@@ -51,7 +51,7 @@
 
 {% if object %}
 <section class="tab-panel history" role="tabpanel" data-panel="history">
-  <h3 class="panel-title">{% trans "History" %}</h3>
+  {% heading "panel-title" %}{% trans "History" %}{% endheading %}
   <p class="panel-help">{% blocktrans trimmed %}The latest changes to this {{ name }}.{% endblocktrans %}{% if history_url %} <a href="{{ history_url }}">{% trans "See all in the activity log" %}</a>{% endif %}</p>
   {% include "core/_audit_entries.html" with entries=history empty_text=_("No changes to show.") %}
 </section>

@@ -1,11 +1,11 @@
-{% load i18n farm_words %}{% farm_words as fw %}
+{% load headings i18n farm_words %}{% farm_words as fw %}
 {% comment %} The withdrawal guard's question (farm.health.withdrawal.guarded): what this write does to a medicine withdrawal
    (a harvest already recorded now inside one, fish held today freed, fish combined with held fish or held again) and the box to go on, whose value is the
    warnings' fingerprint, so changed warnings are asked again. Given `withdrawal_change` (a form's, or a page's), and
    `ack_name` where a page holds several (a round's row: its box's name, and what tells its ids apart).{% endcomment %}
 {% if withdrawal_change %}
 <section class="handling-panel" aria-labelledby="withdrawal-change-title{{ ack_name }}">
-  <h3 class="handling-title" id="withdrawal-change-title{{ ack_name }}">{{ fw.medicine_withdrawal }}</h3>
+  {% heading "handling-title" id="withdrawal-change-title" of=ack_name %}{{ fw.medicine_withdrawal }}{% endheading %}
   <div class="notice notice-warning handling-warnings" role="alert">
     <ul role="list">{% for text in withdrawal_change.messages %}<li>{{ text }}</li>{% endfor %}</ul>
     {% if withdrawal_change.second_person %}

@@ -1,5 +1,5 @@
 {% load i18n inventory %}{% comment %} A lot's movements (inventory/lot.html), in either look; `movements` its title. Its table scrolls
-   in a frame a keyboard reaches. {% endcomment %}  <div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=movements %}{{ name }}, scrolls sideways{% endblocktrans %}">
+   in a frame a keyboard reaches. {% endcomment %}  <div class="table-wrap" tabindex="0" role="group" aria-label="{% blocktrans trimmed with name=movements %}{{ name }}, scrolls sideways{% endblocktrans %}">
     <table class="data-table">
       <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Operation" %}</th><th scope="col">{% trans "Line" %}</th><th scope="col">{% trans "Supplier" %}</th><th scope="col">{% trans "Recorded by" %}</th></tr></thead>
       <tbody>

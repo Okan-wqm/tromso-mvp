@@ -2,7 +2,7 @@
 // the way, what goes with the record, what loses its link, what is kept and what stays linked, and what deleting does,
 // all in the server's words (core.formpayload.delete_payload); the danger button posts to the same address. A plan with
 // blockers switches the button off, as the old page does.
-import { Button, Chip, LinkButton, List, ListItem, Notice, ServerForm } from '../ui/index.js';
+import { Button, Chip, Heading, LinkButton, List, ListItem, Notice, ServerForm } from '../ui/index.js';
 
 interface Group { kind: string; count: number; records: string[]; title: string; note: string | null }
 export interface ConfirmDeleteProps {
@@ -28,7 +28,7 @@ export function ConfirmDelete({ action, cancel, cancelLabel, csrfToken, question
       ) : null}
       {groups.map((group) => (
         <section key={`${group.kind}-${group.title}`} className="ui-confirm-group" aria-label={group.title}>
-          <h3>{group.title} <Chip kind="neutral">{String(group.count)}</Chip></h3>
+          <Heading>{group.title} <Chip kind="neutral">{String(group.count)}</Chip></Heading>
           {group.note ? <p className="help">{group.note}</p> : null}
           {group.records.length ? <List label={group.title}>{group.records.map((record, index) => <ListItem key={`${record}-${index}`} main={record} />)}</List> : null}
         </section>

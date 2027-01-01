@@ -37,7 +37,7 @@
 
     <section class="drawer-section">
       <h3>{% trans "Batches" %}</h3>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Batches" %}">
+      <div class="table-wrap" tabindex="0" role="group" aria-label="{% trans "Batches" %}">
         <table class="data-table drawer-table">
           <thead><tr><th scope="col">{% trans "Batch" %}</th><th scope="col" class="num">{% trans "Fish" %}</th><th scope="col" class="num">{% trans "Avg. weight" %}</th><th scope="col" class="num">{% trans "Biomass" %}</th><th scope="col" class="num"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Survival here" %}</abbr></th><th scope="col" class="num"><abbr title="{% trans "Of the fish of the batch since it was stocked, in every unit: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Batch survival" %}</abbr></th><th scope="col" class="num"><abbr title="{% trans "Dead and culled fish since they came into this unit. Fish taken as samples are among the culled here, as in the report to the authority, and are no loss in the survival" %}">{% trans "Losses" %}</abbr></th>{% if show_feeding %}<th scope="col" class="num">{% trans "Fed" %}</th><th scope="col" class="num">{% trans "bFCR" %}</th>{% endif %}</tr></thead>
           <tbody>

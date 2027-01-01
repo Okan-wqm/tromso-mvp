@@ -138,8 +138,8 @@ class StoreDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
                                                  keep=f'store-item-{language}')
                 trace = self.assert_page_says_all(reverse('inventory:lot', args=[lot.pk]), language=language,
                                                   keep=f'store-lot-{language}')
-                self.assertIn('role="region"', book)
-                self.assertIn('role="region"', trace)
+                self.assertIn('role="group"', book)
+                self.assertIn('role="group"', trace)
 
     def test_count_a_location_keeps_its_classic_dialog(self):
         page = self.client.get(reverse('inventory:count'), {'ui': 'next'}).content.decode()

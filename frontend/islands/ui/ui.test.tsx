@@ -77,7 +77,7 @@ test('a table is a named, scrolling region with its figures right, its row statu
     columns={[{ key: 'name', label: 'Location', rowHeader: true }, { key: 'kg', label: 'On hand (kg)', numeric: true }]}
     rowStatus={(row) => (row.code === 'SI-02' ? 'warning' : undefined)} actions={() => <LinkButton href="/edit/" icon="pencil">Edit</LinkButton>}
     actionsLabel="Actions" />);
-  assert.match(table, /^<div class="ui-table-wrap" tabindex="0" role="region" aria-label="Storage"><table class="ui-table" data-cards="">/);
+  assert.match(table, /^<div class="ui-table-wrap" tabindex="0" role="group" aria-label="Storage"><table class="ui-table" data-cards="">/);
   assert.match(table, /<th scope="col" class="num">On hand \(kg\)<\/th>/);
   assert.match(table, /<tr data-status="warning"><th scope="row" data-label=""><span class="ui-row-status"><svg[^>]*>.*?<\/svg><\/span>Silo 2<\/th><td class="num" data-label="On hand \(kg\)">251\.8<\/td><td class="ui-actions" data-label="">/,
     'a phone draws the row as a card: each value has its column\'s name');
@@ -152,6 +152,10 @@ test('the states say in words what is missing or loading', () => {
   const chart = html(<ChartFrame title="Oxygen" now="6.50 mg/L" nowStatus="warning" label="Oxygen, 24 h" keys={[{ label: 'Sensor', series: 1 }]}>x</ChartFrame>);
   assert.match(chart, /<span class="ui-chart-now" data-status="warning">6\.50 mg\/L<\/span>/);
   assert.match(chart, /role="img" aria-label="Oxygen, 24 h"/);
+  assert.match(chart, /<h2>Oxygen<\/h2>/, 'under the page\'s name');
+  const inside = (title?: string): string => html(<Plate {...(title ? { title } : { label: 'Oxygen' })}><ChartFrame title="Oxygen" label="Oxygen, 24 h">x</ChartFrame></Plate>);
+  assert.match(inside('Water'), /<h2>Water<\/h2>.*<h3>Oxygen<\/h3>/, 'under its plate\'s title');
+  assert.match(inside(), /<h2>Oxygen<\/h2>/, 'a plate without a title is no level');
   const described = html(<ChartFrame title="Oxygen" label="Oxygen, 24 h" values={[['Latest', '6.50 mg/L at 13:42']]}>x</ChartFrame>);
   const id = /aria-describedby="([^"]+)"/.exec(described)?.[1] ?? '';
   assert.match(described, new RegExp(`<dl class="sr-only" id="${id}"><div><dt>Latest<\\/dt><dd>6\\.50 mg\\/L at 13:42<\\/dd><\\/div><\\/dl>`));
@@ -230,7 +234,7 @@ test('the form parts draw the old page\'s markup, post the old names, and take e
   const wide = html(<RowGrid prefix="l" management={[{ name: 'l-TOTAL_FORMS', value: '1' }]} newRow={null} addLabel={null}
     rows={[{ head: null, hidden: [], errors: [], cells: ['a', 'b', 'c', 'd', 'e'].map((name) => <input key={name} name={`l-0-${name}`} />) }]}
     columns={['Feed', 'Lot number', 'Location', 'Quantity', 'Cost']} legend="What was delivered" caption emptyText="" errors={[]} />);
-  assert.match(wide, /<h3 class="ui-form-group">What was delivered<\/h3>/);
+  assert.match(wide, /<h2 class="ui-form-group">What was delivered<\/h2>/);
   assert.match(wide, /<table class="ui-table grid-table" data-cards="">/);
   assert.ok(wide.includes('<td data-label="Feed"><input name="l-0-a"/></td>'), 'a cell named by its column');
   assert.ok(wide.includes('<td data-label="Cost"><input name="l-0-e"/></td>'));

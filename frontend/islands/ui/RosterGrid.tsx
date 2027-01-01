@@ -150,7 +150,7 @@ export function RosterGrid({ label, employeeHead, hoursHead, days, rows, paint, 
         </form>
       ) : null}
       {children}
-      <div className="ui-table-wrap" tabIndex={0} role="region" aria-label={label}>
+      <div className="ui-table-wrap" tabIndex={0} role="group" aria-label={label}>
         <table className="ui-table ui-roster-table" ref={table} onKeyDown={move}>
           <thead>
             <tr>

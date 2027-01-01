@@ -50,7 +50,7 @@ def alarm_list_props(request, page, state, label, can_acknowledge):
         snoozed = (_('Snoozed until %(until)s') % {'until': moment(alarm.snoozed_until, alarm.site)}
                    if alarm.snoozed_until else '')
         return L.cell(alarm.said, href=reverse('alarms:alarm_detail', args=[alarm.pk]), strong=True,
-                      sub=[alarm.get_source_display(), snoozed])
+                      sub=[alarm.get_source_display()], alert=L.chip('warning', snoozed) if snoozed else None)
 
     def cleared(alarm):
         if alarm.is_cleared:
@@ -73,7 +73,7 @@ def alarm_list_props(request, page, state, label, can_acknowledge):
                        fields=[('state', state), ('page', page.number)], labelled=True)]
 
     columns = [L.column('severity', _('Severity')), L.column('what', _('What')), L.column('where', _('Where')),
-               L.column('opened', _('Opened')), L.column('cleared', _('Cleared')), L.column('notified', _('Notified')),
+               L.column('opened', _('Opened')), L.column('cleared', _('Cleared'), phone=False), L.column('notified', _('Notified')),
                L.column('acknowledged', _('Acknowledged'))]
     rows = [L.row(alarm.pk, {
         'severity': L.cell(chip=severity(alarm)),

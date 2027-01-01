@@ -205,7 +205,7 @@ def _waiting(request, site, sites):
     """The places that wait for a sample today (farm/water/due.py), a row each with its way into the sample form and back here."""
     found = due.waiting([site] if site else sites)
     rows = [{'owner': place.owner, 'point': place.point, 'loop': isinstance(place.owner, System),
-             'waits': words.waits_for(place), 'history_url': history_url(place.point or place.owner),
+             'waits': words.waits_for(place), 'asked': ', '.join(str(wait.parameter.short) for wait in place.waits), 'history_url': history_url(place.point or place.owner),
              'record_url': _dialog_url('farm:water_record', request, place.point)
              if place.point is not None and request.user.has_perm(RECORD) else ''} for place in found.places]
     return {'rows': rows, 'sampled_every': words.sampled_every(due.intervals()), 'sensors_failed': found.sensors_failed}

@@ -66,7 +66,7 @@ def _harvest_row(row):
     return L.row(operation.pk, {
         'date': L.cell(formats.date_format(operation.date, 'DATE_FORMAT'), sub=[L.named(
             str(words.RECORDED_BY), recorder(operation.created_by),
-            formats.date_format(company_clock(operation.created_at), 'DATETIME_FORMAT'))],
+            formats.date_format(company_clock(operation.created_at), 'DATETIME_FORMAT'))], keep=0,
                        chips=[L.chip('neutral', str(words.VOIDED))] if operation.is_deleted else ()),
         'unit': L.cell(unit.code, strong=True, sub=[unit.production_department.name + (
             f' · {harvest.site.name}' if harvest.site else '')]),
@@ -81,9 +81,9 @@ def _harvest_row(row):
         # a harvest not for food (destroyed, ensilage: 11-G4) says so beside its facility, or that it went to none, and why
         'facility': L.cell(record.facility.name if record.facility else str(words.NO_FACILITY), sub=[
             *([record.facility.approval_number] if record.facility else []), *(
-            [str(record.get_purpose_display()), str(record.get_loss_reason_display())]
-            if record.purpose != HarvestPurpose.FOOD else []),
-            L.named(str(words.TRANSPORT), transport, record.vessel)])
+            [str(record.get_loss_reason_display())] if record.purpose != HarvestPurpose.FOOD else []),
+            L.named(str(words.TRANSPORT), transport, record.vessel)], keep=1,
+            chips=[L.chip('neutral', record.get_purpose_display())] if record.purpose != HarvestPurpose.FOOD else ())
         if record else L.cell(DASH),
         'notes': L.cell(operation.notes or None, sub=notes, chips=chips),
     }, actions, voided=operation.is_deleted)
@@ -124,7 +124,7 @@ def harvests_props(request, context):
                    L.column('fish', str(words.FISH), numeric=True), L.column('round', str(words.ROUND_WEIGHT), numeric=True),
                    L.column('book', str(words.BOOK), numeric=True), L.column('difference', str(words.DIFFERENCE), numeric=True),
                    L.column('loss', str(words.UNACCOUNTED_LOSS), numeric=True),
-                   L.column('facility', str(words.SLAUGHTER_FACILITY)), L.column('notes', str(words.NOTES))]
+                   L.column('facility', str(words.SLAUGHTER_FACILITY)), L.column('notes', str(words.NOTES), folded=True)]
         rows = [_harvest_row(row) for row in context['rows']]
         page = context['page']
     filters = [
@@ -157,4 +157,5 @@ def harvests_props(request, context):
         lines += [f"{str(words.ROUND_WEIGHT)}: {_(ROUND_SAID)}", f"{str(words.BOOK)}: {_(BOOK_SAID)}"]
     return L.page_props(request, label=context['title'], tabs=_views(request, view), columns=columns, rows=rows,
                         filters=filters, keep=[('view', view)] if view else (), lines=lines, empty=empty, page=page,
-                        pager_query=context['pager_query'])
+                        sorting=None if view else context['sorting'],
+                        count=None if view else (page.paginator.count, context['there_are']), pager_query=context['pager_query'])

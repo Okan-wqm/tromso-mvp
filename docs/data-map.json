@@ -5525,6 +5525,7 @@
         "core/tests_shown_mark.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
@@ -5547,6 +5548,7 @@
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_fasting_sentence.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_food_harvest_refused.py",
@@ -7231,6 +7233,7 @@
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
         "core/tests_sealing.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_mortality_round.py",
         "farm/tests/test_water_points.py",
         "tasks/tests/test_pages.py",
@@ -8774,6 +8777,8 @@
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_at_sea.py",
         "farm/tests/test_chitin.py",
         "farm/tests/test_degree_days_sources.py",
@@ -10085,7 +10090,9 @@
       },
       "tests": [
         "core/test_world.py",
+        "farm/tests/random_farm.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_random_stores.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_design.py",
@@ -10807,6 +10814,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_e2e_story.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_feed_plan.py",
@@ -10820,6 +10828,7 @@
         "experiments/tests/test_crud_writes_sealed.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_feeding_round_sealed.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_health_controls_sealed.py",
         "experiments/tests/test_last_day_sealed.py",
@@ -11638,7 +11647,9 @@
         "left_out": false
       },
       "tests": [
+        "farm/tests/random_farm.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_random_stores.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
@@ -11981,7 +11992,9 @@
       },
       "tests": [
         "core/test_world.py",
+        "farm/tests/random_farm.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_random_stores.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_change_token.py",
@@ -13202,7 +13215,9 @@
         "core/tests_newlook_reads.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/random_farm.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_random_stores.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
@@ -13219,7 +13234,9 @@
         "experiments/tests/test_dialogs_next.py",
         "experiments/tests/test_end.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_feeding_round_sealed.py",
         "experiments/tests/test_migration_copied_words.py",
+        "experiments/tests/test_mortality_round_sealed.py",
         "experiments/tests/test_numbers.py",
         "experiments/tests/test_one_clock.py",
         "experiments/tests/test_oversee.py",
@@ -14151,6 +14168,8 @@
         "core/tests_sealing.py",
         "core/tests_versions.py",
         "farm/tests/closed_years.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_batch_survival.py",
@@ -16250,6 +16269,7 @@
         "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_feeds.py"
       ]
     },
@@ -16953,6 +16973,8 @@
       },
       "tests": [
         "core/test_world.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_estimate_walk.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
@@ -17198,6 +17220,8 @@
       },
       "tests": [
         "core/test_world.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_estimate_walk.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
@@ -17809,6 +17833,8 @@
         "core/tests_formpanels.py",
         "core/tests_versions.py",
         "core/tests_workspaces.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/test_estimate_walk.py",
         "farm/tests/test_fast_first_day.py",
@@ -18035,7 +18061,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "FeedingForm"
+            "FeedingForm",
+            "FeedingRoundForm"
           ],
           "how": "form",
           "why": "",
@@ -18070,7 +18097,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "FeedingForm"
+            "FeedingForm",
+            "FeedingRoundForm"
           ],
           "how": "form",
           "why": "",
@@ -18097,7 +18125,8 @@
             "on_delete": "PROTECT"
           },
           "on_form": [
-            "FeedingForm"
+            "FeedingForm",
+            "FeedingRowForm"
           ],
           "how": "form",
           "why": "",
@@ -18170,7 +18199,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "FeedingForm"
+            "FeedingForm",
+            "FeedingRowForm"
           ],
           "how": "form",
           "why": "",
@@ -18200,7 +18230,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "FeedingForm"
+            "FeedingForm",
+            "FeedingRoundForm"
           ],
           "how": "form",
           "why": "",
@@ -18258,7 +18289,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "FeedingForm"
+            "FeedingForm",
+            "FeedingRowForm"
           ],
           "how": "form",
           "why": "",
@@ -18284,7 +18316,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "FeedingForm"
+            "FeedingForm",
+            "FeedingRowForm"
           ],
           "how": "form",
           "why": "",
@@ -18420,6 +18453,16 @@
               "routes": [
                 "/operations/units/<uuid:pk>/feeding/"
               ]
+            },
+            {
+              "how": "view",
+              "label": "farm.feeding.feeding_round.feeding_round",
+              "url_names": [
+                "farm:feeding_round"
+              ],
+              "routes": [
+                "/operations/feeding/board/round/"
+              ]
             }
           ],
           "why": ""
@@ -18500,6 +18543,28 @@
             "target": "",
             "replaces": ""
           }
+        },
+        {
+          "form": "FeedingRoundForm",
+          "module": "farm.forms.feeding",
+          "fields": {
+            "token": "",
+            "opened_on": "",
+            "date": "",
+            "time": "",
+            "meals": ""
+          }
+        },
+        {
+          "form": "FeedingRowForm",
+          "module": "farm.forms.feeding",
+          "fields": {
+            "amount_kg": "",
+            "feed": "",
+            "notes": "",
+            "shown_mark": "",
+            "high_rate_ack": ""
+          }
         }
       ],
       "delete_kind": "soft delete through the delete plan",
@@ -18519,6 +18584,8 @@
         "core/tests_ready_roles.py",
         "core/tests_workspaces.py",
         "farm/tests/closed_years.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_cleaner_fish.py",
@@ -18532,19 +18599,23 @@
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_export.py",
         "farm/tests/test_feeding_of_its_day.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_gone_past.py",
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_protocols.py",
+        "farm/tests/test_random_farms.py",
         "farm/tests/test_reads_of_the_days_asked.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_unsaved_after_sign_out.py",
         "farm/tests/test_untimed_before_plan.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_read_back.py",
+        "inventory/tests/plain_store.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_random_stores.py",
         "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_compute.py",
@@ -18553,6 +18624,7 @@
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_feeding_round_sealed.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_moved_out_weight.py",
@@ -19544,6 +19616,8 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/closed_years.py",
+        "farm/tests/plain_holds.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
@@ -19559,6 +19633,7 @@
         "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_gone_past.py",
         "farm/tests/test_harvest.py",
@@ -19599,6 +19674,7 @@
         "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_random_stores.py",
         "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_undelivered_feed.py",
@@ -21020,6 +21096,7 @@
         "core/test_world.py",
         "core/tests_read_page.py",
         "core/tests_workspaces.py",
+        "farm/tests/plain_farm.py",
         "farm/tests/story_ch11_12.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_facility_day.py",
@@ -21028,6 +21105,7 @@
         "farm/tests/test_fast_maximum.py",
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_without_facility.py",
         "farm/tests/test_lice_waiting.py",
@@ -21893,6 +21971,7 @@
         "core/test_datamap.py",
         "core/tests_data_access.py",
         "core/tests_workspaces.py",
+        "farm/tests/plain_farm.py",
         "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_without_facility.py",
@@ -24801,6 +24880,8 @@
       "tests": [
         "core/test_languages.py",
         "farm/tests/closed_years.py",
+        "farm/tests/plain_holds.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_withdrawals.py",
@@ -25496,6 +25577,7 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "farm/tests/closed_years.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_food_harvest_refused.py",
@@ -25528,6 +25610,7 @@
         "inventory/tests/test_medicine_midnight.py",
         "inventory/tests/test_medicine_ordered_for.py",
         "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_random_stores.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_words.py",
         "reports/tests/test_lice.py",
@@ -25710,6 +25793,7 @@
       },
       "tests": [
         "core/tests_workspaces.py",
+        "farm/tests/plain_farm.py",
         "farm/tests/test_opening_balance.py"
       ]
     },
@@ -25898,6 +25982,7 @@
         "left_out": false
       },
       "tests": [
+        "farm/tests/plain_holds.py",
         "farm/tests/test_probe_day_catch_up.py"
       ]
     },
@@ -26831,6 +26916,7 @@
       },
       "tests": [
         "core/test_datamap.py",
+        "farm/tests/plain_farm.py",
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_gone_past.py",
@@ -27468,6 +27554,7 @@
         "core/tests_rev.py",
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/test_assignment_site_day.py",
         "farm/tests/test_at_sea.py",
@@ -27480,6 +27567,7 @@
         "farm/tests/test_equipment.py",
         "farm/tests/test_estimate_walk.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_health.py",
         "farm/tests/test_lock_order.py",
@@ -27513,6 +27601,7 @@
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_random_stores.py",
         "inventory/tests/test_read_from_counts.py",
         "reports/tests/helpers.py",
         "tasks/tests/__init__.py",
@@ -28446,6 +28535,8 @@
         "core/test_world.py",
         "core/tests_versions.py",
         "core/tests_workspaces.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/test_assignment_site_day.py",
         "farm/tests/test_assignments.py",
@@ -30060,6 +30151,7 @@
         "core/tests_template_clocks.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/test_assignment_site_day.py",
         "farm/tests/test_at_sea.py",
@@ -30076,6 +30168,7 @@
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
@@ -30129,12 +30222,14 @@
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_sign.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/plain_store.py",
         "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_draws.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_midnight.py",
         "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_migration_place.py",
+        "inventory/tests/test_random_stores.py",
         "reports/tests/helpers.py",
         "reports/tests/test_due.py",
         "reports/tests/test_duties.py",
@@ -32780,6 +32875,8 @@
         "core/tests_data_access.py",
         "core/tests_rev.py",
         "farm/tests/closed_years.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_escape_delivery.py",
@@ -33767,6 +33864,8 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/closed_years.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch11_12.py",
         "farm/tests/test_at_sea.py",
@@ -33812,6 +33911,7 @@
         "farm/tests/test_withdrawal_delivery.py",
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
+        "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_spread_matrix.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_filing_race.py",
@@ -35002,6 +35102,7 @@
         "farm/tests/helpers.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/test_batch_details.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
@@ -35018,6 +35119,7 @@
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_random_stores.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_deadline.py",
@@ -35908,6 +36010,7 @@
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_degree_days_round3.py",
@@ -35915,6 +36018,7 @@
         "farm/tests/test_delete_plan.py",
         "farm/tests/test_derived_fresh.py",
         "farm/tests/test_equipment.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_health.py",
         "farm/tests/test_lock_order.py",
         "farm/tests/test_loop_periods.py",
@@ -37692,6 +37796,9 @@
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/plain_holds.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
@@ -37714,6 +37821,7 @@
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_pages_next.py",
@@ -37742,6 +37850,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_production_units_next.py",
         "farm/tests/test_protocols.py",
+        "farm/tests/test_random_farms.py",
         "farm/tests/test_range_deffeyes.py",
         "farm/tests/test_rederive_ph.py",
         "farm/tests/test_salinity_followups.py",
@@ -37769,6 +37878,7 @@
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
+        "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_read_back.py",
         "messaging/tests/test_pages.py",
@@ -38331,6 +38441,8 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_feeding_said.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_plan_charts.py",
@@ -38597,6 +38709,8 @@
       "tests": [
         "core/test_world.py",
         "core/tests_versions.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_feeding_said.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
@@ -39028,6 +39142,8 @@
         "core/test_world.py",
         "core/tests_versions.py",
         "core/tests_workspaces.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/test_feeding_said.py",
         "farm/tests/test_migration_row_versions.py",
@@ -40332,6 +40448,8 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/closed_years.py",
+        "farm/tests/plain_holds.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_delete_plan.py",
         "farm/tests/test_emptied_unit.py",
@@ -40345,6 +40463,7 @@
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_overview_asks.py",
         "farm/tests/test_partial_treatment.py",
+        "farm/tests/test_random_farms.py",
         "farm/tests/test_reads_of_the_days_asked.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_state_after_save.py",
@@ -40357,12 +40476,14 @@
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
+        "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_shared_unit.py",
         "inventory/tests/test_draw_pages.py",
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_ordered_for.py",
+        "inventory/tests/test_random_stores.py",
         "inventory/tests/test_treatment_corrected.py",
         "reports/tests/test_lice.py",
         "experiments/tests/test_batch_survival_sealed.py",
@@ -40562,7 +40683,8 @@
         "farm/tests/helpers.py",
         "farm/tests/test_loop_periods.py",
         "farm/tests/test_migration_loop_periods.py",
-        "farm/tests/test_withdrawal_gate.py"
+        "farm/tests/test_withdrawal_gate.py",
+        "farm/tests/test_withdrawal_locks.py"
       ]
     },
     {
@@ -42783,6 +42905,8 @@
         "core/tests_ready_roles.py",
         "core/tests_rev.py",
         "core/tests_workspaces.py",
+        "farm/tests/plain_farm.py",
+        "farm/tests/random_farm.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_basis_voided.py",
         "farm/tests/test_calculator.py",
@@ -42823,10 +42947,12 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_guard.py",
+        "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_minimum.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
@@ -43550,6 +43676,7 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
+        "farm/tests/plain_farm.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_calculator.py",
@@ -43573,6 +43700,7 @@
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
+        "farm/tests/test_withdrawal_locks.py",
         "reports/tests/test_changed.py",
         "reports/tests/test_lice.py",
         "experiments/tests/test_confidential.py",
@@ -44371,6 +44499,16 @@
             },
             {
               "how": "view",
+              "label": "farm:feeding_round",
+              "url_names": [
+                "farm:feeding_round"
+              ],
+              "routes": [
+                "/operations/feeding/board/round/"
+              ]
+            },
+            {
+              "how": "view",
               "label": "farm:stock_harvest",
               "url_names": [
                 "farm:stock_harvest"
@@ -44457,7 +44595,9 @@
       "tests": [
         "core/tests_data_access.py",
         "core/tests_formpanels.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_emptied_unit.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_gone_past.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_medicine_before_arrival.py",
@@ -44778,6 +44918,8 @@
         "left_out": false
       },
       "tests": [
+        "farm/tests/plain_holds.py",
+        "farm/tests/random_farm.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_probe_day_catch_up.py",
         "farm/tests/test_treatment_again.py",
@@ -51533,6 +51675,7 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/plain_store.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_draw_pages.py",
         "inventory/tests/test_draw_sealing.py",
@@ -51542,6 +51685,7 @@
         "inventory/tests/test_migration_treatment_draws.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_random_stores.py",
         "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_confidential.py",
@@ -52070,6 +52214,7 @@
         "left_out": false
       },
       "tests": [
+        "inventory/tests/plain_store.py",
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_ordered_for.py",
@@ -52443,6 +52588,7 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
+        "inventory/tests/plain_store.py",
         "inventory/tests/test_delivery_acks.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_draw_locks.py",
@@ -53309,6 +53455,7 @@
         "core/tests_ready_roles.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
+        "inventory/tests/plain_store.py",
         "inventory/tests/test_count_complete.py",
         "inventory/tests/test_delivery_acks.py",
         "inventory/tests/test_dialogs_next.py",
@@ -53320,6 +53467,7 @@
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_random_stores.py",
         "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_confidential.py"
@@ -54291,8 +54439,10 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_equipment.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_midnight_edges.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/plain_store.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_feed_plan.py",
@@ -54303,6 +54453,7 @@
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
+        "inventory/tests/test_random_stores.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_filters_named.py",
         "experiments/tests/world.py"

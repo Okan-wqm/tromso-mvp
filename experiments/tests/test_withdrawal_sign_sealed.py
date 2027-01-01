@@ -59,7 +59,7 @@ class SealedSignTests(TestCase):
         client.force_login(user)
         answer = client.get(reverse('experiments:experiment_detail', args=[self.experiment.pk]), {'ui': look})
         self.assertEqual(answer.status_code, 200)
-        return re.sub(r'\s+', ' ', answer.content.decode())
+        return re.sub(r'\s+', ' ', world.page_text(answer))
 
     def test_an_outsider_is_told_nothing_and_whoever_reads_the_withdrawal_that_it_is_the_teams(self):
         self.assertIsNone(self.sign(self.outsider))

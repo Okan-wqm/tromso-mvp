@@ -15,6 +15,26 @@ from core import already
 from core.already import AlreadyRecorded
 from core.crud import done
 
+# After a round of at most so many units each says what it holds now, as after one record; the page a longer one goes back to
+# says it of them all.
+STATES_SAID = 3
+
+
+def typed_off(data, prefixes, names, here):
+    """{what names a row (the groups of `prefixes`, the pattern of a row's prefix): what was typed on it} of the rows that were
+    sent with something typed and are not among `here` any more: what the row is about moved or was closed while the round was
+    walked. `names`: the row's figure, whose 0 is no entry, then its texts."""
+    typed = {}
+    for field in data:
+        prefix, _dash, name = field.rpartition('-')
+        row = prefixes.fullmatch(prefix) if name == names[0] else None
+        if row is None or row.groups() in here:
+            continue
+        figure, *texts = (data.get(f'{prefix}-{each}', '').strip() for each in names)
+        if figure not in ('', '0') or any(texts):
+            typed[row.groups()] = (figure or next(filter(None, texts)))[:40]
+    return typed
+
 
 def save(request, header, rows, *, record, key, refused, back, shown_at):
     """Records a round that was sent, and answers it; None when nothing was recorded: the page is then drawn again, its forms

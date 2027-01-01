@@ -14,7 +14,7 @@ from farm.forms.stock import MortalityRowForm
 from farm.models import StockMovement
 from farm.stock import services as stock
 
-from ..models import Member
+from ..models import Experiment, Member
 from . import world
 from .test_batch_survival_sealed import build_past_cell
 
@@ -64,6 +64,14 @@ class MortalityRoundSealedTests(TestCase):
                 for said in ('XQZ-1', 'XQZ-2', self.sealed_batch.code, self.second_batch.code, str(self.sealed_tanks[0].pk),
                              'confidential', 'not shared'):
                     self.assertNotIn(said, text.replace('XQZ loop', ''))
+
+    def test_the_trials_care_instructions_stand_in_its_rows(self):
+        """What everyone who works its tanks must read, said where a whole hall is worked from: to who may read it."""
+        Experiment.objects.filter(pk=self.experiment.pk).update(care_instructions='Dead fish to the lab; gloves')
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                self.assertContains(self.as_(self.member).get(f'{self.url}&ui={look}'), 'Dead fish to the lab; gloves')
+                self.assertNotContains(self.as_(self.worker).get(f'{self.url}&ui={look}'), 'Dead fish to the lab; gloves')
 
     def test_a_row_sent_for_a_sealed_tank_is_answered_as_one_that_does_not_exist(self):
         client, before = self.as_(self.worker), self.deaths()

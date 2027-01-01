@@ -20,6 +20,7 @@ a few named reads that must count everything (a legal figure, a fold, the delete
 `system(reason)`, and a test names every such call site."""
 import contextvars
 import functools
+from collections import defaultdict
 from datetime import date
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -1404,18 +1405,18 @@ def hidden_places(model, places, part=None, own=False):
     cells = _provider.cells().filter(work__in=HiddenWork(part, _provider.hidden_work(part)))
     if fact and not hasattr(_provider, 'reach'):
         cells = cells.filter(~Exists(_provider.oversees()))
-    wanted = Q()
-    for unit, day in places:
-        first, last = day if spans else (day, day)
-        wanted |= Q(unit=unit, until_on__gte=first or date.min, from_on__lte=last or date.max)
-    met = list(cells.filter(wanted).values_list('unit', 'from_on', 'until_on'))
-    hidden = set()
-    for unit, day in places:
-        first, last = day if spans else (day, day)
-        first, last = first or date.min, last or date.max
-        if any(str(cell_unit) == str(unit) and until >= first and begins <= last for cell_unit, begins, until in met):
-            hidden.add((unit, day))
-    return hidden
+    days = {place: tuple(each or edge for each, edge in zip(place[1] if spans else (place[1], place[1]), (date.min, date.max)))
+            for place in places}
+    # The cells of those units over all those days in one plain condition, each place held against its unit's below: a walk
+    # asks of a thousand unit-days, and a condition a place was longer to write and to plan than to answer.
+    met = defaultdict(list)
+    for unit, begins, until in (cells.filter(unit__in={unit for unit, _day in places},
+                                             until_on__gte=min(first for first, _last in days.values()),
+                                             from_on__lte=max(last for _first, last in days.values()))
+                                .values_list('unit', 'from_on', 'until_on')):
+        met[str(unit)].append((begins, until))
+    return {place for place, (first, last) in days.items()
+            if any(until >= first and begins <= last for begins, until in met.get(str(place[0]), ()))}
 
 
 def withheld_days(row):

@@ -210,7 +210,8 @@ class PagesInEveryLanguageTests(TestCase):
                   f"{reverse('farm:water_round')}?site={self.site.pk}&include=inlet&include=equipment",
                   f"{reverse('farm:water_round')}?site={self.site.pk}",
                   reverse('farm:water_void', args=[self.sample.pk])]
-        pages += [reverse('farm:mortality_round'), f"{reverse('farm:mortality_round')}?site={self.site.pk}"]
+        pages += [f'{reverse(name)}{query}' for name in ('farm:mortality_round', 'farm:feeding_round')
+                  for query in ('', f'?site={self.site.pk}')]
         calculator = (f'?point=tank%3A{self.unit.pk}&loaded=tank%3A{self.unit.pk}&temperature_c=9&ph=7&salinity_ppt=0'
                       '&alkalinity_mg_l=80&drawn=1&dose_nahco3=20&volume_m3=1&reagents=nahco3&reagents=naoh')
         pages += [reverse('farm:water_calculator'), reverse('farm:water_calculator') + calculator,

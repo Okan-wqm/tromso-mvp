@@ -1,7 +1,8 @@
 // A round's table (templates/farm/water_round.html, mortality_round.html) in a real browser (Playwright on the machine's own
 // Chrome or Edge; skipped where there is none), in both looks, in the REAL shell with the real scripts and sheets: on a desk a
 // place is one line, its fields side by side under their columns; on a phone the mortality round's place is a card with the
-// number beside its cause and the remark under them, in sight and large enough for a glove. Test code only.
+// number beside its cause and the remark under them, in sight and large enough for a glove; the places stand behind one button
+// there, so the first place's field is in sight at once, and on a desk every button ends where the table ends. Test code only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -14,9 +15,9 @@ const CAUSES = ['Unknown', 'Infectious disease', 'Low oxygen', 'Injured while be
 const field = (name: string, control: string, extra = ''): string => `<td class="field${extra}"><label class="sr-only" for="${name}">${name}</label>${control}</td>`;
 const dead = (unit: string): string => `<tr><th scope="row"><span class="unit-code">${unit}</span> <span class="ui-cell-sub">Hall A · B-2026-001 · 1,000 fish</span></th>
 ${field(`${unit}-count`, `<input id="${unit}-count" type="text" inputmode="numeric">`)}${field(`${unit}-cause`, `<select id="${unit}-cause">${CAUSES.map((cause) => `<option>${cause}</option>`).join('')}</select>`)}
-${field(`${unit}-notes`, `<input id="${unit}-notes" type="text">`, ' dead-remark')}</tr>`;
+${field(`${unit}-notes`, `<input id="${unit}-notes" type="text">`, ' places-remark')}</tr>`;
 const heads = (...names: string[]): string => `<thead><tr>${names.map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead>`;
-const rounds = (): string => `<h1>Rounds</h1><div class="ui-table-wrap" id="dead"><table class="ui-table dead-table">${heads('Unit', 'Dead fish', 'Cause', 'Remark')}<tbody>${dead('T-01')}${dead('T-02')}</tbody></table></div>
+const rounds = (): string => `<h1>Rounds</h1><div class="ui-table-wrap" id="dead"><table class="ui-table places-table">${heads('Unit', 'Dead fish', 'Cause', 'Remark')}<tbody>${dead('T-01')}${dead('T-02')}</tbody></table></div>
 <div class="table-wrap" id="water"><table class="data-table round-table">${heads('Point', 'Temperature', 'Oxygen', 'Notes')}<tbody><tr><th scope="row">T-01 middle</th>${['t', 'o', 'n'].map((name) => field(name, `<input id="${name}" type="text">`)).join('')}</tr></tbody></table></div>`;
 
 /** Where the fields of a table's first row stand: [left, top, right, height]. */
@@ -43,3 +44,46 @@ test('a round\'s place is one line on a desk, and a card on a phone', { skip: sk
     await phone.close();
   });
 });
+
+const control = (name: string, kind = '<input type="text">'): string => `<div class="field"><label>${name}</label>${kind}</div>`;
+const LEAD = 'One row for the fish of each unit, and one for the cleaner fish beside them. '.repeat(5);
+/** templates/farm/round.html with a round's rows, its places behind the button of templates/ui/_folded_filters.html. */
+const round = (table: string, shared: string) => (look: string): string => `<h1>Round</h1><p class="panel-help">${LEAD}</p>
+<details class="ui-more"><summary><span class="ui-more-closed">Read it all</span><span class="ui-more-open">Show less</span></summary></details>
+${look === 'next' ? '<div class="ui-plates"><section class="ui-plate" data-span="12"><div class="ui-plate-body">' : ''}
+<form class="round-scope"><details class="ui-filters"><summary class="ui-btn">Test Site North · Hall A · Loop 1</summary></details>
+<div class="form-grid">${['Site', 'Department', 'System'].map((name) => control(name, '<select><option>A</option></select>')).join('')}</div>
+<div class="form-actions"><button type="submit" class="button button-ghost" id="show">Show the units</button></div></form>
+${look === 'next' ? '</div></section><section class="ui-plate" data-span="12"><div class="ui-plate-body">' : ''}
+<form class="record-form round-form"><div class="form-grid">${shared}</div>${table}
+<div class="form-actions"><a class="button button-ghost" href="/">Cancel</a><button type="submit" class="button button-inline" id="record">Record the round</button></div></form>
+${look === 'next' ? '</div></section></div>' : ''}`;
+const deadRound = round(`<div class="ui-table-wrap" id="table"><table class="ui-table places-table">${heads('Unit', 'Dead fish', 'Cause', 'Remark')}<tbody>${dead('T-01')}${dead('T-02')}</tbody></table></div>`, control('Date'));
+const fedRound = round(`<div class="ui-table-wrap" id="table"><table class="ui-table places-table">${heads('Unit', 'Feed given (kg)', 'Feed', 'Remark')}<tbody>${dead('T-01')}${dead('T-02')}</tbody></table></div>`,
+  `<div class="feeding-shared">${control('Date', '<input id="day" type="text" value="01.01.2027">')}${control('Time of the last meal', '<input type="time" value="14:30">')}${control('Meals')}</div>`);
+
+for (const [name, drawn] of [['mortality', deadRound], ['feeding', fedRound]] as const) {
+  test(`the ${name} round: the first place is in sight on a phone, and the buttons end where the table ends`, { skip: skipWithout(BROWSERS) }, async () => {
+    await each(drawn, async (look, open) => {
+      const desk = await open(1280);
+      const edges = await desk.evaluate(() => ['#table', '#show', '#record'].map((id) => Math.round((document.querySelector(id) as Element).getBoundingClientRect().right)));
+      assert.ok(Math.abs((edges[1] as number) - (edges[0] as number)) <= 1 && Math.abs((edges[2] as number) - (edges[0] as number)) <= 1, `${look}: ${JSON.stringify(edges)}`);
+      assert.equal(await desk.locator('.ui-filters').isVisible(), false, `${look}: no button on a desk`);
+      assert.equal(await desk.locator('.round-scope select').first().isVisible(), true, `${look}: the places stand open on a desk`);
+      await desk.close();
+      const phone = await open(390, true);
+      await phone.waitForFunction(() => document.querySelector('#table table')?.hasAttribute('data-cards'));
+      assert.equal(await phone.locator('.round-scope select').first().isVisible(), false, `${look}: the places stand behind their button`);
+      const seen = await phone.evaluate(() => ({
+        field: (document.querySelector('#T-01-count') as Element).getBoundingClientRect().bottom,
+        bar: Math.min(innerHeight, ...[...document.querySelectorAll('nav')].filter((each) => getComputedStyle(each).position === 'fixed' && each.getClientRects().length).map((each) => each.getBoundingClientRect().top).filter((top) => top > innerHeight / 2)),
+        wide: document.documentElement.scrollWidth - innerWidth,
+        cut: [...document.querySelectorAll<HTMLInputElement>('#day')].some((each) => each.scrollWidth > each.clientWidth),
+      }));
+      assert.ok(seen.field <= seen.bar && seen.wide <= 0 && !seen.cut, `${look}: ${JSON.stringify(seen)}`);
+      await phone.locator('.ui-filters summary').click();
+      assert.equal(await phone.locator('.round-scope select').first().isVisible(), true, `${look}: and open with it`);
+      await phone.close();
+    });
+  });
+}

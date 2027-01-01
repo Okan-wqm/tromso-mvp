@@ -66,7 +66,7 @@ class MovedOutTests(SealedPlaceTestCase):
                 answer = self.client.get(address, {'ui': look}, follow=True)
                 with self.subTest(look=look, address=address):
                     self.assertEqual(answer.status_code, 200)
-                    text = html.unescape(answer.content.decode())
+                    text = html.unescape(world.page_text(answer))
                     self.assertNotIn(CANARY, text, text[max(text.find(CANARY) - 300, 0):text.find(CANARY) + 80])
 
     def assertKeptWithTheTrial(self, record):

@@ -76,10 +76,10 @@
   },
   "rows": [
    {
-    "key": "76e6378f-c2ec-4a99-9838-fece041e6da5",
+    "key": "0e0633e7-773f-4720-b7e5-98c19e9602cb",
     "name": "Test Site North",
     "code": "TSN",
-    "href": "/sites/76e6378f-c2ec-4a99-9838-fece041e6da5/",
+    "href": "/sites/0e0633e7-773f-4720-b7e5-98c19e9602cb/",
     "type": "Landbasert anlegg",
     "status": "critical",
     "units": "1",
@@ -95,10 +95,10 @@
     "onSite": "3"
    },
    {
-    "key": "ffd2ca1e-38ef-4173-bcf6-ca83feafa9c6",
+    "key": "33e1e15b-4a4f-4581-b8b5-0125662978ea",
     "name": "Test Site South",
     "code": "TSS",
-    "href": "/sites/ffd2ca1e-38ef-4173-bcf6-ca83feafa9c6/",
+    "href": "/sites/33e1e15b-4a4f-4581-b8b5-0125662978ea/",
     "type": "Merd",
     "status": "critical",
     "units": "1",
@@ -237,7 +237,7 @@
   },
   "rows": [
    {
-    "key": "76e6378f-c2ec-4a99-9838-fece041e6da5-53e65e7a-ade9-4306-b8d9-dc0f6787989c",
+    "key": "0e0633e7-773f-4720-b7e5-98c19e9602cb-5c84b1c5-b9b2-4640-aec4-17b405078a3e",
     "item": "Test Feed (TFE)",
     "site": "Test Site North",
     "onHand": "0,00 kg",
@@ -246,7 +246,7 @@
     "note": "TS-01, under bestillingsnivået på 600 kg"
    },
    {
-    "key": "76e6378f-c2ec-4a99-9838-fece041e6da5-1f66ff53-c30c-4c1c-85e5-342dcb5ce228",
+    "key": "0e0633e7-773f-4720-b7e5-98c19e9602cb-fa0b35e7-ed01-48d5-916a-45da61c547da",
     "item": "Test Grower 4 (TG-4)",
     "site": "Test Site North",
     "onHand": "1 475 kg",
@@ -266,23 +266,23 @@
   },
   "rows": [
    {
-    "key": "3dd4387f-3278-4fbe-8c19-014a45b3ba2b",
+    "key": "39e82ca8-a8a6-41a9-afda-62fbe883eb33",
     "title": "Test long channel",
-    "href": "/messages/3dd4387f-3278-4fbe-8c19-014a45b3ba2b/",
+    "href": "/messages/39e82ca8-a8a6-41a9-afda-62fbe883eb33/",
     "text": "Test message 60 of 60.",
     "when": "23.11.2026 13:41"
    },
    {
-    "key": "28a2df13-a6b5-4776-b8a1-a70404e18da3",
+    "key": "f4c09194-f3fd-467c-abc2-99bae57f3745",
     "title": "Test channel",
-    "href": "/messages/28a2df13-a6b5-4776-b8a1-a70404e18da3/",
+    "href": "/messages/f4c09194-f3fd-467c-abc2-99bae57f3745/",
     "text": "A test message to the channel.",
     "when": "23.11.2026 12:41"
    },
    {
-    "key": "199cb758-77b6-4e8a-9209-31e1f26334b5",
+    "key": "0735277e-461e-4c8b-983c-a03eddc2d37d",
     "title": "Test Writer",
-    "href": "/messages/199cb758-77b6-4e8a-9209-31e1f26334b5/",
+    "href": "/messages/0735277e-461e-4c8b-983c-a03eddc2d37d/",
     "text": "A second test answer,\non two lines.",
     "when": "23.11.2026 12:40"
    }
@@ -298,7 +298,7 @@
   "critical": "Kritisk",
   "entries": [
    {
-    "key": "a19df37a-f8b2-4aaa-86fb-5a91d3c1c535",
+    "key": "d3b26518-de63-4493-96ab-63e1bde75bb2",
     "action": "Endret",
     "critical": false,
     "record": "Kanal · TEST-2 › TEST-P",
@@ -310,7 +310,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "8d8669c5-21ad-4fe0-be1b-90a81aa80da6",
+    "key": "0d4783e0-7fe2-4acf-bb68-c8602559d562",
     "action": "Endret",
     "critical": false,
     "record": "Kanal · TEST-2 › TEST-P",
@@ -322,7 +322,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "2b3459e0-b55b-4770-a35f-ec53960d4550",
+    "key": "d1e453d4-e7fb-4193-8f1f-61fb3395e2aa",
     "action": "Endret",
     "critical": false,
     "record": "Kunnskapsoppføring · A reviewed test statement.",
@@ -334,7 +334,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "fa90d688-e4fb-457d-b86f-e4ed85313f19",
+    "key": "3e591598-7646-41db-ad96-fdc9d8229932",
     "action": "Opprettet",
     "critical": false,
     "record": "Kunnskapsoppføring · A reviewed test statement.",
@@ -346,7 +346,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "06ae414a-ac20-49c1-9470-0b509f40450b",
+    "key": "d513e67e-b021-4eac-a130-d6b4ab3e2074",
     "action": "Endret",
     "critical": false,
     "record": "Fôringsprotokoll · Test assigned protocol",
@@ -368,18 +368,18 @@
   },
   "rows": [
    {
-    "key": "1fe37658-7c21-4d2b-8005-4a53608c728c",
+    "key": "67e61218-477b-47ab-a226-9175ec82fdf3",
     "text": "A reviewed test statement.",
     "source": "Test document (u.å.)",
-    "href": "/knowledge/entries/1fe37658-7c21-4d2b-8005-4a53608c728c/view/",
+    "href": "/knowledge/entries/67e61218-477b-47ab-a226-9175ec82fdf3/view/",
     "kind": "ok",
     "chip": "Gjennomgått"
    },
    {
-    "key": "7c81086c-795e-409c-bcc6-d4c6bd0a0e32",
+    "key": "540293ce-6a71-417c-b177-98df104a48ca",
     "text": "A test statement.",
     "source": "Test document (u.å.)",
-    "href": "/knowledge/entries/7c81086c-795e-409c-bcc6-d4c6bd0a0e32/view/",
+    "href": "/knowledge/entries/540293ce-6a71-417c-b177-98df104a48ca/view/",
     "kind": "neutral",
     "chip": "Utkast"
    }

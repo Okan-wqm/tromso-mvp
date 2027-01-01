@@ -37,8 +37,8 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
-from functools import partial
+from decimal import ROUND_HALF_UP, Decimal
+from functools import cached_property, partial
 
 from django.db.models import Case, DateField, OuterRef, Prefetch, Q, Subquery, Sum, Value, When
 from django.utils import timezone
@@ -303,11 +303,13 @@ def temperatures_at(units, pairs, now=None):
     return {(unit_id, day): book.at(units[unit_id], at) for (unit_id, day), at in moments.items()}
 
 
-def policy(units, batch_ids, first, now, read=(), ahead_days=0):
+def policy(units, batch_ids, first, now, read=(), ahead_days=0, whole=None):
     """The ration.Policy of these units (Tank, by id) and batches from the day `first` to now: the assignment rows
     in force over those days, their tables, the batches' species and the units' temperatures, read once. `read`: the
     (unit id, day) pairs whose temperature the walk may ask (its feeding days and the days asked): the sensors' values
-    at all their moments are read in one ask, not one per day."""
+    at all their moments are read in one ask, not one per day. `whole`: the policy of every row of the same units, when this
+    one is of those a person may read (`project`): a protocol's table is hidden from nobody, so its tables are taken from
+    there."""
     rows = list(ProtocolAssignment.objects.filter(Q(unit_id__in=list(units)) | Q(batch_id__in=batch_ids))
                 .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=first))
                 .select_related('unit', 'protocol__species'))
@@ -358,7 +360,8 @@ def policy(units, batch_ids, first, now, read=(), ahead_days=0):
         found = profile_assignments(units, batch_ids, first)
         return found, profiles(row.profile for row in found)
 
-    return Policy(rows, tables({row.protocol_id for row in rows}), species, temperature,
+    named, held = {row.protocol_id for row in rows}, whole.tables if whole is not None else {}
+    return Policy(rows, {**{pk: held[pk] for pk in named & held.keys()}, **tables(named - held.keys())}, species, temperature,
                   fasting=lambda unit_id, day: fasts.get((unit_id, day)), cleaner=cleaner, load_profiles=load_profiles,
                   stand_in=stand_in, too_old=platform.ration_temperature_max_age_hours)
 
@@ -368,10 +371,17 @@ class Projection:
     """A walk with the projected weight (projection.Projector): the stays, the days asked (`days`: (unit id, day)
     -> projection.UnitDay), the weighings' corrections of the batches asked about (`corrected`: (unit id, batch id) ->
     [projection.Correction]; `lineage`), and the `policy` a plan ahead of those days reads: all of it as the person looking
-    may read it (`project`)."""
-    walked: object
+    may read it (`project`). `lines`: the ledger lines walked. `walking`: () -> the walk with the windows of their FCR
+    (`walked`), which a person from whom a feeding is hidden has of the feed they may read: a walk of its own, done the
+    first time a page asks a window."""
+    lines: list
+    walking: object
     projector: Projector
     corrected: dict
+
+    @cached_property
+    def walked(self):
+        return self.walking()
 
     @property
     def days(self):
@@ -426,24 +436,25 @@ def project(unit_ids, days=(), now=None, ahead_days=0, measured_from=False, sinc
     now, days = now or timezone.now(), list(days)
     if not days:
         nothing = Projector(None)
-        return Projection(walk((), projector=nothing), nothing, {})
+        return Projection([], lambda: walk((), projector=nothing), nothing, {})
     hiding = _something_hidden()
     with _as_stored(hiding):
         unit_ids, own, beside, lines, begins = lineage(unit_ids, days, measured_from, since)
     # the units the fish beside them moved on to as well: a day's feed follows them there (farm/feeding/order.py)
     units, seen = _lineage_units(unit_ids | _units_since(lines, begins))
     days = [(unit_id, day) for unit_id, day in days if unit_id in seen]
-    # nothing is kept of a day in a cell they may not read: its weight would tell what was fed there
-    kept = set(days) - sealing.hidden_places(FeedingRecord, days) if hiding else set(days)
     with _as_stored(hiding):
         records = feedings(unit_ids, begins)
         first = min([record.date for record in records] + [day for _unit, day in days],
                     default=timezone.localdate(now, zone_of(None)))
         read = {(record.unit_id, record.date) for record in records} | set(days)
         credited = policy(units, own | beside, first, now, read, ahead_days)
-    shown = None
+    kept, shown, hidden = set(days), None, set()
     if hiding:
-        shown = policy(units, own | beside, first, now, kept, ahead_days)
+        shut = sealing.hidden_places(FeedingRecord, read)
+        hidden = {record.id for record in records if (record.unit_id, record.date) in shut}
+        kept -= shut              # nothing is kept of a day in a cell they may not read: its weight would tell what was fed there
+        shown = policy(units, own | beside, first, now, kept, ahead_days, whole=credited)
         stored = sealing.reads_as_system(WEIGHT)              # what it reads only once a day asks it, too
         credited = replace(credited, temperature=stored(credited.temperature), load_profiles=stored(credited.load_profiles))
     names = {pk: (unit if pk in seen else _restricted(unit)).code for pk, unit in units.items()}
@@ -452,14 +463,10 @@ def project(unit_ids, days=(), now=None, ahead_days=0, measured_from=False, sinc
     walked = walk(lines, records, days, projector=projector, wasted=wasted)
     # of the fish beside them the walk's word is not whole (`lineage`): never said
     corrected = {key: found for key, found in projector.corrections.items() if key[1] in own}
-    if not hiding:
-        return Projection(walked, projector, corrected)
-    theirs = {record.id for record in feedings(unit_ids, begins)}
-    hidden = [record for record in records if record.id not in theirs]
-    corrected = _as_the_person_reads(projector, walked, records, {record.id for record in hidden}, corrected)
-    if hidden:                    # the windows of their FCR: of the feed they may read
-        walked = walk(lines, [record for record in records if record.id in theirs], days, wasted=wasted)
-    return Projection(walked, projector, corrected)
+    if hiding:
+        corrected = _as_the_person_reads(projector, walked, records, hidden, corrected)
+    return Projection(walked.lines, lambda: walked if not hidden else walk(
+        lines, [record for record in records if record.id not in hidden], days, wasted=wasted), projector, corrected)
 
 
 WEIGHT = 'the feeding walk: a weight of the stock, the same whoever asks'
@@ -1535,6 +1542,27 @@ def meal_lines(unit_day, batches, today):
             for share in shares]
 
 
+def meal_of(lines):
+    """The next meal of the fish of `lines` (`meal_lines`) together, as Record meal fills it in and a round's row says it: its
+    kilos at the estimate now, to the gram (`amount_kg`), and the band's `feed` when their batches eat one; None when one of them
+    has no ration or none has a meal to come."""
+    due = [line['share'] for line in lines if line['share'].next_meal_kg is not None]
+    if not due or any(line['share'].ration_kg is None for line in lines):
+        return None
+    feeds = {share.end.band.feed for share in due}
+    return {'amount_kg': sum(share.next_meal_kg for share in due).quantize(Decimal('0.001'), ROUND_HALF_UP),
+            'feed': feeds.pop() if len(feeds) == 1 else None}
+
+
+def meal_notes(lines):
+    """What is said beside the next meals of `lines` of the temperature they are read at (REVIEW-5 P5-1), as the meal board says
+    it: each batch's source (`said`) and, for a stand-in, its warning (`stand_in`)."""
+    due = [(line['batch'].code, line['share']) for line in lines if line['share'].next_meal_kg is not None]
+    return {'stand_in': [f'{code}: {share.end.stand_in_note}' for code, share in due if share.end.stand_in_note],
+            'said': [f'{code}: {share.end.temperature_said}' for code, share in due if not share.end.stand_in_note]
+            + [f'{code}: {share.elsewhere_said}' for code, share in due if share.elsewhere_said]}
+
+
 def fast_said(share, batch):
     """What a line says of a batch's day (`why`, whether it is `fasting`, `feed_until`), the fast first whatever the
     ration's state (review 3 of core-fixes-2, F2: water outside the table hid the fast): on a day a fast covers whole,
@@ -1548,6 +1576,17 @@ def fast_said(share, batch):
         untimed = end.fast.untimed_said()
         feed_until = fasting.feed_until_text(end.until, end.fast.item.unit) + (f'. {untimed}' if untimed else '')
     return {'why': end.fast.why() if fasts else end.why(batch), 'fasting': fasts, 'feed_until': feed_until}
+
+
+def recorded_on(unit_ids, day):
+    """{(unit id, target): [the live feedings of `day`, the first entered first]} of these units, each with its feed and who
+    recorded it, as the person looking may read them: what a round's row shows beside the amount to enter
+    (farm/feeding/feeding_round.py), and what is compared with it at the save (services `_not_as_shown`)."""
+    found = defaultdict(list)
+    for record in (FeedingRecord.objects.filter(unit_id__in=list(unit_ids), date=day).select_related('feed', 'created_by')
+                   .order_by('created_at', 'pk')):
+        found[record.unit_id, record.target].append(record)
+    return found
 
 
 def untimed_on(unit_id, day, target=FeedTarget.PRODUCTION):

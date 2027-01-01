@@ -55,7 +55,7 @@ class CopiedWordsMigrationTests(MigrationTestCase):
         client.force_login(user)
         response = client.get(reverse('core:activity_log'), {'type': 'experiment'})
         self.assertEqual(response.status_code, 200)
-        return response.content.decode()
+        return world.page_text(response)
 
     def test_the_sources_words_in_a_copys_log_are_sealed_with_the_source(self):
         with connection.cursor() as cursor, transaction.atomic():  # the entries of the code now, its opening too, are not the case

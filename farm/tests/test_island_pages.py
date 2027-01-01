@@ -13,6 +13,7 @@ window, the pH's "no recent data" and the temperature's fresh newest value (the 
                                 parts and its printed report, whole pages as Django printed them (farm:water_calculator);
                                 the new look says all the classic look says (monitoring.tests.golden.says_missing)"""
 from django.contrib.auth import get_user_model
+from django.http import QueryDict
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
@@ -113,10 +114,14 @@ class IslandPagesTests(FrozenClock, TestCase):
         for language in ('en', 'nb'):
             self.client.cookies.pop(ui.COOKIE, None)
             render_next(self.client, page_url, {'point': f'tank:{self.unit.pk}'}, language)    # in this language
-            # the unit's values, as the redirect put them in the address, and a dose for the simulator
+            # the unit's values, as the redirect put them in the address, and a dose for the simulator with the volume it is
+            # mixed in: TT-01 states none, so the calculator asks for it (the suggestions, C9) and follows no dose without
             response = self.client.get(page_url, {'point': f'tank:{self.unit.pk}'})
             self.assertEqual(response.status_code, 302)
-            query = response.url.partition('?')[2] + '&dose_nahco3=40'
+            query = QueryDict(response.url.partition('?')[2], mutable=True)
+            self.assertEqual(query.get('volume_m3', ''), '')
+            query['volume_m3'], query['dose_nahco3'] = '50', '40'
+            query = query.urlencode()
             pages = {}
             for name, url in (('page', page_url), ('parts', parts_url), ('report', report_url)):
                 said = {}
@@ -135,6 +140,7 @@ class IslandPagesTests(FrozenClock, TestCase):
             self.assertIn('TT-01', pages['page'])                                   # where the values come from
             self.assertIn('class="deffeyes-ph"', pages['page'])                     # the chart, its pH labels placed
             self.assertIn('class="calc-card calc-simulator ui-marks"', pages['parts'])
+            self.assertIn('calc-steps', pages['parts'])                             # the water after the dose
             self.assertIn('data-ui="next"', pages['report'])
             for name, html in pages.items():
                 keep_page(f'calculator-{name}-{language}', html)

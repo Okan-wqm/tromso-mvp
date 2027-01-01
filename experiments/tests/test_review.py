@@ -895,4 +895,10 @@ class OneRuleTests(ReviewCase):
         raw = re.compile(r'assertNotContains\([^\n]*[XSD]QZ|assertNotIn\(b?[\'"][XSD]QZ[^\n]*\.content')
         found = [f'{path.name}:{number}' for path in sorted(pathlib.Path(__file__).parent.glob('test_*.py'))
                  for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1) if raw.search(line)]
+        # A page's text kept under a name and searched lines later (run 53104599761): a file that looks for one to be away
+        # reads no page any other way.
+        away = re.compile(r'assertNotIn\([^\n]*(?:[XSD]QZ|CANARY)')
+        found += [f'{path.name}: .content.decode()' for path in sorted(pathlib.Path(__file__).parent.glob('test_*.py'))
+                  if path.name != 'test_review.py' and away.search(text := path.read_text(encoding='utf-8'))
+                  and '.content.decode()' in text]
         self.assertEqual(found, [])

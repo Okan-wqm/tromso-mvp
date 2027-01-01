@@ -463,6 +463,10 @@
 .ui-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--space-4) var(--space-5); }
 .ui-form-grid > [data-wide] { grid-column: 1 / -1; }
 .ui-form-group { grid-column: 1 / -1; margin: var(--space-2) 0 calc(-1 * var(--space-1)); padding-top: 10px; border-top: 1px solid var(--line-hair); font-family: var(--font-display); font-size: var(--fs-body); font-weight: 600; }
+/* what a form says around its fields (RecordForm's PanelBlocks): its parts stand apart, as the fields do */
+.ui-form-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.ui-form-panel > p { margin: 0; }
+.ui-form-panel > .ui-form-group:first-child { margin-top: 0; }
 .ui-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 
 /* Chips in the new look: 13/600, square, glyph and word; ok is the word and its check in ok-text, no fill. */

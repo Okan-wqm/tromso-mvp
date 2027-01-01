@@ -295,14 +295,14 @@ class ShardTests(SimpleTestCase):
             while time.monotonic() < end:
                 sum(range(1000))
         slow = type('Slow', (unittest.TestCase,), {'__module__': 'c.tests', 'test_it': waits_long})
-        said = io.StringIO()
+        said, standing = io.StringIO(), threading.active_count()                     # (this test's own worker has one too)
         with mock.patch.object(test_runner, 'STALLED_SECONDS', 0.05), mock.patch.object(sys, '__stderr__', said):
             _index, events = test_runner.run_subsuite_timed(
                 (test_runner.SubtestsKeptRunner, 0, unittest.TestSuite([slow('test_it')]), False, False))
         self.assertIn('addSuccess', [event[0] for event in events])
         self.assertGreater(said.getvalue().count('Slow (c.tests)'), 1, 'again and again')
         self.assertIn('in waits_long', said.getvalue())
-        self.assertNotIn('stalled tests', [thread.name for thread in threading.enumerate()])
+        self.assertEqual(threading.active_count(), standing, 'the thread ends with the class')
 
     def test_a_slow_class_is_handed_to_the_workers_in_parts(self):
         slow_class = type('Slow', (unittest.TestCase,), {'__module__': 'c.tests', **{

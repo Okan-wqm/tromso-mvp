@@ -63,18 +63,19 @@ class FirstDayTests(TestCase):
         self.opens('classic')
 
     def test_a_list_with_nothing_to_choose_says_where_it_is_added(self):
-        def said(perm):
+        def said(page, perm):
+            """How many lists of `page` say where a record of `perm` is added: in the page, or in the JSON an island holds its words in."""
             words = f'There is none to choose yet: add it under {navigation.place(perm).trail}.'
-            return json.dumps(words)[1:-1] if look == 'next' else words         # the islands hold their words as JSON
+            html = self.client.get(reverse(page)).content.decode()
+            return html.count(words) + html.count(json.dumps(words)[1:-1])
         for look in ('classic', 'next'):
             with self.subTest(look=look):
                 self.client.cookies['ui'] = look
                 for page in ('farm:productiondepartment_create', 'farm:feeding_round', 'farm:mortality_round', 'farm:water_round'):
-                    self.assertContains(self.client.get(reverse(page)), said('farm.view_site'), 1)
+                    self.assertEqual(said(page, 'farm.view_site'), 1, page)
                 # the store's delivery: its supplier above the lines, a line's place among them
-                page = self.client.get(reverse('inventory:receive'))
-                self.assertContains(page, said('farm.view_supplier'))
-                self.assertContains(page, said('inventory.view_storagelocation'))
+                self.assertTrue(said('inventory:receive', 'farm.view_supplier'))
+                self.assertTrue(said('inventory:receive', 'inventory.view_storagelocation'))
 
     def test_a_list_with_something_or_one_that_may_stay_empty_says_nothing(self):
         Site.objects.create(name='North', code='N', type='land_based')

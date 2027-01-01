@@ -630,7 +630,7 @@ class DesignPageTests(PageTestCase):
                 self.client.cookies['ui'] = look
                 page = self.client.get(self.edit)
                 if look == 'classic':
-                    self.assertRegex(page.content.decode(), r'<button type="button" class="[^"]*" data-add-row>.*?Add group</button>')
+                    self.assertRegex(page.content.decode(), r'(?s)<button type="button" class="[^"]*" data-add-row>(?:(?!</button>).)*Add group</button>')
                 else:
                     self.assertNotIn('addDisabled', page.content.decode())
         self.client.cookies['ui'] = 'classic'

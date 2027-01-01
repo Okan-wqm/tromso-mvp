@@ -536,7 +536,7 @@ class BindForm(AsksClosedDays, TabbedForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['channel'].queryset = Channel.objects.select_related('device__site').order_by('device__code', 'code')
-        self.fields['target'].choices = [('', '---------'), *place_choices(units=False)]
+        self.fields['target'].choices = [('', _('Select a place')), *place_choices(units=False)]
         self.fields['target'].help_text = _('A water value goes to a sampling point or a system; a process value '
                                             '(flow, level, power…) to a piece of equipment or a system.')
         self.fields['valid_from'].help_text = _('On the clock of the place’s site. Its binding until now ends then.')
@@ -644,7 +644,7 @@ class DeviceMoveForm(AsksClosedDays, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['device'].queryset = Device.objects.select_related('site').order_by('code')
-        self.fields['target'].choices = [('', '---------'), (OUT, _('Out of the water (not placed)')),
+        self.fields['target'].choices = [('', _('Select a place')), (OUT, _('Out of the water (not placed)')),
                                          *place_choices()]
         self.fields['target'].help_text = _('A unit takes the water values at its middle point; a system takes them '
                                             'as its own water. A process value goes to a system or a piece of '

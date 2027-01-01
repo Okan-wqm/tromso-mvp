@@ -21,7 +21,7 @@ from babel.messages.mofile import write_mo
 from babel.messages.pofile import read_po, write_po
 from django.conf import settings
 from django.template.base import Origin
-from django.utils.translation import gettext_noop, templatize, to_locale
+from django.utils.translation import templatize, to_locale
 
 from . import seeded
 
@@ -35,8 +35,6 @@ KEYWORDS = {
 TRANSLATOR_COMMENT = 'Translators:'
 # What a translator is told of a text that stands in a row, not in the code; the migrations themselves are not read.
 SEEDED_COMMENT = f'{TRANSLATOR_COMMENT} a text the product writes into a row of the farm (config/seeded.py): keep its numbers and sources.'
-# Django's own texts its Norwegian catalog lacks: translated in ours, which Django asks before its own.
-DJANGOS_OWN = (gettext_noop('- Select an option -'),)          # a plain choice field's empty choice
 # Code that never shows text to people: build output, dependencies, migrations, the catalogs themselves.
 SKIPPED_DIRECTORIES = {'node_modules', 'static', 'locale', 'migrations'}
 PROJECT = 'balik-ciftligi'

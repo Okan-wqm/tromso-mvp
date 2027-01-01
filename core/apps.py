@@ -33,6 +33,11 @@ class CoreConfig(AppConfig):
         # And every form's number: typed as the page's language writes it, its own thousands taken, what reads two ways
         # refused in words, never guessed (core/numbers.py).
         numbers.install()
+        # And every select with nothing chosen, whoever built the field, says the same word.
+        from django.db.models import fields
+
+        from .widgets import CHOOSE
+        fields.BLANK_CHOICE_LABEL = CHOOSE
         # The rows about another record (by its entity type and id) are hidden with it (core.sealing ABOUT).
         from . import audit
         # What the log says about the accounts and the roles (addresses, who holds what, where a link went) is for who

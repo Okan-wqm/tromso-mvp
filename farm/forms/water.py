@@ -315,7 +315,7 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
             points = points.filter(**{owner_type_of(owner): owner})
         points = list(points)
         field = self.fields['point']
-        field.choices = [('', '---------'), *point_groups(points)] if owner is None else point_groups(points)
+        field.choices = [('', _('Select a sampling point')), *point_groups(points)] if owner is None else point_groups(points)
         self.fixed = len(points) == 1 and owner is not None
         if point is not None:
             field.initial = str(point.pk)

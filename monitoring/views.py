@@ -248,7 +248,7 @@ def _page(params, board, /, **extra):
         'sites': Site.objects.order_by('name'), 'departments': ProductionDepartment.objects.order_by('name'),
         'systems': System.objects.order_by('name'), 'all_units': Tank.objects.order_by('code'),
         'kinds': [(Tank.Kind.TANK, _('Tanks')), (Tank.Kind.POND, _('Ponds')), (Tank.Kind.CAGE, _('Cages'))],
-        'occupancies': [(read.STOCKED, pgettext('occupancy', 'Stocked')), (read.EMPTY, _('Empty')), (read.ALL, _('All'))],
+        'occupancies': [(read.STOCKED, pgettext('occupancy', 'Stocked')), (read.EMPTY, _('Empty')), (read.ALL, _('Stocked and empty'))],
         **extra})
 
 

@@ -3,14 +3,16 @@ language, numbers and dates, emails, and that the activity log is English at res
 import re
 from datetime import datetime, timezone as utc
 from decimal import Decimal
+from pathlib import Path
 from unittest import mock
 
+from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.core.management import call_command
-from django.db.models.fields import BLANK_CHOICE_LABEL
+from django.db import models
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import translation
@@ -527,13 +529,21 @@ class UserLanguageFieldTests(TestCase):
 
 
 class EmptyChoiceTests(SimpleTestCase):
-    def test_the_empty_choice_of_a_select_is_said_in_every_language(self):
-        """EXP-C4: Django's Norwegian catalog has no word for it, so every select stayed English there; ours gives it."""
-        from .widgets import DJANGO_WORDS
-        with translation.override('en'):
-            english = str(BLANK_CHOICE_LABEL)
-        self.assertIn(english, DJANGO_WORDS)                                     # Django's text as it is now, marked for ours
-        for language in LANGUAGES:
-            if language != 'en':
-                with self.subTest(language=language), translation.override(language):
-                    self.assertNotEqual(str(BLANK_CHOICE_LABEL), english)
+    """What a select says while nothing is chosen in it: words, in the person's language, the same whoever built the field. It
+    was "---------" in some forms, "- Select an option -" in others, and the latter in English on a Norwegian page (EXP-C4)."""
+
+    def test_a_field_django_builds_says_our_word(self):
+        kind = models.CharField(max_length=1, choices=[('a', 'A')])
+        fields = {'choices': kind.formfield(), 'record': forms.ModelChoiceField(queryset=Site.objects.none())}
+        for language, word in (('en', 'Choose'), ('nb', 'Velg'), ('tr', 'Seçin')):
+            for what, field in fields.items():
+                with self.subTest(language=language, field=what), translation.override(language):
+                    self.assertEqual([(value, str(label)) for value, label in field.choices][0], ('', word))
+
+    def test_nobody_writes_dashes_for_a_choice_not_made(self):
+        dashes = re.compile(r"""['">]-{3,}['"<]""")
+        root = Path(settings.BASE_DIR)
+        found = [f'{path.relative_to(root)}:{number}' for pattern in ('*/*.py', '*/*/*.py', 'templates/**/*.html')
+                 for path in root.glob(pattern) if 'test' not in path.as_posix() and 'node_modules' not in path.parts
+                 for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1) if dashes.search(line)]
+        self.assertEqual(found, [])

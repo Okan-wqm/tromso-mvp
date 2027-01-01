@@ -11,11 +11,14 @@ class PlacesForm(forms.Form):
     """A site, and a production department or a system of it: the places of a round (a GET form: the round's address). A
     round that is asked for more of them (the water round's columns) adds its own fields."""
 
-    site = forms.ModelChoiceField(label=_('Site'), queryset=Site.objects.order_by('name'), required=False)
+    site = forms.ModelChoiceField(label=_('Site'), queryset=Site.objects.order_by('name'), required=False,
+                                  empty_label=_('Select a site'))
     site.needed = True      # the round lists nothing before it is chosen: without a site the list says where one is added
     production_department = forms.ModelChoiceField(label=_('Production department'), required=False,
-                                                   queryset=ProductionDepartment.objects.none())
-    system = forms.ModelChoiceField(label=_('System'), required=False, queryset=System.objects.none())
+                                                   queryset=ProductionDepartment.objects.none(),
+                                                   empty_label=_('All production departments'))
+    system = forms.ModelChoiceField(label=_('System'), required=False, queryset=System.objects.none(),
+                                    empty_label=_('All systems'))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

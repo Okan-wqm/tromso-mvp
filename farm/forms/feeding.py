@@ -86,7 +86,7 @@ def active_feeds():
 def feed_choices(feeds, suiting):
     """The choices of `feeds`: those that suit the fish (`suiting`: their ids) first, the others under "Other active feeds" (a
     choice among them is allowed: the page says so)."""
-    choices = [('', '---------')]
+    choices = [('', _('Select a feed'))]
     if not suiting:
         return choices + [(feed.pk, feed_label(feed)) for feed in feeds]
     groups = [(_('Suitable for these fish'), [feed for feed in feeds if feed.pk in suiting]),

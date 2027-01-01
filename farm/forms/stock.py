@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm
 from core.formsets import formset_factory
-from core.widgets import DayInput
+from core.widgets import EMPTY_CHOICE, DayInput
 
 from .. import words
 from ..handling import check, fasting
@@ -354,7 +354,7 @@ class OperationForm(LooksWrong, Acknowledged, EnteredAgain, ServiceErrors, forms
             field.initial = choices[0][0]
             field.widget = forms.HiddenInput()
         else:
-            field.choices = [('', '---------'), *choices]
+            field.choices = [('', _('Select a batch')), *choices]
             field.help_text = batches_help(self.present.values())
         # The farm's today, while the unit holds fish. A unit that is empty now is recorded for a day it held them
         # (flow fault S-04): no day is assumed, the person gives it.
@@ -528,9 +528,9 @@ class CullForm(OperationForm):
         field = self.fields['reason']
         if len(groups) == 1:
             reasons, = groups.values()
-            field.choices = [('', '---------'), *((reason.value, reason.label) for reason in reasons)]
+            field.choices = [EMPTY_CHOICE, *((reason.value, reason.label) for reason in reasons)]
         elif groups:
-            field.choices = [('', '---------')] + [
+            field.choices = [EMPTY_CHOICE] + [
                 (heading, [(reason.value, reason.label) for reason in groups[cleaner]])
                 for cleaner, heading in ((False, _('Production fish')), (True, _('Cleaner fish')))]
 
@@ -1029,7 +1029,7 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
         help_text=_('Inside a medicine withdrawal the fish cannot be harvested for food: only destroyed or sent to '
                     'ensilage, which is logged as critical.'))
     loss_reason = forms.ChoiceField(
-        label=_('Why they do not go to food'), choices=[('', '---------'), *HarvestLossReason.choices],
+        label=_('Why they do not go to food'), choices=[EMPTY_CHOICE, *HarvestLossReason.choices],
         error_messages={'required': _('Say why they do not go to food: they are reported as a loss with its cause.')},
         help_text=_('Only for fish destroyed or sent to ensilage: from January 2027 they are reported as a loss, with '
                     'this cause.'))

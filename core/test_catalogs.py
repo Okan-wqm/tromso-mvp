@@ -89,13 +89,14 @@ class CatalogCompletenessTests(SimpleTestCase):
                         self.assertTrue(text.strip(), 'empty translation')
 
     def test_a_choice_fields_empty_choice_is_in_the_persons_language(self):
-        # Django's own text, which its Norwegian catalog lacks (the audit's WAT-C4: English on a Norwegian round's page).
-        from django.db.models.fields import BLANK_CHOICE_LABEL
+        # Django's own text is missing from its Norwegian catalog (the audit's WAT-C4: English on a Norwegian round's page): ours
+        # stands in its place (core.apps).
+        from django.db.models import fields
         said = {}
         for language in ('en', 'nb', 'tr'):
             with translation.override(language):
-                said[language] = str(BLANK_CHOICE_LABEL)
-        self.assertEqual(said, {'en': '- Select an option -', 'nb': '- Velg et alternativ -', 'tr': '- Bir seçenek seçin -'})
+                said[language] = str(fields.BLANK_CHOICE_LABEL)
+        self.assertEqual(said, {'en': 'Choose', 'nb': 'Velg', 'tr': 'Seçin'})
 
     def test_translations_keep_the_placeholders_and_markup_of_their_msgid(self):
         for language in catalogs.languages():

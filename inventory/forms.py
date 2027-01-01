@@ -13,7 +13,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.formsets import formset_factory, inlineformset_factory
-from core.widgets import DependentSelect
+from core.widgets import EMPTY_CHOICE, DependentSelect
 from farm.forms.equipment import WORKING_FIRST, FeederChoice
 from farm.forms.health import dose_acknowledgement
 from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
@@ -127,7 +127,7 @@ class StorageLocationForm(CodedFormMixin, TabbedForm):
         site.required = True
         site.empty_label = _('Select a site')
         self.fields['kind'].choices = [('', _('Select a kind'))] + list(StorageLocation.Kind.choices)
-        self.fields['capacity_unit'].choices = [('', '---------')] + list(StorageLocation._meta.get_field(
+        self.fields['capacity_unit'].choices = [EMPTY_CHOICE] + list(StorageLocation._meta.get_field(
             'capacity_unit').choices)
         feeders = (Equipment.objects.filter(equipment_type__category=EquipmentType.Category.FEEDING,
                                             production_department__site__isnull=False)

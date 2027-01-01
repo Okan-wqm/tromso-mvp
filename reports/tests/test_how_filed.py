@@ -8,6 +8,7 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
+from core.widgets import EMPTY_CHOICE
 from farm.stock import services as stock_services
 
 from .. import services
@@ -63,7 +64,7 @@ class HowItIsFiledTests(ReportTestCase):
                 **({} if period else {'occurred_on': day(10, 20)}))
             field = self.page(report).context['submit_form']['channel']
             self.assertEqual(field.initial, way, kind)
-            self.assertEqual(field.field.choices[0], ('', '---------'), kind)      # never one nobody chose
+            self.assertEqual(field.field.choices[0], EMPTY_CHOICE, kind)           # never one nobody chose
 
     def test_an_escape_is_filed_on_the_authoritys_own_site(self):
         report = self.escape()

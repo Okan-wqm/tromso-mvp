@@ -103,7 +103,7 @@ def since_filed(report, user):
 
 def _line(user, entry, before):
     return Line(_('Corrected') if before else entry.get_action_display(),
-                f'{capfirst(str(entry.shown_type()))} · {entry.shown_label()}', entry.created_at, entry.user_name,
+                f'{capfirst(str(entry.shown_type()))} · {entry.shown_label()}', entry.created_at, entry.recorder,
                 _log_url(user, entry), before.shown_label() if before else '')
 
 

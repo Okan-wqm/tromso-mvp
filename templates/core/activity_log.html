@@ -16,7 +16,7 @@
     <label for="f-user">{% trans "Person" %}</label>
     <select id="f-user" name="user">
       <option value="">{% trans "Anyone" %}</option>
-      {% for name in users %}<option value="{{ name }}"{% if name == filters.user %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      {% for name in users %}<option value="{{ name }}"{% if name == filters.user %} selected{% endif %}>{% if name == "system" %}{% trans "system" %}{% else %}{{ name }}{% endif %}</option>{% endfor %}
     </select>
   </div>
   <div class="field">

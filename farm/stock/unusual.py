@@ -31,6 +31,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from core import audit, platform
+from core.people import recorder
 from core.templatetags.dates import site_clock
 
 from ..models import StockOperation
@@ -271,5 +272,5 @@ def _again(operation, entries):
     return lambda: _('The same is recorded already: %(operation)s of %(date)s, %(count)s fish, %(units)s, by %(name)s '
                      '%(moment)s. If these are the same fish, do not save this.') % {
         'operation': operation.kind_label(), 'date': _day(operation.date), 'count': number(fish), 'units': units,
-        'name': operation.created_by.get_username() if operation.created_by else _('system'),
+        'name': recorder(operation.created_by),
         'moment': formats.date_format(site_clock(operation.created_at, site), 'DATETIME_FORMAT')}

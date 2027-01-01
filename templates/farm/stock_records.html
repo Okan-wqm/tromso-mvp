@@ -89,7 +89,7 @@
         <td class="num">{{ row.fish|signed }}</td>
         <td class="num">{{ row.average|grams }}</td>
         <td>{% for reason in row.reasons %}{% if not forloop.first %}, {% endif %}{{ reason }}{% empty %}—{% endfor %}</td>
-        <td>{{ operation.created_by.get_username|default:"system" }}<span class="row-sub">{{ operation.created_at|site_clock:department.site|date:"DATETIME_FORMAT" }}</span></td>
+        <td>{{ operation.created_by|recorder }}<span class="row-sub">{{ operation.created_at|site_clock:department.site|date:"DATETIME_FORMAT" }}</span></td>
         <td>{{ operation.notes }}{% if row.voided_by %}<span class="row-sub">{{ row.voided_by }}</span>{% endif %}</td>
         <td>{% if row.void_url %}<a class="op-void" href="{{ row.void_url }}" data-modal>{{ fw.void }}</a>{% elif operation.is_deleted %}<span class="ui-chip">{{ fw.voided }}</span>{% if row.again_url %} <a class="op-again" href="{{ row.again_url }}" data-modal>{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
       </tr>

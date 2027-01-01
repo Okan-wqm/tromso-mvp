@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.db.models import Q
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from .find import fold, folded
 
@@ -62,6 +62,12 @@ def refuse_same_name(form, field, value):
 def person_name(user):
     """A person as the pages name them: their full name, else their username."""
     return user.get_full_name() or user.get_username()
+
+
+def recorder(user):
+    """Who wrote or voided a record, as its row names them: their username, as the activity log keeps it; a record no person
+    wrote (the demo's, a worker's) is the system's, in the reader's language. In a template: `{{ record.created_by|recorder }}`."""
+    return user.get_username() if user else gettext('system')
 
 
 def who_can(app_label, codename):

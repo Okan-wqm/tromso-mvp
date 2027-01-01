@@ -4284,7 +4284,8 @@ the unit (its fish and book kilos), facility and approval number, transport and 
 plan it fulfilled and a badge when a handling warning was acknowledged (the average stands under the round weight, the
 transport under the facility, who recorded it under the date). Filters in the address: site,
 production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, "All years" and "Show
-voided" (struck through with the reason, counted nowhere). The page opens on the **last twelve months** (`_period` in
+voided" (struck through with the reason, counted nowhere). A row's Void, and Enter again on a voided one, are the stock
+records' own (`farm.stock.records.links`). The page opens on the **last twelve months** (`_period` in
 `farm/harvest/views.py`: the book kilos of every harvest added up are worked out from its batch's whole ledger, and a farm keeps
 its harvests for many years); dates take their place, "All years" gives every harvest there ever was, and a farm whose harvests
 are all older reads "No harvest in the last twelve months" with the way to them. 50 a page; the count line, with the period in
@@ -10444,7 +10445,8 @@ What one tab needed and the next ones will too lives in `core/`:
 - `core/text.py`: a translated word in small letters inside a sentence (`lower`), or beginning a line (`capfirst`), as the
   language writes it: Python's and Django's own follow none, and Turkish read "i̇tlaf" and "Ilaç". Templates have the same
   two and `upper` by their usual names, without loading anything (`core/templatetags/wording.py`, a builtin library). Nothing
-  else lowers or raises a label (`core/test_text.py`).
+  else lowers or raises a label (`core/test_text.py`). `{{ record.created_by|recorder }}` (`core/people.py`) is who wrote a
+  record, or the system in the reader's language.
 - `Resource.detail_template`: a read page for one record (`<prefix>/<id>/view/`, `templates/crud/detail.html`)
   for everyone who may read the tab, with Edit and Delete for those who may; the edit form needs the change
   permission, so a reader would otherwise see only the list (a library document, a knowledge entry).

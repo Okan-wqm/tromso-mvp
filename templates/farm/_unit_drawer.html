@@ -146,7 +146,7 @@
             {% if item.void_url %}<a class="op-void" href="{{ item.void_url }}" data-modal>{% trans "Void" %}</a>{% endif %}
           </div>
           <ul class="op-lines" role="list"><li>{{ record.feed }}{% if record.meals %} · {% blocktrans trimmed count meals=record.meals %}{{ meals }} meal{% plural %}{{ meals }} meals{% endblocktrans %}{% endif %}{% if record.feeder %} · {{ record.feeder.name }}{% endif %}</li></ul>
-          <p class="op-meta">{% blocktrans trimmed with name=record.created_by.get_username|default:"system" %}by {{ name }}{% endblocktrans %}{% if record.notes %} · {{ record.notes }}{% endif %}{% if record.is_deleted %} · {% blocktrans trimmed with reason=record.void_reason name=record.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}{% endif %}</p>
+          <p class="op-meta">{% blocktrans trimmed with name=record.created_by|recorder %}by {{ name }}{% endblocktrans %}{% if record.notes %} · {{ record.notes }}{% endif %}{% if record.is_deleted %} · {% blocktrans trimmed with reason=record.void_reason name=record.deleted_by|recorder %}voided by {{ name }}: {{ reason }}{% endblocktrans %}{% endif %}</p>
         </li>
         {% endwith %}{% endfor %}
       </ol>

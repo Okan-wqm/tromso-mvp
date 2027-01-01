@@ -5280,12 +5280,10 @@
           "how": "system",
           "why": "written by core.audit when the change is saved",
           "read_by": [
-            "core",
-            "reports"
+            "core"
           ],
           "shown_at": [
-            "core",
-            "reports"
+            "core"
           ],
           "unread": "",
           "unseen": ""
@@ -5549,6 +5547,7 @@
       "tests": [
         "core/test_database.py",
         "core/test_languages.py",
+        "core/test_text.py",
         "core/tests.py",
         "core/tests_account_mail.py",
         "core/tests_account_mail_worker.py",

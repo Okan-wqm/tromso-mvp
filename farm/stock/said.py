@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
+from core.people import recorder
 from core.templatetags.dates import site_clock
 
 from .. import words
@@ -140,7 +141,7 @@ def accepted(operation):
 
 
 def _name(user):
-    return user.get_username() if user else 'system'
+    return recorder(user)
 
 
 def voided_by(operation):

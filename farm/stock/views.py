@@ -32,6 +32,7 @@ from core.confirmed import ChangedMeanwhile
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
 from core.query import named
+from core.people import recorder
 from core.templatetags.dates import company_clock
 
 from ..feeding import read as feeding_read, views as feeding_views
@@ -749,7 +750,7 @@ def _voided_already(request, operation, back):
     messages.warning(request, _('%(operation)s of %(date)s was voided already by %(name)s, %(moment)s: “%(reason)s”. '
                                 'Nothing more was changed.') % {
         'operation': operation.kind_label(), 'date': services.shown_date(operation.date),
-        'name': operation.deleted_by.get_username() if operation.deleted_by else _('system'),
+        'name': recorder(operation.deleted_by),
         'moment': formats.date_format(company_clock(operation.deleted_at), 'DATETIME_FORMAT'),
         'reason': operation.void_reason})
     return done(request, back)

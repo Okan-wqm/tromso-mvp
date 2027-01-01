@@ -19,6 +19,7 @@ from core.dates import read_day
 from core.query import paged
 from core.templatetags.dates import company_clock
 from core.ui import is_next
+from core.people import recorder
 
 from ..models import ProbeDay, ProbeDayClosing, System, Tank
 from ..models.site import zone_of
@@ -68,7 +69,7 @@ def row_of(row):
                  'most %(minutes)s min)') % params,
                why_not(row), ' · '.join(filter(None, made)),
                '' if row.voided_at is None else _('voided by %(name)s on %(when)s: %(reason)s') % {
-                   'name': row.voided_by.get_username() if row.voided_by else 'system', 'when': _when(row.voided_at),
+                   'name': recorder(row.voided_by), 'when': _when(row.voided_at),
                    'reason': row.void_reason})
 
 

@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L
 from core.pagesays import squash
+from core.people import recorder
 
 from .. import words
 from ..stock.units_next import mix_chips, placement_chips
@@ -259,7 +260,7 @@ def records_props(request, context):
             notes.append(str(words.ABOVE_THE_USUAL_FEED_RATE_ACCEPTED))
         if record.is_deleted:
             notes.append(_('voided by %(name)s: %(reason)s') % {
-                'reason': record.void_reason, 'name': record.deleted_by.get_username() if record.deleted_by else 'system'})
+                'reason': record.void_reason, 'name': recorder(record.deleted_by)})
         feed = record.feed
         actions = [L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True)] if row['void_url'] else []
         if row.get('again_url'):
@@ -275,7 +276,7 @@ def records_props(request, context):
             'given': L.cell(feed_kg(record.amount_kg)),
             'meals': L.cell(record.meals or DASH),
             'feeder': L.cell(record.feeder.name if record.feeder else DASH),
-            'by': L.cell(record.created_by.get_username() if record.created_by else 'system',
+            'by': L.cell(recorder(record.created_by),
                          sub=[formats.date_format(site_clock(record.created_at, site), 'DATETIME_FORMAT')]),
             'notes': L.cell(record.notes or None, sub=notes),
         }, actions, voided=record.is_deleted))

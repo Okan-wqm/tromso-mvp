@@ -498,14 +498,14 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 241 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_text.py` and 242 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | id | uuid |  |  | system: primary key |  |  |
 | created_at | timestamp with time zone |  |  | system: author, time, version or delete mark |  |  |
 | user_id | integer | yes | auth_user (DO_NOTHING) | system: written by core.audit when the change is saved | alarms, core, experiments, farm/resources, hr, sensors | core, experiments, farm/resources, sensors |
-| user_name | varchar(150) |  |  | system: written by core.audit when the change is saved | core, reports | core, reports |
+| user_name | varchar(150) |  |  | system: written by core.audit when the change is saved | core | core |
 | action | varchar(10) |  |  | system: written by core.audit when the change is saved | config, core, core/management/commands, crud, experiments, farm, farm/health, farm/management/commands, farm/models, farm/stock, inventory, monitoring, reports, sensors, tasks, templates | config, core, crud, experiments, farm, farm/health, farm/stock, inventory, monitoring, reports, sensors, tasks, templates |
 | entity_type | varchar(50) |  |  | system: written by core.audit when the change is saved | core, experiments, knowledge, reports, sensors | core, experiments, reports, sensors |
 | entity_id | varchar(64) |  |  | system: written by core.audit when the change is saved | core, farm/management/commands, reports | core, reports |

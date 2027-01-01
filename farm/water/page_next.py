@@ -13,6 +13,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L
+from core.people import recorder
 
 from .. import words
 from ..models.water_point import owner_key
@@ -126,7 +127,7 @@ def history_props(request, context):
         sample = row.sample
         moment = formats.date_format(sample_clock(sample), 'DATETIME_FORMAT')
         voided = [_('voided by %(name)s: %(reason)s') % {
-            'reason': sample.void_reason, 'name': sample.deleted_by.get_username() if sample.deleted_by else 'system'}] \
+            'reason': sample.void_reason, 'name': recorder(sample.deleted_by)}] \
             if sample.is_deleted else []
         cells = {
             'measured': L.cell(moment, sub=voided),
@@ -135,7 +136,7 @@ def history_props(request, context):
             'source': L.cell(sample.get_source_display(), sub=[sample.notes]),
             **{parameter.code: value_cell(reading, latest=False, whole=True)
                for parameter, reading in zip(context['columns'], row.cells)},
-            'by': L.cell(sample.created_by.get_username() if sample.created_by else 'system'),
+            'by': L.cell(recorder(sample.created_by)),
         }
         actions = [L.link(row.void_url, _('Void'), 'x', danger=True, labelled=True)] if getattr(row, 'void_url', '') else []
         if getattr(row, 'again_url', ''):

@@ -338,7 +338,7 @@ def page(request, key):
     rows = [(label, new) for label, _old, new in created.shown_changes()] if created is not None else []
     return render_page(request, 'core/recorded.html', {
         'heading': _('Recorded: %(record)s') % {'record': meta.verbose_name}, 'record': record, 'rows': rows,
-        'when': created.created_at if created is not None else None, 'by': created.user_name if created else '',
+        'when': created.created_at if created is not None else None, 'by': created.recorder if created else '',
         'voided': voided, 'void_url': void_url, 'may_void': request.user.has_perm(
             f'{meta.app_label}.delete_{meta.model_name}'), 'back_url': back})
 

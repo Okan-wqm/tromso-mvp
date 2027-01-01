@@ -100,7 +100,7 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
             'link': {'href': history_url, 'label': _('See all in the activity log')} if history_url else None,
             'empty': _('No changes to show.'), 'critical': _('Critical'), 'empty_value': _('empty'),
             'entries': [{'key': str(entry.pk), 'action': str(entry.get_action_display()),
-                         'critical': entry.severity == 'critical', 'by': by(entry.user_name), 'when': when(entry.created_at),
+                         'critical': entry.severity == 'critical', 'by': by(entry.recorder), 'when': when(entry.created_at),
                          'changes': [{'label': str(label), 'old': None if entry.action in ('create', 'void', 'invite', 'password')
                                       else (str(old) if old else None), 'new': str(new) if new else None}
                                      for label, old, new in entry.shown_changes()]}

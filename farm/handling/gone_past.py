@@ -25,6 +25,7 @@ from core.dates import company_zone, read_day
 from core.query import paged
 from core.ui import is_next
 from core.text import capfirst
+from core.people import recorder
 
 from ..feeding import read as feeding_read
 from ..health import read as health_read, services
@@ -228,7 +229,7 @@ def rows_of(keys, user):
             record, url = _named('stock operation' if ack.operation_id else 'treatment', given, user)
             about = about or (sorted({line.batch_id for line in ack.operation.movements.all()}, key=str)
                               if ack.operation_id else reached.get(ack.treatment_id, ()))
-        rows.append(Row(ack, at, by.get_username() if by else 'system', said, record, url,
+        rows.append(Row(ack, at, recorder(by), said, record, url,
                         tuple(sorted(codes[pk] for pk in about if pk in codes)), voided, source, unread))
     return rows
 

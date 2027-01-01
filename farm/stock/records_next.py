@@ -4,6 +4,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from core import listprops as L
+from core.people import recorder
 from core.templatetags.dates import site_clock
 
 from .. import words
@@ -29,7 +30,7 @@ def _row(row):
                             chips=[L.chip('critical', said) for said in row['accepted']]),
         'fish': L.cell(signed(row['fish'])), 'average': L.cell(grams(row['average'])),
         'reason': L.cell(', '.join(row['reasons']) or DASH),
-        'by': L.cell(operation.created_by.get_username() if operation.created_by else 'system',
+        'by': L.cell(recorder(operation.created_by),
                      sub=[formats.date_format(site_clock(operation.created_at, site), 'DATETIME_FORMAT')]),
         'notes': L.cell(operation.notes or None, sub=[row['voided_by']]),
     }, actions, voided=operation.is_deleted)

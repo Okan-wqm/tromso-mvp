@@ -335,6 +335,12 @@ class AuditLog(models.Model):
         # (core.database). It is not in the access matrix, so only the platform admin has it.
         permissions = [('browse_database', 'Can browse the database')]
 
+    @property
+    def recorder(self):
+        """Who did it, as a page names them: the name as it was then; the system's own work in the reader's language (the row
+        keeps 'system' for it, core.audit)."""
+        return gettext('system') if self.user_id is None and self.user_name == 'system' else self.user_name
+
     def __str__(self):
         return f'{self.user_name} {lower(self.get_action_display())} {self.entity_type} {self.entity_label}'
 

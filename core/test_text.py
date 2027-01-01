@@ -19,6 +19,7 @@ from farm.water import parameters
 from farm.water.read import Observation, Origin, Reading
 from monitoring.cards import render
 
+from .models import AuditLog
 from .text import capfirst, lower
 
 
@@ -83,6 +84,15 @@ class OneWayTests(SimpleTestCase):
             self.assertEqual(page.render(words), 'itlaf İlaç İP &lt;i&gt;')
         with translation.override('en'):
             self.assertEqual(page.render(words), 'i\u0307tlaf Ilaç IP &lt;i&gt;')
+
+    def test_who_wrote_a_record_is_said_in_the_readers_language(self):
+        page = Template('{{ nobody|recorder }} {{ person|recorder }}')
+        person = SimpleNamespace(get_username=lambda: 'kari')
+        for language, system in (('en', 'system'), ('tr', 'sistem')):
+            with translation.override(language):
+                self.assertEqual(page.render(Context({'nobody': None, 'person': person})), f'{system} kari')
+                self.assertEqual(AuditLog(user_name='system').recorder, system)
+                self.assertEqual(AuditLog(user_name='kari').recorder, 'kari')                # an account gone since
 
     def test_no_other_way(self):
         found = set()

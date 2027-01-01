@@ -13,6 +13,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L
+from core.people import recorder
 from core.templatetags.dates import company_clock, site_clock
 
 from .. import words
@@ -27,7 +28,7 @@ def _day(day):
 
 def _voided(record):
     return _('voided by %(name)s: %(reason)s') % {
-        'reason': record.void_reason, 'name': record.deleted_by.get_username() if record.deleted_by else 'system'}
+        'reason': record.void_reason, 'name': recorder(record.deleted_by)}
 
 
 # ---- Treatments ------------------------------------------------------------------------------------
@@ -119,7 +120,7 @@ def _by(treatment, past=()):
     if treatment.is_deleted:
         sub.append(_voided(treatment))
     chips = [L.chip('critical', str(words.HANDLING_WARNING_ACKNOWLEDGED))] if treatment.acknowledgements.all() else ()
-    return L.cell(treatment.created_by.get_username() if treatment.created_by else 'system', sub=sub, chips=chips)
+    return L.cell(recorder(treatment.created_by), sub=sub, chips=chips)
 
 
 def treatments_props(request, context):
@@ -230,7 +231,7 @@ def _count_row(row):
         'fish': L.cell(count.fish_counted),
         'adult': stage('adult_females', count.adult_females), 'mobile': stage('mobile', count.mobile),
         'attached': stage('attached', count.attached),
-        'by': L.cell(count.created_by.get_username() if count.created_by else 'system', sub=sub),
+        'by': L.cell(recorder(count.created_by), sub=sub),
     }, actions, voided=count.is_deleted)
 
 

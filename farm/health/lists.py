@@ -12,6 +12,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from core import listprops as L
+from core.people import recorder
 from core.templatetags.dates import site_clock
 
 from .. import words
@@ -67,7 +68,7 @@ def _closed(event):
     sub = [truncatechars(event.outcome, 80) if event.closed_on and event.outcome else '']
     if event.is_deleted:
         sub.append(_('voided by %(name)s: %(reason)s') % {
-            'reason': event.void_reason, 'name': event.deleted_by.get_username() if event.deleted_by else 'system'})
+            'reason': event.void_reason, 'name': recorder(event.deleted_by)})
     if event.closed_on:
         return L.cell(formats.date_format(event.closed_on, 'DATE_FORMAT'), sub=sub)
     return L.cell(chip=L.chip('accent', str(words.OPEN_2)), sub=sub)

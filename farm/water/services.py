@@ -43,12 +43,12 @@ from farm.models.health import FloorOrigin
 from farm.models.water import (BASIS_COLUMNS, NBS, PH_SCALE_COLUMNS, PHOSPHATE_UNIT_COLUMNS, PhosphateUnit, PhScale,
                                ProbeDayHow)
 from farm.models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, site_of
-from farm.stock import dates
+from farm.stock import dates, read as stock_read
 from farm.stock.services import AlreadyRecorded, lock_fish
 from farm.stock.unusual import fingerprint
 
 from . import messages, parameters, sources, unusual
-from .degree_days import zone_key
+from .degree_days import unmeasured_since, zone_key
 from .read import (POINT_RELATED, WINDOW, Context, counts_at, gives_value, late_results_of, middles_over, oxygen_basis,
                    ph_on_nbs, salted_in_waters, tiers, tiers_over)
 
@@ -472,13 +472,16 @@ def _fish_of(points, measured_at, replaced=None):
     temperature counts in the degree-days of the withdrawals of the fish of the point's unit, or of the units of its
     system on its day, from that day on, so a backdated or voided one can bring a harvest inside a withdrawal or free fish held today.
     Their batches and units are locked first, as a stock operation locks them (farm.stock.services.lock_fish); a point of
-    equipment holds no fish. `replaced`: the sample voided in the same write, whose fish are locked together with these."""
+    equipment holds no fish. `replaced`: the sample voided in the same write, whose fish are locked together with these. And
+    the fish that left since, which it counts for too (`were_there`)."""
     day = local_time(measured_at, points[0]).date()
-    reached = units_reached(((point, None) for point in points), day)
+    places = [(point, None) for point in points]
+    reached, before = units_reached(places, day), [(places, day)]
     if replaced is not None:
-        was = local_time(replaced.measured_at, replaced.point).date()
-        reached, day = reached | units_reached([(replaced.point, None)], was), min(day, was)
-    units, batch_ids = lock_fish(reached, day)
+        was, place = local_time(replaced.measured_at, replaced.point).date(), [(replaced.point, None)]
+        reached, day = reached | units_reached(place, was), min(day, was)
+        before.append((place, was))
+    units, batch_ids = lock_fish(reached, day, also=lambda: set().union(*(were_there(*each) for each in before)))
     return batch_ids, dates.earliest_today(units.values())
 
 
@@ -499,6 +502,24 @@ def units_reached(places, first):
             system_ids.add(system.pk if system is not None else point.system_id)
     # as stored: read as the person, a trial's tank on the loop was left out of the guard
     return unit_ids | loops.units_ever_in(system_ids, datetime.combine(first - DAY, time.min, tzinfo=UTC))
+
+
+def were_there(places, day):
+    """{batch id} of the fish in the units of `units_reached` on the days nobody had measured at `places` before `day`, up to
+    now, those that left before `day` among them. Such days are counted at the species' assumed temperature, but no higher
+    than the first one measured after them, whether the fish are still there or not (farm/water/degree_days.py `unit_cap`):
+    so a first cold sample in a tank moves the withdrawal of the fish that left it before. The withdrawal guard was not told
+    of them: it brought a harvest of theirs inside a withdrawal with nobody asked (found 1.1.2027). Each place by its own
+    days: another place of the unit may have been measured meanwhile, and a batch too many is only asked about."""
+    places = [(point, system) for point, system in places if system is not None or point.unit_id or point.system_id]
+    since = unmeasured_since([point for point, _system in places if point is not None],
+                             [system for point, system in places if point is None], day)
+    first = {}
+    for point, system in places:
+        began = since[(sources.POINT, point.pk) if point is not None else (sources.SYSTEM, system.pk)] or date.min
+        for unit_id in units_reached([(point, system)], day):
+            first[unit_id] = min(began, first.get(unit_id, began))
+    return {batch_id for _unit_id, batch_id in stock_read.there_since_each(first)}
 
 
 # ---- probe days: a temperature probe's closed days (farm.models.ProbeDay) --------------------------------------
@@ -836,7 +857,9 @@ def backfill_probe_days(user, *, units, first, last, reason, withdrawal_ack=None
 
     reached = {unit.pk for unit in units} | units_reached(
         ((point, system) for _target, point, system, _clock in places), first)
+    measured = [(point, None if point is not None else system) for _target, point, system, _clock in places]
     return withdrawal.guarded_units(user, reached, first, write, seen=withdrawal_ack,
+                                    also=lambda: were_there(measured, first),
                                     record_of=lambda rows: rows[0])
 
 
@@ -877,4 +900,5 @@ def correct_probe_day(user, row, reason, withdrawal_ack=None):
 
         reached = units_reached([(row.point, row.system)], row.day)
         return withdrawal.guarded_units(user, reached, row.day, write, seen=withdrawal_ack,
+                                        also=lambda: were_there([(row.point, row.system)], row.day),
                                         record_of=lambda _made: row)

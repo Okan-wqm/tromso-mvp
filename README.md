@@ -709,7 +709,8 @@ batches (with the supplier, its batch number and the strain), kind, fish, averag
 record (an escape's, a delivery's, a harvest's, an opening balance's), what was accepted, the notes and who. Filters: site,
 unit, batch, supplier, strain, kind (an escape and an opening balance are kinds of their own), days, voided too; all in the
 address. **Void** and **Enter again** are the drawer's own. Download gives every line of the records shown, a row each (CSV,
-or for Excel). Read with view on the stock operations; an operation is listed through the lines the person may read, and a
+or for Excel), read in one statement and sent as it is read, so ten years of them (290,000 lines) are a file, not a page
+that never opens (`core.csvfile.answer`, `long`). Read with view on the stock operations; an operation is listed through the lines the person may read, and a
 unit whose fish data is withheld offers no link. The words of an operation come from one place, `farm/stock/said.py`, and
 its reading from `farm/stock/records.py`: the drawer and the page say the same.
 
@@ -851,6 +852,25 @@ none); a stock write's capacity and size questions read one walk inside its lock
 walk of its unit. `farm/tests/test_estimate_walk.py` pins the statements against the number of units (6 against 24) and
 prints the cost of Production units, a transfer's and a mortality's dialog and a feeding write on a farm of 40 units
 with 400 days of feedings.
+
+**What a read costs after ten years.** A page and a save read the fish of the days they are about, never the batches that
+left the units before them (measured on an invented farm of 300 units with ten years behind it: a mortality's save worked for more
+than a minute on closed batches). `farm.stock.read.there_since(units, day)` is the one answer to "which batches were in these
+units from this day on": those whose fish are there now, and those with a live line there dated that day or later, for
+fish leave by a line, so a batch that is gone was last there on the day of its last line. Its batches (`batches_since`, less those hidden
+from the person) are what every fold for a day or a span reads: a day's stock, its movements, the check of a write's
+timeline, a dialog's fish that left lately, a system's biomass, the feeding walk. The walk of an estimate reads the fish of the days
+asked, the units they were in since it begins and the batches beside them there (`farm.feeding.read.lineage`: a unit's feed is
+split by the book weight of all its fish, and a batch's book is the fold of its own lines, so nothing further is
+needed; what the walk would say of the batches beside them is not whole and is not said). When fish were last fed is asked of the
+newest day of each stay, not of every feeding in it. A page's GET reads the lines of a batch once, however many of its
+readers fold them, and where fish are now from one sum of every unit (`read_once`, `ReadOnceMiddleware`); a request that may write
+keeps nothing, and a write reads its fish anew after its locks. **Nothing is stored beside the books**, so nothing can disagree with them. The feed of a day is summed by
+the database for one figure alone, the feed conversion of the units list and the drawer (shown with two decimals and used
+nowhere else); whatever is stored, filed, exported or held against a limit splits each feeding by itself.
+`farm/tests/test_reads_of_the_days_asked.py` holds the figures to those of the whole history, and THE guard: years of
+closed batches put behind a small farm add no row to what the pages and the saves of daily work read (rows are counted,
+never time). A new reader that asks `batches_ever_in` where it means "since this day" fails it.
 
 **The ledger.** A batch holds its identity and origin, no count. An operation (`StockOperation`) is what
 a person did, with its date; its lines (`StockMovement`) say how many fish of which batch came into (+)
@@ -1109,7 +1129,7 @@ answers for many units at once (the table is `monitoring/read.py`'s docstring):
 | Card figure | Owner |
 |---|---|
 | fish, average g, biomass, volume, density, capacity, over capacity, since, deaths, culls, survival, last weighed, batches | `UnitStock` (farm/stock/read.py), `stock_of` |
-| ration, fed today, remaining, next meal, why there is no ration (a fast too), weigh soon or now | `feeding.read.figures(details, ration=True)`: one walk of the projected weight for all the cards, then `meal_lines` and `drift`, which the meal board prints too |
+| ration, fed today, remaining, next meal, why there is no ration (a fast too), weigh soon or now | `feeding.read.figures(details, ration=True)`: the rations of all the cards in one walk from their last measured points, then `meal_lines` and `drift`, which the meal board prints too |
 | bFCR, eFCR, last fed, feed rate, feed in use | `UnitFeeding`, `Week` |
 | water per parameter with age and status | `water.read.points_water`: one `latest()`, the middle point of a simple card, every active point of a detailed one |
 | medicine withdrawal | the registry's one bulk answer (`harvest.views.withdrawals`), with the stock right, as Production units |
@@ -1743,9 +1763,9 @@ calculator" link.
 **Measured at 100 units** (a throwaway test database, the test client, 100 stocked units with water and 19 days of feeding each; the
 real figures need the live farm): a simple card page costs 48 queries (264 ms of them), the fragment 43, a detailed page 55 and its
 fragment 50, the 204 path 7 queries and 20 ms; the render takes 1.7 to 2.8 s and the body 395 to 548 KB (about 4 to 5 KB a card), so
-the time is Python and template work, not the database: the change token is what spares an unchanged poll, and a measured slow
-screen would first bound the feeding walk (`project` reads every feeding of the lineage) or cache the rendered card, never the other
-way round. The queries stay equal from 6 to 100 units (pinned at 6 and 24 in `monitoring/tests/test_budget.py`). `CONN_MAX_AGE` is
+the time is Python and template work, not the database: the change token is what spares an unchanged poll. The feeding walk is bounded
+since (Production units, "What a read costs after ten years"); a measured slow screen would next cache the rendered card, never the
+other way round. The queries stay equal from 6 to 100 units (pinned at 6 and 24 in `monitoring/tests/test_budget.py`). `CONN_MAX_AGE` is
 left alone: the queries are a tenth of the time, so there is no evidence for it.
 
 **Made faster without a cache** (2026-11-22, on the dev data: 25 units, 20 stocked, 899 feedings, 232 sensor bindings).
@@ -1756,7 +1776,8 @@ reads the moments the walk can ask (the days a protocol is in force for, not eve
 (`Series.prefetch`, `sources.values_at`, two queries; on the dev wall the walk asks for 18 moments, 155 were read before
 the days were restricted and 18 are now); one failing ask fails every moment of it together, so those moments are then asked one by one as before and
 a failure costs only the moments it hits; (2) the last feeding (`last_fed_of`) built every feeding of the lineage as a
-record with its unit, department and site; it now reads them once, every column, weighs each as a plain row by the same
+record with its unit, department and site; it now asks for the newest day fed of each stay and reads that day's feedings
+(and the day's before: a meal without a time counts to the end of its day) once, every column, weighs each as a plain row by the same
 `fed_moment` and builds only the winners from those very rows (one snapshot: a feeding voided or changed meanwhile can
 neither break the answer nor split a moment from its record); (3) the feeding walk scanned every share of the fold for
 each unit of each day; it groups them by unit once per step (`fold._by_unit`); (4) a wall read its units' own-water
@@ -2304,9 +2325,12 @@ times and feeding windows, fasting and medication calendars, catch-up of missed 
 hysteresis and manual band pins, rate adjustments and FCR overrides per assignment, a learned FCR from the realised
 intervals, forecasts and the production plan.
 
-**Read for many units.** `feeding.read.figures(stock, details=(), ration=False)` answers for any number of units in one walk of
-the projected weight: for each unit of `details` its last 7 days (`weeks`: two queries for all of them, the records of the days
-and the feed in use), today's ration and the corrections of its weighings; with `ration`, today's ration of every unit with fish.
+**Read for many units.** `feeding.read.figures(stock, details=(), ration=False, corrected_from=None)` answers for any number of
+units in the same few walks, each no longer than it needs: the feed of every stay for its feed conversion, today's rations from the
+last measured points (`rations_today`: every unit with fish with `ration`, else the units of `details`), and for each unit of
+`details` its last 7 days (`weeks`: two queries for all of them, the records of the days and the feed in use). Only a page that
+lists weighings and says what each corrected (the drawer, with `corrected_from` the first day it lists) has the whole lives of
+those fish walked.
 The drawer, the meal board and the monitoring cards all read it. The meal board's per-batch lines and the weigh soon or now
 drift live in `feeding.read` (`meal_lines`, `drift`), and the board and the cards print the same lines. A person who may not read
 the feeding records is not given the figures (`feeding.views.unit_figures`).
@@ -3905,6 +3929,24 @@ offers no action, and `check_inventory` names it too (INV-3: it refused every la
 lot left without live lines is voided with it, so its number can be delivered again with another expiry. A
 correction is a void and a new entry; nothing is edited.
 
+**The book is read from its counts, not from the farm's first day** (the ten-year speed work: `inventory/read.py`
+`folds_since`). On a farm of ten years the Storage page read 547,772 rows, nearly all of them feedings, and worked 40
+seconds; the Start page and the Feed plan waited for the same. A count sets its location to what was counted, so a
+page that asks for today, or for the correction window, reads each location's lines from its last count before that,
+and a site's feeding from the last day whose counts leave nothing unknown of what feeding drew before
+(`Folded.begins`, `Folded.begun`): every location of the site where the item was kept counted that day, or holding
+nothing (a silo moved out or counted at 0). It is the same drawing, begun later: nothing is stored, no figure is
+rounded, and a day the book was not read to is refused, never answered (`fold.NotRead`). Feeding given between the
+first counts of one morning, drawn from one location already counted and one not yet, makes that day no beginning, and
+an earlier one is taken. A farm that counts one silo at a time, or never, is read from the item's first line, as an
+item's own page and a lot's trace always are; there a day's feeding of a site comes from the database as one sum,
+except on the days with a count, where each feeding has its place before or after it. **A silo emptied by feeding and
+never counted again holds the feed it kept to that at its site** (only its book, drawn, says that it is empty): count
+it, at 0, before it is taken out of use; the Overview names one that its site's last count passed over, with the day
+of its last draw and Count a location (`Folded.emptied`). `read.folds` is the plain reading, every line and every
+feeding from the first day: `check_inventory` uses it, and every store test ends by holding the one against the other
+(`inventory/tests/whole.py`; random stores in `test_read_from_counts.py`).
+
 **The page** has four tabs in the address (`?tab=`) and the actions Receive delivery, Transfer, Issue, Write
 off, Return to supplier and Count a location, each a dialog (the shared dialog or a page, the server's
 reasons on their fields, back to the page it came from):
@@ -4145,9 +4187,12 @@ department and site, batch and species, fish, round weight, average weight (roun
 rest of the book), the **difference** in kg and % of the book, the unaccounted loss of a harvest that emptied
 the unit (its fish and book kilos), facility and approval number, transport and vessel, who recorded it, the
 plan it fulfilled and a badge when a handling warning was acknowledged. Filters in the address: site,
-production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, and "Show voided"
-(struck through with the reason, counted nowhere); 50 a page; the count line ("2 harvests · 510 kg round weight, 490 kg in the
-book") and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
+production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, "All years" and "Show
+voided" (struck through with the reason, counted nowhere). The page opens on the **last twelve months** (`_period` in
+`farm/harvest/views.py`: the book kilos of every harvest added up are worked out from its batch's whole ledger, and a farm keeps
+its harvests for many years); dates take their place, "All years" gives every harvest there ever was, and a farm whose harvests
+are all older reads "No harvest in the last twelve months" with the way to them. 50 a page; the count line, with the period in
+words ("2 harvests · 510 kg round weight, 490 kg in the book · the last twelve months, from 01.01.2026"), and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
 difference). Fish that were destroyed or sent to ensilage are never added up with fish for food: the count line says their
 kilos apart ("· 190 kg not for food") and a batch or a site that has both has two totals (HRP-3; `not_for_food` is the one
 place it is asked, the reports to the authorities read it too). Everything is computed on read (`farm/harvest/read.py`): the totals from one fold of the live harvests the
@@ -4411,7 +4456,7 @@ happened).
   unit; where a day leaves a doubt the day counts in both units (over-warned, never under-warned). The ledger is
   indexed once for every unit asked (`Paths`; a test counts the reads of ledger lines, not seconds), and the pages'
   `figures()` hands the reader the lines its own walk folded, so the units list, the drawer, the plans and a wall of
-  cards cost no query more than before (`monitoring.tests.test_budget`);
+  cards read the ledger once for it (`farm/tests/test_fast_of_the_unit.py`, `monitoring.tests.test_budget`);
   never a unit the fish were not in, nor their old unit after they left it, so a sibling tank fed after a split does
   not break the fast of the fish that were moved, and the least-fasted fish of a mixed unit decide. The sentence, the
   acknowledgement row (`handling_acknowledgements.feeding`, farm 0039, which goes back only while no row names a
@@ -4814,17 +4859,22 @@ corrected temperature or a backdated transfer changes it at once:
   moved; a held lot of cleaner fish never makes another lot held (sharing a unit with held cleaner fish carries no
   hold onward), and the harvest dialog of the production fish beside them says it as one note per cleaner batch with
   its latest end: no warning, no acknowledgement, no change of the earliest date.
-  **What a reader loads is bounded by the holds in force, not by the farm's history** (`Reader`): the courses that
-  are not provably over (a medicine whose rows are all in days, one of them for every species, is over by the
-  calendar; a degree-day row or a species that may have no row needs the fish read), the batches they can have
-  exposed, and, of the withdrawals still in force in the window asked, the batches they can have reached
-  (`farm.stock.read.reach` over `spans()`: one grouped query of the live ledger says who was where). A batch that
-  only shared a unit long before, or with fish that were never held, is not read. A course of UNKNOWN end is in
-  force for the days the platform owner set (below), and its fish are read for as long. The queries do not grow with the units or the
-  batches (the units list, a drawer, the plans, the cards, the Treatments list and a guard cost the same for 6
-  units as for 24: `farm/tests/test_withdrawal_lots.py`, the ten cases of the rule and the recorded counts), and
-  the batches read and locked do not grow with the generations of fish long gone
-  (`farm/tests/test_withdrawal_combined.py`, `HistoryTests`);
+  **What a reader loads is read back from the fish asked, not from the farm's history** (`Reader`; the plain argument is its
+  docstring): a hold comes to fish by a course where they were or from fish they shared a unit with, so the batches it can
+  have come from are followed back unit by unit, never forward in time, each to the last day it could still pass one on
+  (`farm.stock.read.Spans.upstream`); only the courses and the medicated feedings given where those were, by then, are read,
+  of any age. It may read too much, never too little: the spans it follows are never shorter than the stays, and
+  `farm/tests/test_withdrawal_read_back.py` asks every unit, harvest and guard of its farms twice, read back and with the
+  whole farm followed (fish mixed, a unit shared for a day, a course before a split, a void in the middle, a floor, a hidden
+  trial). Of those courses the ones provably over are left out (a medicine whose rows are all in days, one of them for every
+  species, is over by the calendar; a degree-day row or a species that may have no row needs the fish read), and, of the
+  withdrawals still in force in the window asked, the batches they can have reached are read (`Spans.reach`). A guard asks
+  the same of every batch the fish written about can have reached since its first day, the same fish before and after the
+  write; the lock of a write is as wide as before. A course of UNKNOWN end is in force for the days the platform owner set
+  (below), and its fish are read for as long. The queries do not grow with the units or the batches (the units list, a
+  drawer, the plans, the cards, the Treatments list and a guard cost the same for 6 units as for 24:
+  `farm/tests/test_withdrawal_lots.py`, the ten cases of the rule and the recorded counts), and the batches read and locked
+  do not grow with the generations of fish long gone (`farm/tests/test_withdrawal_combined.py`, `HistoryTests`);
 - **given before the fish came** (HLT-2; "Medicine before the fish came", above): every lot of the batch from its first day
   is exposed; its degree-days count from the day after the arrival, and the words say so;
 - **per species**: the medicine's row for the batch's species, else its row for every species, else the end is
@@ -4951,7 +5001,10 @@ corrected temperature or a backdated transfer changes it at once:
     counted as 0 °C: set the species' assumed temperature in Reference data › Species.").
   - **The rules are the platform owner's settings** (Platform settings › Degree-days: the hours a probe day needs, how
     long a reading stands, the days that cap an assumption, the tolerance), registered in the withdrawal gate: a
-    change goes through the guard and asks when it would free fish held today.
+    change goes through the guard (`withdrawal.guarded_ceiling`), which asks when it would free fish held today, hold
+    again a course that was over, or bring a harvest recorded since inside it. Asked of, and locked, is every batch that a
+    withdrawal counting a day nobody measured ever held a lot of, of any age (`moved_by_a_setting`; until 1.1.2027 only
+    the batches of those in force that day).
 
   With the batch in several units that day, the lowest counts (a unit not closed yet makes the day not closed), **a unit
   nothing was measured in that day included**: it counts as a day with nothing measured does, at the species' assumed
@@ -5062,9 +5115,15 @@ never in a unit of the move and the lock in common comes from the reach alone, w
 unseen harvest when the reach is cut out; a sample in the treated tank today locks fish held by sharing elsewhere
 through the holds alone, and a grading takes these locks first, as every write does). It is bounded by the day of
 the write and the holds in force, not by the
-history. A write of reference data (a feed's type, a species' assumed temperature, a sampling point, the ceiling) is
+history, but for a withdrawal in degree-days: that one is followed whether it is over or not, for the write itself can
+move its end to a later day (a tank's first temperature counts for the days before it) and hold again the fish that
+shared a tank with its batch, wherever they are now; no number of days bounds it, as a day at 0 °C adds nothing
+(`withdrawal.held_with`; what is said of a withdrawal that is over does not change). A write of reference data (a feed's type, a species' assumed temperature, a sampling point, the ceiling) is
 not a dated record: its guard reads from the day it reaches the fish, however long ago, so every recorded harvest it
 puts inside a withdrawal is asked about; a dated record's guard reads from the first day of the correction window.
+**A temperature reaches back.** The days nobody measured before it count no more than it does, for the fish that were in
+the tank on them, there still or not: a sample, its void and a probe day backfilled or corrected are asked about, and lock,
+those that have left since the last day measured at the place too (`farm.water.services.were_there`).
 **What blocks a delete** (`held_reached`): a unit, a loop or a species waits while a lot held today would be moved
 by it: the unit holds such a lot; the withdrawal's batch was exposed in it (without the unit the course reached
 nobody); or, for a degree-day withdrawal, its batch was in the unit since the course's last day (its water counts for
@@ -5958,8 +6017,8 @@ count every unit by design, for whoever may read reports; and the reads of the p
 `unit_counts`, `Presence`: the Assignments tab's fish, the assignment and harvest forms' batch choices,
 `offered_day`) count a stocking dated before a cell for everyone, outsider and holder alike, as main did.
 
-The feeding walk with the projected weight (`farm.feeding.read.project`) follows a batch into every unit it was ever
-in. **The weight it gives is the stock's, one figure whoever reads it** (FED-LATE-1), as density's is: every feeding of
+The feeding walk with the projected weight (`farm.feeding.read.project`) follows a batch into every unit it was
+in since the walk begins. **The weight it gives is the stock's, one figure whoever reads it** (FED-LATE-1), as density's is: every feeding of
 the lineage is credited by the table and the temperature in force where it was given, as stored, on every page that shows
 it: the meal board and Record meal's prefill (`next_meal`), Records by unit and day, Production units' feeding column and
 drawer, the monitoring cards and the attention ladder's "weigh now" (`figures`), Production plans and the batch plan
@@ -6124,7 +6183,8 @@ says its zone.
 **Due** (`reports/due.py`, read from the records, never stored). Which reports a site owes follows its **production form**
 (Facility › Sites, Reports tab), its type and the fish it held in the period (a week or month without fish of the kind owes
 nothing); it is listed from its **reports-from** date to the last closed period, minus the filed ones, a draft staying listed
-with its deadline and an **Overdue** mark. A site that holds fish and has no reports-from date, no production form or a species with no official code (not known to be
+with its deadline and an **Overdue** mark. Whether its fish were there is read for all the years at once, a row a stay
+(`farm.stock.read.Presence.whether`), and the harvests as the days fish went to a facility, never line by line. A site that holds fish and has no reports-from date, no production form or a species with no official code (not known to be
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
@@ -7051,7 +7111,9 @@ the device.
   (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm rule's rate and the replay all
   go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a week (or the look-up's own
   floor: the binding's start, the channel's freshness), inside one constant time envelope, so TimescaleDB plans only
-  those chunks; only a look-up that found nothing there looks further, down to its own floor. A chart's raw parts are
+  those chunks; only a look-up that found nothing there looks further, down to its own floor. Moments more than a month
+  apart are asked in a statement a stretch (`read.ENVELOPE`), so none is planned over the chunks of the months between.
+  A chart's raw parts are
   one `UNION ALL` branch each with constant bounds. Same answers as before (tests against main's own queries); without
   the bound, planning such a look-up cost 1.2 s a fresh session at ten years of chunks against 10 ms (the panel's A7).
 - Late or old readings are written one row per statement. TimescaleDB 2.17.2 silently dropped the remaining rows of a
@@ -10015,6 +10077,12 @@ many of its links point at what is deleted, and says what becomes of them (the m
 stays in the lists, showing its place as deleted). Records that point at it through `DO_NOTHING` but are
 only a plan go with it all the same: their model says which (`AuditedModel.deleted_with`, a recurring task's
 planned tasks nobody touched).
+
+A plan costs what is on the farm now, not its years (the ten-year speed work: 10 to 46 seconds for a system, a species, a
+department, a site). What stays or holds is counted by the database, not read; a question a site's plan would ask for each
+of its systems and units (which fish a medicine withdrawal holds now) is asked once a plan (`softdelete.once`), of the fish
+on the farm now (`farm.health.withdrawal.held_reached`); and what the page names one by one is read with what its name
+needs (`AuditedModel.named_by`).
 
 **Lock order** (`core.softdelete`, LOCK ORDER): every write takes its locks on the farm's structure in one order, the
 fish first (batches, then units: the stock operations and the withdrawal guard's `lock_fish`) and then the place going

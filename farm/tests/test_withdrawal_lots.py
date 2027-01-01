@@ -522,8 +522,9 @@ def health_bath(case, days):
 
 
 class BudgetTests(LotsTestCase):
-    """The readers stay bulk: the closure of the batches a hold can travel between is one grouped query, and the walk
-    makes none, so the units list, a drawer, the plans and the cards cost the same for 6 units as for 24."""
+    """The readers stay bulk: the batches a hold can travel between are read level by level, and after two levels all at once
+    (farm.stock.read.Spans.STEPS), and the walk makes no query, so the units list, a drawer, the plans and the cards cost the
+    same for a chain of 6 units as for one of 24."""
 
     def farm(self, count):
         """`count` units in a chain: each holds its own batch, and 100 fish of the unit before it (so a hold of the
@@ -582,7 +583,10 @@ class BudgetTests(LotsTestCase):
 # which hold a course in days too (it was read of a course in degree-days only), in one query of them all (`counted`).
 # And one more each since the days gone by are read from the system a unit was in then (FAC-1, 28.12.2026): whether one of
 # them moved or a point was made inactive (farm.loops.changed_since, which says why its answer is not kept).
-RECORDED = {'of_units': 12, 'in_force_of': 13, 'of_treatments': 16, 'blockers': 20, 'snapshot': 18,
+# And since 28.12.2026 the spans are read for the fish asked (farm.stock.read.Spans), a few small reads a level, where one read
+# summed every line there ever was: four more for a unit's line, and none of them grows with the years.
+# What blocks a deletion is asked of the fish on the farm now since 1.1.2027 (withdrawal.held_reached): one reader, 17 for 31.
+RECORDED = {'of_units': 16, 'in_force_of': 17, 'of_treatments': 23, 'blockers': 17, 'snapshot': 26,
             'harvests_inside': 1}
 # The same with every unit's sampling points (measured 2026-11-27, review N-14): the units' own-water points, the
 # closings of the clocks and the closed probe days, three more each, whatever the number of units.

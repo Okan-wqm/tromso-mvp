@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from farm.feeding import read as feeding_read
 from farm.stock import read as stock_read
+from farm.tests.helpers import one_sum_of_the_fish
 
 from farm.water import calculation
 
@@ -35,7 +36,7 @@ class Counting:
                   else Choice(view=builtin.BIG, scales=True) if mode == 'big-desk' else chosen(modes))
         user = self.as_person(f'budget-{mode}-{len(units)}-{next(PEOPLE)}', *ALL_RIGHTS)
         read.sections_for(user)                                   # the person's rights are cached on the user
-        with CaptureQueriesContext(connection) as log, settings_read_once():
+        with CaptureQueriesContext(connection) as log, settings_read_once(), stock_read.read_once():      # as a page's GET
             found = read.cards(units, user, choice)
         self.assertEqual(len(found), len(units))
         for query in log:
@@ -45,6 +46,7 @@ class Counting:
 
 
 class BudgetTests(Counting, MonitoringCase):
+    @one_sum_of_the_fish
     def test_the_counts_at_six_and_twenty_four_units_are_equal_in_every_mode(self):
         units = self.farm_of(24)
         for mode in ('simple', 'detailed', 'mixed', 'small', 'big', 'big-desk'):
@@ -54,6 +56,7 @@ class BudgetTests(Counting, MonitoringCase):
                 self.assertEqual(six, twenty_four)
                 self.assertLessEqual(six, CEILINGS[mode], f'{mode} costs {six} queries')
 
+    @one_sum_of_the_fish
     def test_a_looped_farm_without_a_salinity_costs_the_same_at_six_and_twenty_four_units(self):
         """Review 2 of water-owner-keys, R2-3: units of one loop with no salinity measured: the salinity assumed for each
         unit's chart is its water's, read ONCE for every unit of the wall (read.one_waters), never once per unit."""
@@ -61,8 +64,9 @@ class BudgetTests(Counting, MonitoringCase):
         for mode in ('small', 'big', 'detailed'):
             with self.subTest(mode=mode):
                 self.count(units[:6], mode)                           # warm what the first call loads once
-                six, twenty_four = self.count(units[:6], mode), self.count(units, mode)
-                self.assertEqual(six, twenty_four)
+                six, eighteen, whole = (self.count(some, mode) for some in (units[:6], units[:18], units))
+                # The fish of all 24 are asked for the water, whatever the wall shows: the one sum answers that too.
+                self.assertEqual((eighteen, whole), (six, six))
                 self.assertLessEqual(six, CEILINGS[mode], f'{mode} costs {six} queries')
 
     def test_the_occupancy_filter_spares_the_heavy_reads_for_units_it_leaves_out(self):
@@ -145,21 +149,33 @@ MOVED_QUERIES = 2           # whether a unit moved to another system since (FAC-
 DEGREE_DAY_SENSOR_QUERIES = 1  # measured 2026-11-27: the withdrawal's degree-days read the newest closing of each clock, the
                                # closed probe days and the rules (three), and the one resolver no longer reads the
                                # systems for a unit's tiers (two fewer), whatever the number of units
+NARROW_READS = 6            # 28.12.2026: the wall no longer reads every batch ever in its units. Where the fish were since a day
+                            # is asked first (farm.stock.read.there_since, twice), the feed of the stays is summed by day and
+                            # the newest feed of a unit is found by its day: two reads more; and the withdrawal is read back
+                            # from the fish there (farm.stock.read.Spans): two more; and the species a sample's limits are
+                            # judged by (31.12.2026, farm.water.read.SpeciesBook): the batches there since its first day,
+                            # and their lines before it as one sum: two more. Whatever the number of units, and
+                            # none of them grows with the years (farm/tests/test_reads_of_the_days_asked.py)
+ONE_SUM = -1                # 1.1.2027: of many units (farm.stock.read.MANY) where the fish are is asked once for the whole wall, not
+                            # once for each set of units asked about; the one unit of a pane is asked about by itself
 DEGREE_DAY_SENSOR_SAVEPOINTS = 0  # no source is asked: the readings are read when a day is closed, never by a page
 TASK_JOB_QUERIES = 2        # the task job behind (tasks.read.unplanned: the sites' clocks and the recurring tasks), read
                             # once for the wall when a card shows tasks, as the Tasks pages say it (landing review, m-3)
 SHOW_TASKS = ('detailed', 'mixed')      # the modes with a card that shows the tasks widget
 
 
-SMALL_READS = 43            # measured 2026-11-13 at 6, 24 and 200 units: 42, three more than a Simple card's 39 (the fish
+SMALL_READS = 45            # measured 2026-11-13 at 6, 24 and 200 units: 42, three more than a Simple card's 39 (the fish
                             # and their limits for the chart, once; no experiment chips); and since 2026-11-17 the pH
-                            # window's scales (owner decision 15: the farm's reference data, one read for the wall)
-BIG_READS = 43              # measured 2026-11-17 at 6, 24 and 200 units (build/d5-green.log: [43, 43, 43]): Small's 42
+                            # window's scales (owner decision 15: the farm's reference data, one read for the wall);
+                            # and since 31.12.2026 the chart's own species book asks two more, as NARROW_READS says
+BIG_READS = 45              # measured 2026-11-17 at 6, 24 and 200 units (build/d5-green.log: [43, 43, 43]): Small's 42
                             # (the same chart read, no pH window, so no scale read) and ONE more, every active
                             # point's water for the card's other points. Before, the test only held it under 48.
+                            # Since 31.12.2026 two more, as Small
 
 
 class RecordedCountsTests(Counting, MonitoringCase):
+    @one_sum_of_the_fish
     def test_the_counts_recorded_before_card_templates_at_6_24_and_200_units(self):
         units = self.farm_of(200)
         found, savepoints = {}, {}
@@ -174,7 +190,7 @@ class RecordedCountsTests(Counting, MonitoringCase):
         # without them. Card templates add their
         # two queries (the live templates, the live rules), whatever the number of units.
         added = (TEMPLATE_QUERIES + SENSOR_QUERIES + OWN_POINT_QUERIES + OWNER_2026_11_08_QUERIES
-                 + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES)
+                 + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES + NARROW_READS + ONE_SUM)
         self.assertEqual(found, {mode: [count - RECORDED_SAVEPOINTS + added
                                         + (TASK_JOB_QUERIES if mode in SHOW_TASKS else 0)] * 3
                                  for mode, count in RECORDED.items()})
@@ -182,16 +198,16 @@ class RecordedCountsTests(Counting, MonitoringCase):
         # with ONE read of the fish and their limits for all the cards; the same at 6, 24 and 200 units.
         self.count(units[:6], 'small')
         small = [self.count(units[:size], 'small') - self.savepoints for size in (6, 24, 200)]
-        self.assertEqual(small, [SMALL_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES] * 3)
+        self.assertEqual(small, [SMALL_READS + ONE_SUM + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES + NARROW_READS] * 3)
         # The Big card (2026-11-16): the same chart read, and every active point's water for its other points; the
         # core draws each card's figure, which is no query. The same at 6, 24 and 200 units.
         self.count(units[:6], 'big')
         big = [self.count(units[:size], 'big') - self.savepoints for size in (6, 24, 200)]
-        self.assertEqual(big, [BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES] * 3)
+        self.assertEqual(big, [BIG_READS + ONE_SUM + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES + NARROW_READS] * 3)
         # The pane of a unit gone into (Phase 1D) is ONE unit's Big card: the same reads, whatever the wall beside it.
         self.count(units[:1], 'big')
         self.assertEqual(self.count(units[:1], 'big') - self.savepoints,
-                         BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES)
+                         BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES + NARROW_READS)
         self.assertEqual(savepoints, {mode: count + SENSOR_SAVEPOINTS + DEGREE_DAY_SENSOR_SAVEPOINTS for mode, count in
                                       {'simple': 4, 'detailed': 12, 'mixed': 12}.items()})
         # chips; + treatments, lice, tasks, and the task job's read (an optional source: its savepoint and release)
@@ -222,6 +238,7 @@ class EndpointBudgetTests(MonitoringCase):
             found[name] = len(log)
         return found
 
+    @one_sum_of_the_fish
     def test_the_page_the_fragment_and_the_pane_cost_the_same_at_8_and_26_units(self):
         first = self.grow(6, 'A')
         few = self.counts(first[0])

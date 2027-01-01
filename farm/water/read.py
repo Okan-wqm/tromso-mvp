@@ -1446,8 +1446,9 @@ class SpeciesBook:
     """Which species were in which unit on which day, from the live stock lines: the species of the batches
     present that day (farm.stock.read.Presence: fish stocked or harvested that day count).
 
-    `since`: the first moment it is asked about, so the lines before it are read summed, not one by one (a unit has ten years
-    of them behind it). Asked about an earlier day all the same, it reads them then, once: never an answer short of a batch."""
+    `since`: the first moment it is asked about, so the batches gone before it are not read and the lines before it are read
+    summed, not one by one (a unit has ten years of both behind it). Asked about an earlier day all the same, it reads them
+    then, once: never an answer short of a batch."""
 
     def __init__(self, unit_ids, since):
         self.unit_ids = list(unit_ids)
@@ -1456,7 +1457,7 @@ class SpeciesBook:
 
     def _read(self, first):
         self.first = first
-        self.presence = Presence.of_units(self.unit_ids, first)
+        self.presence = Presence.of_units(self.unit_ids, first, since=first)
         batch_ids = {batch_id for batches in self.presence.batches.values() for batch_id in batches}
         self.species = dict(Batch.all_objects.filter(pk__in=batch_ids).values_list('pk', 'species_id'))
 

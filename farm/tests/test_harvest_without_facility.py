@@ -178,7 +178,8 @@ class WithoutFacilityTests(HarvestTestCase):
                 self.assertTrue(shown(said, page), (look, url))
                 self.assertNotContains(page, 'To None')
         file = self.client.get(reverse('farm:stock_records'), {'format': 'csv'})
-        rows = {row['record']: row['to'] for row in csv.DictReader(io.StringIO(file.content.decode('utf-8-sig')))
+        sent = b''.join(file.streaming_content).decode('utf-8-sig')
+        rows = {row['record']: row['to'] for row in csv.DictReader(io.StringIO(sent))
                 if row['operation'] == 'harvest'}
         self.assertEqual(rows, {str(went.pk): 'Fjord Slakteri', str(none.pk): 'no facility (destruction)'})
         entry = AuditLog.objects.get(entity_id=str(none.pk))

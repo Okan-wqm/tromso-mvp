@@ -70,7 +70,8 @@ def _treated(treatment_ids):
         return {}
     given = [(treatment.pk, treatment.start_date, [unit.pk for unit in treatment.units.all()])
              for treatment in health_read.named(treatment_ids).values()]
-    present = stock_read.Presence.of_units({unit for _pk, _day, units in given for unit in units})
+    present = stock_read.Presence.of_units({unit for _pk, _day, units in given for unit in units},
+                                           since=min((day for _pk, day, _units in given), default=None))
     return {pk: {batch for unit in units for batch in present.batches_during(unit, day)} for pk, day, units in given}
 
 

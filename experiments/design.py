@@ -359,7 +359,7 @@ def check_day_zero(design):
     if not units:
         return
     day = experiment.starts_on
-    presence = Presence.of_units(list(units))
+    presence = Presence.of_units(list(units), day, day, since=day)
     species = dict(Batch.all_objects.filter(pk__in=set().union(*presence.batches.values()) if presence.batches else [])
                    .values_list('pk', 'species_id'))
     measured = measured_on(list(units), day)

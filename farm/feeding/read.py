@@ -24,9 +24,13 @@ Known bias, said on the page: dead fish between weighings leave at the last meas
 growth since is not credited (bFCR slightly high when mortality is heavy).
 
 The rations (`project`): the same walk with a projector (farm/feeding/projection.py), over the units' lineage (every
-unit their batches were in), keeps the estimated weight and the day's ration of the days asked, from the protocols,
-assignments and temperatures loaded once into a ration.Policy (`policy`). Nothing of it is stored. The weight is the
-stock's, as stored; the ration said is the person's reading at that weight (README, Research › Experiments)."""
+unit their fish were in since the walk begins, `lineage`), keeps the estimated weight and the day's ration of the days
+asked, from the protocols, assignments and temperatures loaded once into a ration.Policy (`policy`). Nothing of it is
+stored. The weight is the stock's, as stored; the ration said is the person's reading at that weight (README, Research ›
+Experiments).
+
+What a walk reads is bounded by the fish of the days it is asked for, never by the farm's history: a batch that left the
+units before them is not folded, and neither is what was fed there before."""
 import contextlib
 import copy
 from bisect import bisect_left, bisect_right
@@ -34,8 +38,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from functools import partial
 
-from django.db.models import Prefetch, Q, Sum
+from django.db.models import Case, DateField, OuterRef, Prefetch, Q, Subquery, Sum, Value, When
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _, ngettext
 
@@ -52,7 +57,9 @@ from farm.models.site import zone_of
 from farm.models.stock import MovementKind
 from farm.stock.dates import end_of, local_today, shown_date, start_of
 from farm.stock.fold import operations
-from farm.stock.read import Measured as stock_measured, batches_ever_in, batches_of, how_measured, ledger
+from farm.stock.read import (
+    Measured as stock_measured, batches_ever_in, batches_of, batches_since, batches_since_each, how_measured, ledger,
+)
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
 from .order import LEAVES
@@ -111,9 +118,26 @@ def feedings(unit_ids=None, since=None):
             in rows.values_list('pk', 'unit_id', 'date', 'amount_kg', 'meals', 'time', 'created_at', 'target')]
 
 
-def _walk(unit_ids, records, days=()):
-    """The walk of these units: the ledger of every batch ever in them, with `records` (fold.Feeding)."""
-    lines = ledger(batches_ever_in(unit_ids))
+def _fed_by_day(since):
+    """The live feedings of these units, each from a day of its own on (`since`: {unit id: day}), summed by the database, one
+    fold.Feeding a unit, day and target. The parts of a sum are the sums of the parts but for the last digits of 28, so this is for a figure that is
+    shown rounded and goes nowhere else (the FCR of the units list and the drawer, `figures`): whatever is stored, filed or
+    held against a limit splits each feeding by itself (`feedings`)."""
+    each = Q(pk__in=[])
+    for unit_id, day in since.items():
+        each |= Q(unit_id=unit_id, date__gte=day)
+    rows = (FeedingRecord.objects.filter(each).order_by()
+            .values('unit_id', 'date', 'target').annotate(kilos=given()))
+    return [Feeding((row['unit_id'], row['date'], row['target']), row['unit_id'], row['date'], row['kilos'],
+                    target=row['target']) for row in rows]
+
+
+def _walk(unit_ids, records, days=(), since=None):
+    """The walk of these units with `records` (fold.Feeding): the ledger of the batches with fish in them from the day
+    `since` on (or {unit id: a day of its own}), which the records and the `days` asked are not before; without it, of
+    every batch ever in them."""
+    lines = ledger(batches_ever_in(unit_ids) if since is None else batches_since_each(since) if isinstance(since, dict)
+                   else batches_since(unit_ids, since))
     return walk(lines, records, days, wasted=wasted_of(lines))
 
 
@@ -129,21 +153,40 @@ def wasted_of(lines):
 
 
 # ---- the projected weight and the rations ------------------------------------------------------------------
-def lineage(unit_ids):
-    """(unit ids, batch ids) a projection of these units reads: every batch ever in them, every unit those batches
-    were ever in, and every batch ever in those, until nothing is added. Fish moved in carry their estimate from
-    where they were, and the feed of a unit is split among every batch in it."""
-    units, batches = set(unit_ids), set()
-    while True:
-        added = batches_ever_in(units) - batches
-        if not added:
-            return units, batches
-        batches |= added
-        more = set(StockMovement.objects.filter(batch_id__in=added, operation__is_deleted=False)
-                   .values_list('unit_id', flat=True)) - units
-        if not more:
-            return units, batches
-        units |= more
+def lineage(unit_ids, days, measured_from=False, since=None):
+    """(unit ids, the batches asked about, those beside them, ledger lines, first day): what a projection of `days` ((unit
+    id, day) pairs) in these units reads, and nothing before it.
+
+    - The fish asked about are the batches in the units from the earliest day asked on (`since`: from that day on, for the
+      corrections of the weighings since).
+    - What they are estimated to weigh runs from a measured point: the walk begins at the oldest one those of the days
+      asked run from (`measured_from`), or else on the first day of their lives.
+    - Fish moved in carry their estimate from where they were, so every unit they were in since the walk begins is read,
+      and the feed of a unit is split among the batches in it by their book weight, so those beside them there are read
+      too. A batch's book is the fold of its own lines: where else the fish beside them were changes nothing here, but what
+      the walk says of them is not whole and is never said (`Projection.corrections`)."""
+    unit_ids = set(unit_ids)
+    earliest = min([day for _unit_id, day in days] + ([since] if since is not None else []))
+    own = batches_since(unit_ids, earliest)
+    lines = ledger(own)
+    first = _measured_from(lines, days) if measured_from else None
+    if first is None:
+        first = min((line.op.date for line in lines), default=earliest)
+    first = min(first, earliest)
+    units = unit_ids | _units_since(lines, first)
+    beside = batches_since(units, first) - own
+    return units, own, beside, [*lines, *(ledger(beside) if beside else ())], first
+
+
+def _units_since(lines, day):
+    """The units the batches of these ledger lines had fish in at any moment of a day from `day` on (as
+    stock.read.there_since, from lines already read)."""
+    fish, last = defaultdict(int), {}
+    for line in lines:
+        key = (line.unit_id, line.batch_id)
+        fish[key] += line.count_delta
+        last[key] = max(last.get(key, line.op.date), line.op.date)
+    return {key[0] for key, count in fish.items() if count > 0 or last[key] >= day}
 
 
 def _table(protocol, bands, cells):
@@ -301,8 +344,9 @@ def policy(units, batch_ids, first, now, read=(), ahead_days=0):
 @dataclass
 class Projection:
     """A walk with the projected weight (projection.Projector): the stays, the days asked (`days`: (unit id, day)
-    -> projection.UnitDay) and the weighings' corrections (`corrected`: (unit id, batch id) -> [projection.Correction]), and the
-    `policy` a plan ahead of those days reads: all of it as the person looking may read it (`project`)."""
+    -> projection.UnitDay), the weighings' corrections of the batches asked about (`corrected`: (unit id, batch id) ->
+    [projection.Correction]; `lineage`), and the `policy` a plan ahead of those days reads: all of it as the person looking
+    may read it (`project`)."""
     walked: object
     projector: Projector
     corrected: dict
@@ -343,10 +387,12 @@ def _restricted(unit):
     return shown
 
 
-def project(unit_ids, days=(), now=None, ahead_days=0, measured_from=False):
+def project(unit_ids, days=(), now=None, ahead_days=0, measured_from=False, since=None):
     """One walk of the units' lineage with the projected weight, keeping the UnitDay of each (unit id, day) of
-    `days`. Every feeding of those units is walked: the estimate runs from the last measured point, wherever the
-    fish were then. `ahead_days`: the policy reads the fasts that far past today too (a production plan's days ahead).
+    `days`; without a day, nothing is walked. The fish in the units from the earliest of those days on are walked from the
+    first day of their lives, wherever they were (`lineage`), so their stays and the corrections of their weighings are
+    whole; `since`: also those of the fish in the units from that day on (a page that lists the weighings since).
+    `ahead_days`: the policy reads the fasts that far past today too (a production plan's days ahead).
     `measured_from`: only the feedings from the oldest measured point the fish of `days` run from are read (`estimated`),
     which gives those days the very figures every feeding gives, but no weighing's correction before it.
 
@@ -355,36 +401,40 @@ def project(unit_ids, days=(), now=None, ahead_days=0, measured_from=False):
     trial's table, or in its cell, and moved out since, weighed less than the system's for whoever may not read the trial,
     and the page said that no table was theirs (FED-LATE-1). What lies behind the weight is the person's
     (`_as_the_person_reads`): the ration of a day asked is read at that weight by the rows they may read."""
-    now = now or timezone.now()
+    now, days = now or timezone.now(), list(days)
+    if not days:
+        nothing = Projector(None)
+        return Projection(walk((), projector=nothing), nothing, {})
     hiding = _something_hidden()
     with _as_stored(hiding):
-        unit_ids, batch_ids = lineage(unit_ids)
-    units, seen = _lineage_units(unit_ids)
+        unit_ids, own, beside, lines, begins = lineage(unit_ids, days, measured_from, since)
+    # the units the fish beside them moved on to as well: a day's feed follows them there (farm/feeding/order.py)
+    units, seen = _lineage_units(unit_ids | _units_since(lines, begins))
     days = [(unit_id, day) for unit_id, day in days if unit_id in seen]
     # nothing is kept of a day in a cell they may not read: its weight would tell what was fed there
     kept = set(days) - sealing.hidden_places(FeedingRecord, days) if hiding else set(days)
-    lines = ledger(batch_ids)
-    since = _measured_from(lines, days) if measured_from else None
     with _as_stored(hiding):
-        records = feedings(unit_ids, since)
+        records = feedings(unit_ids, begins)
         first = min([record.date for record in records] + [day for _unit, day in days],
                     default=timezone.localdate(now, zone_of(None)))
         read = {(record.unit_id, record.date) for record in records} | set(days)
-        credited = policy(units, batch_ids, first, now, read, ahead_days)
+        credited = policy(units, own | beside, first, now, read, ahead_days)
     shown = None
     if hiding:
-        shown = policy(units, batch_ids, first, now, kept, ahead_days)
+        shown = policy(units, own | beside, first, now, kept, ahead_days)
         stored = sealing.reads_as_system(WEIGHT)              # what it reads only once a day asks it, too
         credited = replace(credited, temperature=stored(credited.temperature), load_profiles=stored(credited.load_profiles))
     names = {pk: (unit if pk in seen else _restricted(unit)).code for pk, unit in units.items()}
     projector = Projector(credited, kept, now, names, shown)
     wasted = () if measured_from else wasted_of(lines)
     walked = walk(lines, records, days, projector=projector, wasted=wasted)
+    # of the fish beside them the walk's word is not whole (`lineage`): never said
+    corrected = {key: found for key, found in projector.corrections.items() if key[1] in own}
     if not hiding:
-        return Projection(walked, projector, projector.corrections)
-    theirs = {record.id for record in feedings(unit_ids, since)}
+        return Projection(walked, projector, corrected)
+    theirs = {record.id for record in feedings(unit_ids, begins)}
     hidden = [record for record in records if record.id not in theirs]
-    corrected = _as_the_person_reads(projector, walked, records, {record.id for record in hidden})
+    corrected = _as_the_person_reads(projector, walked, records, {record.id for record in hidden}, corrected)
     if hidden:                    # the windows of their FCR: of the feed they may read
         walked = walk(lines, [record for record in records if record.id in theirs], days, wasted=wasted)
     return Projection(walked, projector, corrected)
@@ -404,15 +454,15 @@ def _something_hidden():
     return any(reach.hidden.values()) and not reach.oversee
 
 
-def _as_the_person_reads(projector, walked, records, hidden):
+def _as_the_person_reads(projector, walked, records, hidden, corrections):
     """Takes out of the days kept what the person looking may not read, and returns the corrections they may ({(unit id, batch id):
-    [projection.Correction]}). `hidden`: the ids of the feedings among `records` hidden from them. The weights stay: they are the
+    [projection.Correction]}) of `corrections`. `hidden`: the ids of the feedings among `records` hidden from them. The weights stay: they are the
     stock's. A batch they may not see has no line; the counts of an estimate's sentence are said by THE rule (`counts_shown`:
     none of the feedings counted is hidden), and feed eaten in another unit, by a hidden feeding, without its kilos. A
     correction made in a cell is not said, and one whose fish ate since the point before by a hidden feeding, or by a table
     assigned where they may not read it, is said without the two FCRs."""
     batches = {share.batch_id for day in projector.days.values() for share in day.shares}
-    unread = sealing.hidden_among(Batch, batches | {batch_id for _unit_id, batch_id in projector.corrections})
+    unread = sealing.hidden_among(Batch, batches | {batch_id for _unit_id, batch_id in corrections})
     fed_hidden = {(record.unit_id, record.date) for record in records if record.id in hidden}
     for day in projector.days.values():
         day.shares = [share for share in day.shares if share.batch_id not in unread]
@@ -420,18 +470,21 @@ def _as_the_person_reads(projector, walked, records, hidden):
         for share in day.shares:
             share.counted = not share.counted_feedings & hidden
             share.unsaid = frozenset(unit_id for unit_id, _kilos in share.elsewhere if (unit_id, day.day) in fed_hidden)
-    made = [(key, each) for key, found in projector.corrections.items() if key[1] not in unread for each in found]
+    made = [(key, each) for key, found in corrections.items() if key[1] not in unread for each in found]
     shut = sealing.hidden_places(FeedingRecord, [(unit_id, each.day) for (unit_id, _batch_id), each in made])
     rows = sealing.hidden_among(ProtocolAssignment, {row.pk for row in projector.policy.assignments}) if made else ()
     where = defaultdict(set)
     for unit_id, batch_id in walked.stays:
         where[batch_id].add(unit_id)
+    of_unit = defaultdict(list)
+    for record in records if made else ():
+        of_unit[record.unit_id].append(record)
     found = defaultdict(list)
     for (unit_id, batch_id), each in made:
         if (unit_id, each.day) in shut:
             continue
-        ate = [record for record in records if record.unit_id in where[batch_id]
-               and (each.since is None or each.since <= record.date) and record.date <= each.day]
+        ate = [record for unit in where[batch_id] for record in of_unit[unit]
+               if (each.since is None or each.since <= record.date) and record.date <= each.day]
         tables = {projector.policy.resolve(record.unit_id, batch_id, record.date)[0] for record in ate} - {None}
         if any(record.id in hidden for record in ate) or any(row.pk in rows for row in tables):
             each = replace(each, expected_fcr=None, window=None)
@@ -686,9 +739,20 @@ def with_estimates(stock, days=None, now=None, user=None):
 
 def _estimates_today(stock, now=None):
     """{unit id: projection.UnitDay of its today} of the units of `stock`, from one walk (`estimated`)."""
+    return _of_today(stock, estimated, now)
+
+
+def rations_today(stock, now=None):
+    """{unit id: projection.UnitDay of its today, None without one} of the units of `stock` ({unit id: UnitStock}), from
+    one walk from the measured points their fish run from: today's ration and estimate, as whoever is looking reads the
+    feed. What a page shows that prints no weighing's correction (the cards, the attention strip)."""
+    return _of_today(stock, partial(project, measured_from=True), now)
+
+
+def _of_today(stock, walked, now):
     today = {unit_id: local_today(item.unit) for unit_id, item in stock.items()}
-    projection = estimated(list(stock), list(today.items()), now=now)
-    return {unit_id: projection.days.get((unit_id, day)) for unit_id, day in today.items()}
+    days = walked(list(stock), list(today.items()), now=now).days
+    return {unit_id: days.get((unit_id, day)) for unit_id, day in today.items()}
 
 
 @dataclass(frozen=True)
@@ -738,7 +802,7 @@ def book_on(unit, day):
 
 def books_on(unit_ids, day):
     """{unit id: fold.Day} of several units on one day (`book_on`), in one walk."""
-    days = _walk(unit_ids, [], [(unit_id, day) for unit_id in unit_ids]).days
+    days = _walk(unit_ids, [], [(unit_id, day) for unit_id in unit_ids], since=day).days
     return {unit_id: days[(unit_id, day)] for unit_id in unit_ids}
 
 
@@ -843,7 +907,7 @@ def split_of(records):
     if not unit_ids:
         return {}
     return _walk(unit_ids, [Feeding(record.pk, record.unit_id, record.date, record.amount_kg, target=record.target)
-                            for record in records]).split
+                            for record in records], since=min(record.date for record in records)).split
 
 
 def batches_fed(records):
@@ -1008,12 +1072,12 @@ def last_fed_of(asked, lines=None, target=FeedTarget.PRODUCTION):
     batch_ids = {batch_id for _unit, _day, ids, _since in asked for batch_id in ids}
     if not batch_ids:
         return found
-    paths = Paths(ledger(batch_ids) if lines is None else lines)
+    paths = Paths(ledger(batch_ids) if lines is None else [line for line in lines if line.batch_id in batch_ids])
     places = {unit.pk: paths.where(unit.pk, ids, day, since) for unit, day, ids, since in asked}
     every = [place for found_for in places.values() for place in found_for]
     if not every:
         return found
-    # ONE read of the candidates, every column of each (a wall's thousands of feedings are never built as records): each
+    # ONE read of the candidates (`_newest_fed`), every column of each (they are never all built as records): each
     # weighed by the one rule (`fed_moment`) on its unit's clock, and only the winners built as records, from the very
     # rows read. So a feeding voided, deleted or changed meanwhile can neither be missing from the answer nor disagree
     # with its own moment: the answer is of that one snapshot, as when the records were read whole. (The units are read
@@ -1022,13 +1086,11 @@ def last_fed_of(asked, lines=None, target=FeedTarget.PRODUCTION):
     # `_restricted`; its feedings dated before its cell are open to everyone, sealing-hotfix REVIEW-1 H-1.)
     unit_ids = {place.unit_id for place in every}
     units, seen = _lineage_units(unit_ids)
-    rows = FeedingRecord.objects.filter(unit_id__in=unit_ids, target=target,
-                                        date__gte=min(place.first for place in every),
-                                        date__lte=max(place.last for place in every))
     columns = [column.attname for column in FeedingRecord._meta.concrete_fields]
     at = {name: columns.index(name) for name in ('id', 'unit_id', 'date', 'time', 'created_at')}
     by_unit = defaultdict(list)
-    for row in rows.values_list(*columns):
+    rows, read = _newest_fed(every, target, columns)
+    for row in read:
         weighed = _Fed(row[at['id']], row[at['date']], row[at['time']], row[at['created_at']],
                        units[row[at['unit_id']]], row)
         by_unit[row[at['unit_id']]].append((weighed, fed_moment(weighed)))
@@ -1042,6 +1104,50 @@ def last_fed_of(asked, lines=None, target=FeedTarget.PRODUCTION):
             record.unit = winner.unit if winner.unit.pk in seen else _restricted(winner.unit)
             found[unit_id] = LastFed(moment, record)
     return found
+
+
+def _newest_fed(places, target, columns):
+    """(the queryset, its rows as `columns`) of the feedings of `target` among which the latest of each place (Where) is:
+    those of the newest day fed in it, and of the day before that (a feeding without a time counts from the end of its day,
+    so it can be as late as the first of the next). A stay is years of feedings and only its last one is asked for.
+
+    Which day is the newest is one read and its feedings another: a feeding voided between the two leaves its day empty,
+    and the days are asked again, so the answer is never "not fed" for fish that were."""
+    unit, on = columns.index('unit_id'), columns.index('date')
+    for _again in range(10):
+        newest = _newest_days(places, target)
+        units_on = defaultdict(set)
+        for unit_id, day in newest:
+            units_on[day].add(unit_id)
+        condition = Q(pk__in=[])
+        for day, unit_ids in units_on.items():
+            condition |= Q(unit_id__in=unit_ids, date__in=[day - timedelta(days=1), day])
+        rows = FeedingRecord.objects.filter(condition, target=target)
+        read = list(rows.values_list(*columns)) if newest else []
+        if newest <= {(row[unit], row[on]) for row in read}:
+            return rows, read
+    raise RuntimeError('The last feedings changed each time they were read.')
+
+
+def _newest_days(places, target):
+    """{(unit id, the newest day a live feeding of `target` was given in it on or before the last day of a place)} of
+    `places` (Where), none before the place's first day. One statement: a look back from each last day along the unit's
+    records, as whoever is looking may read them."""
+    first_of = defaultdict(dict)                    # unit id -> {the last day of a place in it: the earliest first day}
+    for place in places:
+        days = first_of[place.unit_id]
+        days[place.last] = min(days.get(place.last, place.first), place.first)
+    spans = {unit_id: sorted((first, last) for last, first in days.items()) for unit_id, days in first_of.items()}
+    bounds, looks = {}, {}
+    for index in range(max(map(len, spans.values()))):
+        for end, name in enumerate((f'since_{index}', f'until_{index}')):
+            bounds[name] = Case(*(When(pk=unit_id, then=Value(own[index][end])) for unit_id, own in spans.items()
+                                  if index < len(own)), output_field=DateField())
+        looks[f'newest_{index}'] = Subquery(FeedingRecord.objects.filter(
+            unit=OuterRef('pk'), target=target, date__gte=OuterRef(f'since_{index}'), date__lte=OuterRef(f'until_{index}'),
+        ).order_by('-date').values('date')[:1])
+    rows = sealing.unsealed(Tank).filter(pk__in=list(spans)).annotate(**bounds).annotate(**looks).values_list('pk', *looks)
+    return {(unit_id, day) for unit_id, *days in rows for day in days if day is not None}
 
 
 @dataclass(frozen=True)
@@ -1077,7 +1183,8 @@ def handled_of(asked):
     asked = list(asked)
     if not asked:
         return {}
-    days = _walk({unit.pk for unit, _day, _batch in asked}, [], [(unit.pk, day) for unit, day, _batch in asked]).days
+    days = _walk({unit.pk for unit, _day, _batch in asked}, [], [(unit.pk, day) for unit, day, _batch in asked],
+                 since=min(day for _unit, day, _batch in asked)).days
     found = {}
     for unit, day, batch in asked:
         named, book = batch.pk if batch is not None else None, days[(unit.pk, day)]
@@ -1126,7 +1233,7 @@ def measured_on(unit_ids, day):
     """{(unit id, batch id)} of the batches in these units whose stay has a measured point (stocking, fish graded in, a
     weighing, the harvest that closed it) on `day`: a window can start or end there (`window`)."""
     unit_ids = list(unit_ids)
-    walked = _walk(unit_ids, [])
+    walked = _walk(unit_ids, [], since=day)
     return {key for key, stays in walked.stays.items()
             if key[0] in unit_ids and any(point.day == day for stay in stays for point in stay.points)}
 
@@ -1137,7 +1244,7 @@ def windows_in(unit_ids, first=None, last=None):
     end). One walk of the units' feeding from `first` on. A batch that came into a unit more than once has the
     window of its latest stay that has one. A replicate's FCR is `Conversion` of the windows of its tanks."""
     unit_ids = list(unit_ids)
-    walked = _walk(unit_ids, feedings(unit_ids, since=first))
+    walked = _walk(unit_ids, feedings(unit_ids, since=first), since=first)
     found = {}
     for key, stays in walked.stays.items():
         if key[0] not in unit_ids:           # the ledger follows the batches into other units too
@@ -1257,29 +1364,38 @@ class UnitFeeding:
         return [share.batch for share in self.own if not share.window]
 
 
-def figures(stock, details=(), ration=False):
+def figures(stock, details=(), ration=False, corrected_from=None):
     """{unit id: UnitFeeding} of the units with fish (`stock`: read.stock_of). For each unit of `details` (Tank
-    objects) also its last WEEK days (`weeks`), today's ration (projection.UnitDay) and the corrections of its
-    weighings; with `ration`, today's ration of every unit with fish. Whatever walks the projected weight
-    (`project`) walks once for all of them, the page, the drawer and a wall of cards alike."""
+    objects) also its last WEEK days (`weeks`) and today's ration (projection.UnitDay); with `ration`, today's ration of
+    every unit with fish. `corrected_from`: the first day a page lists weighings of; then also the corrections of the
+    weighings of the fish that were in the units of `details` since, whole (None: the page prints none, and none is said).
+
+    Each walk reads no more than it needs: every unit's feed since the stays of its fish began, summed by day, for its FCR;
+    the rations from the last measured points (`rations_today`), for the page, the drawer and a wall of cards alike; and only for the
+    corrections the whole lives of the fish of the detailed units."""
     if not stock:
         return {}
     unit_ids = list(stock)
     today = {unit_id: local_today(item.unit) for unit_id, item in stock.items()}
-    since = min(item.since for item in stock.values())
+    since = {unit_id: min(share.since for share in item.shares) for unit_id, item in stock.items()}
     detailed = [unit for unit in details if unit.pk in stock]
-    days = {(unit_id, today[unit_id]): None for unit_id in unit_ids} if ration else {}
+    days = []
     for unit in detailed:
         first = today[unit.pk] - timedelta(days=WEEK - 1)
-        days.update({(unit.pk, first + timedelta(days=n)): None for n in range(WEEK)})
-        since = min(since, first)
-    days = list(days)
-    projection = project(unit_ids, days) if days else None
-    walked = projection.walked if projection else _walk(unit_ids, feedings(unit_ids, since), days)
+        days += [(unit.pk, first + timedelta(days=n)) for n in range(WEEK)]
+        since[unit.pk] = min(since[unit.pk], first)
+    walked = _walk(unit_ids, _fed_by_day(since), days, since=since)
+    ids, lives, rations = [unit.pk for unit in detailed], None, {}
+    if detailed and corrected_from is not None:
+        lives = project(ids, [(pk, today[pk]) for pk in ids], since=corrected_from)
+        rations = {pk: lives.days.get((pk, today[pk])) for pk in ids}
+    asked = {pk: stock[pk] for pk in (unit_ids if ration else ids) if pk not in rations}
+    if asked:
+        rations.update(rations_today(asked))
     # When the fish in each unit were last fed: the one reader (`last_fed_of`), so the list, the drawer, the plans and
     # the cards say what the handling check says (fish moved in bring their last meal in their old unit). It reads the
-    # lines the walk has just folded (every batch ever in these units): no second read of the ledger, so a page or a
-    # wall of cards costs the queries it cost before (monitoring's recorded counts, review F-01).
+    # lines the walk has just folded (every batch in these units since the stays began): no second read of the ledger, so a
+    # page or a wall of cards costs the queries it cost before (monitoring's recorded counts, review F-01).
     last = last_fed_in(stock, lines=walked.lines)
     result = {}
     for unit_id, item in stock.items():
@@ -1289,12 +1405,10 @@ def figures(stock, details=(), ration=False):
         for share in item.shares:
             stay = walked.stays[(unit_id, share.batch.pk)][-1]
             unit.shares.append(ShareFeeding(share.batch, stay, window(stay), share.cleaner))
-        if ration:
-            unit.ration = projection.days.get((unit_id, today[unit_id]))
+        unit.ration = rations.get(unit_id)
     for unit, week in weeks(detailed, stock, today, walked).items():
         result[unit.pk].week = week
-        result[unit.pk].ration = projection.days.get((unit.pk, today[unit.pk]))
-        result[unit.pk].corrections = projection.corrections(unit.pk)
+        result[unit.pk].corrections = lives.corrections(unit.pk) if lives is not None else []
     return result
 
 
@@ -1342,8 +1456,9 @@ def weeks(units, stock, today, walked):
         if record.date >= first[record.unit_id]:
             records[record.unit_id].append(record)
     # The latest record of each unit's current stay: the feed in use (the record order of FeedingRecord.Meta).
+    stays = min((stock[unit_id].since for unit_id in ids if stock[unit_id].since), default=max(today.values()))
     latest = {record.unit_id: record for record in
-              FeedingRecord.objects.filter(theirs).select_related('feed')
+              FeedingRecord.objects.filter(theirs, date__gte=stays).select_related('feed')
               .order_by('unit_id', *FeedingRecord._meta.ordering).distinct('unit_id')}
     found = {}
     for unit in units:

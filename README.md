@@ -4948,7 +4948,10 @@ corrected temperature or a backdated transfer changes it at once:
     counted as 0 °C: set the species' assumed temperature in Reference data › Species.").
   - **The rules are the platform owner's settings** (Platform settings › Degree-days: the hours a probe day needs, how
     long a reading stands, the days that cap an assumption, the tolerance), registered in the withdrawal gate: a
-    change goes through the guard and asks when it would free fish held today.
+    change goes through the guard (`withdrawal.guarded_ceiling`), which asks when it would free fish held today, hold
+    again a course that was over, or bring a harvest recorded since inside it. Asked of, and locked, is every batch that a
+    withdrawal counting a day nobody measured ever held a lot of, of any age (`moved_by_a_setting`; until 1.1.2027 only
+    the batches of those in force that day).
 
   With the batch in several units that day, the lowest counts (a unit not closed yet makes the day not closed), **a unit
   nothing was measured in that day included**: it counts as a day with nothing measured does, at the species' assumed

@@ -19,20 +19,25 @@ from django.core.exceptions import ValidationError
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
+
+from core import platform, sealing
+from core.models import PlatformSettings
 
 from .. import withdrawal_gate
 from ..health import services as health_services, withdrawal
 from ..health.withdrawal import WithdrawalChanged
 from ..models import (
-    HandlingAcknowledgement, Medicine, MedicineWithdrawal, ProbeDay, ProductionDepartment, Site, StockMovement, System,
+    Batch, HandlingAcknowledgement, Medicine, MedicineWithdrawal, ProbeDay, ProductionDepartment, Site, StockMovement, System,
 )
 from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
 from ..water import services as water_services
-from .helpers import brought, going_on, make_facility, point_of
+from .helpers import brought, going_on, make_facility, point_of, rows_data
 from .test_stock import make_species, make_unit, stock_fish
+from .test_withdrawal_gate import edit_data
 
 
 def outcome(value):
@@ -476,7 +481,7 @@ class GoneTestCase(TestCase):
         self.t1, self.t2 = make_unit('T-01', hall), make_unit('T-02', hall)
         self.today = local_today(self.t1)
         self.a = stock_fish(self.user, self.t1, 2000, '125', 30, species=make_species(withdrawal_temperature_c=Decimal('6')))
-        bath_of(self.user, self.t1, self.day(25), degree_days=132)
+        self.treatment = bath_of(self.user, self.t1, self.day(25), degree_days=132)
         stock_services.record_transfer(self.user, source=self.t1, batch=self.a, day=self.day(20),
                                        legs=[(self.t2, 2000)], reason='density')
         self.assertEqual(self.holding(), [])
@@ -484,9 +489,9 @@ class GoneTestCase(TestCase):
     def holding(self):
         return withdrawal.of_units([self.t2]).get(self.t2.pk, [])
 
-    def sample(self, value='0.4', days_ago=0, **fields):
+    def sample(self, value='0.4', days_ago=0, unit=None, **fields):
         at = timezone.now() - timedelta(days=days_ago)
-        return water_services.record(self.user, point=point_of(self.t1), source='manual', measured_at=at,
+        return water_services.record(self.user, point=point_of(unit or self.t1), source='manual', measured_at=at,
                                      values={'temperature_c': Decimal(value)}, **fields)
 
     def harvest(self):
@@ -545,3 +550,159 @@ class GoneBeforeTheSampleTests(GoneTestCase):
         self.assertEqual(told(water_services.correct_probe_day, row, 'the late readings'), {self.a.pk})
         self.assertEqual(told(water_services.backfill_probe_days, units=[self.t1], first=self.day(5), last=self.day(4),
                               reason='history'), {self.a.pk})
+
+
+class GoneBeforeTheEditTests(GoneTestCase):
+    """The other writes that move an end, of the same fish gone from the tank before the write: a unit's system, a sampling
+    point, a medicine's row, a treatment's last day and its void, and the platform owner's settings. Each asks about
+    the harvest of A in T-02 it brings inside a withdrawal, or about A held there that it frees, and locks A before any
+    unit."""
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+
+    def loop(self, celsius):
+        """A loop T-01 is in none of, with a sample of `celsius` on each day A was in T-01 after the bath."""
+        loop = System.objects.create(name='RAS 1', code='R1', site=self.site, production_department=self.t1.production_department)
+        for days_ago in range(25, 19, -1):
+            water_services.record(self.user, point=point_of(loop), source='manual', measured_at=timezone.now() - timedelta(
+                days=days_ago), values={'temperature_c': Decimal(celsius)})
+        return loop
+
+    def edit(self, url_name, record, **changes):
+        """The record's page sent with `changes`: what the withdrawal guard asked about first."""
+        url = reverse(url_name, args=[record.pk])
+        answer = self.client.post(url, edit_data(self.client.get(url).context['form'], **changes))
+        self.assertEqual(answer.status_code, 422)
+        return answer.context['withdrawal_change']
+
+    def assertLocksA(self, job):
+        statement, first = self.first_batch_lock(job)
+        self.assertIn(self.a.pk.hex, statement)
+        self.assertTrue(first)
+
+    def assertAsksAboutTheHarvest(self, change, harvest):
+        self.assertEqual([found.operation_id for found in change.harvested], [harvest.pk])
+
+    def test_a_tank_said_to_have_been_in_a_cold_loop_always(self):
+        loop, harvest = self.loop('0.4'), self.harvest()
+
+        def corrected():
+            return self.edit('farm:tank_edit', self.t1, system=str(loop.pk), loop_corrected='on')
+        self.assertAsksAboutTheHarvest(corrected(), harvest)
+        self.assertLocksA(corrected)
+
+    def test_a_middle_point_said_to_be_an_inlet(self):
+        """A point's owner is fixed once it is made; its kind is what can take its samples from the fish."""
+        for days_ago in range(25, 19, -1):
+            self.sample('12', days_ago)
+        with withdrawal_gate.opened('test fixture'):                 # 168 with 12 °C in T-01, 144 without its samples
+            self.treatment.medicine.withdrawals.update(degree_days=160)
+        self.assertEqual(self.holding(), [])
+        harvest = self.harvest()
+        point = point_of(self.t1)
+
+        def an_inlet():
+            return self.edit('farm:samplingpoint_edit', point, kind='inlet')
+        self.assertAsksAboutTheHarvest(an_inlet(), harvest)
+        self.assertLocksA(an_inlet)
+
+    def test_a_sampling_point_ended_moves_nothing_and_locks_them(self):
+        for days_ago in range(25, 19, -1):
+            self.sample('12', days_ago)
+        self.harvest()
+        point = point_of(self.t1)
+        url = reverse('farm:samplingpoint_edit', args=[point.pk])
+
+        def ended():
+            data = edit_data(self.client.get(url).context['form'])
+            data.pop('is_active')
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertLocksA(ended)
+        ended()
+        self.assertEqual(withdrawal.harvests_inside(), [])
+
+    def test_a_medicines_row_made_longer(self):
+        harvest = self.harvest()
+        medicine = self.treatment.medicine
+        url = reverse('farm:medicine_withdrawals', args=[medicine.pk])
+
+        def longer():
+            answer = self.client.post(url, rows_data('withdrawals', [{
+                'species': '', 'degree_days': '200', 'days': '', 'basis': 'label', 'safety_margin_pct': '', 'note': ''}],
+                0, record=medicine))
+            self.assertEqual(answer.status_code, 422)
+            return answer.context['withdrawal_change']
+        self.assertAsksAboutTheHarvest(longer(), harvest)
+        self.assertLocksA(longer)
+
+    def test_a_treatments_last_day_made_later(self):
+        harvest = self.harvest()
+
+        def later():
+            return health_services.change_last_day(self.user, self.treatment, self.day(21))
+        with self.assertRaises(WithdrawalChanged) as asked:
+            later()
+        self.assertAsksAboutTheHarvest(asked.exception.change, harvest)
+        self.assertLocksA(later)
+
+    def test_a_treatment_voided(self):
+        self.sample_gone_past()
+
+        def voided():
+            return health_services.void_treatment(self.user, self.treatment, 'the wrong tank')
+        with self.assertRaises(WithdrawalChanged) as asked:
+            voided()
+        self.assertEqual([found.withdrawal.batch_id for found in asked.exception.change.released], [self.a.pk])
+        self.assertLocksA(voided)
+
+    def sample_gone_past(self):
+        """A cold sample in T-01 by which A is held again in T-02."""
+        self.sample()
+        self.assertEqual([held.batch_id for held in self.holding()], [self.a.pk])
+
+    # ---- the platform owner's settings (withdrawal.guarded_ceiling) --------------------------------------------------
+    def capped_at(self, days):
+        """The days that cap an assumed temperature, through the guard as the settings' page sends them."""
+        def write():
+            PlatformSettings.objects.update(assumption_cap_days=days)
+            platform.forget()
+        try:
+            return withdrawal.guarded_ceiling(self.user, write)
+        finally:
+            platform.forget()
+
+    def beside(self):
+        """B, which shared T-01 with A on the day of the bath and lives in T-03 since."""
+        b = stock_fish(self.user, self.t1, 500, '125', 24, species=self.a.species)
+        t3 = make_unit('T-03', self.t1.production_department)
+        stock_services.record_transfer(self.user, source=self.t1, batch=b, day=self.day(22), legs=[(t3, 500)], reason='density')
+        return b, t3
+
+    def test_the_settings_hold_again_a_course_that_was_over_and_lock_all_it_holds(self):
+        # 1 °C five days before the bath, 12 °C on the two before it, then nothing: with one day's cap the days since count at
+        # the 6 °C assumed and the withdrawal is over; with the cap's seven days they count 1 °C.
+        with withdrawal_gate.opened('test fixture'):
+            PlatformSettings.objects.update(assumption_cap_days=1)
+        platform.forget()
+        self.addCleanup(platform.forget)
+        for days_ago, value in ((26, '12'), (27, '12'), (30, '1')):
+            self.sample(value, days_ago)
+        b, t3 = self.beside()
+        self.assertEqual((self.holding(), withdrawal.of_units([t3]).get(t3.pk, [])), ([], []))
+        harvest = self.harvest()
+        with self.assertRaises(WithdrawalChanged) as asked:
+            self.capped_at(7)
+        self.assertAsksAboutTheHarvest(asked.exception.change, harvest)
+        self.assertEqual({found.withdrawal.batch_id for found in asked.exception.change.held_again}, {self.a.pk, b.pk})
+        with mock.patch.object(stock_services, 'locked', wraps=stock_services.locked) as locked:
+            with self.assertRaises(WithdrawalChanged):
+                self.capped_at(7)
+        self.assertEqual(locked.call_args_list[0].args, (Batch, {self.a.pk, b.pk}))
+
+    def test_a_course_reached_on_measured_days_alone_is_no_settings(self):
+        for days_ago in range(25, 17, -1):
+            for unit in (self.t1, self.t2):
+                self.sample('20', days_ago, unit=unit)
+        with sealing.system('test'):
+            self.assertEqual(withdrawal.moved_by_a_setting(self.today), [])

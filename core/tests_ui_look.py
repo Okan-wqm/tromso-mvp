@@ -162,15 +162,36 @@ class NewLookTests(TestCase):
         self.assertNotIn('data-strip="on_site"', html)
         self.assertIn('data-strip="clock"', html)
 
-    def test_the_menu_group_stands_over_the_title(self):
+    def test_the_way_to_the_page_stands_in_the_top_bar_and_on_a_phone_over_its_name(self):
+        """Panel › group › line, from the menu (templates/core/_way.html); a page under its line leads back to the line's own page;
+        the group is said once where it is the panel."""
+        def parts(html, where):
+            way = re.search(rf'<p class="{where} ui-way">(.*?)</p>', html, re.S).group(1)
+            return [re.sub(r'<[^>]+>', '', each).strip() for each in re.split(r'<span class="ui-way-sep" aria-hidden="true">›</span>', way)]
         html = self.client.get(reverse('farm:site_list'), {'ui': 'next'}).content.decode()
-        self.assertRegex(html, r'<span class="ui-head-group">Facility</span>')
-        self.assertIn('<p class="eyebrow">Company<span aria-hidden="true"> › </span>Facility<span aria-hidden="true"> › </span>'
-                      '<span class="ui-crumb-here">Sites</span></p>', html)
-        overview = self.client.get(reverse('home')).content.decode()                           # group = panel: said once
-        self.assertIn('<p class="eyebrow">Company<span aria-hidden="true"> › </span><span class="ui-crumb-here">Overview</span></p>', overview)
+        self.assertEqual(parts(html, 'eyebrow'), ['Company', 'Facility', 'Sites'])
+        self.assertIn('<span class="ui-way-here">Sites</span>', html)
+        self.assertEqual(parts(html, 'ui-head-way'), ['Company', 'Facility'])                 # the name stands right under it
+        self.assertEqual(parts(self.client.get(reverse('home')).content.decode(), 'eyebrow'), ['Company', 'Overview'])
+        new = self.client.get(reverse('farm:site_create')).content.decode()
+        for where in ('eyebrow', 'ui-head-way'):
+            self.assertEqual(parts(new, where), ['Company', 'Facility', 'Sites'])
+        self.assertEqual(new.count(f'<a class="ui-way-here" href="{reverse("farm:site_list")}">Sites</a>'), 2)
         classic = self.client.get(reverse('farm:site_list'), {'ui': 'classic'}).content.decode()
-        self.assertNotIn('ui-head-group', classic)
+        self.assertNotIn('ui-way', classic)
+
+    def test_the_heads_actions_are_drawn_from_one_context(self):
+        """`head` (templates/ui/_head_actions.html): the main action primary and last, up to two beside it as buttons."""
+        main = {'href': '/new/', 'label': 'Add site'}
+        others = [{'href': '/a/', 'label': 'Round', 'icon': 'repeat'}, {'post': '/b/', 'label': 'End', 'danger': True,
+                                                                       'fields': [{'name': 'x', 'value': '1'}]}]
+        html = render_to_string('ui/_head_actions.html', {'head': {'main': main, 'others': others}, 'csrf_token': 'token'})
+        self.assertEqual(html.count('data-variant="primary"'), 1)
+        self.assertLess(html.index('Round'), html.index('Add site'))
+        self.assertIn('<form method="post" action="/b/"><input type="hidden" name="csrfmiddlewaretoken" value="token">'
+                      '<input type="hidden" name="x" value="1"><button type="submit" class="ui-btn" data-variant="danger-text">End</button>',
+                      html)
+        self.assertEqual(render_to_string('ui/_head_actions.html', {}).strip(), '')
 
 
 class StripLinkTests(TestCase):

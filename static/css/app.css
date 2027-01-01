@@ -592,7 +592,13 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 
 [data-ui="next"] .ui-topbar { min-height: var(--topbar-h); height: auto; padding: 0 var(--edge); }
 [data-ui="next"] .ui-crumbs .eyebrow { color: var(--text-3); font-size: var(--fs-small); }
-[data-ui="next"] .ui-crumb-here { color: var(--text-2); }
+/* the way to the page: on one line, the panel and the group cut before the menu line (templates/core/_way.html) */
+.ui-way { display: flex; gap: .35em; min-width: 0; }
+.ui-way > * { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ui-way > .ui-way-sep { flex: none; }
+.ui-way > .ui-way-part { flex-shrink: 1000; }
+.ui-way > .ui-way-here { color: var(--text-2); }
+.ui-way > a.ui-way-here { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
 /* the status strip: the open alarms (filled critical when one is critical), the people on site, the company's clock */
 .ui-strip { display: none; }
 /* (it gives way before the language and the person: the alarms item wraps onto a second line rather than push them
@@ -647,11 +653,25 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
   background-size: 24px 24px; background-position: -1px -1px;
 }
 [data-ui="next"] :is(.content, .followed, .followed-part) > * { margin-top: 0; margin-bottom: 0; }
-[data-ui="next"] .ui-head { margin-bottom: 0; }
-[data-ui="next"] .ui-head .page-title { gap: var(--space-1) var(--space-3); }
-[data-ui="next"] .ui-head h1 { font-size: var(--fs-h1); line-height: 1.1; }
-/* Over the area's mark and the name, and no part of their widths: a group's name longer than the mark pushed the name away from it. */
-.ui-head-group { contain: inline-size; color: var(--text-3); font-size: var(--fs-head); font-weight: 600; letter-spacing: .04em; white-space: nowrap; }
+/* The page's head on one line: the mark, the name, its state chips, and the page's actions right of them (ui/_head_actions.html).
+   The trail in the top bar says where the page sits; on a phone, which has no trail, the way stands over the name and the
+   actions on the row under it, always. */
+[data-ui="next"] .ui-head { align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: 0; }
+[data-ui="next"] .ui-head .page-title { display: flex; flex: 1 1 20rem; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+[data-ui="next"] .ui-head h1 { max-width: calc(100% - var(--control-h) - var(--space-3)); font-size: var(--fs-h1); line-height: 1.1; }
+[data-ui="next"] .ui-head-status { margin-top: 0; }
+[data-ui="next"] .ui-head-actions { flex: none; flex-wrap: wrap; max-width: 100%; }
+.ui-head-way { display: none; }
+@media (max-width: 1023px) {
+  [data-ui="next"] .ui-head-way { display: flex; flex: 1 0 100%; margin: 0; color: var(--text-3); font-size: var(--fs-head); font-weight: 600; letter-spacing: .02em; }
+}
+@media (max-width: 639px) {
+  [data-ui="next"] .ui-head .page-title { flex-basis: 100%; gap: var(--space-1) var(--space-2); }
+  [data-ui="next"] .ui-head h1 { max-width: calc(100% - var(--chip-h) - var(--space-2)); }
+  [data-ui="next"] .ui-head .ui-area { width: var(--chip-h); height: var(--chip-h); }
+  [data-ui="next"] .ui-head-actions { flex: 1 0 100%; }
+  [data-ui="next"] .ui-head-actions > .ui-btn[data-variant="primary"] { flex: 1 1 auto; max-width: 24rem; }
+}
 [data-ui="next"] .ui-area { width: var(--control-h); height: var(--control-h); border: 1px solid var(--line-hair); background: none; color: var(--text-2); }
 [data-ui="next"] .ui-area .icon { width: 22px; height: 22px; stroke-width: 1.5; }
 [data-ui="next"] .flash-list { max-width: none; margin: 0; }

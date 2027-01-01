@@ -279,7 +279,9 @@ def rail(request):
     return {'workspaces': panels, 'workspace': current, 'rail_sections': sections, 'bottom_bar': bottom_bar(sections),
             'rail_foot': SimpleLazyObject(lambda: import_string(foot)(user)) if foot else '',
             'page_area': here[0], 'page_icon': here[1], 'page_group': here[2],
-            'page_panel': here[3], 'page_label': here[4]}
+            'page_panel': here[3], 'page_label': here[4],
+            # on a page under its menu line (a record, a form): the line's own address, the way back to it
+            'page_back': current_url if current_url and current_url != request.path else ''}
 
 
 def page_place(path):

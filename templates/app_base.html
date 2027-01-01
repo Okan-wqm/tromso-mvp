@@ -81,7 +81,7 @@
     <div class="console">
       <header class="topbar ui-topbar">
         <nav class="ui-crumbs" aria-label="{% trans "You are here" %}">
-          <p class="eyebrow">{% if UI_NEXT and page_label %}{{ page_panel }}<span aria-hidden="true"> › </span>{% if page_group != page_panel %}{{ page_group }}<span aria-hidden="true"> › </span>{% endif %}<span class="ui-crumb-here">{{ page_label }}</span>{% else %}{% block eyebrow %}{% trans "Panel" %}{% endblock %}{% endif %}</p>
+          <p class="eyebrow{% if UI_NEXT and page_label %} ui-way{% endif %}">{% if UI_NEXT and page_label %}{% include "core/_way.html" with full=True %}{% else %}{% block eyebrow %}{% trans "Panel" %}{% endblock %}{% endif %}</p>
         </nav>
         {% if UI_NEXT and ui_strip %}{% comment %} The status strip (core/ui.py strip): polled whole every 30 s while it is shown (from
            1100 px), marked "not updated" after one failed answer; a rise of its alarms item is said in the live regions beside
@@ -139,12 +139,12 @@
         {% endif %}
         <div class="page-head ui-head" data-area="{{ page_area|default:"neutral" }}">
           <div class="page-title">
-            {% if UI_NEXT and page_group %}<span class="ui-head-group">{{ page_group }}</span>{% endif %}
+            {% if UI_NEXT and page_label %}<p class="ui-head-way ui-way">{% include "core/_way.html" %}</p>{% endif %}
             {% if page_icon %}<span class="ui-area" aria-hidden="true">{% include "icons/_icon.html" with name=page_icon %}</span>{% endif %}
             <h1>{% block heading %}{% trans "Overview" %}{% endblock %}</h1>
             {% block head_status %}{% endblock %}
           </div>
-          {% block head_actions %}{% endblock %}
+          {% block head_actions %}{% include "ui/_head_actions.html" %}{% endblock %}
         </div>
         {% block content %}{% endblock %}
       </main>

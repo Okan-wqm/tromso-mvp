@@ -51,7 +51,7 @@ def said(device, user, now=None):
     return {
         'status': ('nodata', _('No message yet')) if last is None
         else ('ok', _('Sending')) if status.online else ('warning', _('Silent')),
-        'when': '' if last is None else f"{moment(last, device.site)} · {_('%(age)s ago') % {'age': age(last)}}",
+        'when': '' if last is None else f"{moment(last, device.site)} · {_('%(age)s ago') % {'age': age(last, now)}}",
         'why': _why(device, status, channels, may_letters, now),
         'counts': [] if last is None else counts_said([device])[device.pk],
         'rows': _rows(device, last, channels, may_read, now),
@@ -182,7 +182,7 @@ def _rows(device, last, channels, may_read, now):
         if channel.ph_scale_said and may_read and value is not None:
             sub = [*sub, _('As measured, on its pH scale: %(scale)s') % {'scale': channel.ph_scale_said}]
         rows.append({'channel': channel, 'value': measured(value, channel.quantity) if may_read else '',
-                     'at': moment(at, device.site) if at else '', 'age': _('%(age)s ago') % {'age': age(at)} if at else '',
+                     'at': moment(at, device.site) if at else '', 'age': _('%(age)s ago') % {'age': age(at, now)} if at else '',
                      'state': (kind, words), 'sub': sub})
     return rows
 

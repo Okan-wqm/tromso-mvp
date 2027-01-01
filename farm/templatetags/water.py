@@ -131,11 +131,11 @@ register.filter('limit_text', limit_text)
 
 
 @register.filter
-def age(moment):
-    """How long ago, the largest unit only: "3 hours", "2 days"."""
+def age(moment, now=None):
+    """How long ago, the largest unit only: "3 hours", "2 days". `now`: the moment the rest of what is said was read at."""
     if not moment:
         return DASH
-    return timesince(moment, timezone.now(), depth=1)
+    return timesince(moment, now or timezone.now(), depth=1)
 
 
 @register.filter

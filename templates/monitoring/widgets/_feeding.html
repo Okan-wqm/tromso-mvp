@@ -13,9 +13,9 @@
   {% if view.opts.week and card.feeding %}
   {% with week=card.feeding.week %}
   <dl class="metrics">
-    <div><dt>{% trans "Feed rate" %}</dt><dd>{{ week.sfr|percent:2 }}</dd></div>
-    <div><dt>{% trans "Last fed" %}</dt><dd>{{ card.feeding.last_fed|fed_on:card.feeding.today }}</dd></div>
-    <div><dt>{% trans "Feed in use" %}</dt><dd>{{ week.feed|default:"—" }}</dd></div>
+    <div><dt>{% trans "Feed rate" %}</dt><dd>{{ week.sfr|percent:2 }}</dd>{% if week.withheld %}<dd class="row-sub">{% trans "part of these days is in confidential work" %}</dd>{% endif %}</div>
+    <div><dt>{% trans "Last fed" %}</dt><dd>{{ card.feeding.last_fed|fed_on:card.feeding.today }}</dd>{% if card.feeding.last_fed_hidden %}<dd class="row-sub">{% trans "in confidential work" %}</dd>{% endif %}</div>
+    <div><dt>{% trans "Feed in use" %}</dt><dd>{{ week.feed|default:"—" }}</dd>{% if week.feed_hidden %}<dd class="row-sub">{% trans "in confidential work" %}</dd>{% endif %}</div>
   </dl>
   {% endwith %}
   {% endif %}

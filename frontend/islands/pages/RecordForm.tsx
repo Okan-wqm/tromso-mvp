@@ -176,8 +176,9 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
   const { widget } = field;
   const base = {
     name: widget.name, label: field.label, help: inRow ? undefined : text(field.help), errors: field.errors,
-    // the control is required as the server drew it (a formset's row is not); the mark says what the field is
-    required: Boolean(widget.attrs.required), mark: field.required || inRow ? undefined : optional, labelHidden: inRow,
+    // the control is required as the server drew it (a formset's row is not); the mark says what the field is: a tick box says
+    // none, since one left empty is an answer, and a question asked back is saved only with its box ticked
+    required: Boolean(widget.attrs.required), mark: field.required || inRow || widget.kind === 'checkbox' ? undefined : optional, labelHidden: inRow,
   };
   const initial = field.initial ? field.initial.values.map((value) => <input key={value} type="hidden" name={field.initial?.name} value={value} />) : null;
   const disabledText = (): string => {

@@ -277,7 +277,7 @@ class WithheldDayTests(StandingCase):
                     if not shown:
                         self.assertNoDayOfTheTrial(text)
             with self.subTest('the file', user=user.username):      # it has no words: the start alone
-                file = self.client.get(url, {'from': start, 'format': 'csv'}).content.decode()
+                file = world.page_text(self.client.get(url, {'from': start, 'format': 'csv'}))
                 self.assertEqual(len(file.strip().splitlines()) > 2, shown, file[:400])
 
 

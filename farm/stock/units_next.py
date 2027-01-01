@@ -12,6 +12,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from core import listprops as L
+from farm.feeding.read import FED_HIDDEN
 from farm.templatetags.feeding import fcr, fed_on
 from farm.templatetags.health import harvest_from
 from farm.templatetags.stock import density, fish, grams, join_codes, kilos, percent
@@ -200,6 +201,7 @@ def fed_cell(feeding):
     if not feeding:
         return L.cell('—')
     return L.cell(fed_on(feeding.last_fed, feeding.today), sub=[
+        str(FED_HIDDEN) if feeding.last_fed_hidden else
         _('in %(unit)s') % {'unit': feeding.last_fed_in.code} if feeding.last_fed_in else ''])
 
 

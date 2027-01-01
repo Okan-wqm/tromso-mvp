@@ -2308,7 +2308,8 @@ with the board's filters; `farm/feeding/feeding_round.py`). A round as the morta
 production department or a system of it, a row for the fish of each unit and one for the cleaner fish beside them, with the feed
 given in kilos, the feed and a remark; the day, the time of the last meal and the meals are the round's, for every row. **Nothing
 is filled in as given**: the next meal and what is left of the day's ration are said in the row as the Meal board says them
-(`read.meal_of`, which Record meal fills in too), or why there is none, and only the next meal's feed is chosen beforehand. A row
+(`read.meal_of`, which Record meal fills in too), or why there is none, with the temperature the ration is read at, a stand-in as
+a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand. A row
 without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration, its reasons and the
 water stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
 writable. Each row with an amount is the feeding the unit's own dialog records (`services.record_feeding`, once a row, under
@@ -2322,7 +2323,8 @@ and the answer is kept in the record's log entry ("Unusual figures confirmed", c
 day before, when the page was opened, asked once above the rows. A round sent twice is recorded once (a key a row,
 `services.feeding_key`). No row asks anything of the feed store, as no feeding does: the store's book draws the feedings itself, in
 their order (Inventory), a round's as the same feedings recorded one by one. A second feed in a unit, a feeder, or a meal at another
-time is recorded from the unit.
+time is recorded from the unit. Once for the round, not once a row: the guard of confidential work (the units and the day first, the
+rows written last), the locks, the fish and their estimated biomass (`services.Held`).
 
 **Records** has two views: the feeding records (the list below) and **By unit and day** (`?view=days`; site, unit,
 batch, from and to, the last 7 days by default, each unit's up to its own site's today, a unit deleted since marked as
@@ -2385,7 +2387,14 @@ feed it is, which feeds suit and how it is split are asked of the fish of the fe
 (FED-4: yesterday's feed of lumpfish culled today was stored as the salmon's); "Enter again" of a voided feeding shows its
 day's (FED-10). A unit with two batches of the
 target says how the feed is split ("Split by the book biomass at the start of 2 Nov:
-B-2026-001 71 %, B-2026-004 29 %"). The rules, in one write path (`farm/feeding/services.py`), each with
+B-2026-001 71 %, B-2026-004 29 %"). **Two people, one meal**: what is recorded of these fish on the day stands beside the amount
+("Recorded already on 02.11.2026: 1.25 kg GR-4 · 1 meal · kari 07:41"; in a unit with cleaner fish of each kind until it is said whose the
+feed is, then of those), and what somebody recorded or voided after the dialog was opened is asked about when it is saved, the same
+question by the same function as a round's row (`services._not_as_shown`), with the box "The figures are right" and the critical
+entry of the stock's dialogs. So is a dialog opened on an earlier day and still dated that day. The ids of what was shown travel with
+the dialog (`shown_mark`), so a second meal of the same size asks nothing; another day chosen shows that day's. A person who may record
+feedings but not read them is shown none and asked about none. This holds for Record meal, Record feeding and Enter again (which
+does not count the voided record). The rules, in one write path (`farm/feeding/services.py`), each with
 the server's reason on its field:
 
 - the date as for the stock: the farm's today at the latest, at most the correction window (Platform settings) back;
@@ -2428,7 +2437,8 @@ need their own days.
 (`farm/feeding/read.py`; the walk is `farm/feeding/fold.py`, one pass over the stock fold):
 
 - **Last fed**: the latest day of a record in the current stay of the unit's fish (Today, Yesterday or
-  the date). A unit's figures are its production fish's, and its cleaner fish's when they are alone in it (last fed, fed
+  the date), "in confidential work" without its day where it was given in a cell the person may not read (FED-LATE-2).
+  A unit's figures are its production fish's, and its cleaner fish's when they are alone in it (last fed, fed
   today, the last 7 days, the feed rate, the FCR: `read.own_shares`; FED-3).
 - **bFCR** (biological) = feed / biological gain, **eFCR** (economic) = feed / economic gain, over a
   window from the first measured point of the fish's stay in the unit (their stocking, or fish graded in)
@@ -4088,6 +4098,20 @@ from the Storage overview and from Production plans. Computed on read, once per 
   the order margin (a delivery arrives that many days before the stock is gone); the day it falls below the reorder
   level.
   Orders not delivered yet are not counted: there is no record of them until they are received (the page says so).
+- **How much to order** (`Line.to_order`, the page's To order, the file's `order_kg`), were it ordered today: it arrives
+  after the delivery time and is to cover the days of the setting from that day on (Platform settings › Feed plan: 1 to 365,
+  30). Kilos = what the lots on hand cannot give on those days + what is missing to the reorder level after them, in whole
+  kilos, rounded up (a feed has no bag size to round up to). The lots are eaten first expiring first and none after its
+  expiry (`Line.drawn`, the one walk, which the expiring lots are read from too). What the fish miss before it can arrive is
+  said and not ordered (`missing_before_it_arrives_kg` in the file). It is never a bare number: the page says the day it
+  covers to and that orders under way are not known here (`order_note` in the file). Where the plan cannot say there is no number but the reason: no delivery time; a
+  batch that eats on after the last day it is counted to, when that day is before the last one to cover (no protocol, a plan
+  that stops, a batch without a target whose default days are over); part of the need confidential work the person may not
+  read.
+
+  By hand (`inventory/tests/test_order_amount.py`): 40 kg on hand, a reorder level of 30 kg, 2 days to deliver, an order to
+  cover 3 days, eaten 18.15, 19.965 and 14.641 kg on days 2, 3 and 4. Ordered today it arrives on day 2. The 40 kg give day 2
+  (21.85 left), day 3 (1.885 left) and 1.885 of day 4: 12.756 missing. 12.756 + 30 = 42.756: **43 kg**.
 - **Delivery time**: `Supplier.lead_time_days` (Terms and notes tab; 3 for a new supplier, and the migration gave every
   existing supplier 3), inherited by the feeds it makes; `Feed.lead_time_days` (Price and notes tab) only where a feed
   differs. `Feed.lead_time()` is the one rule; the page shows the days and where they come from (supplier / this feed),
@@ -4151,15 +4175,16 @@ from the Storage overview and from Production plans. Computed on read, once per 
   with and without a sealed experiment, with a trial booked ahead on tanks of the compared farm, and as people holding
   a share of the water or of the systems alone: such a holder is shown no fish of the cell's tanks, those stocked
   before the cell included (`farm.stock.read.withheld`, since sealing-hotfix; on Production units too). It allows these kilos alone
-  (`KILOS_ONLY`: the need and stock figures, each one quantity by the amount rule, and one difference line of a fixed
-  shape).
+  (`KILOS_ONLY`: the need and stock figures, each one quantity by the amount rule, one difference line of a fixed
+  shape, and a dash with that line's words, fixed too, in the place of the amount to order of a feed the work eats).
 - **Expiry** (the owner): expired lots are counted in the stock and said ("5 kg expired"), and so are the lots that
   expire before they would be eaten, eaten first expiring first as the store's book draws them ("7.9 kg expires before
-  it is eaten").
+  it is eaten"). Where there are such lots, the days left without them stand under the days left (`Line.usable_days_left`);
+  the stock, the day it runs out, the order-by day and the status go on counting them.
 - Cleaner fish kept beside production fish are not counted yet, and the page says so. The fish, weight and target of
   the batches eating a feed are shown only to who may read the production plans.
 - **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
-  out on, delivery time and its source, order by, status), a site filter, a chart per row (the shared charts island,
+  out on, delivery time and its source, order by, to order, status), a site filter, a chart per row (the shared charts island,
   `core/chartprops.py`, after the list in both looks: the projected stock on whole days against 0 and the reorder
   level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`; `?format=excel` for a spreadsheet of the reader's language, `core/csvfile.py`). A feed at a site
   (`/operations/feed-plan/<site>/<feed>/`) lists the batches in units that eat it (their kilos and days, their growth
@@ -6068,6 +6093,26 @@ Before the hotfix the walk asked that tank's ration with the tank missing among 
 Production plans failed (a 500) for everyone outside the work (REVIEW-6 F6-3); leaving the tank out instead gave those
 fish a stale estimate with no growth, said nowhere (sealing-hotfix REVIEW-1 H-1). `experiments/tests/test_hidden_lineage.py`
 holds the person's estimate, the meal board's ration and Production plans' estimate to the system's.
+
+**A figure that rests on feed or fish hidden from the person is not said as if it were whole** (FED-LATE-2). A tank back from
+a trial's cell with its fish showed a person outside the trial a bFCR of the feed of the other days alone over the whole
+growth (0.60 where the fish's was 1.40), a week's feed and a feed rate without the cell's days, an older feed as the one in
+use, and a last feeding from before the cell, so a harvest the day after it was let through as fasted for days. The walk is as
+stored for everyone (`feeding.read.figures`), and each figure is the stock's own or is withheld in words:
+
+| Figure | To a person outside the trial |
+|---|---|
+| bFCR, eFCR, the window with its feed and growth (Production units, the drawer, the cards) | withheld, "part of this stay is in confidential work", when a feeding or a stock line of the window's days is hidden (`LinesSeen.between`): the stock's own, less the feed they may read, is the feed of the cell. A window wholly before or after the cell is everyone's. A unit of two batches with one of them withheld says no FCR of its own |
+| the feed of a batch's stay (the drawer) | withheld likewise, when a feeding of the stay is hidden |
+| the last 7 days' feed and the feed rate (the drawer, the cards) | withheld, "part of these days is in confidential work", when one of the days was fed, or held fish, in the cell |
+| the feed in use | withheld when the latest feeding of the stay is hidden |
+| last fed (the units list, the drawer, the cards, the meal board, Production plans, the sentence after a save) | "in confidential work", without its day, hour or unit (`LastFed.hidden`) |
+| the fast before a harvest, a transport or a treatment, and the earliest suitable date | the stock's own, whoever asks, as a medicine withdrawal is: too short a fast is asked about, the earliest date is the true one; when, where and how long before is not said |
+| a measured point of the growth plan | none of a day in the cell |
+
+The overview's feed cards and the totals of the feeding lists stay what they are: the sum of the records the person may read,
+which those lists show. `experiments/tests/test_feed_figures_sealed.py` holds each of them in both looks, for people outside the
+trial and for those who read it.
 
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
@@ -8188,8 +8233,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
   `core.platform.plan_horizon_days()` is its one reader.
 - **Feed plan** (Operations › Feeding › Feed plan): the days a batch is fed on after its target weight is reached (0 to
   365, 10), the days a batch without a target is counted over (1 to 3650, 90; today the first, never past the
-  production plans' horizon), how many days before an order-by day the plan warns (0 to 365, 7), and how many days before the stock runs
-  out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1).
+  production plans' horizon), how many days before an order-by day the plan warns (0 to 365, 7), how many days before the stock runs
+  out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1), and how many days from the day it
+  arrives an order is to cover (1 to 365, 30: an order a month, well inside the 90 days above, past which no amount can be said).
   `core.platform.feed_plan_rules()` is their one reader.
 - **Feeding**: the share of the biomass a day's feed is asked again above (1 to 100 %, 10), and the days since the last measured
   weight after which the meal board and the cards say "Weigh soon" (1 to 364, 14) and "Weigh now" (up to 365, 28; always after
@@ -11316,15 +11362,17 @@ reader may get wrong is a case nobody thought of, so two tests make farms nobody
 
 - `farm/tests/test_random_farms.py`: nine units of two sites (one on Oslo's clock, one on Santiago's), several batches that stand
   together for years, everything the program lets a farm do (stockings, opening balances, moves, splits, gradings, fish sent on
-  through up to nine units and back, deaths, culls, escapes, harvests, deliveries, weighings, feedings, water, tables, treatments in
+  through up to nine units and back, deaths, culls, fish taken as samples among them, escapes, harvests, deliveries, weighings, feedings, water, tables, treatments in
   days and in degree-days, corrected in their place, floors, a medicine's rows and the platform's ceiling changed, units deleted and
-  restored, voids, records dated back and entered again, a confidential trial), all of it through the program's own services: what is
+  restored, put into another loop or out of one (now, on a day gone by, or because it was entered wrongly) and measured at a new
+  point, voids, records dated back and entered again, a confidential trial), all of it through the program's own services: what is
   refused is refused, and asserted to be. `random_farm.py` makes the farm; `plain_farm.py` and `plain_holds.py` read it plainly, everything from the first
   day by the shortest path, written from the rules and using none of the product's folds. Compared to the last digit: the stock,
-  presence, estimates, rations, the last meal, the feed conversion (to twenty digits), who is held until when and
+  survival (to twenty digits), presence, estimates, rations, the last meal, the feed conversion (to twenty digits), who is held until when and
   why, and what a write asks before it is saved. Every batch whose withdrawal a write changed was locked by it, wherever its fish
   are by then, and a harvest already recorded that it brings inside one was asked about: the first cold sample of a tank, after the
-  fish of a course in degree-days have left it, is drawn on purpose. A mortality round leaves and asks what the same records do,
+  fish of a course in degree-days have left it, is drawn on purpose, at another point than before too, and of the loop the tank left
+  or came into. A mortality round leaves and asks what the same records do,
   made one by one. Somebody outside the trial reads the same weights, and the rations of the tables they may read.
 - `inventory/tests/test_random_stores.py` with `plain_store.py`: three silos counted together, one by one, in part or never, emptied,
   deleted and made again with the same code, and a site of one store on another clock; a medicine cabinet, and what is taken from it

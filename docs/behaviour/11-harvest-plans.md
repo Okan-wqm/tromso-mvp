@@ -132,6 +132,11 @@ logistics (config/navigation.py:215-218).
   manufacturer's) and an order margin (2); the status is critical, warning (order within 7 days, no delivery time, a
   batch not counted to its horizon, expired lots or lots that expire before they are eaten) or OK (inventory/feed_plan.py:1-38,
   281-410; core/platform.py:79-85).
+- **To order** (package 10, D6): ordered today, the kilos that cover a number of days (30) from the day the order would arrive
+  and bring the stock back to the reorder level, the lots on hand eaten first and none after its expiry; always with the day it
+  covers to and that orders under way are not known; a dash and the reason where the plan cannot say. Under the days left, the
+  days without the lots that expire before they are eaten, where there are any (inventory/feed_plan.py `Line.to_order`,
+  `Line.usable_runs_out`; inventory/tests/test_order_amount.py). Not walked here.
 
 ## 11.3 What the story walks (HarvestReportStory.chapter_11, numbers by hand)
 

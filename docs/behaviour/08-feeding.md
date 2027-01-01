@@ -44,6 +44,10 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
 - **The feeding round** records many at once, each as its own dialog does: all or none, every refusal and question on its own row, a
   row without an amount or with 0 skipped. What is recorded of the day already stands in the row, and what came after the page was
   opened is asked about (farm/feeding/services.py `_not_as_shown`). It asks nothing of the store, as no feeding does.
+- **Two people and one meal**: a unit's own dialog (Record meal, Record feeding, Enter again) says beside the amount what is recorded of
+  the fish it feeds on its day, and asks the round's question when somebody recorded or voided one since it was opened; also when it
+  was opened on an earlier day and is still dated that day. The tick is logged as critical ("Unusual figures confirmed"). Not shown
+  nor asked: what the person may not read (farm/forms/feeding.py `say`, `answer`).
 - **The feed must be active and not deleted** (farm/feeding/services.py:66-69). The feeds that suit the fish of the feeding's day are offered first. Another
   active feed gives a notice, not a refusal (farm/feeding/views.py:388-394).
 - **The feeder must be equipment of the Feeding category on the unit's site** (farm/models/feeding.py:20-26, 116-119).

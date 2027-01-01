@@ -25,7 +25,7 @@ from farm.models import FeedingRecord, Tank, Treatment
 from farm.models.feeding import FeedTarget
 from farm.stock import read
 
-from .plain_farm import CLEANER, PRODUCTION, Books, Rows, conversion
+from .plain_farm import CLEANER, PRODUCTION, Books, Rows, conversion, survival
 from .plain_holds import asked
 from .random_farm import RandomFarm
 
@@ -92,11 +92,12 @@ class Comparison:
 
     # ---- the stock --------------------------------------------------------------------------------------------------
     def stock(self):
-        fish = {self.name(*key): (each.count, each.grams, each.since, each.measured, each.as_stocked, each.came_in, each.dead, each.culled)
+        fish = {self.name(*key): (each.count, each.grams, each.since, each.measured, each.as_stocked, each.came_in, each.dead, each.culled,
+                                  *rounded([survival(each.lived)]))
                 for key, each in self.books.fish.items() if each.count}
         self.found.table('the stock now', {
             self.name(unit, share.batch.pk): (share.count, share.grams, share.since, share.last_weighed, share.as_stocked, share.fish_in,
-                                              share.deaths, share.culls)
+                                              share.deaths, share.culls, *rounded([share.survival]))
             for unit, stock in read.stock_of(self.units).items() for share in stock.shares}, fish)
         totals = defaultdict(int)
         for (unit, _batch), each in self.books.fish.items():
@@ -104,15 +105,19 @@ class Comparison:
         counts = read.unit_counts([unit.pk for unit in self.units])
         self.found.table('the fish of a unit', {unit: count for unit, count in counts.items() if count},
                          {unit: count for unit, count in totals.items() if count})
-        lives = defaultdict(lambda: [0, 0])
+        lives, lived = defaultdict(lambda: [0, 0]), defaultdict(list)
         for op in self.books.rows.operations:
             for line in op.lines:
                 lives[line.batch][0] += line.fish if line.kind == 'input' or line.reason == 'count_correction' else 0
                 lives[line.batch][1] -= line.fish if line.kind == 'mortality' else 0
+                lived[line.batch].append((op.day, line.fish if line.kind == 'input' or line.reason == 'count_correction' else 0,
+                                          -line.fish if line.kind == 'mortality' else 0,
+                                          -line.fish if (line.kind, line.reason) == ('cull', 'sampling') else 0))
         self.found.table('a batch’s life', {
-            self.name(share.batch.pk): [share.batch_life.stocked, share.batch_life.deaths]
+            self.name(share.batch.pk): [share.batch_life.stocked, share.batch_life.deaths, *rounded([share.batch_survival])]
             for stock in read.stock_of(self.units).values() for share in stock.shares},
-            {self.name(batch): lives[batch] for (_unit, batch), each in self.books.fish.items() if each.count})
+            {self.name(batch): [*lives[batch], *rounded([survival(lived[batch])])]
+             for (_unit, batch), each in self.books.fish.items() if each.count})
         for day in self.past:
             plain = {self.name(*key): (count, grams) for key, (count, grams, _stay) in self.books.at_end(day).items()}
             self.found.table(f'the stock on {day}', {

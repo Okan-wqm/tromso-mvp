@@ -195,6 +195,11 @@ test('the form parts draw the old page\'s markup, post the old names, and take e
   const ack = html(<Acknowledge name="ack" title="Before handling" label="Go on" value="f00d">Warned.</Acknowledge>);
   assert.match(ack, /class="ui-notice ui-ack" data-tone="critical"/);
   assert.match(ack, /type="checkbox"[^>]*name="ack"[^>]*value="f00d"/);
+  // what a save asked stands first, then what the tick means, then the box; the box's words are not its title too
+  const asked = html(<Acknowledge name="ack" title="It is right" label="It is right" value="on" errors={['Is it?']}>Stored.</Acknowledge>);
+  assert.match(asked, /-errors">.*Is it\?.*Stored\..*type="checkbox".*It is right/s);
+  assert.equal(asked.match(/It is right/g)?.length, 1);
+  assert.match(asked, /role="group" aria-labelledby="([^"]*)-errors"/);
   const matrix = html(<PermissionMatrix name="permissions" label="Rights" areaLabel="Area" columns={['Read', 'Create']}
     sections={[{ label: 'Facility', areas: [{ label: 'Sites', notes: ['Note'], cells: [{ action: 'Read', said: 'Sites: Read', value: '1', checked: true, id: 'p-1' }, null] }] }]} />);
   assert.match(matrix, /<table class="matrix">/);

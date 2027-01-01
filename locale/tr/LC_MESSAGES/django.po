@@ -223,6 +223,12 @@ msgid "%(batch)s: not weighed since it came in, so no FCR yet"
 msgstr "%(batch)s: geldiğinden beri tartılmadı, bu yüzden henüz FCR yok"
 
 #, python-format
+msgid ""
+"%(batch)s: the feed, the growth and the FCR are not shown, part of this stay is in confidential "
+"work"
+msgstr "%(batch)s: yem, büyüme ve FCR gösterilmiyor, bu kalışın bir kısmı gizli bir çalışmada"
+
+#, python-format
 msgid "%(batch)s: weighed once since it came in, the FCR starts at the next weighing"
 msgstr "%(batch)s: geldiğinden beri bir kez tartıldı, FCR sonraki tartımla başlar"
 
@@ -1283,6 +1289,10 @@ msgstr[0] "beklenen FCR’si olmayan %(days)s yemleme günü"
 msgstr[1] "beklenen FCR’si olmayan %(days)s yemleme günü"
 
 #, python-format
+msgid "%(days)s without expiring lots"
+msgstr "son kullanma tarihi geçen lotlar olmadan %(days)s"
+
+#, python-format
 msgid "%(deaths)s dead · %(culls)s culled"
 msgstr "%(deaths)s ölü · %(culls)s itlaf"
 
@@ -1449,6 +1459,14 @@ msgstr "%(start)s tarihinde %(first)s, %(end)s tarihinde %(last)s"
 #, python-format
 msgid "%(first)s to %(last)s"
 msgstr "%(first)s – %(last)s"
+
+#, python-format
+msgid "%(first)s, until %(last)s"
+msgstr "%(first)s, %(last)s tarihine kadar"
+
+#, python-format
+msgid "%(first)s, with no last day"
+msgstr "%(first)s, son günü olmadan"
 
 #, python-format
 msgid "%(first)s–%(last)s of %(total)s"
@@ -1743,6 +1761,10 @@ msgstr "%(kilos)s / en çok %(max)s"
 #, python-format
 msgid "%(kilos)s over the ration"
 msgstr "rasyonun %(kilos)s üzerinde"
+
+#, python-format
+msgid "%(kilos)s too little before an order arrives (%(date)s)"
+msgstr "sipariş gelene kadar (%(date)s) %(kilos)s eksik"
 
 #, python-format
 msgid "%(kilos)s weighed"
@@ -3932,6 +3954,13 @@ msgstr ""
 
 msgid "A feeding table has at least one band."
 msgstr "Bir yemleme tablosunda en az bir ağırlık aralığı olmalı."
+
+msgid ""
+"A feeding table or temperature profile of these days is not shown to you, so the plan over them "
+"is not."
+msgstr ""
+"Bu günlerin bir yemleme tablosu ya da sıcaklık profili size gösterilmiyor, bu yüzden bu günleri "
+"kapsayan plan da gösterilmiyor."
 
 #, python-format
 msgid "A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs."
@@ -10892,6 +10921,9 @@ msgstr "Yem planı: hedefi olmayan parti sayılır (gün)"
 msgid "Feed plan: a delivery arrives this many days before the stock runs out"
 msgstr "Yem planı: teslimat stok bitmeden bu kadar gün önce gelir"
 
+msgid "Feed plan: an order covers this many days from the day it arrives"
+msgstr "Yem planı: sipariş, geldiği günden itibaren bu kadar gün yeter"
+
 msgid "Feed plan: fed on after the target (days)"
 msgstr "Yem planı: hedeften sonra yemlemeye devam (gün)"
 
@@ -10907,6 +10939,9 @@ msgstr "Yemleme oranı"
 #, python-format
 msgid "Feed rate %(rate)s of the biomass a day over the last 7 days"
 msgstr "Yemleme oranı: son 7 günde günlük biyokütlenin %(rate)s kadarı"
+
+msgid "Feed rate over the last 7 days: not shown, part of these days is in confidential work"
+msgstr "Son 7 günün yemleme oranı: gösterilmiyor, bu günlerin bir kısmı gizli bir çalışmada"
 
 msgid "Feed size (mm)"
 msgstr "Yem boyutu (mm)"
@@ -15587,6 +15622,18 @@ msgstr ""
 msgid "No alarm yet."
 msgstr "Henüz alarm yok."
 
+#, python-format
+msgid "No amount: an order is to cover until %(until)s, and a batch here is counted to %(counted)s only."
+msgstr ""
+"Miktar yok: sipariş %(until)s tarihine kadar yetmeli, buradaki bir parti ise yalnızca %(counted)s"
+" tarihine kadar sayıldı."
+
+msgid "No amount: difference from confidential work."
+msgstr "Miktar yok: gizli çalışmadan gelen fark."
+
+msgid "No amount: the feed has no delivery time."
+msgstr "Miktar yok: yemin teslim süresi yok."
+
 msgid "No annual duty outside this system this year."
 msgstr "Bu yıl bu sistemin dışında yıllık bir yükümlülük yok."
 
@@ -16787,6 +16834,12 @@ msgstr "Girilmedi"
 msgid "Not set up for reports"
 msgstr "Raporlar için kurulmamış"
 
+msgid "Not shown to you. It stays as it is: the last day can be set."
+msgstr "Size gösterilmiyor. Olduğu gibi kalır: son gün belirlenebilir."
+
+msgid "Not shown to you: the row has ended. Assign another from a later day."
+msgstr "Size gösterilmiyor: satır sona erdi. Daha sonraki bir günden başlayan yeni bir atama yapın."
+
 #, python-format
 msgid "Not shown: %(why)s."
 msgstr "Gösterilmiyor: %(why)s."
@@ -17038,6 +17091,9 @@ msgstr "Karşılaştırılacak bir şey yok"
 
 msgid "Nothing to draw: no need ahead."
 msgstr "Çizilecek bir şey yok: önümüzdeki günlerde ihtiyaç yok."
+
+msgid "Nothing to order"
+msgstr "Sipariş gerekmiyor"
 
 msgid "Nothing to plan at this site."
 msgstr "Bu sahada planlanacak bir şey yok."
@@ -17942,6 +17998,9 @@ msgstr "Sipariş edildiği saha"
 
 msgid "Orders not delivered yet are not counted: the store has no record of them until they are received."
 msgstr "Henüz teslim edilmemiş siparişler sayılmaz: teslim alınana kadar depoda kayıtları yoktur."
+
+msgid "Orders under way are not known here."
+msgstr "Yoldaki siparişler burada bilinmiyor."
 
 msgid "Organisation number"
 msgstr "Kuruluş numarası"
@@ -22950,6 +23009,16 @@ msgid "The feed plan drawn"
 msgstr "Yem planının grafikleri"
 
 msgid ""
+"The feed plan says how many kilos of a feed to order: enough for this many days from the day an "
+"order placed today would arrive, and back to the reorder level. Past the days a batch without a "
+"target is counted over, no amount can be said. 1 to 365; 30 until you set another."
+msgstr ""
+"Yem planı bir yemden kaç kilo sipariş edileceğini söyler: bugün verilen bir siparişin geleceği "
+"günden itibaren bu kadar gün yetecek ve yeniden sipariş seviyesine dönecek kadar. Hedefi olmayan "
+"bir partinin sayıldığı günlerin ötesi için miktar söylenemez. 1 ile 365 arası; siz başka bir "
+"değer girene kadar 30."
+
+msgid ""
 "The feed plan warns when a feed’s order-by day is within this many days. 0 to 365; 7 until you "
 "set another."
 msgstr ""
@@ -23135,6 +23204,10 @@ msgid "The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximu
 msgstr "Balıklar %(fasted)s aç kaldı; %(kind)s kuralının en fazla %(maximum)s sınırından uzun."
 
 #, python-format
+msgid "The fish have fasted longer than the %(kind)s rule’s maximum of %(maximum)s."
+msgstr "Balıklar %(kind)s kuralının en fazla %(maximum)s sınırından uzun süre aç kaldı."
+
+#, python-format
 msgid ""
 "The fish in %(unit)s were taken over on %(date)s (an opening balance) and have not been counted "
 "since. Counts taken before that day are not in the system, so whether one fell due in this week "
@@ -23165,6 +23238,9 @@ msgstr ""
 "%(unit)s biriminin %(date)s tarihli planlı hasadındaki balıklar gıdaya gitmedi (imha veya silaj):"
 " bu raporda yer almaz; bildirim yapıldıysa düzeltin."
 
+msgid "The fish were last fed inside confidential work that is not shared with you."
+msgstr "Balıklar en son sizinle paylaşılmayan gizli bir çalışmada yemlendi."
+
 #, python-format
 msgid ""
 "The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule "
@@ -23172,6 +23248,14 @@ msgid ""
 msgstr ""
 "Balıklar en son sizinle paylaşılmayan gizli bir çalışmada yemlendi: %(kind)s kuralı %(asked)s "
 "istiyor."
+
+#, python-format
+msgid ""
+"The fish were last fed inside confidential work that is not shared with you: their fast is as "
+"long as the %(kind)s rule asks, %(asked)s."
+msgstr ""
+"Balıklar en son sizinle paylaşılmayan gizli bir çalışmada yemlendi: açlık süreleri %(kind)s "
+"kuralının istediği kadar, %(asked)s."
 
 msgid "The fish were stocked on or before the takeover day."
 msgstr "Balıklar devir gününde ya da öncesinde stoklanmıştır."
@@ -26518,6 +26602,22 @@ msgstr "Hedef yer"
 msgid "To lokalitetsnummer"
 msgstr "Varış lokalitetsnummer"
 
+msgid "To order"
+msgstr "Sipariş miktarı"
+
+#, python-format
+msgid ""
+"To order = what the fish here are to eat over %(days)s from the day an order placed today would "
+"arrive, and the feed missing to the reorder level after them, less what is on hand; in whole "
+"kilos, rounded up. Lots are eaten first expiring first, and none counts here after its expiry. An"
+" order already under way is not known here: take it off. The number of days is set in %(where)s."
+msgstr ""
+"Sipariş miktarı = buradaki balıkların, bugün verilen bir siparişin geleceği günden itibaren "
+"%(days)s boyunca yiyeceği yem ve ardından yeniden sipariş seviyesine kadar eksik kalan yem, eksi "
+"eldeki stok; tam kilo, yukarı yuvarlanmış. Lotlar son kullanma tarihi en yakın olandan başlanarak"
+" yenir ve hiçbiri tarihi geçtikten sonra burada sayılmaz. Yolda olan bir sipariş burada "
+"bilinmiyor: miktardan düşün. Gün sayısı %(where)s içinde ayarlanır."
+
 msgid "To pH"
 msgstr "Bitiş pH"
 
@@ -28995,6 +29095,10 @@ msgstr "tüm yıllar"
 msgid "already gone"
 msgstr "geçmiş gün"
 
+#, python-format
+msgid "an order would arrive on %(date)s, after it is last eaten here"
+msgstr "sipariş %(date)s tarihinde, burada son kez yendikten sonra gelirdi"
+
 msgid "an unknown end"
 msgstr "bilinmeyen bir bitiş"
 
@@ -29034,6 +29138,9 @@ msgid "and %(more)s more person"
 msgid_plural "and %(more)s more people"
 msgstr[0] "ve %(more)s kişi daha"
 msgstr[1] "ve %(more)s kişi daha"
+
+msgid "and back to the reorder level"
+msgstr "ve yeniden sipariş seviyesine döner"
 
 msgid "another text"
 msgstr "başka bir metin"
@@ -29776,6 +29883,10 @@ msgstr "sonu bilinmiyor"
 msgid "ended"
 msgstr "sona erdi"
 
+#, python-format
+msgid "enough on hand until %(date)s"
+msgstr "eldeki stok %(date)s tarihine kadar yeter"
+
 msgid "entered"
 msgstr "girilen"
 
@@ -29909,6 +30020,9 @@ msgstr "yem kalibrasyonları"
 msgid "feed in use: %(feed)s"
 msgstr "kullanılan yem: %(feed)s"
 
+msgid "feed in use: not shown, in confidential work"
+msgstr "kullanılan yem: gösterilmiyor, gizli bir çalışmada"
+
 msgid "feed suitability"
 msgstr "yem uygunluğu"
 
@@ -29957,6 +30071,9 @@ msgstr "sunulan rapor içeriği"
 
 msgid "filed report contents"
 msgstr "sunulan rapor içerikleri"
+
+msgid "first day not shown"
+msgstr "ilk gün gösterilmiyor"
 
 msgid "five-minute summaries"
 msgstr "beş dakikalık özetler"
@@ -30138,6 +30255,9 @@ msgid_plural "in a flood message of %(alarms)s alarms"
 msgstr[0] "%(alarms)s alarmlık bir sel mesajında"
 msgstr[1] "%(alarms)s alarmlık bir sel mesajında"
 
+msgid "in confidential work"
+msgstr "gizli bir çalışmada"
+
 #, python-format
 msgid "in place of %(before)s"
 msgstr "%(before)s yerine"
@@ -30217,9 +30337,15 @@ msgstr "laboratuvar"
 msgid "last day confirmed by %(name)s, %(date)s"
 msgstr "son günü onaylayan: %(name)s, %(date)s"
 
+msgid "last day not shown"
+msgstr "son gün gösterilmiyor"
+
 #, python-format
 msgid "last fed %(date)s (%(at)s)"
 msgstr "son yemleme %(date)s (%(at)s)"
+
+msgid "last fed in confidential work"
+msgstr "son yemleme gizli bir çalışmada"
 
 #, python-format
 msgid "last fed today (%(at)s)"
@@ -30848,6 +30974,9 @@ msgstr "%(code)s parçası"
 
 msgid "part of the batch is in confidential work"
 msgstr "partinin bir kısmı gizli bir çalışmada"
+
+msgid "part of these days is in confidential work"
+msgstr "bu günlerin bir kısmı gizli bir çalışmada"
 
 msgid "part of this stay is in confidential work"
 msgstr "bu kalışın bir kısmı gizli bir çalışmada"
@@ -31489,6 +31618,11 @@ msgstr[1] "%(people)s kişiye"
 #, python-format
 msgid "to %(unit)s"
 msgstr "%(unit)s birimine"
+
+#. Translators: kept on one line, which sets its column's width: short, and the date last.
+#, python-format
+msgid "to cover until %(date)s"
+msgstr "yeteceği son gün: %(date)s"
 
 #, python-format
 msgid "to the cleaner fish %(kilos)s"

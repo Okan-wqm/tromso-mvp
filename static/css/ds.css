@@ -815,7 +815,9 @@ a.ui-chart-mark { cursor: pointer; }
 
 /* The critical acknowledgement (the design's "ack" block): the notice framed in the critical colour, its box below. */
 .ui-ack { border: 2px solid var(--crit); }
-.ui-ack-box { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h, 40px); margin-top: var(--space-2); color: var(--text-1); font-weight: 600; }
+.ui-ack .errorlist { margin: 0 0 var(--space-2); font-weight: 600; }
+.ui-ack .ui-field-error > .icon { display: none; }  /* the block has its own */
+.ui-ack .ui-ack-box { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h, 40px); margin-top: var(--space-2); color: var(--text-1); font-weight: 600; }
 
 /* A tab panel kept in the page while another tab is shown (Tabs keepMounted: a form posts the fields of every tab): out of
    sight and, through React Aria's inert, out of the focus order. */

@@ -52,6 +52,7 @@ class Row:
     batches: tuple = ()       # the codes of the batches it was about
     voided: bool = False
     source: str = ''          # the key of the course or feeding that held the fish, when the person may read it
+    unread: bool = False      # the fast counted from a feeding they may not read: neither its moment nor the hours fasted
 
     @property
     def kind(self):
@@ -216,7 +217,7 @@ def rows_of(keys, user):
              | {line.batch_id for row in handling.values() if row.operation_id for line in row.operation.movements.all()})
     codes = {pk: batch.code for pk, batch in stock_read.batches_of(about).items()}
     rows = []
-    for (at, table, _pk), ack, (said, source) in zip(keys, acks, passed.told(acks)):
+    for (at, table, _pk), ack, (said, source, unread) in zip(keys, acks, passed.told(acks)):
         about = [ack.batch_id] if ack.batch_id else []
         if table == 'change':
             by, (record, url, voided) = ack.created_by, _change_record(ack, records, user)
@@ -227,7 +228,7 @@ def rows_of(keys, user):
             about = about or (sorted({line.batch_id for line in ack.operation.movements.all()}, key=str)
                               if ack.operation_id else reached.get(ack.treatment_id, ()))
         rows.append(Row(ack, at, by.get_username() if by else 'system', said, record, url,
-                        tuple(sorted(codes[pk] for pk in about if pk in codes)), voided, source))
+                        tuple(sorted(codes[pk] for pk in about if pk in codes)), voided, source, unread))
     return rows
 
 
@@ -260,7 +261,8 @@ def warnings_gone_past(request):
 
 # ---- the file ------------------------------------------------------------------------------------------------------------
 # English column names, ISO dates, UTC moments, a decimal point. `shown`: the words stored when the person went on (in
-# English, naming nothing of a confidential cell).
+# English, naming nothing of a confidential cell). Of a last feeding in a cell whoever asks may not read, its moment and what
+# was fasted since stand empty, as the page's sentence leaves them out (FED-LATE-2); what the rule asked for stays.
 COLUMNS = ('gone_past_at_utc', 'by', 'warning', 'batches', 'withdrawal_until', 'withdrawal_estimated', 'withdrawal_of', 'shown',
            'last_fed_at_utc', 'fasted_hours', 'required_hours', 'fasted_degree_days', 'required_degree_days', 'record',
            'record_voided')
@@ -278,8 +280,9 @@ def _file(keys, user):
             withdrawal = change or ack.warning == AcknowledgedWarning.WITHDRAWAL
             until = ack.until if change else ack.withdrawal_until
             fast = [''] * 5 if withdrawal else [
-                _moment(ack.last_fed_at), *('' if value is None else value for value in (
-                    ack.fasted_hours, ack.required_hours, ack.fasted_degree_days, ack.required_degree_days))]
+                '' if value is None else value for value in (
+                    None if row.unread else _moment(ack.last_fed_at), None if row.unread else ack.fasted_hours, ack.required_hours,
+                    None if row.unread else ack.fasted_degree_days, ack.required_degree_days)]
             yield (_moment(row.at), names(row.by), ack.warning, names(' '.join(row.batches)),
                    (until.isoformat() if until else 'unknown') if withdrawal else '',
                    ('yes' if (ack.approximate if change else ack.withdrawal_approximate) else 'no') if withdrawal else '',

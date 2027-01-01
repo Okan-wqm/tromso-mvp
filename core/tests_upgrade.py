@@ -13,6 +13,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.test import SimpleTestCase
 
@@ -49,6 +50,7 @@ if here('STOPS_BEFORE'): stop_the_server()
 releases = state['releases']
 volume = lambda name: farm / 'volumes' / name / '_data'
 def database(folder=None): return json.loads(((folder or volume('farm_pgdata')) / 'db.json').read_text())
+def migration(number): return f'farm/migrations/{number:04}_made.py'
 def write(data, folder=None): ((folder or volume('farm_pgdata')) / 'db.json').write_text(json.dumps(data))
 
 if name == 'git':
@@ -56,6 +58,7 @@ if name == 'git':
     if words[0] == 'status': end(os.environ.get('CHANGED', ''))
     if words[0] == 'describe': end(next(tag for tag, commit in releases.items() if commit == state['head']))
     if words[0] == 'diff': end('+NEW_SETTING=1')
+    if words[0] == 'ls-tree': end('manage.py\n' + '\n'.join(migration(n) for n in range(1, state['migrations'][words[-1][0]] + 1)))
     if words[0] == 'merge-base':
         order = list(releases.values())
         end(status=0 if order.index(words[2]) <= order.index(words[3]) else 1)
@@ -167,7 +170,8 @@ if 'pg_switch_wal()' in rest:
     (farm / 'moment.json').write_text(json.dumps(data))
     end('000000010000000000000007')
 if 'last_archived_wal' in rest: end(os.environ.get('ARCHIVED', '000000010000000000000007'))
-if 'default_version' in rest or 'extversion' in rest: end('PostgreSQL 17 TimescaleDB 2.32.1')
+if 'default_version' in rest or 'extversion' in rest: end(data.get('holds', 'PostgreSQL 17 TimescaleDB 2.32.1'))
+if "'/migrations/'" in rest: end('\n'.join(['auth/migrations/0001_initial.py', *(migration(n) for n in range(1, data['migrations'] + 1))]))
 if 'django_migrations' in rest: end(f'{data["migrations"]} {data["migrations"]}')
 if 'pg_is_in_recovery()' in rest:
     (volume('farm_pgdata') / 'recovery.signal').unlink(missing_ok=True)
@@ -224,8 +228,8 @@ class UpgradeCase(SimpleTestCase):
     def volume(self, name):
         return self.farm / 'volumes' / name / '_data'
 
-    def write_rows(self, rows, migrations):
-        (self.volume('farm_pgdata') / 'db.json').write_text(json.dumps({'rows': rows, 'migrations': migrations}), encoding='utf-8')
+    def write_rows(self, rows, migrations, **more):
+        (self.volume('farm_pgdata') / 'db.json').write_text(json.dumps({'rows': rows, 'migrations': migrations, **more}), encoding='utf-8')
 
     def rows(self, volume='farm_pgdata'):
         return json.loads((self.volume(volume) / 'db.json').read_text(encoding='utf-8'))['rows']
@@ -383,6 +387,86 @@ class ToTests(UpgradeCase):
     def test_a_service_that_does_not_turn_healthy_is_named(self):
         self.assertEqual(self.upgrade('to', 'r2', HEALTH='starting'), 1)
         self.assertRegex(self.said, r'STOPPED in step 7 health: not healthy after 1 s: db running starting, web running starting, ')
+
+
+class ByHandTests(UpgradeCase):
+    """What the script did not do itself: the database moved to another TimescaleDB, or the new release's migrations run, by hand
+    (docs/ops/upgrade.md, "A new TimescaleDB": step 4 sends a person there). The release before cannot run on it, and there is no
+    moment of this upgrade to go back to (DOC-B1)."""
+    NEWER = 'PostgreSQL 17 TimescaleDB 2.40.0'
+
+    def refused(self, *reasons, **env):
+        before = self.state
+        self.assertEqual(self.upgrade('back', typed='2026-12-28 20:31\n', **env), 1, self.said)
+        self.assertIn('REFUSED: r1 cannot run on the database: ', self.said)
+        for reason in reasons:
+            self.assertIn(reason, self.said)
+        self.assertRegex(self.said, r'The way back is a restore on its images, .*"When it fails"')
+        self.assertTrue(self.said.endswith('Nothing was changed.\n'), self.said)
+        self.assertEqual(self.state, before)                                            # no service stopped, no release put back
+
+    def test_moved_by_hand_after_step_4_asked_for_it_it_does_not_go_back(self):
+        self.assertEqual(self.upgrade('to', 'r2', NEW_DATABASE=self.NEWER), 1)
+        self.assertIn('move it first, by hand', self.said)
+        self.write_rows(['before', 'after'], 12, holds=self.NEWER)
+        self.refused(f'it holds {self.NEWER}, and the image of r1 is PostgreSQL 17 TimescaleDB 2.32.1',
+                     'it holds migrations r1 does not have: farm/migrations/0011_made.py farm/migrations/0012_made.py', NEW_DATABASE=self.NEWER)
+        self.assertEqual(self.upgrade('state'), 1)                                      # and from then on it does not promise it
+        self.assertIn('its database was changed by hand: ', self.said)
+        self.assertIn('To go back:            not with this script', self.said)
+        self.assertNotIn('nothing is lost by it', self.said)
+
+    def test_what_was_done_by_hand_is_seen_at_the_end_too_whenever_it_was_done(self):
+        for when, more, reason in (('before the upgrade', {}, 'it holds migrations r1 does not have: farm/migrations/0011_made.py farm/'),
+                                   ('before the upgrade', {'holds': self.NEWER}, f'it holds {self.NEWER}'),
+                                   ('at its step 4', {'holds': self.NEWER}, f'it holds {self.NEWER}')):
+            with self.subTest(when=when, more=more):
+                self.setUp()
+                env = {'NEW_DATABASE': self.NEWER} if more else {}
+                if when == 'at its step 4':
+                    self.assertEqual(self.upgrade('to', 'r2', **env), 1)
+                self.write_rows(['before'], 12, **more)
+                self.assertEqual(self.upgrade('to', 'r2', **env), 0, self.said)         # it runs on the new release: only the way back is shut
+                done = self.said.split('DONE: the farm runs on r2.')[1]
+                self.assertIn('There is no going back with this script', done)
+                self.assertIn(reason, done)
+                self.assertNotIn('loses nothing', done)
+                self.assertNotIn('upgrade.sh back', done)
+                self.refused(reason, **env)
+
+    def test_migrated_by_hand_and_by_the_upgrade_the_moment_to_go_back_to_is_no_ones_the_old_release_can_run_on(self):
+        self.write_rows(['before'], 11)
+        self.assertEqual(self.upgrade('to', 'r2'), 0, self.said)
+        self.refused('it holds migrations r1 does not have: farm/migrations/0011_made.py.')
+        self.assertNotIn('Type that moment', self.said)
+
+    def test_put_right_by_hand_it_goes_back(self):
+        self.assertEqual(self.upgrade('to', 'r2', NEW_DATABASE=self.NEWER), 1)
+        self.write_rows(['before'], 12, holds=self.NEWER)
+        self.refused(NEW_DATABASE=self.NEWER)
+        self.write_rows(['before'], 10)
+        self.assertEqual(self.upgrade('back', NEW_DATABASE=self.NEWER), 0, self.said)
+        self.assertEqual(self.running(), {'r1': set(OF_THE_FARM)})
+        self.assertIn('Nothing was lost.', self.said)
+
+    def test_a_database_that_does_not_answer_is_gone_by_as_step_4_found_it_or_not_at_all(self):
+        """One the new release cannot start is a reason to go back; one nobody has looked at is not."""
+        self.assertEqual(self.upgrade('to', 'r2', RELEASE_REFUSES='1'), 1)
+        self.assertEqual(self.upgrade('back', FAILS_AT='extversion'), 0, self.said)
+        self.assertIn('gone by what step 4 found', self.said)
+        self.setUp()
+        self.assertEqual(self.upgrade('to', 'r2', FAILS_AT=' build'), 1)
+        self.assertEqual(self.upgrade('back', FAILS_AT='extversion'), 1)
+        self.assertIn('REFUSED: whether r1 can run on the database cannot be asked', self.said)
+        self.assertEqual(self.running(), {'r1': set(OF_THE_FARM)})
+
+    def test_a_migrations_file_is_where_its_row_says(self):
+        """The script finds the file of a row of django_migrations as <app>/migrations/<name>.py at the top of the checkout."""
+        ours = {Path(each.path): each.label for each in apps.get_app_configs() if BASE in Path(each.path).parents}
+        ours = {path: label for path, label in ours.items() if (path / 'migrations').is_dir() and 'site-packages' not in path.parts}
+        self.assertGreater(len(ours), 10)
+        for path, label in ours.items():
+            self.assertEqual(path, BASE / label)
 
 
 class WithdrawalEndsTests(UpgradeCase):

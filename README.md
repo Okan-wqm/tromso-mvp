@@ -10743,7 +10743,8 @@ rows against the dump's and removes it; the heartbeat says what it showed and ho
 `core/tests_backup_proof.py`). An upgrade is one command, `sh deploy/scripts/upgrade.sh to <release tag>`, and so is the way
 back (`back`): it runs the runbook's steps in their order, stops at the first that fails and says what state the farm is in
 and what to do; a server that restarts in the middle says `HALF DONE` in the heartbeat until somebody goes on; going back
-after a migration is a restore, says from when everything is lost and wants that moment typed; a medicine withdrawal that
+after a migration is a restore, says from when everything is lost and wants that moment typed, and is refused when the
+database was moved or migrated by hand, which the release before cannot run on; a medicine withdrawal that
 would end earlier on the new release stops it before anything serves that end (docs/ops/upgrade.md,
 `core/tests_upgrade.py`). The web image is
 the `web` stage of `docker/testrunner.Dockerfile`: gunicorn (`deploy/web/gunicorn.conf.py`, threaded workers), the

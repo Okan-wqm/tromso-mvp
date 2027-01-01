@@ -354,18 +354,19 @@ class Comparison:
     # ---- as a person who may not read a trial ----------------------------------------------------------------------------
     def outside(self):
         """The same farm to who may not read a running trial: every unit but its tank. The fish weigh what the stock has them weigh,
-        whoever looks, the feed of the trial in them; the ration is what the tables they may read say at that weight, and a last meal
-        and a conversion are of the feed they may read."""
+        whoever looks, the feed of the trial in them; the ration is what the tables they may read say at that weight. When fish last ate
+        is as stored too, for the fast is of it, and marked, without its day, when it was in the trial's tank (FED-LATE-2); a feed
+        conversion is of the feed given in the fish's own tank, so none of the trial's is in another's."""
         if self.farm.trial is None or self.farm.now.astimezone(self.farm.zone[self.farm.trial[0]]).date() < self.farm.trial[1]:
             return
         closed, first = self.farm.trial
         full, today = self.books, [(unit.pk, self.today[unit.pk]) for unit in self.units]
         rows = Rows()
-        rows.meals = [meal for meal in rows.meals if not (meal.unit == closed and meal.day >= first)]
         # a table or a profile the tank was given is hidden with its days: the whole batch's too, when it was given there
         rows.given_tables, rows.given_profiles = ([row for row in given if not (
             row.unit_id == closed and (row.valid_until is None or row.valid_until >= first))] for given in (rows.given_tables, rows.given_profiles))
-        self.books = theirs = Books(rows, self.farm.now, set(self.today.values()))
+        theirs = Books(rows, self.farm.now, set(self.today.values()))
+        unread = {meal.id for meal in full.rows.meals if meal.unit == closed and meal.day >= first}
 
         def told(unit, day, batch):
             """The day of a batch in the full books, and its ration by the rows they may read."""
@@ -373,35 +374,35 @@ class Comparison:
             beside = {other for where, other in full.at_end(day) if where == unit}
             share = theirs._ration((unit, batch), day, figures.average, any(other not in rows.cleaner for other in beside)).pct
             return {**self.day_plainly(figures), 'ration': None if share is None else figures.guess.grams / 1000 * share / 100}
-        try:
-            with sealing.as_viewer(self.farm.outsider):
-                stock = read.stock_of(self.units)
-                self.found.table('an outsider: the stock', {
-                    self.name(unit, share.batch.pk): (share.count, share.grams) for unit, held in stock.items() for share in held.shares}, {
-                    self.name(*key): (each.count, each.grams) for key, each in full.fish.items() if each.count and key[0] != closed})
-                self.found.table('an outsider: last fed', {
-                    unit: fed and (fed.moment, fed.record.pk) for unit, fed in feeding_read.last_fed_in(stock).items()},
-                    {unit: self.last_fed(unit, self.today[unit]) for unit in stock})
-                found = feeding_read.project([unit for unit, _day in today], today)
-                for unit, day in today:
-                    if unit == closed:
-                        continue
-                    for share in getattr(found.days.get((unit, day)), 'shares', ()):
-                        self.found.table(f'an outsider: projected {self.name(unit, share.batch_id)}', self.day_of(share),
-                                         told(unit, day, share.batch_id))
-                figures = feeding_read.figures(stock)
-                self.found.table('an outsider: the feed conversion', {
-                    self.name(unit, share.batch.pk): rounded(share.window and (share.window.feed_kg, share.window.gain_kg, share.window.economic_gain_kg))
-                    for unit, item in figures.items() for share in item.shares}, {
-                    self.name(unit, share.batch.pk): rounded(conversion(self.books.fish[(unit, share.batch.pk)].stay))
-                    for unit, held in stock.items() for share in held.shares})
-                held = {unit: {(withdrawal.source_key(hold.source), hold.batch_id, hold.until) for hold in holds}
-                        for unit, holds in withdrawal.of_units(self.units).items()}
-            self.found.table('an outsider: the withdrawals', held, {
-                unit: {(withdrawal.source_key(hold.source), hold.batch_id, hold.until) for hold in holds}
-                for unit, holds in withdrawal.of_units(self.units).items()})
-        finally:
-            self.books = full
+        with sealing.as_viewer(self.farm.outsider):
+            stock = read.stock_of(self.units)
+            self.found.table('an outsider: the stock', {
+                self.name(unit, share.batch.pk): (share.count, share.grams) for unit, held in stock.items() for share in held.shares}, {
+                self.name(*key): (each.count, each.grams) for key, each in full.fish.items() if each.count and key[0] != closed})
+            self.found.table('an outsider: last fed', {
+                unit: fed and (fed.moment, fed.record.pk, fed.hidden) for unit, fed in feeding_read.last_fed_in(stock).items()},
+                {unit: fed and (*fed, fed[1] in unread) for unit in stock for fed in [self.last_fed(unit, self.today[unit])]})
+            found = feeding_read.project([unit for unit, _day in today], today)
+            for unit, day in today:
+                if unit == closed:
+                    continue
+                for share in getattr(found.days.get((unit, day)), 'shares', ()):
+                    self.found.table(f'an outsider: projected {self.name(unit, share.batch_id)}', self.day_of(share),
+                                     told(unit, day, share.batch_id))
+            figures = feeding_read.figures(stock)
+            self.found.table('an outsider: the day last fed', {unit: (item.last_fed, item.last_fed_hidden) for unit, item in figures.items()}, {
+                unit: (next((meal.day for meal in full.rows.meals if fed and meal.id == fed[1] and meal.id not in unread), None),
+                       bool(fed) and fed[1] in unread) for unit in stock for fed in [self.last_fed(unit, self.today[unit])]})
+            self.found.table('an outsider: the feed conversion', {
+                self.name(unit, share.batch.pk): rounded(share.window and (share.window.feed_kg, share.window.gain_kg, share.window.economic_gain_kg))
+                for unit, item in figures.items() for share in item.shares}, {
+                self.name(unit, share.batch.pk): rounded(conversion(self.books.fish[(unit, share.batch.pk)].stay))
+                for unit, held in stock.items() for share in held.shares})
+            held = {unit: {(withdrawal.source_key(hold.source), hold.batch_id, hold.until) for hold in holds}
+                    for unit, holds in withdrawal.of_units(self.units).items()}
+        self.found.table('an outsider: the withdrawals', held, {
+            unit: {(withdrawal.source_key(hold.source), hold.batch_id, hold.until) for hold in holds}
+            for unit, holds in withdrawal.of_units(self.units).items()})
 
     # ---- the withdrawals --------------------------------------------------------------------------------------------
     @staticmethod

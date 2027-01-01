@@ -132,6 +132,12 @@ the heartbeat says `backup proof: none yet`. Better at once, by hand, when the u
 [install.md](install.md)): once the code is on the server, `sh scripts/docker-user-rules.sh farm.env` as root puts the rule
 in (the unit does it at the next start of Docker). `farm.env` needs a line only for another number than 500.
 
+**The first release that keeps when a tank moved to another system** (farm 0081), where records were brought along from before it:
+once, when the upgrade is done, `dc run --rm manage python manage.py loop_changes`. It lists the moves the activity log holds from
+before, for fish that are on the farm now; until each is put right on its unit's page (Edit, System: what the line says), the days
+before the move are read from the wrong system's water, a medicine withdrawal's among them. It changes nothing; it is
+done when it says "0 change(s) from before the moves were kept".
+
 `check --database default` also compares the open alarms' queue (`alarm_open`, kept by database triggers) with the
 alarms that have no clearance, both ways (alarms.W001): an open alarm missing from it would never be notified,
 escalated or listed. It compares the queue of sensor events still to mirror (`alarm_unmirrored_events`) with the

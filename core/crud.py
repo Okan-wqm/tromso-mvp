@@ -1529,7 +1529,8 @@ class DetailView(ResourceView):
         if context['can_add'] and r.copies():
             context['copy_url'] = self.copy_url(obj)
         if r.detail_template == Resource.detail_template:
-            context.update(parts=readable.parts(r, request, obj), **self.history(obj))
+            parts = readable.parts(r, request, obj)
+            context.update(parts=parts, empties=readable.empties(parts), **self.history(obj))
         return render_page(request, r.detail_template, {**context, 'object': obj, **r.detail_extras(request, obj)})
 
 

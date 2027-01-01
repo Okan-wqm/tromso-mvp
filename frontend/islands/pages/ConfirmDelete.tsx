@@ -1,7 +1,7 @@
-// A tab's delete confirmation in the new look (core.crud.DeleteView behind ?ui=next): the old page's question, what is in
-// the way, what goes with the record, what loses its link, what is kept and what stays linked, and what deleting does,
-// all in the server's words (core.formpayload.delete_payload); the danger button posts to the same address. A plan with
-// blockers switches the button off, as the old page does.
+// A tab's delete confirmation in the new look (core.crud.DeleteView behind ?ui=next): the old page's question, under it what
+// deleting does, then what is in the way, what goes with the record, what loses its link, what is kept and what stays
+// linked, all in the server's words (core.formpayload.delete_payload); the danger button posts to the same address. A plan
+// with blockers switches the button off, as the old page does.
 import { Button, Chip, Heading, LinkButton, List, ListItem, Notice, ServerForm } from '../ui/index.js';
 
 interface Group { kind: string; count: number; records: string[]; title: string; note: string | null }
@@ -21,6 +21,7 @@ export function ConfirmDelete({ action, cancel, cancelLabel, csrfToken, question
     </>}>
       {version !== null && version !== undefined ? <input type="hidden" name="version" value={String(version)} /> : null}
       <p className="ui-confirm-question">{question}</p>
+      <p className="ui-confirm-outcome">{outcome}</p>
       {blocked ? (
         <Notice tone="critical" title={blocked.title}>
           <List label={blocked.title}>{blocked.reasons.map((reason) => <ListItem key={reason} main={reason} />)}</List>
@@ -33,7 +34,6 @@ export function ConfirmDelete({ action, cancel, cancelLabel, csrfToken, question
           {group.records.length ? <List label={group.title}>{group.records.map((record, index) => <ListItem key={`${record}-${index}`} main={record} />)}</List> : null}
         </section>
       ))}
-      <p className="help">{outcome}</p>
     </ServerForm>
   );
 }

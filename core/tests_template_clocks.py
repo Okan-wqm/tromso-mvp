@@ -1,7 +1,7 @@
 """Every time a page shows is on a named clock: a site's (`|site_clock:site`) or the company's (`|company_clock`), never
 the server's UTC, which `|date` and `|time` fall back to for an aware moment. In the tests (settings.CLOCK_GUARD) the two
-filters refuse an aware moment outright, so any page a test renders with an unclocked time fails; the machine formats
-(`c`, `U`, `Y-m-d`, for a `datetime` attribute or an address) stay allowed."""
+filters refuse an aware moment outright, and so does a template that prints one as it is, so any page a test renders with an
+unclocked time fails; the machine formats (`c`, `U`, `Y-m-d`, for a `datetime` attribute or an address) stay allowed."""
 from datetime import date, datetime, time, timezone as utc
 
 from django.conf import settings
@@ -26,6 +26,14 @@ class TemplateClockGuardTests(SimpleTestCase):
                      '{{ t|date:"DATE_FORMAT" }}'):
             with self.subTest(text=text), self.assertRaises(UnclockedTime):
                 render(text, t=MOMENT)
+
+    def test_a_moment_printed_bare_is_refused_and_a_wall_time_is_not(self):
+        """FPG-5: the page of a recorded form handed its moment to a sentence as it was, and said UTC."""
+        for text in ('{{ t }}', '{% load i18n %}{% blocktrans with when=t %}at {{ when }}{% endblocktrans %}'):
+            with self.subTest(text=text):
+                with self.assertRaises(UnclockedTime):
+                    render(text, t=MOMENT)
+                self.assertIn('02.03.2026 06:00', render(text, t=datetime(2026, 3, 2, 6)))
 
     def test_a_clocked_moment_a_date_a_naive_time_and_the_machine_formats_pass(self):
         self.assertEqual(render('{{ t|company_clock|date:"DATETIME_FORMAT" }}', t=MOMENT), '02.03.2026 09:19')

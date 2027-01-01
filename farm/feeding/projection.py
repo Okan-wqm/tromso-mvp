@@ -29,6 +29,9 @@ thresholds sized on biomass that feed itself raised (FP-01) cannot happen: feed 
   without a feeding table of their own beside production fish (ration.CLEANER_FISH) are not modelled at all: their
   estimate stays at the measured weight and their feedings are no gap; alone in a unit they are its production fish.
 
+A person's walk credits what the system's does, so the same fish weigh the same whoever looks; what the board says of an
+asked day's ration is read as the person may read it (`Projector.shown`, farm.feeding.read.project).
+
 The day's calculated ration follows the same rule: with M meals a day in the band and R the ration at the estimate
 (farm/feeding/ration.py), each recorded meal counts R ÷ M at the estimate just before it (a record's meals, or one
 when it does not say, counted up to the whole day), and the share of the day still to come counts at the current R. What
@@ -244,6 +247,8 @@ class ShareDay:
     # ((unit id, kg), ...). Every page that says what the fish were fed says it beside (`elsewhere_said`).
     elsewhere: tuple = ()
     names: dict = field(default_factory=dict, repr=False)          # unit id -> its name to the person (read.project)
+    unsaid: frozenset = frozenset()       # the units of `elsewhere` whose kilos the person may not read: said without them
+    counted: bool = True          # whether its sentences say their days to the person (farm.feeding.read.counts_shown)
     fed_since_kg: Decimal = ZERO  # the feed with an expected FCR since its measured point, its fish's part: 0 when the
     #                               estimate is still the measured weight
     now: object = None            # the moment the day is read at (the walk's now): whether its feeding has stopped
@@ -390,7 +395,7 @@ class ShareDay:
         """The days the threshold's estimate credited less than the pages' (a stand-in above its ration, the nearest
         column at a stand-in outside the table), in words ('' when none): beside density (REVIEW-1 of core-fixes-4, F2;
         of core-fixes-5, L8)."""
-        return capped_said(self.capped_days)
+        return capped_said(self.capped_days, self.counted)
 
     @property
     def outside_said(self):
@@ -408,22 +413,23 @@ class ShareDay:
     def elsewhere_said(self):
         """What its fish ate that day before they were moved in, in words ('' when nothing): "10 kg eaten in T-01 before the
         move", beside a unit whose ration is given though nothing was recorded there. A unit hidden from the person is
-        named as every feeding of it is (read.project)."""
-        return '; '.join(_('%(kilos)s eaten in %(unit)s before the move') % {
+        named as every feeding of it is (read.project), and a feeding hidden from them is said without its kilos."""
+        return '; '.join((_('fed in %(unit)s before the move') if unit_id in self.unsaid
+                          else _('%(kilos)s eaten in %(unit)s before the move')) % {
             'kilos': feed_kg(kilos), 'unit': self.names.get(unit_id) or _('another unit')}
             for unit_id, kilos in self.elsewhere if kilos >= RESOLUTION_KG)
 
     @property
     def blind_said(self):
-        """The feeding days without an expected FCR since its measured point, in words ('' when none), of the feedings the
-        person looking may read (the walk is theirs)."""
-        return blind_said(self.blind_days, on=self.blind_on)
+        """The feeding days without an expected FCR since its measured point, in words ('' when none), without their count and
+        dates where a feeding among them is hidden from the person looking (`counted`)."""
+        return blind_said(self.blind_days, self.counted, self.blind_on)
 
     @property
     def estimate_outside_said(self):
         """The estimate's feeding days fed outside the table since its measured point, in words ('' when none): what every
         page that shows the estimate says beside it (8-G1)."""
-        return outside_said(self.outside_days)
+        return outside_said(self.outside_days, self.counted)
 
 
 def outside_said(days, counted=True):
@@ -653,6 +659,7 @@ class _Line:
     own: list = None
     taken: list = None
     gone_kg: Decimal = ZERO
+    shown_of: object = None            # `grown_of` as the person looking may read it (Projector.shown), on a day asked
     had: Fraction = Fraction(0)
     had_elsewhere: Fraction = Fraction(0)
     start: tuple = None                # its average before any of the day's feed, at the two estimates
@@ -698,7 +705,16 @@ class _Line:
             result.names = names
             # the meals they had elsewhere, up to the plan: a count of meals, not of the records of two units
             result.fed_meals += min(round(meals), max(0, (result.planned_meals or round(meals)) - result.fed_meals))
+        if self.shown_of is not None and not _reads_alike(self.shown_of(result.end_g), self.grown(result.end_g)):
+            # the ration they read is another than the one the feed was credited by: what was over that one is not said
+            result.credited_kg, result.outside_kg = result.fed_kg - result.blind_kg, ZERO
         return result
+
+
+def _reads_alike(one, other):
+    """Whether two ration.Basis of the same fish rest on the same assignment and give the same ration."""
+    return ((one.assignment and one.assignment.pk) == (other.assignment and other.assignment.pk) and one.sfr == other.sfr
+            and one.nearest == other.nearest)
 
 
 class Projector:
@@ -707,8 +723,10 @@ class Projector:
     for each unit and `end_day` once. `asked`: the (unit id, day) pairs whose UnitDay is kept (`days`); the corrections are kept per batch in a
     unit, oldest first."""
 
-    def __init__(self, policy, asked=(), now=None, names=None):
-        self.policy = policy
+    def __init__(self, policy, asked=(), now=None, names=None, shown=None):
+        self.policy = policy      # what the feed is credited by: every row, whoever looks (farm.feeding.read.project)
+        self.shown = shown        # the policy of the rows the person looking may read, where some are hidden from them:
+        #                           the ration an asked day says; None: the same one
         self.asked = set(asked)
         self.now = now            # the moment the days are read at (ShareDay.stopped)
         self.names = names or {}  # unit id -> its name to the person (ShareDay.elsewhere_said)
@@ -800,13 +818,16 @@ class Projector:
     def _line(self, unit_id, batch_id, day, share, beside, parts=(), fed_fish=0):
         """The _Line of a batch in a unit on `day`, `beside` the batches there (its own too)."""
         # Cleaner fish are exempt from a missing table only beside production fish (ration.Policy.basis).
-        basis = partial(self._basis, unit_id, batch_id, day, any(batch not in self.cleaner for batch in beside))
+        basis = partial(self.policy.basis, unit_id, batch_id, day,
+                        beside=any(batch not in self.cleaner for batch in beside))
         # a day a fast reaches credits its feed as without the fast (`feed`): that basis too, only then
         fasted = self.policy.fasting is not None and self.policy.fasting(unit_id, day) is not None
-        return _Line(unit_id, batch_id, share, list(parts), basis, partial(basis, fasts=False) if fasted else None, fed_fish)
-
-    def _basis(self, unit_id, batch_id, day, beside, weight_g, **how):
-        return self.policy.basis(unit_id, batch_id, day, weight_g, beside, **how)
+        line = _Line(unit_id, batch_id, share, list(parts), basis, partial(basis, fasts=False) if fasted else None, fed_fish)
+        if self.shown is not None and (unit_id, day) in self.asked:
+            line.grown_of = partial(basis, fasts=False)
+            line.basis_of = partial(self.shown.basis, unit_id, batch_id, day, beside=basis.keywords['beside'])
+            line.shown_of = partial(line.basis_of, fasts=False)
+        return line
 
     def end_day(self, day, shares):
         """The end of `day` in every unit: whose the day's feed was where fish changed unit (farm/feeding/order.py, the

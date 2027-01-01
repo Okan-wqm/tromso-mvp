@@ -5914,22 +5914,28 @@ count every unit by design, for whoever may read reports; and the reads of the p
 `offered_day`) count a stocking dated before a cell for everyone, outsider and holder alike, as main did.
 
 The feeding walk with the projected weight (`farm.feeding.read.project`) follows a batch into every unit it was ever
-in, and every page that reads an estimate or a ration reads it as the person: the meal board's ration and Record meal's
-prefill (`next_meal`), Records by unit and day, Production units' feeding column and drawer, the monitoring cards'
-ration and drift and the attention ladder's "weigh now" (`figures`), Production plans and the batch plan (`forecasts`),
-the growth plan and its CSV (`plan`), a weighing dialog's estimate and the size-mix check of a stock write. Read as a
-person it credits every feeding they may read in every unit of the lineage, a tank in a cell of work hidden from them
-today included: its feedings dated before the cell are open to everyone, so fish grown there and moved out carry that
-growth for everyone, as the system reads it. Such a tank's row is read as the system for the clock and the site its
-ration's days are read on (`_lineage_units`, a named system read), and its days are never kept, so it is named nowhere;
-the last feeding of fish moved out of it (`last_fed_of`: Production units, the drawer, Production plans, the handling
-check) is read on its clock the same way and names it "a restricted unit".
+in. **The weight it gives is the stock's, one figure whoever reads it** (FED-LATE-1), as density's is: every feeding of
+the lineage is credited by the table and the temperature in force where it was given, as stored, on every page that shows
+it: the meal board and Record meal's prefill (`next_meal`), Records by unit and day, Production units' feeding column and
+drawer, the monitoring cards and the attention ladder's "weigh now" (`figures`), Production plans and the batch plan
+(`forecasts`), the growth plan and its CSV (`plan`), a weighing dialog's estimate and the size-mix check of a stock write.
+Read as the person, fish fed in a tank by a trial's table and moved out before its cell weighed too little for whoever
+may not read the trial (396 g against 477 g), since the table's assignment meets the cell and is hidden with it, and the
+page said they had no table; fish that ate inside a cell and left it weighed what they weighed as stocked. What lies
+behind the weight is the person's (`_as_the_person_reads`): the ration of a day is read at that weight by the
+assignments, temperatures and fasts they may read, and so is a plan's days ahead; an estimate's counts of feeding days are
+said only where no feeding counted is hidden from them (`counts_shown`); feed eaten the same day in a cell is said without
+its kilos ("fed in a restricted unit before the move"); a weighing's two FCRs are not said where a hidden feeding or a
+hidden assignment is among what the fish ate since the point before; and no day of a unit inside a cell hidden from them
+is kept. A tank hidden today is read as the system for the clock and the site its ration's days are read on
+(`_lineage_units`), and its days are never kept, so it is named nowhere; the last feeding of fish moved out of it
+(`last_fed_of`: Production units, the drawer, Production plans, the handling check) is read on its clock the same way and
+names it "a restricted unit". `experiments/tests/test_moved_out_weight.py` holds the weight on each of these pages to the
+system's, in both looks, for three people outside the trial and three who read it.
 Before the hotfix the walk asked that tank's ration with the tank missing among the units the person sees, and
 Production plans failed (a 500) for everyone outside the work (REVIEW-6 F6-3); leaving the tank out instead gave those
 fish a stale estimate with no growth, said nowhere (sealing-hotfix REVIEW-1 H-1). `experiments/tests/test_hidden_lineage.py`
-holds the person's estimate, the meal board's ration and Production plans' estimate to the system's. **Not yet said:**
-the tank's feedings inside its cell stay hidden from such a person, so fish moved out of a cell during it carry no growth
-of its days for them, and the page does not yet mark that estimate incomplete.
+holds the person's estimate, the meal board's ration and Production plans' estimate to the system's.
 
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the

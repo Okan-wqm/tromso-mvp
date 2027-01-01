@@ -15503,6 +15503,9 @@ msgstr ""
 "Ingen håndteringsregel for %(kind)s: sultingen er ikke kontrollert (Referansedata › "
 "Håndteringsregler)."
 
+msgid "No harvest in the last twelve months"
+msgstr "Ingen høsting de siste tolv månedene"
+
 msgid "No harvest matches these filters."
 msgstr "Ingen høsting passer til disse filtrene."
 
@@ -20295,6 +20298,9 @@ msgstr "Vis alle"
 #, python-format
 msgid "Show all %(plural)s"
 msgstr "Vis alle %(plural)s"
+
+msgid "Show all years"
+msgstr "Vis alle år"
 
 msgid "Show as"
 msgstr "Vis som"
@@ -28364,6 +28370,9 @@ msgstr "statuser for alarmtjenesten"
 msgid "alarms"
 msgstr "alarmer"
 
+msgid "all years"
+msgstr "alle år"
+
 msgid "already gone"
 msgstr "alt passert"
 
@@ -29326,8 +29335,16 @@ msgid "from %(date)s"
 msgstr "fra %(date)s"
 
 #, python-format
+msgid "from %(date)s on"
+msgstr "fra og med %(date)s"
+
+#, python-format
 msgid "from %(first)s"
 msgstr "fra %(first)s"
+
+#, python-format
+msgid "from %(first)s to %(last)s"
+msgstr "fra %(first)s til %(last)s"
 
 #, python-format
 msgid "from %(first)s, with no last day"
@@ -30663,6 +30680,10 @@ msgstr "fisken kan forlate anlegget fra omtrent %(date)s"
 msgid "the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s"
 msgstr "fiskens grense er bare satt i %(limit)s, og denne verdien kan ikke regnes om til den: %(why)s"
 
+#, python-format
+msgid "the last twelve months, from %(date)s"
+msgstr "de siste tolv månedene, fra %(date)s"
+
 msgid "the layout being designed"
 msgstr "oppsettet som utformes"
 
@@ -30851,6 +30872,10 @@ msgstr "ukjent"
 
 msgid "unread"
 msgstr "ulest"
+
+#, python-format
+msgid "until %(date)s"
+msgstr "til og med %(date)s"
 
 #, python-format
 msgid "until %(last)s"

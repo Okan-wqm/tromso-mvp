@@ -15562,6 +15562,9 @@ msgstr ""
 "%(kind)s için elleçleme kuralı yok: aç bırakma denetlenmedi (Referans verileri › Elleçleme "
 "kuralları)."
 
+msgid "No harvest in the last twelve months"
+msgstr "Son on iki ayda hasat yok"
+
 msgid "No harvest matches these filters."
 msgstr "Bu filtrelere uyan hasat yok."
 
@@ -20350,6 +20353,9 @@ msgstr "Tümünü göster"
 #, python-format
 msgid "Show all %(plural)s"
 msgstr "Tüm %(plural)s"
+
+msgid "Show all years"
+msgstr "Tüm yılları göster"
 
 msgid "Show as"
 msgstr "Şöyle göster"
@@ -28437,6 +28443,9 @@ msgstr "alarm servisi durumları"
 msgid "alarms"
 msgstr "alarmlar"
 
+msgid "all years"
+msgstr "tüm yıllar"
+
 msgid "already gone"
 msgstr "geçmiş gün"
 
@@ -29401,8 +29410,16 @@ msgid "from %(date)s"
 msgstr "%(date)s tarihinden itibaren"
 
 #, python-format
+msgid "from %(date)s on"
+msgstr "%(date)s tarihinden itibaren"
+
+#, python-format
 msgid "from %(first)s"
 msgstr "%(first)s tarihinden"
+
+#, python-format
+msgid "from %(first)s to %(last)s"
+msgstr "%(first)s – %(last)s arası"
 
 #, python-format
 msgid "from %(first)s, with no last day"
@@ -30739,6 +30756,10 @@ msgstr "balıklar yaklaşık %(date)s tarihinden itibaren çiftlikten çıkabili
 msgid "the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s"
 msgstr "balığın sınırı yalnızca %(limit)s cinsinden tanımlı ve bu değer ona çevrilemiyor: %(why)s"
 
+#, python-format
+msgid "the last twelve months, from %(date)s"
+msgstr "son on iki ay, %(date)s tarihinden itibaren"
+
 msgid "the layout being designed"
 msgstr "tasarlanan yerleşim"
 
@@ -30927,6 +30948,10 @@ msgstr "bilinmiyor"
 
 msgid "unread"
 msgstr "okunmamış"
+
+#, python-format
+msgid "until %(date)s"
+msgstr "%(date)s tarihine kadar"
 
 #, python-format
 msgid "until %(last)s"

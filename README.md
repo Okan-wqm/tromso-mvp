@@ -4078,9 +4078,12 @@ department and site, batch and species, fish, round weight, average weight (roun
 rest of the book), the **difference** in kg and % of the book, the unaccounted loss of a harvest that emptied
 the unit (its fish and book kilos), facility and approval number, transport and vessel, who recorded it, the
 plan it fulfilled and a badge when a handling warning was acknowledged. Filters in the address: site,
-production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, and "Show voided"
-(struck through with the reason, counted nowhere); 50 a page; the count line ("2 harvests · 510 kg round weight, 490 kg in the
-book") and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
+production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, "All years" and "Show
+voided" (struck through with the reason, counted nowhere). The page opens on the **last twelve months** (`_period` in
+`farm/harvest/views.py`: the book kilos of every harvest added up are worked out from its batch's whole ledger, and a farm keeps
+its harvests for many years); dates take their place, "All years" gives every harvest there ever was, and a farm whose harvests
+are all older reads "No harvest in the last twelve months" with the way to them. 50 a page; the count line, with the period in
+words ("2 harvests · 510 kg round weight, 490 kg in the book · the last twelve months, from 01.01.2026"), and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
 difference). Fish that were destroyed or sent to ensilage are never added up with fish for food: the count line says their
 kilos apart ("· 190 kg not for food") and a batch or a site that has both has two totals (HRP-3; `not_for_food` is the one
 place it is asked, the reports to the authorities read it too). Everything is computed on read (`farm/harvest/read.py`): the totals from one fold of the live harvests the

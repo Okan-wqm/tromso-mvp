@@ -8009,7 +8009,8 @@ from which device, how late) is logged. The server side is built; the push trans
 - **Who is notified**: the alarm recipient rules (a tab: a site or every site, a production department or every one, the
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
   board's own rule and the one reader of who is on shift, `DutyRoster`), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
-  is open.
+  is open. The same rule is not kept twice (`uq_alarm_recipient_rules_live`): it would tell nobody twice, but who removes
+  one to stop being told would go on being told by the other.
   Above the rules the page says **who would be told now** (`alarms.read.told_now`, both looks): per site, and per
   department a rule names, whom a critical and a warning alarm opened at that moment would reach first and whom after them
   while nobody acknowledges it, with a level that names nobody now and a place where nobody is told marked. It asks
@@ -9745,7 +9746,8 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   selects that follow another field and keep their groups' headings and switched-off options, box groups, radios, a
   single box, files with the stored one, the role matrix, link lists, the handling acknowledgement), the required fields
   unmarked and the
-  others marked "optional", the server's errors on their fields and the tab that holds them open, a submit busy until
+  others marked "optional", the server's errors on their fields and the tab that holds them open (of a refusal of the whole
+  form by a check of the table, "Choose a role or a person.", the tab of the field it is about: `TabbedForm.fields_meant`), a submit busy until
   the answer, the History tab and the delete link; the delete confirmation says the delete plan in the old page's words.
   `core/formprops.py` decides which forms the island draws (`drawable`: the shared crud/form.html or a template of its
   own whose panels the tab words, no question asked before a save but the withdrawal guard's, no context of the page's

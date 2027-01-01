@@ -2421,6 +2421,21 @@
           "conditional": false
         },
         {
+          "name": "uq_alarm_recipient_rules_live",
+          "kind": "unique",
+          "fields": [
+            "site",
+            "production_department",
+            "min_severity",
+            "level",
+            "role",
+            "user",
+            "on_shift_only",
+            "channel"
+          ],
+          "conditional": true
+        },
+        {
           "name": "chk_alarm_recipient_rules_level",
           "kind": "check",
           "fields": [],

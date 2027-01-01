@@ -215,6 +215,20 @@ class PageTests(AlarmsCase):
         self.assertTrue(AuditLog.objects.filter(entity_type='alarm recipient rule', action='create').exists())
         self.assertContains(self.client.get(reverse('alarms:recipientrule_list')), 'Mona')
 
+    def test_the_same_rule_is_not_kept_twice(self):
+        """Who removes a rule to stop being told is not told by its twin. A rule of another severity or level is another rule."""
+        self.client.force_login(self.desk)
+        self.client.cookies['ui'] = 'classic'
+        sent = {'site': '', 'production_department': '', 'min_severity': 'critical', 'level': '1', 'role': '',
+                'user': str(self.manager.pk), 'on_shift_only': '', 'channel': 'push', 'is_active': 'on'}
+        address = reverse('alarms:recipientrule_create')
+        self.assertEqual(self.client.post(address, sent).status_code, 302)
+        again = self.client.post(address, sent)
+        self.assertEqual(again.context['form'].errors, {'channel': ['There is already a rule for this.']})
+        self.assertEqual(self.client.post(address, {**sent, 'level': '2'}).status_code, 302)
+        RecipientRule.objects.get(level=1, user=self.manager).soft_delete(self.desk)
+        self.assertEqual(self.client.post(address, sent).status_code, 302)                     # the first is gone
+
     def test_a_rule_for_nobody_opens_on_the_tab_that_says_who(self):
         """The database's own rule ("a role or a person") is said above the form: the form opens where it is put right, not on
         the tab before it, which shows neither a role nor a person."""

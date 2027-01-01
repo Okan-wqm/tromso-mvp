@@ -249,7 +249,7 @@ Who is notified of which alarms: on a site (or every site) and a production depa
 - **read**: alarm recipient rules tab (`/alarms/recipients/`, `/alarms/recipients/<uuid:pk>/view/`)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_recipient_rules
 - **forms**: `RecipientRuleForm`
-- **constraints**: chk_alarm_recipient_rules_who (check); chk_alarm_recipient_rules_level (check); chk_alarm_recipient_rules_severity (check); chk_alarm_recipient_rules_channel (check)
+- **constraints**: chk_alarm_recipient_rules_who (check); uq_alarm_recipient_rules_live (unique: site, production_department, min_severity, level, role, user, on_shift_only, channel); chk_alarm_recipient_rules_level (check); chk_alarm_recipient_rules_severity (check); chk_alarm_recipient_rules_channel (check)
 - **tests that mention it**: `core/test_two_meanings.py`, `core/tests_newlook_coverage.py`, `core/tests_newlook_lists.py` and 11 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |

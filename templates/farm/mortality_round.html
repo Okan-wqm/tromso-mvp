@@ -22,6 +22,7 @@
         {% for row in rows %}
         <tr{% if row.errors %} class="has-error"{% endif %}>
           <th scope="row"><span class="unit-code">{{ row.unit.code }}</span> <span class="ui-cell-sub">{% if not one_department %}{{ row.unit.production_department.name }} · {% endif %}{{ row.batch.code }} · {% if row.share %}{% blocktrans trimmed with fish=row.share.count|fish %}{{ fish }} fish{% endblocktrans %}{% else %}{% trans "not in the unit any more" %}{% endif %}</span>
+            {% if row.placements %}<span class="ui-cell-sub">{% include "farm/_placements.html" with chips=row.placements %}</span>{% endif %}
             {% if row.recorded %}<span class="ui-cell-sub">{% blocktrans trimmed with date=day|date:"DATE_FORMAT" said=row.recorded|join:"; " %}Recorded already on {{ date }}: {{ said }}{% endblocktrans %}</span>{% endif %}
             {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}</th>
           {% for field in row.visible_fields %}{% if field.name not in row.ack_fields %}

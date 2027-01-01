@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from core.crud import DRAFT, render_page
 
-from .. import rounds
+from .. import placements, rounds
 from ..forms.rounds import PlacesForm
 from ..forms.stock import CAUSE_HELP, MortalityRoundForm, MortalityRowForm
 from ..models import Batch
@@ -93,6 +93,9 @@ def mortality_round(request):
             name: sent[f'{prefix}-{name}'] for name in ('count', 'cause', 'notes') if f'{prefix}-{name}' in sent})
         row.recorded = [said.death_said(line, day, site) for line in row.dead]
         rows.append(row)
+    chips = placements.of({row.unit.pk: row.unit for row in rows}.values(), request.user)       # a trial's care instructions
+    for row in rows:
+        row.placements = chips.get(row.unit.pk, ())
     context = _context(heading=_('Mortality round'), scope=scope, site=site, header=header, rows=rows, day=day, cause_help=CAUSE_HELP,
                        one_department=department is not None, back_url=page_url({}, site=str(site.pk) if site else ''))
     if data is not None:

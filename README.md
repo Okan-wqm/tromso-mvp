@@ -6047,7 +6047,8 @@ says its zone.
 **Due** (`reports/due.py`, read from the records, never stored). Which reports a site owes follows its **production form**
 (Facility › Sites, Reports tab), its type and the fish it held in the period (a week or month without fish of the kind owes
 nothing); it is listed from its **reports-from** date to the last closed period, minus the filed ones, a draft staying listed
-with its deadline and an **Overdue** mark. A site that holds fish and has no reports-from date, no production form or a species with no official code (not known to be
+with its deadline and an **Overdue** mark. Whether its fish were there is read for all the years at once, a row a stay
+(`farm.stock.read.Presence.whether`), and the harvests as the days fish went to a facility, never line by line. A site that holds fish and has no reports-from date, no production form or a species with no official code (not known to be
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest

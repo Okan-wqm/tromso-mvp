@@ -72,6 +72,34 @@ class ThereSinceTests(StockTestCase):
                                      whole.batches_during(self.t1.pk, self.day(on)))
 
 
+    def test_whether_fish_were_there_is_said_as_from_every_line(self):
+        """`Presence.whether`: one row a stay from the database, for the fish that never came back; here also some that did,
+        some that came on two days, some that left the day they came, and a unit nothing was ever in."""
+        for source, into, count, days_ago in (
+                (self.t1, self.t2, 500, 4), (self.t2, self.t1, 500, 3), (self.t1, self.t2, 500, 3),       # back and gone again
+                (self.t2, self.t1, 200, 1), (self.t2, self.t1, 100, 0)):
+            stock_services.record_transfer(
+                self.user, source=source, batch=self.b, day=self.day(days_ago), legs=[(into, count)], reason='split',
+                handling_ack=check.assess('transport', source, self.day(days_ago), self.b).fingerprint)
+        empty = make_unit('T-09', self.hall)
+        units = [self.t1.pk, self.t2.pk, empty.pk]
+        lines, found = read.Presence.of_units(units), read.Presence.whether(units)
+        self.assertEqual((found.timelines.keys(), found.units, found.batches), (lines.timelines.keys(), lines.units, lines.batches))
+        self.assertEqual(found.only([self.t2.pk]).timelines.keys(), read.Presence.of_units([self.t2.pk]).timelines.keys())
+        days = [self.day(n) for n in range(24, -2, -1)]
+        for lot in lines.timelines:
+            spans = found.days_of([lot])
+            self.assertEqual(spans, lines.days_of([lot]))
+            for first in days:
+                self.assertEqual(found.present(*lot, first), lines.present(*lot, first), (lot, first))
+                self.assertEqual(any(came <= first and (left is None or first <= left) for came, left in spans),
+                                 lines.present(*lot, first), (lot, first))
+                for last in days:
+                    self.assertEqual(found.present_between(*lot, first, last), lines.present_between(*lot, first, last),
+                                     (lot, first, last))
+        self.assertGreater(len(found.days_of([(self.t1.pk, self.b.pk)])), 1)
+
+
 class MixedFarm(ProtocolTestCase):
     """Two batches that met: A stocked in T-01, weighed, part of it moved to T-02 beside B; B graded into T-03 and gone from
     T-02 since; T-01 emptied by a move to T-04 six days ago. Every unit fed every day it held fish."""
@@ -302,9 +330,12 @@ class ClosedYearsTests(MixedFarm):
     # The readers that still go back through the years, each with the page that shows it: what is left of the speed work, taken
     # from here as it is done. A new one is a page or a save that costs more every year: ask `batches_since`, not `batches_ever_in`.
     LATER = {
-        'reports/due.py:_site for ', 'farm/stock/read.py:__init__ for reports/due.py',                 # the reports due
         'farm/feeding/pages.py:_batch_choices for ',                    # the list's filter names every batch there ever was
     }
+
+    # The reports due are asked for every week and month since the site reports: they read a row a stay and its batch, never a
+    # row a line or a day (Presence.whether).
+    A_STAY = {'farm/stock/read.py:whether for reports/due.py': 1, 'reports/due.py:_site for ': 1}
 
     def setUp(self):
         super().setUp()
@@ -319,7 +350,7 @@ class ClosedYearsTests(MixedFarm):
         self.close(years=(1, 2))
 
     def close(self, years):
-        close_batches(self.user, self.units, self.salmon, self.feed, self.today, years)
+        return close_batches(self.user, self.units, self.salmon, self.feed, self.today, years)
 
     def seen(self, unit, day):
         """What the dialog showed of the bath the saves record (`brought`)."""
@@ -341,10 +372,11 @@ class ClosedYearsTests(MixedFarm):
                 found[name] = rows
             return found
         before = count()
-        self.close(years=(3, 4, 5))
+        stays = len(self.close(years=(3, 4, 5)))
         more = {}
         for name, rows in count().items():
-            grown = {reader: count for reader, count in (rows - before[name]).items() if not reader.startswith((*self.LATER, *but))}
+            grown = {reader: count for reader, count in (rows - before[name]).items() if not reader.startswith((*self.LATER, *but))
+                     and count > stays * next((each for start, each in self.A_STAY.items() if reader.startswith(start)), 0)}
             if grown:
                 more[name] = grown
         self.assertFalse(more, 'read more rows because of batches closed years ago:\n' + '\n'.join(

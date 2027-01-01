@@ -19,7 +19,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
@@ -28,7 +28,7 @@ from farm.models import HandlingAcknowledgement, HandlingPlanItem, HarvestRecord
 from farm.models.harvest import NOT_FOR_FOOD, OPEN_PLANS, PlanKind, PlanStatus
 from farm.models.stock import MovementKind
 from farm.stock.dates import shown_date, site_today
-from farm.stock.read import moved_grams
+from farm.stock.read import lines_of_operation, moved_grams
 
 HUNDRED = Decimal(100)
 ZERO = Decimal(0)
@@ -38,6 +38,16 @@ def not_for_food(operation_ids):
     """{harvest operation id: its HarvestRecord} of those of `operation_ids` whose fish were destroyed or sent to ensilage.
     A harvest without a record or recorded before it was asked (farm 0065) is for food."""
     return HarvestRecord.all_objects.filter(purpose__in=NOT_FOR_FOOD).in_bulk([pk for pk in operation_ids if pk])
+
+
+def went_for_food(besides=()):
+    """{(facility id, day, site id)}: the days fish were harvested for food at a site and where they went, without the
+    harvests `besides` (operation ids). A farm of ten years has thousands of harvests; what is owed for them is a question
+    of the day (the due list's notices of slaughter)."""
+    site = lines_of_operation(OuterRef('operation')).values('unit__production_department__site')[:1]
+    return set(HarvestRecord.objects.exclude(purpose__in=NOT_FOR_FOOD).exclude(operation__in=list(besides))
+               .annotate(from_site=Subquery(site)).order_by()
+               .values_list('facility', 'operation__date', 'from_site').distinct())
 
 
 def placed(item):

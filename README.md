@@ -2062,7 +2062,9 @@ production plan alike; nothing else in the code turns feed into weight.
   very functions the ration and the growth read: there is no second copy of the rule, in Python, SQL or the browser.
   In the new look the same rows are drawn under the table (`farm/feeding/curves.py`): the FCR, the uneaten share and
   the SFR at each column over the weight (an arcsinh weight axis, so fry and grown fish are both legible; only 1, 2 and 5 × 10ⁿ g labelled, the top of the range first, then the powers of ten, the 5s and the 2s, never one label over another, the other ticks a gridline only; a browser test reads the labels from the pixels drawn), a step at the
-  band's edge where the protocol steps, straight between the anchors where it is smooth, the entered values as points.
+  band's edge where the protocol steps, the entered values as points. Smooth is linear in grams, which is a bend on that axis:
+  the line is read at more weights than the table lists (the same functions, about a tenth more weight from one to the next),
+  so what it shows at a weight is what fish of that weight are fed.
   The classic look opens a protocol in a dialog that runs no script, so it keeps the table only.
 - **An expected mortality** in % a month (`mortality_pct_month`, 0–30, on the protocol and per band, empty: none) is read
   by the production plan only: it lowers the fish, so the biomass and the feed, never the average weight. A month is

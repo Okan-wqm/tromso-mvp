@@ -10332,6 +10332,8 @@ What one tab needed and the next ones will too lives in `core/`:
   asks every page with malformed values of both. `query.starting` is what a link that opens a form filled in gives it
   ("Plan harvest", a roster cell): the numbers and days the address carries as numbers and days, so the form writes them
   the page's way and they save as what they are.
+- `core/sentences.py`: a sentence kept as what it is made of (its msgids and their values) and said again in any language: an
+  alarm's words, and the same sentence in the activity log (`core.audit.message`).
 - `core/numbers.py`: the one reader of a typed number, installed on every form's number field: the language's own way of
   writing it (a thousand is `1.000` in Turkish), or a refusal in words when it can be read two ways (docs/i18n.md,
   Numbers and dates). `SIGN` is the "±" button a box that takes a value below 0 has on a touch screen.

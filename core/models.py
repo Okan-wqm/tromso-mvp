@@ -329,7 +329,14 @@ class AuditLog(models.Model):
 
     def shown_label(self):
         """The record's name as a page shows it, its dates dd.mm.yyyy and its amounts in the language's own writing (the
-        stored row keeps them ISO and with a point)."""
+        stored row keeps them ISO and with a point). A name that is a sentence the entry itself keeps in parts (an alarm's
+        opening: core.sentences) is said in the active language; every other name is in English at rest and stays so."""
+        from .audit import bounded, english
+        from .sentences import again
+        for value in self.changes.values():
+            new = value[1] if isinstance(value, list) and len(value) == 2 else None
+            if isinstance(new, dict) and 'with' in new and bounded(english(again(new))) == self.entity_label:
+                return str(again(new))
         return logged_numbers(logged_dates(self.entity_label))
 
     def shown_changes(self):

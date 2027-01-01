@@ -201,8 +201,8 @@ impl Settings {
     }
 }
 
-/// The longest batch time the settings take (`INGEST_BATCH_MS`): until its batch is committed a reading is on no page and
-/// raises no alarm.
+/// The longest batch time the settings take (`INGEST_BATCH_MS`): until its batch is committed
+/// nobody sees a reading and nothing judges it.
 pub const MAX_BATCH_MS: u64 = 10_000;
 /// `Settings::wait_grace`: what a message may wait for besides its batch time while the service does work. A full queue
 /// (40,000 messages) is written in 8 s at the slowest rate of BENCH.md, and a commit is given up after 60 s (`db::connect`,
@@ -704,7 +704,7 @@ impl Writer {
                 _ = heartbeat.tick() => {
                     let st = self.status(None);
                     let Some(client) = self.client.as_ref() else { return db_failed(batch) };
-                    // The pages and the alarm worker take a fresh heartbeat for "readings are stored"
+                    // Django takes a fresh heartbeat for "readings are stored"
                     // (sensors.read.ingest_state): none is written while they are not, and the database is only asked.
                     let waited = self.shared.waited_too_long();
                     let beat = match waited {

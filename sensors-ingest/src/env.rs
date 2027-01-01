@@ -252,7 +252,7 @@ mod tests {
         ] {
             assert_eq!(log_level(asked), (level, None), "{asked:?}");
         }
-        // each of these emptied the log, its errors too
+        // each of these left the log without a line, its errors too
         for asked in ["warning", "inffo", "off", "sensors_ingest=debug"] {
             let (level, wrong) = log_level(Some(asked));
             assert_eq!(level, "info", "{asked}");

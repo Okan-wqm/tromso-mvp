@@ -59,7 +59,7 @@
         <td>{{ row.by }}</td>
         <td><span class="ui-chip" data-status="critical">{{ row.kind }}</span></td>
         <td>{{ row.said }}</td>
-        <td>{{ row.batches|join:", "|default:"—" }}</td>
+        <td>{{ row.batches|join:", "|default:"–" }}</td>
         <td>{% if row.record_url %}<a href="{{ row.record_url }}">{{ row.record }}</a>{% else %}{{ row.record }}{% endif %}{% if row.voided %}<span class="row-sub"><span class="ui-chip">{{ fw.voided }}</span></span>{% endif %}</td>
       </tr>
       {% endfor %}

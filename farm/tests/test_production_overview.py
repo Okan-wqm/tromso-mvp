@@ -166,7 +166,7 @@ class TodayTests(OverviewTestCase):
 
     def test_no_value_is_a_dash(self):
         today = section(self.page(), 'Today on the farm')
-        self.assertNotIn('>—<', today)
+        self.assertNotIn('>–<', today)
         self.assertNotIn('>-<', today)
 
 

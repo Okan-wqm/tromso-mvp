@@ -27,7 +27,7 @@ from django.utils.translation import gettext, gettext_lazy as _
 
 from . import audit
 from .numbers import SIGN
-from .widgets import DayInput
+from .widgets import EMPTY_CHOICE, DayInput
 
 TYPES = ('text', 'textarea', 'number', 'select', 'multiselect', 'boolean', 'date')
 TEXT_LENGTH = 255
@@ -100,7 +100,7 @@ class Schema:
             return forms.DecimalField(max_digits=DIGITS, decimal_places=DECIMALS, localize=True,
                                       widget=forms.TextInput(attrs=attrs), **bounds, **common)
         if kind == 'select':
-            return forms.ChoiceField(choices=[('', '—'), *options], **common)
+            return forms.ChoiceField(choices=[EMPTY_CHOICE, *options], **common)
         if kind == 'multiselect':
             return forms.MultipleChoiceField(
                 choices=options, widget=forms.CheckboxSelectMultiple(attrs={'class': 'choices'}), **common)

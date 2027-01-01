@@ -24,7 +24,7 @@ from ..stock.units_next import mix_chips, placement_chips
 from ..templatetags.feeding import age, celsius, day_meals, fcr, feed_kg, feed_said, weights
 from ..templatetags.stock import fish, grams, kilos, measured_said, percent, tonnes
 
-DASH = '—'
+DASH = '–'
 SFR_SAID = 'Specific feeding rate: the share of the body weight fed a day'
 ESTIMATE_SAID = 'Estimated: the measured weight and the feed since, divided by the expected FCR'
 

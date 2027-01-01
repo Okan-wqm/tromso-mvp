@@ -46,6 +46,6 @@ class WeightSourceResource(Resource):
             'notices': [L.notice('how', 'info', HOW)],
             'rows': [L.row(source.pk, {
                 'name': L.title(view, context, source, source.shown_name),
-                'code': L.cell(source.code), 'used': L.cell(source.used), 'notes': L.cell(source.shown_notes or '—'),
+                'code': L.cell(source.code), 'used': L.cell(source.used), 'notes': L.cell(source.shown_notes or '–'),
             }, L.edit_delete(view, context, source, str(source))) for source in objects],
         }

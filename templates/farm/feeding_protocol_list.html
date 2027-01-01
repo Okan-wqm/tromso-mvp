@@ -34,9 +34,9 @@
         <td>{{ protocol.species.shown_name }}</td>
         <td><span class="badge badge-{{ protocol.status }}">{{ protocol.get_status_display }}</span></td>
         <td>{% for band in bands %}<span class="row-line">{{ band|weights }} · {{ band.feed.code }}{% if band.feed.pellet_size_mm %} · {% blocktrans trimmed with size=band.feed.pellet_size_mm|floatformat:"-2" %}{{ size }} mm{% endblocktrans %}{% endif %}</span>{% empty %}<span class="muted">{{ fw.no_table_yet }}</span>{% endfor %}</td>
-        <td class="nowrap">{% with columns=protocol.columns %}{% if columns %}{{ columns.0|celsius }} – {{ columns|last|celsius }}<span class="row-sub">{% blocktrans trimmed count count=columns|length %}{{ count }} column{% plural %}{{ count }} columns{% endblocktrans %}</span>{% else %}—{% endif %}{% endwith %}</td>
+        <td class="nowrap">{% with columns=protocol.columns %}{% if columns %}{{ columns.0|celsius }} – {{ columns|last|celsius }}<span class="row-sub">{% blocktrans trimmed count count=columns|length %}{{ count }} column{% plural %}{{ count }} columns{% endblocktrans %}</span>{% else %}–{% endif %}{% endwith %}</td>
         <td class="num">{{ protocol.expected_fcr|fcr }}</td>
-        <td class="num">{{ protocol.in_force|default:"—" }}</td>
+        <td class="num">{{ protocol.in_force|default:"–" }}</td>
         <td class="row-actions">
           {% if can_change %}<a class="icon-button" href="{% url 'farm:feedingprotocol_edit' protocol.pk %}" data-modal title="{% blocktrans with name=protocol.name %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=protocol.name %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}
           {% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'farm:feedingprotocol_delete' protocol.pk %}" data-modal title="{% blocktrans with name=protocol.name %}Delete {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% blocktrans with name=protocol.name %}Delete {{ name }}{% endblocktrans %}</span></a>{% endif %}

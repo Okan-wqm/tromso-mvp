@@ -10,7 +10,7 @@ from core.templatetags.dates import site_clock
 from .. import words
 from ..templatetags.stock import grams, signed
 
-DASH = '—'
+DASH = '–'
 
 
 def _row(row):

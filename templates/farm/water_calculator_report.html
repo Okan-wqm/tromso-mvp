@@ -34,7 +34,7 @@
         <caption>{% trans "Values" %}</caption>
         <tbody>
           {% for label, value in entered %}<tr><th scope="row">{{ label }}</th><td class="num">{% include "crud/_read_value.html" %}</td></tr>{% endfor %}
-          <tr><th scope="row">{% trans "Reagents to dose with" %}</th><td>{% for reagent in result.reagents %}{{ reagent.formula }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td></tr>
+          <tr><th scope="row">{% trans "Reagents to dose with" %}</th><td>{% for reagent in result.reagents %}{{ reagent.formula }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</td></tr>
         </tbody>
       </table>
     </div>

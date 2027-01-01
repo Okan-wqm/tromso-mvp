@@ -11,7 +11,7 @@ register = template.Library()
 
 @register.filter
 def place_label(place):
-    return places.label(place) if place is not None else '—'
+    return places.label(place) if place is not None else '–'
 
 
 @register.filter

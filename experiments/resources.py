@@ -222,7 +222,7 @@ class ExperimentResource(Resource):
                                              experiment.get_status_display()), chips=chips),
                 'site': L.cell(experiment.site.name),
                 'species': L.cell(experiment.species.shown_name),
-                'day0': L.cell(formats.date_format(experiment.starts_on, 'DATE_FORMAT') if experiment.starts_on else '—'),
+                'day0': L.cell(formats.date_format(experiment.starts_on, 'DATE_FORMAT') if experiment.starts_on else '–'),
                 'days': L.cell(experiment.duration_days),
                 'groups': L.cell(experiment.group_count),
                 'replicates': L.cell(experiment.replicate_count),
@@ -399,7 +399,7 @@ def design_panel(experiment, extra, copies):
                     'role': L.cell(row['group'].get_role_display()),
                     **{f'f{index}': L.cell(
                         (f'{level} ({floatformat(level.value, "-4")})' if level.value is not None else str(level))
-                        if level else '—') for index, level in enumerate(row['levels'])},
+                        if level else '–') for index, level in enumerate(row['levels'])},
                     'replicates': L.cell(len(row['replicates']))})
                 for row in table['rows']]),
             None if table['rows'] else formpanels.help_text(words.NO_GROUP),

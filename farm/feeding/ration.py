@@ -442,7 +442,7 @@ class Basis:
                 return _('%(protocol)s, assigned to %(unit)s, is for %(protocol_species)s; these fish are '
                          '%(species)s.') % {'protocol': protocol, 'unit': self.skipped.unit.code,
                                             'protocol_species': protocol.species,
-                                            'species': batch.species if batch is not None else '—'}
+                                            'species': batch.species if batch is not None else '–'}
             return _('No protocol is assigned to these fish.')
         if self.missing == FASTING:
             return self.fast.why()

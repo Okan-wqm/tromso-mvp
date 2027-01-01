@@ -50,7 +50,7 @@
         {% for week in weeks %}
         <tr>
           <td class="nowrap">{% blocktrans trimmed with week=week.week year=week.year %}Week {{ week }}, {{ year }}{% endblocktrans %}</td>
-          <td>{{ week.site.name|default:"—" }}{% if week.area_unknown %}<span class="row-sub">{{ fw.area_not_set_the_stricter_limit_applies }}</span>{% endif %}</td>
+          <td>{{ week.site.name|default:"–" }}{% if week.area_unknown %}<span class="row-sub">{{ fw.area_not_set_the_stricter_limit_applies }}</span>{% endif %}</td>
           <td class="num">{% if week.over_limit %}<strong class="over-text">{{ week.adult_females|lice }}</strong> <span class="over-badge">{{ fw.over_the_limit }}</span>{% elif week.over_own %}<strong>{{ week.adult_females|lice }}</strong> {% trans "Over the site’s own limit" as said %}{% include "ui/_chip.html" with kind="warning" text=said %}{% else %}{{ week.adult_females|lice }}{% endif %}</td>
           <td class="num">{{ week.limit|lice }}{% for said in week|lice_limit_said %}<span class="row-sub">{{ said }}</span>{% endfor %}</td>
           <td class="num">{{ week.mobile|lice }}</td>
@@ -82,7 +82,7 @@
         {% for row in waiting %}{% with waits=row.waits %}
         <tr>
           <td><span class="row-title">{{ waits.unit.code }}</span><span class="row-sub">{{ waits.unit.production_department.name }} · {{ waits.unit.production_department.site.name }}</span></td>
-          <td class="nowrap">{% if waits.counted %}{{ waits.counted|date:"DATE_FORMAT" }}{% elif waits.by %}{{ fw.never_counted }}{% else %}—{% endif %}</td>
+          <td class="nowrap">{% if waits.counted %}{{ waits.counted|date:"DATE_FORMAT" }}{% elif waits.by %}{{ fw.never_counted }}{% else %}–{% endif %}</td>
           <td>{% if waits.by %}{{ waits.by|date:"DATE_FORMAT" }}{% else %}{{ fw.not_known }}<span class="row-sub">{{ waits.why }}</span>{% endif %}{% if waits.overdue %} {% include "ui/_chip.html" with kind="warning" text=fw.overdue %}{% endif %}</td>
           <td>{% if row.record_url %}<a class="ui-btn" href="{{ row.record_url }}" data-modal>{{ fw.record_count }}</a>{% endif %}</td>
         </tr>

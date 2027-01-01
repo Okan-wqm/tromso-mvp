@@ -21,9 +21,9 @@
         <td class="num">{% for line in lines %}{{ line.count_delta|fish }}{% if not forloop.last %} + {% endif %}{% endfor %}</td>
         <td>{{ operation.date|date:"DATE_FORMAT" }}</td>
         <td>{{ lines.0.batch.input_date|date:"DATE_FORMAT" }}</td>
-        <td>{{ lines.0.batch.year_class|default:"—" }}</td>
+        <td>{{ lines.0.batch.year_class|default:"–" }}</td>
         <td>{{ row.document }}</td>
-        <td>{{ operation.created_by|default:"—" }} · {{ operation.created_at|company_clock|date:"DATETIME_FORMAT" }}</td>
+        <td>{{ operation.created_by|default:"–" }} · {{ operation.created_at|company_clock|date:"DATETIME_FORMAT" }}</td>
       </tr>
       {% endwith %}{% endfor %}
     </tbody>

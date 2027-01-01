@@ -51,7 +51,7 @@ def _list_props(request, context):
     from ..templatetags.stock import fish
 
     def day(value):
-        return formats.date_format(value, 'DATE_FORMAT') if value else '—'
+        return formats.date_format(value, 'DATE_FORMAT') if value else '–'
     columns = [L.column('batch', _('Batch')), L.column('units', _('Units')), L.column('fish', _('Fish'), numeric=True),
                L.column('takeover', _('Takeover day')), L.column('stocked', _('Stocked on')),
                L.column('year', _('Year class')), L.column('document', _('Source document')),
@@ -61,15 +61,15 @@ def _list_props(request, context):
         operation, lines = row.operation, list(row.operation.movements.all())
         batch = lines[0].batch if lines else None
         rows.append(L.row(row.pk, {
-            'batch': L.cell(batch.code if batch else '—', strong=True,
+            'batch': L.cell(batch.code if batch else '–', strong=True,
                             chips=[L.chip('neutral', _('Voided'))] if operation.is_deleted else ()),
             'units': L.cell(', '.join(line.unit.code for line in lines)),
             'fish': L.cell(' + '.join(fish(line.count_delta) for line in lines)),
             'takeover': L.cell(day(operation.date)),
             'stocked': L.cell(day(batch.input_date if batch else None)),
-            'year': L.cell(batch.year_class if batch and batch.year_class else '—'),
+            'year': L.cell(batch.year_class if batch and batch.year_class else '–'),
             'document': L.cell(row.document),
-            'by': L.cell(f"{operation.created_by or '—'} · "
+            'by': L.cell(f"{operation.created_by or '–'} · "
                          f"{formats.date_format(company_clock(operation.created_at), 'DATETIME_FORMAT')}"),
         }, voided=operation.is_deleted))
     add = (reverse('farm:opening_balance_create'), _('Register an opening balance')) if context['can_register'] else None

@@ -772,7 +772,7 @@ class CalculatorPageTests(TestCase):
                     html = self.client.get(url, self.query(**typed)).content.decode()
                     self.assertEqual(html.count('data-h2s-basis'), int(noted))      # once, not once per include
                     self.assertEqual(note in html, noted)
-                    self.assertEqual(most.search(html).group(1).strip() != '—', most_shown)
+                    self.assertEqual(most.search(html).group(1).strip() != '–', most_shown)
         for language, words in {'nb': 'ferskvann medregnet', 'tr': 'tatlı su da dahil'}.items():
             Profile.objects.update_or_create(user=self.user, defaults={'language': language})
             for url in (self.url, self.results_url, self.report_url):

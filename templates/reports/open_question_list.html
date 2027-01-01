@@ -27,10 +27,10 @@
       <tr>
         <td>{% if can_change %}<a class="row-title" href="{% url 'reports:openquestion_edit' question.pk %}" data-modal>{{ question.code }}</a>{% else %}<a class="row-title" href="{% url 'reports:openquestion_detail' question.pk %}" data-modal>{{ question.code }}</a>{% endif %}</td>
         <td>{{ question.shown_question }}</td>
-        <td>{{ question.authority }}<span class="row-sub">{% trans "Asked" %}: {% if question.asked_on %}{{ question.asked_on|date:"DATE_FORMAT" }}{% else %}—{% endif %}{% if question.asked_by %}, {{ question.asked_by }}{% endif %}</span></td>
+        <td>{{ question.authority }}<span class="row-sub">{% trans "Asked" %}: {% if question.asked_on %}{{ question.asked_on|date:"DATE_FORMAT" }}{% else %}–{% endif %}{% if question.asked_by %}, {{ question.asked_by }}{% endif %}</span></td>
         <td>{{ question.shown_affects }}</td>
         <td class="nowrap"><span class="badge badge-{% if question.status == 'answered' %}active{% elif question.status == 'differs' %}closed{% else %}draft{% endif %}">{{ question.get_status_display }}</span></td>
-        <td>{{ question.answer|default:"—" }}{% if question.answered_on %}<span class="row-sub">{{ question.answered_on|date:"DATE_FORMAT" }}</span>{% endif %}</td>
+        <td>{{ question.answer|default:"–" }}{% if question.answered_on %}<span class="row-sub">{{ question.answered_on|date:"DATE_FORMAT" }}</span>{% endif %}</td>
         <td class="row-actions">
           {% if can_change %}<a class="icon-button" href="{% url 'reports:openquestion_edit' question.pk %}" data-modal title="{% blocktrans with name=question.code %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=question.code %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}
           {% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'reports:openquestion_delete' question.pk %}" data-modal title="{% blocktrans with name=question.code %}Delete {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% blocktrans with name=question.code %}Delete {{ name }}{% endblocktrans %}</span></a>{% endif %}

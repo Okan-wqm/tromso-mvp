@@ -16,8 +16,8 @@
       <tr>
         <td>{% if can_change %}<a class="row-title" href="{% url 'reports:losscategory_edit' category.pk %}" data-modal>{{ category }}</a>{% else %}<a class="row-title" href="{% url 'reports:losscategory_detail' category.pk %}" data-modal>{{ category }}</a>{% endif %}</td>
         <td>{{ category.get_kind_display }}</td>
-        <td>{{ category.words|default:"—" }}</td>
-        <td>{% for cause in category.causes.all %}{{ cause }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+        <td>{{ category.words|default:"–" }}</td>
+        <td>{% for cause in category.causes.all %}{{ cause }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</td>
         <td>{% if category.official_code %}{{ category.official_code }}{% else %}<span class="warn-text">{% trans "No code yet" %}</span>{% endif %}</td>
         <td class="row-actions">
           {% if can_change %}<a class="icon-button" href="{% url 'reports:losscategory_edit' category.pk %}" data-modal title="{% blocktrans with name=category %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=category %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}

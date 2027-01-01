@@ -205,7 +205,7 @@ class BigCardTests(BigCase):
         names = [text(each) for each in points.walk() if each.tag == 'span' and 'tw:truncate' in each.classes]
         self.assertGreaterEqual(len(names), 1)
         self.assertIn('no data', text(points))
-        self.assertNotIn('—', text(points))
+        self.assertNotIn('–', text(points))
         from types import SimpleNamespace
 
         from ..cards import render

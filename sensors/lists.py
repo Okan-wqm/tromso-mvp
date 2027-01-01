@@ -16,7 +16,7 @@ from core.templatetags.dates import company_clock, site_clock, zone_for
 from . import withheld
 from .templatetags.sensors import measured
 
-DASH = '—'
+DASH = '–'
 
 
 def moment(value, where=None):

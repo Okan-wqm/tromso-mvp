@@ -1840,7 +1840,7 @@ class PairsUnsaidTests(SimpleTestCase):
     def test_a_lost_figure_equal_to_another_is_unsaid(self):
         # (the ration said twice, in the line and in the list: the line's spare "0.6 kg" is the ration's, never the
         # remaining one's)
-        line = ('<article><p><span>Ration</span> <b>0.6 kg</b> · <span>Remaining</span> <b>—</b></p>'
+        line = ('<article><p><span>Ration</span> <b>0.6 kg</b> · <span>Remaining</span> <b>–</b></p>'
                 '<dl><div><dt>Ration</dt><dd>0.6 kg</dd></div></dl></article>')
         self.assertEqual(self.unsaid([('Ration', '0.6 kg'), ('Remaining', '0.6 kg')], line), [['Remaining', '0.6 kg']])
 

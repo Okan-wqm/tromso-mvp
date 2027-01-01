@@ -547,7 +547,7 @@ class Acknowledgement(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.alarm} · {self.user or "—"} · {moment_name(self.acknowledged_at)}'
+        return f'{self.alarm} · {self.user or "–"} · {moment_name(self.acknowledged_at)}'
 
     @property
     def delay(self):

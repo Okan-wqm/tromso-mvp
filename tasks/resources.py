@@ -372,7 +372,7 @@ class TaskSeriesResource(Resource):
                 'repeats': L.cell(rule_text(series), sub=[series.span_said]),
                 'place': L.cell(place_label(place), sub=[place_context(place)]),
                 'assignees': assignees(names, unreached, series.reached.seen_by),
-                'next': L.cell(day(series.next_on) if series.next_on else '—'),
+                'next': L.cell(day(series.next_on) if series.next_on else '–'),
                 'status': L.cell(chip=L.chip('ok', gettext('Active')) if series.is_active
                                  else L.chip('neutral', gettext('Paused'))),
             }, actions))

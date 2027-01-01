@@ -187,7 +187,7 @@ class Recorded:
                         'unit': self.unit.code, 'first': shown_date(self.first), 'last': shown_date(self.last)}
         return (_('Recorded at %(unit)s on %(day)s by %(person)s.') if self.count == 1 else
                 _('%(count)s recorded at %(unit)s, the last on %(day)s by %(person)s.')) % {
-                    'count': self.count, 'unit': self.unit.code, 'day': shown_date(self.day), 'person': self.by or '—'}
+                    'count': self.count, 'unit': self.unit.code, 'day': shown_date(self.day), 'person': self.by or '–'}
 
     @property
     def line(self):

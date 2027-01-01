@@ -123,7 +123,7 @@ class ListPagesTests(WorldTestCase):
         rows = {row['cells']['title']['text']: row for row in props['table']['rows']}
         self.assertEqual(rows['Test filter wash']['cells']['status']['chip'], {'kind': 'neutral', 'text': 'Paused'})
         self.assertEqual(rows['Test filter wash']['cells']['assignees']['chip']['kind'], 'warning')
-        self.assertEqual(rows['Test filter wash']['cells']['next']['text'], '—')
+        self.assertEqual(rows['Test filter wash']['cells']['next']['text'], '–')
         # a high priority is marked as the classic list marks it in colour: a warning chip; a medium one is a sub-line
         self.assertEqual(rows['Test oxygen round']['cells']['title']['chips'], [{'kind': 'warning', 'text': 'High'}])
         self.assertEqual(rows['Test filter wash']['cells']['title']['sub'], ['Cleaning', 'Medium'])
@@ -177,7 +177,7 @@ class ListPagesTests(WorldTestCase):
         rows = {row['cells']['number']['text']: row for row in props['table']['rows']}
         self.assertEqual(rows['TQ1']['cells']['status']['chip']['kind'], 'accent')
         self.assertEqual((rows['TQ1']['cells']['authority']['sub'], rows['TQ1']['cells']['answer']['text']),
-                         (['Asked: —'], '—'))
+                         (['Asked: –'], '–'))
         [asked] = rows['TQ2']['cells']['authority']['sub']
         self.assertRegex(asked, r'^Asked: .*\d.*, Test Person$')                 # the day and who asked
         self.assertEqual(rows['TQ2']['cells']['answer']['text'], 'Test answer.')

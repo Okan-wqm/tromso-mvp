@@ -18,7 +18,7 @@ from farm.water import parameters
 
 from .models import Source
 
-DASH = '—'
+DASH = '–'
 # What is said of an alarm with no notification that is not for want of anybody to notify (read.mark_untold).
 UNTOLD = {'critical': gettext_lazy('Through its critical alarm'), 'next': gettext_lazy('Whom to notify is being worked out')}
 MOST_PEOPLE = 10            # the people What opens most names above its lines (each line names its own, all of them)

@@ -169,7 +169,7 @@ class TemperatureProfileResource(Resource):
 
 def points_said(profile):
     points = sorted(profile.points.all(), key=lambda point: point.weight_g)
-    return ' · '.join(f'{grams(point.weight_g)} {celsius(point.temperature_c)}' for point in points) or '—'
+    return ' · '.join(f'{grams(point.weight_g)} {celsius(point.temperature_c)}' for point in points) or '–'
 
 
 class ProfileAssignmentResource(AssignmentTab, Resource):

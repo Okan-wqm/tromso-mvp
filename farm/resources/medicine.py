@@ -159,9 +159,9 @@ class MedicineResource(Resource):
                 'substance': L.cell(medicine.active_substance, sub=[
                     medicine.get_lice_report_code_display() if medicine.lice_report_code else '']),
                 'strength': L.cell(f'{floatformat(medicine.strength_value, "-3")} {medicine.get_strength_unit_display()}'
-                                   if medicine.strength_value is not None else '—'),
+                                   if medicine.strength_value is not None else '–'),
                 'withdrawal': withdrawal_cell(medicine),
-                'manufacturer': L.cell(medicine.manufacturer.name if medicine.manufacturer else '—'),
+                'manufacturer': L.cell(medicine.manufacturer.name if medicine.manufacturer else '–'),
                 'status': L.badge(medicine.status, medicine.get_status_display()),
             }, L.edit_delete(view, context, medicine, medicine.name)) for medicine in objects],
         }

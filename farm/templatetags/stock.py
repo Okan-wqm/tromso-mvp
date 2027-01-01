@@ -8,7 +8,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 register = template.Library()
-DASH = '—'
+DASH = '–'
 
 
 def number(value, decimals=0):

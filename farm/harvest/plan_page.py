@@ -26,7 +26,7 @@ from ..feeding.ration import SPECIES_OPTIMUM, ProfileGap, StandIn
 from . import forecast as forecast_module
 from .plan_charts import COLUMNS, charts, days, how_measured, point_label, temperature_source
 
-DASH = '—'
+DASH = '–'
 
 
 def _day(day):
@@ -134,7 +134,7 @@ def lines(unit, batch, target_g, found):
         said.append(_('The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s) and the '
                       'temperature measured by then; nothing assigned or measured since counts in it.') % {
             'date': _day(forecast.start),
-            'tables': ', '.join(each.name for each in (*forecast.protocols, *forecast.profiles)) or '—'})
+            'tables': ', '.join(each.name for each in (*forecast.protocols, *forecast.profiles)) or '–'})
         stand_in = forecast.stand_in                    # REVIEW-4 P4-3: the stand-in is today's, not as it stood
         if stand_in is not None:
             said.append((_('Its days without a temperature measured by then or a temperature profile read the species’ '

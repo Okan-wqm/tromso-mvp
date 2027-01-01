@@ -15,7 +15,7 @@
     {% if when %}<p class="help">{% blocktrans trimmed with by=by when=when|company_clock|date:"DATETIME_FORMAT" %}Recorded by {{ by }} at {{ when }}.{% endblocktrans %}</p>{% endif %}
     {% if rows %}
     <dl class="ui-changes">
-      {% for label, value in rows %}<div><dt>{{ label }}</dt><dd>{{ value|default:"—" }}</dd></div>{% endfor %}
+      {% for label, value in rows %}<div><dt>{{ label }}</dt><dd>{{ value|default:"–" }}</dd></div>{% endfor %}
     </dl>
     {% else %}
     <p class="help">{% trans "The activity log has no entry of what was recorded." %}</p>

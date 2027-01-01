@@ -104,7 +104,7 @@ class MonitorBoardResource(Resource):
 
         def screen(board):
             if not board.screen:
-                shown = '—'
+                shown = '–'
             elif board.screen == 'other':
                 shown = gettext('%(inches)s″ screen') % {'inches': localize(board.screen_inches)}
             else:
@@ -120,7 +120,7 @@ class MonitorBoardResource(Resource):
                 'board': L.title(view, context, board, board.name, sub=[board.description]),
                 'template': L.cell(str(board.default_template) if board.default_template else _('As the rules say')),
                 'cards': L.cell(localize(board.cards)),
-                'refresh': L.cell(localize(board.refresh_seconds) if board.refresh_seconds else '—'),
+                'refresh': L.cell(localize(board.refresh_seconds) if board.refresh_seconds else '–'),
                 'screen': screen(board),
             }, [*([L.link(f"{context['monitor_url']}?{urlencode({'board': board.pk})}",
                           gettext('Open %(name)s') % {'name': board.name}, 'monitor')] if context['monitor_url'] else []),

@@ -36,7 +36,7 @@
           <td>{{ record.site.name }}</td>
           <td><a href="{% url 'inventory:item' record.item.pk %}?site={{ record.site.pk }}">{{ record.item }}</a></td>
           <td class="num">{{ record.on_hand|quantity:record.item.get_unit_display }}</td>
-          <td class="num">{% if record.fed_week %}{{ record.fed_week|quantity }}{% else %}—{% endif %}</td>
+          <td class="num">{% if record.fed_week %}{{ record.fed_week|quantity }}{% else %}–{% endif %}</td>
           <td class="num">{{ record.cover_days|days }}{% with base=record|cover_base %}{% if base %}<span class="row-sub">{{ base }}</span>{% endif %}{% endwith %}</td>
         </tr>
         {% endfor %}

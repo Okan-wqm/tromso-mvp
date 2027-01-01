@@ -61,7 +61,7 @@ class PanelTests(AlarmsCase):
         return said[0]
 
     def test_the_panel_says_how_many_passes_failed_in_a_row_and_the_last_error(self):
-        self.assertEqual(self.panel(), ['0', '—'])
+        self.assertEqual(self.panel(), ['0', '–'])
         self.assertEqual(self.panel(consecutive_failures=3, last_error='E: https://a:b@c/d <b>'),
                          ['3', 'E: https://… &lt;b&gt;'])
         self.assertEqual(self.panel(last_error='ValueError: bad pass'),       # over: never read as one of now

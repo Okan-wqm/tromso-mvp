@@ -4,7 +4,7 @@ from the rows and the context the one list view (core.crud.ListView) read for th
 
 Safety: a listed disease suspected or confirmed and not yet notified raises "Notify Mattilsynet" as a critical notice
 above the list, with each event and the way to file its notice (farm/health/notices.py); on its row "Notify at once" is
-its Mattilsynet cell, in a critical chip. Whether Mattilsynet was told is the server's (`told`); not checked says "—"
+its Mattilsynet cell, in a critical chip. Whether Mattilsynet was told is the server's (`told`); not checked says "–"
 as on the classic page, never "Notified"."""
 from django.template.defaultfilters import truncatechars
 from django.urls import reverse
@@ -20,7 +20,7 @@ from . import assessment, notices as registry
 from ..templatetags.health import event_voidable, told_of
 from ..templatetags.stock import fish
 
-DASH = '—'
+DASH = '–'
 
 
 def event_filters(view, context):
@@ -51,7 +51,7 @@ def _event(view, context, event):
 
 
 def _told(context, event):
-    """Mattilsynet: notified (when), "Notify at once" (critical) while it is not and the notices were read, else "—"."""
+    """Mattilsynet: notified (when), "Notify at once" (critical) while it is not and the notices were read, else "–"."""
     if not event.notifiable:
         return L.cell(DASH), None
     notified = told_of(context['told'], event)

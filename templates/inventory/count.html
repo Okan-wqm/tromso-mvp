@@ -36,7 +36,7 @@
       <tbody>
         {% for line, lot, book in pairs %}
         <tr>
-          <td>{{ lot.item }}</td><td>{{ lot }}</td><td class="nowrap">{% if lot.expiry_date %}{{ lot.expiry_date|date:"DATE_FORMAT" }}{% else %}—{% endif %}</td>
+          <td>{{ lot.item }}</td><td>{{ lot }}</td><td class="nowrap">{% if lot.expiry_date %}{{ lot.expiry_date|date:"DATE_FORMAT" }}{% else %}–{% endif %}</td>
           <td class="num">{{ book|quantity:lot.item.get_unit_display }}</td>
           <td class="field{% if line.quantity.errors %} has-error{% endif %}">{{ line.lot }}<label class="sr-only" for="{{ line.quantity.id_for_label }}">{% trans "Counted" %}</label>{{ line.quantity }}{{ line.quantity.errors }}</td>
         </tr>

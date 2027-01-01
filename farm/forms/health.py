@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.formsets import inlineformset_factory
 from core.text import lower
+from core.widgets import EMPTY_CHOICE
 
 from ..health import diseases, read as health_read, services
 from ..health.withdrawal import rules_text
@@ -94,7 +95,7 @@ class MedicineForm(TabbedForm):
             Medicine.Administration.choices)
         self.fields['lice_report_code'].choices = [('', _('Not a sea-lice medicine'))] + list(
             Medicine.LiceSubstance.choices)
-        self.fields['strength_unit'].choices = [('', '—')] + list(Medicine.StrengthUnit.choices)
+        self.fields['strength_unit'].choices = [EMPTY_CHOICE] + list(Medicine.StrengthUnit.choices)
         manufacturer = self.fields['manufacturer']
         manufacturer.empty_label = _('None')
         manufacturer.label_from_instance = supplier_label
@@ -216,7 +217,7 @@ class HealthEventForm(TabbedForm):
         self.fields['diagnosis'].choices = [('', _('No diagnosis'))] + [
             (disease.code, f'{disease.name} · {disease.listing_label}' if disease.listing else disease.name)
             for disease in diseases.CATALOGUE]
-        self.fields['confirmation'].choices = [('', '—')] + list(HealthEvent.Confirmation.choices)
+        self.fields['confirmation'].choices = [EMPTY_CHOICE] + list(HealthEvent.Confirmation.choices)
         for name in ('vet', 'lab'):
             self.fields[name].empty_label = _('None')
             self.fields[name].label_from_instance = supplier_label
@@ -349,8 +350,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             'site')
         self.fields['method'].choices = [('', _('Select a method'))] + list(Treatment.Method.choices)
         self.fields['reason'].choices = [('', _('Select a reason'))] + list(Treatment.Reason.choices)
-        self.fields['dose_unit'].choices = [('', '—')] + list(Treatment.DoseUnit.choices)
-        self.fields['amount_unit'].choices = [('', '—')] + list(Treatment.AmountUnit.choices)
+        self.fields['dose_unit'].choices = [EMPTY_CHOICE] + list(Treatment.DoseUnit.choices)
+        self.fields['amount_unit'].choices = [EMPTY_CHOICE] + list(Treatment.AmountUnit.choices)
         self.fields['vet'].empty_label = _('None')
         self.fields['vet'].label_from_instance = supplier_label
         self.fields['medicine_source'].choices = source_choices()
@@ -454,7 +455,7 @@ class PaperworkForm(Acknowledged, ServiceErrors, forms.Form):
             fields['outside_supplier'].empty_label = _('Not said')
             fields['outside_supplier'].label_from_instance = supplier_label
         if 'amount_unit' in fields:
-            fields['amount_unit'].choices = [('', '—')] + list(Treatment.AmountUnit.choices)
+            fields['amount_unit'].choices = [EMPTY_CHOICE] + list(Treatment.AmountUnit.choices)
             fields['dose_ack'] = dose_acknowledgement()
         # the paperwork's fields first, the withdrawal guard's box (ServiceErrors) after them
         self.fields = {**fields, **self.fields}

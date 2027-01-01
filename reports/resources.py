@@ -154,11 +154,11 @@ class OpenQuestionResource(Resource):
                 'number': L.title(view, context, question, question.code),
                 'question': L.cell(question.shown_question),
                 'authority': L.cell(question.authority, sub=[
-                    L.named(_('Asked'), day(question.asked_on) if question.asked_on else '—', question.asked_by)]),
+                    L.named(_('Asked'), day(question.asked_on) if question.asked_on else '–', question.asked_by)]),
                 'affects': L.cell(question.shown_affects),
                 'status': L.cell(chip=L.chip(cls.STATUS_CHIPS.get(question.status, 'neutral'),
                                              question.get_status_display())),
-                'answer': L.cell(question.answer or '—',
+                'answer': L.cell(question.answer or '–',
                                  sub=[day(question.answered_on)] if question.answered_on else []),
             }, L.edit_delete(view, context, question, question.code)) for question in objects]}
 
@@ -194,8 +194,8 @@ class LossCategoryResource(Resource):
             'rows': [L.row(category.pk, {
                 'name': L.title(view, context, category, str(category)),
                 'kind': L.cell(category.get_kind_display()),
-                'words': L.cell(category.words or '—'),
-                'causes': L.cell(', '.join(str(cause) for cause in category.causes.all()) or '—'),
+                'words': L.cell(category.words or '–'),
+                'causes': L.cell(', '.join(str(cause) for cause in category.causes.all()) or '–'),
                 'code': L.cell(category.official_code) if category.official_code
                 else L.cell(chip=L.chip('warning', _('No code yet'))),
             }, L.edit_delete(view, context, category, str(category))) for category in objects]}
@@ -241,7 +241,7 @@ class LossPlacementResource(Resource):
                 'cause': L.title(view, context, row, str(row.cause_label)),
                 'kind': L.cell(row.get_kind_display()),
                 'category': L.cell(str(row.category)) if row.category_id else L.cell(chip=L.chip('warning', _('Not placed'))),
-                'basis': L.cell(row.basis or '—'),
+                'basis': L.cell(row.basis or '–'),
             }, L.edit_delete(view, context, row, str(row))) for row in objects]}
 
 

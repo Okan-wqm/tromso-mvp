@@ -16,7 +16,7 @@
   <dl class="facts">
     <div><dt>{% trans "Severity" %}</dt><dd>{{ alarm.get_severity_display }}</dd></div>
     <div><dt>{% trans "Source" %}</dt><dd>{{ alarm.get_source_display }}</dd></div>
-    <div><dt>{% trans "Where" %}</dt><dd>{{ alarm.production_department|default:alarm.site|default:"—" }}</dd></div>
+    <div><dt>{% trans "Where" %}</dt><dd>{{ alarm.production_department|default:alarm.site|default:"–" }}</dd></div>
     {% if water_url %}<div><dt>{% trans "Water" %}</dt><dd><a href="{{ water_url }}">{% trans "The water 12 hours each side of the alarm" %}</a></dd></div>{% endif %}
     <div><dt>{% trans "State" %}</dt><dd>{% if is_open %}{% trans "Open" %}{% else %}{% trans "Cleared" %}: {{ alarm.clearance.get_cause_display }}{% endif %} · {% blocktrans trimmed with level=level %}level {{ level }}{% endblocktrans %}</dd></div>
   </dl>
@@ -59,7 +59,7 @@
       {% elif event.kind == "escalated" %}{% blocktrans trimmed with level=event.row.level %}Escalated to level {{ level }}: nobody acknowledged it in time{% endblocktrans %}
       {% elif event.kind == "snoozed" %}{% with snooze=event.row %}{% blocktrans trimmed with person=snooze.user.get_full_name|default:snooze.user.get_username until=snooze.until|site_clock:alarm.site|date:"DATETIME_FORMAT" reason=snooze.reason %}Snoozed by {{ person }} until {{ until }}: {{ reason }}{% endblocktrans %}{% endwith %}
       {% elif event.kind == "snooze_ended" %}{% with end=event.row %}{% blocktrans trimmed with person=end.user.get_full_name|default:end.user.get_username %}Snooze ended by {{ person }}{% endblocktrans %}{% endwith %}
-      {% elif event.kind == "acknowledged" %}{% with ack=event.row %}{% blocktrans trimmed with person=ack.user.get_full_name|default:ack.user.get_username|default:"—" app=ack.app delay=ack.delay|span_said %}Acknowledged by {{ person }} from {{ app }}, {{ delay }} after it opened{% endblocktrans %}{% if ack.device %} · {{ ack.device }}{% endif %}{% endwith %}
+      {% elif event.kind == "acknowledged" %}{% with ack=event.row %}{% blocktrans trimmed with person=ack.user.get_full_name|default:ack.user.get_username|default:"–" app=ack.app delay=ack.delay|span_said %}Acknowledged by {{ person }} from {{ app }}, {{ delay }} after it opened{% endblocktrans %}{% if ack.device %} · {{ ack.device }}{% endif %}{% endwith %}
       {% elif event.kind == "noted" %}{% with note=event.row %}{% if note.why %}{% blocktrans trimmed with person=note.acknowledgement.user.get_full_name|default:note.acknowledgement.user.get_username note=note.note why=note.why %}Note corrected by {{ person }}: {{ note }} (why: {{ why }}){% endblocktrans %}{% else %}{% blocktrans trimmed with person=note.acknowledgement.user.get_full_name|default:note.acknowledgement.user.get_username note=note.note %}Note by {{ person }}: {{ note }}{% endblocktrans %}{% endif %}{% if event.state == "corrected" %} · {% trans "Corrected" %}{% endif %}{% endwith %}
       {% else %}{% trans "Cleared" %}: {{ event.row.get_cause_display }}{% endif %}
     </li>

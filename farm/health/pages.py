@@ -19,7 +19,7 @@ from core.templatetags.dates import company_clock, site_clock
 from .. import words
 from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, unit_voidable, withdrawal_reason
 
-DASH = '—'
+DASH = '–'
 
 
 def _day(day):

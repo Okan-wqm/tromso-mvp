@@ -107,7 +107,7 @@ class StorageLocationResource(Resource):
         def on_hand(location):
             held = context['held'].get(location.pk)
             if not held:
-                return L.cell('—')
+                return L.cell('–')
             text, lots = held
             return L.cell(text, sub=[ngettext('%(lots)s lot', '%(lots)s lots', lots) % {'lots': lots}])
 
@@ -119,9 +119,9 @@ class StorageLocationResource(Resource):
                 'location': L.title(view, context, location, location.name, sub=[location.code]),
                 'site': L.cell(location.site.name),
                 'kind': L.cell(location.get_kind_display()),
-                'feeder': L.cell(location.feeder.name if location.feeder else '—'),
+                'feeder': L.cell(location.feeder.name if location.feeder else '–'),
                 'capacity': L.cell(quantity(location.capacity, location.get_capacity_unit_display())
-                                   if location.capacity is not None else '—'),
+                                   if location.capacity is not None else '–'),
                 'held': on_hand(location),
                 'status': L.badge(location.status, location.get_status_display()),
             }, L.edit_delete(view, context, location, location.name)) for location in objects],

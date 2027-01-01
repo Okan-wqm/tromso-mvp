@@ -89,6 +89,21 @@ class PagePartsTests(SimpleTestCase):
         self.assertTrue(hidden.search('<label class="sr-only" for="a">From</label>\n {% day_input "from" first %}'))
         self.assertEqual([path for path, _markup in templates() if hidden.search((Path(settings.BASE_DIR) / path).read_text(encoding='utf-8'))], [])
 
+    def test_no_value_is_one_mark_on_every_page(self):
+        """Nothing is said as "–" (the design brief; core.readable.EMPTY): half the lists said "—", two marks for one thing on
+        one page. In a sentence the long dash stays, with its spaces."""
+        mark = re.compile(r"""(?<=[>}"'])\u2014(?=[<{"'])""")
+        self.assertTrue(mark.search("DASH = '\u2014'") and mark.search('{% else %}\u2014{% endif %}') and mark.search('<td>\u2014</td>'))
+        base, found = Path(settings.BASE_DIR), []
+        for path in sorted(base.rglob('*')):
+            parts = path.relative_to(base).parts
+            if (path.suffix not in ('.py', '.html', '.ts', '.tsx') or parts[0] in ('docs', 'node_modules', '.build')
+                    or {'migrations', 'node_modules', 'test', 'tests'} & set(parts) or 'test' in path.name or path.name == 'pagesays.py'):
+                continue
+            found += [f'{"/".join(parts)}:{number}' for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1)
+                      if mark.search(line)]
+        self.assertEqual(found, [])
+
     def test_the_frame_rule_takes_either_name_and_nothing_else(self):
         def found(markup):
             reader = Outline(in_a_frame)

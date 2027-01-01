@@ -194,11 +194,11 @@ class PageTests(OrderWorld, TestCase):
             f'1.5 kg too little before an order arrives ({shown(self.ahead(5))})']))
         self.assertEqual(self.cells(f'{self.tromso.pk}-{self.f2.pk}')['sub'], [f'enough on hand until {shown(self.ahead(4))}'])
         nobody = self.cells(f'{self.tromso.pk}-{self.f1.pk}')
-        self.assertEqual((nobody['text'], nobody['sub']), ('—', []))
+        self.assertEqual((nobody['text'], nobody['sub']), ('–', []))
 
     def test_no_amount_says_why(self):
         cell = self.cells(f'{self.tromso.pk}-{self.f3.pk}')
-        self.assertEqual((cell['text'], cell['sub']), ('—', [
+        self.assertEqual((cell['text'], cell['sub']), ('–', [
             f'No amount: an order is to cover until {shown(self.ahead(4))}, and a batch here is counted to '
             f'{shown(self.ahead(3))} only.']))
         Feed.objects.filter(pk__in=(self.f2.pk, self.f3.pk)).update(manufacturer=None)
@@ -220,9 +220,9 @@ class PageTests(OrderWorld, TestCase):
             [shown(self.ahead(1)), '1 day left'], [shown(self.ahead(-5)), 'Delivery time: 5 days, this feed']))
         enough = said[f'{self.tromso.pk}-{self.f2.pk}']
         self.assertEqual((enough['runs_out'][:2], enough['order_by']), (
-            ['Beyond the horizon', 'more than 3 days left'], ['—', 'Delivery time: 2 days, supplier']))
+            ['Beyond the horizon', 'more than 3 days left'], ['–', 'Delivery time: 2 days, supplier']))
         nobody = said[f'{self.tromso.pk}-{self.f1.pk}']
-        self.assertEqual((nobody['runs_out'], nobody['order_by']), (['Not needed'], ['—', 'Delivery time: 5 days, this feed']))
+        self.assertEqual((nobody['runs_out'], nobody['order_by']), (['Not needed'], ['–', 'Delivery time: 5 days, this feed']))
 
     def test_who_may_edit_the_feed_is_led_to_its_delivery_time(self):
         Feed.objects.filter(pk__in=(self.f1.pk, self.f2.pk, self.f3.pk)).update(manufacturer=None, lead_time_days=None)
@@ -234,7 +234,7 @@ class PageTests(OrderWorld, TestCase):
                 props = self.client.get(self.url, {'ui': look}).context['props']
             cell = {row['key']: row['cells'] for row in props['table']['rows']}[f'{site.pk}-{feed.pk}']['order_by']
             return cell['text'], cell['href'], cell['sub']
-        self.assertEqual(order_by(self.bergen, self.f2), ('—', None, ['Delivery time: not set']))       # no right to the feed's form
+        self.assertEqual(order_by(self.bergen, self.f2), ('–', None, ['Delivery time: not set']))       # no right to the feed's form
         self.user.groups.add(role('Feed editor', 'view_feed', 'change_feed'))
         self.assertEqual(order_by(self.bergen, self.f2), ('Set the delivery time', edit, ['Delivery time: not set']))
         self.assertIn(f'<a href="{edit}">Set the delivery time</a>', self.client.get(self.url, {'ui': 'classic'}).content.decode())
@@ -243,9 +243,9 @@ class PageTests(OrderWorld, TestCase):
         self.assertEqual(form.context['form'].tab_of('lead_time_days'), 'price')                         # as the amount's words say
         self.assertEqual(dict((key, str(label)) for key, label, _names in form.context['form'].tabs)['price'], 'Price and notes')
         # nobody eats it and it has no reorder level: no date and no amount is missing, so nothing is asked for
-        self.assertEqual(order_by(self.tromso, self.f1), ('—', None, ['Delivery time: not set']))
+        self.assertEqual(order_by(self.tromso, self.f1), ('–', None, ['Delivery time: not set']))
         Feed.objects.filter(pk=self.f2.pk).update(is_deleted=True)                                       # a deleted feed has no form
-        self.assertEqual(order_by(self.bergen, self.f2), ('—', None, ['Delivery time: not set']))
+        self.assertEqual(order_by(self.bergen, self.f2), ('–', None, ['Delivery time: not set']))
 
     def test_the_sums_above_the_table_name_its_columns(self):
         for language in ('en', 'nb', 'tr'):
@@ -297,7 +297,7 @@ class ConfidentialOrderTests(ConfidentialWorld, TestCase):
         return cell['text'], cell['sub']
 
     def test_an_outsider_reads_no_amount_where_the_work_eats_and_the_team_reads_it(self):
-        self.assertEqual(self.order(self.user, self.f2), ('—', ['No amount: difference from confidential work.']))
+        self.assertEqual(self.order(self.user, self.f2), ('–', ['No amount: difference from confidential work.']))
         self.assertEqual(self.order(self.lead, self.f2), ('0\xa0kg', [f'enough on hand until {shown(self.ahead(4))}']))
         for url in (reverse('inventory:feed_plan'), self.drill):
             self.client.force_login(self.user)
@@ -315,7 +315,7 @@ class ConfidentialOrderTests(ConfidentialWorld, TestCase):
         stock_services.record_input(boss, species=self.salmon, input_stage='smolt', origin='own_hatchery', day=self.day(2),
                                     lines=[(self.t7, 500, D(121))])
         self.assertEqual(self.order(self.user, self.f1), before)
-        self.assertEqual(before, ('—', []))
+        self.assertEqual(before, ('–', []))
         self.assertIn('No amount: an order is to cover until', self.order(self.lead, self.f1)[1][0])
 
     def test_what_the_persons_own_reading_leaves_open_is_said_before_the_work_is(self):

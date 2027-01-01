@@ -85,7 +85,7 @@ def mail_rows(person):
             'key': mail.pk, 'when': when(mail.created_at), 'kind': str(mail.get_kind_display()),
             'to': _('Erased on request') if mail.address == accountmail.ERASED_ADDRESS else mail.address,
             'by': mail.requested_by.get_username() if mail.requested_by else (
-                _('Someone at the sign-in page') if mail.kind == accountmail.RESET else '—'),
+                _('Someone at the sign-in page') if mail.kind == accountmail.RESET else '–'),
             'outcome': _('Sent %(when)s') % {'when': when(mail.sent_at)} if became == accountmail.SENT
             else _('Not sent: %(reason)s') % {'reason': accountmail.shown_reason(mail)} if became == accountmail.FAILED
             else _('Being sent'),
@@ -106,6 +106,6 @@ def sign_in_rows(person):
     for row in person.sign_ins.all()[:SIGN_INS_SHOWN]:
         tried = row.kind in (kinds.IN, kinds.REFUSED, kinds.HELD)
         rows.append({'key': row.pk, 'when': when(row.at), 'what': str(row.get_kind_display()),
-                     'browser': (_('Used by the person before') if row.browser else _('New for the person')) if tried else '—',
+                     'browser': (_('Used by the person before') if row.browser else _('New for the person')) if tried else '–',
                      'bad': row.kind in (kinds.REFUSED, kinds.HELD)})
     return rows

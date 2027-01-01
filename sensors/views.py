@@ -404,11 +404,11 @@ def dead_letters(request):
     rows = []
     for letter in page.object_list:
         if _letter_hidden(letter):
-            rows.append({'letter': letter, 'connection': names.get(letter.connection_id, '—'), 'withheld': unshown.words(),
+            rows.append({'letter': letter, 'connection': names.get(letter.connection_id, '–'), 'withheld': unshown.words(),
                          'cut': False})
             continue
         shown = bytes(letter.shown)
-        rows.append({'letter': letter, 'connection': names.get(letter.connection_id, '—'),
+        rows.append({'letter': letter, 'connection': names.get(letter.connection_id, '–'),
                      'text': shown.decode('utf-8', errors='replace'), 'hex': shown.hex(), 'cut': letter.stored > DEAD_SHOWN,
                      'download': reverse('sensors:dead_letter_payload', args=[letter.pk])})
     kept = request.GET.copy()

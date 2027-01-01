@@ -202,7 +202,7 @@ def _sites(user, sites, now):
                 'sub': ' · '.join([*farm_wide_said(row['attention']), *units_said(row['attention'])]) or None},
             'onSite': None if row['on_site'] is None else whole(row['on_site']),
         } for row in sites['rows']],
-        'none': '—',
+        'none': '–',
         'empty': _('No sites yet') if not sites['rows'] else None}
 
 
@@ -263,7 +263,7 @@ def _feed(feed):
                      'note': ' · '.join(text for text in (cover_base(row), *short) if text) or None})
     return {'title': _('Feed on hand'), 'link': {'href': reverse('inventory:storage'), 'label': _('Storage')},
             'columns': {'item': _('Site · item'), 'onHand': _('On hand'), 'cover': _('Days of cover')},
-            'rows': rows, 'none': '—', 'empty': _('Nothing on hand') if not rows else None}
+            'rows': rows, 'none': '–', 'empty': _('Nothing on hand') if not rows else None}
 
 
 def _messages(messages):

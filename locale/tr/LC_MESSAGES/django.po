@@ -1203,8 +1203,8 @@ msgstr[1] ""
 #, python-format
 msgid "%(count)s stocked unit without a water sample"
 msgid_plural "%(count)s stocked units without a water sample"
-msgstr[0] "su örneği olmayan %(count)s balıklı birim"
-msgstr[1] "su örneği olmayan %(count)s balıklı birim"
+msgstr[0] "su numunesi olmayan %(count)s balıklı birim"
+msgstr[1] "su numunesi olmayan %(count)s balıklı birim"
 
 #, python-format
 msgid "%(count)s system is not in any production department."
@@ -2638,7 +2638,7 @@ msgid ""
 " of 3 m (Operations › Water chemistry)."
 msgstr ""
 "%(site)s için hafta boyunca 3 m derinlikte deniz sıcaklığı yok: 3 m’lik bir derinlik noktasında "
-"su örneği kaydedin (Operasyonlar › Su kimyası)."
+"su numunesi kaydedin (Operasyonlar › Su kimyası)."
 
 #, python-format
 msgid ""
@@ -11720,8 +11720,8 @@ msgstr "Sınırı olmayan balıklar"
 #, python-format
 msgid "Fish, and no water sample in the last %(days)s day."
 msgid_plural "Fish, and no water sample in the last %(days)s days."
-msgstr[0] "Balık var ve son %(days)s günde su örneği yok."
-msgstr[1] "Balık var ve son %(days)s günde su örneği yok."
+msgstr[0] "Balık var ve son %(days)s günde su numunesi yok."
+msgstr[1] "Balık var ve son %(days)s günde su numunesi yok."
 
 msgid "Fiskeridirektoratet; confirm the form with Fiskeridirektoratet"
 msgstr "Fiskeridirektoratet; formu Fiskeridirektoratet ile teyit edin"
@@ -17430,7 +17430,7 @@ msgid "Nothing is owed there: it was filed, closed already or is not due."
 msgstr "Orada bir şey gerekmiyor: sunuldu, zaten kapatıldı veya zamanı gelmedi."
 
 msgid "Nothing is sent until the push transport is connected."
-msgstr "Push aktarımı bağlanana kadar hiçbir şey gönderilmez."
+msgstr "Anlık bildirim aktarımı bağlanana kadar hiçbir şey gönderilmez."
 
 msgid ""
 "Nothing is sent yet: the push transport is not connected (the mobile app comes later). Every "
@@ -18040,6 +18040,9 @@ msgid ""
 msgstr ""
 "Yalnızca raporlama API’si üzerinden yapılan bildirim için: yanıtının verdiği kimlik. Raporun "
 "düzeltmesi bu kimliğe gönderilir."
+
+msgid "Only for a new medicine"
+msgstr "Yalnız yeni ilaç için"
 
 msgid "Only for a person without an account."
 msgstr "Yalnızca hesabı olmayan kişi için."

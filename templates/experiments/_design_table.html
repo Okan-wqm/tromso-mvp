@@ -9,7 +9,7 @@
       <tr>
         <td>{{ row.group.name }}{% if row.group.is_control %} <span class="badge badge-experimental">{{ ew.control }}</span>{% endif %}</td>
         <td>{{ row.group.get_role_display }}</td>
-        {% for level in row.levels %}<td>{% if level %}{{ level }}{% if level.value is not None %} ({{ level.value|floatformat:"-4" }}){% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}
+        {% for level in row.levels %}<td>{% if level %}{{ level }}{% if level.value is not None %} ({{ level.value|floatformat:"-4" }}){% endif %}{% else %}<span class="muted">–</span>{% endif %}</td>{% endfor %}
         <td class="num">{{ row.replicates|length }}</td>
       </tr>
       {% empty %}

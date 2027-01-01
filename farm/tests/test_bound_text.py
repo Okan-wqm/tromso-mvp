@@ -362,7 +362,7 @@ class FigureTests(TestCase):
                                 read.Observation(SimpleNamespace(name='Middle', kind='middle'), NOW, read.Origin.MANUAL, {}))
         judged(measured, row_of(critical_low=60))
         self.assertEqual((reading_figure(measured), proof_of(measured)), ('60.0', None))
-        self.assertEqual(reading_figure(None), '—')
+        self.assertEqual(reading_figure(None), '–')
 
     def test_it_is_judged_past_the_nearest_bound_of_every_row_that_judges_it(self):
         """Two species judge it: the figure proves the value past the nearer of the two bounds, so past both."""

@@ -160,7 +160,7 @@ class SurvivalOfFishThatMoveTests(DeviationCase):
                 self.assertContains(page, '100.0 %<span class="row-sub">1 fish left alive</span>')
                 self.assertContains(page, 'Biomass gain</abbr>')
                 self.assertContains(page, '<td class="num">20 kg</td>', html=True)
-                self.assertContains(page, 'title="Not weighed since the fish came in.">—</td>')
+                self.assertContains(page, 'title="Not weighed since the fish came in.">–</td>')
         self.assertEqual((self.row().gain_kg, self.row(1, 'High feed').gain_kg), (Decimal(20), None))
 
 

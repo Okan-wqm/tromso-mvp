@@ -11,7 +11,7 @@
       <table class="calc-values">
         <tr><th scope="row">{% trans "Un-ionised ammonia (NH₃-N)" %}</th><td class="num wq-value wq-{{ analysis.nh3.status }}">{{ analysis.nh3_n_mg_l|amount:4 }}{% if analysis.nh3_n_mg_l is not None %} mg/L{% endif %}</td></tr>
         {% if analysis.nh3_judged %}<tr><th scope="row">{% trans "NH₃-N best estimate (information, not judged)" %}</th><td class="num">{{ analysis.nh3_corrected_n_mg_l|amount:4 }} mg/L</td></tr>{% endif %}
-        <tr><th scope="row">{% trans "Most TAN at this pH" %}</th><td class="num">{% if analysis.safe_tan_mg_l is None %}—{% elif analysis.safe_tan_mg_l > 100 %}&gt; 100 mg/L{% else %}{{ analysis.safe_tan_mg_l|amount:2 }} mg/L{% endif %}</td></tr>
+        <tr><th scope="row">{% trans "Most TAN at this pH" %}</th><td class="num">{% if analysis.safe_tan_mg_l is None %}–{% elif analysis.safe_tan_mg_l > 100 %}&gt; 100 mg/L{% else %}{{ analysis.safe_tan_mg_l|amount:2 }} mg/L{% endif %}</td></tr>
         {% include "farm/_deffeyes_border.html" with border=analysis.nh3 %}
         <tr><th scope="row">{% trans "NH₃ share of TAN at the border" %}</th><td class="num">{{ analysis.nh3_share_at_border_pct|percent:3 }}</td></tr>
       </table>
@@ -25,7 +25,7 @@
       <table class="calc-values">
         <tr><th scope="row">{% trans "H₂S (as H₂S)" %}</th><td class="num wq-value wq-{{ analysis.h2s.status }}">{{ analysis.h2s_ug_l|amount:2 }}{% if analysis.h2s_ug_l is not None %} µg/L{% endif %}</td></tr>
         <tr><th scope="row">{% trans "Total sulfide (µg/L as S)" %}</th><td class="num">{{ analysis.water.total_sulfide_ug_l|amount:1 }}</td></tr>
-        <tr><th scope="row">{% trans "Most total sulfide at this pH (as S)" %}</th><td class="num">{% if analysis.safe_total_sulfide_ug_l is None %}—{% elif analysis.safe_total_sulfide_ug_l > 10000 %}&gt; 10000 µg/L{% else %}{{ analysis.safe_total_sulfide_ug_l|amount:1 }} µg/L{% endif %}</td></tr>
+        <tr><th scope="row">{% trans "Most total sulfide at this pH (as S)" %}</th><td class="num">{% if analysis.safe_total_sulfide_ug_l is None %}–{% elif analysis.safe_total_sulfide_ug_l > 10000 %}&gt; 10000 µg/L{% else %}{{ analysis.safe_total_sulfide_ug_l|amount:1 }} µg/L{% endif %}</td></tr>
         {% include "farm/_deffeyes_border.html" with border=analysis.h2s %}
       </table>
     </div>

@@ -114,7 +114,7 @@
               <span class="ui-sub">{% named _("Avg. weight") stock.avg_weight_g|grams %}</span>
               <span class="ui-sub">{% named _("Biomass") stock.held_kg|kilos %}</span>
               <span class="ui-sub"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Survival here" %}</abbr>: <span class="nowrap">{{ stock.survival|percent:1 }}</span>{% with only=stock.one_batch %}{% if only and only.batch_survival is not None %}, {% blocktrans trimmed with percent=only.batch_survival|percent:1 %}batch {{ percent }}{% endblocktrans %}{% endif %}{% endwith %}</span>{% if stock.stay_seen is False %}<span class="ui-sub">{% trans "part of this stay is in confidential work" %}</span>{% endif %}
-              {% else %}—{% endif %}</td>
+              {% else %}–{% endif %}</td>
             <td>{{ row.dead.0 }}{% for line in row.dead.1 %}<span class="ui-sub is-words">{{ line }}</span>{% endfor %}</td>
             <td>
               {% if stock %}
@@ -122,10 +122,10 @@
                 <svg class="ui-gauge-track" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ui-gauge-fill" width="{{ stock.capacity|bar_width }}" height="1"/></svg>
                 <span class="ui-gauge-text">{{ stock.density|density }}, {{ stock.capacity|percent }}</span>{% if stock.over_capacity %}<span class="over-badge">{% trans "Over" %}</span>{% endif %}
               </span>{% if stock.estimate.said %}<span class="ui-sub">{{ stock.estimate.said }}</span>{% endif %}
-              {% else %}—{% endif %}
+              {% else %}–{% endif %}
             </td>
             {% if show_water %}{% with reading=row.water.readings.temperature_c %}{% include "farm/_water_face.html" %}{% endwith %}{% with reading=row.water.readings.oxygen_mg_l %}{% include "farm/_water_face.html" %}{% endwith %}{% endif %}
-            {% if show_feeding %}<td class="nowrap">{% if row.feeding %}{{ row.feeding.last_fed|fed_on:row.feeding.today }}{% if row.feeding.last_fed_hidden %}<span class="ui-sub">{% trans "in confidential work" %}</span>{% endif %}{% if row.feeding.last_fed_in %}<span class="ui-sub">{% blocktrans trimmed with unit=row.feeding.last_fed_in.code %}in {{ unit }}{% endblocktrans %}</span>{% endif %}{% with conversion=row.feeding.conversion %}<span class="ui-sub"{% if row.feeding and not conversion.biological %} title="{{ conversion.why_no_biological }}"{% endif %}><abbr title="{% trans "Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the last weighing" %}">{% trans "bFCR" %}</abbr>: {{ conversion.biological|fcr }}{% if conversion.withheld %}, {% trans "part of this stay is in confidential work" %}{% endif %}</span>{% endwith %}{% else %}—{% endif %}</td>{% endif %}
+            {% if show_feeding %}<td class="nowrap">{% if row.feeding %}{{ row.feeding.last_fed|fed_on:row.feeding.today }}{% if row.feeding.last_fed_hidden %}<span class="ui-sub">{% trans "in confidential work" %}</span>{% endif %}{% if row.feeding.last_fed_in %}<span class="ui-sub">{% blocktrans trimmed with unit=row.feeding.last_fed_in.code %}in {{ unit }}{% endblocktrans %}</span>{% endif %}{% with conversion=row.feeding.conversion %}<span class="ui-sub"{% if row.feeding and not conversion.biological %} title="{{ conversion.why_no_biological }}"{% endif %}><abbr title="{% trans "Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the last weighing" %}">{% trans "bFCR" %}</abbr>: {{ conversion.biological|fcr }}{% if conversion.withheld %}, {% trans "part of this stay is in confidential work" %}{% endif %}</span>{% endwith %}{% else %}–{% endif %}</td>{% endif %}
             <td class="sticky-end"><a class="ui-btn" href="{{ row.href }}" aria-label="{% blocktrans trimmed with unit=unit.code %}Open {{ unit }}{% endblocktrans %}">{% include "icons/_icon.html" with name="more" %}</a></td>
           </tr>
           {% endwith %}{% endfor %}

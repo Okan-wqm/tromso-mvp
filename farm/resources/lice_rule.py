@@ -58,6 +58,6 @@ class LiceRuleResource(Resource):
                 'place': L.cell(rule.site.name if rule.site else rule.get_area_display()),
                 'weeks': L.cell(lice_rule_weeks(rule), sub=[lice_rule_held(rule)]),
                 'asks': L.cell(lice_rule_asks(rule), sub=[gettext('in place of the area’s value')] if rule.in_place else ()),
-                'source': L.cell(rule.reference or '—'),
+                'source': L.cell(rule.reference or '–'),
             }, L.edit_delete(view, context, rule, str(rule))) for rule in objects],
         }

@@ -32,7 +32,7 @@ from ..templatetags.feeding import celsius, feed_kg
 from ..templatetags.stock import fish, grams, percent, weight_decimals
 from . import forecast as forecasts, plan_charts
 
-DASH = '—'
+DASH = '–'
 
 
 def _day(day):

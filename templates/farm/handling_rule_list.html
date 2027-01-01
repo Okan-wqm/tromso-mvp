@@ -32,7 +32,7 @@
         <td>{% if can_change %}<a class="row-title" href="{% url 'farm:handlingrule_edit' rule.pk %}" data-modal>{{ rule.get_kind_display }}</a>{% else %}<a class="row-title" href="{% url 'farm:handlingrule_detail' rule.pk %}" data-modal>{{ rule.get_kind_display }}</a>{% endif %}</td>
         <td>{% if rule.species %}{{ rule.species.shown_name }}{% else %}{% trans "Every species" %}{% endif %}</td>
         <td>{{ rule|rule_asks }}{% if rule.max_fasting_hours %}<span class="row-sub">{% blocktrans trimmed with hours=rule.max_fasting_hours %}at most {{ hours }} h{% endblocktrans %}</span>{% endif %}</td>
-        <td>{{ rule.shown_note|default:"—" }}</td>
+        <td>{{ rule.shown_note|default:"–" }}</td>
         <td class="row-actions">
           {% if can_change %}<a class="icon-button" href="{% url 'farm:handlingrule_edit' rule.pk %}" data-modal title="{% blocktrans with name=rule %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=rule %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}
           {% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'farm:handlingrule_delete' rule.pk %}" data-modal title="{% blocktrans with name=rule %}Delete {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% blocktrans with name=rule %}Delete {{ name }}{% endblocktrans %}</span></a>{% endif %}

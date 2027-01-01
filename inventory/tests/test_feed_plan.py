@@ -964,7 +964,7 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
                     row['cells']['status'], days)
 
         before = judged(self.user)
-        self.assertEqual(before[:3], ('Beyond the horizon', '—', None))
+        self.assertEqual(before[:3], ('Beyond the horizon', '–', None))
         self.stock_the_work(self.t6)
         planner = judged(self.user)
         self.assertEqual(planner[:3], (shown(self.ahead(3)), shown(self.ahead(0)), feed_plan.CRITICAL))

@@ -63,12 +63,12 @@ def value_cell(reading, latest=True, whole=False):
     and the sample's moment; its age is the origin line's): never only "stale".
 
     `latest=False`: a value of a sample in the history (farm/_water_cell.html): no origin line (the row says the sample's
-    source and moment), and no value is "—". `whole`: also what the classic title says besides the status a chip draws
+    source and moment), and no value is "–". `whole`: also what the classic title says besides the status a chip draws
     (Water chemistry, where a value is read for itself): that it was worked out, and by what (`provenance`, long: a closed
     disclosure under the value, `listprops.cell` `more`), why it could not be (`note`: the "?" is never left without its
     reason), and a status no chip draws in words (cannot be evaluated, no limit)."""
     if reading is None:
-        return L.cell(_('no data') if latest else '—')
+        return L.cell(_('no data') if latest else '–')
     figure = '?' if reading.value is None else str(reading_figure(reading))
     sub = [reading.measured or '', getattr(reading, 'last_own_said', '') if reading.last_own else '']
     more = None
@@ -181,7 +181,7 @@ def fish_cell(stock):
 
 def density_cell(stock):
     if stock is None:
-        return L.cell('—')
+        return L.cell('–')
     # the design's: the density, and under it the share of the unit's capacity as a gauge (the classic page's .ui-gauge:
     # the bar and the share in words, so the bar is never the only cue; over capacity also said by its chip)
     share = _('%(percent)s of capacity') % {'percent': percent(stock.capacity)}
@@ -204,7 +204,7 @@ def survival_said(stock):
 def fed_cell(feeding):
     """The last feeding, and under it the stay's bFCR ("bFCR: 1.05") or why there is none."""
     if not feeding:
-        return L.cell('—')
+        return L.cell('–')
     conversion = feeding.conversion
     return L.cell(fed_on(feeding.last_fed, feeding.today), sub=[
         str(FED_HIDDEN) if feeding.last_fed_hidden else

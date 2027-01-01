@@ -41,7 +41,7 @@ class HealthControlRuleResource(Resource):
                 'from': L.cell(fish(rule.from_fish)),
                 'year': L.cell(rule.per_year),
                 'delivery': L.cell(gettext('at most %(days)s days old') % {'days': rule.before_delivery_days}
-                                   if rule.before_delivery_days else '—'),
-                'source': L.cell(rule.reference or '—'),
+                                   if rule.before_delivery_days else '–'),
+                'source': L.cell(rule.reference or '–'),
             }, L.edit_delete(view, context, rule, str(rule))) for rule in objects],
         }

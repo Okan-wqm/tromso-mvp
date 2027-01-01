@@ -2010,7 +2010,7 @@ def describe(withdrawal, hidden=None):
               'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)}
     before = treatment.before_batch_id is not None
     if before:
-        params['came'] = shown_date(withdrawal.came) if withdrawal.came else '—'
+        params['came'] = shown_date(withdrawal.came) if withdrawal.came else '–'
     if before and treatment.medicine_id is None:
         return _unknown(_('It is not known whether these fish were given medicine before they were taken in on %(came)s: the '
                           'withdrawal end is unknown. Ask who delivered them, and answer it in the batch’s details '

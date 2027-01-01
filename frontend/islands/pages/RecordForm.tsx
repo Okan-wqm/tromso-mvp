@@ -191,12 +191,13 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
   const initial = field.initial ? field.initial.values.map((value) => <input key={value} type="hidden" name={field.initial?.name} value={value} />) : null;
   const disabledText = (): string => {
     if (widget.kind === 'select' || widget.kind === 'multiselect' || widget.kind === 'radio' || widget.kind === 'checks') {
-      return options(widget).filter((option) => option.selected).map((option) => option.label).join(', ');
+      // the empty choice ('Choose') asks for an answer nobody can give here: nothing chosen is the mark of no value
+      return options(widget).filter((option) => option.selected && option.value !== '').map((option) => option.label).join(', ');
     }
     return str(widget.value);
   };
   if (widget.kind === 'output' || (field.disabled && !['matrix', 'links', 'checkbox'].includes(widget.kind))) {
-    return <>{<FixedField label={field.label} value={widget.kind === 'output' ? widget.shown ?? str(widget.value) : disabledText() || '—'} help={text(field.help)} />}{initial}</>;
+    return <>{<FixedField label={field.label} value={widget.kind === 'output' ? widget.shown ?? str(widget.value) : disabledText() || '–'} help={text(field.help)} />}{initial}</>;
   }
   let control: ReactNode;
   switch (widget.kind) {
@@ -256,14 +257,13 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
       control = <input type="hidden" name={widget.name} value={str(widget.value)} />;
       break;
     default: {
-      const moment = widget.kind === 'moment';
       control = <TextField {...base} defaultValue={str(widget.value)} multiline={widget.kind === 'textarea'}
         wide={widget.kind === 'textarea'} placeholder={attr(widget, 'placeholder')}
         type={(['email', 'url', 'password'] as const).find((kind) => kind === widget.kind) ?? (widget.attrs.type === 'tel' ? 'tel' : 'text')}
         numeric={widget.kind === 'number'} min={attr(widget, 'min')} max={attr(widget, 'max')} step={attr(widget, 'step')}
         sign={attr(widget, 'data-sign')} maxLength={attr(widget, 'maxlength') ? Number(attr(widget, 'maxlength')) : undefined}
         autoComplete={attr(widget, 'autocomplete')} uppercase={widget.attrs['data-uppercase'] !== undefined}
-        dateInput={widget.kind === 'day' ? 'day' : moment ? 'moment' : undefined} />;
+        dateInput={(['day', 'time', 'moment'] as const).find((kind) => kind === widget.kind)} />;
     }
   }
   return <>{control}{initial}</>;
@@ -286,11 +286,11 @@ function useChange(handler: (target: HTMLInputElement | HTMLSelectElement, trust
 }
 
 
-/** A date box left: its day or moment put dd.mm.yyyy (frontend/date-input.ts), as the old page's date box does. */
+/** A date box left: its day, time or moment put dd.mm.yyyy, HH:MM (frontend/date-input.ts), as the old page's date box does. */
 function tidied(event: FocusEvent<HTMLDivElement>) {
   const target = event.target as HTMLInputElement;
   const kind = target.dataset?.dateInput;
-  if (kind) target.value = tidy(target.value.trim(), kind === 'moment');
+  if (kind) target.value = tidy(target.value, kind);
 }
 
 /** The withdrawal guard's question (farm/_withdrawal_change.html): the warnings, and the box whose value is their

@@ -20,7 +20,7 @@
       <thead><tr><th scope="col">{{ sw.channel }}</th>{% if heard.values %}<th scope="col" class="num">{{ sw.value }}</th><th scope="col">{{ sw.measured }}</th>{% endif %}<th scope="col">{{ sw.state }}</th></tr></thead>
       <tbody>
         {% for row in heard.rows %}
-        <tr><td><span class="row-title">{{ row.channel.code }}</span><span class="row-sub">{{ row.channel.get_quantity_display }}</span></td>{% if heard.values %}<td class="num">{{ row.value }}</td><td>{{ row.at|default:"—" }}{% if row.age %}<span class="row-sub">{{ row.age }}</span>{% endif %}</td>{% endif %}<td>{% include "ui/_chip.html" with kind=row.state.0 text=row.state.1 only %}{% for line in row.sub %}<span class="row-sub">{{ line }}</span>{% endfor %}</td></tr>
+        <tr><td><span class="row-title">{{ row.channel.code }}</span><span class="row-sub">{{ row.channel.get_quantity_display }}</span></td>{% if heard.values %}<td class="num">{{ row.value }}</td><td>{{ row.at|default:"–" }}{% if row.age %}<span class="row-sub">{{ row.age }}</span>{% endif %}</td>{% endif %}<td>{% include "ui/_chip.html" with kind=row.state.0 text=row.state.1 only %}{% for line in row.sub %}<span class="row-sub">{{ line }}</span>{% endfor %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -249,7 +249,7 @@ class PageTests(MonitoringCase):
         self.assertIn('ago', text)
         tan = next(node for node in widgets_of(card) if {'gx-8', 'gy-3'} <= set(node.classes))
         self.assertIn('no data', ' '.join(tan.text().split()))
-        self.assertNotIn('—', tan.text())
+        self.assertNotIn('–', tan.text())
 
     def test_a_worked_out_oxygen_says_on_the_card_what_it_was_worked_out_from(self):
         """Owner rule (2026-11-07): the % worked out from a sample's mg/L names its temperature, salinity and pressure."""

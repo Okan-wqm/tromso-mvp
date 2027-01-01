@@ -40,7 +40,7 @@ class SignTests(HealthTestCase):
         [row] = [row for row in new['table']['rows'] if row['cells']['site']['text'] == site.name]
         said = row['cells']['sign']['text'] or ''
         self.assertEqual(said in old.content.decode(), True)
-        return said.replace('—', '')
+        return said.replace('–', '')
 
     def up(self, days_ahead, *units):
         return (f'It must stand beside the site number, seen from the sea and the way in: harvest from '

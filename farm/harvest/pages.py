@@ -22,7 +22,7 @@ from ..models.harvest import HarvestPurpose
 from ..templatetags.harvest import signed_kilos, signed_percent
 from ..templatetags.stock import fish, grams, kilos, signed, tonnes
 
-DASH = '—'
+DASH = '–'
 VIEWS = ('', 'batch', 'site')
 ROUND_SAID = 'The live weight as weighed at the harvest, before bleeding and gutting'
 BOOK_SAID = 'What the stock book took out for these fish: their batch’s average in the unit, the last fish the rest of the book'

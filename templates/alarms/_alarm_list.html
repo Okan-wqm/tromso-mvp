@@ -9,8 +9,8 @@
   <summary>{% trans "The alarm worker" %}</summary>
   <dl class="facts" data-poll-rows>
     <div data-key="state"><dt>{% trans "State" %}</dt><dd>{{ worker.row.get_state_display }}{% if worker.row.host %} · {{ worker.row.host }}{% endif %}</dd></div>
-    <div data-key="pass"><dt>{% trans "Last pass at" %}</dt><dd>{{ worker.row.last_pass_at|site_clock|date:"DATETIME_FORMAT"|default:"—" }}{% if worker.row.last_pass_ms is not None %} · {% blocktrans trimmed with ms=worker.row.last_pass_ms %}{{ ms }} ms{% endblocktrans %}{% endif %}</dd></div>
-    <div data-key="sent"><dt>{% trans "Outbox last gone through at" %}</dt><dd>{{ worker.row.last_send_at|site_clock|date:"DATETIME_FORMAT"|default:"—" }}</dd></div>
+    <div data-key="pass"><dt>{% trans "Last pass at" %}</dt><dd>{{ worker.row.last_pass_at|site_clock|date:"DATETIME_FORMAT"|default:"–" }}{% if worker.row.last_pass_ms is not None %} · {% blocktrans trimmed with ms=worker.row.last_pass_ms %}{{ ms }} ms{% endblocktrans %}{% endif %}</dd></div>
+    <div data-key="sent"><dt>{% trans "Outbox last gone through at" %}</dt><dd>{{ worker.row.last_send_at|site_clock|date:"DATETIME_FORMAT"|default:"–" }}</dd></div>
     <div data-key="waiting"><dt>{% trans "Notifications waiting" %}</dt><dd>{{ worker.row.outbox_waiting }}{% if worker.row.outbox_oldest_at %} · {% blocktrans trimmed with since=worker.row.outbox_oldest_at|site_clock|date:"DATETIME_FORMAT" %}the oldest since {{ since }}{% endblocktrans %}{% endif %}</dd></div>
     <div data-key="undeliverable"><dt>{% trans "Critical notifications undeliverable" %}</dt><dd>{{ worker.row.undeliverable }}</dd></div>
     {% include "alarms/_worker_failures.html" %}
@@ -40,11 +40,11 @@
       <tr data-key="{{ alarm.pk }}">
         <td>{% if alarm.severity == "critical" %}<span class="badge badge-critical">{{ alarm.get_severity_display }}</span>{% else %}<span class="badge badge-maintenance">{{ alarm.get_severity_display }}</span>{% endif %}</td>
         <td><a id="alarm-{{ alarm.pk }}" href="{% url 'alarms:alarm_detail' alarm.pk %}">{{ alarm.said }}</a><span class="row-sub">{{ alarm.get_source_display }}</span>{% if alarm.snoozed_until %}<span class="row-sub">{% blocktrans trimmed with until=alarm.snoozed_until|site_clock:alarm.site|date:"DATETIME_FORMAT" %}Snoozed until {{ until }}{% endblocktrans %}</span>{% endif %}</td>
-        <td>{{ alarm.production_department|default:alarm.site|default:"—" }}</td>
+        <td>{{ alarm.production_department|default:alarm.site|default:"–" }}</td>
         <td>{{ alarm.opened_at|site_clock:alarm.site|date:"DATETIME_FORMAT" }}</td>
         <td>{% if alarm.is_cleared %}{{ alarm.clearance.cleared_at|site_clock:alarm.site|date:"DATETIME_FORMAT" }}<span class="row-sub">{{ alarm.clearance.get_cause_display }}</span>{% else %}<span class="badge badge-open">{% trans "Open" %}</span>{% endif %}</td>
         <td>{% if alarm.notifications_count %}{% blocktrans trimmed count people=alarm.notifications_count %}{{ people }} notification{% plural %}{{ people }} notifications{% endblocktrans %}{% if alarm.top_level %} · {% blocktrans trimmed with level=alarm.top_level %}level {{ level }}{% endblocktrans %}{% endif %}{% elif alarm.untold == "critical" %}{% trans "Through its critical alarm" %}{% elif alarm.untold == "next" %}{% trans "Whom to notify is being worked out" %}{% else %}<span class="badge badge-overdue">{% trans "Nobody to notify" %}</span>{% endif %}</td>
-        <td>{% if alarm.acknowledgements_count %}{% trans "Yes" %}{% elif alarm.pk in can_acknowledge %}<form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}">{% csrf_token %}<input type="hidden" name="state" value="{{ state }}"><input type="hidden" name="page" value="{{ page.number }}"><button type="submit" class="ui-btn" id="acknowledge-{{ alarm.pk }}">{% trans "Acknowledge" %}</button></form>{% else %}—{% endif %}</td>
+        <td>{% if alarm.acknowledgements_count %}{% trans "Yes" %}{% elif alarm.pk in can_acknowledge %}<form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}">{% csrf_token %}<input type="hidden" name="state" value="{{ state }}"><input type="hidden" name="page" value="{{ page.number }}"><button type="submit" class="ui-btn" id="acknowledge-{{ alarm.pk }}">{% trans "Acknowledge" %}</button></form>{% else %}–{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

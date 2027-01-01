@@ -13,7 +13,7 @@ from ..words import WORDS
 from ..templatetags.feeding import celsius, fcr, weights
 from ..templatetags.stock import fish
 
-DASH = '—'
+DASH = '–'
 PROTOCOL_CHIP = {'active': 'ok', 'draft': 'neutral', 'retired': 'neutral'}
 
 

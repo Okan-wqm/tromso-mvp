@@ -88,7 +88,7 @@ class WaterLimitResource(Resource):
                 'parameter': L.title(view, context, limit, limit.get_parameter_display()),
                 'water_type': L.cell(limit.get_water_type_display()),
                 **{name: L.cell(str(bound(limit, name))) for name in BOUNDS},
-                'reference': L.cell(limit.reference or '—'),
+                'reference': L.cell(limit.reference or '–'),
             }, L.edit_delete(view, context, limit, str(limit))) for limit in limits]
         return {
             'columns': [L.column('parameter', _('Parameter')), L.column('water_type', _('Water type')),

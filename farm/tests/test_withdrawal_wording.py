@@ -142,7 +142,7 @@ class EveryPageTests(HarvestInsideTestCase):
         self.assertEqual(say(about), f'until about {shown_date(self.last_held)} (harvest from about '
                                      f'{shown_date(self.first_free)})')
         self.assertEqual(say(WithdrawalBlock(self.batch, None, False, '', None)), 'end unknown')
-        self.assertEqual(say(None), '—')
+        self.assertEqual(say(None), '–')
 
     def test_an_unknown_and_a_projected_end(self):
         unknown = WithdrawalBlock(self.batch, None, False, '', None)

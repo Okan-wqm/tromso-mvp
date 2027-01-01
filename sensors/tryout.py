@@ -86,14 +86,14 @@ def _table(rule, found, saved):
 def _row(rule, found, played, saved):
     channel, openings = played.channel, sorted(played.openings, key=lambda each: each.opened_at)
     would = L.cell(formats.localize(len(openings)))
-    stood = last = L.cell('—')
+    stood = last = L.cell('–')
     if played.unsure:
         # what the stored values alone would say, named as that: most probes store only what moved by their deadband, and a
         # farm choosing a threshold is helped by it (core.listprops.cell draws the chip, the count under it)
         stored = [_('By the stored values: %(count)s') % {'count': formats.localize(len(openings))}] if played.days else []
         would = L.cell(chip=L.chip('warning', _('Not certain')), sub=[*stored, *_why(played)])
     elif not played.days:
-        would = L.cell('—')
+        would = L.cell('–')
     elif openings:
         newest = openings[-1]
         stood = L.cell(span_said(sum(((each.closed_at or found.until) - each.opened_at for each in openings), timedelta())))

@@ -46,7 +46,7 @@
         <td>{% include "experiments/_status.html" %}</td>
         <td>{{ experiment.site.name }}</td>
         <td>{{ experiment.species.shown_name }}</td>
-        <td class="nowrap">{% if experiment.starts_on %}{{ experiment.starts_on|date:"DATE_FORMAT" }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="nowrap">{% if experiment.starts_on %}{{ experiment.starts_on|date:"DATE_FORMAT" }}{% else %}<span class="muted">–</span>{% endif %}</td>
         <td class="num">{{ experiment.duration_days }}</td>
         <td class="num">{{ experiment.group_count }}</td>
         <td class="num">{{ experiment.replicate_count }}</td>

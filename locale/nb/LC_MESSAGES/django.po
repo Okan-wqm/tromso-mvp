@@ -17984,6 +17984,9 @@ msgstr ""
 "Bare for innsending gjennom rapporterings-API-et: id-en svaret ga. En korrigering av rapporten "
 "sendes til denne id-en."
 
+msgid "Only for a new medicine"
+msgstr "Bare for en ny medisin"
+
 msgid "Only for a person without an account."
 msgstr "Bare for en person uten konto."
 

@@ -20,7 +20,7 @@
       <thead><tr><th scope="col">{% trans "Item" %}</th><th scope="col">{% trans "Lot" %}</th><th scope="col" class="num">{% trans "Book" %}</th><th scope="col" class="num">{% trans "Counted" %}</th><th scope="col" class="num">{% trans "Difference" %}</th></tr></thead>
       <tbody>
         {% for lot, book, counted, difference in entry.variances %}
-        <tr><td>{{ lot.item }}</td><td><a href="{% url 'inventory:lot' lot.pk %}">{{ lot }}</a></td><td class="num">{{ book|quantity:lot.item.get_unit_display }}</td><td class="num">{{ counted|quantity:lot.item.get_unit_display }}</td><td class="num">{% if difference %}{{ difference|delta:lot.item.get_unit_display }}{% else %}—{% endif %}</td></tr>
+        <tr><td>{{ lot.item }}</td><td><a href="{% url 'inventory:lot' lot.pk %}">{{ lot }}</a></td><td class="num">{{ book|quantity:lot.item.get_unit_display }}</td><td class="num">{{ counted|quantity:lot.item.get_unit_display }}</td><td class="num">{% if difference %}{{ difference|delta:lot.item.get_unit_display }}{% else %}–{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -401,7 +401,7 @@ KILOS = (re.compile(r'\.cells\.(today|need|stock)\.text$'), re.compile(r'\.serie
          re.compile(r'\.file\[\d+\]\.(need_kg|projected_stock_kg)$'))
 KILOS_SAID = 'Need to the horizon'                          # the chart's words: [term, text]
 # The amount to order with the work's feed in it (inventory/feed_plan_page.py order_cell, _file_rows): [(where, what it reads)].
-ORDER = ((re.compile(r'\.cells\.order$'), {'text': '\u2014', 'href': None, 'strong': False, 'chip': None, 'chips': [],
+ORDER = ((re.compile(r'\.cells\.order$'), {'text': '\u2013', 'href': None, 'strong': False, 'chip': None, 'chips': [],
                                             'sub': ['No amount: difference from confidential work.']}),
          (re.compile(r'\.file\[\d+\]\.(order_kg|order_arrives_on|order_covers_to|missing_before_it_arrives_kg)$'), ''),
          (re.compile(r'\.file\[\d+\]\.order_note$'), 'confidential_work'))
@@ -409,7 +409,7 @@ ORDER = ((re.compile(r'\.cells\.order$'), {'text': '\u2014', 'href': None, 'stro
 # "0.525 kg", "-1.5 kg", "+56.16 kg"), or a dash: one number by the amount rule (under a kilogram to three decimals,
 # else two; no leading zero, so "01.12" or "12.2026" is no amount) and its unit, no other word or number (F4-3, F6-6);
 # the file's decimal, at most seven figures before its point (20261209.000 is a date).
-KILO_TEXT = re.compile(r'\u2014|[+\u2212-]?(?:0(?:\.\d{1,3})?|[1-9]\d{0,2}(?:,\d{3})*(?:\.\d{1,2})?) kg')
+KILO_TEXT = re.compile(r'\u2013|[+\u2212-]?(?:0(?:\.\d{1,3})?|[1-9]\d{0,2}(?:,\d{3})*(?:\.\d{1,2})?) kg')
 KILO_FILE = re.compile(r'-?(?:0|[1-9]\d{0,6})\.\d{3}')
 # The anonymous line (inventory/feed_plan_page.py eaters_section), in the words the guard's person reads (English).
 ANONYMOUS = (re.compile(r'\.sections\[\d+\]\.rows$'), 'confidential')
@@ -434,7 +434,7 @@ HELD_LENGTH = re.compile(rb'(Content-Length: )\d+')
 # What a location holds, as resources.held_text writes it in English: one quantity per unit by the amount rule (kg,
 # L, things counted), joined by " · ", or a dash.
 QUANTITY = r'(?:0|[1-9]\d{0,2}(?:,\d{3})*)(?:\.\d{1,3})? (?:kg|L|units)'
-HELD_TEXT = re.compile(rf'\u2014|{QUANTITY}(?: \u00b7 {QUANTITY})*')
+HELD_TEXT = re.compile(rf'\u2013|{QUANTITY}(?: \u00b7 {QUANTITY})*')
 
 
 def held_masked(data):
@@ -663,7 +663,7 @@ class NonInterferenceTests(TestCase):
         self.assertIn('confidential', [row['key'] for section in drill for row in section['rows']], 'the anonymous line')
         amounts = [answers[':inventory:feed_plan'].drawn['props']['table']['rows'] for answers in (without, eating)]
         self.assertEqual([[row['cells']['order']['text'] for row in rows if row['cells']['order']['sub']] for rows in amounts],
-                         [['0\xa0kg'], ['\u2014']], 'an amount without X, and none with it')
+                         [['0\xa0kg'], ['\u2013']], 'an amount without X, and none with it')
         with self.subTest('X eating'):
             found = self.differences(without, eating, kilos=True)
             self.assertFalse(found, f'{len(found)} differences with X eating:\n' + '\n'.join(found))

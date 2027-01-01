@@ -21,7 +21,7 @@ from .test_cleaner_fish import CleanerFishTestCase
 from .test_production_units_next import MANIFEST
 from .test_stock import StockTestCase, make_unit
 
-DASH = '—'
+DASH = '–'
 
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)

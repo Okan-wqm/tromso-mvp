@@ -175,8 +175,8 @@ class ChannelTests(HeardCase):
         rows = self.rows()
         self.assertEqual({code: (*row['state'], row['value']) for code, row in rows.items()}, {
             'TEMPERATURE-C': ('ok', 'Fresh', '13.0'), 'BAD': ('warning', 'Read, not used', '99.0'),
-            'EARLIER': ('neutral', 'Not in the last message', '7.0'), 'NEVER': ('nodata', 'No value yet', '—'),
-            'RETIRED': ('neutral', 'Retired', '—')})
+            'EARLIER': ('neutral', 'Not in the last message', '7.0'), 'NEVER': ('nodata', 'No value yet', '–'),
+            'RETIRED': ('neutral', 'Retired', '–')})
         self.assertEqual(rows['BAD']['sub'], ['Outside the channel’s range: kept as evidence, not used.'])
         self.assertEqual(rows['NEVER']['sub'], ['No message has held it. Looked for at /never.'])
 

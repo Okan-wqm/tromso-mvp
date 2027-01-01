@@ -193,7 +193,7 @@ class ValueCellTests(SimpleTestCase):
         from ..stock.units_next import value_cell
         cell = value_cell(self.reading(status='stale', note='Test note'), latest=False, whole=True)
         self.assertEqual(cell['chip']['kind'], 'stale')
-        self.assertEqual(value_cell(None, latest=False)['text'], '—')
+        self.assertEqual(value_cell(None, latest=False)['text'], '–')
 
     def test_how_a_value_was_worked_out_is_closed_under_it_opened_by_its_words(self):
         from ..stock.units_next import value_cell

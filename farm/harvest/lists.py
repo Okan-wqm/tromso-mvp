@@ -19,7 +19,7 @@ from ..templatetags.feeding import fed_on
 from ..templatetags.health import harvest_from
 from ..templatetags.stock import fish, grams, kilos, weighed_said
 
-DASH = '—'
+DASH = '–'
 STATUS_CHIP = {PlanStatus.PLANNED: 'accent', PlanStatus.OVERDUE: 'warning', PlanStatus.DONE: 'ok',
                PlanStatus.CANCELLED: 'neutral'}
 

@@ -306,7 +306,7 @@ class FormTests(DialogPages, Played):
         self.assertEqual((cells['would']['text'], cells['would']['chip']['text'], cells['would']['sub'][0]),
                          (None, 'Not certain', 'By the stored values: 1'))
         self.assertIn('deadband', cells['would']['sub'][1])
-        self.assertEqual((cells['stood']['text'], cells['last']['text']), ('—', '—'))
+        self.assertEqual((cells['stood']['text'], cells['last']['text']), ('–', '–'))
         for text in ('Not certain', 'By the stored values: 1'):
             self.assertContains(old, text)
 
@@ -315,7 +315,7 @@ class FormTests(DialogPages, Played):
         loose = make_channel(self.device, 'flow_m3_h', code='LOOSE', reduction='all')
         old, props = self.pages(channel=loose.pk)
         cells = next(block for block in props['after'] if block['kind'] == 'table')['rows'][0]['cells']
-        self.assertEqual((cells['would']['text'], cells['days']['text']), ('—', 'Not placed in these days'))
+        self.assertEqual((cells['would']['text'], cells['days']['text']), ('–', 'Not placed in these days'))
         self.assertContains(old, 'Not placed in these days')
 
     def test_what_cannot_be_tried_says_why(self):

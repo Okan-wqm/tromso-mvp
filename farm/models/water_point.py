@@ -262,6 +262,12 @@ class SamplingPoint(AuditedModel):
 
     shown_name = seeded.shown('name')
 
+    @property
+    def name_and_kind(self):
+        """'Loop · Middle' in the reader's language: its name and what it is, once where they are one word ('Middle')."""
+        name, kind = str(self.shown_name), str(self.get_kind_display())
+        return name if name.casefold() == kind.casefold() else f'{name} · {kind}'
+
     def named(self, by=' › '):
         """'T-01 › Middle' as a sentence of parts (core.sentences): what keeps it says a name the product gave in the language of
         whoever reads it, and a name the farm gave as typed."""

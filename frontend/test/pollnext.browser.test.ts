@@ -22,6 +22,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 let plan: ('cut' | 'slow')[] = [];
 const asked: string[] = [];
 let parts = 0;
+let lists = 0;
 
 function serve(): Promise<Server> {
   const server = createServer((request, response) => {
@@ -53,6 +54,9 @@ function serve(): Promise<Server> {
       parts += 1;
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...(parts === 3 ? { 'X-Poll-Next': '' } : {}) })
         .end(`<p>answer ${parts}</p>`);
+    } else if (url.pathname === '/list') {
+      lists += 1;
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<p data-key="t4"><button type="button">Acknowledge</button> ${lists} min</p>`);
     } else if (url.pathname.startsWith('/js/') && file.startsWith(BUILD) && existsSync(file)) {
       response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(readFileSync(file));
     } else {
@@ -110,6 +114,29 @@ test('new messages on a network that breaks off', { skip: skipWithout(BROWSERS) 
       assert.equal(parts, 3);
       assert.equal(await tab.locator('#part').textContent(), 'answer 3');
       assert.equal(await tab.getAttribute('#part', 'data-poll-state'), 'live');
+      await tab.close();
+    });
+    await t.test('a row that changes is not drawn again under a press: the button pressed is there when it is let go', async () => {
+      const tab = await open([]);
+      await tab.evaluate(() => {
+        const list = document.createElement('div');
+        for (const [name, value] of Object.entries({ poll: '/list', pollEvery: '0.2', pollMerge: 'data-key' })) list.dataset[name] = value;
+        list.id = 'list';
+        list.addEventListener('click', () => { list.dataset.pressed = String(Number(list.dataset.pressed ?? 0) + 1); });
+        document.body.prepend(list);
+        list.dispatchEvent(new CustomEvent('poll:watch', { bubbles: true }));
+      });
+      await tab.waitForFunction(() => document.querySelector('#list button') !== null);
+      const at = await tab.locator('#list button').boundingBox();
+      assert.ok(at);
+      await tab.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await tab.mouse.down();
+      const words = await tab.locator('#list p').textContent();
+      await tab.waitForTimeout(900);
+      assert.equal(await tab.locator('#list p').textContent(), words, 'the row stands as it was while it is pressed');
+      await tab.mouse.up();
+      assert.equal(await tab.getAttribute('#list', 'data-pressed'), '1', 'the press counts');
+      await tab.waitForFunction((was) => document.querySelector('#list p')?.textContent !== was, words, { timeout: 3000 });
       await tab.close();
     });
   } finally {

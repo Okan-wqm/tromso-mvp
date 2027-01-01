@@ -873,7 +873,7 @@ class DialogTests(PointTestCase):
         self.assertEqual(AuditLog.objects.get(action='create', entity_type='water sample').changes['Sampling point'],
                          [None, 'T-01 › Side outlet'])
         page = self.client.get(reverse('farm:water'), {'unit': self.t1.pk})
-        self.assertContains(page, 'Side outlet · Side outlet')
+        self.assertContains(page, '<span class="row-sub">Side outlet</span>')
         self.assertEqual(self.client.get(reverse('farm:water'), {'point': self.mid1.pk}).context['history'], [])
         history = self.client.get(reverse('farm:water'), {'point': outlet.pk})
         self.assertContains(history, 'History of T-01 › Side outlet')
@@ -965,7 +965,7 @@ class HistoryTests(PointTestCase):
         self.assertEqual(history(equipment=self.filter.pk), ['DF1 › Inlet'])
         self.assertEqual(history(point=self.mid1.pk), ['T-01 › Middle'])
         page = self.client.get(reverse('farm:water'), {'view': 'history'})
-        for text in ('<span class="row-sub">Inlet · Inlet</span>', 'Loop · Middle', 'DF1'):
+        for text in ('<span class="row-sub">Inlet</span>', 'Loop · Middle', 'DF1'):
             self.assertContains(page, text)
         page = self.client.get(reverse('farm:water'), {'owner': f'unit:{self.t1.pk}'})
         self.assertContains(page, f'<option value="unit:{self.t1.pk}" selected>')

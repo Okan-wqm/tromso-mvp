@@ -1109,6 +1109,9 @@ EOF
   there() { psql_as balik_backup db_backup_password "$1"; }
   psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_reading (channel_no, ts, value) VALUES (515150, now(), 1)"
 
+  # An upgrade is refused on a farm that is not well. The steps before this one turned the backup red on purpose (the prune
+  # check), and its container says so until its next look, up to a minute after it was put right.
+  for _ in $(seq 1 60); do [ -z "$(docker ps -q --filter name=farm-ci- --filter health=unhealthy)" ] && break; sleep 5; done
   say "an upgrade to a release whose second migration fails: it stops there, says what state the farm is in, and is half done"
   if on_the_farm sh scripts/upgrade.sh to broken > "$out" 2>&1; then cat "$out"; echo "FAIL: it went through"; exit 1; fi
   sed 's/^/expected: /' "$out"

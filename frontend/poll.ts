@@ -82,6 +82,7 @@
 // earlier waits at the gate in `watch`, keeping a `poll:now` sent to it meanwhile.
 // An element that leaves the page stops being asked for; a request takes at most 20 seconds (35 for a placeholder's).
 
+import { letGo, watchHand } from './hand.js';
 import { mark, signedOut } from './stale.js';
 
 // How close to the end (px) a list must be to follow new rows.
@@ -105,6 +106,8 @@ const backoff = (interval: number, failures: number, slowest: number): number =>
   Math.min(interval * 2 ** failures, slowest) * (1 + JITTER * (Math.random() * 2 - 1));
 // How long (ms) after an answer moved a steady element's links and buttons a press is still one at what stood there.
 const AIMED = 500;
+// How long (ms) an answer waits for a press to end, so that what is pressed is still there when it is let go (hand.ts).
+const PRESSED = 3000;
 // Failures in a row after which the element says it is stale.
 const STALE_AFTER = 2;
 
@@ -232,6 +235,7 @@ function shown(): void {
 function listen(): void {
   if (listening) return;
   document.addEventListener('visibilitychange', shown);
+  watchHand();
   listening = true;
 }
 
@@ -406,6 +410,7 @@ function start(element: HTMLElement): () => void {
       }
       // the rows are read whole before the address moves past them: an answer cut off on the way is asked for again (UI-4)
       const html = response.status === 204 ? null : await response.text();
+      if (html !== null) await letGo(PRESSED);
       if (dropped.has(request)) return;   // asked meanwhile for another address (`poll:now`), which stays
       next(response);
       failures = 0;
@@ -552,6 +557,7 @@ function live(form: HTMLFormElement): void {
       }
       const template = document.createElement('template');
       template.innerHTML = await response.text();
+      await letGo(PRESSED);
       if (pending !== request) return;   // a newer request took over
       swapParts(template.content);
       showErrors(form, template.content);

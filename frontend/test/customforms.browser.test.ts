@@ -209,8 +209,9 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
       await tab.close();
     });
 
-    await t.test('a row asked for straight after a value the form is drawn again for is there when it has come', async () => {
-      // "8 12" typed and Add band pressed, the box never left before: the press counts (the button used to be dead until then)
+    for (const held of [0, 150, 700]) await t.test(`a row asked for straight after a value the form is drawn again for is there when it has come (the button held ${held} ms)`, async () => {
+      // "8 12" typed and Add band pressed, the box never left before: the press counts (the button used to be dead until
+      // then), however long the finger stands on it (the form is not drawn again under it: the click was lost)
       const name = pageOf('FeedingProtocolResource edit', '"temperatures"');
       assert.ok(name);
       const { tab } = await open(name);
@@ -218,15 +219,21 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
       await tab.click('[role="tab"][data-key="table"]');
       const bands = tab.locator('form:has(input[name="temperatures"]) tbody tr');
       const before = await bands.count();
+      const rows = tab.locator('form:has(input[name="temperatures"]) input[name$="-TOTAL_FORMS"]');
+      const total = Number(await rows.inputValue());
+      const counted = await rows.getAttribute('name') ?? '';
       await tab.locator('input[name="temperatures"]').selectText();
       await tab.keyboard.type('8 12 16');
       const at = await tab.locator('button:has-text("Add band")').boundingBox();
       assert.ok(at);
-      await tab.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-      // the row may stand there before the draft is asked for, or only once it has come: it is looked for when that is over
+      await tab.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { delay: held });
       for (let tries = 0; tries < 200 && !sent.length; tries += 1) await tab.waitForTimeout(50);
       await tab.waitForSelector('form:has(input[name="temperatures"]):not([data-drafting])', { state: 'attached' });
-      await tab.waitForFunction((rows) => document.querySelectorAll('form:has(input[name="temperatures"]) tbody tr').length === rows, before + 1);
+      // A press over before the draft is asked for is in what the draft asks for (the server draws the rows it is asked for;
+      // what answers here draws the page as it was); a longer one waits for the draft, and the row is added when it is drawn.
+      const asked = Number(sent[0]?.body.get(counted)) - total;
+      assert.ok(asked === 0 || (asked === 1 && !held), `the draft asks for ${asked} rows more`);
+      await tab.waitForFunction((count) => document.querySelectorAll('form:has(input[name="temperatures"]) tbody tr').length === count, before + 1 - asked);
       assert.deepEqual(sent.map((each) => each.body.getAll('_draft')), [['temperatures']]);
       await tab.close();
     });

@@ -50,17 +50,17 @@ class StoreStoryTests(StartedClock, TestCase):
                          ('SAL', '2×', 'No check'))
         feeds, medicines = reverse('farm:feed_list'), reverse('farm:medicine_list')
         # the feed's price and the medicine's margin as each language writes a decimal (18.50 / 18,50; 12.5 / 12,5), the
-        # same in both looks; the life stage in the language's word (Fry / Yngel)
-        for language, price, fry, withdrawal, margin in (
-                ('en', '18.50 NOK', 'Fry', 'Other species: 7 days; Atlantic salmon: 150 degree-days + 12.5 % safety '
+        # same in both looks; the fish and its life stage in the language's words (Atlantic salmon, Fry / Laks, Yngel)
+        for language, price, fish, fry, withdrawal, margin in (
+                ('en', '18.50 NOK', 'Atlantic salmon', 'Fry', 'Other species: 7 days; Atlantic salmon: 150 degree-days + 12.5 % safety '
                                            'margin = 169 degree-days', '12.5 % safety margin'),
-                ('nb', '18,50 NOK', 'Yngel', 'Andre arter: 7 dager; Atlantic salmon: 150 døgngrader + 12,5 % '
+                ('nb', '18,50 NOK', 'Laks', 'Yngel', 'Andre arter: 7 dager; Laks: 150 døgngrader + 12,5 % '
                                              'sikkerhetsmargin = 169 døgngrader', '12,5 % sikkerhetsmargin')):
             with self.subTest(language=language):
                 admin.post(reverse('core:set_language'), {'language': language, 'next': feeds})
                 grower = admin.get(feeds, {'ui': 'next'}).context['props']['table']['rows'][0]['cells']
                 self.assertEqual((grower['price']['text'], grower['suits']['text']),
-                                 (price, f'Atlantic salmon · {fry}, 5–50 g; Atlantic salmon · Smolt, 50–150 g'))
+                                 (price, f'{fish} · {fry}, 5–50 g; {fish} · Smolt, 50–150 g'))
                 self.assertContains(admin.get(feeds, {'ui': 'classic'}), price)
                 salmosan = admin.get(medicines, {'ui': 'next'}).context['props']['table']['rows'][0]['cells']
                 self.assertEqual(salmosan['withdrawal']['text'], withdrawal)

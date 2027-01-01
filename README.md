@@ -9525,6 +9525,9 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   its buttons. Left to the browser: the frame's forms (theme, language, sign out) and the sign-in pages. The texts stand
   on `dialog#modal` (`app_base.html`), in both looks (`core/tests_stay.py`, `frontend/test/savepage.browser.test.ts`,
   `modal.browser.test.ts`, `recordform.browser.test.ts`);
+- `hand.ts` whether the person is pressing something: what is pressed is never drawn again under the finger (the
+  browser would send no click), so a form's redraw (`redraw.ts`) and a part the server renders again (`poll.ts`, three
+  seconds at most) wait for the end of the press;
 - `redraw.ts` a form that draws itself again when a field changes what it asks (`refresh_on`), one rule for both looks: the
   form stays open while the draft is out; what is typed meanwhile goes into the same box of the new form (the same name and
   words and, in a list, the row that holds what was sent for it), with the focus and the caret, or is said to be gone,

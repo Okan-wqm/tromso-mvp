@@ -193,10 +193,11 @@ function uncut(tab: Page): Promise<string[]> {
         }
       }
       for (const node of Array.from(card.querySelectorAll<HTMLElement>(
-        'h3, .monitor-state-word, dd b, [data-old], dt .monitor-beside, .monitor-figure, .monitor-bound, .monitor-card-fish'))) {
+        'h3, .monitor-state-word, dd b, [data-old], dt .monitor-beside, .monitor-figure, .monitor-bound, .monitor-card-fish, .monitor-under-age'))) {
         if (!node.offsetParent) continue;
         // (a value's row for a screen reader only: the design's Big card shows that value in its tile)
-        if (node.closest('[data-bound], .sr-only')) continue;
+        // (nor the shown value's own age where a decided value took its line: REVIEW-FINAL-3 F3-1)
+        if (node.closest('[data-bound], .sr-only, .monitor-under:has(> .monitor-under-decided)')) continue;
         // (the other unit and "old" give way WHOLE where a tile's label cannot hold them beside the parameter's name:
         // wrapped onto the line the label hides, never cut; REVIEW-FINAL-4 F4-5), but never an other unit that carries
         // the tile's alert (its shape stands before the name): "old" gives way before it (REVIEW-FINAL-5 F5-1)
@@ -215,6 +216,13 @@ function uncut(tab: Page): Promise<string[]> {
         }
         const cell = node.closest('dl')?.getBoundingClientRect();
         if (cut || clipped || (cell && own.right > cell.right + 1.5)) wrong.push(`${code}: "${(node.textContent ?? '').trim()}"`);
+      }
+      // (a figure's cell, which the next one is drawn over: "stoklamada 13.11.202" was the day of a weight with its year cut)
+      for (const words of Array.from(card.querySelectorAll<HTMLElement>('.metrics > div > dd'))) {
+        const said = document.createRange();
+        said.selectNodeContents(words);
+        const cell = words.parentElement?.getBoundingClientRect();
+        if (words.offsetParent && cell && said.getBoundingClientRect().right > cell.right + 1) wrong.push(`${code}: "${(words.textContent ?? '').trim()}" past its cell`);
       }
     }
     if (innerWidth >= 1100) for (const [kind, seen] of sizes) if (seen.size > 1) wrong.push(`${kind} cards of ${seen.size} sizes: ${[...seen].join(' ')}`);
@@ -1838,6 +1846,27 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
           });
           if (said) wrong.push(`${key} at ${width} px: ${said}`);
         }
+        await tab.close();
+      }
+      assert.deepEqual(wrong, []);
+    });
+
+    await t.test('the day under a card\u2019s average weight is whole in its cell, in the longest words', async () => {
+      const wrong: string[] = [];
+      for (const width of [1280, 1440, 390]) {
+        const { tab } = await open('simple-tr', width, 900);
+        await tab.waitForSelector('.monitor-figures > div:nth-child(2) > dd');
+        // (the test world's fish are all weighed: the line of a unit whose weight is the stocking's, as the server writes it)
+        wrong.push(...(await tab.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.monitor-figures > div:nth-child(2) > dd')).flatMap((figure) => {
+          const line = document.createElement('span');
+          line.className = 'row-sub';
+          line.textContent = 'stoklamada 13.11.2026';
+          figure.append(' ', line);
+          const words = document.createRange();
+          words.selectNodeContents(line);
+          const cell = figure.parentElement?.getBoundingClientRect();
+          return cell && figure.offsetParent && words.getBoundingClientRect().right > cell.right ? [`${Math.round(cell.width)} px: past its cell`] : [];
+        }))).map((each) => `${width}: ${each}`));
         await tab.close();
       }
       assert.deepEqual(wrong, []);

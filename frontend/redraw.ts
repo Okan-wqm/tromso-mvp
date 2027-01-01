@@ -16,13 +16,14 @@
 //     nothing is saved: the form shows what belongs to the earlier choice, and says so;
 //   - a row asked for while a draft is out is added to the new form.
 // Every word is the server's: the texts stand on the page's dialog element (templates/app_base.html), in both looks.
+import { pressing, watchHand } from './hand.js';
 import { heldLinks } from './link-list.js';
 import { type Answer, type Ended, type Note, send } from './save.js';
 
 /** The marker of a draft (core.crud.DRAFT): the name of the hidden value, and of a button that asks for one (Add factor). */
 export const DRAFT = '_draft';
 const WAIT = 30_000;             // ms a draft may take before the form says it did not come
-const HELD = 10_000;             // ms a pointer may be down before its end counts as lost (let go outside the window)
+const HELD = 10_000;             // ms a press of a submit button may last before its end counts as lost
 
 export interface Host {
   /** Draws the answer in the form's place and gives the form as it stands now; null when the answer is not this form. */
@@ -168,7 +169,7 @@ const spots = (form: HTMLFormElement, like: HTMLElement): HTMLElement[] => [...f
 // with fallbacks: a pointer cancelled ends it at once, a pointer released with no click within 300 ms (dragged off the
 // button) ends it then, an Enter whose keyup never comes ends it after a second. While it lasts no draft of its form starts;
 // a draft held meanwhile is sent if the press sent nothing.
-const hand = { form: null as HTMLFormElement | null, sent: false, end: 0, down: false, up: 0, composing: false };
+const hand = { form: null as HTMLFormElement | null, sent: false, end: 0, composing: false };
 const drafts = new WeakMap<HTMLFormElement, Redraw>();
 
 function endPress(): void {
@@ -193,15 +194,9 @@ function beginPress(form: HTMLFormElement): void {
   form.dataset.pressing = '';
 }
 
-/** A pointer or a key held down anywhere: what it presses must still be there when it is let go. */
-function holding(down: boolean, ms = 0): void {
-  window.clearTimeout(hand.up);
-  if (down) hand.down = true;
-  if (!down || ms) hand.up = window.setTimeout(() => { hand.down = false; }, ms);
-}
-
 let watching = false;
-function watchHand(): void {
+function watch(): void {
+  watchHand();
   if (watching) return;
   watching = true;
   const formOf = (target: EventTarget | null, selector: string): HTMLFormElement | null => {
@@ -210,7 +205,6 @@ function watchHand(): void {
   };
   window.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0) return;
-    if (!(event.target instanceof HTMLSelectElement)) holding(true, HELD);      // an open list of choices is asked for in free()
     const form = formOf(event.target, 'button[type="submit"], input[type="submit"]');
     if (form) {
       beginPress(form);
@@ -219,7 +213,6 @@ function watchHand(): void {
   }, true);
   window.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
-    if (event.key === 'Enter' || event.key === ' ') holding(true, 1000);
     if (event.key === 'Escape') for (const each of live) each.forgive();
     if (event.key !== 'Enter') return;
     const form = formOf(event.target, 'input:not([type="checkbox"], [type="radio"])');
@@ -228,26 +221,14 @@ function watchHand(): void {
     endPressIn(1000);
   }, true);
   window.addEventListener('keyup', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') holding(false);
     if (event.key === 'Enter' && hand.form) endPressIn(0);
   }, true);
-  window.addEventListener('click', () => {
-    holding(false);
-    if (hand.form) endPressIn(0);
-  }, true);
-  window.addEventListener('pointerup', () => {
-    holding(false, 300);
-    if (hand.form) endPressIn(300);
-  }, true);
-  window.addEventListener('pointercancel', () => {
-    holding(false);
-    endPress();
-  }, true);
+  window.addEventListener('click', () => { if (hand.form) endPressIn(0); }, true);
+  window.addEventListener('pointerup', () => { if (hand.form) endPressIn(300); }, true);
+  window.addEventListener('pointercancel', endPress, true);
   window.addEventListener('submit', (event) => { if (event.target === hand.form) hand.sent = true; }, true);
   window.addEventListener('compositionstart', () => { hand.composing = true; }, true);
   window.addEventListener('compositionend', () => { hand.composing = false; }, true);
-  // a choice made ends the hand on its list: the list may take the end of the press with it
-  window.addEventListener('change', () => holding(false), true);
   // a row asked for while the form's draft is out is added to the form that is coming
   window.addEventListener('click', (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-add-row]') : null;
@@ -261,7 +242,7 @@ function watchHand(): void {
 
 /** Whether the form can be drawn now: no press, no open list of choices, nothing being composed. */
 function free(form: HTMLFormElement): boolean {
-  if (hand.down || hand.form || hand.composing) return false;
+  if (pressing() || hand.form || hand.composing) return false;
   const at = document.activeElement;
   if (!(at instanceof HTMLSelectElement) || at.form !== form) return true;
   try {
@@ -296,7 +277,7 @@ export class Redraw {
   private drawing = false;            // the form is being replaced: a browser says "changed" of a box taken away while typed in
 
   constructor(private form: HTMLFormElement, private readonly host: Host) {
-    watchHand();
+    watch();
     for (const each of live) if (!each.form.isConnected && each.out === null) live.delete(each);
     live.add(this);
     this.adopt(form);

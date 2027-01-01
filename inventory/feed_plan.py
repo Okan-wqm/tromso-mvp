@@ -47,6 +47,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import platform, sealing
+from core.atomic import snapshot
 from farm.feeding import read as feeding_read
 from farm.harvest import forecast
 from farm.models import Feed, ProductionPlan, Site, Tank
@@ -54,7 +55,6 @@ from farm.stock import read as stock_read
 from farm.stock.dates import local_today, site_today
 
 from . import read
-from .read import snapshot
 from .templatetags.inventory import quantity
 
 ZERO = Decimal(0)

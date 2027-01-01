@@ -8,7 +8,8 @@ Definitions (stock-db §4), for a unit u today:
 - density = B / V, V the water volume, else the volume (m³); capacity = 100 × B / max biomass (%);
 - days stocked = today − the start of the current stay of its batches (the earliest);
 - survival = 100 × (1 − deaths / fish in, as the recounts since corrected them), losses = deaths + culls, both over the current stay
-  (owner decision Q2: survival counts deaths only): "Survival here"; and the batch's own since it was stocked, in every
+  (owner decision Q2: survival counts deaths only; fish taken as samples are left out of it, farm/stock/survival.py):
+  "Survival here"; and the batch's own since it was stocked, in every
   unit, 100 × (1 − its deaths / its fish stocked) (7-G2: "Batch survival", BatchLife; since the takeover for an
   opening balance), never made with lines the person may not see;
 - last weighing = the day the share's average was last measured: a weighing, or the stocking's mean weight (7-G3,
@@ -35,6 +36,7 @@ from farm.models.stock import AdjustmentReason, MovementKind
 from .dates import local_today
 from .fold import Line, Op, Share, fold
 from .sizes import Lots, size_mixes
+from .survival import Samples, as_sample, survival, together
 
 HUNDRED = Decimal(100)
 DAY = timedelta(days=1)
@@ -799,6 +801,7 @@ class BatchShare:
     # tank before it left the cell), as the batch's are not (BatchLife.seen).
     reads: object = None
     unit_id: object = None
+    samples: Samples = None   # the fish of the stay taken as samples: left out of its survival, among its culls
 
     past = False             # in the unit now (PastShare: a batch that left it inside the correction window)
 
@@ -831,7 +834,7 @@ class BatchShare:
     def survival(self):
         """The stay's survival, "Survival here": of the fish that came into the unit since the stay began; None when part
         of the stay is hidden from the person (`stay_seen`)."""
-        return HUNDRED * (1 - Decimal(self.deaths) / self.fish_in) if self.fish_in and self.stay_seen else None
+        return survival(self.fish_in, self.deaths, self.samples) if self.stay_seen else None
 
     @property
     def batch_survival(self):
@@ -858,6 +861,7 @@ class BatchLife:
     opening: bool = False
     batch_id: object = None
     reads: object = None
+    samples: Samples = None
 
     @property
     def seen(self):
@@ -865,7 +869,7 @@ class BatchLife:
 
     @property
     def survival(self):
-        return HUNDRED * (1 - Decimal(self.deaths) / self.stocked) if self.seen and self.stocked else None
+        return survival(self.stocked, self.deaths, self.samples) if self.seen else None
 
 
 def seen_lines(batch_ids):
@@ -917,11 +921,15 @@ def batch_lives(lines, batch_ids, reads=None):
     """{batch id: BatchLife} of these batches from their ledger lines (`ledger`, every line, read as the system), each
     told whether the person looking reads every one of them (`reads`, LinesSeen: made here when not given)."""
     reads = reads or LinesSeen(lines, batch_ids)
-    found = {batch_id: [0, 0, None, False] for batch_id in batch_ids}
+    found = {batch_id: [0, 0, None, False, None] for batch_id in batch_ids}
+    if any(as_sample(line.kind, line.reason) for line in lines):
+        lines = sorted(lines, key=lambda line: line.op.date)            # samples are left out from the day after them on
     for line in lines:
         life = found.get(line.batch_id)
         if life is None:
             continue
+        if life[4] is not None:
+            life[4].until(line.op.date, life[0], life[1])
         if line.kind == MovementKind.INPUT:
             life[0] += line.count_delta
             if life[2] is None or line.op.date < life[2]:
@@ -930,8 +938,11 @@ def batch_lives(lines, batch_ids, reads=None):
             life[0] += line.count_delta
         elif line.kind == MovementKind.MORTALITY:
             life[1] -= line.count_delta
-    return {batch_id: BatchLife(stocked, deaths, since, opening, batch_id, reads)
-            for batch_id, (stocked, deaths, since, opening) in found.items()}
+        elif as_sample(line.kind, line.reason):
+            life[4] = life[4] or Samples()
+            life[4].take(line.op.date, -line.count_delta)
+    return {batch_id: BatchLife(stocked, deaths, since, opening, batch_id, reads, samples)
+            for batch_id, (stocked, deaths, since, opening, samples) in found.items()}
 
 
 @dataclass(frozen=True)
@@ -1102,11 +1113,7 @@ class UnitStock:
 
     @property
     def survival(self):
-        return HUNDRED * (1 - Decimal(self.deaths) / self.fish_in) if self.fish_in and self.stay_seen else None
-
-    @property
-    def mortality(self):
-        return HUNDRED * Decimal(self.deaths) / self.fish_in if self.fish_in and self.stay_seen else None
+        return together(self.counted) if self.stay_seen else None
 
     @property
     def last_weighed(self):
@@ -1281,7 +1288,8 @@ def _unit_stocks(units, shares, batch_ids, lots=None, lives=None, reads=None):
             stock.setdefault(unit_id, UnitStock(by_id[unit_id])).shares.append(BatchShare(
                 batches[batch_id], share.count, share.grams, share.since, share.last_weighed, share.fish_in,
                 share.deaths, share.culls, lots=lots.of.get((unit_id, batch_id), []) if lots else [],
-                as_stocked=share.as_stocked, batch_life=(lives or {}).get(batch_id), reads=reads, unit_id=unit_id))
+                as_stocked=share.as_stocked, batch_life=(lives or {}).get(batch_id), reads=reads, unit_id=unit_id,
+                samples=share.samples))
     for unit_stock in stock.values():
         kinds = {target: unit_stock.of(target) for target in FeedTarget.values}
         unit_stock.shares.sort(key=lambda share: (share.cleaner, share.since, share.batch.code))

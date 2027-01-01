@@ -13,6 +13,8 @@ A change of anything here is a contract change: `sensors_contract.schema_version
   - `SELECT` `sensors_ingest_config`, `sensors_contract`, `sensors_quality_flag`;
   - `SELECT, INSERT, UPDATE` `sensors_channel_state`, `sensors_device_state`, `sensors_ingest_status`,
     `sensors_dead_letter` (never `DELETE`);
+  - of `sensors_device_listening`: `SELECT` `device_id` and `until`, `UPDATE` `payload`, `payload_len` and `received_at`
+    (sensors 0031);
   - `INSERT` `sensors_reading` (nothing else: not even `SELECT`).
   It has no right on any configuration table, on credentials, users or the activity log.
 - One active ingest per database: it holds `pg_advisory_lock(1397050963)` (the bytes of `SENS`) on its connection for
@@ -47,6 +49,7 @@ One row per (channel, calibration epoch) of the live, active configuration, colu
 | `valid_from`, `valid_to` | timestamptz or NULL | the calibration epoch `[valid_from, valid_to)` by DEVICE time; `valid_from` NULL is "from the beginning" (the first epoch, never `-infinity`: client libraries cannot hold it), `valid_to` NULL is open |
 | `a`, `b` | float8 | stored value = `a * raw + b` (calibration first, then the unit conversion: `a = unit_factor * gain`, `b = unit_factor * offset + unit_offset`); each number at most 1e12 in size and a factor at least 1e-12, so the products are numbers (sensors 0023) |
 | `is_simulated` | bool | the device is a simulator or a test device: store its values flagged 128 (used nowhere) |
+| `listen_until` | timestamptz or NULL | somebody listens to the device until then: keep its newest message meanwhile (`sensors_device_listening`); NULL or a time gone by: keep none |
 
 Read it by column name, ordered by `channel_no, valid_from NULLS FIRST`. Left out: deleted or retired channels, deleted
 or inactive devices and connections, deleted payload formats. No credential is in the view. A row the ingest cannot
@@ -57,19 +60,22 @@ out that channel, named in the log; the device's topic stays subscribed and what
 ## Change notification
 
 Every statement that changes `sensors_connection`, `sensors_payload_format`, `sensors_device`, `sensors_channel` or
-`sensors_calibration` increments `sensors_contract.config_epoch` (once per statement) and sends
+`sensors_calibration`, or writes `until` of `sensors_device_listening`, increments `sensors_contract.config_epoch` (once per statement) and sends
 `NOTIFY sensors_config, '<new epoch>'` on commit. The service `LISTEN`s on `sensors_config` and also compares
 `config_epoch` every 30 s, so a notification lost while it was disconnected only delays a reload.
 
 ## `sensors_contract` (one row, id = 1)
 
-`schema_version` (3), `config_epoch` bigint, `future_skew_s` (60: a device time further in the future than this is
+`schema_version` (4), `config_epoch` bigint, `future_skew_s` (60: a device time further in the future than this is
 replaced by the receive time and flagged 4), `late_limit_days` (60, the owner's decision of 2026-11-29: a message whose
 device time is older than this many days is dead-lettered `too_old`, its whole message kept; a CHECK keeps it from 1 to
 73, so every reading the ingest takes lands a day inside the rollups' 75-day refresh window and the next policy run
 takes it in; with no configuration loaded the ingest's `timerule::DEFAULT_LIMITS` say the same 60 days). Version 2
 (sensors 0017): the column `retention_days` is gone with the retention policy it stood for: sensor data is never
-deleted by age, so the contract promises no drop (the owner's rule of 2026-11-29).
+deleted by age, so the contract promises no drop (the owner's rule of 2026-11-29). Version 3 (sensors 0021): the messages
+only the ingest held, in its status rows. Version 4 (sensors 0031): `listen_until` and `sensors_device_listening`. An
+ingest reads the version before anything else and refuses another one: starting, it ingests nothing until the two match
+(the broker keeps its session meanwhile); running, it says so and goes on with the configuration it has.
 
 ## Quality bits (`sensors_quality_flag`, `sensors/quality.py`)
 
@@ -135,6 +141,12 @@ foreign key. The ingest never updates or deletes a reading.
   `ignored_total` (counters default 0; ignored counts duplicates: a sample at exactly the channel's newest time writes
   nothing, nor does the broker's stored copy of its newest value). `last_message_at` is when the newest message came
   that was not such a stored copy: a copy does not say that its device is there.
+- `sensors_device_listening` (device_id pk; a row only for a device somebody listened to): `until`, Django's (ten minutes
+  from the press, `sensors.services.listen`), and the ingest's: `payload` (at most 4096 bytes), `payload_len` (of the whole
+  message) and `received_at` (always before `until`) of the newest message, whatever became of it, but for the broker's
+  stored copy; all three NULL until one comes. Written after the batch is committed and acknowledged, in a statement of
+  its own that skips a row somebody holds: no reading waits for it or fails with it. Nothing is written for a device
+  nobody listens to. Django deletes a row a day after `until` (`manage.py sensors_housekeeping`).
 - `sensors_ingest_status` (connection_id pk): `heartbeat_at` NOT NULL, `version` (default ''), `connected`
   (default false), `queue_depth` (default 0, never negative), `last_commit_at`, `qos0_dropped` (QoS 0 messages dropped
   on a full queue) and `poison_total` (messages the database refused, also dead-lettered `bad_value`), both default 0;

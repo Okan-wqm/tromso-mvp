@@ -23,6 +23,10 @@ class WaterLimitResource(Resource):
     page_size = 50
 
     @classmethod
+    def form(cls, request, *args, **kwargs):
+        return super().form(request, *args, user=request.user, **kwargs)
+
+    @classmethod
     def queryset(cls):
         return super().queryset().select_related('species')
 

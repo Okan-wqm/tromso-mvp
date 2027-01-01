@@ -9,8 +9,8 @@ report draw from one `Calculation`, so they never disagree; nothing is stored.
   alkalinity, its NH₃ and H₂S against their borders.
 - `offers`: what a unit or a loop gives the calculator, read from the water module (only through
   farm/water/read.py) and never written back: the latest value of each measured field at the owner's water,
-  its middle point (read.unit_water, each with its time; nothing from its loop, as on Production units), the site's
-  altitude, and the limits of the fish in it today (read.limits_now): the critical high of
+  its middle point (read.unit_water, each with its time; nothing from its loop, as on Production units), its water
+  volume where it is stated (`volume_of`), the site's altitude, and the limits of the fish in it today (read.limits_now): the critical high of
   NH₃-N and of CO₂ (the calculator has one limit for each and its own 0.2 pH alert band: a species' warning
   bound for them is not used), the warning bounds of the alkalinity as the safe zone's band, and the four pH
   bounds; where several species are in it, the strictest.
@@ -40,7 +40,10 @@ MEASURED_FIELDS = ['temperature_c', 'ph', 'salinity_ppt', 'alkalinity_mg_l', 'ta
                    'conductivity_25_us_cm', 'hardness_mg_l', 'phosphate_p_mg_l']
 # What the calculator counts with and a unit or a loop never gives it: kept as entered, and said beside the values taken
 # (WAT-6, 27.12.2026: the example's 2 µg/L of sulfide was judged, and a dose made for its 1 m³, as if they were the tank's).
-UNGIVEN_FIELDS = ['total_sulfide_ug_l', 'calcium_mg_l', 'volume_m3']
+UNGIVEN_FIELDS = ['total_sulfide_ug_l', 'calcium_mg_l']
+# What it gives when its card says it, and empties when not (`volume_of`): another water's volume is never left for its doses.
+VOLUME = 'volume_m3'
+LEAST_VOLUME = Decimal('0.01')          # the calculator's field takes no less
 # The pH bounds, the field each fills and how the strictest of several species' is picked.
 PH_BOUNDS = [('ph_critical_low', 'critical_low', max), ('ph_warning_low', 'warning_low', max),
              ('ph_warning_high', 'warning_high', min), ('ph_critical_high', 'critical_high', min)]
@@ -161,12 +164,13 @@ class Calculation:
 
 
 def calculate(water, limits, target, pressure, layers, chosen=(), volume=None, amounts=None, all_layers=False,
-              ph_bounds=PhBounds(), plots=True, draw=True):
+              ph_bounds=PhBounds(), plots=True, draw=True, strengths=None):
     """Everything the calculator shows. `chosen`: the reagents' keys in the order chosen; `amounts`: grams by
     reagent key for the simulator, its steps' pH judged by `ph_bounds`; `all_layers`: draw every layer whatever
     `layers` says (the printed report, as the source's forces its safety overlays); `plots`: the four small charts
     too (a unit's chart leaves them out); `draw`: the chart's SVG parts (a wall of cards leaves them out: a card
-    says the analysis's figures and draws a picture of its own size)."""
+    says the analysis's figures and draws a picture of its own size); `strengths`: of the products the recipes are weighed as
+    (dosing.recipes)."""
     analysis = deffeyes.analyse(water, limits, target, pressure)
     eq = analysis.equilibria
     start = (analysis.dic, analysis.alkalinity_meq)
@@ -181,7 +185,7 @@ def calculate(water, limits, target, pressure, layers, chosen=(), volume=None, a
     elif len(reagents) < 2:
         calculation.recipes_note = _('A recipe takes two reagents: choose at least two (the Reagents tab).')
     else:
-        calculation.recipes = dosing.recipes(start, end, chosen, volume, (eq, air))
+        calculation.recipes = dosing.recipes(start, end, chosen, volume, (eq, air), strengths)
         if not calculation.recipes:
             calculation.recipes_note = _('No two of the chosen reagents reach the target: choose others.')
     if amounts:
@@ -239,11 +243,26 @@ def offers(owner, now=None, point=None, water=None, limits=None):
                                       source=rule[2])
     elif rule is not None and rule[2] == read.BEYOND_PSS78:
         found.pop('salinity_ppt', None)
+    volume = volume_of(owner)
+    if volume is not None:
+        found[VOLUME] = volume
     site = site_of(owner)
     if site is not None and site.altitude is not None:        # the database holds its range (models.site)
         found['altitude_m'] = Offer('altitude_m', Decimal(round(site.altitude)))
     found.update(fish_limits(owner) if limits is None else limits)
     return found
+
+
+def volume_of(owner):
+    """The Offer of the water a dose is for, or None where nobody said it (the suggestions, C9): a unit's water volume at the depth it is
+    filled to, never what it holds full, or the volume stated for a system."""
+    if isinstance(owner, System):
+        volume, said = owner.total_volume_m3, messages.SYSTEM_VOLUME
+    else:
+        volume, said = getattr(owner, 'water_volume_m3', None), messages.UNIT_VOLUME
+        if volume is not None and owner.system_id:
+            said = messages.UNIT_VOLUME_ON_A_LOOP
+    return None if volume is None or volume < LEAST_VOLUME else Offer(VOLUME, volume, said=str(said))
 
 
 def fish_limits(owner):

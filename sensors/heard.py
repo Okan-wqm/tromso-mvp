@@ -4,8 +4,9 @@ step). It is put together from what is stored already and works nothing out agai
 that is in time (`read.device_status`), the ingest's own state (`read.ingest_state`), the refused messages (DeadLetter), the
 clock (alarms.clock) and, for each channel, what the ingest remembers of it (ChannelState).
 
-- The last message itself is stored nowhere (a good one is its values, a refused one a dead letter), so none is shown;
-  a refused one is read under Dead letters, by who may.
+- The last message itself is stored nowhere (a good one is its values, a refused one a dead letter, read under Dead letters
+  by who may), but while somebody listens to the device (`listening`, sensors.services.listen): then the newest one is shown
+  as it came, beside where each channel is looked for, so a wrong path is seen and mended.
 - Why it is silent is said in the order it is to be looked for: what stops everything first (the device or its connection
   switched off, the ingest not running or not connected), and only when none of that holds, what is the device's own.
 - A channel took part in the last message when it was last carried as late as that message came: the ingest stamps both
@@ -23,11 +24,14 @@ from django.utils.translation import gettext as _
 from core import platform
 from farm.templatetags.water import age
 
-from . import quality, read
-from .models import Channel, ChannelState, ChannelStatus, DeadLetter, DeadReason, Device
+from . import quality, read, services
+from .models import Channel, ChannelState, ChannelStatus, DeadLetter, DeadReason, Device, DeviceListening
 from .models.device import topics_meet
 
 READINGS, LETTERS = 'sensors.view_reading', 'sensors.view_deadletter'
+TAB = 'heard'                                        # its tab on the device's form, in both looks (?tab=)
+# How often the tab asks for the message while somebody listens: they stand at the probe and wait for it.
+FOLLOWED_EVERY_S = 5
 SHOWN = 3                                            # the refusals named, the newest of each reason: the rest are counted
 
 
@@ -52,6 +56,24 @@ def said(device, user, now=None):
         'values': may_read,
         'letters': reverse('sensors:dead_letters') if may_letters else '',
         'as_of': _('As it was at %(at)s. Load the page again to see what has come since.') % {'at': moment(now, device.site)}}
+
+
+def listening(device, user, now=None):
+    """The message itself, for who may listen to the device (services.may_listen), else None and no word of it: {'until':
+    until when somebody listens or listened, or None, 'on': whether it is so now, 'message': {'text', 'at', 'size', 'cut'}
+    or None, 'paths': [(channel's code, where it is looked for)]}."""
+    if not services.may_listen(user, device):
+        return None
+    now = now or timezone.now()
+    row = DeviceListening.objects.filter(device_id=device.pk).first()
+    message = None
+    if row is not None and row.payload is not None:
+        payload = bytes(row.payload)
+        message = {'text': payload.decode('utf-8', errors='replace'), 'at': row.received_at, 'size': row.payload_len,
+                   'cut': len(payload) if row.payload_len > len(payload) else 0}
+    return {'device': device, 'until': row and row.until, 'on': row is not None and row.until > now, 'message': message,
+            'paths': [(channel.code, channel.value_path or channel.item_name)
+                      for channel in device.channels.exclude(state=ChannelStatus.RETIRED).order_by('code')]}
 
 
 # ---- why it is silent ------------------------------------------------------------------------------------------------

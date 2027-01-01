@@ -13,8 +13,9 @@ One command to upgrade, one to go back, as root in `deploy/` ("The upgrade" belo
   the ingest's session and its queue (README, Sensors), and the devices keep publishing.
 - Pick a quiet hour (not feeding time, not a harvest).
 - **A release that raises the sensors contract** (`sensors_contract.schema_version`: sensors 0017 made it 2, sensors
-  0021 makes it 3, the ingest's messages kept and lost in its status rows) ties the ingest image to that migration. An
-  ingest refuses any other version ("contract schema_version 3, this ingest understands 2") and ingests nothing until
+  0021 makes it 3, the ingest's messages kept and lost in its status rows; sensors 0031 makes it 4, a device's newest
+  message while somebody listens to it) ties the ingest image to that migration. An
+  ingest refuses any other version ("contract schema_version 4, this ingest understands 3") and ingests nothing until
   the two match again; the broker keeps its session only up to its window meanwhile. So build every image of the
   release (step 4), never roll back or pin the ingest image alone (`INGEST_IMAGE`), and never run `migrate` by hand
   with the old ingest left running (it refuses at its next reconnect). The steps below are the order: the ingest is

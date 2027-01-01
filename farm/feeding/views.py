@@ -22,7 +22,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
 
 from core import already, dialogs, elapsed, navigation
-from core.crud import done, render_page
+from core.crud import DRAFT, done, render_page
 from core.dates import read_day
 from core.ui import is_next
 
@@ -30,6 +30,7 @@ from .. import placements
 from ..clocks import clocks, own_days
 from ..forms.feeding import FeedingForm, feed_label
 from ..forms.stock import VoidForm
+from ..handling import check
 from ..handling.fasting import fast_broken, fasting_on, feeding_stops
 from ..health import withdrawal as health_withdrawal
 from ..models import Batch, Feed, FeedingRecord, Site, Tank
@@ -39,8 +40,8 @@ from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.feeding import amount
-from ..templatetags.stock import grams, tonnes
-from . import pages, read, services
+from ..templatetags.stock import tonnes
+from . import export, pages, read, services
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
 RECORDS, BOARD = 'farm:feeding_records', 'farm:meal_board'
@@ -120,22 +121,23 @@ def feeding_records(request):
         return _by_day(request)
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
     records, choices = _filtered(params, request)
-    totals = records.aggregate(count=Count('pk'), kilos=read.given())
+    if request.GET.get('format') in export.FILES:
+        return export.answer(records, request.GET['format'] == 'excel')
+    totals = records.aggregate(count=Count('pk'), kilos=read.given(), **export.FIRST_AND_LAST)
     page = Paginator(records, PAGE_SIZE).get_page(request.GET.get('page'))
     rows = list(page.object_list)
-    split = read.split_of(rows)
+    fed = read.batches_fed(rows)
     outside = read.fed_outside(rows)                     # counted at the table's nearest column (8-G1)
     # the voided ones entered again, through the live records the person sees (a column, no join into them)
     replaced = set(FeedingRecord.objects.filter(replaces__in=[row.pk for row in rows if row.is_deleted])
                    .values_list('replaces', flat=True))
-    batches = Batch.all_objects.in_bulk({batch_id for parts in split.values() for batch_id in parts})
     can_void, can_record = request.user.has_perm(VOID), request.user.has_perm(RECORD)
     here = request.get_full_path()
     kept = {key: value for key, value in params.items() if value}
     return _page(request, 'farm/feeding_list.html', _context(
         rows=[{
             'record': record,
-            'batches': sorted((batches[batch_id] for batch_id in split.get(record.pk, {})), key=lambda b: b.code),
+            'batches': fed.get(record.pk, []),
             'outside': record.pk in outside,
             'void_url': f'{reverse("farm:feeding_void", args=[record.pk])}?{urlencode({"next": here})}'
             if can_void and not record.is_deleted and record.date >= earliest(record.unit) else '',
@@ -147,7 +149,21 @@ def feeding_records(request):
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:feeding_records'), views=_views(request, LIST),
         record_url=_with_next(reverse('farm:feeding_new'), request) if request.user.has_perm(RECORD) else '',
+        files={form: f'{reverse(RECORDS)}?{urlencode({**kept, "format": form})}' for form in export.FILES},
+        file_holds=_file_holds(export.days(totals['first'], totals['last'])),
     ), pages.records_props)
+
+
+def _file_holds(span):
+    """What the list's file holds (`export.days`), in words; '' of no feedings."""
+    if span is None:
+        return ''
+    first, last, cut = span
+    said = _('The feedings chosen from %(start)s to %(end)s are in the file.') % {'start': shown_date(first), 'end': shown_date(last)}
+    return said if not cut else said + ' ' + ngettext(
+        'A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs.',
+        'A file holds at most %(days)d days: choose the days of earlier feedings for a file of theirs.',
+        export.FILE_DAYS) % {'days': export.FILE_DAYS}
 
 
 def _views(request, current):
@@ -296,6 +312,8 @@ def meal_board(request):
         # the estimate's sentence, so no person is named for its counts)
         read.with_estimates({unit.pk: stock[unit.pk] for unit in stocked},
                             {unit.pk: projection.days.get((unit.pk, today[unit.pk])) for unit in stocked})
+    # when the fish of each unit were last fed, by the one reader, from the ledger lines the walk holds (the suggestions, A4)
+    fed = read.last_fed_in({unit.pk: stock[unit.pk] for unit in stocked}, lines=projection.walked.lines) if stocked else {}
     can_record, can_sample, here = (request.user.has_perm(RECORD), request.user.has_perm('farm.add_watermeasurement'),
                                     request.get_full_path())
     rows = []
@@ -312,6 +330,7 @@ def meal_board(request):
             'stand_in': any(line['share'].end.stand_in_note and not line['why'] for line in lines),
             # the estimate where feed was credited since the measured point, the threshold's (REVIEW-06-08 M5)
             'mixes': stock[unit.pk].size_mixes,
+            'last_fed': check.last_fed_said(fed.get(unit.pk), unit, today[unit.pk]),
             'placements': chips.get(unit.pk, ()),
             'record_url': f'{reverse("farm:feeding_record", args=[unit.pk])}?'
                           f'{urlencode({"meal": "next", "next": here})}' if can_record else '',
@@ -389,8 +408,20 @@ def record_feeding(request, pk):
     back = _back(request, unit)
     withheld = bool(stock_read.withheld([unit]))
     context = _context(unit=unit, stock=stock, heading=_('Record feeding'), back_url=back, withheld=withheld)
-    if withheld and request.method == 'GET':
+    draft = request.method == 'POST' and DRAFT in request.POST
+    if withheld and (request.method == 'GET' or draft):
         return dialogs.page(request, 'farm/stock_operation.html', context)        # says why nothing is recorded here
+
+    def meal_asked():
+        return next_meal(unit) if request.GET.get('meal') == 'next' else None
+
+    def shown(form, meal, **kwargs):
+        form.say_feed()
+        return dialogs.page(request, 'farm/feeding_form.html', {
+            **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to), **_fasting(unit, form.fish)}, **kwargs)
+    if draft:
+        # The day, the feed or whom it is for changed: the dialog again for them, nothing saved.
+        return shown(FeedingForm(unit=unit, stock=stock, draft=request.POST), meal_asked())
     if request.method == 'POST':
         form = FeedingForm(request.POST, unit=unit, stock=stock)
         if form.is_valid():
@@ -402,16 +433,15 @@ def record_feeding(request, pk):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _('Feeding recorded: %(kilos)s kg of %(feed)s in %(unit)s on %(date)s.') % {
-                    'kilos': amount(record.amount_kg), 'feed': feed_label(record.feed), 'unit': unit.code,
-                    'date': shown_date(record.date)})
-                suiting = form.suiting_for.get(record.target)
-                if suiting and record.feed.pk not in suiting:
-                    # A feed among "Other active feeds" while some suit these fish: a notice, not a refusal.
-                    messages.warning(request, _(
-                        '%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).')
-                        % {'feed': record.feed, 'species': form.fish.species(record.target),
-                           'weight': grams(form.fish.weight_g(record.target))})
+                messages.success(request, ' '.join(filter(None, [
+                    _('Feeding recorded: %(kilos)s kg of %(feed)s in %(unit)s on %(date)s.') % {
+                        'kilos': amount(record.amount_kg), 'feed': feed_label(record.feed), 'unit': unit.code,
+                        'date': shown_date(record.date)},
+                    stock_views.state_now(request.user, unit)])))
+                # A feed among "Other active feeds" while some suit these fish: a notice, not a refusal.
+                unlisted = form.unlisted_said(record.feed, record.target)
+                if unlisted:
+                    messages.warning(request, unlisted)
                 # Fed after a planned fast of these fish began: recorded (a late, real entry must be), and how short it now
                 # is, from their last feeding; a cleaner fish's feeding is not the salmon's (the handling check's rule, D-1)
                 broken = fast_broken(unit, record.date, read.fed_moment(record), record.target)
@@ -424,11 +454,8 @@ def record_feeding(request, pk):
                                                 'Treatments, or the fish’s withdrawal stays unknown.'))
                 return done(request, back)
         # Record meal refused: shown again with what it said of the meal, a stand-in's warning too (REVIEW-6 L-3)
-        meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
-        return dialogs.page(request, 'farm/feeding_form.html', {
-            **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to),
-            **_fasting(unit, form.fish)}, refused=True)
-    meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
+        return shown(form, meal_asked(), refused=True)
+    meal = meal_asked()
     replaced = _replaced(request, unit)
     # Enter again (the list's): the voided record's feeding, on its day and of its fish, its place in the store's book kept
     # on its day
@@ -441,9 +468,7 @@ def record_feeding(request, pk):
         feed = meal['feed']
         form.initial.update({'amount_kg': meal['amount_kg'], 'meals': meal['meals'], 'time': meal['time'],
                              **({'feed': feed.pk} if feed is not None and feed.status == Feed.Status.ACTIVE else {})})
-    return dialogs.page(request, 'farm/feeding_form.html',
-                       {**context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to),
-                        **_fasting(unit, form.fish)})
+    return shown(form, meal)
 
 
 def _replaced(request, unit):

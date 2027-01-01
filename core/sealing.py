@@ -931,13 +931,13 @@ def hidden(seal, part=None, depth=None):
     return Q(Sealed(result, fact=fact))
 
 
-def cells_read_once():
-    """The sealed cells as a WITH entry under their own name, for a condition asked row by row (HiddenRows,
-    core.audit.HiddenEntries): what follows reads the few cells found once, and the database plans their view once instead of
-    at every mention."""
+def cells_read_once(sql):
+    """`sql`, a condition asked row by row (HiddenRows, core.audit.HiddenEntries, core.versions), as one that reads the sealed
+    cells once: they stand before it under their own name, so the few there are are found once and the database plans their
+    view once instead of at every mention. A condition that asks nothing of them (an account's log) stays as it is."""
     from django.db import connection
     table = connection.ops.quote_name(_provider.cells().model._meta.db_table)
-    return f'{table} AS MATERIALIZED (SELECT * FROM {table})'
+    return f'(WITH {table} AS MATERIALIZED (SELECT * FROM {table}) SELECT {sql})' if table in sql else f'({sql})'
 
 
 def _shown(model, part, depth):
@@ -1266,7 +1266,7 @@ class HiddenRows(models.Expression):
         inner, params = query.get_compiler(connection=connection).as_sql()
         # The hidden cells once for the whole condition: planned at every mention, the view they come from cost more than the
         # read of a short list.
-        return f'(WITH {cells_read_once()} SELECT EXISTS ({inner}))', params
+        return cells_read_once(f'EXISTS ({inner})'), params
 
 
 class FoundRow(BaseTable):

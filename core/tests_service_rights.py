@@ -32,6 +32,7 @@ NOT_A_WRITER = {
                                            "unit whose fish data the person may not read takes no write), no write",
     'experiments.services.is_lead': 'a question (is this person the experiment\u2019s lead), no write',
     'tasks.services.is_for': 'a question (is the task for this person), no write',
+    'tasks.services.asks': 'a question (what a task asks before it is finished), no write',
     'tasks.services.may_work_on': 'a question (may this person work on the task), no write',
     'tasks.services.note_out_of_sight': "the log's entry of what the person was told, inside the checked save of a task, a "
                                         "recurring task or an experiment's places",
@@ -47,6 +48,7 @@ NOT_A_WRITER = {
     'hr.services.deciders_of': 'a question (which of these requests this person decides), no write',
     'hr.services.reached': "a check inside the HR services' checked calls (the reach of their cells), no write",
     'messaging.services.contacts': 'a question (whom this person may write to), no write',
+    'sensors.services.may_listen': "a question (may this person see a device's messages as they come), no write",
     'farm.handling.check.second_person_must_approve': 'a question (must a second person approve), no write',
     'farm.handling.check.require_acknowledged': "a check of the warnings the caller's form acknowledged, inside its "
                                                 'checked write',

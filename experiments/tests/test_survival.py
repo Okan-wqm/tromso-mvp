@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from django.urls import reverse
 
-from farm.stock import services as stock_services
+from farm.stock import read as stock_read, services as stock_services
 
 from .. import read
 from ..models import Experiment, ReplicateUnit
@@ -75,6 +75,41 @@ class SurvivalOfFishThatMoveTests(DeviationCase):
         row = self.row()
         self.assertEqual((row.survival, self.fate(row)), (Decimal(94), (20, 30, 10, 0, 0)))
         self.assertEqual(row.losses, '20 died, 30 culled, 10 missing')
+
+    def sample(self, tank, batch, count, days_ago, reason='sampling'):
+        return stock_services.record_cull(self.user, unit=tank, batch=batch, day=self.day(days_ago), count=count,
+                                          reason=reason)
+
+    def test_fish_taken_as_samples_leave_alive_and_the_stock_says_the_same(self):
+        """100 fish on day 0, 10 taken as samples on day 5, 9 dead on day 10: 81 of the 90 left live, 90 %. It read 81 %
+        (19 of 100 lost), and the stock's own 91 % (9 of 100). Culled for any other reason they are lost, as before."""
+        tank = self.tanks[7]
+        batch = self.stock(tank, count=100, weight='50', days_ago=20)
+        other = self.experiment('Samples', starts_on=self.first)
+        self.placement(self.replicate(self.group(other, 'A'), 1), tank, first=-20)
+        self.running(other)
+
+        def said():
+            [row] = read.overview(other)
+            stock = stock_read.stock_of([tank])[tank.pk]
+            return (row.survival, row.losses, row.moves), (stock.survival, stock.shares[0].batch_survival, stock.losses)
+        taken = self.sample(tank, batch, 10, 15)
+        self.assertEqual(said(), ((100, '', '10 taken as samples'), (100, 100, 10)))
+        self.mortality(batch, 9, days_ago=10, unit=tank)
+        self.assertEqual(said(), ((90, '9 died', '10 taken as samples'), (90, 90, 19)))
+        page = self.client.get(reverse('experiments:experiment_detail', args=[other.pk]))
+        self.assertContains(page, '90.0 %<span class="row-sub">9 died</span><span class="row-sub">10 taken as samples</span>')
+        stock_services.void(self.user, taken, 'Another reason')
+        self.sample(tank, batch, 10, 15, reason='sick')
+        self.assertEqual(said(), ((81, '9 died, 10 culled', ''), (91, 91, 19)))
+
+    def test_a_sample_moves_nothing_whatever_died_before_it(self):
+        """T-01: 20 of 1,000 dead on day 15 (98 %); 98 of the 980 taken on day 17; 9 of the 882 left dead on day 18."""
+        self.sample(self.tanks[0], self.batches[0], 98, 3)
+        self.assertEqual((self.row().survival, self.fate(self.row()), self.row().sampled), (98, (20, 0, 0, 0, 0), 98))
+        self.mortality(self.batches[0], 9, days_ago=2, unit=self.tanks[0])
+        self.assertAlmostEqual(self.row().survival, percent(980 * 873, 1000 * 882), 20)                     # 97 %
+        self.assertAlmostEqual(stock_read.stock_of([self.tanks[0]])[self.tanks[0].pk].survival, self.row().survival, 20)
 
     def test_a_recount_that_puts_back_what_an_earlier_one_took_leaves_nothing_lost(self):
         tank, batch = self.tanks[1], self.batches[1]

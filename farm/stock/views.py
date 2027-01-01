@@ -44,8 +44,9 @@ from ..harvest import read as harvest_read, views as harvest_views
 from .. import placements, recording, words
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, StockOperation, Tank
+from ..models.feeding import FeedTarget
 from ..models.stock import AdjustmentReason, takes_fish
-from ..templatetags.stock import fish, number, tonnes
+from ..templatetags.stock import fish, grams, number, tonnes, weighed_said
 from ..water import views as water_views
 from . import again, at_sea, loops, read, records, services
 from .services import AlreadyRecorded
@@ -356,9 +357,11 @@ def stock_input(request):
                 form.add_service_error(error)
             else:
                 batch = operation.movements.first().batch
-                messages.success(request, _('Batch %(batch)s stocked: %(count)s fish into %(units)s.') % {
-                    'batch': batch.code, 'count': number(form.cleaned_data['count']),
-                    'units': ', '.join(unit.code for unit, _count in lines)})
+                messages.success(request, ' '.join(filter(None, [
+                    _('Batch %(batch)s stocked: %(count)s fish into %(units)s.') % {
+                        'batch': batch.code, 'count': number(form.cleaned_data['count']),
+                        'units': ', '.join(unit.code for unit, _count in lines)},
+                    state_now(request.user, lines[0][0]) if len(lines) == 1 else ''])))
                 return done(request, _back(request, lines[0][0]))
         return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading, stopped=stopped,
                                                                        replaced=replaced, back_url=_back(request)), refused=True)
@@ -494,6 +497,44 @@ def _recorded(operation):
         **params, 'weight': number(line.avg_weight_g, 2)}
 
 
+def state_now(user, *units):
+    """What `units` hold now, a sentence for each, said after a save's own message (`_recorded`, a feeding's, a treatment's, a
+    water sample's; the suggestions, A9): the fish left, their mean weight with the day it was measured, so it is never
+    taken for today's, and when they were last fed, for who may read the feedings; the cleaner fish beside them with their
+    own. Nothing for a unit whose fish the person may not read (read.withheld), and nothing of why; nothing for who may not
+    read the stock. One read of these units' stock and one of their last feeding."""
+    if not user.has_perm(VIEW):
+        return ''
+    units = read.data_shown(units)
+    stock = read.stock_of(units)
+    of_kind = {target: {pk: part for pk, item in stock.items() if (part := item.of(target)).count}
+               for target in FeedTarget.values}
+    fed = {target: feeding_read.last_fed_in(parts) for target, parts in of_kind.items()} \
+        if user.has_perm(feeding_views.VIEW) else {}
+    said = []
+    for unit in units:
+        kinds = []
+        for target, parts in of_kind.items():
+            if unit.pk not in parts:
+                continue
+            part = parts[unit.pk]
+            words = (_('%(count)s cleaner fish, mean weight %(weight)s (%(measured)s)') if target == FeedTarget.CLEANER_FISH
+                     else _('%(count)s fish, mean weight %(weight)s (%(measured)s)')) % {
+                'count': fish(part.count), 'weight': grams(part.avg_weight_g), 'measured': weighed_said(part)}
+            kinds.append(f'{words}, {check.last_fed_said(fed[target][unit.pk], unit, services.local_today(unit))}' if fed else words)
+        said.append(_('%(unit)s now: %(state)s.') % {'unit': unit.code, 'state': '; '.join(kinds) or _('no fish')})
+    return ' '.join(said)
+
+
+def _then_now(request, operation):
+    """`_recorded` and the state of the unit the operation was recorded on; of the unit the fish went to as well when they all
+    went to one."""
+    lines = list(operation.movements.select_related('unit__production_department__site').order_by('id'))
+    unit, *others = {line.unit_id: line.unit for line in lines}.values()
+    return ' '.join(filter(None, [_recorded(operation),
+                                  state_now(request.user, unit, *(others if len(others) == 1 else ()))]))
+
+
 def _events(request, unit):
     """The health events a mortality or a cull of `unit` can be recorded under, for people who may read them
     (None otherwise): the live ones of its site that concern it, open or closed within the backdating window."""
@@ -566,7 +607,7 @@ def record_operation(request, pk, kind):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _recorded(operation))
+                messages.success(request, _then_now(request, operation))
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                                'estimate': _estimate(unit, form, request.user)},

@@ -1,6 +1,7 @@
 {% extends "crud/form.html" %}
 {% load i18n dates sensors_words %}
-{% comment %} A device's form adds its last message and why it is silent (sensors/heard.py); its channels on a tab of their own,
+{% comment %} A device's form adds its last message and why it is silent (sensors/heard.py), with the message itself while
+   somebody listens (sensors/_listening.html, asked for by itself); its channels on a tab of their own,
    read-only: each channel is edited on its own form;
    and where it is placed now and was before (sensors/bindings.py `placement_history`), with the Move device dialog for
    a person who may bind. {% endcomment %}
@@ -27,6 +28,7 @@
   {% else %}<p class="panel-help">{{ sw.no_channels_yet_add_them_on }}</p>{% endif %}
   {% if heard.letters %}<p><a class="ui-btn" href="{{ heard.letters }}">{{ sw.dead_letters }}</a></p>{% endif %}
   <p class="panel-help">{{ heard.as_of }}</p>
+  {% if listening %}<div data-poll="{{ listening.url }}" data-poll-every="{{ listening.seconds }}" data-poll-state="loading" data-poll-skip-same><p class="panel-help">{{ listening.loading }}</p></div>{% endif %}
 </section>
 <section class="tab-panel" role="tabpanel" data-panel="channels">
   <h3 class="panel-title">{{ sw.channels }}</h3>

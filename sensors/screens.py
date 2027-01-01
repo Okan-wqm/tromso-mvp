@@ -5,8 +5,8 @@ reads them."""
 from core.datamap import Screen, computed, no, system
 
 from .forms import DeviceMoveForm
-from .views import (alarm_events, dead_letter_payload, dead_letter_resolve, dead_letters, device_move, home, kept_loss,
-                    kept_loss_ack)
+from .views import (alarm_events, dead_letter_payload, dead_letter_resolve, dead_letters, device_listen,
+                    device_listening_part, device_move, home, kept_loss, kept_loss_ack)
 
 INGEST = 'written by the ingest service (sensors/CONTRACT.md), never by a page'
 MIGRATION = 'one row written by migration sensors 0001; the contract is changed by a migration, never by a page'
@@ -46,6 +46,15 @@ SCREENS = {
         note='`last_seq` is shown in the database viewer only: it helps whoever looks for lost messages, and no rule reads '
              'it.',
         columns={'*': computed('what the ingest service has seen of the device')}),
+    'DeviceListening': Screen(
+        create=(device_listen,), edit=(device_listen,),
+        delete=no('deleted by manage.py sensors_housekeeping a day after the listening ended'),
+        read=(device_listening_part, 'sensors:device_edit'),
+        note='Listen for ten minutes, on the Last message tab of a device; logged. The ingest keeps the newest message only '
+             'while somebody listens.',
+        columns={'until': system('ten minutes from the press (sensors.services.LISTEN_FOR)'),
+                 'payload_len': computed('the ingest: the whole message\'s size'),
+                 'received_at': computed('the ingest: when it came')}),
     'IngestStatus': Screen(
         create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=(home, kept_loss, 'sensors:connection_list'),
         note='Whether the ingest works is one function\'s answer (sensors/read.py ingest_state), the alarm worker\'s dead '

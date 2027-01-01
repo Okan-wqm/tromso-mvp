@@ -187,6 +187,21 @@ test('a form on a page of its own over a slow, broken or missing connection', { 
       await tab.click('#save');
       await tab.waitForSelector('#saved', { timeout: 5000 });
     }, { status: 422, html: page(`<div class="flash-list" role="status">Nothing saved.</div>${note('Too short.', 'x')}`) });
+    await check('refused under a panel that lies over the page: said in the panel, and the lines of an old page stay the ones stale.ts knows', async (tab) => {
+      await tab.evaluate(() => {              // as frontend/panel.ts leaves a page with a unit's or a task's panel
+        const [main, panel] = [document.querySelector('main') as HTMLElement, document.createElement('aside')];
+        panel.dataset.panel = '22';
+        panel.innerHTML = '<div class="flash-list" id="page-old" hidden></div><div class="flash-list">Saved before.</div>';
+        main.append(panel);
+        Object.assign(window, { old: document.getElementById('page-old') });
+      });
+      await tab.fill('#text', 'x');
+      await tab.click('#save');
+      await tab.waitForSelector('.errorlist:has-text("Too short.")', { timeout: 5000 });
+      assert.deepEqual(await tab.evaluate(() => [...document.querySelectorAll('.flash-list')].map((each) => [each.parentElement?.localName, each.id, each.textContent])),
+        [['aside', 'page-old', ''], ['aside', '', 'Nothing saved.']]);
+      assert.equal(await tab.evaluate(() => (window as unknown as { old: Element }).old.isConnected), true);
+    }, { status: 422, html: page(`<div class="flash-list" id="page-old" hidden></div><div class="flash-list" role="status">Nothing saved.</div>${note('Too short.', 'x')}`) });
     await check('gone or not permitted: the form stays with what was typed, and the server\'s words are said', async (tab) => {
       await tab.fill('#text', 'O2 low');
       await tab.click('#save');

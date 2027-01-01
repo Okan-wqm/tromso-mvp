@@ -44,6 +44,7 @@
 </div>
 
 <p class="units-count">{{ count_line }} · {{ kilos|tonnes }}</p>
+{% if rows %}<p class="units-count"><span>{{ file_holds }}</span> <a href="{{ files.csv }}">{% trans "Download the feedings (CSV)" %}</a> · <a href="{{ files.excel }}">{{ fw.for_excel }}</a></p>{% endif %}
 
 {% if not rows %}
 <div class="empty">

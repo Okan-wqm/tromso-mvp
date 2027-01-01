@@ -759,6 +759,13 @@ balances), by the platform owner."): a stock operation and its void, a feeding, 
 treatment, a lice count, a health event, a movement of the store, a harvest plan, a protocol assignment and an
 experiment's day 0 (`farm/tests/test_window_refusals.py`). A form sent twice records once (the form's key, stored with it in `entry_keys`).
 
+**After a save** the message says what was recorded and, in a sentence of its own, what the unit holds now
+(`stock.views.state_now`, called by the stock operations, a feeding, a treatment of one unit and a water sample of a unit's
+point): "C-01 now: 2,000 fish, mean weight 125 g (weighed 02.12.2026), last fed today (08:30); 9,960 cleaner fish, …". The weight
+is the last measured one with its day, never today's estimate; an emptied unit says "no fish". Fish that all went to one
+unit are said at both ends. The last feeding is said to who may read the feedings, the rest to who may read the stock; of
+a unit whose fish data is withheld from the person nothing more is said.
+
 **The opening balance** (F-197; Company › Administration › Opening balances, `/administration/opening-balances/`): the fish
 a farm already has on the day it starts using the platform. The platform owner (Platform settings: Edit; nobody else, checked
 in the view and in the service) registers each batch with the stocking dialog's form and unit rows plus the takeover day,
@@ -1064,7 +1071,11 @@ Differences from the source (details in the bug document, STK-01 to STK-73):
 - Days stocked, survival and losses per unit over its current stay; survival is of the fish that came in as every
   recount since corrected them, fewer as well as more, in the unit and in the batch alike (audit STK-9: a recount of +80
   and one of -80 moved it, and a batch's could read below zero); it counts deaths only, losses
-  deaths and culls (owner decision Q2). Capacity and density computed on every read.
+  deaths and culls (owner decision Q2). **Fish taken as samples** (a cull of the reason `CullReason.SAMPLING`) are no loss
+  in a survival, the unit's, the batch's or a trial's: one rule, `farm/stock/survival.py`. They are among the fish there until
+  the end of the day they are taken and not after it, so taking them moves no figure and a later death is one among the
+  fish left (100 fish, 10 taken, then 9 dead: 9 of 90, 90 %). They stay in every figure that means loss, whose help
+  says so: the losses, the economic feed conversion and the authority's loss report ("avliving"). Capacity and density computed on every read.
 - **Batch survival** (7-G2, `read.BatchLife`): the batch since it was stocked, in every unit it was in, 100 × (1 − its
   deaths ÷ its fish stocked), deaths only; for fish taken over by an opening balance since the takeover (their earlier
   deaths are not known, and the page says "since the takeover on …"); the drawer, the list, the monitoring card of a unit
@@ -2229,7 +2240,10 @@ changes; the drawer shows it next to the weighing in its operations, and Records
 system), a line per batch: fish and estimated biomass, the estimated and the measured average (weighed when, drift
 mark), the temperature with its age and whether it is the unit's or a loop's (Record water sample), the protocol and
 which row applied ("via unit T-01", "via batch B-2026-001", "via B-2026-001 in T-01"), the band, feed and pellet,
-the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg, fed today, what is left and the
+the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg, fed today,
+under the unit's name when its fish were last fed ("last fed today (08:30)", else the day and the hour; "no time recorded" for a
+feeding entered without one; the unit when it was another: `handling.check.last_fed_said` over the one reader,
+`feeding.read.last_fed_in`), what is left and the
 next meal (the one rule above); a unit without a ration says why in the row. Cleaner fish beside production fish without a feeding table
 of their own (no protocol row applies to them: they eat what the salmon leave, their own feed block and the lice) are
 no fault (cleaner fish alone in a unit, a hatchery's tank of lumpfish, are its production fish: no table is a gap, said
@@ -2299,7 +2313,9 @@ or a gram of the book (only measured weights enter it).
 units, or **Record feeding** on the list (it lists the units with fish). The dialog has the date (the
 farm's today), the feed (the active feeds; those whose suitability rows suit the fish's species and
 average weight first, the others under "Other active feeds": choosing one of those is allowed and
-noticed), the kilos (`0.035` for 35 g), meals, time, feeder (a feeder of the unit's site) and notes; in a unit
+noticed, at the field as soon as it is chosen and again after the save, `FeedingForm.unlisted_said`; the dialog is drawn
+again, nothing saved, when the day, the feed or whom it is for changes, so the feeds, the split and a fast follow the
+day), the kilos (`0.035` for 35 g), meals, time, feeder (a feeder of the unit's site) and notes; in a unit
 that holds cleaner fish, or held them on a day that may still be dated, also **Fed to** (production fish, cleaner fish, or
 "as the feed suits": the only fish there on the feeding's day, else the cleaner fish's when the feed suits only them). Whose
 feed it is, which feeds suit and how it is split are asked of the fish of the feeding's own day, never of those there now
@@ -2338,6 +2354,13 @@ t", voided ones not in the total); per record the date and time, the unit with i
 the batches it fed, the feed with its pellet size, the kilos, meals, feeder, who recorded it and when,
 notes, and **Void** while allowed.
 
+**The feedings as a file** (the owner's suggestions, D7; `farm/feeding/export.py`): every feeding the filters choose, not the
+page alone (`?format=csv`, `excel`), through the one CSV answer (`core/csvfile.py`), a row each with the batches it fed, and
+with "Show voided" the voided ones with who, when and why. The ration is not in it: it is judged on read, by protocols that
+change. The file is read in one snapshot (`core.atomic.snapshot`), so a feeding saved meanwhile is whole in it or not at all.
+It holds at most 366 days, the last ones of those chosen; the page says from which day to which, and that earlier ones
+need their own days.
+
 **The figures**, computed on read from the stock ledger and the live records, nothing stored
 (`farm/feeding/read.py`; the walk is `farm/feeding/fold.py`, one pass over the stock fold):
 
@@ -2350,7 +2373,7 @@ notes, and **Void** while allowed.
   before the day's feeding); biological gain = biomass at the weighing − biomass at the start + biomass
   removed meanwhile (dead fish at their weighed kilos when weighed, a harvest at its weighed kilos, the
   rest at the book's average) − biomass added; economic gain leaves out the fish lost (dead, culled,
-  escaped, unaccounted, and those of a harvest that was destroyed or sent to ensilage). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
+  escaped, unaccounted, fish taken as samples too, and those of a harvest that was destroyed or sent to ensilage). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
   dash when the fish were not weighed since they came in, were weighed once since (that weighing starts the window), no feed
   was recorded or there was no growth (the dash's title says which). Fish moved in by a plain transfer arrive at book weight, so they start a
   window only at their first weighing. Known bias, said in the drawer: dead fish leave at the last
@@ -2854,8 +2877,20 @@ future and at most the correction window back (Platform settings, `farm/stock/da
 record; the source is a meter or kit, or a laboratory; the person is the one signed in. A form sent twice
 records once (its key, stored with the time). Samples are never edited: **Void** (with a reason, logged as
 "Voided" like a stock operation) and a new entry correct one; a voided sample stays in the history, struck
-through. The only writer is `farm/water/services.py`, which also refuses a point that is inactive, deleted or on a
+through. The program makes the two for the person (the owner's suggestions, C5; `farm/water/again.py`, as a treatment's): **Correct**, in
+the Void dialog of a live sample, opens the sample's form with what was entered (a pH on the scale it was measured on, a phosphate in its own
+unit) and asks what was wrong; saving voids it and records the new one in one write, so the withdrawal guard weighs one change, and
+nothing of the new sample (an oxygen's basis, the last value it is compared with) comes from the old. **Enter again**, on a voided one in the
+history, opens the same form. Each is entered again once; the new one keeps the old one's id (`replaces`, no foreign key: the table is a
+hypertable), which the database lets nobody change, and the log says what it stands in place of. The only writer is `farm/water/services.py`, which also refuses a point that is inactive, deleted or on a
 deleted owner.
+
+**The samples as a file** (the owner's suggestions, D7; `farm/water/export.py`): the history's **CSV** and **for Excel** hold every sample
+its filters choose, not the page alone (`?view=history&format=csv`, `excel`), through the one CSV answer the other lists have
+(`core/csvfile.py`: a formula made harmless, a spreadsheet's file with its own signs). The column names are English and carry the unit; the
+time is on the site's clock with its offset, and in UTC; what was typed on another pH scale or as PO₄ stands beside what is kept. Voided
+samples are in it, with who, when and why. Nothing worked out and no status is: they are judged on read, by limits that change. There is no
+limit of rows; the page's longest span, 366 days, is the file's, and the page says from which day to which.
 
 **The hypertable.** `water_measurements` is a TimescaleDB hypertable on `measured_at` (90-day chunks),
 made by one `RunSQL` in migration `farm/0014_water`, which depends on `core/0001_timescaledb` (the
@@ -2872,6 +2907,12 @@ its parameter's range and precision, and there is one live row per species, para
 the database checks all of it, and the form says it on the field. The unit is the parameter's. **Nothing
 is seeded**: the owner enters the values a vet or a guideline gives (starting points for Atlantic salmon
 are in the bug document, not in the database).
+
+**What a limit would change now** (the owner's suggestions, A10; `farm/water/effect.py`) is said in its form as the bounds are typed: how many of the units that hold
+the species would be critical (five of them named), or have a warning, how many are until now, and apart, never as OK, how many have only
+an old value, one that cannot be evaluated, or none. The pages' own read and judge are asked twice, as the limits stand and with this one
+(`evaluate.trying`): there is no second judge, and nothing is written. A limit sent before that was seen, which would change
+a unit now, comes back once with the sentence; the next Save keeps it. It is told only to a person who may read the water, of the units whose fish they may see.
 
 **Judged on read** (`farm/water/evaluate.py`, `farm/water/read.py`); nothing about a status is stored:
 - Inside the warning bounds a value is ok, outside them a warning, outside the critical bounds critical;
@@ -2985,8 +3026,19 @@ one per parameter, empty for "nobody is reminded of it"; seeded by farm 0093 wit
 else, for the farm to set with its fish-health service. A place is asked only for what is measured there (a value in the last year);
 a unit with none of them is asked for all, unless its loop is where its water is measured. A sensor's fresh value counts as a sample, and
 either oxygen unit is the oxygen. It is a list, never an alarm: a unit with fish and no fresh oxygen is critical by a rule of its own.
-Whether a unit was measured today, whatever the interval, is `due.measured_today(units, code)`, for the pages that ask it. Units whose
+**Latest** says how many places wait today, with a link to the list. Whether a unit was measured today, whatever the interval, is
+`due.measured_today(units, code)`, for the pages that ask it. Both take the newest value of each parameter by the point's index, never the
+samples of the year behind it; a parameter with an interval that a place never measures costs that place's samples of the year. Units whose
 fish the person may not see, and places with a sample of those days that they may not read, are left out.
+
+**A value far from the last one is asked about** (the owner's suggestions, A2: 8.0 typed as 28.0; `farm/water/unusual.py`), when a sample
+or a round is saved: further than **Ask about a change of more than** of Water freshness (per parameter, in its own unit; empty: never
+asked) from the last sample of that parameter at the same point, at most 30 days old, which the question gives with its time. It is asked, never
+refused: **The figures are right** answers the very questions shown, a changed value is asked about again, and going on is kept in the
+activity log as critical, with the words. Farm 0094 seeds it wide (5 °C, 4 mg/L or 40 % of oxygen, pH 1, 10 ‰, 2 mg/L of TAN, 1 of nitrite,
+100 of nitrate, 10 of CO₂, 100 of alkalinity): none of the 1,520 samples of the filled test farm's five weeks would have been asked about. A
+sensor's value is not compared, a command or an import is not asked, and the last sample is the last one the person may read; in
+the log the question tells neither its value nor its time to a reader who may not.
 
 **A unit's water** is read for its middle point (`read.middle_points`, the one definition; `read.unit_water`): what
 Production units, its drawer, the overview tile, the status dot and the calculator show of it. By owner rule A9 (below,
@@ -3052,7 +3104,11 @@ without values it shows its defaults.
   before has no border and says so: `parameters.BORDERS`, WAT-5), and sends the address with them. They
   can be changed for this calculation (marked "changed here"); nothing is written back. A field the point has no
   value for keeps what was entered, and the bar says which, as it does for what no unit or loop gives (total sulfide,
-  calcium, the volume the doses are for: `calculation.UNGIVEN_FIELDS`, WAT-6); the pH bounds are the fish's all four, one they
+  calcium: `calculation.UNGIVEN_FIELDS`, WAT-6). **The volume the doses are for** (the owner's suggestions, C9;
+  `calculation.volume_of`) is the unit's water volume, from its size and its water depth (never what it holds full), or the total
+  volume stated for a system, with where it comes from; one nobody stated is emptied and said, so no water is dosed for the volume of the one before. **The strength
+  of the product on the shelf** (the Reagents tab, % by weight, from its label: the store keeps none) is typed; with it a recipe says
+  what to weigh of the product beside the pure amount, which stays the core's. Empty: the pure amount alone. The pH bounds are the fish's all four, one they
   have none of is emptied. The calculator has one limit per ammonia, CO₂ or sulfide (the critical one) and
   its own 0.2 pH alert band: a species' warning bound for NH₃-N is not used, so a value between the warning and
   the critical bound is ok here and a warning in the water module.
@@ -4022,7 +4078,7 @@ from the Storage overview and from Production plans. Computed on read, once per 
   ConfidentialTests farm) the page took 0.15 s and 50 queries for the work's lead (one reading) and 0.42 s and 75
   queries for the planner outside it (two readings). `test_the_two_readings_stay_within_their_budget` prints both and
   holds the second to at most twice the first's queries and six more. The readings of one answer (the system's, the
-  person's, the store's; and `plain()`'s two) run in one read-only REPEATABLE READ transaction (`feed_plan.snapshot`):
+  person's, the store's; and `plain()`'s two) run in one read-only REPEATABLE READ transaction (`core.atomic.snapshot`):
   every statement sees the database as it stood at the first, so a feeding saved while the answer is read is in all of
   them or in none and never shows as a difference, and nothing the answer reads may write (the database refuses it).
   `SnapshotTests` (a TransactionTestCase, outside a test's own transaction as a request runs) commit a feeding from
@@ -5570,7 +5626,7 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   4 days ago"), lists what is wrong with a draft (the errors and warnings of `design.problems`), and gives a row a replicate, by
   group with a control badge: its tanks and their days, the batches of the species that were in them on those days (cleaner fish
   never count), the fish and biomass now while it runs, the survival with what became of the fish (died, culled, missing, came
-  in, left alive), the biomass gain, and bFCR and eFCR. **Every figure is the farm's own number for the
+  in, left alive, taken as samples), the biomass gain, and bFCR and eFCR. **Every figure is the farm's own number for the
   same stay and the same days** (`experiments/read.overview`): the conversion is `Conversion` of `feeding.read.windows_in`
   bounded by the placement's days (from the baseline weighing on day 0 to the latest weighing, or to the weighing of the
   placement's last day once it has come), summed over the replicate's tanks as a ratio of sums, the fish and biomass come from
@@ -5585,7 +5641,8 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   multiplied over the days. Lost is dead, culled (a fish culled at its humane endpoint is lost to the trial) or missing (an
   adjustment down); the row says how many of each. Fish that come in count from the day they came, fish that leave alive
   (moved out, harvested, delivered, or gone with a tank that left) until the day they left: they are neither dead nor known to
-  have lived to the end. A move between two tanks of the replicate changes nothing, and count corrections of a batch in a tank
+  have lived to the end. Fish taken as samples (culled for that reason) leave the same way, said beside the others, and
+  are not among the culled; the raw data's source names them `cull sampling` (`farm/stock/survival.py`, the stock's rule). A move between two tanks of the replicate changes nothing, and count corrections of a batch in a tank
   that take each other back leave nothing lost. While no fish move it is the plain share of the first day's fish still
   alive. It answers another question than the farm unit's "Survival here" (deaths only, of every fish since it came into
   the unit, before day 0 too), so the two may differ for one tank. Before the first day there is none, and the dash says so.
@@ -5911,7 +5968,7 @@ of its days for them, and the page does not yet mark that estimate incomplete.
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
-feeding fed to its fish, stock lines, sea-lice counts and the water of the tanks' own sampling points and their systems',
+feeding fed to its fish, stock lines (`cull sampling`: fish taken as samples), sea-lice counts and the water of the tanks' own sampling points and their systems',
 one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value, and the date again as
 yyyy-mm-dd, `date_iso`, last so a script that reads by place reads what it did), voided records out,
 and a row (`left`, `reason`) on the last day of a tank that left before its last booked day, with the reason typed when it
@@ -6628,8 +6685,13 @@ What works:
   the messages refused as late as its last ones, with the reason, and a clock far off (`alarms/clock.py`). It works out
   nothing of its own: device status, ingest state, dead letters and channel state are read where they are kept. The
   values need Sensor readings: Read, the reasons of a refusal Dead letters: Read; a channel of a hidden trial leaves no
-  sign. The message itself is not shown: the ingest keeps none that it took (a second step, with a change of the
-  contract). The page does not follow by itself: it says as of when it is.
+  sign. The page does not follow by itself: it says as of when it is.
+  **Listen for ten minutes**, on the same tab, shows the message itself, as text, beside where each channel is looked for,
+  so a wrong path is seen and mended; it asks again every 5 seconds by itself (`frontend/poll.ts`). The ingest keeps a
+  message only while somebody listens, the newest one, its first 4096 bytes (`sensors_device_listening`, contract version
+  4): every message of every device would be gigabytes of the database's log a day. No reading waits for it. For who may
+  edit the device, read sensor values and see every channel of it, since a message holds them all; anybody else finds no
+  word of it. Listening is logged; what was kept goes a day after it ended (`manage.py sensors_housekeeping`).
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly
   the drawn buckets; `sensors:chart_data` gives the same chart as data for the redesigned page behind `?ui=next`:
   `sensors/chart.py` `data`, exactly what the SVG draws, each manual sample with its source, meter or lab, the fish's
@@ -7041,7 +7103,8 @@ the device.
   a judged water quantity without an active "No fresh value" rule (`sensors.W001`), of the sensor data's storage
   (`sensors.W002`, Storage), of devices of two gateways whose topics can name the same message (`sensors.W003`) and of a
   connection whose secret file is not a broker's password file, `mqtt_...` (`sensors.W004`: the ingest reads no other file for a broker); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
-  one refused as too old (it holds a reading, kept for ever like the readings).
+  one refused as too old (it holds a reading, kept for ever like the readings), and the message kept while somebody
+  listened to a device, a day after.
 - `manage.py sensors_storage --check` checks the sensor data's storage (Storage: no job deletes it by age, the readings
   and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;
   the heartbeat runs it every five minutes. `manage.py sensors_storage [--days 7]`, the pilot's week-1 measurement,
@@ -7866,6 +7929,17 @@ from which device, how late) is logged. The server side is built; the push trans
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
   alarm of their own of that level (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
   for (blind, no limit, over capacity, weigh now), and nothing is promised.
+- **What opens most** (the third of the Alarms page's `Show`, `/alarms/?state=most`; `alarms/tally.py`): the alarms opened on
+  the days asked (From and To, the company's; the last 30 by default, a year at most), counted by what they are about, so a
+  farm sees which rule or limit to tune and, after a change, whether it helped. A line is a sensor rule on one channel, a
+  quantity of one unit or system (the dissolved oxygen in mg/L and in % is one), or what the alarm system says of one
+  place, each severity apart. Each alarm is counted once, in one of three: acknowledged by somebody, cleared by the system
+  with nobody having acknowledged it, or open with nobody having. Beside them the notifications written for people about
+  them and how many people that were; by name, and who got most of all, only for who may read the alarm recipients. A line
+  opens its newest alarm and leads to its alarm rule, its water limits or its device for who may open them, and the page to the alarm severity rules and
+  the deadbands. Everything is read through the seal: a hidden trial's alarms are in no figure of an outsider's page. The page
+  says from when to when it counted, and does not ask for itself again. It does not tell day from night. Three statements count,
+  however many years of alarms there are.
 - **A list that asks for itself again** (Alarms here, Live values under Sensors; `core/followed.py`,
   `templates/crud/_followed.html`): `frontend/poll.ts` asks the page's part (`alarms:alarm_list_part`,
   `sensors:live_part`) at the page's own address, its filter and its page included, in the look the page was drawn in, and
@@ -9107,7 +9181,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
 - `nav-boot.ts` sets the rail state before the first paint and owns the open/collapsed rule;
 - `shell.ts` the rail toggle, the rail as a sheet below 1024 px (opened from the bottom bar's More) and the popup menus;
 - `panel.ts` the side panel of a list (`?task=`, `?unit=`; `data-panel` with its Close link `data-panel-close`): it has the
-  focus when its page comes, Escape closes it, and closed the focus is back on its row;
+  focus when its page comes, Escape closes it, and closed the focus is back on its row; what the page says of itself (a
+  save, signed out) stands under the head of a panel that lies over the page, at every width, never behind it;
 - `components.ts` the shared parts every tab uses through data attributes: the dialog
   (`data-modal`), inner tabs, upper-case inputs, row lists and check boxes that need another one
   (`data-requires`, the role matrix), GET forms that leave empty fields out of the address
@@ -10528,7 +10603,7 @@ runs the server:
 | `/operations/units/void/<id>/` | Voids a stock operation |
 | `/operations/units/<id>/feeding/` | Records a feeding of a unit (`?next=` goes back to the page it came from) |
 | `/operations/feeding/board/` | Operations › Feeding › Meal board |
-| `/operations/feeding/` | Operations › Feeding › Records: the feeding records; `?view=days` by unit and day |
+| `/operations/feeding/` | Operations › Feeding › Records: the feeding records, `?format=csv`, `excel` as a file; `?view=days` by unit and day |
 | `/operations/feeding/new/` | Record feeding from the list: the units with fish |
 | `/operations/units/<id>/feeding/?meal=next` | Record meal from the Meal board: the next meal filled in |
 | `/operations/feeding/protocols/` | Operations › Feeding › Protocols; `<id>/table/` saves a protocol's feeding table, `<id>/duplicate/` copies it |
@@ -10595,7 +10670,7 @@ runs the server:
 | `/activity/` | Activity log |
 | `/administration/server/` | Administration › Server: what the farm's server said of itself last, and how long ago; `now/` its body again, for the poll |
 | `/administration/platform-settings/` | Administration › Platform settings (the platform owner's rules) |
-| `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too); `<id>/` an alarm's history, `<id>/acknowledge/` and `<id>/note/` (POST) |
+| `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too, `?state=most` counts what opens most); `<id>/` an alarm's history, `<id>/acknowledge/` and `<id>/note/` (POST) |
 | `/alarms/recipients/` | Alarms › Alarm recipients (who is notified of which alarms) |
 | `/alarms/severity-rules/`, `/alarms/deadbands/` | Alarms › Alarm severity rules and Alarm deadbands (the alarm rules, the user's reference data) |
 | `/administration/opening-balances/` | Administration › Opening balances; `new/` registers one (the platform owner's right) |
@@ -10720,7 +10795,7 @@ under the wrong kind, fails.
 | `run_alarms` | alarms | product | One pass of the alarms and one round through the outbox, now: opens, clears, notifies, escalates, sends | An operator; the worker runs the same for as long as it runs |
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
-| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
+| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings), and the message kept of a device somebody listened to, a day after | The server's jobs, once a day |
 | `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay. Deletes the record of sign-ins older than Platform settings › Sign-in says (`core.signin.clear`) | The server's jobs, once a day |
 | `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
@@ -11228,7 +11303,8 @@ takes a shard's whole time on its own, and the rest fills the other six to about
   runs (Tests, Why the run is shaped so): without it the walks of every route held one shard for 40 minutes.
 - **The timing file** comes from a run's records (each worker writes the seconds of every class it ran, its set-up
   included): `gh run download <run> -p 'shard-*' -D runs/<run>`, then
-  `python3 config/test_shards.py times "CI run <run>, 6 shards" runs/<run> > config/test_times.json`, and commit it when
+  `python3 config/test_shards.py times "CI run <run>, 6 shards" runs/<run> > config/test_times.json` (or with the shards'
+  job logs there as `*.log`: each ends with the same lines, `test-seconds:`), and commit it when
   the shards drift apart (the landing check prints each shard's tests and worker seconds). A stale file only makes the
   shards uneven; it never loses a test.
 - **Reading the result**: the landing check is the job named "Django checks and the whole suite" (`python`); its

@@ -38,8 +38,8 @@ class WastedHarvestTests(HarvestTestCase):
         self.assertEqual(found, (D(180), D(180), D(60), D(1), D(3)))
         page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
         self.assertContains(page, '<abbr title="Economic feed conversion ratio: the feed given per kg of fish kept, harvested or '
-                                  'moved on; dead, culled and lost fish, and a harvest destroyed or sent to ensilage, are not '
-                                  'credited">eFCR</abbr>', html=True)
+                                  'moved on; dead, culled and lost fish, fish taken as samples too, and a harvest destroyed or '
+                                  'sent to ensilage, are not credited">eFCR</abbr>', html=True)
         stock_services.record_harvest(
             self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=8000, measured_weight_kg=D(560),
             facility=self.facility, purpose=HarvestPurpose.ENSILAGE, loss_reason='sick',

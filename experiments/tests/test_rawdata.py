@@ -144,6 +144,16 @@ class DailyRowsTests(RanTrialCase):
         self.assertEqual(len(found), len(rows))                                                 # one a day
         return found
 
+    def test_the_source_tells_fish_taken_as_samples_from_the_other_culls(self):
+        """Both were `cull cull`, so an analysis of the file counted the fish taken as samples as lost."""
+        for reason, count in (('sampling', 7), ('sick', 3)):
+            stock_services.record_cull(self.user, unit=self.tanks[0], batch=self.batches[0], day=self.day(3), count=count,
+                                       reason=reason)
+        code = self.batches[0].code
+        found = {(row[6], row[8]) for row in self.table() if row[5] == 'stock' and row[7] == 'count_delta'}
+        self.assertLessEqual({(f'cull sampling {code}', '-7'), (f'cull cull {code}', '-3'),
+                              (f'mortality mortality {code}', '-20')}, found)
+
     def test_every_row_ends_with_its_date_as_a_script_sorts_it(self):
         rows = self.table()
         self.assertEqual({(row[0], row[9]) for row in rows},

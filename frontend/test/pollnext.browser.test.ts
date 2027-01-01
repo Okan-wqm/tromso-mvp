@@ -2,7 +2,8 @@
 // where there is none): new messages come with the address of the next request (X-Poll-Next). An answer that is cut off
 // after its head has come is asked for again, so no message is passed over (UI-4 and COM-2 of the correctness audit of
 // 2026-12-26: the address moved on first, and the message was never shown); an answer dropped because the person asked
-// for something else changes neither the address nor the rows. Test code only.
+// for something else changes neither the address nor the rows. A part that came after the page (an island's) is asked for
+// once it says so, and an answer whose next address is empty is the last. Test code only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 // What the stub does with the next answers: cut off in the middle of the rows, or slow in coming whole.
 let plan: ('cut' | 'slow')[] = [];
 const asked: string[] = [];
+let parts = 0;
 
 function serve(): Promise<Server> {
   const server = createServer((request, response) => {
@@ -47,6 +49,10 @@ function serve(): Promise<Server> {
         if (how === 'cut') response.destroy();
         else response.end(rows.slice(5));
       }, how === 'cut' ? 100 : 800);
+    } else if (url.pathname === '/part') {
+      parts += 1;
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...(parts === 3 ? { 'X-Poll-Next': '' } : {}) })
+        .end(`<p>answer ${parts}</p>`);
     } else if (url.pathname.startsWith('/js/') && file.startsWith(BUILD) && existsSync(file)) {
       response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(readFileSync(file));
     } else {
@@ -86,6 +92,24 @@ test('new messages on a network that breaks off', { skip: skipWithout(BROWSERS) 
       await tab.evaluate(() => document.querySelector('#rows')?.dispatchEvent(new CustomEvent('poll:now', { detail: { url: '/rows?after=1' } })));
       await tab.waitForTimeout(1500);
       assert.deepEqual(await tab.locator('#rows p').allTextContents(), MESSAGES.slice(1));
+      await tab.close();
+    });
+    await t.test('a part that came after the page is asked for once it says so, until the answer that is the last', async () => {
+      const tab = await open([]);
+      await tab.evaluate(() => {
+        const part = document.createElement('div');
+        for (const [name, value] of Object.entries({ poll: '/part', pollEvery: '0.2', pollState: 'loading' })) part.dataset[name] = value;
+        part.id = 'part';
+        document.body.append(part);
+      });
+      await tab.waitForTimeout(500);
+      assert.equal(parts, 0);
+      await tab.evaluate(() => document.querySelector('#part')?.dispatchEvent(new CustomEvent('poll:watch', { bubbles: true })));
+      await tab.waitForFunction(() => document.querySelector('#part')?.textContent === 'answer 3', undefined, { timeout: 8000 });
+      await tab.waitForTimeout(800);
+      assert.equal(parts, 3);
+      assert.equal(await tab.locator('#part').textContent(), 'answer 3');
+      assert.equal(await tab.getAttribute('#part', 'data-poll-state'), 'live');
       await tab.close();
     });
   } finally {

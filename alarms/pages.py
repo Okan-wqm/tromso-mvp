@@ -5,14 +5,23 @@ worded with the classic template's msgids (templates/alarms/alarm_list.html, ala
 each new page to its old one. The pages' safety lines (whether the alarms are checked and sent, nothing sent while no
 transport is connected, the units that need a look, the worker, a flood) stay the server's, above the list and first, as
 the classic page says them (templates/alarms/_list_above_next.html, _list_head_next.html)."""
+from urllib.parse import urlencode
+
 from django.urls import reverse
 from django.utils import formats
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _, gettext_lazy as _lazy, ngettext
 
-from core import listprops as L
+from core import listprops as L, navigation
+from core.people import person_name
 from core.templatetags.dates import site_clock
+from farm.water import parameters
+
+from .models import Source
 
 DASH = '—'
+MOST_PEOPLE = 10            # the people What opens most names above its lines (each line names its own, all of them)
+TUNED = _lazy('How long a value must hold before it is an alarm, and how far back it must come before the alarm clears, are set for '
+              'all of them:')
 
 
 def moment(value, where):
@@ -23,6 +32,12 @@ def moment(value, where):
 def severity(alarm):
     """An alarm's severity as the classic page's badge: critical in red, any other as a warning."""
     return L.chip('critical' if alarm.severity == 'critical' else 'warning', alarm.get_severity_display())
+
+
+def shown(state):
+    """The page's filter: the open alarms, every alarm, or the alarms counted by what opens them (alarms/tally.py)."""
+    return L.choice('state', _('Show'), state, [('open', _('Open alarms')), ('all', _('Every alarm')),
+                                                ('most', _('What opens most'))])
 
 
 def alarm_list_props(request, page, state, label, can_acknowledge):
@@ -68,9 +83,128 @@ def alarm_list_props(request, page, state, label, can_acknowledge):
         for alarm in page.object_list]
     return L.page_props(
         request, label=label, columns=columns, rows=rows,
-        filters=[L.choice('state', _('Show'), state, [('open', _('Open alarms')), ('all', _('Every alarm'))])],
+        filters=[shown(state)],
         empty=_('No alarm is open.') if state == 'open' else _('No alarm yet.'),
         page=page, pager_query=f'state={state}')
+
+
+def most_said(alarms, start, end):
+    """What was counted, and from when until when (the company's clock)."""
+    return _('Alarms counted: %(alarms)s, opened from %(start)s to %(end)s. Each is in one of three: somebody acknowledged it, '
+             'the system cleared it and nobody has acknowledged it, or it is open and nobody has. Notifications are the ones '
+             'written for people about these alarms, sent or waiting.') % {
+                 'alarms': formats.localize(alarms), 'start': moment(start, None), 'end': moment(end, None)}
+
+
+def most_clipped(days):
+    return ngettext('A page shows at most %(days)s day: the first day was moved.',
+                    'A page shows at most %(days)s days: the first day was moved.', days) % {'days': days}
+
+
+def most_tuned(user):
+    """Where the times and the distances of every alarm are set, for who may read them: [(address, name)]."""
+    return [(entry.url(), entry.label) for entry in (navigation.place(perm).entry for perm in (
+        'alarms.view_severitypolicy', 'alarms.view_parameterdeadband')) if entry.allowed_for(user)]
+
+
+def _record(user, label, name, pk):
+    """A record's edit page for who may edit it, else its read page for who may read it, else ''."""
+    for verb, page in (('change', 'edit'), ('view', 'detail')):
+        if user.has_perm(f'{label}.{verb}_{name}'):
+            return reverse(f'{label}:{name}_{page}', args=[pk])
+    return ''
+
+
+def most_lines(user, rows, limited):
+    """The lines of What opens most for both looks: each what opened (a link to the newest), its figures, whom it called
+    (by name for who may read the alarm recipients) and the way to the rule or the limit it comes from, for who may open that. `limited`: the
+    parameters some water limit judges."""
+    named = user.has_perm('alarms.view_recipientrule')
+
+    def what(row):
+        alarm, place = row.newest, row.place
+        if row.source == Source.WATER_LIMIT and place is not None and alarm.parameter in parameters.BY_CODE:
+            judged = _('Dissolved oxygen') if alarm.parameter in parameters.SAME_QUANTITY else parameters.get(alarm.parameter).label
+            return f'{judged} · {place.code}'
+        if row.rule is not None and (row.rule.channel_id or row.channel is not None):
+            return str(row.rule) if row.rule.channel_id else f'{row.rule} · {row.channel}'
+        return alarm.summary
+
+    def lead(row):
+        """What it comes from: (address, name, icon), the address '' where there is none to open."""
+        if row.source == Source.WATER_LIMIT:
+            entry = navigation.place('farm.view_waterlimit').entry
+            codes = {row.newest.parameter, parameters.SAME_QUANTITY.get(row.newest.parameter)} & limited
+            asked = f"?{urlencode({'parameter': codes.pop()})}" if len(codes) == 1 else ''     # both units: the whole list
+            return entry.url() + asked if entry.allowed_for(user) else '', entry.label, 'gauge'
+        if row.rule is not None and not row.rule.is_deleted:
+            return _record(user, 'sensors', 'alarmrule', row.rule.pk), _('Alarm rule'), 'bell'
+        if row.newest.device is not None and not row.newest.device.is_deleted:
+            return _record(user, 'sensors', 'device', row.newest.device.pk), _('Device'), 'cpu'
+        return '', '', ''
+
+    def off(rule):
+        if rule is None or rule.is_active and not rule.is_deleted:
+            return ''
+        return _('Deleted') if rule.is_deleted else _('Inactive')
+    return [{
+        'key': row.newest.pk, 'chip': severity(row.newest), 'what': what(row),
+        'alarm': reverse('alarms:alarm_detail', args=[row.newest.pk]),
+        'sub': [str(said) for said in (
+            row.newest.get_source_display(), off(row.rule), row.newest.production_department or row.newest.site,
+            _('Last opened %(moment)s') % {'moment': moment(row.newest.opened_at, row.newest.site)}) if said],
+        'opened': formats.localize(row.opened), 'acknowledged': formats.localize(row.acknowledged),
+        'cleared': formats.localize(row.cleared), 'waiting': formats.localize(row.waiting),
+        'notifications': formats.localize(row.notifications),
+        'told': ngettext('to %(people)s person', 'to %(people)s people', len(row.told)) % {'people': len(row.told)}
+        if row.told else _('Nobody to notify'),
+        'who': [f'{person_name(each.person)}: {formats.localize(each.notifications)}' for each in row.told] if named else [],
+        'lead': lead(row)} for row in rows]
+
+
+def most_people(user, people):
+    """Who got most of the notifications, for who may read the alarm recipients: {'title', 'text', 'items'}, the first
+    MOST_PEOPLE by name and how many more; None for anybody else, and when nobody was notified."""
+    if not people or not user.has_perm('alarms.view_recipientrule'):
+        return None
+    items = [ngettext('%(person)s: %(notifications)s, about %(alarms)s alarm', '%(person)s: %(notifications)s, about %(alarms)s alarms',
+                      each.alarms) % {'person': person_name(each.person), 'notifications': formats.localize(each.notifications),
+                                      'alarms': formats.localize(each.alarms)} for each in people[:MOST_PEOPLE]]
+    more = len(people) - MOST_PEOPLE
+    if more > 0:
+        items.append(ngettext('and %(more)s more person', 'and %(more)s more people', more) % {'more': formats.localize(more)})
+    return {'title': _('Who got most notifications'), 'items': items,
+            'text': ngettext('%(people)s person was notified.', '%(people)s people were notified.', len(people)) % {
+                'people': formats.localize(len(people))}}
+
+
+def most_columns():
+    """(key, its column's words, whether it is a figure) of What opens most, for both looks."""
+    return [('severity', _('Severity'), False), ('what', _('What'), False), ('opened', _('Times opened'), True),
+            ('acknowledged', _('Acknowledged'), True), ('cleared', _('Cleared, not acknowledged'), True),
+            ('waiting', _('Open, not acknowledged'), True), ('notifications', _('Notifications'), True)]
+
+
+def most_props(request, context):
+    """What opens most in the new look: `context` is the classic page's (alarms.views.opens_most)."""
+    rows = [L.row(line['key'], {
+        'severity': L.cell(chip=line['chip']), 'what': L.cell(line['what'], href=line['alarm'], strong=True, sub=line['sub']),
+        **{key: L.cell(line[key]) for key in ('opened', 'acknowledged', 'cleared', 'waiting')},
+        'notifications': L.cell(line['notifications'], sub=[line['told']],
+                                more=L.details(_('Who'), line['who']) if line['who'] else None),
+    }, [L.link(*line['lead'], labelled=True)] if line['lead'][0] else ())
+        for line in context['lines']]
+    notices = [L.notice('counted', 'info', context['said'], whole=True)]
+    if context['clipped']:
+        notices.append(L.notice('clipped', 'warning', context['clipped']))
+    if context['people']:
+        notices.append(L.notice('people', 'info', whole=True, **context['people']))
+    if context['tuned']:
+        notices.append(L.notice('tuned', 'info', TUNED, link=context['tuned'][0], more=context['tuned'][1:]))
+    return L.page_props(
+        request, label=context['title'], columns=[L.column(*each) for each in most_columns()], rows=rows,
+        filters=[shown(context['state']), L.day('from', _('From'), context['first']), L.day('to', _('To'), context['last'])],
+        notices=notices, empty=_('No alarm opened on these days.'), page=context['page'], pager_query=context['pager_query'])
 
 
 def snoozes_props(request, page, in_force, label):

@@ -831,6 +831,13 @@ def split_of(records):
                             for record in records], since=min(record.date for record in records)).split
 
 
+def batches_fed(records):
+    """{record id: the batches it fed (`split_of`), by their code}: what the records list and its file name."""
+    split = split_of(records)
+    batches = Batch.all_objects.in_bulk({batch_id for parts in split.values() for batch_id in parts})
+    return {pk: sorted((batches[batch_id] for batch_id in parts), key=lambda batch: batch.code) for pk, parts in split.items()}
+
+
 def fed(units, first, last):
     """{(unit id, batch id, feed id): kg} of the live feedings of `units` dated from `first` to `last`, each split
     among the batches it fed as `split_of` splits it (the batches in the unit at the start of its day, by their book

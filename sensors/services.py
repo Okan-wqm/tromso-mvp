@@ -1,14 +1,17 @@
 """The Sensors panel's writes besides its tabs (core.crud) and its named write paths (sensors/bindings.py,
 sensors/credentials.py, sensors/alarms.py): resolving a dead letter, acknowledging the messages lost while only the ingest
-held them. Rules live here, never in a view (the data-layering audit, L-1)."""
+held them, listening to a device. Rules live here, never in a view (the data-layering audit, L-1)."""
+from datetime import timedelta
+
+from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from core import access, audit
+from core import access, audit, sealing
 from core.models import AuditLog
 
-from .models import DeadLetter, IngestStatus, KeptLossAck
+from .models import Channel, DeadLetter, DeviceListening, IngestStatus, KeptLossAck
 
 RESOLVE = 'sensors.change_deadletter'
 
@@ -69,3 +72,37 @@ def ack_kept_loss(user, total, through='the Sensors page'):
                                             'Through': through},
                                 label=f'Messages lost while only the ingest held them: {total}')
     return ack
+
+
+LISTEN = ('sensors.change_device', 'sensors.view_reading')
+# How long one listening lasts: time to walk to the probe, mend a path and see the next messages of a device that sends every
+# few minutes, and an end nobody has to remember. Nothing is decided by it, so it is no setting: who needs longer listens
+# again.
+LISTEN_FOR = timedelta(minutes=10)
+
+
+def may_listen(user, device):
+    """Whether `user` may see the messages of `device` as they come: who may edit it, may read sensor values and may see
+    every channel of it. A message holds them all at once, those deleted here and still sent too."""
+    return user.has_perms(LISTEN) and (sealing.unsealed(Channel).filter(device=device).count()
+                                       == Channel.all_objects.filter(device=device).count())
+
+
+def listen(user, device):
+    """`user` listens to `device` from now on for LISTEN_FOR: the ingest keeps its newest message meanwhile, and only then
+    (sensors/CONTRACT.md, `sensors_device_listening`). What was kept of an earlier listening goes; one still on is everybody's
+    and stays as it is, so pressing again asks nothing of the ingest. Logged. Returns the DeviceListening."""
+    if not may_listen(user, device):
+        raise PermissionDenied
+    now = timezone.now()
+    with transaction.atomic():
+        row, made = DeviceListening.objects.select_for_update().get_or_create(
+            device_id=device.pk, defaults={'until': now + LISTEN_FOR})
+        if not made:
+            if row.until > now:
+                return row
+            row.until, row.payload, row.payload_len, row.received_at = now + LISTEN_FOR, None, None, None
+            row.save()
+        with audit.source_language():
+            audit.record(user, AuditLog.Action.UPDATE, device, {'Listened to until': [None, f'{row.until:%Y-%m-%d %H:%M} UTC']})
+    return row

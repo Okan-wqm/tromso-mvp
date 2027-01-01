@@ -35,7 +35,7 @@ class LowerTests(TestCase):
     def test_the_water_pages_and_the_cards_lower_through_it(self):
         """The two places in the water and monitoring code that put a translated word in a sentence."""
         row = SimpleNamespace(critical_low=None, warning_low=1, warning_high=None, critical_high=None,
-                              measure=SimpleNamespace(decimals=0), species=SimpleNamespace(common_name='Laks'),
+                              measure=SimpleNamespace(decimals=0), species=SimpleNamespace(shown_name='Laks'),
                               water_type='saltwater', get_water_type_display=lambda: 'Saltwater')
         now = timezone.now()
         sample = Observation(SimpleNamespace(name='Middle', kind='middle'), now - timedelta(hours=1), Origin.MANUAL,

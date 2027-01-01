@@ -218,3 +218,8 @@ svg.ui-gauge-track .ui-gauge-fill { position: static; fill: var(--text-3); }
 .ui-table .water-status { min-width: 8rem; max-width: 10rem; }
 .ui-value b .wq-origin { white-space: normal; }
 .ui-table td.num .ui-value { min-width: 6.5rem; }
+@media screen and (min-width: 640px) and (max-width: 1599px) {      /* an office screen: ds.css says why */
+  .ui-table td.num .ui-value { min-width: 5.75rem; }
+  .ui-table .ui-sub.is-words { min-width: 6rem; }
+  .ui-table .ui-gauge-track { width: 5rem; }
+}

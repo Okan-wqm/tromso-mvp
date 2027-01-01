@@ -17,7 +17,7 @@ from .test_feeding import FeedingTestCase
 class WithoutARationTests(FeedingTestCase):
     @withdrawal_gate.opened('test fixture: a sample written straight in the database')
     def measured(self, hours_ago, value):
-        return WaterMeasurement.objects.create(point=point_of(self.t1), measured_at=timezone.now() - timedelta(hours=hours_ago),
+        return WaterMeasurement.objects.create(point=point_of(self.t1), measured_at=timezone.now() - timedelta(hours=hours_ago), source='manual',
                                                temperature_c=Decimal(value))
 
     def water(self):

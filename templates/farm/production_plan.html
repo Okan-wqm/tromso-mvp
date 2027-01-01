@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n assets feeding farm_words %}
+{% load headings i18n assets feeding farm_words %}
 {% comment %} Operations › Harvest › Production plans › Growth plan (farm.harvest.views.production_plan): a batch in a
    unit, where its plan starts (today's estimate or a measured point), the plan drawn (the charts island, the same
    charts the new look's list page draws), the plan a week at a time, the measured weights beside it and every day as a
@@ -18,13 +18,13 @@
 {% if props.charts %}{% island "charts" props.charts %}{% endif %}
 {% for section in props.sections %}
 <section class="panel" aria-labelledby="section-{{ section.key }}">
-  <h3 class="panel-title" id="section-{{ section.key }}">{{ section.title }}</h3>
+  {% heading "panel-title" id="section-" of=section.key %}{{ section.title }}{% endheading %}
   {% for line in section.lines %}<p class="contact-empty">{{ line }}</p>{% endfor %}
   {% if section.rows %}{% include "farm/_props_table.html" with columns=section.columns rows=section.rows label=section.title %}{% endif %}
 </section>
 {% endfor %}
 <section class="panel" aria-labelledby="plan-title">
-  <h3 class="panel-title" id="plan-title">{{ fw.growth_plan }}</h3>
+  {% heading "panel-title" id="plan-title" %}{{ fw.growth_plan }}{% endheading %}
   {% if props.table.rows %}{% include "farm/_props_table.html" with columns=props.table.columns rows=props.table.rows label=props.table.label across=props.table.across %}
   {% else %}<p class="contact-empty">{{ props.empty.title }}</p>{% endif %}
 </section>

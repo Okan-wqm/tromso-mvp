@@ -65,7 +65,7 @@ class ReleasedTankTests(TestCase):
             with self.subTest(name=name), translation.override('en'):
                 page = client.get(reverse(f'farm:{name}', args=[self.whole.pk]))
                 self.assertNotContains(page, WITHHELD)
-                self.assertContains(page, self.second_batch.code)
+                self.assertContains(page, f'{self.fish} fish')
                 self.assertNotContains(page, 'No fish are in')
                 self.assertNotContains(page, 'no fish now')
 

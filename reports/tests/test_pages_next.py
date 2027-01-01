@@ -102,7 +102,7 @@ class ReportPagesNextTests(DialogPages, LookPages, FrozenClock, TestCase):
                 main = self.assert_page_says_all(reverse('reports:outside_duties'), language=language,
                                                  keep=f'reports-outside-duties-{language}')
                 self.assertEqual(main.count('class="ui-plate"'), 2)
-                self.assertEqual(main.count('role="region"'), 2)
+                self.assertEqual(main.count('role="group"'), 2)
                 # each site's annual duties a card under 640 px, every cell under its column's name (review L5): its
                 # Record as done in sight on a phone, never past a sideways scroll
                 annual = main[main.index('<table'):main.index('</table>')]

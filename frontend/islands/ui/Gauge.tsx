@@ -5,6 +5,8 @@
 // 100 fills the bar and is said whole in the text; a status (critical, warning) colours the fill and the text, and the
 // server says it in words too (an "Over" chip). Every figure and word comes from the server.
 
+import { Whole } from './Whole.js';
+
 export interface GaugeProps {
   /** the share in % (0-100 fills the bar; more is drawn full) */
   value: number;
@@ -20,7 +22,7 @@ export function Gauge({ value, text, status }: GaugeProps) {
       <svg className="ui-gauge-track" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <rect className="ui-gauge-fill" width={width} height={1} />
       </svg>
-      <span className="ui-gauge-text">{text}</span>
+      <span className="ui-gauge-text"><Whole>{text}</Whole></span>
     </span>
   );
 }

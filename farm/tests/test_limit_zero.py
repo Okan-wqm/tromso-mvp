@@ -8,6 +8,8 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
+from sensors.read import deffeyes_frames
+
 from ..models import WaterLimit
 from ..water import calculation, messages, parameters
 from .helpers import role
@@ -44,11 +46,10 @@ class LimitZeroTests(WaterTestCase):
                 self.assertEqual((offer.value, offer.rows, offer.said), (None, (row,), str(messages.NO_BORDER_AT_0)))
                 url = reverse('farm:water_unit_chart', args=[self.t1.pk])
                 self.assertContains(self.client.get(url), 'so no border can be drawn')
-                self.assertEqual(self.client.get(url, {'view': 'history'}).status_code, 200)
+                water = self.client.get(reverse('farm:tank_water', args=[self.t1.pk]), {'ui': 'next'})
+                self.assertEqual(water.status_code, 200)
                 page = self.client.get(reverse('farm:water_calculator'), {'point': f'tank:{self.t1.pk}'}, follow=True)
                 self.assertContains(page, 'critical above 0: every water is above it')
-                local = [(self.now - timedelta(hours=hours)).strftime('%Y-%m-%dT%H:%M') for hours in (3, 0)]
-                frames = self.client.get(reverse('sensors:deffeyes_frames'), {
-                    'target': f'unit:{self.t1.pk}', 'start': local[0], 'end': local[1], 'step': '3600'})
-                self.assertEqual(frames.status_code, 200, frames.content[:300])
+                frames = deffeyes_frames(self.t1, self.now - timedelta(hours=3), self.now, timedelta(hours=1))
+                self.assertEqual(len(frames.frames), 3)
                 WaterLimit.objects.filter(pk=row.pk).delete()

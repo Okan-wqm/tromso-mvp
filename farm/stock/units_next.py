@@ -163,13 +163,20 @@ def batch_cell(row):
     sub = []
     if stock.batches:
         species = stock.batches[0].species
-        sub.append(species.local_name or species.common_name)
-    sub += [_('%(fish)s fish') % {'fish': fish(stock.count)}, L.named(_('Avg. weight'), grams(stock.avg_weight_g)),
-            L.named(_('Biomass'), kilos(stock.held_kg)), *survival_said(stock)]   # the biomass is the estimate, as density's
+        sub.append(species.shown_name)
     if stock.cleaner:
         sub.append(_('Cleaner fish: %(batches)s · %(fish)s fish') % {
             'fish': fish(stock.cleaner_stock.count), 'batches': join_codes(stock.cleaner_stock.batches)})
     return L.cell(join_codes(stock.batches) if stock.batches else row['unit'].code, href=row['href'], sub=sub)
+
+
+def fish_cell(stock):
+    """How many fish stand in the unit, the figure read first; under it their weight, biomass and survival here."""
+    if stock is None:
+        return L.cell(fish(None))
+    return L.cell(fish(stock.count), sub=[L.named(_('Avg. weight'), grams(stock.avg_weight_g)),
+                                          L.named(_('Biomass'), kilos(stock.held_kg)),   # the estimate, as density's
+                                          *survival_said(stock)])
 
 
 def density_cell(stock):
@@ -209,10 +216,10 @@ def units_props(request, context):
     """The list page's props of Production units from the view's `context` (the classic page's)."""
     show_feeding, show_water = context['show_feeding'], context['show_water']
     params = context['params']
-    # the dead, the water and the last feeding in sight on an office screen: the rest is said under them (core/listprops.py
+    # the fish, the dead, the water and the last feeding in sight on an office screen: the rest is said under them (core/listprops.py
     # named). The dead are said in words ("none recorded in 7 days"), which wrap: no column of figures
-    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('dead', _('Dead fish')),
-               L.column('density', _('Density · capacity'))]
+    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('fish', _('Fish'), numeric=True),
+               L.column('dead', _('Dead fish')), L.column('density', _('Density · capacity'))]
     if show_water:
         columns += [L.column('temperature', _('Temp. (°C)'), numeric=True), L.column('oxygen', _('O₂ (mg/L)'), numeric=True)]
     if show_feeding:
@@ -223,7 +230,7 @@ def units_props(request, context):
         unit, stock = row['unit'], row['stock']
         water = row['water']
         cells = {
-            'unit': unit_cell(row), 'batch': batch_cell(row),
+            'unit': unit_cell(row), 'batch': batch_cell(row), 'fish': fish_cell(stock),
             'dead': L.cell(row['dead'][0], sub=row['dead'][1]), 'density': density_cell(stock),
         }
         if show_feeding:

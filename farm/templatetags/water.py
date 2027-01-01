@@ -121,7 +121,7 @@ def limit_text(row):
         parts.append(_('warning above %(value)s') % {'value': show(row.warning_high)})
     if row.critical_high is not None:
         parts.append(_('critical above %(value)s') % {'value': show(row.critical_high)})
-    who = row.species.common_name
+    who = row.species.shown_name
     if row.water_type != ANY_WATER:
         who = f'{who} ({text.lower(row.get_water_type_display())})'
     return f'{who}: {", ".join(parts)}'

@@ -2223,7 +2223,7 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › species
 - **forms**: `SpeciesForm`
 - **constraints**: uq_species_code_live (unique: code); uq_species_scientific_name_live (unique: scientific_name); chk_species_scientific_name (check); chk_species_code (check); chk_species_official_code (check); chk_species_category (check); chk_species_status (check); chk_species_cleaner_fish_type (check); chk_species_withdrawal_temperature (check); chk_species_optimum_temperature (check); chk_species_max_weight_ratio (check); chk_species_water (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 51 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 52 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2236,8 +2236,8 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |  |  |
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
-| common_name | varchar(100) |  |  | SpeciesForm › Basic info | experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, farm/templatetags, farm/water, knowledge, knowledge/resources, monitoring, monitoring/widgets, monitoring/widgets/next | the read page of species, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/templatetags, farm/water, knowledge, knowledge/resources, monitoring, monitoring/widgets, monitoring/widgets/next |
-| local_name | varchar(100) |  |  | SpeciesForm › Basic info | farm, farm/health, farm/resources, farm/stock, monitoring, monitoring/widgets, monitoring/widgets/next | the read page of species, farm, farm/health, farm/resources, farm/stock, monitoring, monitoring/widgets, monitoring/widgets/next |
+| common_name | varchar(100) |  |  | SpeciesForm › Basic info | farm, farm/models, farm/resources, farm/stock, monitoring | the read page of species, farm, farm/resources, farm/stock, monitoring |
+| local_name | varchar(100) |  |  | SpeciesForm › Basic info | farm, farm/health, farm/models, farm/resources, farm/stock | the read page of species, farm, farm/health, farm/resources, farm/stock |
 | scientific_name | varchar(100) |  |  | SpeciesForm › Basic info | farm, farm/models, farm/resources, farm/stock | the read page of species, farm, farm/resources, farm/stock |
 | code | varchar(20) |  |  | SpeciesForm › Basic info | alarms, core, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, farm/templatetags, farm/water, monitoring, reports, reports/compute | the read page of species, core, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/templatetags, farm/water, reports, reports/compute |
 | official_code | varchar(3) |  |  | SpeciesForm › Regulatory | farm, farm/health, farm/models, farm/resources, reports, reports/compute | the read page of species, farm, farm/health, farm/resources, reports, reports/compute |
@@ -2531,7 +2531,7 @@ A unit fish are held in: a tank, a pond or a cage.
 | max_biomass_kg | numeric(14, 2) |  |  | system: not editable: set by the code | farm, farm/management/commands, farm/resources, farm/stock, monitoring, reports/compute | the read page of units, farm, farm/resources, farm/stock, monitoring, reports/compute |
 | installation_date | date | yes |  | TankForm › Details | information: what the unit is made of, for people: a mesh is not compared with the smallest fish | the read page of units |
 | description | varchar(1000) |  |  | TankForm › Details | farm/resources, tasks | the read page of units, farm/resources, tasks |
-| notes | varchar(2000) |  |  | TankForm › Details | alarms, experiments, farm/feeding, farm/health, farm/management/commands, farm/resources, farm/stock, monitoring, sensors, tasks | the read page of units, alarms, farm/feeding, farm/resources, farm/stock, monitoring, sensors, tasks |
+| notes | varchar(2000) |  |  | TankForm › Details | alarms, experiments, farm/feeding, farm/health, farm/management/commands, farm/resources, farm/stock, monitoring, tasks | the read page of units, alarms, farm/feeding, farm/resources, farm/stock, monitoring, tasks |
 
 <a id="farmtemperatureprofileassignment"></a>
 ### farm.TemperatureProfileAssignment (`temperature_profile_assignments`)
@@ -2810,16 +2810,16 @@ A water sample: what a person measured at one sampling point (a place on a unit,
 | oxygen_saturation_pct | numeric(4, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | core, farm, farm/calculator, farm/water, monitoring/cards | core, farm, farm/calculator, farm/water, monitoring/cards |
 | ph | numeric(4, 2) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | alarms, core, farm, farm/calculator, farm/water, monitoring, monitoring/cards, sensors | core, farm, farm/calculator, farm/water, monitoring, monitoring/cards, sensors |
 | alkalinity_mg_l | numeric(4, 0) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | core, farm/water, monitoring/cards, sensors | core, farm/water, monitoring/cards, sensors |
-| hardness_mg_l | numeric(5, 0) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water, sensors | farm/water, sensors |
+| hardness_mg_l | numeric(5, 0) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
 | co2_mg_l | numeric(4, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | core, farm, farm/calculator, farm/water, monitoring/cards, sensors | core, farm, farm/calculator, farm/water, monitoring/cards, sensors |
 | tan_mg_l | numeric(6, 3) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | core, farm/calculator, farm/water, monitoring/cards, sensors | core, farm/calculator, farm/water, monitoring/cards, sensors |
 | nitrite_n_mg_l | numeric(6, 3) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
 | nitrate_n_mg_l | numeric(5, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
 | tgp_pct | numeric(4, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
-| salinity_ppt | numeric(3, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/calculator, farm/water, sensors | farm/calculator, farm/water, sensors |
+| salinity_ppt | numeric(3, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/calculator, farm/water | farm/calculator, farm/water |
 | conductivity_25_us_cm | numeric(6, 0) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water, sensors | farm/water, sensors |
 | turbidity_ntu | numeric(5, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
-| phosphate_p_mg_l | numeric(5, 2) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water, sensors | farm/water, sensors |
+| phosphate_p_mg_l | numeric(5, 2) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
 | oxygen_basis_temperature_c | numeric(3, 1) | yes |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |
 | oxygen_basis_temperature_source | varchar(20) |  |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |
 | oxygen_basis_temperature_channel | integer | yes |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |

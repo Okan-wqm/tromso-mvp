@@ -1,8 +1,8 @@
-{% load i18n %}{# The Structure tab: what the database says about the table (core.database.Table.structure). #}
+{% load headings i18n %}{# The Structure tab: what the database says about the table (core.database.Table.structure). #}
 <p class="panel-help">{% with model=table.app|add:"."|add:table.model_name %}{% blocktrans trimmed with app=table.app %}Read from the database itself and matched with the Django model <code>{{ model }}</code> of the <code>{{ app }}</code> app.{% endblocktrans %}{% endwith %}</p>
 
-<h4 class="section-title">{% trans "Columns" %}</h4>
-<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Columns, scrolls sideways" %}">
+{% heading "section-title" sub=1 %}{% trans "Columns" %}{% endheading %}
+<div class="table-wrap" tabindex="0" role="group" aria-label="{% trans "Columns, scrolls sideways" %}">
   <table class="data-table db-structure">
     <thead>
       <tr><th scope="col" class="num">#</th><th scope="col">{% trans "Column" %}</th><th scope="col">{% trans "Type" %}</th><th scope="col">{% trans "Nullable" %}</th><th scope="col">{% trans "Default" %}</th><th scope="col">{% trans "Key" %}</th><th scope="col">{% trans "Model field" %}</th></tr>
@@ -26,9 +26,9 @@
   </table>
 </div>
 
-<h4 class="section-title">{% trans "Constraints" %}</h4>
+{% heading "section-title" sub=1 %}{% trans "Constraints" %}{% endheading %}
 {% if structure.constraints %}
-<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Constraints, scrolls sideways" %}">
+<div class="table-wrap" tabindex="0" role="group" aria-label="{% trans "Constraints, scrolls sideways" %}">
   <table class="data-table db-structure">
     <thead><tr><th scope="col">{% trans "Name" %}</th><th scope="col">{% trans "Kind" %}</th><th scope="col">{% trans "Definition" %}</th></tr></thead>
     <tbody>
@@ -42,9 +42,9 @@
 <p class="faint">{% trans "None." %}</p>
 {% endif %}
 
-<h4 class="section-title">{% trans "Indexes" %}</h4>
+{% heading "section-title" sub=1 %}{% trans "Indexes" %}{% endheading %}
 {% if structure.indexes %}
-<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Indexes, scrolls sideways" %}">
+<div class="table-wrap" tabindex="0" role="group" aria-label="{% trans "Indexes, scrolls sideways" %}">
   <table class="data-table db-structure">
     <thead><tr><th scope="col">{% trans "Name" %}</th><th scope="col">{% trans "Unique" %}</th><th scope="col">{% trans "Definition" %}</th></tr></thead>
     <tbody>
@@ -58,10 +58,10 @@
 <p class="faint">{% trans "None." %}</p>
 {% endif %}
 
-<h4 class="section-title">{% trans "Relationships" %}</h4>
+{% heading "section-title" sub=1 %}{% trans "Relationships" %}{% endheading %}
 <div class="db-relations">
   <div>
-    <h5>{% trans "This table points at" %}</h5>
+    {% heading "" sub=2 %}{% trans "This table points at" %}{% endheading %}
     {% if structure.references %}
     <ul class="db-links" role="list">
       {% for link in structure.references %}
@@ -71,7 +71,7 @@
     {% else %}<p class="faint">{% trans "No other table." %}</p>{% endif %}
   </div>
   <div>
-    <h5>{% trans "Pointed at by" %}</h5>
+    {% heading "" sub=2 %}{% trans "Pointed at by" %}{% endheading %}
     {% if structure.referenced_by %}
     <ul class="db-links" role="list">
       {% for link in structure.referenced_by %}

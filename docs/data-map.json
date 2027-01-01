@@ -31378,40 +31378,18 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "experiments",
             "farm",
-            "farm/feeding",
-            "farm/handling",
-            "farm/harvest",
-            "farm/health",
             "farm/models",
             "farm/resources",
             "farm/stock",
-            "farm/templatetags",
-            "farm/water",
-            "knowledge",
-            "knowledge/resources",
-            "monitoring",
-            "monitoring/widgets",
-            "monitoring/widgets/next"
+            "monitoring"
           ],
           "shown_at": [
             "the read page of species",
-            "experiments",
             "farm",
-            "farm/feeding",
-            "farm/handling",
-            "farm/harvest",
-            "farm/health",
             "farm/resources",
             "farm/stock",
-            "farm/templatetags",
-            "farm/water",
-            "knowledge",
-            "knowledge/resources",
-            "monitoring",
-            "monitoring/widgets",
-            "monitoring/widgets/next"
+            "monitoring"
           ],
           "unread": "",
           "unseen": ""
@@ -31431,21 +31409,16 @@
           "read_by": [
             "farm",
             "farm/health",
+            "farm/models",
             "farm/resources",
-            "farm/stock",
-            "monitoring",
-            "monitoring/widgets",
-            "monitoring/widgets/next"
+            "farm/stock"
           ],
           "shown_at": [
             "the read page of species",
             "farm",
             "farm/health",
             "farm/resources",
-            "farm/stock",
-            "monitoring",
-            "monitoring/widgets",
-            "monitoring/widgets/next"
+            "farm/stock"
           ],
           "unread": "",
           "unseen": ""
@@ -32100,6 +32073,7 @@
         "farm/tests/test_size_mix.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_species.py",
+        "farm/tests/test_species_names.py",
         "farm/tests/test_species_size_limit.py",
         "farm/tests/test_split_batch_water.py",
         "farm/tests/test_stock.py",
@@ -37558,7 +37532,6 @@
             "farm/resources",
             "farm/stock",
             "monitoring",
-            "sensors",
             "tasks"
           ],
           "shown_at": [
@@ -37568,7 +37541,6 @@
             "farm/resources",
             "farm/stock",
             "monitoring",
-            "sensors",
             "tasks"
           ],
           "unread": "",
@@ -42262,12 +42234,10 @@
           "how": "dynamic",
           "why": "one field for each water parameter (farm.forms.water.MEASURED)",
           "read_by": [
-            "farm/water",
-            "sensors"
+            "farm/water"
           ],
           "shown_at": [
-            "farm/water",
-            "sensors"
+            "farm/water"
           ],
           "unread": "",
           "unseen": ""
@@ -42397,13 +42367,11 @@
           "why": "one field for each water parameter (farm.forms.water.MEASURED)",
           "read_by": [
             "farm/calculator",
-            "farm/water",
-            "sensors"
+            "farm/water"
           ],
           "shown_at": [
             "farm/calculator",
-            "farm/water",
-            "sensors"
+            "farm/water"
           ],
           "unread": "",
           "unseen": ""
@@ -42459,12 +42427,10 @@
           "how": "dynamic",
           "why": "one field for each water parameter (farm.forms.water.MEASURED)",
           "read_by": [
-            "farm/water",
-            "sensors"
+            "farm/water"
           ],
           "shown_at": [
-            "farm/water",
-            "sensors"
+            "farm/water"
           ],
           "unread": "",
           "unseen": ""

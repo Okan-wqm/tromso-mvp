@@ -26,7 +26,7 @@
   <label class="sr-only" for="species-filter">{% trans "Species" context "singular" %}</label>
   <select id="species-filter" name="species" data-autosubmit>
     <option value="">{% trans "All species" %}</option>
-    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.common_name }}</option>{% endfor %}
+    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.shown_name }}</option>{% endfor %}
   </select>
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
@@ -45,7 +45,7 @@
         <td><a class="row-title" href="{% url 'experiments:experiment_detail' experiment.pk %}">{{ experiment.name }}</a><span class="row-sub">{{ experiment.code }}{% if experiment.primary_endpoint %} · {{ experiment.get_primary_endpoint_display }}{% endif %}</span></td>
         <td>{% include "experiments/_status.html" %}</td>
         <td>{{ experiment.site.name }}</td>
-        <td>{{ experiment.species.common_name }}</td>
+        <td>{{ experiment.species.shown_name }}</td>
         <td class="nowrap">{% if experiment.starts_on %}{{ experiment.starts_on|date:"DATE_FORMAT" }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td class="num">{{ experiment.duration_days }}</td>
         <td class="num">{{ experiment.group_count }}</td>

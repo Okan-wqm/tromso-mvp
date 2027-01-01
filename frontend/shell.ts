@@ -4,6 +4,7 @@ import { bindCollapses } from './collapse.js';
 import { label, required } from './dom.js';
 import { bindCards } from './cards.js';
 import { bindPanel } from './panel.js';
+import { bindScrolls } from './scrolls.js';
 
 const root = document.documentElement;
 const nav = window.suderraNav;
@@ -113,3 +114,5 @@ bindCollapses(document);
 bindPanel();
 // A phone's lists: a row's warning and its actions in sight.
 bindCards();
+// What scrolls and holds nothing to press, reached by the keyboard.
+bindScrolls();

@@ -176,8 +176,10 @@ class ListPagesTests(WorldTestCase):
         props = props_of(self.pages('reports:openquestion_list')[1])
         rows = {row['cells']['number']['text']: row for row in props['table']['rows']}
         self.assertEqual(rows['TQ1']['cells']['status']['chip']['kind'], 'accent')
-        self.assertEqual((rows['TQ1']['cells']['asked']['text'], rows['TQ1']['cells']['answer']['text']), ('—', '—'))
-        self.assertEqual(rows['TQ2']['cells']['asked']['sub'], ['Test Person'])
+        self.assertEqual((rows['TQ1']['cells']['authority']['sub'], rows['TQ1']['cells']['answer']['text']),
+                         (['Asked: —'], '—'))
+        [asked] = rows['TQ2']['cells']['authority']['sub']
+        self.assertRegex(asked, r'^Asked: .*\d.*, Test Person$')                 # the day and who asked
         self.assertEqual(rows['TQ2']['cells']['answer']['text'], 'Test answer.')
 
 

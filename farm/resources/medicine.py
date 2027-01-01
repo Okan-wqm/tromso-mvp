@@ -66,7 +66,7 @@ class MedicineWithdrawalList(RowList):
     def describe(cls, row):
         """e.g. "Atlantic salmon: 150 degree-days + 20 % safety margin = 180 degree-days, from the product text (SPC
         2024)", in English: a row that only says now where it is from is a change of the list, logged as one."""
-        text = f'{row.species.common_name if row.species_id else gettext("Every species")}: {Rule.of(row).text()}'
+        text = f'{row.species.shown_name if row.species_id else gettext("Every species")}: {Rule.of(row).text()}'
         if row.basis == WithdrawalBasis.LABEL:
             text = gettext('%(withdrawal)s, from the product text') % {'withdrawal': text}
         return f'{text} ({row.note})' if row.note else text

@@ -34,7 +34,7 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
 | Void water sample (`/operations/water/void/<pk>/`) | Voids a sample with a reason. The history offers it only for a sample inside the window. | farm/water/views.py:848-867, 267-271 |
 | Tank › Water (`/operations/units/<pk>/water/`) | New look only: every parameter on one time axis, sensors and samples together, the fish's limits as bands, the NH₃-N per sample, gaps and events. In the classic look the address redirects to the unit's history on Water chemistry. | farm/water/views.py:708-723 |
 | System › Water (`/operations/systems/<pk>/water/`) | The same for a recirculating system, each of its points side by side, loop first. Classic: its history. | farm/water/system_page.py:1-6, 21-30 |
-| A unit's or a system's chart (`/operations/water/units/<pk>/chart/`) | The Deffeyes chart of its water for the monitoring cards' window; `?view=history` its history as JSON for Tank › Water. | farm/water/views.py:726-747 |
+| A unit's chart (`/operations/water/units/<pk>/chart/`) | The Deffeyes chart of its water for the monitoring cards' window. A system's is in the calculator, its loop chosen under "Values from", and over a time on System › Water. | farm/water/views.py `unit_chart` |
 | A unit's drawer, Water section (Production units) | The latest value of each parameter of its middle point with age, status and limits, Record water sample and the history. Nothing without the right. | farm/water/views.py:893-907 |
 | Calculator (`/operations/water/calculator/`) | A water's values in, the chemistry out; nothing stored. Not catalogued here (above). | farm/water/views.py:383-418 |
 

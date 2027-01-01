@@ -21,6 +21,7 @@ from ..handling import check, fasting
 from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank
 from ..models.handling import HandlingKind
 from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, needs_facility, offered_facilities
+from ..models.species import in_reading_order
 from ..models.stock import (
     PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason,
     WeightSource, arrivals_from, arriving,
@@ -597,7 +598,7 @@ class WeighingForm(OperationForm):
 
 class SpeciesChoice(forms.ModelChoiceField):
     def label_from_instance(self, species):
-        return f'{species.local_name or species.common_name} ({species.code})'
+        return f'{species.shown_name} ({species.code})'
 
 
 class SupplierChoice(forms.ModelChoiceField):
@@ -682,6 +683,7 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
 
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['species'].queryset = in_reading_order(self.fields['species'].queryset)
         # Asked with no default and never left out (HLT-2): "Not known" is an answer.
         self.fields['medicine_before'].required = True
         self.fields['medicine_before'].choices = [('', _('Choose')), *self.fields['medicine_before'].choices[1:]]

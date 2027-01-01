@@ -2,8 +2,10 @@ import contextlib
 import io
 import json
 import random
+import sys
 import tempfile
 import threading
+import time
 import unittest
 import warnings
 from pathlib import Path
@@ -284,6 +286,23 @@ class ShardTests(SimpleTestCase):
         self.assertEqual((line[:3], line[4]), (('b.tests.test_timed', 'Case', 2), 'case'))
         with self.assertRaises(ValueError):
             test_shards.record_time(self.tmp, [None, None], 1.0)
+
+    def test_a_class_that_stands_still_is_said_with_its_line_and_goes_on(self):
+        """Said by a thread of Python: the interpreter's own watchdog read the frames of a running test and took the worker with
+        it, twice of two, and the run waited for that worker's results for good (1 January 2027)."""
+        def waits_long(test):
+            end = time.monotonic() + 0.5
+            while time.monotonic() < end:
+                sum(range(1000))
+        slow = type('Slow', (unittest.TestCase,), {'__module__': 'c.tests', 'test_it': waits_long})
+        said, standing = io.StringIO(), threading.active_count()                     # (this test's own worker has one too)
+        with mock.patch.object(test_runner, 'STALLED_SECONDS', 0.05), mock.patch.object(sys, '__stderr__', said):
+            _index, events = test_runner.run_subsuite_timed(
+                (test_runner.SubtestsKeptRunner, 0, unittest.TestSuite([slow('test_it')]), False, False))
+        self.assertIn('addSuccess', [event[0] for event in events])
+        self.assertGreater(said.getvalue().count('Slow (c.tests)'), 1, 'again and again')
+        self.assertIn('in waits_long', said.getvalue())
+        self.assertEqual(threading.active_count(), standing, 'the thread ends with the class')
 
     def test_a_slow_class_is_handed_to_the_workers_in_parts(self):
         slow_class = type('Slow', (unittest.TestCase,), {'__module__': 'c.tests', **{

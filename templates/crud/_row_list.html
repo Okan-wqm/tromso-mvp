@@ -1,4 +1,4 @@
-{% load i18n %}{% comment %} Rows a record owns, on an inner tab of its own and saved as one list (core.crud.RowList), with a
+{% load headings i18n %}{% comment %} Rows a record owns, on an inner tab of its own and saved as one list (core.crud.RowList), with a
    heading row: a feeder's calibrations, a feed's suitability. `rows` is the formset (none until the record
    can have them), `tab` the inner tab's key, `words` its RowList's words (title, help, legend: one row, empty, add, save,
    pending; core.crud.RowList.words), `action` where it is saved,
@@ -7,7 +7,7 @@
    save asked first, e.g. the withdrawal guard's question). A history (core.crud.RowHistory) shows its newest rows and
    `rows.older` says where all of them are read (`read_url`).{% endcomment %}
 <section class="tab-panel row-list" data-panel="{{ tab }}" aria-labelledby="{{ tab }}-title">
-  <h3 class="panel-title" id="{{ tab }}-title">{{ words.title }}</h3>
+  {% heading "panel-title" id=tab of="-title" %}{{ words.title }}{% endheading %}
   {% if rows %}
   <p class="panel-help">{{ words.help }}</p>
   {% if rows.older %}<p class="panel-help">{{ rows.older.text }} <a href="{{ read_url }}">{{ rows.older.label }}</a></p>{% endif %}

@@ -300,6 +300,18 @@ class WatchTests(Case):
                       last_ok_pass_at=now, stale_after_seconds=45, last_send_at=now)
         AlarmWorkerStatus.objects.update_or_create(name='alarms', defaults={**values, **fields})
 
+    def test_the_pages_ask_the_worker_that_took_over_whatever_its_name(self):
+        self.row(state='stopped')
+        now = database_now()
+        AlarmWorkerStatus.objects.create(name='standby', state='running', started_at=now, heartbeat_at=now, last_pass_at=now,
+                                         last_ok_pass_at=now, last_send_at=now, stale_after_seconds=45)
+        self.assertEqual((watch.state().reason, watch.state().row.name), ('', 'standby'))
+        self.assertEqual(watch.state('alarms').reason, watch.STOPPED)
+        self.client.force_login(get_user_model().objects.create_superuser('admin', 'admin@example.com', 'x'))
+        self.assertNotContains(self.client.get(reverse('alarms:alarm_list')), 'NOT being checked')
+        AlarmWorkerStatus.objects.filter(name='standby').update(last_pass_at=now - timedelta(minutes=5))
+        self.assertEqual(watch.state().reason, watch.STALE, 'and not the older one, nor none')
+
     def test_a_silent_sender_and_undeliverable_criticals_are_said(self):
         self.client.force_login(get_user_model().objects.create_superuser('admin', 'admin@example.com', 'x'))
         cases = [({'last_send_at': database_now() - timedelta(minutes=5)}, watch.SENDER,

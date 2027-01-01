@@ -5,7 +5,7 @@ from core.crud import Resource, filter_by, offered
 
 from ..forms.harvest import SlaughterFacilityForm
 from ..models import SlaughterFacility, Species
-from ..models.species import with_linked_species
+from ..models.species import in_reading_order, with_linked_species
 
 
 class SlaughterFacilityResource(Resource):
@@ -31,7 +31,7 @@ class SlaughterFacilityResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         objects, chosen_status = filter_by(request, objects, 'status', SlaughterFacility.Status.choices, 'status')
-        species = offered(request, 'species', Species.objects.filter(slaughter_facilities__is_deleted=False).distinct().order_by('common_name'))
+        species = offered(request, 'species', in_reading_order(Species.objects.filter(slaughter_facilities__is_deleted=False).distinct()))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species')
         return objects.distinct(), {
             'statuses': SlaughterFacility.Status.choices, 'chosen_status': chosen_status,
@@ -47,7 +47,7 @@ class SlaughterFacilityResource(Resource):
     def list_filters(cls, view, context):
         return [
             L.choice('species', pgettext('singular', 'Species'), context['chosen_species'],
-                     [('', _('All species')), *((each.pk, each.common_name) for each in context['species_list'])]),
+                     [('', _('All species')), *((each.pk, each.shown_name) for each in context['species_list'])]),
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 

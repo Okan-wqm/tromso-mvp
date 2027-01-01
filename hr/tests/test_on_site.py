@@ -266,7 +266,7 @@ class ThePageTests(OnSiteCase):
         self.clocked(at(WED, 6), self.kari, at(WED, 9))
         for look in ('classic', 'next'):
             said = self.words(self.get(self.lead, ui=look))
-            self.assertIn('Kari Lie Nursery A Early 06:00–14:00 Clocked out 04.03.2026 09:00', said)
+            self.assertIn('Kari Lie Hatchery A Early 06:00–14:00 Clocked out 04.03.2026 09:00', said)
             self.assertIn('1 person: not known whether they are here', said)
 
     def test_nobody_clocked_in_is_not_said_as_nobody_here(self):

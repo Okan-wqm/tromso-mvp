@@ -10,7 +10,7 @@
 {% alarm_watch %}
 <p class="panel-help">{% trans "A snoozed alarm is still raised, kept and cleared; nobody is notified of it and it is not escalated until the snooze ends. Snooze an open alarm on its page." %}</p>
 {% if snoozes %}
-<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Alarm snoozes, scrolls sideways" %}">
+<div class="ui-table-wrap" tabindex="0" role="group" aria-label="{% trans "Alarm snoozes, scrolls sideways" %}">
   <table class="ui-table">
     <thead><tr><th scope="col">{% trans "Alarm" %}</th><th scope="col">{% trans "Snoozed by" %}</th><th scope="col">{% trans "Snoozed at" %}</th><th scope="col">{% trans "Snoozed until" %}</th><th scope="col">{% trans "Why" %}</th><th scope="col">{% trans "State" %}</th></tr></thead>
     <tbody>

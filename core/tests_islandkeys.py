@@ -38,6 +38,6 @@ class IslandKeysTests(WaterTestCase):
         request.LANGUAGE_CODE = 'en'
         data = history_data(request, self.t1)
         props = {**data, **window_props(request, data, '/', timezone.get_default_timezone())}
-        # `range` is the JSON answer's own (?view=history): which window was asked for; the page marks its link instead
+        # `range` is for `window_props`: which window was asked for, by which it marks the page's link
         self.assertEqual(unread(props, 'water.tsx'), ['range'])
         self.assertEqual(unread(props['words'], 'water.tsx', 'lib/series.ts'), [])

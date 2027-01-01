@@ -5,7 +5,7 @@
   <h2 id="water-missing-title">{% trans "Fish with no limit" %}</h2>
   <p>{% trans "These fish are kept today, and no limit judges these values for them: their monitoring cards say “No limit” whatever the value is. Add the limits your vet or guideline gives." %}</p>
   <ul role="list">{% for entry in missing %}
-    <li><strong>{{ entry.species.common_name }}</strong> ({{ entry.water_type_label }}){% if entry.species.is_deleted %} · {% trans "deleted species" %}{% endif %}: {% for parameter in entry.parameters %}{{ parameter.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>
+    <li><strong>{{ entry.species.shown_name }}</strong> ({{ entry.water_type_label }}){% if entry.species.is_deleted %} · {% trans "deleted species" %}{% endif %}: {% for parameter in entry.parameters %}{{ parameter.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>
   {% endfor %}</ul>
 </section>
 {% endif %}{% endblock %}
@@ -16,7 +16,7 @@
   <label class="sr-only" for="species-filter">{% trans "Species" context "singular" %}</label>
   <select id="species-filter" name="species" data-autosubmit>
     <option value="">{% trans "All species" %}</option>
-    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.common_name }}</option>{% endfor %}
+    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.shown_name }}</option>{% endfor %}
   </select>
   <label class="sr-only" for="parameter-filter">{% trans "Parameter" %}</label>
   <select id="parameter-filter" name="parameter" data-autosubmit>

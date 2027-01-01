@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from core.crud import TabbedForm
 
 from ..models import HandlingRule, Species
+from ..models.species import in_reading_order
 
 HOURS, DAYS = 'hours', 'days'
 HANDLING_RULE_TABS = [('rule', _('Rule'), ['kind', 'species', 'fasting_amount', 'fasting_unit',
@@ -57,7 +58,7 @@ class HandlingRuleForm(TabbedForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['kind'].choices = [('', _('Select a handling'))] + list(HandlingRule.Kind.choices)
-        self.fields['species'].queryset = Species.objects.order_by('common_name')
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         self.fields['species'].empty_label = _('Every species')
         self.fields['min_fasting_hours'].required = False
         self.fields['fasting_amount'].help_text = _(

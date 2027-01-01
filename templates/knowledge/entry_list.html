@@ -14,7 +14,7 @@
   <label class="sr-only" for="species-filter">{% trans "Species" context "singular" %}</label>
   <select id="species-filter" name="species" data-autosubmit>
     <option value="">{% trans "All species" %}</option>
-    {% for species in species_choices %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.common_name }}</option>{% endfor %}
+    {% for species in species_choices %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.shown_name }}</option>{% endfor %}
   </select>
   <label class="sr-only" for="source-filter">{% trans "Source" %}</label>
   <select id="source-filter" name="source" data-autosubmit>

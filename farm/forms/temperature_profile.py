@@ -8,6 +8,7 @@ from core.crud import BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, 
 from core.formsets import inlineformset_factory
 
 from ..models import Species, TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint
+from ..models.species import in_reading_order
 from ..models.temperature_profile import MAX_POINTS, BetweenBands, ProtocolStatus
 from .assignment import HELP, AssignmentBase, NewAssignmentBase, SubjectChoice, edit_tabs, new_tabs
 
@@ -37,7 +38,7 @@ class TemperatureProfileForm(CodedFormMixin, TabbedForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['species'].queryset = Species.objects.order_by('common_name')
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         self.fields['species'].empty_label = _('Select a species')
         self.fields['temperature_between'].choices = BetweenBands.choices
         if self.instance.is_assigned():

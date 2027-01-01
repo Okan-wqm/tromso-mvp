@@ -16,6 +16,7 @@ from ..forms.temperature_profile import (
     NewProfileAssignmentForm, ProfileAssignmentForm, TemperaturePointFormSet, TemperatureProfileForm,
 )
 from ..models import Species, TemperatureProfile, TemperatureProfileAssignment
+from ..models.species import in_reading_order
 from ..models.temperature_profile import ProtocolStatus
 from ..templatetags.feeding import celsius
 from ..templatetags.stock import grams
@@ -101,7 +102,7 @@ class TemperatureProfileResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        species = offered(request, 'species', Species.objects.filter(temperature_profiles__is_deleted=False).distinct().order_by('common_name'))
+        species = offered(request, 'species', in_reading_order(Species.objects.filter(temperature_profiles__is_deleted=False).distinct()))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', ProtocolStatus.choices, 'status')
         return objects, {'species_list': species, 'chosen_species': chosen_species,
@@ -112,7 +113,7 @@ class TemperatureProfileResource(Resource):
     def list_filters(cls, view, context):
         return [
             L.choice('species', str(words.SPECIES_SINGULAR), context['chosen_species'],
-                     [('', str(words.ALL_SPECIES)), *((each.pk, each.common_name) for each in context['species_list'])]),
+                     [('', str(words.ALL_SPECIES)), *((each.pk, each.shown_name) for each in context['species_list'])]),
             L.choice('status', str(words.STATUS), context['chosen_status'],
                      [('', str(words.ALL_STATUSES)), *context['statuses']]),
         ]
@@ -126,7 +127,7 @@ class TemperatureProfileResource(Resource):
             'notices': [L.notice('how', 'info', str(words.A_PROFILE_GIVES))],
             'rows': [L.row(profile.pk, {
                 'name': L.title(view, context, profile, profile.name),
-                'species': L.cell(profile.species.common_name),
+                'species': L.cell(profile.species.shown_name),
                 'status': L.cell(profile.get_status_display()),
                 'points': L.cell(points_said(profile)),
                 'between': L.cell(profile.get_temperature_between_display()),

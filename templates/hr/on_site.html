@@ -27,7 +27,7 @@
 <section class="ui-plate" data-span="12" aria-labelledby="on-site-{{ forloop.counter }}">
   <div class="ui-plate-head"><h2 id="on-site-{{ forloop.counter }}">{{ site.name }}</h2><span class="ui-plate-meta">{% blocktrans trimmed count total=site.count %}{{ total }} person clocked in{% plural %}{{ total }} people clocked in{% endblocktrans %} · {{ found.moment|on_clock:site.zone|date:"DATETIME_FORMAT" }}</span></div>
   {% if site.here %}
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="on-site-{{ forloop.counter }}">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="on-site-{{ forloop.counter }}">
     <table class="ui-table">
       <thead><tr><th scope="col" class="ui-paper-only">{% trans "Accounted for" %}</th><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "Clocked in since" %}</th></tr></thead>
       <tbody>
@@ -46,7 +46,7 @@
   {% if site.not_in_count %}
   <div class="ui-plate-head"><h3 class="ui-plate-sub" id="not-in-{{ forloop.counter }}">{% trans "Planned now, not clocked in" %}</h3><span class="ui-plate-meta">{% blocktrans trimmed count total=site.not_in_count %}{{ total }} person: not known whether they are here{% plural %}{{ total }} people: not known whether they are here{% endblocktrans %}</span></div>
   {% if site.not_in %}
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="not-in-{{ forloop.counter }}">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="not-in-{{ forloop.counter }}">
     <table class="ui-table">
       <thead><tr><th scope="col" class="ui-paper-only">{% trans "Accounted for" %}</th><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "Shift" %}</th></tr></thead>
       <tbody>

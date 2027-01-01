@@ -14,7 +14,7 @@
 
 {% if UI_NEXT %}<div class="ui-plates">{% endif %}
 {% plate annual span=12 %}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=annual %}{{ name }}, scrolls sideways{% endblocktrans %}">
+  <div class="table-wrap" tabindex="0" role="group" aria-label="{% blocktrans trimmed with name=annual %}{{ name }}, scrolls sideways{% endblocktrans %}">
     <table class="data-table" data-cards>
       <thead><tr><th scope="col">{% trans "Site" %}</th><th scope="col">{% trans "Duty" %}</th><th scope="col">{% trans "Year" %}</th><th scope="col">{% trans "Deadline" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
@@ -36,7 +36,7 @@
 {% endplate %}
 
 {% plate every span=12 %}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=every %}{{ name }}, scrolls sideways{% endblocktrans %}">
+  <div class="table-wrap" tabindex="0" role="group" aria-label="{% blocktrans trimmed with name=every %}{{ name }}, scrolls sideways{% endblocktrans %}">
     <table class="data-table" data-cards>
       <thead><tr><th scope="col">{% trans "Duty" %}</th><th scope="col">{% trans "Deadline" %}</th><th scope="col">{% trans "Channel" %}</th><th scope="col">{% trans "Whom it binds, by production form" %}</th><th scope="col">{% trans "Source" %}</th><th scope="col">{% trans "Not verified" %}</th></tr></thead>
       <tbody>

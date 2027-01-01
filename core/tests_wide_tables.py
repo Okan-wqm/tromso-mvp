@@ -30,7 +30,7 @@ LATER = MOMENT + datetime.timedelta(days=42)
 PAGES = {
     'overview': ('home', 'company', ('Water', 'Open alarms', 'On site now', 'Days of cover')),
     'meal-board': ('farm:meal_board', 'list-page', ('Next meal', 'Ration', 'Batch', 'Water', 'Protocol')),
-    'units': ('farm:production_units', 'list-page', ('Dead fish', 'Density · capacity', 'Temp. (°C)', 'O₂ (mg/L)', 'Last fed')),
+    'units': ('farm:production_units', 'list-page', ('Fish', 'Dead fish', 'Density · capacity', 'Temp. (°C)', 'O₂ (mg/L)', 'Last fed')),
     'feedings': ('farm:feeding_records', 'list-page', ('Feed', 'Feed given', 'Recorded by', 'Notes')),
     'harvested': ('farm:harvests', 'list-page', ('Difference', 'Unaccounted loss', 'Slaughter facility', 'Notes')),
     'harvest-plan': ('farm:handlingplanitem_list', 'list-page', ('Planned', 'Status', 'Before handling')),
@@ -84,3 +84,20 @@ class WideTableTests(FrozenClock, LookPages, TestCase):
                         for head in heads:
                             self.assertIn(head, str(drawn), head)
                             self.assertIn(head, classic['html'], head)
+
+    def test_how_many_fish_stand_in_a_unit_is_a_figure_of_its_own(self):
+        """The count is what a farmer reads first on Production units: the Fish cell's own figure, never a small line; the weight,
+        the biomass and the survival stand under it."""
+        from farm.models import Tank
+        from farm.stock.read import stock_of
+        from farm.templatetags.stock import fish
+        with mock.patch(CLOCK, return_value=LATER), override_settings(ISLANDS_MANIFEST=MANIFESTS['list-page']):
+            self.client.force_login(self.signed_in)
+            old, new = self.look_pages(reverse('farm:production_units'), language='en')
+            tank = Tank.objects.get(code='TT-01')
+            count = fish(stock_of([tank])[tank.pk].count)
+        [cells] = [row['cells'] for row in props_of(new, 'list-page')['table']['rows'] if row['cells']['unit']['text'] == 'TT-01']
+        self.assertEqual(cells['fish']['text'], count)
+        self.assertEqual([line.split(':')[0] for line in cells['fish']['sub'][:3]], ['Avg. weight', 'Biomass', 'Survival here'])
+        self.assertNotIn(count, str(cells['batch']))
+        self.assertRegex(old, rf'<td class="num">\s*{re.escape(count)}\s*<span class="ui-sub">Avg. weight')

@@ -1,16 +1,16 @@
 {% extends "crud/form.html" %}
-{% load readpage %}
+{% load headings readpage %}
 {% comment %} An alarm rule's form (sensors.resources.AlarmRuleResource): after its fields, inside the form, what the rule would have done
    on the last days' readings, asked for by a button (sensors/tryout.py; the form again as a draft, nothing saved); none for a
    default rule. {% endcomment %}
 {% block after_fields %}{% with tried=form.tryout %}{% if tried %}
 <div data-worked-out>
-  <h3 class="ui-form-group">{{ tried.title }}</h3>
+  {% heading "ui-form-group" %}{{ tried.title }}{% endheading %}
   <p class="panel-help">{{ tried.help }}</p>
   <div aria-live="polite">
     {% for tone, text in tried.notices %}{% if tone == "warning" %}{% notice "warning" %}{{ text }}{% endnotice %}{% else %}{% notice "info" %}{{ text }}{% endnotice %}{% endif %}{% endfor %}
     {% if tried.table %}
-    <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ tried.title }}">
+    <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ tried.title }}">
       <table class="ui-table">
         <thead><tr>{% for column in tried.table.columns %}<th scope="col"{% if column.numeric %} class="num"{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead>
         <tbody>

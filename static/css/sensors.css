@@ -14,4 +14,3 @@
 .sensor-chart .chart-frame { fill: none; stroke: var(--line-hair); }
 .sensor-chart .chart-empty { font-size: var(--fs-small); fill: var(--text-3); }
 .sensor-chart-form .form-grid { align-items: end; }
-.sensor-target-charts .ui-tabs { margin-bottom: .5rem; }

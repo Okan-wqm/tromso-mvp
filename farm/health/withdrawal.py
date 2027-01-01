@@ -1923,7 +1923,7 @@ def acknowledge(user, record, found, why=''):
 def _rows(medicine):
     """A medicine's withdrawal rows, the one for every species first (its `withdrawals`: prefetch them for a list)."""
     return sorted(medicine.withdrawals.all(), key=lambda row: (row.species_id is not None,
-                                                                row.species.common_name if row.species_id else ''))
+                                                                row.species.shown_name if row.species_id else ''))
 
 
 def rule_lines(medicine):
@@ -1931,7 +1931,7 @@ def rule_lines(medicine):
     when that is the only row, else "Other species" for the one for every species, and the species' names."""
     rows = _rows(medicine)
     others = len(rows) > 1 and rows[0].species_id is None
-    return [(row.species.common_name if row.species_id else (_('Other species') if others else _('Every species')),
+    return [(row.species.shown_name if row.species_id else (_('Other species') if others else _('Every species')),
              Rule.of(row)) for row in rows]
 
 
@@ -2018,7 +2018,7 @@ def describe(withdrawal, hidden=None):
         text = ((_('%(medicine)s, given before these fish were taken in on %(came)s, last on %(end)s.') if before
                  else _('%(medicine)s, %(method)s from %(start)s to %(end)s.')) % params + ' '
                 + _('No withdrawal is recorded for %(species)s of %(medicine)s: add it in Reference data › '
-                    'Medicines.') % {'species': withdrawal.species.common_name, 'medicine': treatment.medicine})
+                    'Medicines.') % {'species': withdrawal.species.shown_name, 'medicine': treatment.medicine})
         return _unknown(text, withdrawal)
     text = (_('%(medicine)s, given before these fish were taken in on %(came)s, last on %(end)s: withdrawal '
               '%(rule)s.') if before
@@ -2034,7 +2034,7 @@ def describe(withdrawal, hidden=None):
         if withdrawal.assumed_temperature is None and not withdrawal.days_without_temperature:
             text += ' ' + _('Or set the assumed water temperature of %(species)s in Reference data › Species: the '
                             'days without a measured temperature then count.') % {
-                'species': withdrawal.species.common_name}
+                'species': withdrawal.species.shown_name}
     elif withdrawal.projected_at_assumed:
         text += ' ' + projected_sentence(withdrawal.assumed_temperature)
     elif withdrawal.estimated:
@@ -2061,7 +2061,7 @@ def _unknown(text, withdrawal):
     elif least is not None and (withdrawal.gives_up is None
                                 or withdrawal.gives_up > withdrawal.last_treated + (withdrawal.ceiling + 1) * DAY):
         params = {'days': _days(withdrawal.ceiling), 'degrees': degree_days_text(withdrawal.minimum),
-                  'species': withdrawal.species.common_name}
+                  'species': withdrawal.species.shown_name}
         if withdrawal.gives_up is None:
             parts.append(_('Until it is entered the fish are held for %(days)s and for at least %(degrees)s, and those cannot '
                            'be counted: record the water temperature, or set the assumed water temperature of '

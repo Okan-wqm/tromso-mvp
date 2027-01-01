@@ -260,7 +260,6 @@ READS_ITSELF = {
     'farm/forms/feeding_protocol.py _drafted_rows': 'the same',
     'farm/forms/feeding_protocol.py parse_temperatures': '"4 8,5 12": a comma or a point, one decimal, inside -3 to 40',
     'sensors/views.py kept_loss_ack': 'the hidden total the page showed',
-    'sensors/views.py deffeyes_frames': 'the replay\'s step and cursor, its script\'s own',
 }
 
 

@@ -28,6 +28,7 @@ from core.ui import is_next
 from core.widgets import DayInput
 from farm.models import Site, Species, System, Tank
 from farm.models.site import zone_of
+from farm.models.species import in_reading_order
 from tasks import read as tasks_read, services as tasks_services
 from tasks.models import Task
 
@@ -166,7 +167,7 @@ class ExperimentResource(Resource):
             objects = objects.filter(members__user=request.user)       # one row a person: no duplicates
         # The choices are read through the experiments the person may see (core.sealing), never through a join.
         sites = offered(request, 'site', Site.objects.filter(pk__in=Experiment.objects.values('site')).order_by('name'))
-        species = offered(request, 'species', Species.objects.filter(pk__in=Experiment.objects.values('species')).order_by('common_name'))
+        species = offered(request, 'species', in_reading_order(Species.objects.filter(pk__in=Experiment.objects.values('species'))))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'site_id')
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', Status.choices, 'status')
@@ -198,7 +199,7 @@ class ExperimentResource(Resource):
             L.choice('site', _('Site'), context['chosen_site'],
                      [('', _('All sites')), *((site.pk, site.name) for site in context['sites'])]),
             L.choice('species', pgettext_lazy('singular', 'Species'), context['chosen_species'],
-                     [('', _('All species')), *((species.pk, species.common_name) for species in context['species_list'])]),
+                     [('', _('All species')), *((species.pk, species.shown_name) for species in context['species_list'])]),
         ]
 
     @classmethod
@@ -220,7 +221,7 @@ class ExperimentResource(Resource):
                 'status': L.cell(chip=L.chip(cls.STATUS_CHIPS.get(experiment.status, 'neutral'),
                                              experiment.get_status_display()), chips=chips),
                 'site': L.cell(experiment.site.name),
-                'species': L.cell(experiment.species.common_name),
+                'species': L.cell(experiment.species.shown_name),
                 'day0': L.cell(formats.date_format(experiment.starts_on, 'DATE_FORMAT') if experiment.starts_on else '—'),
                 'days': L.cell(experiment.duration_days),
                 'groups': L.cell(experiment.group_count),

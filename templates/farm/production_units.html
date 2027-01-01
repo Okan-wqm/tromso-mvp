@@ -76,6 +76,7 @@
           <tr>
             <th scope="col" class="sticky-first">{% trans "Unit" %}</th>
             <th scope="col">{% trans "Batch" %}</th>
+            <th scope="col" class="num">{% trans "Fish" %}</th>
             <th scope="col"><abbr title="{% trans "Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is later, and the share of the fish that were in it. By day, the oldest first: a dash is a day with none recorded, which does not say that none died. Culled fish, fish taken as samples and escaped fish are not counted" %}">{% trans "Dead fish" %}</abbr></th>
             <th scope="col">{% trans "Density · capacity" %}</th>
             {% if show_water %}<th scope="col" class="num">{% trans "Temp. (°C)" %}</th><th scope="col" class="num">{% trans "O₂ (mg/L)" %}</th>{% endif %}
@@ -98,12 +99,8 @@
               {% if stock %}
               {% if stock.batches %}
               <span class="ui-code batch-codes">{% for batch in stock.batches %}{% if not forloop.first %} + {% endif %}{{ batch.code }}{% endfor %}</span>
-              <span class="ui-sub">{% with species=stock.batches.0.species %}{{ species.local_name|default:species.common_name }}{% endwith %}</span>
+              <span class="ui-sub">{% with species=stock.batches.0.species %}{{ species.shown_name }}{% endwith %}</span>
               {% endif %}
-              <span class="ui-sub">{% blocktrans trimmed with fish=stock.count|fish %}{{ fish }} fish{% endblocktrans %}</span>
-              <span class="ui-sub">{% named _("Avg. weight") stock.avg_weight_g|grams %}</span>
-              <span class="ui-sub">{% named _("Biomass") stock.held_kg|kilos %}</span>
-              <span class="ui-sub"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Survival here" %}</abbr>: <span class="nowrap">{{ stock.survival|percent:1 }}</span>{% with only=stock.one_batch %}{% if only and only.batch_survival is not None %}, {% blocktrans trimmed with percent=only.batch_survival|percent:1 %}batch {{ percent }}{% endblocktrans %}{% endif %}{% endwith %}</span>{% if stock.stay_seen is False %}<span class="ui-sub">{% trans "part of this stay is in confidential work" %}</span>{% endif %}
               {% if stock.cleaner %}<span class="ui-sub">{% blocktrans trimmed with fish=stock.cleaner_stock.count|fish batches=stock.cleaner_stock.batches|join_codes %}Cleaner fish: {{ batches }} · {{ fish }} fish{% endblocktrans %}</span>{% endif %}
               {% elif row.sealed %}
               <span class="ui-why">{% trans "In confidential work — fish data not shared" %}</span>
@@ -113,6 +110,11 @@
               <span class="ui-why">{% blocktrans trimmed with status=unit.get_status_display %}Empty · {{ status }}{% endblocktrans %}</span>
               {% endif %}
             </td>
+            <td class="num">{% if stock %}{{ stock.count|fish }}
+              <span class="ui-sub">{% named _("Avg. weight") stock.avg_weight_g|grams %}</span>
+              <span class="ui-sub">{% named _("Biomass") stock.held_kg|kilos %}</span>
+              <span class="ui-sub"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Survival here" %}</abbr>: <span class="nowrap">{{ stock.survival|percent:1 }}</span>{% with only=stock.one_batch %}{% if only and only.batch_survival is not None %}, {% blocktrans trimmed with percent=only.batch_survival|percent:1 %}batch {{ percent }}{% endblocktrans %}{% endif %}{% endwith %}</span>{% if stock.stay_seen is False %}<span class="ui-sub">{% trans "part of this stay is in confidential work" %}</span>{% endif %}
+              {% else %}—{% endif %}</td>
             <td>{{ row.dead.0 }}{% for line in row.dead.1 %}<span class="ui-sub is-words">{{ line }}</span>{% endfor %}</td>
             <td>
               {% if stock %}

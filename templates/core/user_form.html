@@ -1,10 +1,10 @@
 {% extends "crud/form.html" %}
-{% load i18n %}
+{% load headings i18n %}
 {# A person's page adds the Sign-in tab: the sign-ins (for the platform admin) and the mails about their password (core.resources.UserResource.edit_extras). #}
 {% block extra_tabs %}{% if object %}<button type="button" role="tab" class="ui-tab" data-tab="sign-in">{% trans "Sign-in" %}</button>{% endif %}{% endblock %}
 {% block extra_panels %}{% if object %}
 <section class="tab-panel" role="tabpanel" data-panel="sign-in">
-  {% if sign_ins is not None %}<h3>{% trans "Sign-ins" %}</h3>
+  {% if sign_ins is not None %}{% heading "" %}{% trans "Sign-ins" %}{% endheading %}
   <p class="panel-help">{{ resource.sign_ins_help }}</p>
   {% if sign_ins %}
   <div class="ui-table-wrap">
@@ -14,7 +14,7 @@
     </table>
   </div>
   {% else %}<p class="panel-help">{% trans "Nobody has tried to sign in with this account." %}</p>{% endif %}{% endif %}
-  <h3>{% trans "Emails about the password" %}</h3>
+  {% heading "" %}{% trans "Emails about the password" %}{% endheading %}
   <p class="panel-help">{{ resource.mails_help }}</p>
   {% if account_mails %}
   <div class="ui-table-wrap">

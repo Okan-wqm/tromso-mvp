@@ -2,10 +2,10 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
-from django.db.models.functions import Lower
+from django.db.models.functions import Coalesce, Lower, NullIf
 from django.template.defaultfilters import floatformat
 from django.utils.functional import cached_property
-from django.utils.translation import gettext_lazy as _, pgettext_lazy
+from django.utils.translation import get_language, gettext_lazy as _, pgettext_lazy
 
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
 
@@ -64,6 +64,18 @@ class CleanerFishType(models.TextChoices):
     WRASSE = 'wrasse', _('Wrasse')
 
 
+def read_in_english():
+    """Whether the words are being written in English now: for an English reader, and for the activity log and the files."""
+    return (get_language() or 'en').split('-')[0] == 'en'
+
+
+def in_reading_order(rows):
+    """`rows` (a queryset of species) in the order of the names shown to this reader (Species.shown_name): a list of choices
+    that says "Laks" stands under L."""
+    name = 'common_name' if read_in_english() else Coalesce(NullIf('local_name', models.Value('')), 'common_name')
+    return rows.order_by(name, 'scientific_name')
+
+
 class SpeciesLinked:
     """What a record that names the species it is about or takes (its many-to-many field `species`) says of them. A deleted
     species keeps its link row (core.softdelete), so it still limits the record: "Halibut (deleted)" is said, and "any
@@ -74,9 +86,9 @@ class SpeciesLinked:
         """Every species linked, deleted ones too; a list reads them all at once (`with_linked_species`)."""
         links = self._meta.get_field('species')
         rows = links.remote_field.through._base_manager.filter(**{links.m2m_field_name(): self.pk})
-        return list(Species.all_objects.filter(pk__in=rows.values(links.m2m_reverse_field_name())))
+        return list(in_reading_order(Species.all_objects.filter(pk__in=rows.values(links.m2m_reverse_field_name()))))
 
-    def species_names(self, name='common_name'):
+    def species_names(self, name='shown_name'):
         """The names of the species linked, each deleted one marked; '' for a record without a link."""
         names = [(getattr(species, name) if name else str(species), species.is_deleted) for species in self.linked_species]
         return ', '.join(_('%(name)s (deleted)') % {'name': each} if deleted else each for each, deleted in names)
@@ -87,14 +99,14 @@ class SpeciesLinked:
 
     def deleted_species_note(self):
         """What the record's form says of the deleted species it is still linked to (its choices leave them out), or ''."""
-        names = ', '.join(species.common_name for species in self.linked_species if species.is_deleted)
+        names = ', '.join(species.shown_name for species in self.linked_species if species.is_deleted)
         return names and _('Also set for a deleted species: %(species)s. That stays, and counts again when the species is '
                            'restored.') % {'species': names}
 
 
 def with_linked_species(records):
     """`records` (a queryset of a SpeciesLinked model), each with its `linked_species` read in one query for all."""
-    return records.prefetch_related(models.Prefetch('species', queryset=Species.all_objects.all(), to_attr='linked_species'))
+    return records.prefetch_related(models.Prefetch('species', queryset=in_reading_order(Species.all_objects.all()), to_attr='linked_species'))
 
 
 class Species(CodedMixin, AuditedModel):
@@ -255,13 +267,24 @@ class Species(CodedMixin, AuditedModel):
         """The labels of the water environments ticked, e.g. [Fresh water, Sea water]."""
         return [self._meta.get_field(name).verbose_name for name in self.WATER_FIELDS if getattr(self, name)]
 
+    @property
+    def shown_name(self):
+        """The one name every page calls it by: its English name for an English reader (and in the activity log, the files and
+        whatever else is kept in English), the farm's own name for it, "Laks", for everyone else, and the English one where it
+        has no own. Both stand side by side on the species' own pages and over its water limits, and a search finds either
+        (farm/tests/test_species_names.py)."""
+        return self.common_name if read_in_english() else self.local_name or self.common_name
+
+    def __str__(self):
+        return f'{self.shown_name} ({self.code})'
+
     def assumed_temperature_doubt(self):
         """What there is to say against the assumed water temperature for a withdrawal, or '' (4-G7): above the species'
         optimum it is warmer than its fish are likely to have been, and a warm assumption ends a withdrawal too early;
         with no optimum given there is nothing to hold it against. Said, never refused, and no limit in the code."""
         if self.withdrawal_temperature_c is None:
             return ''
-        said = {'species': self.common_name, 'assumed': floatformat(self.withdrawal_temperature_c, '-1')}
+        said = {'species': self.shown_name, 'assumed': floatformat(self.withdrawal_temperature_c, '-1')}
         if self.optimum_temperature_c is None:
             return _('Nothing checks the assumed water temperature of %(assumed)s °C for withdrawal: %(species)s has no '
                      'optimum temperature to hold it against. A value that is too warm ends a medicine withdrawal too '

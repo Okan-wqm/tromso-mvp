@@ -29,7 +29,7 @@
 {% if overview.rows %}
 <div class="ui-plates">
 <section class="ui-plate" data-span="12" aria-label="{{ title }}">
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
     <table class="ui-table">
       <thead>
         <tr><th scope="col">{% trans "Employee" %}</th><th scope="col" class="num">{% trans "Working days" %}</th><th scope="col" class="num">{% trans "Off" %}</th><th scope="col" class="num">{% trans "On leave" %}</th><th scope="col" class="num">{% trans "Planned (h)" %}</th><th scope="col" class="num">{% trans "Against the standard week" %}</th></tr>
@@ -49,7 +49,7 @@
 </section>
 <section class="ui-plate" data-span="12" aria-labelledby="each-day">
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="each-day">{% if week.pages > 1 %}{% trans "Each day: the people on this page" %}{% else %}{% trans "Each day" %}{% endif %}</h2></div>
-  <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="each-day">
+  <div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="each-day">
     <table class="ui-table" data-across>
       <thead><tr><th scope="col">{% trans "Day" %}</th>{% for day in week.days %}<th scope="col" class="num">{{ day|weekday_day }}</th>{% endfor %}</tr></thead>
       <tbody>

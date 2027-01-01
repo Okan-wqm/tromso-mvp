@@ -73,9 +73,10 @@ def overview_props(request, sections):
         columns=[L.column('table', _('Table')), L.column('holds', _('What it holds')),
                  L.column('rows', _('Rows'), numeric=True), L.column('deleted', _('Deleted'), numeric=True)],
         rows=table_rows, groups=groups,
-        notices=[L.notice('help', 'info', _('Every table the application stores, as it is in the database. Nothing here can '
-                                            'be changed. Deleted records are only marked as deleted, so they are still in '
-                                            'the tables and are counted here.'))],
+        how=[L.how(_('Every table the program stores, as it is in the database. Nothing here can be changed.'), _('What stands here'),
+                   figures=False),
+             L.how(_('A deleted record is only marked as deleted: it is still in its table, and counted here.'), _('Deleted records'),
+                   figures=False)],
         empty=_('Nothing yet'))
 
 

@@ -129,12 +129,12 @@ class DocumentResource(Resource):
             return L.cell('PDF', href=reverse('knowledge:document_file', args=[document.pk]),
                           sub=[' · '.join(part for part in (pages, str(document.get_text_status_display())) if part)])
 
-        unsearched, notices = context.get('unsearched'), []
+        unsearched, foot = context.get('unsearched'), []
         if unsearched:
-            first, *others = [(view.url('detail', document.pk), document.short_title()) for document in unsearched['named']]
-            notices.append(L.notice('unsearched', 'info', unsearched['text'], first, others))
+            foot.append(L.foot(unsearched['text'], *((view.url('detail', document.pk), document.short_title())
+                                                     for document in unsearched['named'])))
         return {
-            'notices': notices,
+            'foot': foot,
             'columns': [L.column('document', _('Document')), L.column('year', _('Year')), L.column('topics', _('Topics')),
                         L.column('species', pgettext('plural', 'Species')), L.column('file', _('File')),
                         L.column('entries', _('Entries'), numeric=True)],

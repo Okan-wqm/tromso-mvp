@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}
-{% load folded i18n dates %}
+{% load folded i18n dates readpage %}
 {% comment %} Administration › Activity log in the new look (core.views.activity_log, behind ?ui=next): the classic page's
    (core/activity_log.html) help, filters and entries, in its words: the filters as the list page's toolbar (one GET form,
    the classes of frontend/islands/ui/ListPage.tsx ListToolbar), the entries as the design's audit block on a plate
@@ -9,7 +9,6 @@
 {% block eyebrow %}{% trans "Administration" %}{% endblock %}
 {% block heading %}{% trans "Activity log" %}{% endblock %}
 {% block content %}
-<div class="ui-notice">{% include "icons/_icon.html" with name="info" %}<div class="ui-notice-body">{% trans "Every change anyone made: who, when, which record and the old and new values. Entries cannot be edited or deleted." %}</div></div>
 {% if record %}<p class="ui-notice-body">{% blocktrans trimmed %}Only the changes of {{ record }}.{% endblocktrans %}</p>{% endif %}
 <div class="ui-toolbar">
   <form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters">
@@ -44,6 +43,7 @@
 <div class="ui-plates">
   <section class="ui-plate" data-span="12">
     {% trans "Activity log" as list_label %}{% include "core/_audit_entries.html" with entries=page.object_list show_record=True list_label=list_label empty_text=_("No changes match these filters.") %}
+    {% trans "Every change anyone made: who, when, which record and the old and new values. Entries cannot be edited or deleted." as about %}{% how about figures=False %}
   </section>
 </div>
 {% if page.paginator.num_pages > 1 or before %}

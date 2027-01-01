@@ -323,8 +323,8 @@ class PhWindowScaleResource(Resource):
         return {
             'columns': [L.column('water', _('Water type')), L.column('low', _('From pH'), numeric=True),
                         L.column('high', _('To pH'), numeric=True)],
-            'notices': [L.notice('scale', 'info', _('A card’s pH window is drawn on the scale of its unit’s water type. A pH '
-                                                    'beyond the scale is shown as an arrow and the number.'))],
+            'how': [L.how(_('A card’s pH window is drawn on the scale of its unit’s water type. A pH beyond the scale is shown as an '
+                            'arrow and the number.'), figures=False)],
             'rows': [L.row(row.pk, {
                 'water': L.title(view, context, row, row.get_water_type_display()),
                 'low': L.cell(localize(row.ph_low)),

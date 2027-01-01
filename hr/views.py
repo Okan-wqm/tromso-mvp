@@ -14,7 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
-from core import audit, csvfile, dialogs, navigation, query, sealing, stack
+from core import audit, csvfile, dialogs, listprops as L, navigation, query, sealing, stack
 from core.crud import DRAFT, done, mount_of, mounted_name
 from core.dates import read_day
 from core.models import AccessEvent
@@ -308,7 +308,13 @@ def _today_next(request, context):
     board = context['board']
     counts, words = {tile.key: tile.count for tile in board.tiles}, _tile_words()
     tiles = sorted(board.tiles, key=lambda tile: TILE_ORDER.index(tile.key))
-    return {**context, 'tiles_next': tiles, 'poll_seconds': 30,
+    # one line under On site now: the clock-outs forgotten among them, which make the figure doubtful, else the sites
+    sites = ' · '.join(f'{name} {count}' for name, count in board.split_sites)
+    forgotten = ngettext('%(open)s of them open more than %(hours)s hours: clock-out forgotten',
+                         '%(open)s of them open more than %(hours)s hours: clock-out forgotten', board.forgotten_open) % {
+                             'open': board.forgotten_open, 'hours': board.forgotten_after_hours} if board.forgotten_open else ''
+    return {**context, 'tiles_next': tiles, 'poll_seconds': 30, 'on_site_said': forgotten or sites or _('all teams'),
+            'board_how': [L.how(_('Everyone clocked in, all teams.'), _('On site now'), items=[sites])],
             'planned_people': ngettext('%(total)s person', '%(total)s people', board.planned) % {'total': board.planned},
             'planned_stack': stack.stack(_('Planned today'), [
                 stack.part(key, words[key], counts.get(key, 0), tone) for key, tone in PLANNED_PARTS
@@ -481,6 +487,7 @@ def hours_worked(request):
     return render(request, 'hr/hours_next.html' if is_next(request) else 'hr/hours.html', {
         'title': _('Hours worked'), 'eyebrow': f'{place.heading} · {place.entry.label}', 'base_template': 'app_base.html',
         'hours': found, 'first': found.weeks[0], 'last': found.last, 'query': searched, 'shortened': shortened,
+        'notices_over': [L.notice('shortened', 'warning', _('Only the last %(most)s weeks of these days are shown.') % {'most': HOURS_MOST})] if shortened else [],
         'most': HOURS_MOST, 'attendance_url': reverse(mounted_name('hr:attendancerecord_list', mount_of(request)))})
 
 

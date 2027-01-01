@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n l10n dates folded %}
+{% load i18n l10n dates folded readpage %}
 {% comment %} Company › Administration › Deleted records (core.deleted.deleted), drawn by the server in both looks: one line per deletion,
    newest first, with its way back. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
@@ -19,7 +19,6 @@
     {% if filtered %}<a class="ui-btn" data-variant="ghost" href="{% url 'core:deleted' %}">{% trans "Clear" %}</a>{% endif %}{% endfolded_filters %}
   </form>
 </div>
-<p class="muted">{% trans "Nothing is lost when it is deleted. A record that was deleted comes back with what went along; one that was voided stays readable and is entered again on its page, where the checks run." %}</p>
 {% if rows %}
 <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
   <table class="ui-table">
@@ -44,4 +43,5 @@
   {% if page.has_next %}<a class="ui-btn" data-variant="ghost" href="?{% if kept %}{{ kept }}&amp;{% endif %}page={{ page.next_page_number }}">{% trans "Next" %}</a>{% endif %}
 </span></nav>
 {% endif %}
+{% trans "Nothing is lost when it is deleted. A record that was deleted comes back with what went along; one that was voided stays readable and is entered again on its page, where the checks run." as back %}{% how back figures=False %}
 {% endblock %}

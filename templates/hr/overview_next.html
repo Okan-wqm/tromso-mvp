@@ -62,7 +62,7 @@
 </section>
 </div>
 {% else %}
-<div class="ui-empty"><p class="ui-empty-title">{% trans "Nobody to show" %}</p><p class="ui-empty-text">{% trans "The people of your team appear here with their week in numbers." %}</p></div>
+{% trans "Nobody to show" as title %}{% trans "The people of your team appear here with their week in numbers." as text %}{% include "ui/_empty.html" %}
 {% endif %}
 {% endwith %}
 {% endblock %}

@@ -230,10 +230,11 @@ class ExperimentResource(Resource):
         return {
             'tabs': L.tabs(_('Experiments'), [(f'?view={value}' if value else '?', label, None, context['view'] == value)
                                               for value, label in context['views']]),
-            'notices': [L.notice('trial', 'neutral', _(
-                'A trial of one species on one site: its groups, their replicates and the tanks and days each is booked '
-                'to. A draft reserves its tanks; starting it fixes its design, and the figures are read from the farm’s '
-                'own records.')), *cls.ending_notice(context['ending'])],
+            'notices': cls.ending_notice(context['ending']),
+            'how': [L.how(_('A trial of one species on one site: its groups, their replicates, and the tanks and days each is booked to.'),
+                          _('What an experiment is'), figures=False),
+                    L.how(_('A draft reserves its tanks. Starting it fixes its design. Its figures are read from the farm’s own records.'),
+                          _('From draft to start'), figures=False)],
             'columns': [L.column('experiment', _('Experiment')), L.column('status', _('Status')), L.column('site', _('Site')),
                         L.column('species', pgettext_lazy('singular', 'Species')), L.column('day0', _('Day 0')),
                         L.column('days', _('Days'), numeric=True), L.column('groups', _('Groups'), numeric=True),
@@ -245,10 +246,9 @@ class ExperimentResource(Resource):
         """[the lead's notice of the shares that end soon], or [] without one (experiments/_shares_ending.html's words)."""
         if not ending:
             return []
-        links = [(each['url'], gettext('Sharing of %(code)s') % {'code': each['experiment'].code}) for each in ending]
-        return [L.notice('ending', 'warning', words.THEY_END_BY_THEMSELVES, links[0], links[1:],
-                         title=words.SHARES_THAT_END_SOON,
-                         items=[f"{each['experiment'].code} · {line}" for each in ending for line in each['lines']])]
+        link = (ending[0]['url'], gettext('Sharing of %(code)s') % {'code': ending[0]['experiment'].code}) if len(ending) == 1 else None
+        return [L.notice('ending', 'warning', words.SHARES_END_SOON, link,
+                         items=[(f"{each['experiment'].code} · {line}", each['url']) for each in ending for line in each['lines']])]
 
     @classmethod
     def recorded(cls, obj):

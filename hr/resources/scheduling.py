@@ -202,7 +202,11 @@ class SchedulingSettingsResource(Resource):
     def filter_list(cls, request, objects):
         coming = Holiday.objects.filter(day__gte=site_today(None)).select_related('site')
         shown = list(coming[:cls.HOLIDAYS])
-        return objects, {'shifts': Shift.objects.all(), 'holidays': shown, 'more_holidays': coming.count() - len(shown),
+        return objects, {'notices_over': [L.notice('looser', 'warning', gettext('%(limit)s: looser than the starting value (%(start)s).') % {
+                             'limit': field.verbose_name, 'start': start}, detail=gettext(
+                                 'The starting value follows the Working Environment Act. This needs a written agreement that allows it.'))
+                             for row in objects for field, start in row.looser()],
+                         'shifts': Shift.objects.all(), 'holidays': shown, 'more_holidays': coming.count() - len(shown),
                          'leave_types': LeaveType.objects.all(), 'working_time_groups': WorkingTimeGroup.objects.all()}
 
     @classmethod

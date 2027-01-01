@@ -99,14 +99,14 @@ def _batches(parts, floors=()):
         return L.cell(str(words.NO_FISH_FOUND_IN_THESE_UNITS_ON), sub=floors)
     lines, chips = [], []
     for part in parts:
-        line = part.batch.code
+        line = part.code
         if part.where:
             line += ' (' + ', '.join(part.where) + (f", {str(words.SHARED_A_UNIT)}" if part.shared else '') + ')'
         if part.withdrawal:
             line += f' · {held_until(part.withdrawal)}'
             lines += [line, str(withdrawal_reason(part.withdrawal))]
             if part.held:
-                chips.append(L.chip('hold', part.batch.code))
+                chips.append(L.chip('hold', part.code))
         else:
             lines.append(line)
     return L.cell(lines[0], sub=[*lines[1:], *floors], chips=chips)

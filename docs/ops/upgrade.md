@@ -44,6 +44,18 @@ version is compared with the new image's, the deploy check and `check_pending_co
   only one that did not fail before is the upgrade's.
 - **Kept messages**: while the heartbeat says that messages wait to be written, it does not stop the ingest
   ([incident.md](incident.md)); `--anyway` goes on past this too, and loses them.
+- **The medicine withdrawals** end where the farm was told, or the upgrade stops. A release can work them out another way
+  (a corrected rule, another reading of the water's temperature). So step 5 writes down the end of every open withdrawal as
+  the release that ran until now works it out, and step 6, after the migrations and before the console and the jobs start,
+  holds the new release's ends against them (README, Landing a change of the withdrawal rule). One that would end earlier
+  stops it there: fish the farm was told to hold would be free to harvest. The lines `EARLIER` name the unit, the batch, the
+  medicine, until when the fish were held and until when they would be. Ask who answers for the fish's medicines; then
+  either keep the longer ends, with the command it prints (`withdrawal_ends compare ... --floor --reason "..."`: each stays
+  as it was until a person lifts it, [incident.md](incident.md)), or let them end earlier with
+  `to <release tag> --withdrawals-end-earlier "<who says so, and why>"`, which goes past the lines that were shown, no
+  others, and is kept in the upgrade's record (`/var/lib/balik/upgrade/record`) and its log. Then the same `to` again. A
+  release from before `withdrawal_ends` cannot be asked: the upgrade says `NOT COMPARED`, goes on, and says it again at its
+  end; look at the open withdrawals yourselves then.
 - **The monitor alerts meanwhile** (the services are stopped, and the heartbeat says so): tell whoever is on call.
 - **The server restarts in the middle**: the record (`/var/lib/balik/upgrade`, outside the checkout) says how far it came.
   `state` and the heartbeat's line `upgrade:` say `HALF DONE` when nobody is running it, and `none recorded` when none ever
@@ -75,19 +87,25 @@ dc config -q                                                       #    WEB_IMAG
 dc build                                                           # 4. the new images; then, the farm still running:
 dc run --rm --no-deps -T release python manage.py check --deploy --fail-level WARNING     # an unsafe setting, and
 dc run --rm --no-deps -T manage python manage.py check_pending_constraints    # rows a new CHECK constraint refuses
-dc stop web jobs alarms ingest                                     # 5. nothing writes while the schema changes
+dc stop web jobs alarms ingest                                     # 5. nothing writes while the schema changes; the ends
+mkdir -p /var/lib/balik/upgrade/ends && docker inspect -f 'WEB_IMAGE={{.Image}}' "$(dc ps -aq web)" > /var/lib/balik/upgrade/web.before
+                                                                   #    of the withdrawals, by the image that ran until now
+dc --env-file /var/lib/balik/upgrade/web.before run --rm --no-deps -T -u root -v /var/lib/balik/upgrade/ends:/ends manage \
+  python manage.py withdrawal_ends dump --out /ends/before.json
 dc exec -T db psql -X -At -U postgres -d balik -c "SELECT clock_timestamp()"      # the moment to go back to: WRITE IT DOWN
 dc exec -T db psql -X -At -U postgres -d balik -c "SELECT pg_current_xact_id()"   # and its WAL goes to the archive,
 dc exec -T db psql -X -At -U postgres -d balik -c "SELECT pg_switch_wal()"        # (wait until it is there: ls -l)
 dc exec -T backup sh /usr/local/lib/balik-backup/agent.sh ship        # then off the server
-dc up -d                                                           # 6. release runs: check --deploy, migrate,
-                                                                   #    rights, static files; then everything starts.
-                                                                   #    dc logs release: "release: done"
+dc up -d release                                                   # 6. check --deploy, migrate, rights, static files
+docker wait "$(dc ps -aq release)"                                 #    0, and dc logs release says "release: done"
+dc run --rm --no-deps -T -u root -v /var/lib/balik/upgrade/ends:/ends:ro manage \
+  python manage.py withdrawal_ends compare /ends/before.json       #    an end that moved EARLIER: stop, see below
+dc up -d                                                           #    then everything starts
                                                                    # 7. dc ps: every service healthy
 dc exec -T db psql -X -At -U postgres -d balik -f /etc/balik/sql/functions.sql -f /etc/balik/sql/limits.sql   # 8.
 sh scripts/check-roles.sh                                          #    the roles hold on the new tables
 dc run --rm --no-deps -T manage python manage.py check --database default --fail-level WARNING   # quiet: core.W003
-                                                                   #    to core.W008, alarms.W001, W002, sensors.W003, W004
+                                                                   #    to core.W008, alarms.W001, W002, farm.W001, sensors.W001 to W004
 sh scripts/heartbeat.sh --say                                      #    no line that did not fail before
 ```
 
@@ -113,6 +131,12 @@ the heartbeat says `backup proof: none yet`. Better at once, by hand, when the u
 **The first release whose firewall script limits the connections of one address** (`PROXY_CONNECTIONS_PER_ADDRESS`,
 [install.md](install.md)): once the code is on the server, `sh scripts/docker-user-rules.sh farm.env` as root puts the rule
 in (the unit does it at the next start of Docker). `farm.env` needs a line only for another number than 500.
+
+**The first release that keeps when a tank moved to another system** (farm 0081), where records were brought along from before it:
+once, when the upgrade is done, `dc run --rm manage python manage.py loop_changes`. It lists the moves the activity log holds from
+before, for fish that are on the farm now; until each is put right on its unit's page (Edit, System: what the line says), the days
+before the move are read from the wrong system's water, a medicine withdrawal's among them. It changes nothing; it is
+done when it says "0 change(s) from before the moves were kept".
 
 `check --database default` also compares the open alarms' queue (`alarm_open`, kept by database triggers) with the
 alarms that have no clearance, both ways (alarms.W001): an open alarm missing from it would never be notified,
@@ -141,7 +165,9 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
 as long as step 1's base backup is on the server (until the next one, `BACKUP_BASE_DAYS`):
 
 - **No migration ran** (a stop before step 6, a release step that refused, a release without one): the old code and images
-  again. Nothing is lost, and it asks nothing.
+  again. Nothing is lost, and it asks nothing. It looks at the database first: one that was moved to another TimescaleDB, or
+  migrated, by hand is none the old release can run on. Then it refuses, before it touches anything, and says what the database
+  holds; the way back is the restore by hand below.
 - **A migration ran**: going back is a restore, to the moment of step 5. **Everything recorded since is lost**: it says from
   when, by the farm's clock, counts the entries of the activity log and the sensor readings since (or says that they could
   not be counted), and does nothing until that moment is typed. It prepares the database of that moment beside the present
@@ -171,7 +197,8 @@ The same by hand, and why:
   except on a partitioned table's index). Do not start the old code on the new schema. Either fix forward (a corrected
   release), or go back:
   1. `dc down` (volumes stay);
-  2. `git checkout <old tag>`, build the old images (or set the old `WEB_IMAGE` tags);
+  2. `git checkout <old tag>`, and the four image lines of `farm.env` (`WEB_IMAGE`, `DB_IMAGE`, `BACKUP_IMAGE`,
+     `INGEST_IMAGE`) back to the old tag; `dc build` when those images are no longer on the server;
   3. put the database back to the moment of step 5: step 1's base backup and the archived WAL up to it, both still on
      the server. Not step 1's dump: what was recorded between steps 1 and 5 is not in it, and its counts would agree.
      ```
@@ -194,7 +221,8 @@ The same by hand, and why:
 
 ## Afterwards
 
-- Old images: `docker image ls balik-web` and remove the release before last (`docker image rm balik-web:<tag>`);
+- Old images: `docker image ls 'balik-*'` and remove the release before last, all four of it
+  (`docker image rm balik-web:<tag> balik-db:<tag> balik-backup:<tag> balik-ingest:<tag>`);
   never `docker system prune` or `docker volume prune` on a farm's server: they remove what nobody named, and a
   stopped service's volume can be the database's.
 - The old static files stay in the `static` volume (pages still open in a browser load their own); they are small.
@@ -218,7 +246,7 @@ first, like a release.
 | The server's OS (kernel, OpenSSL, Docker Engine) | the host | unattended-upgrades (security), the provider's notices | security updates daily by themselves; a reboot in the monthly window (the reboot test below) |
 | PostgreSQL and TimescaleDB | `deploy/db/Dockerfile` (`timescale/timescaledb:<version>-pg17@sha256:...`) | Dependabot (docker, `/deploy/db`), the PostgreSQL quarterly minor releases, TimescaleDB's releases | a minor/patch within the month; a TimescaleDB release needs `ALTER EXTENSION timescaledb UPDATE` (below) |
 | nginx, Mosquitto, cloudflared | `deploy/compose.yml` | Dependabot (docker-compose, `/deploy`) | within the month; a security fix within the week. nginx stays on its stable branch (even minor, 1.30.x): Dependabot proposes its patches only, a new stable branch (each April) is a planned move, the mainline (odd minor) is never taken |
-| Python packages (Django, gunicorn, psycopg, ...) | `requirements.txt`, `docker/requirements.lock` | Dependabot (pip), the `security` CI job (pip-audit) | as for the images; a Django security release within the week |
+| Python packages (Django, gunicorn, psycopg, ...) | `requirements.txt`, `docker/requirements.lock` | Dependabot (pip) for `requirements.txt` only, the `security` CI job (pip-audit) for both | as for the images; a Django security release within the week. Dependabot never makes the lock again, so its pull request is red until a person does, on its branch (README, chemcore, Upgrading): that is part of the week |
 | Rust crates (ingest, chemistry core) | `Cargo.lock` | Dependabot (cargo), cargo deny advisories in CI | with the next release |
 | restic | `deploy/db/Dockerfile` (version and sha256) | restic's releases (not covered by Dependabot) | checked monthly by a person |
 
@@ -233,30 +261,36 @@ Revisions); the update stops with `constraint "..." does not exist` and leaves t
 2.17.2 to 2.32.1). The script takes those triggers off with the project's own
 `manage.py core_rev_drop_hypertable_triggers` (found from `core/rev.py`'s registry), updates every database, makes
 them again with `manage.py core_rev_repair` and needs `manage.py check --database default` quiet; a stop half-way is
-recorded and is finished with `resume`. On a farm's server, from `deploy/`, after `dc build` with the new
-`deploy/db/Dockerfile` (`dc` as above; the superuser `postgres`; `manage.py` as the owner role, in the `release`
-service):
+recorded and is finished with `resume`. On a farm's server `upgrade.sh to` stops in step 4 with "move it first, by hand":
+the release is checked out, its images are built, and the farm still runs on the old one. Then, from `deploy/`, steps 1 and 5
+of "By hand" (a backup; the services stopped, the moment written down and its WAL shipped), and (the superuser `postgres`;
+`manage.py` as the owner role, in the `release` service; the script refuses while a migration is not applied, and
+`TARGET_VERSION` is the release it moves to, 2.32.1 when it is not said):
 
 ```
+dc="docker compose --env-file farm.env"
+$dc run --rm -T --no-deps release python manage.py migrate
 DB_EXEC="$dc exec -T db" DB_USER=postgres RECREATE="$dc up -d db" MANAGE="$dc run --rm -T --no-deps release python manage.py" \
-  sh scripts/timescaledb-move.sh move /var/backups/balik-timescaledb <the new TimescaleDB release>
+  TARGET_VERSION=<the new TimescaleDB release, e.g. 2.33.0> \
+  sh scripts/timescaledb-move.sh move /var/backups/balik-timescaledb <a name for this move>
+sh scripts/upgrade.sh to <release tag>        # goes on from step 4
 ```
 
-(with `dc="docker compose --env-file farm.env"`). Its way back on a farm is going back on the old
-images as in "When it fails" above (so write down the moment of step 5 before the move). The go-live stack workflow tests the script on the development
-database's setup (below), not yet on a farm's stack: the first farm to move does it on a restored copy first.
+Its way back on a farm is a restore on the old images, by hand, as in "When it fails" above, to the moment written down
+before the move. `upgrade.sh back` sees what was moved or migrated by hand, refuses with nothing touched, and says so. The
+go-live stack workflow tests the script on the development database's setup (below), not yet on a farm's stack: the first farm to move does it on a restored copy first.
 
-**One release everywhere (24.11.2026):** TimescaleDB **2.32.1**, the same image by the same digest
+**One release everywhere:** TimescaleDB **2.32.1**, the same image by the same digest
 (`timescale/timescaledb:2.32.1-pg17@sha256:2f5e6969...`), in production (`deploy/db/Dockerfile`), development
-(`docker-compose.yml`), the tests (`scripts/test.sh`) and every CI job that starts a database; this branch
-(`wip/go-live`) made the move, and `sensors.tests.test_timescale` fails when any of them pins another image. What
+(`docker-compose.yml`), the tests (`scripts/test.sh`) and every CI job that starts a database;
+`sensors.tests.test_timescale` fails when any of them pins another image. What
 changed from 2.17.2, found by running the whole suite on each release with CI's `pg_image` input (kept for the next
 bisect): a conflicting row of a multi-row `INSERT ... ON CONFLICT DO NOTHING` into a compressed chunk no longer drops
 the rest of the statement (the ingest keeps writing one row per statement); a continuous aggregate's jobs are listed
 under the aggregate's own name. The tests pin 2.32.1's behaviour only.
 
-**Moving the shared development database at the landing of `wip/go-live`** (the coordinator, nobody else). The same
-PostgreSQL major, so the data volume moves as it is: only the container (the new image) and the extension change.
+**Moving a development database that is still on 2.17.2** (the shared one is moved by the coordinator, nobody else; a
+farm's database, above). `<branch>` is the branch that brings the new image. The same PostgreSQL major, so the data volume moves as it is: only the container (the new image) and the extension change.
 `deploy/scripts/timescaledb-move.sh` holds the exact steps. The go-live stack workflow runs the same script, with the
 same settings, on the development database's setup (steps `tsmove`, `tsback`, `tshalf`, `tsearly`): the 2.17.2 image as
 `docker-compose.yml` starts it (role, database and password `balik`), every migration of the project run on it by the
@@ -297,7 +331,7 @@ docker system df; df -h /c /f                                 # room (below)
 
 **Room, and where everything goes.** Per move, in the backup folder (the script's first argument; for the development
 database `F:/dev/balik-backups/timescaledb`, outside iCloud, so a sync never takes half a dump): two dumps, each about
-the size of the landing backup (`pg_dump -Fc`; the dev `balik` database itself is about 5.7 GB on 25.11.2026,
+the size of the landing backup (`pg_dump -Fc`; the dev `balik` database itself is several GB,
 almost all `sensors_reading`), the facts and check records (a few KB) and
 the roles (a few KB, with password hashes: mode 600, never committed or synced). The way back needs more: a second whole
 copy of the database in a new Docker volume (about `pg_database_size('balik')` above) and the old image (about 1 GB)
@@ -313,13 +347,13 @@ carries the old release's library, so its dump is still one of the old release; 
 included), but nothing gains from it. In this order, in Git Bash, from the main checkout:
 
 ```
-git merge-base --is-ancestor main wip/go-live                 # main must fast-forward: merge main into the branch first
+git merge-base --is-ancestor main <branch>                    # main must fast-forward: merge main into the branch first
 docker stop balik-dev-web                                     # nothing writes from here to the end of the move:
 docker compose --profile alarms stop alarms                   #   between its steps 3 and 6 the revision triggers are off
 docker compose --profile sensors stop sensors-ingest node-red # (mosquitto and db stay up; step 4 recreates db)
-git merge --ff-only wip/go-live                               # main holds this branch (CLAUDE.md, How work lands)
+git merge --ff-only <branch>                                  # main holds the branch (CLAUDE.md, How work lands)
 export MSYS_NO_PATHCONV=1
-IMG=$(sh scripts/testrunner/image.sh build)                   # built the day before: requirements.txt changed (gunicorn)
+IMG=$(sh scripts/testrunner/image.sh build)                   # built the day before
 MANAGE="docker run --rm -i --network balik-ciftligi_default -e DB_HOST=db -e DB_PORT=5432 -v F:/dev/balik-ciftligi:/app -w /app $IMG python manage.py"
 $MANAGE migrate && $MANAGE compile_catalogs && npm run build  # before the move: its check is refused by core.W002
                                                               # (catalogs older than the merged .po files) otherwise

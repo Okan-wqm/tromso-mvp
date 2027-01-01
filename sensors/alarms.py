@@ -35,6 +35,7 @@ from datetime import timedelta
 from django.db import connection, transaction
 from django.utils import timezone
 
+from core import sealing
 from farm.water import parameters as water_parameters, read as water_read, sources as water_sources
 from farm.water.parameters import PH
 
@@ -172,14 +173,16 @@ class OxygenPass:
         return self._known
 
 
-def evaluate(now=None, oxygen=None, off_delay=None):
+def evaluate(now=None, oxygen=None, off_delay=None, works=None):
     """Checks every active rule now, after closing the events of the rules switched off (`close_switched_off`); returns
     how many events opened and closed. `oxygen`: the pass's OxygenPass (one made here without it). `off_delay(severity)`:
     how long a rule must be over before its event closes (the severity's "Clear after", alarms.rules: what the pass and
     check_sensors give; without it at once), so a value on its threshold is one alarm, not one every few seconds (audit of
-    2026-12-26, section D). Opening never waits for it, nor does an event whose place, fish, device or rule is gone."""
+    2026-12-26, section D). Opening never waits for it, nor does an event whose place, fish, device or rule is gone.
+    `works`: the pass's core.sealing.PlaceWorks (one made here without it): no event keeps a value of confidential work it
+    is not of itself."""
     now = now or timezone.now()
-    oxygen = oxygen or OxygenPass(now)
+    oxygen, works = oxygen or OxygenPass(now), works or sealing.PlaceWorks()
     opened_count = 0
     with transaction.atomic():
         closed_count = close_switched_off(now)
@@ -232,9 +235,11 @@ def evaluate(now=None, oxygen=None, off_delay=None):
                 if step.closes:
                     close(event, now)
                     closed_count += 1
+                if value is not None and (step.opens or holds) and works.of_other(
+                        *_spot(binding), state.at, now if step.opens else event.opened_at):
+                    value = None
                 if step.opens:
-                    AlarmEvent.objects.create(rule=rule, channel_no=channel.channel_no, binding=binding, opened_at=now,
-                                              peak=value)
+                    _open(rule, channel.channel_no, binding, now, peak=value)
                     opened_count += 1
                 elif holds:
                     event.peak, event.clear_since = _further(rule, event, value), None
@@ -299,10 +304,30 @@ def place_of(binding):
     return (water_read.EQUIPMENT, binding.equipment_id)
 
 
+def _open(rule, channel_no, binding, at, **said):
+    """Opens an event of `rule` for a channel at the place it was bound to; `said`: its value (`peak`), or since when a handed
+    over one is over (`clear_since`)."""
+    return AlarmEvent.objects.create(rule=rule, channel_no=channel_no, binding=binding, opened_at=at, **said)
+
+
 def close(event, at):
     """Closes an open event at `at` (never before it opened)."""
     event.closed_at = max(at, event.opened_at)
     event.save(update_fields=['closed_at'])
+
+
+def hand_over(event, now):
+    """An open event ended at `now` and begun again at the same place, its "over since" kept: confidential work began or ended
+    there, and an event is who kept the place's on the day it opened (alarms/sources.py `hand_over`). The new one says no
+    value until the channel sends one of its own days."""
+    close(event, now)
+    return _open(event.rule, event.channel_no, event.binding, now, clear_since=event.clear_since)
+
+
+def _spot(binding):
+    """(unit id, system id) of the place a binding holds its channel at, as a cell names one."""
+    point = binding.point
+    return (point.unit_id, point.system_id) if point is not None else (None, binding.system_id)
 
 
 def close_at_place(binding, at):

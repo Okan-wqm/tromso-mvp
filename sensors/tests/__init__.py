@@ -1,12 +1,14 @@
 """Shared setup for the sensors tests: a site, a connection, a payload format, a device and channels made straight in
 the database (the pages have their own tests), and raw SQL helpers for the tables the ingest writes."""
+import base64
+
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 from django.test import TestCase
 
 from farm.models import ProductionDepartment, Site
 from farm.tests.helpers import RECORDER, may_record
-from sensors import quantities
+from sensors import credentials, quantities
 from sensors.models import Channel, Connection, Device, PayloadFormat
 
 
@@ -41,6 +43,13 @@ def rows(sql, params=()):
 def one(sql, params=()):
     found = rows(sql, params)
     return found[0][0] if found else None
+
+
+def signs_in(secret, line):
+    """Whether the broker lets `secret` in on the password-file line `line`, as it asks it: the secret hashed with the line's own
+    salt and count is the line."""
+    _kind, iterations, salt, _digest = line.split('$')[1:]
+    return credentials.hash_secret(secret, base64.b64decode(salt), int(iterations)) == line
 
 
 class SensorsCase(TestCase):

@@ -1,7 +1,7 @@
 # Chapter 10: health — events, treatments, medicine withdrawal, medicated feed, sea lice
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 014a9424 (chapters 6-8 landed), on the branch
-`wip/behaviour-ch09-10`; every claim cites the file and line it was read from.
+Part of the behaviour catalogue (owner, 2026-11-27). Every claim cites the file it was read from; a line number is that of
+`main` 014a9424 (December 2026), so today the named function is further up or down.
 The end-to-end walk of this chapter is `WaterHealthStory.chapter_10` in `farm/tests/story_ch09_10.py`, run by
 `farm/tests/test_e2e_ch09_10.py` after chapters 0-9.
 
@@ -11,9 +11,9 @@ Where the inputs come from:
 - the fasting rules are chapter 6's; the fish and their moves are chapter 7's; the feedings are chapter 8's;
 - the water temperature the degree-days add up is chapter 9's.
 
-Out of scope here: the harvest that a withdrawal warns (chapter 11), the regulatory reports and the disease notice
-(chapter 12a), and **medicine stock**: the owner decided on 2026-12-06 that medicine stock and lots are in the MVP, but
-nothing of it is built (5-G1). Section 10.4 says what is planned.
+Out of scope here: the harvest that a withdrawal warns (chapter 11), and the regulatory reports and the disease notice
+(chapter 12a). The store's side of a medicine (received, moved, counted, written off) is chapter 5's (5.6); what a treatment
+takes from it is in 10.4.
 
 ## 10.1 Pages and actions
 
@@ -26,6 +26,8 @@ All under Operations › Health (config/navigation.py:128-132).
 | Change last day | The course ended on another day: the withdrawal counts from the new last day. A course planned ahead is asked about from its last day on, here, on Treatments and on Production › Overview. | Treatments: Edit | farm/health/views.py:205-223; farm/health/services.py:305-338 |
 | Void treatment | With a reason; its withdrawal goes with it, through the guard. | Treatments: Delete | farm/health/views.py:226-245; farm/health/services.py:341-356 |
 | Health events (`/operations/health/events/`) | Observations, vet or fish-health visits, lab results, rises in mortality: a site, some of its units or the whole site, the signs, the diagnosis and its confirmation, the examination, the closing. Edited on their form; voided with a reason. A listed disease suspected or confirmed and not yet notified raises "Notify Mattilsynet". | Health events: all four | farm/resources/health_event.py:16-45; farm/forms/health.py:156-214; farm/health/lists.py:1-8 |
+| Warnings gone past (`/operations/health/warnings/`) | Every warning of a fast too short or of a medicine withdrawal a person went on past, newest first, with the values they were shown, who and when; filters, 50 a page, a file. | Treatments: Read | farm/handling/gone_past.py |
+| Complete the paperwork (`/operations/health/treatments/<pk>/paperwork/`) | Fills in what a treatment marked "Paperwork missing" lacks. | Treatments: Edit | farm/health/services.py `complete_paperwork` |
 | Sea-lice counts (`/operations/health/lice/`) | The weekly averages per stage of each site at sea against the statutory limit (the latest 12 weeks of counts of each), then every count; Record count; Void. | Sea-lice counts: Read, Create, Delete | farm/health/views.py:296-364; config/access.py:70-71 |
 | A unit's drawer, Health section | Its open health events, its treatments of the last days and its latest sea-lice count, each shown to whoever may read those records (Treatments, Health events, Sea-lice counts: Read), with the dialogs they may use. | each part its own right | farm/health/views.py:389-415 |
 | A unit's drawer, Harvest and handling section | The withdrawal line of its fish, shown to everyone who sees the units: it is food safety. What holds them (the medicine, the method, the course's days, a medicated feed) is said only to whoever may read the course: of fish held by a course in confidential work not shared with the person (fish moved out of a trial's cell), the batch and its end are said and, in place of the course, "What holds them is in confidential work that is not shared with you."; the same on every page, dialog and question that says a withdrawal (12c-G2, core-fixes-6). | Production units: Read | farm/health/views.py:1-8, 391-392; farm/health/withdrawal.py `withheld`, `describe` |
@@ -219,7 +221,9 @@ Treatments list says "0.4 kg from the store: lot S-2611 (TMC-1, 11.12.2026)".
 - **A last day changed**: the old and the new day (farm/health/services.py:327-335).
 - **A void**: "Voided" with its reason (farm/health/services.py:352-353).
 - **The withdrawal guard's acknowledgement**: one per warning, and a critical entry on the record
-  (farm/health/withdrawal.py `_acknowledge`).
+  (farm/health/withdrawal.py `acknowledge`). A harvest or a live delivery that came inside a withdrawal without anybody's
+  write (a probe's day closed late) is found by the server's daily check and answered for afterwards by a command, with a
+  reason: the same acknowledgement, and the critical entry on the harvest itself (services.py `acknowledge_inside`).
 - **What those entries say** (core-fixes-6a-2 B1, 12c-G2's stored half): the warnings gone past ("Handling warnings
   acknowledged", "Withdrawal warnings acknowledged") are stored with the records they name (the course or medicated
   feeding, a fast's feeding, the units, batches and harvests named) and said when read: their writer's words to a reader
@@ -232,7 +236,7 @@ Treatments list says "0.4 kg from the store: lot S-2611 (TMC-1, 11.12.2026)".
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 10-G1 | high (owner-decided, to be built) | **No medicine stock** (5-G1): a treatment's amount is drawn from nothing, a lot's expiry is never checked at a treatment, and a medicine given cannot be traced to its lot. | inventory/models.py:149-191; farm/forms/health.py:252 |
+| 10-G1 | closed (the medicine store, 10.4) | **There was no medicine stock** (5-G1). Now a treatment whose medicine comes from the store takes it there, from a lot that has not expired, and what it used and its lot are on record. A medicine brought for the treatment is not taken from the store: its lots are typed. | inventory/forms.py; farm/health/store.py |
 | 10-G2 | low-medium (chapter 4's 4-G2, walked); closed by the health fixes of 28.12.2026: asked, marked, never refused | **A prescription-only medicine is recorded without a prescription**: the walk's bath with Test Salmosan (prescription only) is taken with no "Prescribed by" and no prescription number, though the form's help says the number is for such a medicine. | farm/forms/health.py:254; farm/health/services.py:228-285 |
 | 10-G3 | **medium** (chapter 8's 8-G3, walked; beside 4-G6, review 09-10, M2) | **A medicated feeding with no in-feed treatment only warns after it is saved, and its hold lapses silently.** The fish are held with an end unknown, which warns at a harvest and holds them for 180 days (the platform setting); from the next day (since LAW-4 not before 500 degree-days) they are not held, with no warning, and the course is listed as unresolved: the same lapse as 4-G6's rule 8. At 3-4 °C, 180 days are 540-720 degree-days, and whether that covers the medicine is unknown, since **a medicated feed names no medicine**: any live in-feed treatment of the unit covering the day gives the hold its end, whatever its medicine (the guard asks once, as the walk's 10.6 shows; nothing compares the treatment's medicine with the feed). Owner questions: ask for the treatment in the feeding's own dialog; a medicated feed names its medicine, and only a treatment with that medicine covers it; one decision with 4-G6 on the lapse. | farm/feeding/views.py:401-404; farm/health/withdrawal.py:62-76, 717-720; farm/models/feed.py |
 | 10-G4 | info (a vet's question, named in the code) | **The degree-days of a withdrawal are the exposed batch's, at its coldest unit, a unit never treated included.** The walk's bath in TT-01 counts at TT-02's 10.5 °C. The safe side, kept until a vet says whether they follow the held fish alone. | farm/health/withdrawal.py:37-40 |

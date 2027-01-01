@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
-  Acknowledge, AuditItem, Button, ChartFrame, Checkbox, FileField, LinkList, PermissionMatrix, RadioGroup, RemoveBox, RowGrid, CheckboxGroup, Chip, EmptyState, ErrorState, Icon, IconButton, LinkButton, LinkTabs, List, ListItem, LoadingState,
+  Acknowledge, AuditItem, Button, ChartFrame, Checkbox, FileField, LinkList, PermissionMatrix, RadioGroup, RemoveBox, RowGrid, CheckboxGroup, Chip, EmptyState, Icon, LinkButton, LinkTabs, List, ListItem, LoadingState,
   Notice, Plate, SelectField, ServerForm, Table, Tabs, TextField, Tile, Tiles,
 } from './index.js';
 import { ICONS } from './icon-shapes.js';
@@ -32,9 +32,7 @@ test('a button is the design system\'s ui-btn in every variant, and busy keeps i
   assert.match(html(<Button size="coarse">Record meal</Button>), /data-size="coarse"/);
 });
 
-test('an icon button is named by its label; a link button is a link', () => {
-  assert.match(html(<IconButton icon="trash" label="Delete Test Site North" tone="danger" />),
-    /class="icon-button icon-button-danger"[^>]*aria-label="Delete Test Site North"|aria-label="Delete Test Site North"[^>]*class="icon-button icon-button-danger"/);
+test('a link button is a link', () => {
   assert.match(html(<LinkButton href="/sites/new/" variant="primary" icon="plus">Add site</LinkButton>),
     /^<a class="ui-btn" data-variant="primary" href="\/sites\/new\/">/);
 });
@@ -77,7 +75,7 @@ test('a table is a named, scrolling region with its figures right, its row statu
   const rows = [{ code: 'SI-02', name: 'Silo 2', kg: '251.8' }, { code: 'FS-01', name: 'Feed store 1', kg: '63,089.3' }];
   const table = html(<Table label="Storage" rows={rows} rowKey={(row) => row.code}
     columns={[{ key: 'name', label: 'Location', rowHeader: true }, { key: 'kg', label: 'On hand (kg)', numeric: true }]}
-    rowStatus={(row) => (row.code === 'SI-02' ? 'warning' : undefined)} actions={() => <IconButton icon="pencil" label="Edit" />}
+    rowStatus={(row) => (row.code === 'SI-02' ? 'warning' : undefined)} actions={() => <LinkButton href="/edit/" icon="pencil">Edit</LinkButton>}
     actionsLabel="Actions" />);
   assert.match(table, /^<div class="ui-table-wrap" tabindex="0" role="region" aria-label="Storage"><table class="ui-table" data-cards="">/);
   assert.match(table, /<th scope="col" class="num">On hand \(kg\)<\/th>/);
@@ -134,6 +132,9 @@ test('a field with the server\'s errors is invalid, says them in words and is de
   assert.match(field, /<ul class="errorlist" id="[^"]+-errors"><li class="ui-field-error"><svg[^>]*>.*<\/svg>Enter nine digits\.<\/li><\/ul>/);
   assert.doesNotMatch(html(<TextField name="n" label="Name" />), /aria-invalid|has-error/);
   assert.match(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /<span class="ui-unit"><input[^>]*inputMode="decimal"[^>]*><span class="ui-unit-label">kg<\/span>/);
+  // a figure that may be below 0 has its ± inside the unit's frame too; any other has none (FBK-4)
+  assert.match(html(<TextField name="o" label="Offset" unit="°C" numeric sign="Change the sign (+/−)" />), /<span class="ui-unit"><span class="ui-sign"><input[^>]*><button type="button" class="ui-sign-key" tabindex="-1" aria-label="Change the sign \(\+\/−\)">±<\/button><\/span><span class="ui-unit-label">/);
+  assert.doesNotMatch(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /ui-sign/);
   assert.match(html(<SelectField name="s" label="Site" options={[{ value: '1', label: 'Test Site North' }]} />), /<select[^>]*><option value="1">Test Site North<\/option><\/select>/);
   assert.match(html(<CheckboxGroup name="x" label="Supplies" options={[{ value: 'f', label: 'Feed' }]} />), /^<fieldset class="field field-set"><legend>Supplies<\/legend>/);
   const form = html(<ServerForm action="/save/" csrfToken="t0k" formErrors={['Two people changed it.']} actions={<Button type="submit">Save</Button>}>x</ServerForm>);
@@ -141,13 +142,12 @@ test('a field with the server\'s errors is invalid, says them in words and is de
   assert.match(form, /role="alert"/);
 });
 
-test('the states say in words what is missing, loading or wrong', () => {
+test('the states say in words what is missing or loading', () => {
   assert.match(html(<EmptyState title="No alarm recipients yet">Nobody is notified.</EmptyState>), /class="ui-empty"><p class="ui-empty-title">No alarm recipients yet/);
   const loading = html(<LoadingState label="Loading the cards…" lines={2} />);
   assert.match(loading, /role="status"/);
   assert.match(loading, /Loading the cards…/);
   assert.equal((loading.match(/ui-skeleton/g) ?? []).length, 2);
-  assert.match(html(<ErrorState title="Cannot be read" retryLabel="Try again" onRetry={() => undefined} />), /role="alert".*Try again/);
   assert.match(html(<Notice tone="ok" onClose={() => undefined} closeLabel="Close">Saved</Notice>), /aria-label="Close"/);
   const chart = html(<ChartFrame title="Oxygen" now="6.50 mg/L" nowStatus="warning" label="Oxygen, 24 h" keys={[{ label: 'Sensor', series: 1 }]}>x</ChartFrame>);
   assert.match(chart, /<span class="ui-chart-now" data-status="warning">6\.50 mg\/L<\/span>/);

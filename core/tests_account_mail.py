@@ -304,6 +304,25 @@ class LanguageTests(AccountMailCase):
         self.assertNotContains(refused, 'This password is too short')
         self.assertNotContains(refused, 'This password is too common')
 
+    def test_the_pages_after_the_password_is_set_are_in_the_persons_language_too(self):
+        """FBK-14: "Password saved", and the sign-in it leads to, were the browser's: nobody is signed in there, so the cookie says
+        it. A person who chose no language leaves the browser's own."""
+        for saved, browser, said in (('nb', 'en', 'nb'), ('tr', 'nb', 'tr'), ('', 'nb', 'nb')):
+            with self.subTest(saved=saved, browser=browser):
+                mail.outbox.clear()
+                get_user_model().objects.filter(username='kari').delete()
+                self.client.force_login(self.admin)
+                _kari, sent = self.invite(**({'language': saved} if saved else {}))
+                self.client.logout()
+                self.client.cookies.clear()
+                asked = {'Accept-Language': browser}
+                opened = self.client.get(link_in(sent), follow=True, headers=asked)
+                done = self.client.post(opened.redirect_chain[-1][0], NEW_PASSWORD, follow=True, headers=asked)
+                self.assertEqual(done.redirect_chain[-1][0], reverse('password_reset_complete'))
+                self.assertContains(done, f'<html lang="{said}"')
+                self.assertContains(self.client.get(reverse('login'), headers=asked), f'<html lang="{said}"')
+                self.assertEqual(settings.LANGUAGE_COOKIE_NAME in self.client.cookies, bool(saved))
+
     def test_without_a_saved_language_the_page_follows_the_browser_and_so_does_a_dead_link(self):
         _kari, sent = self.invite()
         page = self.client.get(link_in(sent), follow=True, headers={'Accept-Language': 'nb'})

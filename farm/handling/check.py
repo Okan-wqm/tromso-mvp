@@ -813,3 +813,11 @@ def acknowledge(record, assessment):
                 rule=warning.rule))
     HandlingAcknowledgement.objects.bulk_create(rows)
     return rows
+
+
+def withdrawals_gone_past(operations):
+    """What the operations of `operations` (ids) went on past, of the withdrawals their own check asked about: [(operation,
+    the batch held, the withdrawal's source, the end it was given for)] by ids."""
+    return HandlingAcknowledgement.objects.filter(
+        operation_id__in=operations, warning=AcknowledgedWarning.WITHDRAWAL, batch__isnull=False).values_list(
+        'operation_id', 'batch_id', 'withdrawal_source', 'withdrawal_until')

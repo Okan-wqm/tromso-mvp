@@ -13,7 +13,6 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -120,7 +119,7 @@ def feeding_records(request):
     if request.GET.get('format') in export.FILES:
         return export.answer(records, request.GET['format'] == 'excel')
     totals = records.aggregate(count=Count('pk'), kilos=read.given(), **export.FIRST_AND_LAST)
-    page = Paginator(records, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = query.paged(records, PAGE_SIZE, request.GET.get('page'))
     rows = list(page.object_list)
     fed = read.batches_fed(rows)
     outside = read.fed_outside(rows)                     # counted at the table's nearest column (8-G1)
@@ -248,7 +247,7 @@ def _by_day(request):
                         'fast': share.end.fast.why(day) if share.end.until is not None else ''} for share in shares],
             'corrections': [{'correction': correction, 'batch': batches[correction.batch_id]}
                             for correction in corrections.get((unit_id, day), [])]})
-    page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = query.paged(rows, PAGE_SIZE, request.GET.get('page'))
     kept = {key: value for key, value in params.items() if value}
     calculated = [row['unit_day'].calculated_kg for row in rows if row['unit_day'] is not None]
     return _page(request, 'farm/feeding_list.html', _context(

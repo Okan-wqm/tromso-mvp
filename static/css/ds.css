@@ -183,7 +183,8 @@
   .ui-filters:not([open]) ~ .ui-filters-said { display: block; flex: 0 1 auto; align-self: center; min-width: 0; margin: 0; color: var(--text-1); font-size: var(--fs-small); font-weight: 600; overflow-wrap: anywhere; }
   .filters:has(> .ui-filters:not([open])) { padding-bottom: 1.25rem; }     /* a card's foot was its last field's margin */
   .filters > .ui-filters[open] { margin-bottom: var(--space-3); }
-  .ui-more { display: block; margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
+  .ui-more { display: block; margin: 0 0 var(--space-4); }
+  .panel-help + .ui-more { margin-top: calc(-1 * var(--space-2)); }     /* up to the text it opens; a notice is a box, with an edge */
   .ui-more > summary { width: fit-content; list-style: none; color: var(--action); font-size: var(--fs-small); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .ui-more > summary::-webkit-details-marker, .ui-more[open] .ui-more-closed, .ui-more:not([open]) .ui-more-open { display: none; }
   .panel-help:has(+ .ui-more:not([open])), .ui-notice:has(+ .ui-more:not([open])) .ui-notice-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -433,7 +434,10 @@
    the octagon and a 2 px critical edge. */
 [data-ui="next"] .field { margin-bottom: 0; display: flex; flex-direction: column; gap: 6px; }
 [data-ui="next"] .form-grid { row-gap: var(--space-4); }      /* a label right under another box is read as that box's */
-[data-ui="next"] .ui-plates .filters > .field { margin-bottom: 1.25rem; }      /* as its button's (components.css .filters-actions) */
+/* A field that stands in its form itself, or in a notice of it, has no grid that keeps it from what follows: it keeps its own
+   margin, as in the classic look (FBK-6). A form that is a grid or a row itself gives the gap. */
+[data-ui="next"] :is(form:not(.filters, .ui-form-grid), .notice) > .field:not(:last-child) { margin-bottom: var(--space-4); }
+[data-ui="next"] .filters > .field { margin-bottom: 1.25rem; }      /* as its button's (components.css .filters-actions) */
 [data-ui="next"] :is(.field label, .field > legend, .field .field-label) { margin: 0; font-size: var(--fs-label); font-weight: 600; line-height: 1.3; color: var(--text-1); }
 [data-ui="next"] :is(.field input:not([type="checkbox"], [type="radio"], [type="hidden"]), .field select, .field textarea, .ui-control, .ui-select, .search input,
     :is(.ui-toolbar, .toolbar, .filters, .filter-bar) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select)) {
@@ -446,6 +450,17 @@
 [data-ui="next"] .errorlist { margin: 0; font-size: var(--fs-small); font-weight: 400; }
 .ui-field-error { display: flex; align-items: flex-start; gap: 6px; }
 .ui-field-error .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); margin-top: 1px; }
+/* the ± button inside a number box that takes a value below 0 (frontend/sign-key.ts): on a touch screen only, whose decimal
+   keypad may have no minus; with a mouse there is a keyboard, and neither the button nor its holder is there */
+.ui-sign { display: contents; }
+.ui-sign-key { display: none; }
+@media (pointer: coarse) {
+  .ui-sign { position: relative; display: flex; flex: 1; min-width: 0; }
+  .ui-sign.ui-sign.ui-sign > input:not([type="hidden"]) { width: 100%; min-width: 7rem; padding-right: 52px; }
+  .ui-sign-key { position: absolute; inset: 1px 1px 1px auto; display: flex; align-items: center; justify-content: center; width: 48px; min-height: 44px; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line-hair); border-radius: 0 var(--radius-control) var(--radius-control) 0; background: transparent; color: var(--text-1); font: inherit; font-size: var(--fs-body-coarse); cursor: pointer; }
+  .ui-sign-key:active { background: var(--surface-sunken); }
+  .ui-sign > :is(:disabled, [readonly]) + .ui-sign-key { display: none; }
+}
 /* a control with its unit inside the frame (Capacity [120,000 | kg]) */
 .ui-unit { display: flex; min-height: var(--h, var(--control-h)); border: 1px solid var(--line-control); border-radius: var(--radius-control); background: var(--surface-sheet); }
 .ui-unit:focus-within { outline: 2px solid var(--action); outline-offset: -1px; }
@@ -457,6 +472,7 @@
 /* a group of boxes */
 .ui-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-1) var(--space-3); }
 .ui-check { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; font-size: var(--fs-small); cursor: pointer; }
+:is(.field, .ui-checks) :is(.check, .ui-check) { overflow-wrap: anywhere; }     /* a name with no place to break, as a heading's (base.css) */
 .ui-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--action); }
 .field .ui-check { display: flex; margin: 0; font-size: var(--fs-small); font-weight: 400; }
 /* the fields of a form, two or more to a row, a wide one across (the drawer's grid) */
@@ -475,7 +491,6 @@
 [data-ui="next"] .ui-chip[data-status="ok"] > span { color: var(--ok-text); }
 [data-ui="next"] .ui-chip[data-state="stale"] { border-color: transparent; background: var(--surface-sunken); color: var(--text-2); }
 .ui-chip[data-status="accent"] { border-color: var(--action); background: none; color: var(--action); }
-.ui-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Tabs: Barlow 600, the action underline 3 px across the tab; a count in a square. */
 [data-ui="next"] :is(.ui-tab, .tab, .view-tab) { padding: 0 var(--space-4); font-family: var(--font-display); font-size: var(--fs-tab); }
@@ -630,7 +645,8 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-tile[data-status="critical"] .ui-tile-label .icon { color: var(--crit); }
 .ui-tile[data-status="warning"] .ui-tile-label .icon { color: var(--warn); }
 /* The new look's label slot: two lines high whatever the label, so a wrapped label never pushes its figure below its
-   neighbours'; a label longer than two lines ends in an ellipsis (its whole text is the title, Tiles.tsx). */
+   neighbours'; a label longer than two lines ends in an ellipsis (its whole text is the title, Tiles.tsx), but
+   on a phone, where no title opens, it wraps whole. */
 [data-ui="next"] .ui-tile > .ui-tile-label { align-items: flex-start; min-height: calc(2em * 1.3); }
 [data-ui="next"] .ui-tile > .ui-tile-label .icon { margin-top: calc((1.3em - var(--icon-inline)) / 2); }
 .ui-tile-label-text { min-width: 0; }
@@ -707,10 +723,9 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-notice-items { margin: var(--space-1) 0 0; padding-left: 1.2em; }
 .ui-notice > .icon-button { width: 32px; height: 32px; margin: -6px -6px -6px 0; border-color: transparent; color: inherit; }
 
-/* ======================================================================================= Empty, loading, error ===
+/* ============================================================================================== Empty, loading ===
    ui-empty: a dashed box that says what is not there yet and why, with the one action that fills it. ui-loading: what
-   is being fetched, in words (never a bare spinner), over skeleton rows that can never read as values. ui-error: what
-   could not be read and what to do (a critical notice with Try again). */
+   is being fetched, in words (never a bare spinner), over skeleton rows that can never read as values. */
 .ui-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-5); border: 1px dashed var(--line-control); border-radius: var(--radius-object); }
 .ui-empty-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-h2); font-weight: 600; line-height: 1.2; }
 .ui-empty-text { margin: 0; max-width: 70ch; color: var(--text-2); font-size: var(--fs-small); text-wrap: pretty; }
@@ -722,7 +737,6 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-skeleton:nth-child(3n+1) { width: 90%; }
 @keyframes ui-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .ui-skeleton { animation: none; } }
-.ui-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 
 /* ================================================================================================= Chart frame ===
    ui-chart: a figure: its head (title, the latest value at the right), the drawing (an svg, or the canvas of an
@@ -935,11 +949,16 @@ a.ui-chart-mark { cursor: pointer; }
 }
 
 /* A tile grid whose tiles are all the same size (data-fixed): a secondary line too long for its tile ends in an ellipsis
-   and keeps its whole text in its title; the label, the figure and a state are never cut (owner, 2026-11-24). */
+   and keeps its whole text in its title, and on a phone wraps whole; the label, the figure and a state are never cut
+   (owner, 2026-11-24). */
 .ui-tiles[data-fixed] { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); }
 .ui-tiles[data-fixed][data-columns="4"] { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
-@media (max-width: 40rem) { .ui-tiles[data-fixed] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ui-tiles[data-fixed] :is(.ui-tile-sub, .ui-tile-sub2, .ui-tile-source) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 40rem) {
+  .ui-tiles[data-fixed] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* a touch has no title to read the rest of a tile's words in: they wrap, whole (FPG-19) */
+  :is(.ui-tile, .ui-tiles[data-fixed]) :is(.ui-tile-label-text, .ui-tile-sub, .ui-tile-sub2, .ui-tile-source) { display: block; overflow: visible; white-space: normal; overflow-wrap: anywhere; -webkit-line-clamp: none; line-clamp: none; }
+}
 
 /* A shift's code (Today, the Shift schedule, Scheduling settings): its tone from the shift (Shift.tone, 1 to 6, the
    tokens --tone-1..6 the classic schedule uses), the code in capitals on a hairline. */
@@ -1002,7 +1021,7 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
   :is(.content, .modal) :is(.ui-seg, .ui-segmented) > :is(a, button), .topbar .user-trigger { justify-content: center; min-width: 44px; min-height: 44px; }
   .icon-button.icon-button, :is(.content, .modal) :is(.ui-btn[data-variant="link"], .roster-add, .roster-paint .shift-chip), :is(.reveal, .language-switch button, .theme-switch button):is(button) { min-width: 44px; min-height: 44px; }
   :is(.content, .modal) label.check.check { min-width: 44px; min-height: 44px; }
-  .content .calc-fields.calc-fields > .field > input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
+  .content .calc-fields.calc-fields > :is(.field, .field > .ui-sign) > input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
   /* a box that stands by itself (the question before an unusual loss is saved) was 18 px, its words above it: its words stand
      beside it, and the whole row ticks it */
   .field:has(> label + input[type="checkbox"]) { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; }

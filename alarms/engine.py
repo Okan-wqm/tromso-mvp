@@ -3,6 +3,8 @@
 1. the sensor rules are checked (sensors/alarms.py `evaluate`) and their events mirrored (alarms/sources.py);
 2. the water limits open and clear their alarms (alarms/sources.py);
 3. each device's clock is judged against the platform's (alarms/clock.py);
+   then an alarm still open when a trial began or ended in its place is raised anew for who keeps it now (alarms/sources.py
+   hand_over);
 4. every open alarm nobody has acknowledged or snoozed gets the notifications of its level (rules added since reach it
    too), and goes on to the next level with a rule that reaches it when its level was notified at least the platform
    owner's escalation time ago (or since its snooze ended), or at once when nobody could be notified at its level;
@@ -21,7 +23,7 @@ from django.db.models import Exists, Max, OuterRef, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from core import elapsed
+from core import elapsed, sealing
 from farm.water import freshness
 from sensors import alarms as sensor_alarms
 
@@ -248,10 +250,13 @@ def run_once(now=None, outside=None, unchecked=None):
     # The silent oxygen probes and where the oxygen is known all the same: read once, for the sensor rules and the
     # alarm system's warnings of this pass (sensors.alarms.OxygenPass).
     oxygen = sensor_alarms.OxygenPass(now)
-    steps = [('sensor rules', lambda: sensor_alarms.evaluate(now, oxygen, rules.off_delay)),
+    # Whose confidential work a place is or was (no alarm of the farm says what a trial measured): read once, likewise.
+    works = sealing.PlaceWorks()
+    steps = [('sensor rules', lambda: sensor_alarms.evaluate(now, oxygen, rules.off_delay, works)),
              ('sensor events', lambda: count(sources.sensor_events())),
-             ('water', lambda: count(sources.water(now, rules, oxygen))),
+             ('water', lambda: count(sources.water(now, rules, oxygen, works))),
              ('device clocks', lambda: count(sources.device_clocks(now, rules))),
+             ('handed over', lambda: count(sources.hand_over(now, works))),
              ('notify', lambda: notify(now, summary, rules))]
     for name, work in steps:
         _step(name, summary, work)

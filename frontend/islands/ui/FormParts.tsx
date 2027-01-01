@@ -4,8 +4,9 @@
 // .file-current), so the same style sheets dress it in both looks, and each posts the same names and values as the old
 // page (core/tests_formpayload.py is the oracle: the payload's controls equal the old markup's). Every word comes from
 // the server; nothing is validated here.
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { offerLinks, watchLinks } from '../../link-list.js';
 import { FieldMark } from './Field.js';
 import { Icon } from './Icon.js';
 
@@ -279,26 +280,30 @@ export interface LinkListProps extends Said {
 }
 
 /** A record's links to records of another table (core.links: the systems a piece of equipment serves): a box per record,
- * the primary one marked, the link's details beside it. Only the rows of the chosen `group` are shown, as the browser
- * guides; the server decides. */
+ * the primary one marked, the link's details beside it. Only the rows of the chosen `group` are offered; the others are
+ * held back with what they hold (link-list.ts, the classic form's rule too), as the browser guides; the server decides. */
 export function LinkList({ name, label, rows, columns, primary, primaryLabel, primaryWords, group, emptyText, help, errors, mark }: LinkListProps) {
   const id = useId();
   const invalid = Boolean(errors && errors.length);
-  const shown = rows.filter((row) => group === undefined || !row.group || row.group.split(' ').includes(group));
+  const list = useRef<HTMLDivElement>(null);
+  const fits = (row: { group?: string | undefined }): boolean => group === undefined || !row.group || row.group.split(' ').includes(group);
+  const shown = rows.some(fits);
+  useEffect(() => (list.current ? watchLinks(list.current) : undefined), []);
+  useLayoutEffect(() => { if (list.current) offerLinks(list.current, (row) => fits(row.dataset)); });
   return (
     <fieldset className={invalid ? 'field field-set has-error' : 'field field-set'} data-wide=""
       aria-describedby={described(id, help, errors)} aria-invalid={invalid || undefined}>
       <legend>{label}<FieldMark mark={mark} /></legend>
-      <div className="links">
-        {shown.length ? (
+      <div className="links" ref={list}>
+        {shown ? (
           <div className="link-head" aria-hidden="true">
             <span className="link-name" />
             {primary ? <span className="link-primary">{primaryLabel}</span> : null}
             {columns.map((column) => <span key={column} className="link-detail">{column}</span>)}
           </div>
         ) : null}
-        {shown.map((row) => (
-          <div key={row.pk} className="link-row">
+        {rows.map((row) => (
+          <div key={row.pk} className="link-row" data-link="" data-group={row.group} hidden={!fits(row)}>
             <label className="check link-name"><input type="checkbox" name={name} value={row.pk} defaultChecked={row.checked} /> {row.label}</label>
             {primary ? (
               <label className="check link-primary">
@@ -309,7 +314,7 @@ export function LinkList({ name, label, rows, columns, primary, primaryLabel, pr
             {row.details}
           </div>
         ))}
-        {shown.length ? null : <p className="link-none">{emptyText}</p>}
+        {shown ? null : <p className="link-none">{emptyText}</p>}
       </div>
       <Described id={id} help={help} errors={errors} />
     </fieldset>

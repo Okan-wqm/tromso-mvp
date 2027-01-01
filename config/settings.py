@@ -21,6 +21,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
+def _env(name, default):
+    """A setting from the environment. Empty is not set: the farm's stack hands every setting on, empty when farm.env leaves it
+    out (deploy/compose.yml), and its default is the one here."""
+    return os.environ.get(name) or default
+
+
 def _secret(name, default=''):
     """A secret from the environment: the variable `name`, or the first line of the file `name`_FILE names (a Docker
     secret, deploy/compose.yml), so that no secret has to stand in a production container's environment. Both set, or
@@ -330,7 +336,7 @@ KNOWLEDGE_READ_AT_ONCE = int(os.environ.get('KNOWLEDGE_READ_AT_ONCE') or max(1, 
 # sees it. MAIL_MUST_SEND is what that check reads: DEBUG as it was read here (the test runner turns DEBUG off).
 MAIL_MUST_SEND = not DEBUG
 # The mailer's own timeout is for each step of the SMTP conversation; core.accountmail holds the whole mail to it.
-MAIL_SEND_SECONDS = int(os.environ.get('EMAIL_TIMEOUT', '30'))
+MAIL_SEND_SECONDS = int(_env('EMAIL_TIMEOUT', '30'))
 # The account e-mails leave after the request that causes them, on a worker thread (core.accountmail). The tests run
 # the worker's jobs in the request instead (config.test_runner): their uncommitted rows are not another thread's to read.
 MAIL_IN_BACKGROUND = True
@@ -369,11 +375,11 @@ PUBLIC_BASE_URL = os.environ.get('PUBLIC_BASE_URL', 'http://127.0.0.1:8047' if D
 # seconds: one lifetime for both, as both are the same token). A day: long enough to open a mail the next morning,
 # and a person whose link has expired asks for a new one themselves ("Forgot your password?") or the admin sends the
 # invitation again.
-PASSWORD_RESET_TIMEOUT = int(os.environ.get('ACCOUNT_LINK_HOURS', '24')) * 3600
+PASSWORD_RESET_TIMEOUT = int(_env('ACCOUNT_LINK_HOURS', '24')) * 3600
 
 # How many password reset mails one account is sent in an hour, whoever asks: more requests are answered like every
 # other and send nothing (core.accountmail.reset), so nobody's inbox is flooded through the form.
-PASSWORD_RESET_MAILS_PER_HOUR = int(os.environ.get('PASSWORD_RESET_MAILS_PER_HOUR', '3'))
+PASSWORD_RESET_MAILS_PER_HOUR = int(_env('PASSWORD_RESET_MAILS_PER_HOUR', '3'))
 
 # The account e-mails' lines in the server's log (a mail that did not go out, requests held back or dropped): a reset
 # that failed shows nowhere else but on its account_mails row, so they do not depend on Python's last-resort handler
@@ -425,8 +431,8 @@ SESSION_COOKIE_SECURE = _production
 CSRF_COOKIE_SECURE = _production
 CSRF_FAILURE_VIEW = 'core.views.not_saved'
 SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600')) if _production else 0
-SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_HSTS_INCLUDE_SUBDOMAINS', '1') == '1'
-SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_HSTS_PRELOAD', '0') == '1'
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _env('DJANGO_HSTS_INCLUDE_SUBDOMAINS', '1') == '1'
+SECURE_HSTS_PRELOAD = _env('DJANGO_HSTS_PRELOAD', '0') == '1'
 SILENCED_SYSTEM_CHECKS = [] if SECURE_HSTS_PRELOAD else ['security.W021']
 # Where the stack's proxy listens, as the release step is told it (deploy/compose.yml): an address anyone may reach is
 # refused (core/checks.py, core.E011) unless the farm's own file accepts it by name.
@@ -512,7 +518,7 @@ ALARM_WORKER = {
     # a pass at least this often, changed or not: what time alone moves (a value going stale, the delays, escalation)
     'sweep': float(os.environ.get('ALARM_WORKER_SWEEP', '15')),
     # no pass finished for this long: the pages and the health check say the alarms are not being checked (3 sweeps)
-    'stale_after': int(os.environ.get('ALARM_WORKER_STALE_AFTER', '45')),
+    'stale_after': int(_env('ALARM_WORKER_STALE_AFTER', '45')),
     # the database unreachable this long: the process exits, and Docker starts it again
     'db_down_exit': float(os.environ.get('ALARM_WORKER_DB_DOWN_EXIT', '60')),
     # the longest wait between two tries while the database is unreachable (the tick, doubled each time, up to this)
@@ -520,9 +526,9 @@ ALARM_WORKER = {
     # passes that failed whole, in a row, before the process exits
     'max_failures': int(os.environ.get('ALARM_WORKER_MAX_FAILURES', '5')),
     # a pass still running after this long: the process exits (a hang), and Docker starts it again
-    'hang_exit': float(os.environ.get('ALARM_WORKER_HANG_EXIT', '120')),
+    'hang_exit': float(_env('ALARM_WORKER_HANG_EXIT', '120')),
     # the worker's own statements: one that runs longer is cancelled, a lock not had in lock_timeout is given up
-    'statement_timeout': float(os.environ.get('ALARM_WORKER_STATEMENT_TIMEOUT', '20')),
+    'statement_timeout': float(_env('ALARM_WORKER_STATEMENT_TIMEOUT', '20')),
     'lock_timeout': float(os.environ.get('ALARM_WORKER_LOCK_TIMEOUT', '5')),
     # how long a transport may take with one notification before the attempt is failed (alarms/outbox.py)
     'send_timeout': float(os.environ.get('ALARM_WORKER_SEND_TIMEOUT', '10')),
@@ -533,6 +539,6 @@ ALARM_WORKER = {
     # deadman_every seconds, each ask given deadman_timeout; a service elsewhere calls on-call when the asks stop.
     # Empty: off (no such service is chosen yet).
     'deadman_url': os.environ.get('ALARM_DEADMAN_URL', ''),
-    'deadman_every': float(os.environ.get('ALARM_DEADMAN_EVERY', '30')),
-    'deadman_timeout': float(os.environ.get('ALARM_DEADMAN_TIMEOUT', '5')),
+    'deadman_every': float(_env('ALARM_DEADMAN_EVERY', '30')),
+    'deadman_timeout': float(_env('ALARM_DEADMAN_TIMEOUT', '5')),
 }

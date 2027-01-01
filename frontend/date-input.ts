@@ -1,7 +1,8 @@
 // The shared date box (core.widgets.DayInput, MomentInput: input[data-date-input="day|moment"]): a text box, never the
 // browser's own date box, which says a date in the browser's language (11/06/2026 09:19 AM). A date is typed and shown the
 // European way in every language (owner rule): dd.mm.yyyy, and HH:MM on the 24-hour clock for a moment; when the box is
-// left, a date in that shape (or ISO) is put with its leading zeros (6.11.2026 9:19 -> 06.11.2026 09:19). Any other shape
+// left, a date in that shape (or ISO) is put with its leading zeros (6.11.2026 9:19 -> 06.11.2026 09:19), and a time that can
+// only mean one is put as it is shown (7.30, 0730 -> 07:30: core.dates.clock_time, the server's own reading). Any other shape
 // (a slash, a dash, a two-digit year) is never reinterpreted: it stays as typed and the server refuses it with the shape it
 // wants (core/dates.py). A moment without its time stays as typed too. No library, no picker.
 
@@ -23,7 +24,7 @@ function day(text: string): { d: number; m: number; y: number } | null {
 }
 
 function clock(text: string): string | null {
-  const found = /^(\d{1,2}):(\d{2})$/.exec(text);
+  const found = /^(\d{1,2})[:.](\d{2})$/.exec(text) ?? /^(\d{2})(\d{2})$/.exec(text);
   if (!found) return null;
   const [hours, minutes] = [Number(found[1]), Number(found[2])];
   return hours < 24 && minutes < 60 ? `${pad(hours)}:${pad(minutes)}` : null;

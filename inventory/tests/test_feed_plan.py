@@ -699,6 +699,25 @@ class KeptPagesTests(FeedPlanWorld, TestCase):
                            language='en')
         keep('feeding-feed-plan-line-en', {'island': 'list-page', 'props': props_of(html, 'list-page')})
 
+    def test_the_widest_table_is_kept_in_both_looks(self):
+        """A long feed and a long site, a lot that expires, an amount with its reorder level, a feed without a delivery time and
+        a batch not counted far enough: what the table of an office screen has to hold (prodrest.pages.ts, 1280 px)."""
+        PlatformSettings.objects.update(feed_plan_cover_days=3)
+        Site.objects.filter(pk=self.bergen.pk).update(name='Bergen Hatchery and Research Station')
+        Feed.objects.filter(pk=self.f1.pk).update(name='Trial diet EPA+DHA 1.0 % 3 mm')
+        Feed.objects.filter(pk=self.f3.pk).update(manufacturer=None)
+        services.receive(self.user, supplier=self.mill, day=self.day(1),
+                         lines=[(self.f2, 'TONIGHT', self.today, self.bergen_store, D(30), None, '')])
+        self.user.groups.add(role('Feed editor', 'change_feed'))
+        url = reverse('inventory:feed_plan')
+        for language in ('en', 'nb', 'tr'):
+            props = props_of(render_next(self.client, url, language=language), 'list-page')
+            self.assertEqual(len(props['table']['rows']), 5)
+            keep(f'feeding-feed-plan-wide-{language}', {'island': 'list-page', 'props': props})
+            html = self.client.get(url, {'ui': 'classic'}).content.decode()
+            keep(f'feeding-feed-plan-classic-{language}', {
+                'look': 'classic', 'html': re.search(r'<main.*?</main>', html, re.S).group(0)})
+
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
 class StockTests(FeedPlanWorld, TestCase):

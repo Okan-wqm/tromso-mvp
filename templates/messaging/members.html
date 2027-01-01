@@ -1,8 +1,9 @@
 {% extends base_template %}
-{% load i18n readpage %}
+{% load assets i18n readpage %}
 {% comment %} A channel's members (messaging.views.members): its owners add people, remove members and make them
    owners; every member can leave. Each button posts one change and the list opens again. In the new look the members
    and the owner's Add members are plates (core/templatetags/readpage.py), Leave channel opens its own page.{% endcomment %}
+{% block extra_head %}<link rel="stylesheet" href="{% asset 'css/messages.css' %}">{% endblock %}
 {% block title %}{{ heading }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}

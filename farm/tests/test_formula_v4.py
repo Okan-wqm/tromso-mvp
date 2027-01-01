@@ -133,7 +133,7 @@ class WordsTests(SimpleTestCase):
         with translation.override('nb'):
             self.assertIn('minst 7 %% over det og mer jo lavere alkaliteten er;', str(messages.JUDGED['co2', 'limits']))
         with translation.override('tr'):
-            self.assertIn('en az %% 7 üstünde, alkalinite ne kadar düşükse o kadar fazla;',
+            self.assertIn('en az %%7 üstünde, alkalinite ne kadar düşükse o kadar fazla;',
                           str(messages.JUDGED['co2', 'limits']))
 
     def test_the_nh3_words_say_up_to_7_percent_and_less_the_higher_the_ph_over_the_whole_range(self):
@@ -179,8 +179,8 @@ class WordsTests(SimpleTestCase):
                        'up to about 7 %% above its best estimate, less the higher the pH.'),
                 'nb': ('opptil omtrent 7 %% over det, mindre jo høyere pH er;',
                        'opptil omtrent 7 %% over det beste estimatet, mindre jo høyere pH er.'),
-                'tr': ('en fazla yaklaşık %% 7 üstünde, pH yükseldikçe daha az;',
-                       'en fazla yaklaşık %% 7 üstünde, pH yükseldikçe daha az.')}
+                'tr': ('en fazla yaklaşık %%7 üstünde, pH yükseldikçe daha az;',
+                       'en fazla yaklaşık %%7 üstünde, pH yükseldikçe daha az.')}
         for language, (judged, on_nbs) in said.items():
             with translation.override(language):
                 for words, phrase in ((str(messages.JUDGED['nh3', 'limits']), judged),

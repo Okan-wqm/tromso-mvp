@@ -54,6 +54,9 @@ EXEMPT = {
                                          'nobody else calls it',
     'farm/health/services.py:lift_floor': 'a withdrawal floor read through its sealed manager first (one the person '
                                           'may not read does not exist for them); it writes no record of a day',
+    'farm/health/services.py:acknowledge_inside': 'harvests found inside a withdrawal, read through their sealed manager '
+                                                  '(withdrawal.unacknowledged: one the person may not read is not theirs to '
+                                                  'answer); it says that they were looked at and writes no record of a day',
     'farm/feeding/assignments.py:save': 'an assignment\'s days span a cell\'s with its batch\'s rows too (a `via` '
                                         'seal, which hidden_places does not answer): today\'s withheld units are '
                                         'refused first (`_refuse_withheld`), and nothing of a day is read before it; '

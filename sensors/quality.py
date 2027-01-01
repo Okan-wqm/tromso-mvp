@@ -31,11 +31,6 @@ BAD_MASK = sum(bit for bit, _name, bad, _text in FLAGS if bad)       # 240
 ALL_BITS = sum(bit for bit, *_rest in FLAGS)                          # 255
 
 
-def is_bad(quality):
-    """Whether a reading of this quality is left out of rollups, latest values and chart lines."""
-    return bool(quality & BAD_MASK)
-
-
 def names(quality):
     """The names of the bits set, in bit order: ['heartbeat', 'late']."""
     return [name for bit, name, _bad, _text in FLAGS if quality & bit]

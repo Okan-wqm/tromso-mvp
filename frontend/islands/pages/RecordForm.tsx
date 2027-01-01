@@ -253,7 +253,7 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
         wide={widget.kind === 'textarea'} placeholder={attr(widget, 'placeholder')}
         type={(['email', 'url', 'password'] as const).find((kind) => kind === widget.kind) ?? (widget.attrs.type === 'tel' ? 'tel' : 'text')}
         numeric={widget.kind === 'number'} min={attr(widget, 'min')} max={attr(widget, 'max')} step={attr(widget, 'step')}
-        maxLength={attr(widget, 'maxlength') ? Number(attr(widget, 'maxlength')) : undefined}
+        sign={attr(widget, 'data-sign')} maxLength={attr(widget, 'maxlength') ? Number(attr(widget, 'maxlength')) : undefined}
         autoComplete={attr(widget, 'autocomplete')} uppercase={widget.attrs['data-uppercase'] !== undefined}
         dateInput={widget.kind === 'day' ? 'day' : moment ? 'moment' : undefined} />;
     }

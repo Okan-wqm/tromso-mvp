@@ -167,6 +167,7 @@ class CardTemplateResource(Resource):
     search_fields = ['name', 'description']
     list_template = 'monitoring/template_list.html'
     form_template = 'monitoring/template_form.html'
+    form_page = True
     icon = 'layout-dashboard'
     page_size = 50
 

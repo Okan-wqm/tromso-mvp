@@ -11,7 +11,6 @@
 .tone-6 { background: var(--tone-6); color: var(--text-1); }
 .tone-7 { background: var(--tone-7); color: var(--text-1); }
 .tone-8 { background: var(--tone-8); color: var(--text-1); }
-.plain-list { margin: 0; padding: 0; list-style: none; display: grid; gap: .375rem; }
 /* The Shift schedule: a table of people and days; a cell is one plan. */
 .week-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 0 0 .875rem; }
 .week-title { min-width: 12rem; text-align: center; }

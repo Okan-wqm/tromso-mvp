@@ -8,6 +8,7 @@ from django.apps import apps
 from django.contrib.auth.models import Group, Permission
 from django.db import connection
 
+from core import roles as core_roles
 from core import checks
 
 from .. import roles
@@ -38,7 +39,7 @@ class PresetRestoreTests(PeopleTestCase):
         """The restore (0010) and the rights the owner gave the Production manager since (0012, F-203) leave each preset
         as it is today but for Names on site, which only a role made since holds (no role a farm had is given it, SINCE): the
         Read on the Team list the old matrix rule added (F-046) is gone and stays gone."""
-        roles.create()
+        core_roles.create(roles.PRESETS)
         for preset in roles.PRESETS:
             give(Group.objects.get(name=preset.name), 'hr.view_employee')
         restore.restore(apps, None)
@@ -85,7 +86,7 @@ class ImpliedReadCheckTests(PeopleTestCase):
         Everyone widen other areas' rows and stand without Read on Employees: Read beside them alone is still listed."""
         from core import access
         self.assertEqual(access.OWN_PAGE, ('crew',))
-        roles.create()
+        core_roles.create(roles.PRESETS)
         self.assertEqual(checks.implied_reads(None), [])                    # the two presets as they are made
         office = Group.objects.create(name='Office staff')
         give(office, 'hr.view_shiftassignment', 'hr.crew_shiftassignment', 'hr.view_attendancerecord')

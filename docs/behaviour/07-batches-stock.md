@@ -1,9 +1,8 @@
 # Chapter 7: batches and stock — stocking, weighing, mortality, cull, transfer, grading and splitting, the book
 
-Part of the behaviour catalogue (owner, 2026-11-27). Drafted read-only at `main` 2793ce7d, its citations moved to
-`main` 16656f18 (2026-12-07) on the branch `wip/behaviour-ch06-08`; every claim cites the file and line it was read
-from. What the walk does is checked by it; the claims on code changed since the draft (fasting, the first day's ration,
-the estimate's credit, a Closed site, the backdating window) were read again; the rest is the draft's reading, cited.
+Part of the behaviour catalogue (owner, 2026-11-27). Every claim cites the file it was read from; a line number is that of
+`main` 16656f18 (2026-12-07), so today the named function is further up or down. What the walk does is checked by it; the rest
+is a reading of the code.
 The end-to-end walk of this chapter is `FeedingStory.chapter_07` in `farm/tests/story_ch06_08.py`, run by
 `farm/tests/test_e2e_ch06_08.py` after chapters 0-6.
 
@@ -16,9 +15,10 @@ Out of scope here:
 
 | Page (address) | Actions | Right | Code |
 |---|---|---|---|
-| Production units (`/operations/units/`) | List of units, with filters for site, kind, status and fish/empty, and each unit's fish, biomass, average, density, capacity, survival and days stocked. A unit's **drawer** shows its batches, the latest operations with Void, its feeding and ration, and Record buttons. Buttons on the page: New batch, then per unit Record mortality, Sampling weigh-in, Transfer / split, Grading, Record cull, Harvest, Deliver fish, Record escape. | Production units: Read = view, Create = record, Delete = void (config/access.py:39-41) | farm/stock/views.py:130-190, 211-296, 429-439; farm/urls.py:21-26 |
+| Production units (`/operations/units/`) | List of units, with filters for site, kind, status and fish/empty, and each unit's fish, biomass, average, density, capacity, survival and days stocked. A unit's **drawer** shows its batches, the latest operations with Void, its feeding and ration, and Record buttons. Buttons on the page: New batch, then per unit Record mortality, Sampling weigh-in, Transfer / split, Grading, Record cull, Harvest, Deliver fish, Record escape, Count correction. | Production units: Read = view, Create = record, Delete = void (config/access.py:39-41) | farm/stock/views.py:130-190, 211-296, 429-439; farm/urls.py:21-26 |
 | New batch (`/operations/units/new-batch/`) | Stock a new batch into one or several units (a row each). | Production units: Create | farm/stock/views.py:317-350; farm/stock/services.py:956-988 |
-| An operation's dialog (`/operations/units/<unit>/<kind>/`) | Record one of the eight kinds above, with a draft refresh for the weighing estimate. | Production units: Create | farm/stock/views.py:493-554 |
+| Stock records (`/operations/units/records/`) | Every stock operation, newest first, with filters for site, unit, batch, supplier, strain, kind, days and voided, Void, Enter again and a file (CSV or for Excel). | Production units: Read; Void: Delete | farm/stock/records.py |
+| An operation's dialog (`/operations/units/<unit>/<kind>/`) | Record one of the nine kinds above, with a draft refresh for the weighing estimate. | Production units: Create | farm/stock/views.py:493-554 |
 | Mortality round (`/operations/units/round/`) | The day's dead of a site, a production department or a system: a row for each batch in a unit with fish, recorded together. | Production units: Create | farm/stock/mortality_round.py; farm/stock/services.py `record_mortality_round` |
 | Batch details (`/operations/units/batch/<pk>/`) | Give a batch its year class and provenance, and answer what medicine its fish were given before they came. | Production units: Create | farm/stock/views.py:594-614; farm/stock/services.py:1012-1041 |
 | Void (`/operations/units/void/<pk>/`) | Void an operation, with a reason. | Production units: Delete | farm/stock/views.py:617-640; farm/stock/services.py:1243-1288 |
@@ -182,11 +182,13 @@ Computed on read, never stored (farm/stock/read.py:1-17; farm/stock/fold.py:1-24
 - fish N = the sum of the live lines;
 - biomass B = the fold's grams / 1000;
 - average = B × 1000 / N;
-- **density = B / water volume (else volume)** (farm/stock/read.py:622-635);
-- **capacity = 100 × B / max biomass** (farm/stock/read.py:638-644);
+- **density = the estimated biomass / water volume (else volume)**: the book's biomass grown by the feed since the last
+  measured weight, up to each day's ration (7-G12; farm/stock/read.py `UnitStock.held_kg`, `density`);
+- **capacity = 100 × the estimated biomass / max biomass** (farm/stock/read.py `UnitStock.capacity`);
 - **survival = 100 × (1 − deaths / fish in)** over the current stay (fish in: as every recount since corrected them,
   fewer or more; so are the batch's fish stocked below, audit STK-9), "Survival here"; culls are not deaths (owner decision
-  Q2) (farm/stock/read.py `BatchShare.survival`, `UnitStock.survival`); never shown, nor the stay's losses, to a person
+  Q2), and fish taken as samples are left out of both figures, so taking them moves the survival by nothing
+  (farm/stock/survival.py) (farm/stock/read.py `BatchShare.survival`, `UnitStock.survival`); never shown, nor the stay's losses, to a person
   who may not read every line of the stay (a death in a trial tank's past cell: "part of this stay is in confidential
   work", `BatchShare.stay_seen`; core-fixes-4 REVIEW-1 M5, experiments/tests/test_batch_survival_sealed.py);
 - **batch survival = 100 × (1 − the batch's deaths / its fish stocked)** since its stocking, in every unit (since the
@@ -287,7 +289,7 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_07).
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 7-G1 | low-medium | **No page shows a batch's past.** The Batch plan (Operations › Harvest › Production plans › Batch plan) shows the units a batch is in **now**, with their plan ahead (farm/harvest/views.py:181-193; farm/harvest/batch_plan.py:97-108). No page in the files read lists a batch's operations across units, or its life since stocking. A farm tracing a batch reads the units' drawers. | farm/stock/views.py; farm/urls.py:21-27 |
+| 7-G1 | low | **No page sums up a batch's life.** Stock records (7.1) lists a batch's operations across all its units, chosen by its batch filter; the Batch plan (Operations › Harvest › Production plans › Batch plan) shows the units it is in **now**, with their plan ahead. Its growth, feed and losses since stocking stand on no page of their own. | farm/stock/records.py; farm/harvest/batch_plan.py |
 | 7-G2 | closed (core-fixes-4; red in run 48843527281): "Survival here" and "Batch survival" since its stocking, each named | Before core-fixes-4: **Survival is per unit stay, never per batch** (stock read and batch plan read; a grep finds no batch survival in farm/harvest). After a split, TT-02 reads 100 % while the batch lost 2 % before it was moved. There is no batch-level survival in the book. | farm/stock/read.py:400-401, 549-550; farm/stock/fold.py:173-178 |
 | 7-G3 | closed (core-fixes-4; red in run 48843527281): the measured day kept for every way in, "as stocked <day>" for a stocking | Before core-fixes-4: **"Last weighed" is cleared on every arrival into an empty share** except an opening balance: a stocking, fish moved in by a plain transfer and fish graded in. The drawer and the meal board then say "as stocked" (TT-02 "60 g as stocked": weighed on 03.12 in TT-01, never stocked at 60 g; TT-03 "75 g as stocked", measured at the grading). The estimate does carry the measured day (chapter 8), and the regulatory biomass report reads it there. Carry the measured day through transfers, or print the estimate's. | farm/stock/fold.py:174-175; templates/farm/_unit_drawer.html:46; templates/farm/_meal_board_table.html:42 |
 | 7-G4 | low-medium | **A weighing's spread is not kept.** A sample is reduced to its average, and lots keep a weighing's spread only as a share (sizes.py). Coefficient of variation, the usual grading trigger, cannot be shown. | farm/stock/services.py:909-925; farm/stock/sizes.py:9-11 |

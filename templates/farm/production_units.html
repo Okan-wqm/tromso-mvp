@@ -77,6 +77,7 @@
             <th scope="col" class="sticky-first">{% trans "Unit" %}</th>
             <th scope="col">{% trans "Batch" %}</th>
             <th scope="col" class="num">{% trans "Fish" %}</th>
+            <th scope="col" class="num"><abbr title="{% trans "Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is later, and the share of the fish that were in it. By day, the oldest first: a dash is a day with none recorded, which does not say that none died. Culled fish, fish taken as samples and escaped fish are not counted" %}">{% trans "Dead fish" %}</abbr></th>
             <th scope="col" class="num">{% trans "Avg. weight" %}</th>
             <th scope="col" class="num">{% trans "Biomass" %}</th>
             <th scope="col">{% trans "Density · capacity" %}</th>
@@ -114,6 +115,7 @@
               {% endif %}
             </td>
             <td class="num">{{ stock.count|fish }}</td>
+            <td class="num">{{ row.dead.0 }}{% for line in row.dead.1 %}<span class="ui-sub is-words">{{ line }}</span>{% endfor %}</td>
             <td class="num">{{ stock.avg_weight_g|grams }}</td>
             <td class="num">{{ stock.held_kg|kilos }}</td>
             <td>

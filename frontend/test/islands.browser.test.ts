@@ -139,6 +139,21 @@ test('the islands\' component library in a browser', { skip: skipWithout(BROWSER
       await tab.waitForSelector('#series-full .ui-chart-mark');
       assert.equal(await tab.locator('#series-full a.ui-chart-mark[href="#calibrated"]').count(), 1);
       assert.equal(await tab.locator('#series-full g.ui-chart-mark[tabindex="0"][aria-label="04:30 · O₂ 6.2 mg/L"]').count(), 1);
+      // a value with a gap on both sides is a dot of its own, the first and the last beside a gap too: three, read from the
+      // pixels in the line's colour (a line through one point draws nothing)
+      await tab.waitForSelector('#series-alone canvas');
+      assert.deepEqual(await tab.$eval('#series-alone canvas', (drawn) => {
+        const canvas = drawn as HTMLCanvasElement;
+        const colour = getComputedStyle(canvas).getPropertyValue('--chart-s1').trim();
+        const [r, g, b] = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16)) as [number, number, number];
+        const { data, width } = (canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, canvas.width, canvas.height);
+        const columns = new Set<number>();
+        for (let at = 0; at < data.length; at += 4) {
+          if (data[at + 3]! > 200 && Math.abs(data[at]! - r) + Math.abs(data[at + 1]! - g) + Math.abs(data[at + 2]! - b) < 12) columns.add((at / 4) % width);
+        }
+        const sorted = [...columns].sort((left, right) => left - right);
+        return sorted.filter((column, at) => at === 0 || column - sorted[at - 1]! > 2).length;
+      }), 3);
       await tab.waitForSelector('#series-listed .ui-chart-mark');
       assert.equal(await tab.locator('#series-listed .ui-chart-mark[aria-hidden="true"]:not([tabindex])').count(), 1);
       assert.equal(await tab.locator('#series-listed a').count(), 0);
@@ -233,8 +248,8 @@ test('the islands\' component library in a browser', { skip: skipWithout(BROWSER
         const rows = await tab.evaluate(() => new Set([...document.querySelectorAll('[aria-label="Company today"] .ui-tile')]
           .map((tile) => Math.round(tile.getBoundingClientRect().top))).size);
         assert.equal(rows, width === 1440 ? 1 : 3);
-        // a tile's label has a slot of two lines: the figures of a row stand level whatever their labels' length, and a
-        // label longer than its slot is clamped with its whole text kept as its title
+        // from a small tablet's width a tile's label has a slot of two lines: the figures of a row stand level whatever their
+        // labels' length, and a label longer than its slot is clamped with its whole text kept as its title
         const level = await tab.evaluate(() => {
           const tiles = [...document.querySelectorAll('[aria-label="Label slot"] .ui-tile')];
           const byRow = new Map<number, Set<number>>();
@@ -247,8 +262,13 @@ test('the islands\' component library in a browser', { skip: skipWithout(BROWSER
           return { offsets: [...byRow.values()].map((each) => each.size), clamped: long ? long.scrollHeight > long.clientHeight : false,
             title: long?.title ?? '' };
         });
-        assert.ok(level.offsets.every((size) => size === 1), `figures not level: ${JSON.stringify(level.offsets)}`);
-        assert.ok(level.clamped, 'the long label is not clamped');
+        if (width === 390) {
+          // a touch opens no title: there the label is written whole, and its figure stands under it (FPG-19)
+          assert.ok(!level.clamped, 'the long label is cut on a phone');
+        } else {
+          assert.ok(level.offsets.every((size) => size === 1), `figures not level: ${JSON.stringify(level.offsets)}`);
+          assert.ok(level.clamped, 'the long label is not clamped');
+        }
         assert.match(level.title, /^QoS 0 messages dropped on a full queue of the ingest/);
         if (process.env.SHOTS) {
           mkdirSync(process.env.SHOTS, { recursive: true });

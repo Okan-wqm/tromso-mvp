@@ -289,6 +289,14 @@ class ReadyRoleCommandTests(TestCase):
         self.assertFalse(role.permissions.exists())
         self.assertEqual(AuditLog.objects.filter(entity_type='role').count(), 2)
 
+    def test_one_there_is_in_another_language_is_not_made_again(self):
+        """Two roles of the same rights: one is taken off a person, and the other still opens the pages (OPS-8)."""
+        self.run_it('production-manager')
+        self.assertIn('Production manager: exists, kept as it is.', self.run_it('production-manager', '--language', 'nb'))
+        self.run_it('store-keeper', '--language', 'tr')
+        self.assertIn('exists, kept as it is.', self.run_it('store-keeper'))
+        self.assertEqual(Group.objects.count(), 2)
+
     def test_a_name_there_is_not_makes_nothing_at_all(self):
         with self.assertRaisesMessage(CommandError, 'No such ready role: captain.'):
             self.run_it('hr', 'captain')

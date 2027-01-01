@@ -22,7 +22,6 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import BadRequest, ValidationError
-from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -31,9 +30,10 @@ from django.utils import formats, timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext
 
-from core import already, navigation, ui
+from core import already, navigation, readable, ui
 from core.crud import done, render_page
 from core.dates import on_clock, on_clock_or_earlier, read_day, read_moment
+from core.query import paged
 from core.widgets import EXAMPLE
 
 from ..forms.water import (CalculatorForm, RoundForm, RoundRowForm, RoundScopeForm, SampleVoidForm, WaterSampleForm,
@@ -316,7 +316,7 @@ def _history_file(request, site, place):
 def _history(request, site, place):
     """The history's context: the samples `_span` chooses, paged in the database and only the page's judged."""
     span = _span(request, site, place)
-    page = Paginator(span.judged if span.alerts_only else span.samples, PAGE_SIZE).get_page(request.GET.get('page'))
+    page = paged(span.judged if span.alerts_only else span.samples, PAGE_SIZE, request.GET.get('page'))
     if not span.alerts_only:
         page.object_list = read.history(list(page.object_list))
     columns = _columns([row.readings for row in page.object_list])
@@ -482,6 +482,9 @@ def calculator_report(request):
     data, _filled = _calculator_data(request.GET)
     context = _calculator_context(request, data, all_layers=True)
     context['generated_at'] = timezone.now()
+    # the values entered, each as its box says it: a choice by its words, a number in the language of the page
+    context['entered'] = [(field.label, said) for tab in context['form'].tabs() if tab['key'] not in ('reagents', 'simulator')
+                          for field in tab['fields'] if (said := readable.said_of(field)) and not said['empty']]
     context['printing'] = True        # on paper nothing is folded away (the new look's <details> stay out)
     return render(request, 'farm/water_calculator_report.html', context)
 

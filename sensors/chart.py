@@ -1,6 +1,7 @@
 """A sensor chart as server-rendered SVG (no chart library, as the Deffeyes chart): the mean of each bucket as a line,
 its lowest and highest as a band, the gaps shaded (a gap is never bridged: the line breaks there), the manual and lab
-samples as points, the moments a sensor was moved or calibrated as marks, and a header that names what the buckets are
+samples as points, a bucket with a gap on both sides as a dot over the bar of its lowest to highest (a line and a band of one
+point draw nothing), the moments a sensor was moved or calibrated as marks, and a header that names what the buckets are
 (stored values, five-minute or hourly summaries, the site's days). Every word is a translated string; every value
 the person typed (a unit's code) is escaped."""
 from django.utils import formats, timezone
@@ -85,9 +86,15 @@ def draw(chart, title):
         middle = [(x(b.start + (b.end - b.start) / 2), b) for b in run]
         band = [f'{_number(px)},{_number(y(b.vmax))}' for px, b in middle] + [
             f'{_number(px)},{_number(y(b.vmin))}' for px, b in reversed(middle)]
-        parts.append(f'<polygon class="chart-band" points="{" ".join(band)}"/>')
-        line = ' '.join(f'{_number(px)},{_number(y(b.avg))}' for px, b in middle)
-        parts.append(f'<polyline class="chart-line" points="{line}"/>')
+        if len(run) == 1:
+            ((px, b),) = middle
+            parts.append(f'<rect class="chart-band" x="{_number(px - 2)}" y="{_number(y(b.vmax))}" width="4" '
+                         f'height="{_number(y(b.vmin) - y(b.vmax))}"/>')
+            parts.append(f'<circle class="chart-point" cx="{_number(px)}" cy="{_number(y(b.avg))}" r="3"/>')
+        else:
+            parts.append(f'<polygon class="chart-band" points="{" ".join(band)}"/>')
+            line = ' '.join(f'{_number(px)},{_number(y(b.avg))}' for px, b in middle)
+            parts.append(f'<polyline class="chart-line" points="{line}"/>')
         for px, b in middle:
             if b.other:
                 parts.append(f'<circle class="chart-other-source" cx="{_number(px)}" cy="{_number(y(b.avg))}" r="2.5">'

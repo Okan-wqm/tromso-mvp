@@ -45,8 +45,8 @@ From an empty server to the sign-in page of one farm. Each farm gets its own ser
   of 480 at another lost most of them without the rule and none with it.
 
   Answers to connections coming in are not NEW, so the published ports keep working. `-C` before `-I`: a rule that is
-  there is never put in twice, so the script runs at every Docker start. After step 2 (the code is on the server), as
-  a unit that runs after Docker and again whenever Docker restarts:
+  there is never put in twice, so the script runs at every Docker start. After step 3 (`farm.env` is filled in: the
+  script refuses to guess its networks), as a unit that runs after Docker and again whenever Docker restarts:
   ```
   # /etc/systemd/system/balik-docker-user.service
   [Unit]
@@ -111,11 +111,14 @@ export SECRETS_DIR=/etc/balik/<farm>/secrets
 sh scripts/make-secrets.sh
 ```
 
-It makes every password and key (random, never printed) and leaves three files for a person:
+It makes every password and key (random, never printed) and leaves four files for a person:
 
 - `email_password`: the SMTP account's password (leave it empty and remove `EMAIL_HOST_PASSWORD_FILE` from `farm.env`
   when the mail server takes no sign-in);
-- `backup.env`: the backup repository's access keys (S3: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`);
+- `backup.env`: the backup repository's access keys (a REST server: `RESTIC_REST_USERNAME`, `RESTIC_REST_PASSWORD`; S3:
+  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`);
+- `backup-ca.crt`: the CA certificate of the backup server, when its certificate is the owner's own
+  ([backup-and-restore.md](backup-and-restore.md)); left empty when it is a public one;
 - `cloudflared.env`: only with Cloudflare Tunnel (`TUNNEL_TOKEN=`).
 
 **Copy `restic_password` and `django_audit_digest_key` into the owner's password safe now.** Without the first no
@@ -143,7 +146,7 @@ backup can ever be read; without the second the activity log's private values ca
 dc build                         # the first time 20-30 minutes (the chemistry core and the ingest are compiled)
 dc run --rm backup init          # the backup repository, once
 dc up -d
-dc ps                            # every service "healthy"; release "exited (0)"
+dc ps -a                         # every service "healthy"; release "exited (0)" (without -a it is not listed)
 dc logs release                  # check --deploy, migrate, rights, static files: "release: done"
 ```
 
@@ -159,6 +162,9 @@ dc exec backup sh /usr/local/lib/balik-backup/agent.sh snapshots
 dc exec proof sh /usr/local/lib/balik-backup/agent.sh proof   # that backup restored into a throwaway database, and counted
 curl -sI https://<SITE_HOST>/accounts/login/                  # 200, Strict-Transport-Security, Content-Security-Policy
 ```
+
+Over the VPN only, with the certificate of the farm's own CA (section 5), curl prints nothing until it is told to trust it:
+add `--cacert <SECRETS_DIR>/proxy-ca/ca.crt`.
 
 Then open `https://<SITE_HOST>` in a browser: the sign-in page.
 

@@ -23,7 +23,7 @@ from ..models import (
 )
 from ..models.feeding_protocol import ProtocolStatus
 from ..stock.dates import local_today
-from .assignment_tab import AssignmentTab
+from .assignment_tab import AssignmentTab, DuplicateView
 
 
 class FeedingProtocolResource(Resource):
@@ -157,7 +157,7 @@ class FeedingProtocolResource(Resource):
         p = cls.url_prefix
         return [*super().urls(),
                 path(f'{p}/<uuid:pk>/table/', ProtocolTableView.as_view(resource=cls), name='feedingprotocol_table'),
-                path(f'{p}/<uuid:pk>/duplicate/', DuplicateView.as_view(resource=cls),
+                path(f'{p}/<uuid:pk>/duplicate/', DuplicateView.as_view(resource=cls, duplicate=protocols.duplicate),
                      name='feedingprotocol_duplicate')]
 
 
@@ -260,22 +260,6 @@ class ProtocolTableView(ResourceView):
                              **{**r.edit_extras(request, obj), 'table_form': form, 'bands': rows})
         response.status_code = 422
         return response
-
-
-class DuplicateView(ResourceView):
-    """A draft copy of a protocol and its table (the add permission), opened for editing."""
-
-    action = 'add'
-
-    def get(self, request, pk):
-        return done(request, reverse(self.resource.url_name('edit'), args=[pk]))
-
-    def post(self, request, pk):
-        r = self.resource
-        copy = protocols.duplicate(request.user, self.get_object(pk), r.snapshot)
-        messages.success(request, _('Copied as “%(protocol)s”, a draft: change it, set it active and assign it.') % {
-            'protocol': copy})
-        return done(request, reverse(r.url_name('edit'), args=[copy.pk]), stay=True)
 
 
 # ---- assignments ----------------------------------------------------------------------------------------

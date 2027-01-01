@@ -237,26 +237,17 @@ def keepers_of(places):
     seal's one day rule, core.sealing.day_on with the cell's `zone`; review 4, R1: no site is read per alarm), and every
     holder of Oversee (a place of (None, None, None): the holders alone). Four statements whatever the number of
     places (review 4, L1): the cells, the leads, the holders, the people."""
-    from zoneinfo import ZoneInfo
     places = list(dict.fromkeys(places))
     if not places:
         return {}
     with sealing.system('the alarms’ fallback'):
-        units = {str(unit) for unit, _system, _moment in places if unit}
-        systems = {str(system) for _unit, system, _moment in places if system}
-        cells = list(SealedCell.objects.filter(Q(unit__in=units) | Q(system__in=systems))
-                     .values_list('unit', 'system', 'from_on', 'until_on', 'work', 'zone'))
-        works = {}
-        for unit, system, moment in places:
-            works[(unit, system, moment)] = {
-                work for cell_unit, cell_system, first, last, work, zone in cells
-                if moment is not None and first <= sealing.day_on(moment, ZoneInfo(zone)) <= last
-                and ((unit and str(cell_unit) == str(unit)) or (system and str(cell_system) == str(system)))}
+        cells = sealing.PlaceWorks()
+        works = {place: cells.at(*place) for place in places}
         every_work = set().union(*works.values())
         leads = {}
         for experiment, user in Member._base_manager.filter(live(), experiment__in=every_work,
                                                              role=Member.Role.LEAD).values_list('experiment', 'user'):
-            leads.setdefault(experiment, set()).add(user)
+            leads.setdefault(str(experiment), set()).add(user)
         overseers = set(holders().values_list('pk', flat=True))
         wanted = overseers.union(*leads.values()) if leads else overseers
         people = {person.pk: person for person in get_user_model()._base_manager.filter(pk__in=wanted, is_active=True)}

@@ -3,6 +3,8 @@ probe's silence raises no alarm for (sensors.W001), the sensor data's storage (s
 topics can name the same message (sensors.W003), and connections whose password file is not a broker's (sensors.W004)."""
 from django.core.checks import Tags, Warning, register
 
+from core.management.owner import OWNER
+
 # How many channels the warning names; the rest are counted.
 NAMED = 10
 
@@ -47,7 +49,8 @@ def storage(app_configs, **kwargs):
         found = problems()
     except DatabaseError:
         return []
-    return [Warning(f"The sensor data's storage: {problem}.", hint='Run `manage.py migrate` (README, Sensors, Storage).',
+    return [Warning(f"The sensor data's storage: {problem}.", hint=f'{OWNER}: the statement it names, or what is missing '
+                    'made again as its migration makes it (README, Sensors, Storage).',
                     id='sensors.W002') for problem in found]
 
 

@@ -112,22 +112,12 @@ def difference(value, decimals=1):
 
 
 def _pips(done, planned, coming):
-    """The pips of `done` meals of `planned`: 'done' each, 'next' for the first to come when a next meal is offered
-    (`coming`), '' for the others; none when none is planned."""
+    """The pips of `done` meals of `planned` as the meal board draws them (docs/design/system, MealBoard): 'done' each, 'next'
+    for the first to come when a next meal is offered (`coming`), '' for the others; none when none is planned. A day's ration
+    given in fewer records leaves no meal "next", four rounds without meals leave all four done while kilos are still due."""
     done = min(done, planned)
     coming = coming and done < planned
     return ['done'] * done + (['next'] if coming else []) + [''] * (planned - done - (1 if coming else 0))
-
-
-@register.filter
-def meal_pips(share):
-    """The day's meals of a batch line as the meal board draws them (docs/design/system, MealBoard): one state per
-    planned meal, 'done' for each meal recorded, 'next' for the first one still to come when there is a next meal, ''
-    for the others; none when no meals are planned. The counts are the line's own (ShareDay.planned_meals, .meals: the
-    meals the records say, a record without them one) and the next meal is the one rule's (ShareDay.next_meal_kg, by the
-    kilos left: 8-G4): a day's ration given in fewer records leaves no meal "next", four rounds without meals leave
-    all four done while kilos are still due. Nothing is worked out here."""
-    return _pips(share.meals, share.planned_meals or 0, share.next_meal_kg is not None)
 
 
 @dataclass(frozen=True)
@@ -146,7 +136,7 @@ class DayMeals:
 
     @property
     def pips(self):
-        """The board's pips of them (`meal_pips`): the meals fed past the plan fill it, 'next' only when a next meal is
+        """The board's pips of them (`_pips`): the meals fed past the plan fill it, 'next' only when a next meal is
         offered; none when none is planned."""
         return _pips(self.meals, self.planned_meals, self.coming)
 
@@ -183,7 +173,6 @@ def day_meals(share):
     return DayMeals(share.fed_meals, share.planned_meals or 0, share.next_meal_kg is not None)
 
 
-@register.filter
 def feed_said(feed):
     """A feed as the meal board says it beside the next meal (both looks): its code and its pellet size ("TF-3, 3 mm"),
     the classic template's words and figure (floatformat "-2"). The monitoring card's "Next meal" box says the same

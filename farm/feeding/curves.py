@@ -1,12 +1,17 @@
 """A feeding table's values over the fish's weight, drawn (owner decision 14 of 2026-11-26: "the interpolation is visible
 in the protocol, as a curve or a table, with the entered band values marked as the anchor points"). The table of them
-is farm/resources/feeding_protocol.py `used_props`; these are its curves, from the same rows (ration.Table.used: the
-functions the ration and the growth read), so a curve can never show another value than the table.
+is farm/resources/feeding_protocol.py `used_props`; these are its curves, from the same functions the ration and the growth
+read (ration.Table.used, used_at), so a curve can never show another value than the table or the meal board.
 
 Three charts over the weight (core/chartprops.py, an arcsinh weight axis: a fry and a grown fish both legible): the
 expected FCR, the uneaten share and the SFR at each temperature column, each a line through the values used (a step at
-each band's edge where the protocol reads that quantity with a step, straight between the anchors where it reads it
-smooth) and the values entered for each band as points at its anchor weight."""
+each band's edge where the protocol reads that quantity with a step; between the anchors where it reads it smooth) and the
+values entered for each band as points at its anchor weight. A value that is linear in grams is a bend on that axis, and the
+chart draws a straight line from one point to the next: with the table's rows alone it drew an SFR up to a third under the one
+fed half way between two bands (FBK-3). So the line is read at more weights than the table lists (`_drawn`)."""
+from decimal import Decimal
+from math import asinh, ceil, sinh
+
 from django.utils.translation import gettext as _
 
 from core import chartprops as C
@@ -15,6 +20,27 @@ from .. import words
 from ..templatetags.feeding import celsius, fcr
 from ..templatetags.stock import percent, weight_decimals
 from .ration import STEP, band_range
+
+
+# How far apart two weights of a line are at most, on the axis drawn (asinh of the weight in g: about a tenth more weight from
+# one to the next). What the straight line between them misses is then under two thousandths of what the value changes by.
+APART = 0.1
+
+
+def _drawn(table, used, decimals):
+    """The Used a line is drawn through: the table's rows (`used`) and, between two of them, more weights, spread evenly over
+    the axis and written with the decimals the chart says a weight with (`decimals`), so that the value read at a weight on
+    the chart is the value at that weight."""
+    drawn = used[:1]
+    for low, high in zip(used, used[1:]):
+        start, end = asinh(low.weight_g), asinh(high.weight_g)
+        pieces = ceil((end - start) / APART)
+        for piece in range(1, pieces):
+            weight = round(Decimal(sinh(start + (end - start) * piece / pieces)), decimals)
+            if drawn[-1].weight_g < weight < high.weight_g:
+                drawn.append(table.used_at(weight))
+        drawn.append(high)
+    return drawn
 
 
 def _anchor_note(used, text):
@@ -42,17 +68,17 @@ def _chart(protocol, key, title, rule, rule_words, lines, unit, value_pattern, d
 
 
 def charts(protocol, table):
-    """The props of a stored table's curves (core.chartprops.charts), from `table.used()`; None without a band."""
+    """The props of a stored table's curves (core.chartprops.charts): the entered points are `table.used()`'s, the lines are
+    read between them too (`_drawn`); None without a band."""
     if not table.bands:
         return None
     used = table.used()
-    weights = [used_at.weight_g for used_at in used]
-    axis = C.quantity_axis('g', C.pattern(_('%(value)s g')),
-                           weight_decimals(min((each for each in weights if each > 0), default=1)), 'asinh')
-    anchors = [each for each in used if each.anchor]
+    decimals = weight_decimals(min((each.weight_g for each in used if each.weight_g > 0), default=1))
+    axis = C.quantity_axis('g', C.pattern(_('%(value)s g')), decimals, 'asinh')
+    anchors, drawn = [each for each in used if each.anchor], _drawn(table, used, decimals)
 
     def line(key, label, colour, value_of):
-        return (key, label, colour, [(each.weight_g, value_of(each)) for each in used],
+        return (key, label, colour, [(each.weight_g, value_of(each)) for each in drawn],
                 [(each.weight_g, value_of(each), each) for each in anchors])
 
     sfr_lines = [line(f'sfr-{index}', words.sfr_at(celsius(temperature)), index + 1,

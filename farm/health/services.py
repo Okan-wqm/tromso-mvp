@@ -880,6 +880,28 @@ def _not_held(moved):
         for held in live[(each.treatment.pk, each.batch_id)])]
 
 
+def acknowledge_inside(user, reason, withdrawal_ack=None):
+    """Says of every harvest and live delivery found inside a medicine withdrawal without a word from anybody
+    (withdrawal.unacknowledged) that a person has looked at it: the guard's own question, asked after the fact. One
+    acknowledgement per harvest and withdrawal, and a critical log entry on each harvest with the reason. It changes no
+    withdrawal, and is refused where a second person must approve, as every going on past a withdrawal is. Returns how many."""
+    access.require(user, TREATMENTS['change'])
+    reason = (reason or '').strip()
+    if not reason:
+        raise ValidationError({'reason': _('Say what was found and who decided.')})
+    with transaction.atomic():
+        found = withdrawal.Change(harvested=withdrawal.unacknowledged())
+        if found.warnings:
+            check.require_acknowledged(found, withdrawal_ack or '', field=withdrawal.FIELD, user=user,
+                                       refused=lambda errors: withdrawal.WithdrawalChanged(found, errors))
+        per_harvest = {}
+        for each in found.harvested:
+            per_harvest.setdefault(each.operation_id, []).append(each)
+        for its in per_harvest.values():
+            withdrawal.acknowledge(user, its[0].line.operation, withdrawal.Change(harvested=its), why=reason)
+    return len(found.harvested)
+
+
 def lift_floor(user, floor, reason, withdrawal_ack=None):
     """Lifts a floor: the withdrawal ends where the days counted put it. Through the withdrawal guard, which asks the
     Released question when fish held today would go to food earlier (and the second person where the setting asks);

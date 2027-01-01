@@ -1,9 +1,9 @@
 # Chapter 12a: the regulatory reports that read the book — what is due, a site set up, the planned-slaughter notice, a listed disease
 
 Part of the behaviour catalogue (owner, 2026-11-27; the plan's chapter 12 split by the coordinator on 2026-12-12: 12a the
-reports, 12b tasks, messages and knowledge, 12c experiments and confidentiality, each its own chapter later). Read from
-the code at `main` 02025776 (feed-plan landed), on the branch `wip/behaviour-ch11-12`; every claim cites the file and
-line it was read from.
+reports, 12b tasks, messages and knowledge, 12c experiments and confidentiality, which has no chapter: README, Research ›
+Experiments). Every claim cites the file it was read from; a line number is that of `main` 02025776 (December 2026), so today
+the named function is further up or down.
 The end-to-end walk of this chapter is `HarvestReportStory.chapter_12` in `farm/tests/story_ch11_12.py`, run by
 `farm/tests/test_e2e_ch11_12.py` after chapters 0-11.
 
@@ -30,6 +30,7 @@ exports the farm figures a report is computed from (config/access.py:76-80).
 | A report (`/reports/<pk>/view/`) | What it says (as filed, once it is; else as the records give it now), what keeps it from being ready, its deadline, the filing form. | reports/resources.py:256-291 |
 | A site's reports of a year (`/reports/year/`) | A site and a year chosen: every period it reports for with where it stands and the way into it, what is still to do, its notices and the yearly duties outside this system. | reports/site_year.py; reports/views.py `year_page` |
 | What changed in its records since it was filed (on a report's page) | The records it read that were made, changed, voided or corrected since, when, by whom and the way to their entries in the activity log; one the reader may not see is only counted. | reports/changed.py |
+| Duties outside this system, Questions for the authority, Loss categories, Causes of loss | The yearly duties a person files elsewhere and records here; the register of what the authority has not answered; the authority's categories of loss, and the category each recorded cause is reported under. Each is explained in the README, Regulatory reports; not walked. | reports/duties.py; reports/resources.py |
 | Record the filing, Correct, Export, Print | A notice's filing is walked (12a.3); a correction, the exports and the print are not. A draft's print page and exports say a count of feeding days outside the feeding table only to whoever has the feeding right and may read every feeding it counts ("Yes" to the others), and carry the hash of what they show; a filed report's are its snapshot, the same for everyone (core-fixes-6a-2 B7). | reports/views.py:1-2, `_content`; reports/compute/common.py `said_to`; reports/urls.py:12-22 |
 
 ## 12a.2 Rules and computed numbers

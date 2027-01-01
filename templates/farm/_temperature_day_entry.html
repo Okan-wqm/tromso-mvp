@@ -1,0 +1,10 @@
+{% load i18n %}{% comment %} The closed temperature day to be worked out again (farm/temperature_day_again.html). Drawn by the classic dialog and, as text blocks (core.formpanels.blocks_of), by the new look's dialog page: one source of its words. {% endcomment %}
+{% with day=row.day %}<p class="confirm-question">{% blocktrans trimmed with place=row.place date=day.day|date:"DATE_FORMAT" %}Work out the water temperature of {{ place }} on {{ date }} again?{% endblocktrans %}</p>
+<ul class="op-lines">
+  <li>{% blocktrans trimmed with mean=day.mean_c|floatformat:2 number=day.channel_no %}Now: {{ mean }} °C (channel {{ number }}){% endblocktrans %} · {% if day.counts %}{% trans "Counts" context "a temperature day" %}{% else %}{% trans "Does not count" %}: {{ row.not_counted }}{% endif %}</li>
+  <li>{{ row.measured }}</li>
+  <li>{{ row.made }}</li>
+  {% if row.voided %}<li>{{ row.voided }}</li>{% endif %}
+</ul>
+<p>{% trans "The day is voided and worked out again from the sensor’s stored readings, by where the sensor was that day and by its range as they are set now. Put those right first, on the sensor’s page. A new calibration does not change readings already stored." %}</p>
+<p>{% trans "If a medicine withdrawal would end earlier by it, or a harvest already recorded would fall inside one, you are asked before anything is saved." %}</p>{% endwith %}

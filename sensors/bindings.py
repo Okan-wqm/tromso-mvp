@@ -207,8 +207,8 @@ class ClosedDaysLeft:
     @property
     def said(self):
         return _('Closed days that hold its readings from after that time: %(places)s. They stay as they are and go on '
-                 'counting as the water there, so a withdrawal of the fish there can end too early. Have them corrected '
-                 'afterwards (manage.py probe_days correct).') % {'places': self.places}
+                 'counting as the water there, so a withdrawal of the fish there can end too early. Have them worked out '
+                 'again afterwards: Water chemistry › Temperature days.') % {'places': self.places}
 
 
 def closed_days_left(ends):

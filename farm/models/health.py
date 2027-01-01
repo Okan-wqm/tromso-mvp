@@ -897,7 +897,8 @@ class ClosingCatchUp(models.Model):
     R1): nothing is freed earlier than the run that began the catch-up, had it closed every day then, followed by the
     normal closings (review 4, R4-4). A clock change ends it: once no place is on its clock, its days are no longer
     pending, the catch-up ends with them not closed, and that is logged as an error (review 4, R4-5). Written with the
-    first step that leaves days to close; never shown, never changed."""
+    first step that leaves days to close, and never changed; Water chemistry › Temperature days says it while it is there
+    (farm/water/degree_days.py `catch_ups`)."""
 
     id = models.BigAutoField(primary_key=True)
     created_at = models.DateTimeField(_('Begun at'), auto_now_add=True)

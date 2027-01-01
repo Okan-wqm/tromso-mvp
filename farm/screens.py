@@ -9,7 +9,7 @@ from .forms import feeding as feeding_forms
 from .forms import stock as stock_forms
 from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
 from .forms.health import LastDayForm
-from .forms.water import MEASURED, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
+from .forms.water import MEASURED, DayAgainForm, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
 from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .handling import gone_past
 from .harvest import views as harvest
@@ -189,7 +189,8 @@ SCREENS = {
     ),
     'WithdrawalAcknowledgement': Screen(
         create=('farm:treatment_record', 'farm:treatment_last_day', 'farm:treatment_void', 'farm:feeding_record',
-                'farm:feeding_void', 'farm:water_record', 'farm:water_round', 'farm:water_void', 'farm:mortality_round',
+                'farm:feeding_void', 'farm:water_record', 'farm:water_round', 'farm:water_void',
+                'farm:temperature_day_again', 'farm:mortality_round',
                 'farm:feeding_round',
                 'farm:stock_harvest', 'farm:stock_transfer', 'farm:stock_void', 'farm:medicine_withdrawals'),
         edit=no('append-only (a database trigger): what the person went on past stays as it was'),
@@ -228,18 +229,22 @@ SCREENS = {
                   'days to close'),
         edit=no('never changed'),
         delete=no('never deleted by hand: the step that closes the last day of the catch-up removes it'),
-        read=gap('no page shows it: the heartbeat says a catch-up under way (deploy/scripts/heartbeat.sh)'),
+        read=(days_page.temperature_days,),
         note='The days a catch-up of probe days began with on one clock, until it has closed them.',
         columns={'*': computed('the clock and the last day that was over and not closed when the catch-up began')},
     ),
     'ProbeDay': Screen(
         create=no('never entered: closed by the daily job (manage.py close_probe_days) from the probe\'s readings, or '
                   'backfilled by a person through the withdrawal guard (manage.py probe_days)'),
-        edit=no('never edited: a correction voids the row and writes a new one'),
-        delete=gap('no page corrects a probe day yet: manage.py probe_days correct does, through the withdrawal guard'),
-        read=(days_page.temperature_days,),
-        note='One closed day of one temperature probe at one place: what the degree-days read of the sensors.',
-        columns={'*': computed('what the probe\'s good readings of the day gave when it was closed, and the hours and '
+        edit=no('never edited: a day worked out again is voided and a new row written'),
+        delete=(days_page.work_out_again,),
+        read=(days_page.temperature_days, days_page.work_out_again),
+        forms=(DayAgainForm,),
+        fills={'DayAgainForm.reason': 'void_reason'},
+        note='One closed day of one temperature probe at one place: what the degree-days read of the sensors. Worked out '
+             'again through the withdrawal guard: voided, with who, when and why, and written anew from the stored readings.',
+        columns={'void_reason': VOIDED,
+                 '*': computed('what the probe\'s good readings of the day gave when it was closed, and the hours and '
                                'the hold it was closed with')},
     ),
     'UnitSystemPeriod': Screen(

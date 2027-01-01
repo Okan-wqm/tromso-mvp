@@ -597,6 +597,16 @@ def _probe_rows(places, days, hours, hold, how, user=None, note=''):
     return rows
 
 
+def _rows_for_a_person(*args):
+    """`_probe_rows` for what a person asked (a backfill, a correction): sensors that could not be read are said in words,
+    with nothing written, never as an error of the server."""
+    try:
+        return _probe_rows(*args)
+    except SensorsUnread:
+        raise ValidationError({NON_FIELD_ERRORS: _('The sensors could not be read, so nothing was changed. Try again '
+                                                   'later.')}) from None
+
+
 def _unwritten(rows):
     """The rows of `rows` whose place, day and channel have no live row yet (a backfilled or corrected day stands)."""
     if not rows:
@@ -847,7 +857,7 @@ def backfill_probe_days(user, *, units, first, last, reason, withdrawal_ack=None
     days = [first + offset * DAY for offset in range((last - first).days + 1)]
 
     def write():
-        rows = _unwritten(_probe_rows(places, days, hours, hold, ProbeDayHow.BACKFILLED, user, reason))
+        rows = _unwritten(_rows_for_a_person(places, days, hours, hold, ProbeDayHow.BACKFILLED, user, reason))
         ProbeDay.objects.bulk_create(rows)
         if rows:
             with audit.source_language():
@@ -892,8 +902,8 @@ def correct_probe_day(user, row, reason, withdrawal_ack=None):
                 raise ValidationError({NON_FIELD_ERRORS: _('This probe day is already voided.')})
             row.voided_at, row.voided_by, row.void_reason = timezone.now(), user, reason
             row.save(update_fields=['voided_at', 'voided_by', 'void_reason'])
-            made = [each for each in _probe_rows([(target, row.point, row.system, clock)], [row.day], hours, hold,
-                                                 ProbeDayHow.CORRECTED, user, reason)
+            made = [each for each in _rows_for_a_person([(target, row.point, row.system, clock)], [row.day], hours, hold,
+                                                        ProbeDayHow.CORRECTED, user, reason)
                     if each.channel_no == row.channel_no]
             ProbeDay.objects.bulk_create(made)
             with audit.source_language():

@@ -47,6 +47,7 @@ urlpatterns += [
     path('operations/water/round/', water.record_round, name='water_round'),
     path('operations/water/void/<uuid:pk>/', water.void_sample, name='water_void'),
     path('operations/water/temperature-days/', days_page.temperature_days, name='temperature_days'),
+    path('operations/water/temperature-days/<int:pk>/again/', days_page.work_out_again, name='temperature_day_again'),
     path('operations/harvests/', harvest.harvests, name='harvests'),
     path('operations/production-plans/batch/', harvest.batch_plan, name='batch_plan'),
     path('operations/production-plans/growth/<uuid:unit_pk>/<uuid:batch_pk>/', harvest.production_plan,

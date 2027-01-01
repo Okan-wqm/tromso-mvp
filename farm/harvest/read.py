@@ -53,7 +53,8 @@ def went_for_food(besides=()):
 def placed(item):
     """THE facility and day a harvest plan counts at (the due list, the report and `day_loads`): the plan's, on the slaughter day it
     gives or the day the fish are to leave; once its harvest is recorded, where and on the day it was, or the slaughter day
-    given when that is later (the fish waited)."""
+    given when that is later (the fish waited). No facility (None) for fish destroyed or sent to ensilage that went to none:
+    such a plan counts at no facility."""
     if not item.done:
         return item.facility, item.slaughter_on or item.date
     record = getattr(item.operation, 'harvest_record', None)
@@ -111,7 +112,7 @@ def day_loads(items):
             Q(facility__in=facilities) | Q(operation__harvest_record__facility__in=facilities),
             kind=PlanKind.HARVEST, cancelled_reason='').select_related('facility', 'operation__harvest_record__facility'):
         facility, day = placed(item)
-        load = loads.get((facility.pk, day))
+        load = loads.get((facility.pk, day)) if facility is not None else None
         if load is not None:
             loads[facility.pk, day] = replace(load, kg=load.kg + (item.planned_kg or 0),
                                               without_kilos=load.without_kilos + (item.planned_kg is None))

@@ -105,7 +105,8 @@ All under Operations › Health (config/navigation.py:128-132).
   1475-1481).
 - It works the withdrawals out before and after the write, in a savepoint, and asks when the write brings a recorded
   harvest inside a withdrawal, or makes the withdrawal of fish held today end earlier, and for a stock operation when it
-  combines held fish with fish that are not. The box carries what was shown; going on is stored and logged as critical
+  combines held fish with fish that are not. Of a harvest it says that medicated fish may have gone to food, or, recorded as
+  not for food, that it is; an outsider to a hidden harvest is told that those who may read it can see which. The box carries what was shown; going on is stored and logged as critical
   (farm/health/withdrawal.py:1482-1497).
 - **A second person**: where the platform owner asks for a second approval of a withdrawal warning, the approval flow
   does not exist yet, so going on is refused (fails closed) (farm/handling/check.py:613-645).

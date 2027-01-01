@@ -16,14 +16,14 @@ from django.db.models import Prefetch, Q
 from django.urls import reverse
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import csvfile, sealing
+from core import csvfile, query, sealing
 from core.crud import render_page
 from core.dates import read_day
 from core.ui import is_next
 
 from ..handling import passed
 from ..harvest import read as harvest_read
-from ..models import Batch, EscapeRecord, OpeningBalance, StockMovement, StockOperation, Supplier, Tank
+from ..models import Batch, EscapeRecord, OpeningBalance, Site, StockMovement, StockOperation, Supplier, Tank
 from ..models.stock import MovementKind, OperationKind
 from . import again, read, said, services
 from .dates import earliest
@@ -85,18 +85,23 @@ def links(user, operations, query, sealed=False, first=None):
 
 
 # ---- the page ----------------------------------------------------------------------------------------------------------
-def _choices():
-    """What the filters offer: the units, batches, sites, suppliers and strains of the lines the person may read."""
+def _choices(params):
+    """What the filters offer: the units, batches, sites, suppliers and strains of the lines the person may read, and the one
+    chosen in `params` when it has no line (core.query.chosen)."""
     units = list(Tank.all_objects.filter(sealing.visible_exists(StockMovement, 'unit'))
                  .select_related('production_department__site').order_by('code'))
     batches = list(Batch.all_objects.filter(sealing.visible_exists(StockMovement, 'batch'))
                    .order_by('-input_date', '-code'))
-    sites = {unit.production_department.site for unit in units} - {None}
-    return {'site': sorted(((str(site.pk), site.name) for site in sites), key=lambda choice: choice[1]),
-            'unit': [(str(unit.pk), f'{unit.code} · {unit.name}') for unit in units],
-            'batch': [(str(batch.pk), f'{batch.code} · {batch.name}' if batch.name else batch.code) for batch in batches],
-            'supplier': [(str(supplier.pk), supplier.name) for supplier in Supplier.all_objects.filter(
-                pk__in={batch.supplier_id for batch in batches if batch.supplier_id}).order_by('name')],
+    found = {'unit': units, 'batch': batches,
+             'site': sorted({unit.production_department.site for unit in units} - {None}, key=lambda site: site.name),
+             'supplier': Supplier.all_objects.filter(
+                 pk__in={batch.supplier_id for batch in batches if batch.supplier_id}).order_by('name')}
+    query.chosen(params, found, {'site': Site.all_objects, 'unit': Tank.all_objects, 'batch': Batch.all_objects,
+                                 'supplier': Supplier.all_objects})
+    return {'site': [(str(site.pk), site.name) for site in found['site']],
+            'unit': [(str(unit.pk), f'{unit.code} · {unit.name}') for unit in found['unit']],
+            'batch': [(str(batch.pk), f'{batch.code} · {batch.name}' if batch.name else batch.code) for batch in found['batch']],
+            'supplier': [(str(supplier.pk), supplier.name) for supplier in found['supplier']],
             'strain': [(strain, strain) for strain in sorted({batch.strain for batch in batches if batch.strain})],
             'kind': [(kind, str(label)) for kind, label in KINDS.items()]}
 
@@ -113,11 +118,10 @@ def _of_kind(kind):
 
 
 def _filtered(params, request):
-    """The operations the filters choose, and the filters' choices. A value that names nothing there is dropped (a stale
-    link shows everything)."""
-    choices = _choices()
-    for key, offered in choices.items():
-        if params[key] not in {value for value, _label in offered}:
+    """The operations the filters choose, and the filters' choices. A value that names nothing is dropped."""
+    choices = _choices(params)
+    for key in ('strain', 'kind'):
+        if params[key] not in dict(choices[key]):
             params[key] = ''
     lookups = {'site': 'unit__production_department__site', 'unit': 'unit', 'batch': 'batch', 'supplier': 'batch__supplier',
                'strain': 'batch__strain'}
@@ -219,9 +223,9 @@ FILE_FIELDS = (
     'unit__production_department__site__name', 'unit__code', 'batch__code', 'batch__species__common_name',
     'batch__supplier__name', 'batch__supplier_batch_ref', 'batch__strain', 'count_delta', 'avg_weight_g',
     'measured_weight_kg', 'sample_count', 'sample_weight_kg', 'size_class', 'reason',
-    'operation__delivery_record__destination', 'operation__harvest_record__facility__name', 'operation__notes',
-    'operation__created_by__username', 'operation__created_at', 'operation__is_deleted', 'operation__deleted_by__username',
-    'operation__deleted_at', 'operation__void_reason', 'operation__replaces_id',
+    'operation__delivery_record__destination', 'operation__harvest_record__facility__name',
+    'operation__harvest_record__purpose', 'operation__notes', 'operation__created_by__username', 'operation__created_at',
+    'operation__is_deleted', 'operation__deleted_by__username', 'operation__deleted_at', 'operation__void_reason', 'operation__replaces_id',
     *(f'operation__{name}' for name in said.ACCEPTED))
 
 
@@ -244,13 +248,14 @@ def _file(operations, params):
              .filter(**{lookup: value for lookup, value in said_of.items() if value not in ('', None)})
              .order_by('-operation__date', '-operation__created_at', '-operation__pk', 'pk'))
     for (operation, day, kind, opening, escape, line, site, unit, batch, species, supplier, supplier_batch, strain, fish,
-         average, weighed, sample_fish, sample_kilos, size, reason, destination, facility, notes, recorder, recorded, voided,
-         voider, voided_at, void_reason, replaces, *accepted) in lines.values_list(*FILE_FIELDS).iterator(chunk_size=csvfile.PART):
+         average, weighed, sample_fish, sample_kilos, size, reason, destination, facility, purpose, notes, recorder, recorded,
+         voided, voider, voided_at, void_reason, replaces, *accepted) in lines.values_list(*FILE_FIELDS).iterator(chunk_size=csvfile.PART):
+        # fish destroyed or sent to ensilage that went to no facility: said, never an empty cell (HRV-LATE-1)
+        to = destination if destination is not None else '' if purpose is None else facility or f'no facility ({purpose})'
         yield (str(operation), day.isoformat(), 'opening' if opening else 'escape' if escape else kind, line,
                names(site or ''), names(unit), names(batch), names(species), names(supplier or ''), names(supplier_batch),
                names(strain), '' if line == MovementKind.WEIGHING else fish, _plain(average), _plain(weighed),
-               _plain(sample_fish), _plain(sample_kilos), names(size), reason,
-               names(destination if destination is not None else facility or ''), names(notes),
+               _plain(sample_fish), _plain(sample_kilos), names(size), reason, names(to), names(notes),
                ' '.join(name for name, ticked in zip(said.ACCEPTED, accepted) if ticked), names(recorder or 'system'),
                _moment(recorded), names(voider or 'system') if voided else '', _moment(voided_at) if voided else '',
                names(void_reason), str(replaces or ''))

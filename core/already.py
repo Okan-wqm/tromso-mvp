@@ -200,7 +200,11 @@ def changed(recorded, now, *forms_):
     only one of them holds, a row only one of them has, included)."""
     fields = {}
     for number, form in _forms(*forms_):
-        for name, field in form.fields.items():
+        # a field the second sending no longer asked (why fish do not go to food, of fish now for food) keeps its words; not a
+        # record it chose: whether the person may read that, its queryset said
+        gone = {name: field for name, field in form.base_fields.items()
+                if name not in form.fields and not isinstance(field, forms.ModelChoiceField)}
+        for name, field in {**form.fields, **gone}.items():
             label = str(field.label or name)
             fields[form.add_prefix(name)] = (field, _('Row %(number)d, %(field)s') % {'number': number, 'field': label}
                                              if number is not None else label)

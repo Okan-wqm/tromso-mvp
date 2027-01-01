@@ -342,11 +342,15 @@ class OverAndHeldAgainTests(TwoWritesAtOnce):
             stock_fish(self.user, self.t1, 100, '30', 30, species=make_species(
                 'LUM', 'Lumpfish', 'Cyclopterus lumpus', cleaner_fish_type='lumpfish'))
         bath_of(self.user, self.t1, self.day(25), degree_days=30)
-        self.b = stock_fish(self.user, self.t1, 1000, '125', 24, species=salmon)
-        stock_services.record_transfer(self.user, source=self.t1, batch=self.b, day=self.day(20),
+        self.b = stock_fish(self.user, self.beside(here), 1000, '125', 24, species=salmon)
+        stock_services.record_transfer(self.user, source=self.beside(here), batch=self.b, day=self.day(20),
                                        legs=[(self.t3, 1000)], reason='density')
         self.facility = make_facility()
         self.assertEqual(self.holding(self.a, self.t3), [])
+
+    def beside(self, _department):
+        """The tank B is stocked in beside fish of A."""
+        return self.t1
 
     def holding(self, batch, unit):
         """The withdrawals of `batch` that hold fish in `unit` today."""
@@ -380,6 +384,21 @@ class OverAndHeldAgainTests(TwoWritesAtOnce):
 class OverAndHeldAgainWithoutLumpfishTests(OverAndHeldAgainTests):
     """The same without cleaner fish in the tank: nothing of it is in force when the sample is saved."""
     LUMPFISH = False
+
+
+class OverAndHeldAgainInAnotherTankTests(OverAndHeldAgainTests):
+    """B was never in the tank that is measured: half of A was moved from T-01 to T-02 the day after the bath, and B was
+    stocked in beside it there. Nothing but A's withdrawal leads from T-01 to B (in T-01 itself the fish that left since
+    the last day measured are asked of by name, `farm.water.services.were_there`)."""
+    LUMPFISH = False
+    t2 = None
+
+    def beside(self, department):
+        if self.t2 is None:
+            self.t2 = make_unit('T-02', department)
+            stock_services.record_transfer(self.user, source=self.t1, batch=self.a, day=self.day(24),
+                                           legs=[(self.t2, 1000)], reason='density')
+        return self.t2
 
 
 class WhatAWriteLocksTests(TestCase):

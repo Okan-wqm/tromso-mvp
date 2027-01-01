@@ -191,6 +191,17 @@ def lines_of_operation(operation):
     return StockMovement.objects.filter(operation=operation).order_by('id')
 
 
+def deaths_on(unit_ids, day):
+    """{(unit id, batch id): [the live mortality lines of `day` in these units, the first entered first]}, each with its
+    operation and who recorded it, as the person looking may read them: what a round's row shows beside the number to enter
+    (farm/stock/mortality_round.py), and what is compared with it at the save (unusual.py)."""
+    found = defaultdict(list)
+    for line in (live_lines().filter(unit_id__in=list(unit_ids), kind=MovementKind.MORTALITY, operation__date=day)
+                 .select_related('operation__created_by').order_by('operation__created_at', 'pk')):
+        found[line.unit_id, line.batch_id].append(line)
+    return found
+
+
 def present(*by, **where):
     """THE definition of "fish present now" (the data-layering audit, M-4): the live lines (`where`: filters of a line,
     such as unit_id__in=...) grouped by `by` (fields of a line: 'unit_id', 'batch_id'), each group with the sum of its

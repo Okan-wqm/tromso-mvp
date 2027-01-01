@@ -3,7 +3,7 @@ saved as a list on a tab of their own."""
 from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 
 from core import audit, formpanels, listprops as L
-from core.crud import Resource, RowList, filter_by
+from core.crud import Resource, RowList, filter_by, offered
 from farm.models import Site
 
 from . import read, services
@@ -68,7 +68,7 @@ class StorageLocationResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        sites = Site.objects.filter(storage_locations__is_deleted=False).distinct().order_by('name')
+        sites = offered(request, 'site', Site.objects.filter(storage_locations__is_deleted=False).distinct().order_by('name'))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'site_id')
         objects, chosen_kind = filter_by(request, objects, 'kind', StorageLocation.Kind.choices, 'kind')
         objects, chosen_status = filter_by(request, objects, 'status', StorageLocation.Status.choices, 'status')

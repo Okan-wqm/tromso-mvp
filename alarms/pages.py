@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 from django.urls import reverse
 from django.utils import formats
-from django.utils.translation import gettext as _, gettext_lazy as _lazy, ngettext
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import listprops as L, navigation
 from core.people import person_name
@@ -20,8 +20,8 @@ from .models import Source
 
 DASH = '—'
 MOST_PEOPLE = 10            # the people What opens most names above its lines (each line names its own, all of them)
-TUNED = _lazy('How long a value must hold before it is an alarm, and how far back it must come before the alarm clears, are set for '
-              'all of them:')
+TUNED = gettext_lazy('How long a value must hold before it is an alarm, and how far back it must come before the alarm clears, '
+                     'are set for all of them:')
 
 
 def moment(value, where):

@@ -16,7 +16,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.translation import gettext as _, ngettext
 
-from core import navigation
+from core import navigation, query
 from core.crud import render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -56,7 +56,7 @@ def _context(**extra):
 
 def _filtered(params, request):
     """The harvest lines the filters choose, newest first, voided ones only when asked for; and the filters'
-    choices. A value that names nothing there is dropped (a stale link shows everything)."""
+    choices. A value that names nothing is dropped (core.query.named)."""
     every = StockMovement.objects.filter(kind=MovementKind.HARVEST)
     lines = every.order_by('-operation__date', '-operation__created_at')
     if params['voided'] != '1':
@@ -72,12 +72,11 @@ def _filtered(params, request):
                'unit': Tank.all_objects.order_by('code'), 'batch': Batch.all_objects.order_by('-input_date', '-code'),
                'species': Species.all_objects.order_by('common_name'),
                'facility': SlaughterFacility.all_objects.order_by('name')}
-    choices = {key: list(rows.filter(pk__in=ids[key])) for key, rows in offered.items()}   # each read once: offered and checked
+    choices = {key: rows.filter(pk__in=ids[key]) for key, rows in offered.items()}
+    chosen = query.chosen(params, choices, offered)             # each list read once: offered and checked
     for key, lookup in lookups.items():
-        if params[key] in {str(choice.pk) for choice in choices[key]}:
-            lines = lines.filter(**{lookup: params[key]})
-        else:
-            params[key] = ''
+        if chosen[key] is not None:
+            lines = lines.filter(**{lookup: chosen[key]})
     choices['food'] = [('yes', _('For food')), ('no', str(words.NOT_FOR_FOOD))]
     if params['food'] not in dict(choices['food']):
         params['food'] = ''

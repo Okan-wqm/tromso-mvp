@@ -368,7 +368,7 @@ def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
     # one walk, its policy reading the fasts of the days ahead too (one read of the planned harvests and transports)
     projection = feeding_read.project([*today, *(leaving.units.keys() - today.keys())], [(unit_id, day) for unit_id, day in today.items()],
                                       ahead_days=horizon_days, measured_from=True)
-    policy = projection.projector.policy
+    policy = projection.policy
     found = {}
     for unit, share in wanted:
         estimate = _estimate(projection, unit, share.batch, today[unit.pk])
@@ -455,7 +455,7 @@ def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=Fals
     points = feeding_read.measured_points(projection, unit.pk, batch.pk)
     chosen = next((point for point in points if point.day == start_day and point.kind != PointKind.CLOSE), None)
     start = chosen.day if chosen is not None else today
-    policy = projection.projector.policy
+    policy = projection.policy
     if chosen is None:
         forecast = replace(_ahead(policy, unit, batch, today, estimate.end_g, share.count, target_g, horizon_days, today,
                                   estimate=estimate, leaving=None if staying else leaving),

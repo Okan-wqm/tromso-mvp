@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, ngettext
 
-from core import already, dialogs, navigation
+from core import already, dialogs, navigation, query
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -66,8 +66,8 @@ def _page(request, template, context, props):
 
 def dialog_url(name, back, unit=None, args=()):
     """A dialog's address that comes back to `back` (and chooses `unit`)."""
-    query = {'next': back, **({'unit': str(unit.pk)} if unit is not None else {})}
-    return f'{reverse(name, args=args)}?{urlencode(query)}'
+    kept = {'next': back, **({'unit': str(unit.pk)} if unit is not None else {})}
+    return f'{reverse(name, args=args)}?{urlencode(kept)}'
 
 
 def _units_with_fish(site=None, production=False):
@@ -112,11 +112,11 @@ def _filtered_treatments(params, request):
         'batch': Batch.objects.order_by('-input_date', '-code'),
         'method': Treatment.Method.choices,
     }
+    chosen = query.chosen(params, choices, {'site': Site.all_objects, 'unit': Tank.all_objects, 'medicine': Medicine.all_objects,
+                                            'batch': Batch.all_objects})
     for key, lookup in (('site', 'units__production_department__site'), ('unit', 'units'), ('medicine', 'medicine')):
-        if params[key] in {str(pk) for pk in choices[key].values_list('pk', flat=True)}:
-            treatments = treatments.filter(**{lookup: params[key]}).distinct()
-        else:
-            params[key] = ''
+        if chosen[key] is not None:
+            treatments = treatments.filter(**{lookup: chosen[key]}).distinct()
     if params['method'] in Treatment.Method.values:
         treatments = treatments.filter(method=params['method'])
     else:
@@ -132,8 +132,7 @@ def _filtered_treatments(params, request):
         treatments = treatments.filter(pk__in=[treatment.pk for treatment in read.last_days_open()])
     elif params['show'] != UNDER_WITHDRAWAL:
         params['show'] = ''
-    batch = choices['batch'].filter(pk=params['batch']).first() if stock_views._is_uuid(params['batch']) else None
-    params['batch'] = str(batch.pk) if batch else ''
+    batch = chosen['batch']
     if batch is not None or params['show'] == UNDER_WITHDRAWAL:
         candidates = list(treatments)
         rows = withdrawal.of_treatments(candidates)
@@ -404,11 +403,10 @@ def _filtered_counts(params, request):
         .order_by('name'),
         'unit': Tank.all_objects.filter(pk__in=LiceCount.objects.values('unit')).order_by('code'),
     }
+    chosen = query.chosen(params, choices, {'site': Site.all_objects, 'unit': Tank.all_objects})
     for key, lookup in (('site', 'unit__production_department__site'), ('unit', 'unit')):
-        if params[key] in {str(pk) for pk in choices[key].values_list('pk', flat=True)}:
-            counts = counts.filter(**{lookup: params[key]})
-        else:
-            params[key] = ''
+        if chosen[key] is not None:
+            counts = counts.filter(**{lookup: chosen[key]})
     for key, lookup in (('from', 'date__gte'), ('to', 'date__lte')):
         day = read_day(params[key], request)
         params[key] = day or ''          # a date: the input shows it as the language writes it

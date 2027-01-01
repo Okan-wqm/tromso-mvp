@@ -255,6 +255,8 @@ SYSTEM_CALLS = {
                                 'it has none of, of rows they may read',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
+    'farm/health/withdrawal.py:_as_stored': 'the withdrawal’s facts: the units a course was given in, whichever of them lies in a '
+                                            'cell today; what is said of them is the person’s (of_treatments)',
     'farm/health/withdrawal.py:_harvest_lines': 'the withdrawal’s facts: the harvests of every unit',
     'farm/health/withdrawal.py:_reached': 'the withdrawal’s facts: where the treated fish went',
     'farm/health/withdrawal.py:_of_the_fish_now': 'the withdrawal’s facts: every fish on the farm now, for what holds a delete or a '
@@ -405,6 +407,11 @@ SYSTEM_CALLS = {
                                                       'profile: what it gave fish in a trial’s cell is kept from a '
                                                       'person who cannot see the cell; the refusal says neither where '
                                                       'nor how many (feed-plan REVIEW-4)',
+    'farm/feeding/read.py:_as_stored': 'the feeding walk: a weight of the stock is one figure whoever reads it, so every '
+                                       'feeding of a batch’s lineage is credited by the table it was fed by; what lies '
+                                       'behind it is read as the person (`_as_the_person_reads`, FED-LATE-1)',
+    'farm/feeding/read.py:project': 'the same walk: the temperatures and the temperature profiles its tables are read at, '
+                                    'asked day by day',
     'farm/feeding/read.py:_lineage_units': 'the feeding walk: the clock and site of a unit of a batch’s lineage hidden '
                                            'today, for its ration’s days; the unit is never shown (sealing-hotfix '
                                            'REVIEW-1 H-1)',
@@ -434,6 +441,7 @@ RAW_SQL = {
     'alarms/worker.py:Worker._holds': 'the worker’s backend pid, no rows',
     'alarms/worker.py:Worker._lead': 'the worker’s advisory lock and backend pid, no rows',
     'alarms/worker.py:Worker._session': 'the worker’s application name, no rows',
+    'core/atomic.py:snapshot': 'the isolation of an answer read as one moment (a read-only snapshot), no rows',
     'core/audit.py:_written.read': 'the record types, or the people, the log has an entry of, from its index: they are only '
                                    'looked for among the entries the person may read (`values_told`), or pick the seals '
                                    'that say anything of the log',
@@ -463,7 +471,6 @@ RAW_SQL = {
     'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '
                                               'over the rows now and over their versions (the ABOUT rule)',
     'core/versions.py:resync': 'the repair bringing a kept table’s versions in step with its rows, as the system',
-    'inventory/read.py:snapshot': 'the isolation of the store’s book and of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/extraction.py:_place': 'the advisory locks that are the places of the PDFs being read, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',

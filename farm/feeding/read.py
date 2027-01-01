@@ -26,10 +26,12 @@ growth since is not credited (bFCR slightly high when mortality is heavy).
 The rations (`project`): the same walk with a projector (farm/feeding/projection.py), over the units' lineage (every
 unit their fish were in since the walk begins, `lineage`), keeps the estimated weight and the day's ration of the days
 asked, from the protocols, assignments and temperatures loaded once into a ration.Policy (`policy`). Nothing of it is
-stored.
+stored. The weight is the stock's, as stored; the ration said is the person's reading at that weight (README, Research ›
+Experiments).
 
 What a walk reads is bounded by the fish of the days it is asked for, never by the farm's history: a batch that left the
 units before them is not folded, and neither is what was fed there before."""
+import contextlib
 import copy
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
@@ -55,7 +57,9 @@ from farm.models.site import zone_of
 from farm.models.stock import MovementKind
 from farm.stock.dates import end_of, local_today, shown_date, start_of
 from farm.stock.fold import operations
-from farm.stock.read import Measured as stock_measured, batches_ever_in, batches_since, batches_since_each, how_measured, ledger
+from farm.stock.read import (
+    Measured as stock_measured, batches_ever_in, batches_of, batches_since, batches_since_each, how_measured, ledger,
+)
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
 from .order import LEAVES
@@ -340,20 +344,25 @@ def policy(units, batch_ids, first, now, read=(), ahead_days=0):
 @dataclass
 class Projection:
     """A walk with the projected weight (projection.Projector): the stays, the days asked (`days`: (unit id, day)
-    -> projection.UnitDay) and the weighings' corrections, of the batches asked about (`lineage`)."""
+    -> projection.UnitDay), the weighings' corrections of the batches asked about (`corrected`: (unit id, batch id) ->
+    [projection.Correction]; `lineage`), and the `policy` a plan ahead of those days reads: all of it as the person looking
+    may read it (`project`)."""
     walked: object
     projector: Projector
-    batches: frozenset = frozenset()
+    corrected: dict
 
     @property
     def days(self):
         return self.projector.days
 
+    @property
+    def policy(self):
+        return self.projector.shown or self.projector.policy
+
     def corrections(self, unit_id, batch_id=None):
         """The corrections of the batches of a unit (or of one batch in it), oldest first."""
-        return [correction for (unit, batch), found in self.projector.corrections.items()
-                if unit == unit_id and batch in self.batches and (batch_id is None or batch == batch_id)
-                for correction in found]
+        return [correction for (unit, batch), found in self.corrected.items()
+                if unit == unit_id and (batch_id is None or batch == batch_id) for correction in found]
 
 
 def _lineage_units(unit_ids):
@@ -387,29 +396,100 @@ def project(unit_ids, days=(), now=None, ahead_days=0, measured_from=False, sinc
     `measured_from`: only the feedings from the oldest measured point the fish of `days` run from are read (`estimated`),
     which gives those days the very figures every feeding gives, but no weighing's correction before it.
 
-    Read as a person, the walk credits every feeding they may read in every unit of the lineage (the seal leaves out a
-    cell's own days), a unit hidden from them today included: fish grown and fed in a tank before its cell, then moved
-    out, carry that growth for everyone (sealing-hotfix REVIEW-1 H-1; leaving the tank out gave them a stale estimate,
-    said nowhere). Such a unit's row is read as the system for the ration's clock and site only (`_lineage_units`); its
-    days are never kept (`days` keeps the units the person sees), so nothing of it is shown. Its in-cell feedings stay
-    hidden: fish moved out of a cell during it carry no growth of its days (README, Research › Experiments). The stock's
-    estimate reads every feeding as the system (`estimated`, REVIEW-1 of core-fixes-5 H1)."""
+    The weight is the stock's, the same whoever looks (`estimated`, REVIEW-1 of core-fixes-5 H1): the walk credits every
+    feeding of the lineage by the table in force where it was given, as stored. Read as a person, fish fed in a tank by a
+    trial's table, or in its cell, and moved out since, weighed less than the system's for whoever may not read the trial,
+    and the page said that no table was theirs (FED-LATE-1). What lies behind the weight is the person's
+    (`_as_the_person_reads`): the ration of a day asked is read at that weight by the rows they may read."""
     now, days = now or timezone.now(), list(days)
     if not days:
         nothing = Projector(None)
-        return Projection(walk((), projector=nothing), nothing)
-    unit_ids, own, beside, lines, first = lineage(unit_ids, days, measured_from, since)
+        return Projection(walk((), projector=nothing), nothing, {})
+    hiding = _something_hidden()
+    with _as_stored(hiding):
+        unit_ids, own, beside, lines, begins = lineage(unit_ids, days, measured_from, since)
     # the units the fish beside them moved on to as well: a day's feed follows them there (farm/feeding/order.py)
-    units, seen = _lineage_units(unit_ids | _units_since(lines, first))
+    units, seen = _lineage_units(unit_ids | _units_since(lines, begins))
     days = [(unit_id, day) for unit_id, day in days if unit_id in seen]
-    records = feedings(unit_ids, first)
-    first = min([record.date for record in records] + [day for _unit, day in days],
-                default=timezone.localdate(now, zone_of(None)))
-    read = {(record.unit_id, record.date) for record in records} | set(days)
+    # nothing is kept of a day in a cell they may not read: its weight would tell what was fed there
+    kept = set(days) - sealing.hidden_places(FeedingRecord, days) if hiding else set(days)
+    with _as_stored(hiding):
+        records = feedings(unit_ids, begins)
+        first = min([record.date for record in records] + [day for _unit, day in days],
+                    default=timezone.localdate(now, zone_of(None)))
+        read = {(record.unit_id, record.date) for record in records} | set(days)
+        credited = policy(units, own | beside, first, now, read, ahead_days)
+    shown = None
+    if hiding:
+        shown = policy(units, own | beside, first, now, kept, ahead_days)
+        stored = sealing.reads_as_system(WEIGHT)              # what it reads only once a day asks it, too
+        credited = replace(credited, temperature=stored(credited.temperature), load_profiles=stored(credited.load_profiles))
     names = {pk: (unit if pk in seen else _restricted(unit)).code for pk, unit in units.items()}
-    projector = Projector(policy(units, own | beside, first, now, read, ahead_days), days, now, names)
-    return Projection(walk(lines, records, days, projector=projector, wasted=() if measured_from else wasted_of(lines)),
-                      projector, frozenset(own))
+    projector = Projector(credited, kept, now, names, shown)
+    wasted = () if measured_from else wasted_of(lines)
+    walked = walk(lines, records, days, projector=projector, wasted=wasted)
+    # of the fish beside them the walk's word is not whole (`lineage`): never said
+    corrected = {key: found for key, found in projector.corrections.items() if key[1] in own}
+    if not hiding:
+        return Projection(walked, projector, corrected)
+    theirs = {record.id for record in feedings(unit_ids, begins)}
+    hidden = [record for record in records if record.id not in theirs]
+    corrected = _as_the_person_reads(projector, walked, records, {record.id for record in hidden}, corrected)
+    if hidden:                    # the windows of their FCR: of the feed they may read
+        walked = walk(lines, [record for record in records if record.id in theirs], days, wasted=wasted)
+    return Projection(walked, projector, corrected)
+
+
+WEIGHT = 'the feeding walk: a weight of the stock, the same whoever asks'
+
+
+def _as_stored(hiding):
+    """Reads as the system inside (`project`), where something is hidden from the person looking; else nothing differs."""
+    return sealing.system(WEIGHT) if hiding else contextlib.nullcontext()
+
+
+def _something_hidden():
+    """Whether some farm fact is hidden from the person looking (the system, and a holder of Oversee: none)."""
+    reach = sealing.reach()
+    return any(reach.hidden.values()) and not reach.oversee
+
+
+def _as_the_person_reads(projector, walked, records, hidden, corrections):
+    """Takes out of the days kept what the person looking may not read, and returns the corrections they may ({(unit id, batch id):
+    [projection.Correction]}) of `corrections`. `hidden`: the ids of the feedings among `records` hidden from them. The weights stay: they are the
+    stock's. A batch they may not see has no line; the counts of an estimate's sentence are said by THE rule (`counts_shown`:
+    none of the feedings counted is hidden), and feed eaten in another unit, by a hidden feeding, without its kilos. A
+    correction made in a cell is not said, and one whose fish ate since the point before by a hidden feeding, or by a table
+    assigned where they may not read it, is said without the two FCRs."""
+    batches = {share.batch_id for day in projector.days.values() for share in day.shares}
+    unread = sealing.hidden_among(Batch, batches | {batch_id for _unit_id, batch_id in corrections})
+    fed_hidden = {(record.unit_id, record.date) for record in records if record.id in hidden}
+    for day in projector.days.values():
+        day.shares = [share for share in day.shares if share.batch_id not in unread]
+        day.gone = {batch_id: kilos for batch_id, kilos in day.gone.items() if batch_id not in unread}
+        for share in day.shares:
+            share.counted = not share.counted_feedings & hidden
+            share.unsaid = frozenset(unit_id for unit_id, _kilos in share.elsewhere if (unit_id, day.day) in fed_hidden)
+    made = [(key, each) for key, found in corrections.items() if key[1] not in unread for each in found]
+    shut = sealing.hidden_places(FeedingRecord, [(unit_id, each.day) for (unit_id, _batch_id), each in made])
+    rows = sealing.hidden_among(ProtocolAssignment, {row.pk for row in projector.policy.assignments}) if made else ()
+    where = defaultdict(set)
+    for unit_id, batch_id in walked.stays:
+        where[batch_id].add(unit_id)
+    of_unit = defaultdict(list)
+    for record in records if made else ():
+        of_unit[record.unit_id].append(record)
+    found = defaultdict(list)
+    for (unit_id, batch_id), each in made:
+        if (unit_id, each.day) in shut:
+            continue
+        ate = [record for unit in where[batch_id] for record in of_unit[unit]
+               if (each.since is None or each.since <= record.date) and record.date <= each.day]
+        tables = {projector.policy.resolve(record.unit_id, batch_id, record.date)[0] for record in ate} - {None}
+        if any(record.id in hidden for record in ate) or any(row.pk in rows for row in tables):
+            each = replace(each, expected_fcr=None, window=None)
+        found[(unit_id, batch_id)].append(each)
+    return found
 
 
 class _MeasuredPoints(Projector):
@@ -637,16 +717,15 @@ def with_estimates(stock, days=None, now=None, user=None):
     the monitoring cards, the attention strip and a dialog's room; the capacity question of a write reads the same walk
     (farm.stock.services._held_estimates). Computed as the system (`estimated`), once a request for the same units
     (core.sealing.memo). `days`: {unit id: projection.UnitDay of the unit's today} a caller's walk already holds (`figures`
-    with `ration`: the monitoring cards, the alarms' snapshot), taken when nothing is hidden from the person looking
-    (their walk then reads every row the system's does); otherwise the system's own walk is made. A unit without a day
-    keeps the book. A unit whose fish data is withheld from the person is not in `stock` at all, so it gets no estimate.
+    with `ration`: the monitoring cards, the alarms' snapshot; the meal board's), whose weights are the system's whoever
+    looks (`project`). A unit without a day keeps the book. A unit whose fish data is withheld from the person is not in `stock` at all, so it gets no estimate.
     `user`: the person a page prints the estimate's sentence for (`counts_shown`: the counts of feeding days are said to
     them with the feeding right, where none of the feedings counted is hidden from them; one question for the page);
     without one, the counts are said to the system only (the meal board, a dialog's room and the alarms' snapshot print
     no sentence)."""
     if not stock:
         return stock
-    if days is None or any(sealing.reach().hidden.values()):
+    if days is None:
         days = sealing.memo(('the stock estimate', frozenset(stock)), lambda: _estimates_today(stock, now))
     found = {unit_id: estimate_of(item, days.get(unit_id)) for unit_id, item in stock.items()}
     counting = [unit_id for unit_id, estimate in found.items()
@@ -834,7 +913,7 @@ def split_of(records):
 def batches_fed(records):
     """{record id: the batches it fed (`split_of`), by their code}: what the records list and its file name."""
     split = split_of(records)
-    batches = Batch.all_objects.in_bulk({batch_id for parts in split.values() for batch_id in parts})
+    batches = batches_of({batch_id for parts in split.values() for batch_id in parts})
     return {pk: sorted((batches[batch_id] for batch_id in parts), key=lambda batch: batch.code) for pk, parts in split.items()}
 
 

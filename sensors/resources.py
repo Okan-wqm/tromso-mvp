@@ -13,7 +13,7 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core import audit, formpanels, listprops, sealing
-from core.crud import CreateView, Resource, RowHistory, done, filter_by, refusal_text, render_page
+from core.crud import CreateView, Resource, RowHistory, done, filter_by, offered, refusal_text, render_page
 from core.models import AuditLog
 from farm.forms.freshness import longer_fresh
 from farm.models import Equipment, Site, System, Tank
@@ -450,7 +450,7 @@ class BindingResource(Resource):
             place = place_of(request.GET.get('place', ''))
             if place is not None:
                 objects = objects.filter(_at_place(place)).order_by(F('valid_to').desc(nulls_first=True), '-valid_from')
-        sites = Site.objects.filter(sensor_devices__isnull=False).distinct().order_by('name')
+        sites = offered(request, 'site', Site.objects.filter(sensor_devices__isnull=False).distinct().order_by('name'))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'channel__device__site_id')
         objects, chosen_role = filter_by(request, objects, 'role', Role.choices, 'role')
         bound = 'now' if request.GET.get('bound') == 'now' else ''

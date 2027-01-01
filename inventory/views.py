@@ -25,7 +25,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import already, navigation, sealing, ui
+from core import already, navigation, query, sealing, ui
 from core import dialogs
 from core.crud import DRAFT, done, render_page
 from core.dates import read_day, read_time
@@ -129,12 +129,11 @@ def _waiting(request):
 def _stock(request, context):
     params = {key: request.GET.get(key, '').strip() for key in ('site', 'location', 'item', 'empty')}
     rows = read.buckets(empty=params['empty'] == '1')
-    sites = sorted({row.site for row in rows}, key=lambda site: site.name)
-    locations = sorted({row.location for row in rows}, key=lambda location: location.code)
-    items = sorted({row.item for row in rows}, key=str)
-    for key, choices in (('site', sites), ('location', locations), ('item', items)):
-        if params[key] not in {str(choice.pk) for choice in choices}:
-            params[key] = ''
+    choices = {'site': sorted({row.site for row in rows}, key=lambda site: site.name),
+               'location': sorted({row.location for row in rows}, key=lambda location: location.code),
+               'item': sorted({row.item for row in rows}, key=str)}
+    query.chosen(params, choices, {'site': Site.all_objects, 'location': StorageLocation.all_objects,
+                                   'item': InventoryItem.all_objects.select_related('feed', 'medicine')})
     shown = [row for row in rows if (not params['site'] or str(row.site.pk) == params['site'])
              and (not params['location'] or str(row.location.pk) == params['location'])
              and (not params['item'] or str(row.item.pk) == params['item'])]
@@ -148,7 +147,7 @@ def _stock(request, context):
         return f'{reverse(f"inventory:{name}")}?{urlencode({"location": row.location.pk, "lot": row.lot.pk, "next": here})}'
 
     return {
-        'params': params, 'sites': sites, 'locations': locations, 'items': items,
+        'params': params, 'sites': choices['site'], 'locations': choices['location'], 'items': choices['item'],
         'rows': [{'bucket': row, 'expired': row.lot.expiry_date is not None and row.lot.expiry_date < site_today(row.site),
                   'actions': [(act(name, row), label) for name, label in (
                       ('transfer', _('Transfer')), ('issue', OperationKind.ISSUE.label), ('write_off', _('Write off')),
@@ -170,9 +169,9 @@ def _movements(request, context):
         'item': InventoryItem.all_objects.select_related('feed', 'medicine').order_by('feed__name', 'medicine__name'),
         'supplier': Supplier.all_objects.filter(inventory_operations__isnull=False).distinct().order_by('name'),
     }
-    for key in choices:
-        if params[key] not in {str(pk) for pk in choices[key].values_list('pk', flat=True)}:
-            params[key] = ''
+    query.chosen(params, choices, {
+        'site': Site.all_objects, 'location': StorageLocation.all_objects,
+        'item': InventoryItem.all_objects.select_related('feed', 'medicine'), 'supplier': Supplier.all_objects})
     if params['kind'] not in (*OperationKind.values, FEEDING):
         params['kind'] = ''
     for key in ('from', 'to'):
@@ -798,10 +797,8 @@ def feed_plan(request):
     """The feed plan: a row per site and feed, the notices, a chart per row; `?format=csv` every day as a file
     (`excel`: for a spreadsheet of the reader's language). The plan is read once (feed_plan.plan)."""
     plan = feed_plan_read.plan()
-    sites = feed_plan_page.sites_of(plan)
-    chosen = request.GET.get('site', '')
-    if chosen not in {str(site.pk) for site in sites}:
-        chosen = ''
+    site, sites = query.named(request.GET.get('site', ''), feed_plan_page.sites_of(plan), Site.objects)
+    chosen = str(site.pk) if site is not None else ''
     lines = [line for line in plan.lines if not chosen or str(line.site.pk) == chosen]
     if request.GET.get('format') in FILES:
         return feed_plan_page.file_response(lines, 'feed-plan', excel=request.GET['format'] == 'excel')

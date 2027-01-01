@@ -1,7 +1,7 @@
 from django.utils.translation import gettext_lazy as _, pgettext
 
 from core import listprops as L
-from core.crud import Resource, filter_by
+from core.crud import Resource, filter_by, offered
 
 from ..forms.harvest import SlaughterFacilityForm
 from ..models import SlaughterFacility, Species
@@ -31,7 +31,7 @@ class SlaughterFacilityResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         objects, chosen_status = filter_by(request, objects, 'status', SlaughterFacility.Status.choices, 'status')
-        species = Species.objects.filter(slaughter_facilities__is_deleted=False).distinct().order_by('common_name')
+        species = offered(request, 'species', Species.objects.filter(slaughter_facilities__is_deleted=False).distinct().order_by('common_name'))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species')
         return objects.distinct(), {
             'statuses': SlaughterFacility.Status.choices, 'chosen_status': chosen_status,
@@ -40,8 +40,8 @@ class SlaughterFacilityResource(Resource):
 
     # The list in the new look (core/listprops.py), in the classic list's words (farm/slaughter_facility_list.html).
     search_placeholder = _('Search by name, approval number, place or operator')
-    empty_text = _('The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest names its '
-                   'facility.')
+    empty_text = _('The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest for food '
+                   'names its facility.')
 
     @classmethod
     def list_filters(cls, view, context):

@@ -58,7 +58,8 @@ def facts(operation, lines):
     if delivery is not None:
         said.append([_('To %(destination)s') % {'destination': delivery.destination}, delivery.destination_site_number])
     if harvest is not None:
-        said.append([_('To %(facility)s') % {'facility': harvest.facility},
+        said.append([*([_('To %(facility)s') % {'facility': harvest.facility}] if harvest.facility else
+                       [words.NO_FACILITY, harvest.get_purpose_display()]),
                      harvest.transport.name if harvest.transport else '', harvest.vessel])
     if operation.listed_disease_ack:                    # LAW-3
         said.append([_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}

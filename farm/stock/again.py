@@ -129,4 +129,7 @@ def initial(operation):
         if dialog == 'opening':
             fields.update(day=operation.date, document=operation.opening.document)
         rows = [{'unit': each.unit_id, 'count': each.count_delta} for each in lines]
-    return {name: value for name, value in fields.items() if value not in (None, '')}, rows
+    # where a harvest's fish went is said also when it is nothing (no facility, nobody else carried them): its plan would
+    # offer its own instead
+    said_empty = ('facility', 'transport', 'vessel') if dialog == 'harvest' else ()
+    return {name: value for name, value in fields.items() if value not in (None, '') or name in said_empty}, rows

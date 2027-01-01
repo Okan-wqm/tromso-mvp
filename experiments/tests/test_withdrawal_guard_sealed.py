@@ -88,6 +88,20 @@ class HarvestInsideTests(StoredWordsWorld):
         self.assertIn(f'from {self.third.code} ({self.open_batch.code}, 10 fish', inside)
         self.assertNotIn(HIDDEN_HARVEST, inside)
 
+    def test_whether_a_hidden_harvest_went_to_food_is_not_told_apart(self):
+        """Recorded as destroyed, it says to who may not read it what one for food says, and who can tell them which."""
+        stock_services.record_harvest(
+            self.boss, unit=self.third, batch=self.open_batch, day=self.yesterday, count=10, measured_weight_kg=D('1'),
+            purpose='destruction', loss_reason='sick',
+            handling_ack=check.assess('harvest', self.third, self.yesterday, self.open_batch).fingerprint)
+        said = self.asked(self.outsider)
+        ending = ('medicated fish may have gone to food. Those who may read that work can see whether they did.')
+        self.assertEqual((said.count(HIDDEN_HARVEST), said.count(ending)), (2, 2))
+        self.assertNotIn('not for food', said)
+        inside = self.asked(self.member)
+        self.assertEqual([inside.count(each) for each in (ending, 'medicated fish may have gone to food.',
+                                                          'It is recorded as “Destroyed, not for food”.')], [0, 1, 1])
+
     def test_how_another_batchs_withdrawal_holds_the_fish_names_no_unit_it_may_not_see(self):
         """`through`: the fish harvested shared a unit with X's held fish before; that unit is X's first tank."""
         with sealing.system('a test: a harvest line of the open tank, X\'s hold'):

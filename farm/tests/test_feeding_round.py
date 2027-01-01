@@ -35,7 +35,7 @@ from ..stock import integrity, services as stock_services
 from ..stock.dates import shown_date, site_today
 from ..stock.services import RowsRefused
 from ..stock.unusual import Answer
-from .helpers import may_record, role, stock_fish
+from .helpers import may_record, one_sum_of_the_fish, point_of, role, stock_fish
 from .test_cleaner_fish import CleanerFishTestCase
 from .test_fast_first_day import FirstDayCase
 from .test_feeding import FEEDING_KEEPER
@@ -691,6 +691,7 @@ class BudgetTests(RoundCase):
             call()
         return len(queries)
 
+    @one_sum_of_the_fish
     def test_the_page_reads_the_same_for_two_rows_and_for_twelve(self):
         self.ration()
         self.record('1', days_ago=0)
@@ -804,6 +805,7 @@ class PlacesFoldTests(RoundCase):
 
     def test_the_places_stand_behind_a_button_that_names_them_once_there_are_rows(self):
         hall = self.t1.production_department
+        point_of(self.t1)                                       # a row of the water round
         for view in self.ROUNDS:
             for look in ('classic', 'next'):
                 with self.subTest(view=view, look=look):

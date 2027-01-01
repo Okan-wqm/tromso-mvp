@@ -85,10 +85,10 @@ def drawable(*forms):
 def rows_grid(rows, *, legend, add):
     """A dialog's rows posted with its form (a transfer's units, a new batch's units: the classic farm/_input_row.html, a
     row's shown fields under their labels) as core.formpanels.grid draws them, the list's name in sight above them as the
-    classic dialog's legend."""
+    classic dialog's legend; a row of more than MANY fields (a delivery's line) with each field under its name, as there."""
     shown = [bound.name for bound in rows.empty_form.visible_fields()]
     return formpanels.grid(rows, [rows.empty_form[name].label for name in shown], lambda row: [[row[name]] for name in shown],
-                           legend=legend, empty_text='', add=add, caption=True)
+                           legend=legend, empty_text='', add=add, caption=True, labelled=len(shown) > formpanels.MANY)
 
 
 def props(request, context, intro=(), *, submit=None, cancel_label=None, fieldsets=None, danger=False, grid=None,

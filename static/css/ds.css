@@ -479,7 +479,9 @@
 .ui-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--action); }
 .field .ui-check { display: flex; margin: 0; font-size: var(--fs-small); font-weight: 400; }
 /* the fields of a form, two or more to a row, a wide one across (the drawer's grid) */
-.ui-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--space-4) var(--space-5); }
+/* A column is wide enough for the words of a choice ("No parent system (top level)", a week with its days): at 220 px the box
+   cut some twenty of them in Norwegian and Turkish. */
+.ui-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--space-4) var(--space-5); }
 .ui-form-grid > [data-wide] { grid-column: 1 / -1; }
 .ui-form-group { grid-column: 1 / -1; margin: var(--space-2) 0 calc(-1 * var(--space-1)); padding-top: 10px; border-top: 1px solid var(--line-hair); font-family: var(--font-display); font-size: var(--fs-body); font-weight: 600; }
 /* what a form says around its fields (RecordForm's PanelBlocks): its parts stand apart, as the fields do */
@@ -580,8 +582,8 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-form-grid-rows .ui-table thead th { padding: var(--space-1) var(--space-2); }
 .ui-form-grid-rows .field { margin: 0; gap: 0; }
 .ui-form-grid-rows :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select) { width: 100%; min-width: 6rem; height: var(--control-h-row); min-height: 0; padding: 0 var(--space-2); }
-/* a choice and a date stay readable in a long row (a delivery's line has ten): the table scrolls in its frame rather than cut them */
-.ui-form-grid-rows select { min-width: 8.5rem; }
+/* a choice and a date stay readable in a row: the table scrolls in its frame rather than cut them */
+.ui-form-grid-rows .ui-table select { min-width: 8.5rem; }
 .ui-form-grid-rows input[data-date-input="day"] { min-width: 7.5rem; }
 .ui-form-grid-rows input:is([type="checkbox"], [type="radio"]) { width: var(--icon-inline); height: var(--icon-inline); }
 .ui-form-grid-rows .check { min-height: var(--control-h-row); white-space: nowrap; }
@@ -616,6 +618,16 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   table[data-cards]:not(.grid-table) > tbody > tr[data-status="warning"] { box-shadow: var(--edge-warn); }
 }
 .ui-form-grid-rows .ui-row-remove:has(input:checked) { background: var(--crit-tint); }
+/* A row of many fields (a delivery's line has ten) is a card at every width, each field under its name and as many beside each
+   other as fit: in one table no width holds them, the product chosen read "A feed" and the last fields lay past the edge. */
+@media screen and (min-width: 640px) {
+  table.grid-table[data-cards="always"], table.grid-table[data-cards="always"] > tbody { display: block; width: 100%; }
+  table.grid-table[data-cards="always"] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table.grid-table[data-cards="always"] > tbody > tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-3) var(--space-4); align-items: end; padding: var(--space-3); border-bottom: 1px solid var(--line-control); }
+  table.grid-table[data-cards="always"] > tbody > tr:last-child { border-bottom: 0; }
+  table.grid-table[data-cards="always"][data-cards] > tbody > tr > td { display: block; min-width: 0; padding: 0; border: 0; }
+  table.grid-table[data-cards="always"] > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); content: attr(data-label) / ""; display: block; margin-bottom: var(--space-1); color: var(--text-1); font-size: var(--fs-small); font-weight: 600; }
+}
 
 /* ======================================================================================================= Plate ===
    ui-plate: the design's top-level panel, a hairline-framed sheet (with the marks in the new look) and a head: title
@@ -981,12 +993,12 @@ a.ui-chart-mark { cursor: pointer; }
   .ui-roster-finding > .ui-cell-sub { overflow: visible; white-space: normal; }
 }
 
-/* A tile grid whose tiles are all the same size (data-fixed): a secondary line too long for its tile ends in an ellipsis
+/* A tile grid whose tiles are all the same size (data-fixed): a secondary line longer than two lines ends in an ellipsis
    and keeps its whole text in its title, and on a phone wraps whole; the label, the figure and a state are never cut
    (owner, 2026-11-24). */
 .ui-tiles[data-fixed] { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); }
 .ui-tiles[data-fixed][data-columns="4"] { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
-.ui-tiles[data-fixed] :is(.ui-tile-sub, .ui-tile-sub2, .ui-tile-source) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ui-tiles[data-fixed] :is(.ui-tile-sub, .ui-tile-sub2, .ui-tile-source) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 @media (max-width: 40rem) {
   .ui-tiles[data-fixed] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* a touch has no title to read the rest of a tile's words in: they wrap, whole (FPG-19) */

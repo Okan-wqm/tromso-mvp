@@ -99,6 +99,9 @@ td.invitation form { margin-top: .375rem; }
   column-gap: 1.25rem;
 }
 :is(.form-grid, form > .help):has(+ .field) { margin-bottom: var(--space-4); }      /* a field right under a grid, or under what the form says first */
+/* ... and in the new look, whose fields keep no margin of their own, whatever else comes after a grid: a group's name, what is
+   said of the next part, a notice, the boxes the service asks for. */
+[data-ui="next"] .form-grid:has(+ :is(.form-fieldset, .panel-help, .notice, .table-wrap), + .form-grid > *) { margin-bottom: var(--space-4); }
 .form-grid > .field:has(textarea),
 .form-grid-basic > .field:has(#id_timezone),
 .form-grid-location > .field:has(#id_street),
@@ -382,6 +385,7 @@ div.choices label { display: inline-flex; align-items: center; gap: .375rem; fon
   border-radius: var(--radius-control);
 }
 .notice .icon { width: 20px; height: 20px; }
+[data-ui="next"] .notice { max-width: none; }      /* it ends where the cards and the lists under it end */
 .notice:has(> ul, > ol) { flex-wrap: wrap; }
 .notice > :is(ul, ol) { flex-basis: 100%; }
 .notice-warning { background: var(--warn-tint); color: var(--warn-text); }

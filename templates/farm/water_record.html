@@ -7,6 +7,7 @@
 {% block title %}{{ heading }}{% if owner %} · {{ owner.code }}{% endif %}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}
+{% block measure %}form{% endblock %}
 {% block content %}
 {% if owner %}<p class="op-context"><strong>{{ owner.code }}</strong> · {{ owner.name }}</p>{% endif %}
 {% if replaced %}<p class="op-context">{% if replaced.is_deleted %}{% blocktrans trimmed with point=replaced.point moment=replaced|sample_clock|date:"DATETIME_FORMAT" reason=replaced.void_reason %}Entered again in place of the sample of {{ point }} at {{ moment }} that was voided ({{ reason }}): put right what was wrong.{% endblocktrans %}{% else %}{% blocktrans trimmed with point=replaced.point moment=replaced|sample_clock|date:"DATETIME_FORMAT" %}The sample of {{ point }} at {{ moment }} is voided when you save, and this one stands in its place.{% endblocktrans %}{% endif %}</p>{% endif %}

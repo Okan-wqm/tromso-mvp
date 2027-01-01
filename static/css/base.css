@@ -4,6 +4,8 @@
 
 html, body { height: 100%; }
 
+:placeholder-shown { text-overflow: ellipsis; }      /* a hint longer than its box says that it goes on */
+
 body {
   margin: 0;
   background: var(--surface-canvas);

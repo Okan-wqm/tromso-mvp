@@ -238,7 +238,12 @@ test('the form parts draw the old page\'s markup, post the old names, and take e
   assert.match(wide, /<table class="ui-table grid-table" data-cards="">/);
   assert.ok(wide.includes('<td data-label="Feed"><input name="l-0-a"/></td>'), 'a cell named by its column');
   assert.ok(wide.includes('<td data-label="Cost"><input name="l-0-e"/></td>'));
-  assert.doesNotMatch(box + radios + file + ack + matrix + links + rows + wide, /style=/);
+  // ... and at every width when its rows are many fields long (a delivery's line of ten): no table holds them side by side
+  const long = html(<RowGrid prefix="d" management={[{ name: 'd-TOTAL_FORMS', value: '1' }]} newRow={null} addLabel={null} labelled
+    rows={[{ head: null, hidden: [], errors: [], cells: [<input key="a" name="d-0-a" />] }]} columns={['Product']} legend="Delivered" emptyText="" errors={[]} />);
+  assert.match(long, /<table class="ui-table grid-table" data-cards="always">/);
+  assert.ok(long.includes('<td data-label="Product"><input name="d-0-a"/></td>'));
+  assert.doesNotMatch(box + radios + file + ack + matrix + links + rows + wide + long, /style=/);
 });
 
 test('a server form is busy while it posts: its submit is switched off and says so, and ready again from history', () => {

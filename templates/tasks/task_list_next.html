@@ -48,7 +48,7 @@
       {% for value, label in dues %}<option value="{{ value }}"{% if params.due == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>{% endif %}
     <label>{% trans "Due from" %} {% day_input "from" params.from %}</label>
-    <label>{% trans "to" %} {% day_input "to" params.to %}</label>
+    <label>{% trans "Due to" %} {% day_input "to" params.to %}</label>
     <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>{% endfolded_filters %}
   </form>
   {% if can_add %}<a class="ui-btn" data-variant="primary" href="{{ create_url }}">{% include "icons/_icon.html" with name="plus" %}{% trans "New task" %}</a>{% endif %}

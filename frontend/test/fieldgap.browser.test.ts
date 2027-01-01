@@ -42,19 +42,52 @@ test('a field that stands in a form or a notice itself keeps its distance from w
     const [tag, name] = [kind.slice(0, kind.indexOf('.')), kind.slice(kind.indexOf('.') + 1)];
     return `<${tag} class="${name}" data-kind="${kind}">${field(`a${number}`)}${field(`b${number}`)}${tag === 'form' ? '<button type="submit" class="button">Save</button>' : ''}</${tag}>`;
   }).join('\n') + `<form class="round-scope" data-kind="a grid, then a field"><div class="form-grid">${field('g')}</div><fieldset class="field field-set"><legend>Show</legend><label class="check"><input type="checkbox"> pH</label></fieldset></form>
-<form class="record-form" data-kind="what the form says first, then a field"><p class="help">The holidays of a year.</p>${field('h')}</form>`;
+<form class="record-form" data-kind="what the form says first, then a field"><p class="help">The holidays of a year.</p>${field('h')}</form>
+<form class="record-form" data-kind="a grid, then a group of fields"><div class="form-grid">${field('i')}</div><fieldset class="form-fieldset"><legend>Temperature</legend>${field('j')}</fieldset></form>
+<form class="record-form" data-kind="a grid, then what is said of the next part"><div class="form-grid">${field('k')}</div><p class="panel-help">Choose the location to count.</p></form>
+<form class="record-form" data-kind="a grid, then the boxes asked for"><div class="form-grid">${field('l')}</div><div class="form-grid">${field('m')}</div></form>`;
   await each(() => content, async (look, open) => {
     for (const width of [390, 1366]) {
       const page = await open(width);
       const close = await page.evaluate((least) => [...document.querySelectorAll<HTMLElement>('[data-kind]')].flatMap((parent) => {
-        const parts = [...parent.children].map((part) => part.getBoundingClientRect());
+        // a grid ends where its fields do: in the classic look their margin stands inside it
+        const parts = [...parent.children].map((part) => {
+          const { top, left, right, bottom } = part.getBoundingClientRect();
+          return { top, left, right, bottom: part.matches('.form-grid') ? Math.max(...[...part.children].map((each) => each.getBoundingClientRect().bottom)) : bottom };
+        });
         return parts.slice(1).flatMap((part, index) => {
-          const before = parts[index] as DOMRect;
+          const before = parts[index] as (typeof parts)[number];
           const under = part.top >= before.bottom - 1 && part.left < before.right && part.right > before.left;
           return under && part.top - before.bottom < least ? [`${parent.dataset.kind}: ${Math.round(part.top - before.bottom)} px`] : [];
         });
       }), GAP);
       assert.deepEqual(close, [], `${look} at ${width} px`);
+      await page.close();
+    }
+  });
+});
+
+// A list of rows in a form (ds.css): its choices keep a width they can be read at (a rule of more weight had taken it: a
+// delivery's "Choose a feed" read "A feed"), and a row of many fields is a card, each field under its name, nothing past the edge.
+test('the choices of a row are wide enough to read, and a row of ten fields stays inside the page', { skip: skipWithout(BROWSERS) }, async () => {
+  const names = ['Product', 'Lot number', 'Expiry date', 'Location', 'Quantity', 'Counted in', 'Unit cost', 'Currency', 'Prescription number', 'Ordered for'];
+  const cell = (name: string, at: number, labelled: boolean): string => `<td${labelled ? ` data-label="${name}"` : ''}><div class="field">${at % 3 ? `<input type="text" aria-label="${name}">`
+    : `<select aria-label="${name}"><option>Choose a feed or a medicine</option></select>`}</div></td>`;
+  const list = (labelled: boolean): string => `<form class="record-form"><div class="ui-form-grid-rows"><div class="ui-table-wrap"><table class="ui-table grid-table"${labelled ? ' data-cards="always"' : ''}>
+<thead><tr>${names.map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody><tr>${names.map((name, at) => cell(name, at, labelled)).join('')}</tr></tbody></table></div></div></form>`;
+  await each(() => `<div id="table">${list(false)}</div><div id="cards">${list(true)}</div>`, async (look, open) => {
+    for (const width of [390, 1280, 1920]) {
+      const page = await open(width);
+      const seen = await page.evaluate(() => {
+        const narrowest = (part: string): number => Math.min(...[...document.querySelectorAll(`${part} select`)].map((select) => select.getBoundingClientRect().width));
+        const wrap = document.querySelector('#cards .ui-table-wrap') as HTMLElement;
+        const first = document.querySelector('#cards td') as HTMLElement;
+        return { table: narrowest('#table'), cards: narrowest('#cards'), past: wrap.scrollWidth - wrap.clientWidth, name: getComputedStyle(first, '::before').content };
+      });
+      assert.ok(seen.table >= 136, `${look} at ${width} px: a choice of ${seen.table} px`);
+      assert.ok(seen.cards >= 136, `${look} at ${width} px: a choice of ${seen.cards} px in a card`);
+      assert.ok(seen.past <= 0, `${look} at ${width} px: ${seen.past} px past the edge`);
+      assert.match(seen.name, /Product/, `${look} at ${width} px: the field's name`);
       await page.close();
     }
   });

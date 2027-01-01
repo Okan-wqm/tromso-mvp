@@ -119,6 +119,8 @@ export interface GridPart {
   errors: string[]; rows: GridRow[]; empty: GridRow | null; add: string | null; emptyText: string;
   /** the legend in sight above the rows (a dialog's lines, as the classic dialog's legend) */
   caption?: boolean;
+  /** each row a card at every width, its fields under their names (a delivery's line of ten) */
+  labelled?: boolean;
 }
 export interface ButtonPart { kind: 'button'; label: string; name: string; value: string; primary: boolean; disabled: boolean }
 export type FormPart = { kind: 'fields'; fields: Field[] } | { kind: 'heading'; text: string } | { kind: 'help'; text: string }
@@ -367,7 +369,7 @@ function GridOf({ part, optional }: { part: GridPart; optional: string }) {
   });
   const { empty } = part;
   return (
-    <RowGrid prefix={part.prefix} legend={part.legend} caption={Boolean(part.caption)} columns={part.columns} errors={part.errors} emptyText={part.emptyText}
+    <RowGrid prefix={part.prefix} legend={part.legend} caption={Boolean(part.caption)} labelled={Boolean(part.labelled)} columns={part.columns} errors={part.errors} emptyText={part.emptyText}
       management={part.management.map((each) => ({ name: each.name, value: str(each.value) }))}
       removeLabel={part.rows[0]?.cells.at(-1)?.[0]?.label ?? empty?.cells.at(-1)?.[0]?.label}
       rows={part.rows.map(rowOf)} addLabel={part.add}

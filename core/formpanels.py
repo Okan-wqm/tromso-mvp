@@ -134,7 +134,10 @@ def button(label, name='', value='', *, primary=False, disabled=False):
             'disabled': bool(disabled)}
 
 
-def grid(formset, columns, cells, *, legend, empty_text, add=None, head=None, label_of=None, caption=False):
+MANY = 7        # fields in a row: with more, no width of a page holds them side by side and read
+
+
+def grid(formset, columns, cells, *, legend, empty_text, add=None, head=None, label_of=None, caption=False, labelled=False):
     """A formset as a table (farm/_band_row.html, experiments/_group_row.html): a heading row (`columns`; the Remove column
     is the last cell's own box), each row's hidden fields and errors and its cells (`cells(row)`: the bound fields of each
     cell, in the columns' order), a row's own heading (`head(row)`: a replicate's name), and, when rows can be added
@@ -143,7 +146,7 @@ def grid(formset, columns, cells, *, legend, empty_text, add=None, head=None, la
     Add band, and nothing happened). `label_of(bound)` words a field's label for a screen
     reader where its template does (SFR at 8 °C). `caption`: the legend in sight above the rows (a dialog's lines, as the
     classic dialog's legend), else the list's name for a screen reader. Over four columns the rows are cards on a phone
-    (RowGrid, ds.css table[data-cards])."""
+    (RowGrid, ds.css table[data-cards]); `labelled`: cards at every width, each field under its name."""
     from .formpayload import field_payload
 
     def field(bound):
@@ -164,7 +167,7 @@ def grid(formset, columns, cells, *, legend, empty_text, add=None, head=None, la
             'errors': [str(error) for error in formset.non_form_errors()], 'rows': [row_of(row) for row in formset.forms],
             'empty': row_of(formset.empty_form) if add is not None else None,
             'add': None if add is None else said(add), 'emptyText': said(empty_text),
-            **({'caption': True} if caption else {})}
+            **({'caption': True} if caption else {}), **({'labelled': True} if labelled else {})}
 
 
 def question(change):

@@ -293,9 +293,9 @@ class LockTests(HarvestInsideTestCase):
         real = stock_read.Presence.of_units
         calls = []
 
-        def stale_first(unit_ids):
+        def stale_first(unit_ids, **since):
             calls.append(1)
-            presence = real(unit_ids)
+            presence = real(unit_ids, **since)
             if len(calls) == 1:                              # the first read misses B-2
                 presence.batches = {unit: {each for each in batches if each != b2.pk}
                                     for unit, batches in presence.batches.items()}

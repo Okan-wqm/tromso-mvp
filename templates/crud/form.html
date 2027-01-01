@@ -3,7 +3,7 @@
 {% comment %} The create/edit form of a tab (core.crud.CreateView/UpdateView), in a dialog or as a page.
    Fields come from the form's tabs, some under a heading (core.crud.Fieldset); a tab's own template
    can add panels in `extra_panels` (give them data-panel="<tab key>" to show them on an existing tab,
-   or add the tab itself in `extra_tabs`).{% endcomment %}
+   or add the tab itself in `extra_tabs`), and say something after the fields, inside the form, in `after_fields`.{% endcomment %}
 {% block title %}{% if object %}{{ object }}{% else %}{% blocktrans trimmed %}New {{ name }}{% endblocktrans %}{% endif %}{% endblock %}
 {% block eyebrow %}{{ group }} · {{ title }}{% endblock %}
 {% block heading %}{% if object %}{{ object }}{% else %}{% blocktrans trimmed %}New {{ name }}{% endblocktrans %}{% endif %}{% endblock %}
@@ -38,6 +38,7 @@
     {% endfor %}
   </section>
   {% endfor %}
+  {% block after_fields %}{% endblock %}
   <div class="form-actions">
     {% if read_url %}<a class="ui-btn" data-variant="ghost" href="{{ read_url }}" data-modal>{% blocktrans trimmed %}View {{ name }}{% endblocktrans %}</a>{% endif %}
     <a class="button button-ghost" href="{{ list_url }}" data-modal-close>{% trans "Cancel" %}</a>

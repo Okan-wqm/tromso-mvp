@@ -108,6 +108,7 @@ def harvests_props(request, context):
         'weighed': tonnes(grand.weighed_kg), 'book': tonnes(grand.book_kg)} if grand else '')
     if context['grand_not_food']:
         said += ' · ' + _('%(weighed)s not for food') % {'weighed': tonnes(context['grand_not_food'].weighed_kg)}
+    said += ' · ' + context['period']
     totals = [L.column('harvests', str(words.HARVESTS), numeric=True), L.column('fish', str(words.FISH), numeric=True),
               L.column('round', str(words.ROUND_WEIGHT), numeric=True), L.column('average', str(words.AVG_WEIGHT), numeric=True),
               L.column('book', str(words.BOOK), numeric=True), L.column('difference', str(words.DIFFERENCE), numeric=True)]
@@ -140,9 +141,13 @@ def harvests_props(request, context):
                  [('', str(words.ALL_SLAUGHTER_FACILITIES)), *((f.pk, f.name) for f in choices['facility'])]),
         L.choice('food', _('Where the fish go'), params['food'], [('', _('For food or not')), *choices['food']]),
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
+        L.check('all', str(words.ALL_YEARS), params['all']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
     ]
-    if context['filtered']:
+    if context['all_years_url']:
+        empty = {'title': str(words.NO_HARVEST_IN_TWELVE_MONTHS), 'text': None,
+                 'link': {'href': context['all_years_url'], 'label': str(words.SHOW_ALL_YEARS)}, 'add': None}
+    elif context['filtered']:
         empty = {'title': str(words.NO_HARVEST_MATCHES_THESE_FILTERS), 'text': None,
                  'link': {'href': context['clear_url'], 'label': str(words.CLEAR_FILTERS)}, 'add': None}
     else:

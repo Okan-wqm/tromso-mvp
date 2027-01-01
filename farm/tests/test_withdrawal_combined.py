@@ -476,8 +476,9 @@ class HistoryTests(HarvestInsideTestCase):
 
     def test_the_spans_reach_what_the_walk_reaches_and_no_batch_before_the_hold(self):
         fish = self.generations(2)
-        spans = stock_read.spans()
-        mix = next(unit_id for unit_id, batch_id in spans if batch_id == fish.pk and unit_id != self.t2.pk)
-        self.assertEqual(stock_read.reach(spans, [(mix, fish.pk, self.day(3))]), {fish.pk})
+        spans = stock_read.Spans()
+        spans.batches([fish.pk])
+        mix = next(unit_id for unit_id in spans.of_batch[fish.pk] if unit_id != self.t2.pk)
+        self.assertEqual(spans.reach([(mix, fish.pk, self.day(3))]), {fish.pk})
         oldest = Batch.objects.order_by('input_date').first()               # from the first of them, with no end: all
-        self.assertEqual(len(stock_read.reach(spans, [(mix, oldest.pk, self.day(3000))])), 3)
+        self.assertEqual(len(spans.reach([(mix, oldest.pk, self.day(3000))])), 3)

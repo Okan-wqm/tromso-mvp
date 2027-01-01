@@ -13,6 +13,7 @@ from django.utils import timezone
 from core import access, navigation
 from core.models import AuditLog, Profile
 from farm.models import FeedingRecord, StockOperation, WaterMeasurement
+from farm.tests.helpers import one_sum_of_the_fish
 
 from .. import read
 from ..cards import builtin
@@ -208,6 +209,7 @@ class FragmentTests(MonitoringCase):
             self.assertNotIn(table, tables)
         self.assertLessEqual(len(log), 8)
 
+    @one_sum_of_the_fish
     def test_the_counts_do_not_grow_with_the_units_on_the_page(self):
         self.ask()
         small = len(self.count_queries())

@@ -187,6 +187,21 @@ test('an info notice of a dialog keeps its line breaks and says the info glyph, 
   assert.ok(region > page.indexOf('ui-form-body') && region < page.indexOf('type="submit"'), 'after the fields, before the submit');
 });
 
+test('a button among the blocks is one of the record’s own form, and says which was pressed', async () => {
+  const { RecordForm } = await import('./RecordForm.js');
+  const button = { kind: 'button' as const, label: 'Try it', name: '_draft', value: 'try-the-rule', primary: false, disabled: false };
+  const props = {
+    form: { action: '/alarm-rules/new/', multipart: false, hidden: [], errors: [], tabs: [{ key: 'form', label: '', help: null, hasErrors: false,
+      fieldsets: [{ label: '', help: null, fields: [] }] }] },
+    csrfToken: 't', submit: 'Save', cancel: { href: '/back/', label: 'Cancel' }, optional: 'optional', tabsLabel: 'Alarm rule',
+    hasErrors: '(has errors)', delete: null, history: null, danger: false, intro: [button],
+  };
+  const form = /<form[^>]*>[^]*<\/form>/.exec(renderToStaticMarkup(<RecordForm {...props} />))?.[0] ?? '';
+  const drawn = /<button[^>]*name="_draft"[^>]*>/.exec(form)?.[0] ?? '';
+  assert.match(drawn, /type="submit"/);
+  assert.match(drawn, /value="try-the-rule"/);
+});
+
 test('a part the server draws is a polled element that says it loads until the first answer', async () => {
   const { RecordForm } = await import('./RecordForm.js');
   const props = {

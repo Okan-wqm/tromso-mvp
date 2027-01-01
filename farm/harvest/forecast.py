@@ -360,7 +360,8 @@ def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
     `untargeted_days` (a batch's plan: the whole horizon; the feed plan's default horizon), a plan of that many days,
     never past the platform owner's horizon. Every plan has today as its first day, what is left of today's ration
     (_ahead). The signature wip/feed-plan's `forecasts` has (F:/dev/balik-notes/plan/feed-plan/
-    SWITCH-TO-SHARED-TODAY.md). One projection walk for all."""
+    SWITCH-TO-SHARED-TODAY.md). One projection walk for all, from the measured points their fish run from: no plan here says
+    what a weighing corrected."""
     wanted = list(shares)
     if not wanted:
         return {}
@@ -371,7 +372,7 @@ def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
     leaving = _Leaving({(unit.pk, share.batch.pk) for unit, share in wanted})
     # one walk, its policy reading the fasts of the days ahead too (one read of the planned harvests and transports)
     projection = feeding_read.project([*today, *(leaving.units.keys() - today.keys())], [(unit_id, day) for unit_id, day in today.items()],
-                                      ahead_days=horizon_days)
+                                      ahead_days=horizon_days, measured_from=True)
     policy = projection.policy
     found = {}
     for unit, share in wanted:

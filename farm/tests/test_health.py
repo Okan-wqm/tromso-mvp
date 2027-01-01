@@ -1594,7 +1594,12 @@ class EarliestTodayTests(FrozenClock, TokyoCase):
     def test_the_write_guards_day_is_the_earliest_among_every_unit_the_fish_were_in(self):
         batch, _treatment, _until = self.treated_there(2, 1)
         self.assertEqual(withdrawal._reached([self.k1.pk]), ({batch.pk}, date(2026, 11, 11)))     # only in Tokyo yet
+        self.assertEqual(withdrawal._guards_today([self.k1.pk]), date(2026, 11, 11))
+        self.assertIsNone(withdrawal._guards_today([self.t2.pk]))                                 # no fish there ever
         self.moved_here(batch)
+        for asked in ([self.k1.pk], [self.t2.pk]):
+            self.assertEqual(withdrawal._guards_today(asked), date(2026, 11, 10))
+        self.assertEqual(withdrawal._guards_today([], batch.species), date(2026, 11, 10))
         self.assertEqual(withdrawal._reached([self.k1.pk])[1], date(2026, 11, 10))               # Bergen's, the earlier
         self.assertEqual(withdrawal._reached([self.t2.pk])[1], date(2026, 11, 10))
 

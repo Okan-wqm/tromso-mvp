@@ -92,10 +92,10 @@ def of_sites(sites):
     with sealing.system('the withdrawal sign of a site: what holds its fish, wherever they were treated'):
         units = {unit.pk: unit for unit in Tank.all_objects.filter(production_department__site__in=[site.pk for site in sites])
                  .select_related('production_department__site')}
-        spans = stock_read.spans() if units else {}
+        spans = stock_read.Spans()
         for today, members in withdrawal.site_days(units.values()).items():
             here, first = {unit.pk for unit in members}, today - TAKE_DOWN_DAYS * DAY
-            batch_ids = stock_read.between(spans, here, first, today)
+            batch_ids = spans.between(here, first, today)
             if not batch_ids:
                 continue
             for hold in withdrawal.Reader(batch_ids, today, spans, first=first, last=today).lots():

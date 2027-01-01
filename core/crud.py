@@ -802,6 +802,12 @@ class Resource:
         return [] if cls.form_template == 'crud/form.html' else None
 
     @classmethod
+    def next_after(cls, form):
+        """The new look of what the tab's own form template says after the record's fields, inside its form (crud/form.html's
+        `after_fields`: the alarm rule's Try it): blocks of core/formpanels.py."""
+        return []
+
+    @classmethod
     def snapshot(cls, obj):
         """What the audit log compares before and after a save: the form's fields under its labels."""
         return audit.snapshot(obj, tab_fields(cls.form_class.tabs), getattr(cls.form_class.Meta, 'labels', {}),
@@ -1127,7 +1133,7 @@ class FormView(ResourceView):
                     self.request, form, action=action, name=r.name, obj=obj, list_url=self.url('list'),
                     delete_url=self.url('delete', obj.pk) if obj is not None and obj.pk is not None and r.allows('delete')
                     and self.request.user.has_perm(r.perm('delete')) and r.allowed(self.request, obj, 'delete') else '',
-                    **history, open_tab=extra.get('open_tab', ''), panels=panels,
+                    **history, open_tab=extra.get('open_tab', ''), panels=panels, after=r.next_after(form),
                     question=formpanels.question(extra.get('withdrawal_change')) if extra.get('question_template') else None)))
         # The words of the tab's row lists (RowList.words): one source for both looks, read by crud/_row_list.html and
         # farm/_contacts.html as `row_words.<key>`.

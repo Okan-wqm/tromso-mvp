@@ -124,6 +124,8 @@ class DateInputTests(SimpleTestCase):
                 for name, field in getattr(form, 'base_fields', {}).items():
                     if not isinstance(field, (forms.DateField, forms.DateTimeField)):
                         continue
+                    if field.widget.is_hidden:                     # the day a dialog was opened on: nobody types or reads it
+                        continue
                     found += 1
                     where = f'{form.__module__}.{form.__name__}.{name}'
                     moment = isinstance(field, forms.DateTimeField)

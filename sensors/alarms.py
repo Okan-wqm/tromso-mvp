@@ -1,6 +1,7 @@
 """Checking the alarm rules (manage.py check_sensors, and every pass of manage.py run_alarms): from the channels' state and
 their clean readings only, never a page. An event is a row the Sensors overview and the Alarm events page show; the alarms
 app makes each one an alarm and notifies its recipients (Company › Alarms; nothing is sent until a transport is connected).
+The judging itself, with no reading and no writing of its own, is sensors/judging.py.
 
 Per active rule and each channel it covers (its channel, or every channel of its quantity; active, on an active device):
 - no data: no fresh value for `for_s` seconds past the channel's freshness, counted as the page counts it (the older
@@ -11,10 +12,10 @@ Per active rule and each channel it covers (its channel, or every channel of its
 - device offline: the channel's device sent nothing for three of its intervals;
 - above / below: the value has been past the threshold for `for_s` seconds. A channel's value is a step function of its
   clean readings by device time (a deadband channel stores one only when it moved or its heartbeat came), so the value
-  standing `for_s` seconds ago, every reading since and the current value are past (`_past_for`); no reading that old at
-  the place: not yet. A crossing smaller than the deadband is stored at the heartbeat only, so the passes remember since
-  when they see the value past (AlarmRuleWatch). The event closes when the value is back past the threshold by the
-  hysteresis;
+  standing `for_s` seconds ago, every reading since and the current value are past (judging.py `_past_for`); no reading
+  that old at the place: not yet. A crossing smaller than the deadband is stored at the heartbeat only, so the passes
+  remember since when they see the value past (AlarmRuleWatch). The event closes when the value is back past the
+  threshold by the hysteresis;
 - rate: the value moved more than the threshold since the value `for_s` seconds ago (none when that one is older than
   the time and the channel's freshness: a move across an outage is no rate).
 A pH channel's readings from before its pH scale was changed (`Channel.ph_scale_from`) are on another scale: a rate does
@@ -29,24 +30,22 @@ measured while bound there (`Binding.took`): a value from its previous place or 
 not count, the no-data clock starts when it was placed, a time above or a rate reads only the readings taken there. An
 event is tied to the binding it opened under; a move or taking the device out closes it then (sensors/bindings.py), and
 one whose binding no longer holds is closed here. A site's open events are its places' (`open_events`)."""
-from dataclasses import replace
 from datetime import timedelta
 
 from django.db import connection, transaction
 from django.utils import timezone
 
-from core import elapsed
 from farm.water import parameters as water_parameters, read as water_read, sources as water_sources
 from farm.water.parameters import PH
 
-from . import quantities, read
+from . import judging, quantities, read
 from .models import (AlarmEvent, AlarmKind, AlarmRule, AlarmRuleWatch, Binding, Channel, ChannelStatus,
                      Severity)
 from .models.binding import place_site
 from .quality import BAD_MASK
 
 
-def _channels(rule):
+def channels_of(rule):
     """The channels a rule covers now: its own, or every one of its quantity, active on an active device either way (a
     device switched off ends its rules' events: audit of 2026-12-26, ALM-10)."""
     if rule.channel_id:
@@ -67,88 +66,44 @@ def _last_inside(rule, channel_no, after, until):
         return cursor.fetchone()[0]
 
 
-def _past(rule, value):
-    """Whether a value is past an above or below rule's threshold."""
-    return value > rule.threshold if rule.kind == AlarmKind.HIGH else value < rule.threshold
+class _Stored:
+    """A channel's history as its stored clean readings say it now (sensors/judging.py `history`)."""
+
+    def __init__(self, channel_no):
+        self.channel_no = channel_no
+
+    def value_at(self, moment, since):
+        return read.value_at(self.channel_no, moment, since=since)
+
+    def last_inside(self, rule, after, until):
+        return _last_inside(rule, self.channel_no, after, until)
 
 
-def _watched(rule, binding, watch, value, at):
-    """The rule's AlarmRuleWatch at the place after a pass that saw `value`, of the device time `at`: made or moved on when
-    the value crossed the threshold, or the rule was edited; written only then."""
-    judged = f'{rule.kind} {rule.threshold!r}'
-    if watch is None or watch.judged != judged:
-        watch = AlarmRuleWatch(rule=rule, binding=binding, judged=judged)
-    if _past(rule, value):
-        if watch.past_since is None:
-            return _write(watch, past_since=at)
-    elif watch.past_since is not None or watch.clear_at is None:
-        return _write(watch, past_since=None, clear_at=at)
-    return watch
+def scale_from(channel):
+    """When a pH channel's scale was changed: its values from before are on another scale. None for any other."""
+    return channel.ph_scale_from if channel.quantity == PH else None
 
 
-def _write(watch, **moved):
-    """The watch with `moved`, written (the row of its rule and binding, made when there is none)."""
-    values = {'judged': watch.judged, 'past_since': watch.past_since, 'clear_at': watch.clear_at, **moved}
-    return AlarmRuleWatch.objects.update_or_create(rule=watch.rule, binding=watch.binding, defaults=values)[0]
+def _seen(watch):
+    """An AlarmRuleWatch's values (judging.Seen); None for none."""
+    return judging.Seen(watch.judged, watch.past_since, watch.clear_at) if watch is not None else None
 
 
-def _past_for(rule, state, now, floor, watch):
-    """Whether the channel's value has been past the threshold for the rule's time (the audit of 2026-12-26, ALM-3 and
-    MON-5), by its readings: the one standing `for_s` seconds ago (none before `floor`, when the channel came to its
-    place, its pH scale changed or a pass saw the value inside) and every clean one since, a late one at its own time;
-    one stamped ahead of `now` is not used. Or by what the passes saw (`watch`), unless a reading since says it was
-    inside: then the time starts again. Nothing between two values that are past counts as past: the safer side of a
-    gap."""
-    begin = now - timedelta(seconds=rule.for_s)
-    standing = read.value_at(state.channel_no, begin, since=max(filter(None, (floor, watch.clear_at))))
-    if standing is not None and _past(rule, standing[1]) and _last_inside(rule, state.channel_no, begin, now) is None:
-        return True
-    inside = _last_inside(rule, state.channel_no, min(begin, watch.past_since), now)
-    if inside is not None and inside >= watch.past_since:
-        _write(watch, past_since=min(state.at, now))
-        return False
-    return inside is None and watch.past_since <= begin
+def _write(rule, binding, seen):
+    """What the passes have seen of the rule at the place, written down: its AlarmRuleWatch, made when there is none."""
+    AlarmRuleWatch.objects.update_or_create(rule=rule, binding=binding, defaults={
+        'judged': seen.judged, 'past_since': seen.past_since, 'clear_at': seen.clear_at})
 
 
-def _there(state, binding):
-    """The channel's state as its place sees it: emptied when its value was not measured while the binding held."""
-    if binding.took(state.at):
-        return state
-    return replace(state, value=None, at=None, good_at=None, quality=None)
-
-
-def _holds(rule, channel, state, online, now, opened, binding, watches=None):
-    """(holds, value): whether the rule holds for the channel at its place now (an open event closes only past the
-    hysteresis). `state` is already the place's (`_there`); `watches`: {binding id: the rule's AlarmRuleWatch}."""
-    value = state.value
-    if rule.kind == AlarmKind.NO_DATA:
-        # Counted from where the value's freshness is (State.fresh_from), so a backlog replayed at a reconnect, received
-        # now but measured long ago, keeps the rule holding as the page keeps saying "no recent data"; nothing since
-        # the channel came: from then.
-        last = state.fresh_from or binding.valid_from
-        return now - last > timedelta(seconds=state.fresh_s + rule.for_s), value
-    if rule.kind == AlarmKind.DEVICE_OFFLINE:
-        return not online, value
-    if value is None or not state.fresh:
-        return opened, value                    # nothing new to judge: an open event stays as it is
-    scale_from = channel.ph_scale_from if channel.quantity == PH else None
-    if rule.kind == AlarmKind.RATE:
-        # the value then, taken while bound here and still fresh then (`since`, a lower time bound for the look-up)
-        then = now - timedelta(seconds=rule.for_s)
-        before = read.value_at(channel.channel_no, then,
-                               since=max(binding.valid_from, then - timedelta(seconds=state.fresh_s)))
-        if before is not None and scale_from is not None and before[0] < scale_from:
-            before = None                       # on the scale before the change: no change of the water to compare
-        return before is not None and binding.took(before[0]) and abs(value - before[1]) > rule.threshold, value
-    high = rule.kind == AlarmKind.HIGH
-    watch = (_watched(rule, binding, (watches or {}).get(binding.pk), value, min(state.at, now)) if rule.for_s else None)
-    if opened:
-        limit = rule.threshold - rule.hysteresis if high else rule.threshold + rule.hysteresis
-        return (value > limit) if high else (value < limit), value
-    past = _past(rule, value)
-    if past and rule.for_s:
-        past = _past_for(rule, state, now, max(filter(None, (binding.valid_from, scale_from))), watch)
-    return past, value
+def _judged(rule, channel, state, online, now, opened, binding, watch):
+    """(holds, value): the rule judged for the channel at its place now (judging.holds), and what the passes have seen
+    there written down when that moved."""
+    before = _seen(watch)
+    found = judging.holds(rule, state, online, now, opened, binding, scale_from(channel), before,
+                          _Stored(channel.channel_no))
+    if found.seen != before:
+        _write(rule, binding, found.seen)
+    return found.holds, found.value
 
 
 def _further(rule, event, value):
@@ -217,16 +172,6 @@ class OxygenPass:
         return self._known
 
 
-def _over_for(event, now, delay):
-    """Whether an open event's rule has not held on any pass for `delay`: since the first pass that saw it over, kept on the
-    event (from `now` again when that lies ahead of a clock set back since: core.elapsed)."""
-    if event.clear_since is None or elapsed.ahead(event.clear_since, now):
-        event.clear_since = now
-        if delay:
-            event.save(update_fields=['clear_since'])
-    return now - event.clear_since >= delay
-
-
 def evaluate(now=None, oxygen=None, off_delay=None):
     """Checks every active rule now, after closing the events of the rules switched off (`close_switched_off`); returns
     how many events opened and closed. `oxygen`: the pass's OxygenPass (one made here without it). `off_delay(severity)`:
@@ -240,7 +185,7 @@ def evaluate(now=None, oxygen=None, off_delay=None):
         closed_count = close_switched_off(now)
     aside_quantities, aside_channels = _aside()
     for rule in AlarmRule.objects.filter(is_active=True).select_related('channel__device'):
-        covered = _channels(rule)
+        covered = channels_of(rule)
         if rule.is_default:
             # The farm's own rule speaks for these (F4); an open event of the default there closes below.
             covered = [] if rule.quantity in aside_quantities else [
@@ -276,26 +221,27 @@ def evaluate(now=None, oxygen=None, off_delay=None):
             for channel in channels:
                 binding = places[channel.pk]
                 event = open_events.get(channel.channel_no)
-                state = _there(states[channel.channel_no], binding)
-                holds, value = _holds(rule, channel, state, online[channel.device_id].online, now, event is not None,
-                                      binding, watches)
+                state = judging.there(states[channel.channel_no], binding)
+                holds, value = _judged(rule, channel, state, online[channel.device_id].online, now, event is not None,
+                                       binding, watches.get(binding.pk))
                 fishless = fished is not None and place_of(binding) not in fished
                 holds = holds and not fishless and (known is None or place_of(binding) not in known)
-                if holds and event is not None and _raised_since(rule, event):
+                step = judging.step(holds, event is not None, event.clear_since if event is not None else None, now,
+                                    off_delay(rule.severity) if off_delay is not None else timedelta(), gone=fishless,
+                                    raised=holds and event is not None and _raised_since(rule, event))
+                if step.closes:
                     close(event, now)
                     closed_count += 1
-                    event = None
-                if holds and event is None:
+                if step.opens:
                     AlarmEvent.objects.create(rule=rule, channel_no=channel.channel_no, binding=binding, opened_at=now,
                                               peak=value)
                     opened_count += 1
                 elif holds:
                     event.peak, event.clear_since = _further(rule, event, value), None
                     event.save(update_fields=['peak', 'clear_since'])
-                elif event is not None and (fishless or _over_for(
-                        event, now, off_delay(rule.severity) if off_delay is not None else timedelta())):
-                    close(event, now)
-                    closed_count += 1
+                elif event is not None and not step.closes and step.clear_since != event.clear_since:
+                    event.clear_since = step.clear_since
+                    event.save(update_fields=['clear_since'])
     return opened_count, closed_count
 
 
@@ -305,8 +251,8 @@ OXYGEN = (water_parameters.OXYGEN_MG_L, water_parameters.OXYGEN_PCT)
 
 def _silent(channel, state, binding, now):
     """Whether the channel sent no fresh value at its place for its freshness: what a default "No fresh value" rule
-    holds on (`_holds`, at the freshness itself)."""
-    last = _there(state, binding).fresh_from or binding.valid_from
+    holds on (judging.holds, at the freshness itself)."""
+    last = judging.there(state, binding).fresh_from or binding.valid_from
     return now - last > timedelta(seconds=state.fresh_s)
 
 

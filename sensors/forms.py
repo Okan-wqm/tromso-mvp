@@ -724,6 +724,11 @@ class AlarmRuleForm(TabbedForm):
             '(its heartbeat times its fresh heartbeats, set on the channel), whatever its pH scale. Its severity can be '
             'changed; switching it off takes the Delete right on Alarm rules and a reason.')
 
+    def tryout(self):
+        """What the classic page says after the fields (sensors/tryout.py `said`)."""
+        from .tryout import said
+        return said(self)
+
     def clean(self):
         cleaned = super().clean()
         if not self.instance.is_default or 'is_active' not in cleaned:

@@ -68,6 +68,8 @@ EPOCH = datetime(2000, 1, 3, tzinfo=dt_timezone.utc)      # time_bucket's origin
 # 0002). A channel that sends has a reading within its heartbeat (a day at most), so nearly every look-up ends there;
 # only one with nothing in it looks further, as far as its own floor (`newest`).
 PROBE = 7 * DAY
+# How far apart the moments one statement looks up may lie: about four chunks.
+ENVELOPE = 31 * DAY
 # Where a segment's channel is bound, in the order the places count (A1).
 SENSOR, SYSTEM_SENSOR, EQUIPMENT_SENSOR = 'sensor', 'system_sensor', 'equipment_sensor'
 ORIGIN_RANK = {SENSOR: 0, SYSTEM_SENSOR: 1, EQUIPMENT_SENSOR: 0}
@@ -160,11 +162,12 @@ def newest(lookups):
     the alarm rules' rate, the water's sources through sensors/provider.py) or, inside a statement of its own, reads
     `newest_sql` with a floor of its own (the replay's pages: the channel's freshness).
 
-    Two statements at most, whatever the number of look-ups: first each looks back no further than PROBE (or its own
-    floor, when nearer), all inside one constant envelope; then only those that found nothing and may look further
-    look again, down to their own floor, the envelope from the lowest of those floors (none: every chunk, the one case
-    planned as before). The answers are those of one look-up without the probe: when a reading lies in the nearer
-    stretch, the newest is there."""
+    Two statements at most for moments within ENVELOPE of each other, whatever the number of look-ups: first each looks back
+    no further than PROBE (or its own floor, when nearer), all inside one constant envelope; then only those that found
+    nothing and may look further look again, down to their own floor, the envelope from the lowest of those floors (none:
+    every chunk, the one case planned as before). The answers are those of one look-up without the probe: when a reading
+    lies in the nearer stretch, the newest is there. Moments further apart are asked in a statement a stretch: in one,
+    every look-up was planned over every chunk between the oldest and the newest of them."""
     lookups = list(lookups)
     near = {index: moment - PROBE if floor is None else max(floor, moment - PROBE)
             for index, (_number, moment, floor, _ceiling) in enumerate(lookups)}
@@ -177,11 +180,21 @@ def newest(lookups):
 
 def _newest(lookups, floors):
     """{index: (ts, value)} of the look-ups whose index `floors` holds, each down to its floor there (None: none), in
-    one statement (`newest`)."""
-    if not floors:
-        return {}
-    indexes = list(floors)
-    low = None if any(floors[index] is None for index in indexes) else min(floors.values())
+    one statement a stretch of moments (`newest`)."""
+    stretches = [[index for index, floor in floors.items() if floor is None], []]        # without a floor: every chunk anyway
+    for index in sorted(floors.keys() - set(stretches[0]), key=lambda index: lookups[index][1]):
+        if stretches[-1] and lookups[index][1] - lookups[stretches[-1][0]][1] > ENVELOPE:
+            stretches.append([])
+        stretches[-1].append(index)
+    found = {}
+    for stretch in filter(None, stretches):
+        found.update(_newest_of(lookups, floors, stretch))
+    return found
+
+
+def _newest_of(lookups, floors, indexes):
+    """`_newest` of these look-ups, in one statement."""
+    low = None if floors[indexes[0]] is None else min(floors[index] for index in indexes)
     sql = ('SELECT l.i, r.ts, r.value FROM unnest(%s::int[], %s::int[], %s::timestamptz[], %s::timestamptz[], '
            '%s::timestamptz[]) AS l(i, channel_no, moment, floor, ceiling) CROSS JOIN LATERAL ('
            + newest_sql('l.channel_no', 'l.moment', "coalesce(l.floor, '-infinity')", "coalesce(l.ceiling, 'infinity')",

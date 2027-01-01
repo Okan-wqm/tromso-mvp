@@ -142,7 +142,8 @@ class MovedOutWeightTests(TestCase):
                 for name, ask in pages.items():
                     for user in (*self.outsiders, *self.insiders):
                         with self.subTest(page=name, look=look or 'classic', unit=unit.code, user=user.username):
-                            html = world.page_text(ask(user, look))
+                            # a figure on a named line of a cell never breaks from its unit (core.listprops.named)
+                            html = world.page_text(ask(user, look)).replace('\u00a0', ' ').replace('\\u00a0', ' ')
                             self.assertIn(weight, html)
                             if user in self.outsiders:             # (the team reads X's tanks without a table too)
                                 self.assertNotIn('without an expected FCR', html)

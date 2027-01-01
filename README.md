@@ -6682,7 +6682,7 @@ What works:
   same as the classic one: the Default chip, "at the channel's freshness", the reason under Inactive, no Delete, and
   that warning. Going back past sensors 0015 leaves the rules as ordinary ones (their
   alarms are history); going forward again marks them the default once more.
-  **How long "For" lasts** (audit of 2026-12-26, ALM-3, MON-5, `sensors.alarms._past_for`): an above or below rule holds
+  **How long "For" lasts** (audit of 2026-12-26, ALM-3, MON-5, `sensors.judging`): an above or below rule holds
   once the value has been past its threshold for the time, by the values' own times: the value holds from one reading to
   the next (a probe that reports only changes, or once in 15 min, is judged as one that reports every second), and one
   reading back inside begins the time again. A state written over between two passes is still found in the readings. Per
@@ -7627,7 +7627,7 @@ from which device, how late) is logged. The server side is built; the push trans
   its time in the list, in the cause's one name (`ClearCause`; the database keeps no clearance without one). The timers are each subject's row
   (`alarm_subject_state`), so a restart loses none; its open alarm is a unique column set by one compare-and-set
   statement, so a subject never has two open alarms (defect 6). A warning is not notified while its critical is open.
-  A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.alarms._over_for`,
+  A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.judging.step`,
   `AlarmEvent.clear_since`; audit of 2026-12-26, section D: a flow between 49.9 and 50.1 made 20 alarms in 200 s): one
   alarm for a value on its threshold. Raising never waits, nor does an event whose place, fish, device or rule is gone.
 - **The rules are the user's reference data** (owner, alarm plan §7c): per severity the on-delay, the off-delay, the

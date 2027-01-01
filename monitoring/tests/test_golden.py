@@ -38,7 +38,8 @@ RETIRED = {('G-04', '<batch-6>: No temperature recorded here yet: record one.'):
            'the species’ optimum temperature (Setup › Reference data › Species).',
            # 7-G12 (core-fixes-5, H1 of its REVIEW-1): the biomass and density a card prints are the estimate's (below)
            ('T-02', '1,020 kg · 10.2 kg/m³'): '1,170 kg · 11.7 kg/m³',
-           ('T-02', 'Laks · 12,000 fish · 1,020 kg · 10.2 kg/m³'): 'Laks · 12,000 fish · 1,170 kg · 11.7 kg/m³',
+           ('T-02', 'Atlantic salmon · 12,000 fish · 1,020 kg · 10.2 kg/m³'):
+           'Atlantic salmon · 12,000 fish · 1,170 kg · 11.7 kg/m³',
            ('T-02', '10.2 kg/m³ ·'): '11.7 kg/m³ ·', ('T-02', '20 %'): '23 %',         # its density · capacity line
            # a record's name writes its day as every page does, never as ISO (core.dates.day_name; 28.12.2026)
            ('G-10', '<day-1> · Observation · <iso-1>'): '<day-1> · Observation · <day-1>'}
@@ -60,6 +61,9 @@ RETITLED = {'Economic feed conversion ratio: the feed given per kg of fish kept,
 #   printed beside them are the estimate's where feed was credited since the measured point, and the average weight
 #   beside it says it is the measured one ("85.0 g weighed <day>"). T-02, the worked example (12,000 fish weighed at
 #   85.0 g 15 days ago, 10 kg a day since, within the ration), is the farm's one such unit: 1,170 kg, 11.7 kg/m³.
+# A species has one name for a reader, its common name in English (Species.shown_name; 1.1.2027): the cards called it by its
+# local name in every language.
+RENAMED = (re.compile(r'^Laks(?= ·|$)'), 'Atlantic salmon')
 AS_STOCKED = re.compile(r'as stocked <day-\d+>')
 MEASURED = re.compile(r'(weighed|as stocked) <day-\d+>')
 ESTIMATED_BIOMASS = {'1,020 kg': '1,170 kg'}
@@ -218,7 +222,7 @@ class GoldenTests(GoldenFarm):
                     self.assertEqual(now['reasons'], was['reasons'], f'{where}: reasons')
                     self.assertEqual(now['pairs'], decided(was['pairs'], now['pairs']), f'{where}: the labelled figures')
                     self.assertEqual(now['links'], was['links'], f'{where}: the links')
-                    gone = multiset_missing(was['texts'], now['texts'])
+                    gone = multiset_missing([RENAMED[0].sub(RENAMED[1], text) for text in was['texts']], now['texts'])
                     self.assertEqual([text for text in gone if (code, text) not in RETIRED], [],
                                      f'{where}: texts that are gone')
                     for text in gone:

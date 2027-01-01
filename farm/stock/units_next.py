@@ -163,7 +163,7 @@ def batch_cell(row):
     sub = []
     if stock.batches:
         species = stock.batches[0].species
-        sub.append(species.local_name or species.common_name)
+        sub.append(species.shown_name)
     sub += [_('%(fish)s fish') % {'fish': fish(stock.count)}, L.named(_('Avg. weight'), grams(stock.avg_weight_g)),
             L.named(_('Biomass'), kilos(stock.held_kg)), *survival_said(stock)]   # the biomass is the estimate, as density's
     if stock.cleaner:

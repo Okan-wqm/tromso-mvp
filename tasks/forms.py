@@ -131,7 +131,7 @@ TASK_TABS = [
 
 class BatchChoice(forms.ModelChoiceField):
     def label_from_instance(self, batch):
-        return f'{batch.code} · {batch.species.common_name}'
+        return f'{batch.code} · {batch.species.shown_name}'
 
 
 def stocked_batches():

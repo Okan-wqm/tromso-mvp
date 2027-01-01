@@ -4210,7 +4210,7 @@ def missing_limits():
             missing.append(parameter)
         if missing:
             found.append(Missing(species[species_id], water_type, missing))
-    return sorted(found, key=lambda entry: (entry.species.common_name, entry.water_type))
+    return sorted(found, key=lambda entry: (entry.species.shown_name, entry.water_type))
 
 
 def history_events(user, owner, start, end):

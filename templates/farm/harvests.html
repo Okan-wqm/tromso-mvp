@@ -34,7 +34,7 @@
     <label class="sr-only" for="species-filter">{{ fw.species_singular }}</label>
     <select id="species-filter" name="species" data-autosubmit>
       <option value="">{{ fw.all_species }}</option>
-      {% for species in choices.species %}<option value="{{ species.pk }}"{% if params.species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.common_name }}</option>{% endfor %}
+      {% for species in choices.species %}<option value="{{ species.pk }}"{% if params.species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.shown_name }}</option>{% endfor %}
     </select>
     <label class="sr-only" for="facility-filter">{{ fw.slaughter_facility }}</label>
     <select id="facility-filter" name="facility" data-autosubmit>
@@ -93,7 +93,7 @@
       <tr{% if operation.is_deleted %} class="is-voided"{% endif %}>
         <td class="nowrap"><time datetime="{{ operation.date|date:'Y-m-d' }}">{{ operation.date|date:"DATE_FORMAT" }}</time><span class="row-sub">{% named fw.recorded_by operation.created_by.get_username|default:"system" operation.created_at|company_clock|date:"DATETIME_FORMAT" %}</span></td>
         <td><span class="row-title">{{ harvest.unit.code }}</span><span class="row-sub nowrap">{{ harvest.unit.production_department.name }}{% if harvest.site %} · {{ harvest.site.name }}{% endif %}</span></td>
-        <td class="nowrap">{{ harvest.batch.code }}<span class="row-sub">{{ harvest.batch.species.common_name }}</span></td>
+        <td class="nowrap">{{ harvest.batch.code }}<span class="row-sub">{{ harvest.batch.species.shown_name }}</span></td>
         <td class="num">{{ harvest.fish|fish }}</td>
         <td class="num">{{ harvest.weighed_kg|kilos }}<span class="row-sub">{% named fw.avg_weight harvest.avg_weight_g|grams %}</span></td>
         <td class="num">{{ book.kg|kilos }}</td>

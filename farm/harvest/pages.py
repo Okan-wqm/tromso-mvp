@@ -67,7 +67,7 @@ def _harvest_row(row):
                        chips=[L.chip('neutral', str(words.VOIDED))] if operation.is_deleted else ()),
         'unit': L.cell(unit.code, strong=True, sub=[unit.production_department.name + (
             f' · {harvest.site.name}' if harvest.site else '')]),
-        'batch': L.cell(harvest.batch.code, sub=[harvest.batch.species.common_name]),
+        'batch': L.cell(harvest.batch.code, sub=[harvest.batch.species.shown_name]),
         'fish': L.cell(fish(harvest.fish)),
         'round': L.cell(kilos(harvest.weighed_kg), sub=[L.named(str(words.AVG_WEIGHT), grams(harvest.avg_weight_g))]),
         'book': L.cell(kilos(book.kg if book else None)),
@@ -133,7 +133,7 @@ def harvests_props(request, context):
         L.choice('batch', str(words.BATCH), params['batch'], [('', str(words.ALL_BATCHES)), *(
             (b.pk, b.code + (f' · {b.name}' if b.name else '')) for b in choices['batch'])]),
         L.choice('species', str(words.SPECIES_SINGULAR), params['species'],
-                 [('', str(words.ALL_SPECIES)), *((s.pk, s.common_name) for s in choices['species'])]),
+                 [('', str(words.ALL_SPECIES)), *((s.pk, s.shown_name) for s in choices['species'])]),
         L.choice('facility', str(words.SLAUGHTER_FACILITY), params['facility'],
                  [('', str(words.ALL_SLAUGHTER_FACILITIES)), *((f.pk, f.name) for f in choices['facility'])]),
         L.choice('food', _('Where the fish go'), params['food'], [('', _('For food or not')), *choices['food']]),

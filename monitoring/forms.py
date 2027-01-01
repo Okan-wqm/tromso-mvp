@@ -12,6 +12,7 @@ from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.fields import StoredJSONField
 from core.formsets import inlineformset_factory
 from farm.models import Species, System, Tank
+from farm.models.species import in_reading_order
 
 from .cards import catalogue, validate
 from .models import (PH_SCALE_BOUNDS, PH_SCALE_SPAN, SCOPES, CardTemplate,
@@ -233,7 +234,7 @@ class CardTemplateAssignmentForm(TabbedForm):
         self.fields['template'].queryset = CardTemplate.objects.order_by('-is_builtin', 'name')
         self.fields['unit'].queryset = Tank.objects.order_by('code')
         self.fields['system'].queryset = System.objects.order_by('name')
-        self.fields['species'].queryset = Species.objects.order_by('common_name')
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         for name in SCOPES:
             self.fields[name].required = False
 

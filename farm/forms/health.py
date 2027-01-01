@@ -19,6 +19,7 @@ from ..models.health import (
     OUTSIDE_FIELDS, PAPERWORK_FIELDS, PRESCRIPTION_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource, WithdrawalBasis,
 )
 from ..models.handling import HandlingKind
+from ..models.species import in_reading_order
 from ..stock.dates import site_earliest, site_today, sites_of, too_old
 from ..stock.read import day_shown, offered_day
 from ..stock.services import refuse_withheld
@@ -116,7 +117,7 @@ class MedicineWithdrawalForm(BoundedModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['species'].queryset = Species.objects.order_by('common_name')
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         self.fields['species'].empty_label = _('All species')
         self.fields['basis'].required = True
         self.fields['basis'].choices = [('', _('Select where it is from')), *WithdrawalBasis.choices]

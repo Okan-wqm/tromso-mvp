@@ -6,6 +6,8 @@ from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.crud import TabbedForm, tab_fields
 from farm.forms.species import say_deleted_species
+from farm.models import Species
+from farm.models.species import in_reading_order
 
 from .. import citation, extraction
 from ..models import Document, EntryStatus
@@ -78,6 +80,7 @@ class DocumentForm(TabbedForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         # The uploaded file's own name may be long; it is kept on the document (file_name), not as the stored name.
         self.fields['file'].max_length = None
         self.fields['file'].help_text = _('A PDF of up to %(limit)s. Its text is read when it is saved, page by page, '

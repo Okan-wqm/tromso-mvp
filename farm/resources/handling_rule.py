@@ -5,6 +5,7 @@ from core.crud import NONE, Resource, filter_by, offered
 
 from ..forms.handling import HandlingRuleForm
 from ..models import HandlingRule, Species
+from ..models.species import in_reading_order
 
 
 def longest(rule):
@@ -38,7 +39,7 @@ class HandlingRuleResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         objects, chosen_kind = filter_by(request, objects, 'kind', HandlingRule.Kind.choices, 'kind')
-        species = offered(request, 'species', Species.objects.filter(handling_rules__is_deleted=False).distinct().order_by('common_name'))
+        species = offered(request, 'species', in_reading_order(Species.objects.filter(handling_rules__is_deleted=False).distinct()))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species', allow_none=True)
         return objects, {
             'kinds': HandlingRule.Kind.choices, 'chosen_kind': chosen_kind,
@@ -56,7 +57,7 @@ class HandlingRuleResource(Resource):
             L.choice('kind', _('Handling'), context['chosen_kind'], [('', _('Every handling')), *context['kinds']]),
             L.choice('species', pgettext('singular', 'Species'), context['chosen_species'],
                      [('', _('All rules')), (context['none_value'], _('Every species')),
-                      *((each.pk, each.common_name) for each in context['species_list'])]),
+                      *((each.pk, each.shown_name) for each in context['species_list'])]),
         ]
 
     @classmethod
@@ -76,7 +77,7 @@ class HandlingRuleResource(Resource):
             'notices': notices,
             'rows': [L.row(rule.pk, {
                 'kind': L.title(view, context, rule, rule.get_kind_display()),
-                'species': L.cell(rule.species.common_name if rule.species else _('Every species')),
+                'species': L.cell(rule.species.shown_name if rule.species else _('Every species')),
                 'asks': L.cell(str(rule_asks(rule)), sub=[longest(rule)] if rule.max_fasting_hours else ()),
                 'note': L.cell(rule.shown_note or '—'),
             }, L.edit_delete(view, context, rule, str(rule))) for rule in objects],

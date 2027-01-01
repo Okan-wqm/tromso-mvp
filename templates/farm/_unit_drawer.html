@@ -13,7 +13,7 @@
       <p class="drawer-sub"><span class="badge badge-{{ unit.status }}">{{ unit.get_status_display }}</span>{% if unit.status_changed_at %} {% blocktrans trimmed with date=unit.status_changed_at|site_clock:unit.production_department.site|date:"DATE_FORMAT" %}since {{ date }}{% endblocktrans %}{% endif %}</p>
       {% if stock %}
       {% if stock.batches %}
-      <p class="drawer-line"><strong>{% for batch in stock.batches %}{% if not forloop.first %} + {% endif %}{{ batch.code }}{% endfor %}</strong> · {% with species=stock.batches.0.species %}{{ species.local_name|default:species.common_name }}{% endwith %}{% if drawer_days is not None %} · {% blocktrans trimmed count days=drawer_days %}Stocked · {{ days }} day{% plural %}Stocked · {{ days }} days{% endblocktrans %}{% endif %}</p>
+      <p class="drawer-line"><strong>{% for batch in stock.batches %}{% if not forloop.first %} + {% endif %}{{ batch.code }}{% endfor %}</strong> · {% with species=stock.batches.0.species %}{{ species.shown_name }}{% endwith %}{% if drawer_days is not None %} · {% blocktrans trimmed count days=drawer_days %}Stocked · {{ days }} day{% plural %}Stocked · {{ days }} days{% endblocktrans %}{% endif %}</p>
       {% endif %}
       {% if stock.cleaner %}<p class="drawer-line">{% blocktrans trimmed with fish=stock.cleaner_stock.count|fish biomass=stock.cleaner_stock.biomass_kg|kilos %}Cleaner fish: {{ fish }} fish, {{ biomass }}: not in the figures below, which are the production fish's.{% endblocktrans %}</p>{% endif %}
       {% endif %}

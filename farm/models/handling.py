@@ -117,7 +117,7 @@ class HandlingRule(AuditedModel):
     shown_note = seeded.shown('note')
 
     def __str__(self):
-        species = self.species.common_name if self.species_id else _('every species')
+        species = self.species.shown_name if self.species_id else _('every species')
         return f'{self.get_kind_display()} · {species}'
 
     def clean(self):

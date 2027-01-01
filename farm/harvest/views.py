@@ -28,6 +28,7 @@ from ..models import (
 )
 from ..models.handling import HandlingKind
 from ..models.harvest import NOT_FOR_FOOD
+from ..models.species import in_reading_order
 from ..models.stock import MovementKind
 from ..stock.at_sea import months_after
 from ..stock.dates import earliest, local_today, shown_date
@@ -69,7 +70,7 @@ def _filtered(params, request):
     ids = {key: {row[at] for row in harvested} - {None} for at, key in enumerate(lookups)}
     offered = {'site': Site.all_objects.order_by('name'), 'department': ProductionDepartment.all_objects.order_by('name'),
                'unit': Tank.all_objects.order_by('code'), 'batch': Batch.all_objects.order_by('-input_date', '-code'),
-               'species': Species.all_objects.order_by('common_name'),
+               'species': in_reading_order(Species.all_objects),
                'facility': SlaughterFacility.all_objects.order_by('name')}
     choices = {key: rows.filter(pk__in=ids[key]) for key, rows in offered.items()}
     chosen = query.chosen(params, choices, offered)             # each list read once: offered and checked

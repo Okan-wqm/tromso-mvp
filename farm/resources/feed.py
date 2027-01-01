@@ -5,6 +5,7 @@ from core.crud import Resource, RowList, filter_by, offered
 
 from ..forms import FeedForm, FeedSuitabilityFormSet
 from ..models import Feed, FeedingRecord, Species, Supplier
+from ..models.species import in_reading_order
 from .withdrawal_input import WithdrawalInput
 
 
@@ -79,7 +80,7 @@ class FeedResource(WithdrawalInput, Resource):
         objects, chosen_type = filter_by(request, objects, 'type', Feed.Type.choices, 'feed_type')
         manufacturers = offered(request, 'manufacturer', Supplier.objects.filter(feeds__is_deleted=False).distinct())
         objects, chosen_manufacturer = filter_by(request, objects, 'manufacturer', manufacturers, 'manufacturer_id')
-        species = offered(request, 'species', Species.objects.filter(feed_suitability__feed__is_deleted=False).distinct())
+        species = offered(request, 'species', in_reading_order(Species.objects.filter(feed_suitability__feed__is_deleted=False).distinct()))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'suitability__species')
         if chosen_species:
             objects = objects.distinct()    # a feed suits a species at several stages
@@ -103,7 +104,7 @@ class FeedResource(WithdrawalInput, Resource):
             L.choice('manufacturer', _('Manufacturer'), context['chosen_manufacturer'],
                      [('', _('All manufacturers')), *((each.pk, each.name) for each in context['manufacturers'])]),
             L.choice('species', _('Suitable for'), context['chosen_species'],
-                     [('', _('All species')), *((each.pk, each.common_name) for each in context['species_list'])]),
+                     [('', _('All species')), *((each.pk, each.shown_name) for each in context['species_list'])]),
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 
@@ -143,7 +144,7 @@ class FeedResource(WithdrawalInput, Resource):
             return L.cell(gross, sub=[digestible])
 
         def suits(feed):
-            lines = [f'{row.species.common_name} · {row.get_growth_stage_display()}{band(row)}'
+            lines = [f'{row.species.shown_name} · {row.get_growth_stage_display()}{band(row)}'
                      for row in feed.suitability.all()]
             return L.cell('; '.join(lines) if lines else '–')
 

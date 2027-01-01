@@ -10,7 +10,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext, pgett
 from core import audit, listprops as L
 from core.crud import Resource, filter_by
 from farm.models import Species
-from farm.models.species import with_linked_species
+from farm.models.species import in_reading_order, with_linked_species
 
 from .. import services
 from ..forms import DocumentForm
@@ -62,7 +62,7 @@ class DocumentResource(Resource):
         chosen_topic = request.GET.get('topic', '')
         if chosen_topic not in Topic.values:
             chosen_topic = ''
-        species = Species.objects.all()
+        species = in_reading_order(Species.objects)
         years = [(year, year) for year in Document.objects.exclude(year=None).order_by('-year')
                  .values_list('year', flat=True).distinct()]
 
@@ -102,7 +102,7 @@ class DocumentResource(Resource):
         return [
             L.choice('topic', _('Topic'), context['chosen_topic'], [('', _('All topics')), *context['topics']]),
             L.choice('species', pgettext('singular', 'Species'), context['chosen_species'],
-                     [('', _('All species')), *((species.pk, species.common_name) for species in context['species_choices'])]),
+                     [('', _('All species')), *((species.pk, species.shown_name) for species in context['species_choices'])]),
             L.choice('year', _('Year'), context['chosen_year'], [('', _('All years')), *((year, year) for year in context['years'])]),
         ]
 

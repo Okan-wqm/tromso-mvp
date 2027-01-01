@@ -101,7 +101,7 @@ def plan_items(view, objects, context):
                 _('slaughter %(day)s') % {'day': _day(item.slaughter_on)} if item.slaughter_on else '']),
             'plan': L.title(view, context, item, item.get_kind_display(), sub=[L.named(str(words.GOES_TO), target, carrier)]),
             'unit': _unit(item.unit),
-            'batch': L.cell(item.batch.code, sub=[item.batch.species.common_name]),
+            'batch': L.cell(item.batch.code, sub=[item.batch.species.shown_name]),
             'planned': L.cell(_('%(fish)s fish') % {'fish': fish(item.planned_count)} if item.planned_count else DASH,
                               sub=[kilos(item.planned_kg) if item.planned_kg else '', L.named(str(words.ACTUAL), *(
                                   (_('%(fish)s fish') % {'fish': fish(row['actual_count'])}, kilos(row['actual_kg']))
@@ -221,7 +221,7 @@ def production_plans(view, objects, context):
         if share is None:
             rows.append(L.row(f'gone-{plan.pk}', {
                 'unit': L.cell(DASH), 'batch': L.cell(plan.batch.code, sub=[
-                    plan.batch.species.common_name, str(words.NO_LONGER_IN_STOCK)]), 'target': target}, delete))
+                    plan.batch.species.shown_name, str(words.NO_LONGER_IN_STOCK)]), 'target': target}, delete))
             continue
         batch = share.batch
         if target is None:
@@ -234,7 +234,7 @@ def production_plans(view, objects, context):
         rows.append(L.row(f"{row['unit'].pk}-{batch.pk}", {
             'unit': _unit(row['unit']),
             'batch': L.cell(batch.code, href=row['batch_plan_url'], sub=[
-                batch.species.common_name, _('%(fish)s fish') % {'fish': fish(share.count)},
+                batch.species.shown_name, _('%(fish)s fish') % {'fish': fish(share.count)},
                 L.named(str(words.AVG_WEIGHT), grams(share.avg_weight_g)), weighed]),
             'target': target,
             'forecast': _forecast(row),

@@ -17,6 +17,7 @@ from ..models import Feed, FeedingProtocol, ProtocolAssignment, ProtocolBand, Sp
 from ..models.feeding_protocol import (
     BETWEEN_FIELDS, FIXED_ONCE_ASSIGNED, MAX_SFR, TEMPERATURE, BetweenBands, ProtocolStatus,
 )
+from ..models.species import in_reading_order
 from .assignment import HELP, AssignmentBase, NewAssignmentBase, SubjectChoice, edit_tabs, new_tabs
 
 DECIMAL = {'inputmode': 'decimal'}
@@ -65,7 +66,7 @@ class ProtocolForm(CodedFormMixin, TabbedForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['species'].queryset = Species.objects.order_by('common_name')
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         for name in BETWEEN_FIELDS:
             # one of the two rules, never empty: a form that does not send it keeps the protocol's (a new one: smooth)
             self.fields[name].required = False

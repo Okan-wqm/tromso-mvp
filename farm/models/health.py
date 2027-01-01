@@ -302,7 +302,7 @@ class MedicineWithdrawal(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.medicine} · {self.species.common_name if self.species_id else _("every species")}'
+        return f'{self.medicine} · {self.species.shown_name if self.species_id else _("every species")}'
 
     def clean(self):
         """The rule between fields, with the error on the field to change; the database checks it too."""

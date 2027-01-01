@@ -14,7 +14,7 @@ from ..handling import check
 from ..harvest import enough
 from ..models import Batch, HandlingPlanItem, ProductionPlan, SlaughterFacility, Species, Supplier, Tank
 from ..models.harvest import PlanKind, offered_facilities
-from ..models.species import with_linked_species
+from ..models.species import in_reading_order, with_linked_species
 from ..models.stock import on_a_closed_site, on_an_open_site
 from ..stock import read as stock_read, unusual
 from ..stock.dates import local_today, shown_date
@@ -72,7 +72,7 @@ class SlaughterFacilityForm(TabbedForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['operator'].empty_label = _('None')
-        self.fields['species'].queryset = Species.objects.order_by('common_name')
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         if not self.instance._state.adding:
             say_deleted_species(self)
 
@@ -95,7 +95,7 @@ PRODUCTION_PLAN_TABS = [('plan', _('Production plan'), ['batch', 'target_weight_
 class BatchChoice(forms.ModelChoiceField):
     def label_from_instance(self, batch):
         name = f' · {batch.called}' if batch.called else ''
-        return f'{batch.code}{name} · {batch.species.common_name}'
+        return f'{batch.code}{name} · {batch.species.shown_name}'
 
 
 class ProductionPlanForm(TabbedForm):

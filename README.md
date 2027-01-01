@@ -419,7 +419,9 @@ code, filters by category, water environment, cleaner fish (any, lumpfish, wrass
 50 species a page, a form in the dialog and delete. The form has five inner tabs:
 
 - **Basic info**: common name (English), local name (the farm's own language, e.g. Laks),
-  scientific name, code, description.
+  scientific name, code, description. Every other page calls the species by one name (`Species.shown_name`): the common name
+  for who reads in English (and in the activity log and the files), the local name for everyone else, the common one where there
+  is no local. Lists of choices stand in the order of that name (`in_reading_order`), and a search finds either.
 - **Classification**: category, family and the water environment: fresh, brackish and sea water,
   at least one. The genus is shown on an existing species; it is the first word of the scientific name.
 - **Regulatory**: the official code (artskode), the cleaner-fish type (lumpfish or wrasse) and, under

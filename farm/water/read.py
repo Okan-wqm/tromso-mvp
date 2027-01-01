@@ -396,6 +396,12 @@ class FirstTwo(Func):
 
 
 # ---- the points of a unit's water ------------------------------------------------------------------------
+def measured_last(point):
+    """The codes of what the newest sample at `point` measured, none without one: the record form opens the groups they stand in."""
+    sample = WaterMeasurement.objects.filter(point=point).order_by('-measured_at', '-created_at').first()
+    return {code for code in parameters.COLUMNS if getattr(sample, code, None) is not None}
+
+
 def points_then(since=None):
     """The Q of the sampling points that count on a read from `since` on: the active ones, and those made inactive after
     it, which counted until then (`counts_at`; FAC-V2). `since` None: the active ones, what counts now."""

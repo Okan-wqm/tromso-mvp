@@ -123,6 +123,11 @@ def feedings(unit_ids=None, since=None):
             in rows.values_list('pk', 'unit_id', 'date', 'amount_kg', 'meals', 'time', 'created_at', 'target')]
 
 
+def last_feed(unit_id, target):
+    """The id of the feed the unit's `target` fish (FeedTarget) had last, of the feedings the person may read; None without one."""
+    return FeedingRecord.objects.filter(unit=unit_id, target=target).order_by('-date', '-created_at').values_list('feed_id', flat=True).first()
+
+
 def _fed_by_day(since):
     """The live feedings of these units, each from a day of its own on (`since`: {unit id: day}), summed by the database, one
     fold.Feeding a unit, day and target. The parts of a sum are the sums of the parts but for the last digits of 28, so this is for a figure that is

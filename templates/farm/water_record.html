@@ -9,8 +9,7 @@
 {% block heading %}{{ heading }}{% endblock %}
 {% block measure %}form{% endblock %}
 {% block content %}
-{% if owner %}<p class="op-context"><strong>{{ owner.code }}</strong> · {{ owner.name }}</p>{% endif %}
-{% if replaced %}<p class="op-context">{% if replaced.is_deleted %}{% blocktrans trimmed with point=replaced.point moment=replaced|sample_clock|date:"DATETIME_FORMAT" reason=replaced.void_reason %}Entered again in place of the sample of {{ point }} at {{ moment }} that was voided ({{ reason }}): put right what was wrong.{% endblocktrans %}{% else %}{% blocktrans trimmed with point=replaced.point moment=replaced|sample_clock|date:"DATETIME_FORMAT" %}The sample of {{ point }} at {{ moment }} is voided when you save, and this one stands in its place.{% endblocktrans %}{% endif %}</p>{% endif %}
+{% include "farm/_water_record_intro.html" %}
 <form method="post" action="{{ request.get_full_path }}" class="record-form" novalidate>
   {% csrf_token %}
   {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}

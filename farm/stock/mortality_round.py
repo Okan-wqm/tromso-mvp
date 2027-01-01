@@ -63,6 +63,9 @@ def _said(user, operations, skipped):
 def mortality_round(request):
     """The round: GET lists the rows, a changed day draws them again with what was typed (DRAFT), POST records them together or
     not at all."""
+    at_own_site = rounds.at_own_site(request)
+    if at_own_site is not None:
+        return at_own_site
     scope = PlacesForm(request.GET)
     site, department, system = scope.places()
     units = sorted(PlacesForm.units(site, department, system).select_related('production_department__site'),

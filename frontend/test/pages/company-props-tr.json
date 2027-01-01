@@ -75,10 +75,10 @@
   },
   "rows": [
    {
-    "key": "c957fa21-b264-41ee-88ae-1677063f94d0",
+    "key": "b45cee67-fde8-4c47-8286-10843422a3b0",
     "name": "Test Site North",
     "sub": "TSN · Kara tesisi",
-    "href": "/sites/c957fa21-b264-41ee-88ae-1677063f94d0/",
+    "href": "/sites/b45cee67-fde8-4c47-8286-10843422a3b0/",
     "status": "critical",
     "units": "1",
     "biomass": "45 kg",
@@ -93,10 +93,10 @@
     "onSite": "3"
    },
    {
-    "key": "80eb79aa-acdd-4c1e-a638-ebb4128dfcc1",
+    "key": "ecb089b1-2ef0-457a-8e76-28a2549b90fc",
     "name": "Test Site South",
     "sub": "TSS · Deniz kafesi",
-    "href": "/sites/80eb79aa-acdd-4c1e-a638-ebb4128dfcc1/",
+    "href": "/sites/ecb089b1-2ef0-457a-8e76-28a2549b90fc/",
     "status": "critical",
     "units": "1",
     "biomass": "450 kg",
@@ -234,7 +234,7 @@
   },
   "rows": [
    {
-    "key": "c957fa21-b264-41ee-88ae-1677063f94d0-c56c7653-9ae5-4982-9fd9-22390ce8a212",
+    "key": "b45cee67-fde8-4c47-8286-10843422a3b0-21a1ccf5-9e91-4a06-95e2-baa92a44c7b0",
     "item": "Test Feed (TFE)",
     "site": "Test Site North",
     "onHand": "0,00 kg",
@@ -243,7 +243,7 @@
     "note": "TS-01, 600 kg yeniden sipariş seviyesinin altında"
    },
    {
-    "key": "c957fa21-b264-41ee-88ae-1677063f94d0-e6678669-ed22-4961-9a18-3a3c1f12129b",
+    "key": "b45cee67-fde8-4c47-8286-10843422a3b0-e045c9cb-3902-452c-ab77-f20227113e62",
     "item": "Test Grower 4 (TG-4)",
     "site": "Test Site North",
     "onHand": "1.475 kg",
@@ -263,23 +263,23 @@
   },
   "rows": [
    {
-    "key": "ccb41d4e-123a-4aff-92a3-d640e959a63f",
+    "key": "9aab749e-3fca-4d8f-a364-13dfc1b4031f",
     "title": "Test long channel",
-    "href": "/messages/ccb41d4e-123a-4aff-92a3-d640e959a63f/",
+    "href": "/messages/9aab749e-3fca-4d8f-a364-13dfc1b4031f/",
     "text": "Test message 60 of 60.",
     "when": "23.11.2026 13:41"
    },
    {
-    "key": "c51a3de0-aac3-46af-b7e3-dea516d7defe",
+    "key": "67e7af4d-8a97-45a3-825a-949c5037d719",
     "title": "Test channel",
-    "href": "/messages/c51a3de0-aac3-46af-b7e3-dea516d7defe/",
+    "href": "/messages/67e7af4d-8a97-45a3-825a-949c5037d719/",
     "text": "A test message to the channel.",
     "when": "23.11.2026 12:41"
    },
    {
-    "key": "fe54a6ab-2194-4c66-a504-755110fa81cd",
+    "key": "d1243a35-19b0-4672-9607-a13b12f47494",
     "title": "Test Writer",
-    "href": "/messages/fe54a6ab-2194-4c66-a504-755110fa81cd/",
+    "href": "/messages/d1243a35-19b0-4672-9607-a13b12f47494/",
     "text": "A second test answer,\non two lines.",
     "when": "23.11.2026 12:40"
    }
@@ -295,7 +295,7 @@
   "critical": "Kritik",
   "entries": [
    {
-    "key": "3540640a-1535-4da3-beba-6c4ebca5c308",
+    "key": "3766ff6f-a412-4f2f-afad-e30da1f855bd",
     "action": "Değiştirildi",
     "critical": false,
     "record": "Kanal · TEST-2 › TEST-P",
@@ -307,7 +307,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "97155a66-14df-4f63-a4fc-70448c491bba",
+    "key": "8f1a26d4-6aed-4756-96b9-60ffb14c0b31",
     "action": "Değiştirildi",
     "critical": false,
     "record": "Kanal · TEST-2 › TEST-P",
@@ -319,7 +319,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "68c4afec-3b88-4d1d-9386-260c6067ad47",
+    "key": "92d1e30c-9f7e-49d8-8e05-1c26ad56def0",
     "action": "Değiştirildi",
     "critical": false,
     "record": "Bilgi kaydı · A reviewed test statement.",
@@ -331,7 +331,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "7bee4257-3176-40b8-81bd-4a6e0b05629a",
+    "key": "64a81202-c3b7-4c27-a9f4-062aefa6201c",
     "action": "Oluşturuldu",
     "critical": false,
     "record": "Bilgi kaydı · A reviewed test statement.",
@@ -343,7 +343,7 @@
     "when": "23.11.2026 13:42"
    },
    {
-    "key": "83d74e79-216f-4bc6-943c-52bca0c96069",
+    "key": "6f51a633-349a-42a3-8b55-b2f18953ae2f",
     "action": "Değiştirildi",
     "critical": false,
     "record": "Yemleme protokolü · Test assigned protocol",
@@ -365,18 +365,18 @@
   },
   "rows": [
    {
-    "key": "71785f45-2c32-4cb5-8a71-7e849570b22a",
+    "key": "dda7b0df-f269-49b0-bb12-1d318b0bedec",
     "text": "A reviewed test statement.",
     "source": "Test document (t.y.)",
-    "href": "/knowledge/entries/71785f45-2c32-4cb5-8a71-7e849570b22a/view/",
+    "href": "/knowledge/entries/dda7b0df-f269-49b0-bb12-1d318b0bedec/view/",
     "kind": "ok",
     "chip": "İncelendi"
    },
    {
-    "key": "3f51e7fa-dde6-42e7-987b-774d5e30d7bc",
+    "key": "d2de86ff-c43b-4a43-b3f4-06437f4da6ef",
     "text": "A test statement.",
     "source": "Test document (t.y.)",
-    "href": "/knowledge/entries/3f51e7fa-dde6-42e7-987b-774d5e30d7bc/view/",
+    "href": "/knowledge/entries/d2de86ff-c43b-4a43-b3f4-06437f4da6ef/view/",
     "kind": "neutral",
     "chip": "Taslak"
    }

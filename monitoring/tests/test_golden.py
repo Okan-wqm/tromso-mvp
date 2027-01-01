@@ -61,9 +61,11 @@ RETITLED = {'Economic feed conversion ratio: the feed given per kg of fish kept,
 #   printed beside them are the estimate's where feed was credited since the measured point, and the average weight
 #   beside it says it is the measured one ("85.0 g weighed <day>"). T-02, the worked example (12,000 fish weighed at
 #   85.0 g 15 days ago, 10 kg a day since, within the ration), is the farm's one such unit: 1,170 kg, 11.7 kg/m³.
-# A species has one name for a reader, its common name in English (Species.shown_name; 1.1.2027): the cards called it by its
-# local name in every language.
-RENAMED = (re.compile(r'^Laks(?= ·|$)'), 'Atlantic salmon')
+# Words every card that had them says differently since (1.1.2027):
+# - a species has one name for a reader, its common name in English (Species.shown_name); the cards said its local one;
+# - "no treatment" was untrue for who may not read a trial's: what there is to show is said, the same to everyone.
+REWORDED = [(re.compile(r'^Laks(?= ·|$)'), 'Atlantic salmon'),
+            (re.compile(r'^No treatment in this unit in the last (.*)$'), r'No treatment in this unit to show from the last \1')]
 AS_STOCKED = re.compile(r'as stocked <day-\d+>')
 MEASURED = re.compile(r'(weighed|as stocked) <day-\d+>')
 ESTIMATED_BIOMASS = {'1,020 kg': '1,170 kg'}
@@ -89,6 +91,12 @@ def decided(recorded, now):
         else:
             found.append([label, value])
     return sorted(found)
+
+
+def reworded(text):
+    for was, now in REWORDED:
+        text = was.sub(now, text)
+    return text
 
 
 class GoldenFarm(MonitoringCase):
@@ -222,7 +230,7 @@ class GoldenTests(GoldenFarm):
                     self.assertEqual(now['reasons'], was['reasons'], f'{where}: reasons')
                     self.assertEqual(now['pairs'], decided(was['pairs'], now['pairs']), f'{where}: the labelled figures')
                     self.assertEqual(now['links'], was['links'], f'{where}: the links')
-                    gone = multiset_missing([RENAMED[0].sub(RENAMED[1], text) for text in was['texts']], now['texts'])
+                    gone = multiset_missing([reworded(text) for text in was['texts']], now['texts'])
                     self.assertEqual([text for text in gone if (code, text) not in RETIRED], [],
                                      f'{where}: texts that are gone')
                     for text in gone:

@@ -26,8 +26,11 @@ import { initFieldNotes } from './field-note.js';
 import { offerLinks, watchLinks } from './link-list.js';
 import { bindPaper } from './paper.js';
 import { required, SAID } from './dom.js';
+import { initKeys } from './keys.js';
 import { Redraw, redrawOf } from './redraw.js';
 import { type Answer, entered, go, type Note, noteOf, send, showMessages, shut, unsentOf, word } from './save.js';
+import { initCodeBoxes } from './code-box.js';
+import { initPick } from './pick.js';
 import { initSignKeys } from './sign-key.js';
 
 // ---- inner tabs ----------------------------------------------------------------------------
@@ -648,7 +651,10 @@ const dialog = document.documentElement.dataset.ui === 'next' ? null : document.
 const modal = dialog ? new Modal(dialog) : null;
 initTabLinks();
 initPresses();
+initCodeBoxes();        // before the next line: a code box has its use for Enter first
 initEnter();
 initLeaving();
+initPick();
+initKeys();
 init(document);
 initRedraws(document);

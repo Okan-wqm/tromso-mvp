@@ -11,6 +11,11 @@ from .dates import read_iso
 CHOOSE = _('Choose')
 EMPTY_CHOICE = ('', CHOOSE)
 
+# The box of a code read off a bag, a label or a plate (a lot, a serial number): typed as printed, no spelling help over it, and
+# a scanner's Enter goes to the next box instead of saving the form (frontend/code-box.ts). One in capitals has
+# `data-uppercase`, which says the same.
+CODE = {'data-code': '', 'autocapitalize': 'off', 'autocomplete': 'off', 'spellcheck': 'false', 'enterkeyhint': 'next'}
+
 # The value of a choice that means "without one": a production department without a site, in a list's
 # filter (core.crud.filter_by) and as the value a DependentSelect's source can take, so the choices that
 # belong to no value of it (belongs_to None) can be offered too.

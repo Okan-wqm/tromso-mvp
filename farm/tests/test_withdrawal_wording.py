@@ -132,8 +132,8 @@ class EveryPageTests(HarvestInsideTestCase):
                                       purpose='destruction')                 # not for food (11-G4)
         change = self.change_of(services.change_last_day, self.user, self.treatment, self.day(2))   # a day longer
         [message] = change.messages()
-        self.assertIn(f'lies inside this withdrawal (harvest from {shown_date(self.day(-6))}): medicated fish may '
-                      'have gone to food.', message)
+        self.assertIn(f'lies inside this withdrawal (harvest from {shown_date(self.day(-6))}). It is recorded as '
+                      '“Destroyed, not for food”.', message)
 
     def test_the_treatments_lists_two_days_about_and_unknown(self):
         say = getattr(health_tags, 'held_until', None)

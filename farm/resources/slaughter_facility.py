@@ -40,8 +40,8 @@ class SlaughterFacilityResource(Resource):
 
     # The list in the new look (core/listprops.py), in the classic list's words (farm/slaughter_facility_list.html).
     search_placeholder = _('Search by name, approval number, place or operator')
-    empty_text = _('The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest names its '
-                   'facility.')
+    empty_text = _('The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest for food '
+                   'names its facility.')
 
     @classmethod
     def list_filters(cls, view, context):

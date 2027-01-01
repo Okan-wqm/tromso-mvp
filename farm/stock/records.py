@@ -231,7 +231,9 @@ def _file(operations):
     names = csvfile.Name
     for operation in with_related(operations).iterator(chunk_size=500):
         delivery, harvest = getattr(operation, 'delivery_record', None), getattr(operation, 'harvest_record', None)
-        to = delivery.destination if delivery else harvest.facility.name if harvest else ''
+        # fish destroyed or sent to ensilage that went to no facility: said, never an empty cell (HRV-LATE-1)
+        to = delivery.destination if delivery else '' if harvest is None else harvest.facility.name if harvest.facility else \
+            f'no facility ({harvest.purpose})'
         for line in said.lines_of(operation):
             site, batch = line.unit.production_department.site, line.batch
             yield (str(operation.pk), operation.date.isoformat(), _kind_key(operation), line.kind,

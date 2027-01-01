@@ -2237,6 +2237,12 @@ msgstr[0] "%(people)s person er ikke plassert i noen avdeling og er derfor ikke 
 msgstr[1] "%(people)s personer er ikke plassert i noen avdeling og er derfor ikke i kartet."
 
 #, python-format
+msgid "%(people)s person was notified."
+msgid_plural "%(people)s people were notified."
+msgstr[0] "%(people)s person ble varslet."
+msgstr[1] "%(people)s personer ble varslet."
+
+#, python-format
 msgid "%(percent)s of capacity"
 msgstr "%(percent)s av kapasiteten"
 
@@ -2267,6 +2273,12 @@ msgstr "%(person)s sluttet %(day)s."
 #, python-format
 msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
+
+#, python-format
+msgid "%(person)s: %(notifications)s, about %(alarms)s alarm"
+msgid_plural "%(person)s: %(notifications)s, about %(alarms)s alarms"
+msgstr[0] "%(person)s: %(notifications)s, om %(alarms)s alarm"
+msgstr[1] "%(person)s: %(notifications)s, om %(alarms)s alarmer"
 
 #, python-format
 msgid "%(place)s, %(low)s"
@@ -3883,6 +3895,12 @@ msgstr ""
 
 msgid "A feeding table has at least one band."
 msgstr "En fôringstabell har minst én vektklasse."
+
+#, python-format
+msgid "A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs."
+msgid_plural "A file holds at most %(days)d days: choose the days of earlier feedings for a file of theirs."
+msgstr[0] "En fil har høyst %(days)d dag: velg dagene for tidligere fôringer for å få dem i en egen fil."
+msgstr[1] "En fil har høyst %(days)d dager: velg dagene for tidligere fôringer for å få dem i en egen fil."
 
 msgid "A file name that begins with mqtt_, of letters, digits, dot, hyphen and underscore."
 msgstr "Et filnavn som begynner med mqtt_, med bokstaver, tall, punktum, bindestrek og understrek."
@@ -5584,6 +5602,16 @@ msgstr "Slumrede alarmer, rulles sidelengs"
 
 msgid "Alarms"
 msgstr "Alarmer"
+
+#, python-format
+msgid ""
+"Alarms counted: %(alarms)s, opened from %(start)s to %(end)s. Each is in one of three: somebody "
+"acknowledged it, the system cleared it and nobody has acknowledged it, or it is open and nobody "
+"has. Notifications are the ones written for people about these alarms, sent or waiting."
+msgstr ""
+"Alarmer talt: %(alarms)s, åpnet fra %(start)s til %(end)s. Hver er ett av tre: noen har kvittert "
+"den, systemet har opphevet den og ingen har kvittert, eller den er åpen og ingen har kvittert. "
+"Varsler er de som er skrevet til personer om disse alarmene, sendt eller ventende."
 
 msgid "Alarms in the flood message"
 msgstr "Alarmer i flommeldingen"
@@ -7952,6 +7980,12 @@ msgstr "Velg formen; målene volumet beregnes ut fra, vises sammen med den."
 msgid "Choose the site first."
 msgstr "Velg lokaliteten først."
 
+msgid "Choose the slaughter facility the fish go to: fish for food always have one."
+msgstr "Velg slakteriet fisken går til: fisk til mat går alltid til et slakteri."
+
+msgid "Choose the slaughterhouse the fish were sorted out at."
+msgstr "Velg slakteriet der fisken ble sortert ut."
+
 msgid "Choose the substance as the lice report names it."
 msgstr "Velg virkestoffet slik luserapporten kaller det."
 
@@ -7978,6 +8012,13 @@ msgstr "Velg hvem oppgavene er for: noen som kan lese Oppgaver."
 
 msgid "Choose who weighs, or untick the tasks."
 msgstr "Velg hvem som veier, eller fjern krysset for oppgavene."
+
+msgid ""
+"Choose “No facility” when the fish went to no slaughterhouse: destroyed at the site, or taken to "
+"an ensilage tank. Fish sorted out at a slaughterhouse name it."
+msgstr ""
+"Velg «Ikke til slakteri» når fisken ikke gikk til noe slakteri: destruert på lokaliteten eller "
+"tatt til en ensilasjetank. For fisk som er sortert ut på et slakteri, oppgis slakteriet."
 
 msgid "Christmas Day"
 msgstr "Første juledag"
@@ -8065,6 +8106,9 @@ msgstr "Opphørt"
 
 msgid "Cleared at"
 msgstr "Opphørte"
+
+msgid "Cleared, not acknowledged"
+msgstr "Opphørt, ikke kvittert"
 
 msgid "Client id"
 msgstr "Klient-ID"
@@ -9434,6 +9478,9 @@ msgstr "Last ned hver dag (CSV)"
 
 msgid "Download the drawn values (CSV)"
 msgstr "Last ned de tegnede verdiene (CSV)"
+
+msgid "Download the feedings (CSV)"
+msgstr "Last ned fôringene (CSV)"
 
 msgid "Download the raw data (CSV)"
 msgstr "Last ned rådataene (CSV)"
@@ -11053,6 +11100,9 @@ msgstr "Undersøkte fisk"
 msgid "Fish farm"
 msgstr "Fiskeoppdrett"
 
+msgid "Fish for food, and fish sorted out at the slaughterhouse, name their slaughter facility."
+msgstr "For fisk til mat, og fisk som er sortert ut på slakteriet, må slakteriet oppgis."
+
 msgid "Fish freed from a withdrawal"
 msgstr "Fisk frigjort fra en tilbakeholdelsestid"
 
@@ -12166,6 +12216,14 @@ msgstr "Høsting innenfor en tilbakeholdelsestid"
 #, python-format
 msgid ""
 "Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this "
+"withdrawal (%(end)s). It is recorded as “%(purpose)s”."
+msgstr ""
+"Høstingen %(date)s fra %(unit)s (%(batch)s, %(fish)s fisk til %(facility)s) ligger innenfor denne"
+" tilbakeholdelsestiden (%(end)s). Den er registrert som «%(purpose)s»."
+
+#, python-format
+msgid ""
+"Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this "
 "withdrawal (%(end)s): medicated fish may have gone to food."
 msgstr ""
 "Høstingen %(date)s fra %(unit)s (%(batch)s, %(fish)s fisk til %(facility)s) ligger innenfor denne"
@@ -12526,6 +12584,13 @@ msgstr ""
 " fisken (Drift › Fôring › Temperaturprofiler) rasjonen i stedet, og måltidstavlen sier at den "
 "målte er for gammel; uten en profil blir den målte stående, uansett hvor gammel. 1 til 8760 "
 "timer; 48 til du setter en annen."
+
+msgid ""
+"How long a value must hold before it is an alarm, and how far back it must come before the alarm "
+"clears, are set for all of them:"
+msgstr ""
+"Hvor lenge en verdi må vare før den blir en alarm, og hvor langt tilbake den må komme før alarmen"
+" oppheves, settes felles for alle:"
 
 msgid "How long after a failed attempt the notification is tried again. 1 to 3600."
 msgstr "Hvor lenge etter et mislykket forsøk varselet prøves igjen. 1 til 3600."
@@ -13862,6 +13927,10 @@ msgstr "Siste bevegelse"
 
 msgid "Last name"
 msgstr "Etternavn"
+
+#, python-format
+msgid "Last opened %(moment)s"
+msgstr "Sist åpnet %(moment)s"
 
 msgid "Last pass at"
 msgstr "Siste gjennomgang"
@@ -15317,6 +15386,9 @@ msgstr "Ingen alarm er slumret."
 msgid "No alarm is open."
 msgstr "Ingen alarm er åpen."
 
+msgid "No alarm opened on these days."
+msgstr "Ingen alarm ble åpnet disse dagene."
+
 msgid ""
 "No alarm recipient rule is active: nobody is told of any alarm. Make the recipient rules (Company"
 " › Alarms › Alarm recipients)."
@@ -15478,6 +15550,9 @@ msgstr "Ingen estimat for disse fiskene i dag."
 
 msgid "No expiry date recorded."
 msgstr "Ingen utløpsdato registrert."
+
+msgid "No facility"
+msgstr "Ikke til slakteri"
 
 msgid "No feed is needed by a batch in stock, and none is on hand at a site."
 msgstr "Ingen fiskegruppe på lager trenger fôr, og ingen lokalitet har fôr på lager."
@@ -16815,6 +16890,9 @@ msgstr "Varsel"
 msgid "Notification answered"
 msgstr "Besvart varsel"
 
+msgid "Notifications"
+msgstr "Varsler"
+
 msgid "Notifications waiting"
 msgstr "Varsler som venter"
 
@@ -17436,6 +17514,9 @@ msgstr "Åpne denne lenken for å velge nytt passord:"
 
 msgid "Open this link to set your password; then you can sign in:"
 msgstr "Åpne denne lenken for å velge passord; deretter kan du logge inn:"
+
+msgid "Open, not acknowledged"
+msgstr "Åpen, ikke kvittert"
 
 msgid "Opened"
 msgstr "Åpnet"
@@ -18240,6 +18321,14 @@ msgstr "Planlagt for"
 #, python-format
 msgid "Planned for %(date)s"
 msgstr "Planlagt til %(date)s"
+
+#, python-format
+msgid ""
+"Planned for %(date)s to %(facility)s: fish that do not go to food are not in the planned-"
+"slaughter notice; correct the notice if it was filed."
+msgstr ""
+"Planlagt til %(date)s til %(facility)s: fisk som ikke går til mat, er ikke med i varselet om "
+"planlagt slakting; rett varselet hvis det er sendt inn."
 
 #, python-format
 msgid ""
@@ -22663,6 +22752,10 @@ msgstr ""
 "Fôringstabellene anlegget fôrer etter: per vektklasse og vanntemperatur, fôret og andelen av "
 "kroppsvekten som gis per dag."
 
+#, python-format
+msgid "The feedings chosen from %(start)s to %(end)s are in the file."
+msgstr "Fôringene som er valgt fra %(start)s til %(end)s, er i filen."
+
 msgid ""
 "The feeds that suit the species and average weight of these fish (Reference data › Feeds) come "
 "first."
@@ -24432,11 +24525,11 @@ msgstr ""
 "Utsett hvis denne arten ikke trenger kontroll."
 
 msgid ""
-"The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest names"
-" its facility."
+"The slaughterhouses harvested fish go to, with Mattilsynet’s approval number: every harvest for "
+"food names its facility."
 msgstr ""
-"Slakteriene høstet fisk går til, med godkjenningsnummer fra Mattilsynet: hver høsting oppgir sitt"
-" slakteri."
+"Slakteriene høstet fisk går til, med godkjenningsnummer fra Mattilsynet: hver høsting til mat "
+"oppgir sitt slakteri."
 
 msgid "The snooze ended; the alarm is still open"
 msgstr "Slumringen er over; alarmen er fortsatt åpen"
@@ -25944,6 +26037,9 @@ msgstr ""
 "Dette ble skrevet mens skjemaet ble oppdatert, og står ikke i det lenger, fordi skjemaet nå spør "
 "om noe annet der. Skriv det inn på nytt der det hører hjemme:"
 
+msgid "Those who may read that work can see whether they did."
+msgstr "De som kan lese det arbeidet, kan se om den gjorde det."
+
 msgid "Three letters, e.g. NOK."
 msgstr "Tre bokstaver, f.eks. NOK."
 
@@ -26067,6 +26163,9 @@ msgstr ""
 #, python-format
 msgid "Times on the site’s clock (%(zone)s)."
 msgstr "Tider etter anleggets klokke (%(zone)s)."
+
+msgid "Times opened"
+msgstr "Ganger åpnet"
 
 msgid "Times without a value are shaded, never filled."
 msgstr "Tider uten verdi er skravert, aldri fylt."
@@ -27303,6 +27402,9 @@ msgstr ""
 "er regelen ikke bekreftet: rapporten sier det når den sendes inn. Send spørsmålene, skriv ned "
 "hvem som spurte og når, og registrer svaret her."
 
+msgid "What opens most"
+msgstr "Det som åpnes oftest"
+
 msgid "What the authority said, and where (the mail, the page). Needed to mark it answered."
 msgstr "Hva myndigheten sa, og hvor (e-posten, siden). Trengs for å merke det som besvart."
 
@@ -27759,6 +27861,9 @@ msgid ""
 msgstr ""
 "Hvem som gjør den: aktive brukere som kan lese Oppgaver. Alle ser den, og hvem som helst av dem "
 "kan starte og fullføre den."
+
+msgid "Who got most notifications"
+msgstr "Hvem fikk flest varsler"
 
 msgid ""
 "Who is at another site today: each person stands under the site they are placed at, and who is "
@@ -28598,6 +28703,12 @@ msgstr "og %(kilos)s til rensefisken"
 #, python-format
 msgid "and %(more)s more"
 msgstr "og %(more)s til"
+
+#, python-format
+msgid "and %(more)s more person"
+msgid_plural "and %(more)s more people"
+msgstr[0] "og %(more)s person til"
+msgstr[1] "og %(more)s personer til"
 
 msgid "another text"
 msgstr "en annen tekst"
@@ -30104,6 +30215,9 @@ msgstr "det har ikke vært laksefisk på %(site)s"
 msgid "no salmonids in the sea at %(site)s since %(date)s"
 msgstr "ingen laksefisk i sjøen på %(site)s siden %(date)s"
 
+msgid "no slaughter facility"
+msgstr "intet slakteri"
+
 msgid "no such row"
 msgstr "ingen slik rad"
 
@@ -31011,6 +31125,12 @@ msgstr "til %(date)s"
 #, python-format
 msgid "to %(date)s, the last day it is eaten"
 msgstr "til %(date)s, den siste dagen det spises"
+
+#, python-format
+msgid "to %(people)s person"
+msgid_plural "to %(people)s people"
+msgstr[0] "til %(people)s person"
+msgstr[1] "til %(people)s personer"
 
 #, python-format
 msgid "to %(unit)s"

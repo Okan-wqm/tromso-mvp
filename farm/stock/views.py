@@ -592,8 +592,10 @@ def record_operation(request, pk, kind):
     row_kwargs = {'form_kwargs': _unit_choices(destinations(unit)), 'prefix': 'rows'} if form_class.rows else {}
     form_kwargs = {'plan': plan} if issubclass(form_class, PlannedForm) else {}
     if request.method == 'POST' and DRAFT in request.POST and form_class.refresh_on:
-        # A weighing's batch, date or weight changed: the dialog again with the estimate for them, nothing saved.
-        form = form_class(initial=request.POST.dict(), unit=unit, present=present)
+        # A weighing's batch, date or weight changed, or where harvested fish go: the dialog again with the estimate, or the
+        # facility asked for, for what was entered; nothing saved.
+        form = form_class(unit=unit, present=present, **form_kwargs)
+        form.starts_from(request.POST.dict())
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': None,
                                                                   'estimate': _estimate(unit, form, request.user)})
     if request.method == 'POST':
@@ -622,7 +624,7 @@ def record_operation(request, pk, kind):
     initial = [{'unit': plan.destination_unit_id, 'count': plan.planned_count}] if planned_leg else []
     if replaced is not None:
         said, initial = again.initial(replaced)         # what the voided one said, to be put right
-        form.initial.update(said)
+        form.starts_from(said)
     rows = form_class.rows(initial=initial, **row_kwargs) if form_class.rows else None
     return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                               'estimate': _estimate(unit, form, request.user)})
@@ -642,7 +644,7 @@ def _estimate(unit, form, user):
     at the table's nearest temperature, its feeding days counted only for `user` with the feeding right (REVIEW-2 M2:
     farm.feeding.read.counts_shown, the one rule of every estimate's sentence). None for another operation, or when the
     batch and day give none."""
-    if not form.refresh_on:
+    if not isinstance(form, WeighingForm):
         return None
     # nothing of a day a record of the unit would be hidden on (core-fixes-6 A1: the service's guard, read.day_shown)
     day, batch_id = read.day_shown([unit], _value(form, 'date')), str(form['batch'].value() or '')

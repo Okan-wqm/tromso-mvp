@@ -25,6 +25,7 @@
     <select id="f-state" name="state">
       <option value="open"{% if state == "open" %} selected{% endif %}>{% trans "Open alarms" %}</option>
       <option value="all"{% if state == "all" %} selected{% endif %}>{% trans "Every alarm" %}</option>
+      <option value="most">{% trans "What opens most" %}</option>
     </select>
   </div>
   <div class="filters-actions"><button type="submit" class="button button-inline">{% trans "Filter" %}</button></div>

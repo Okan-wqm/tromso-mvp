@@ -1741,6 +1741,7 @@
         "alarms/tests/test_review_size.py",
         "alarms/tests/test_review_transports.py",
         "alarms/tests/test_snooze.py",
+        "alarms/tests/test_tally.py",
         "alarms/tests/test_told_again.py",
         "alarms/tests/test_told_now.py"
       ]
@@ -4817,6 +4818,7 @@
         "alarms/tests/test_said.py",
         "alarms/tests/test_same_minute.py",
         "alarms/tests/test_snooze.py",
+        "alarms/tests/test_tally.py",
         "alarms/tests/test_told_now.py",
         "alarms/tests/test_who_ends_a_level.py",
         "alarms/tests/test_worker.py"
@@ -5549,6 +5551,7 @@
         "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
+        "farm/tests/test_harvest_without_facility.py",
         "farm/tests/test_health.py",
         "farm/tests/test_health_controls.py",
         "farm/tests/test_last_day_confirmed.py",
@@ -6078,6 +6081,7 @@
           "how": "system",
           "why": "written by core.softdelete.execute when a delete clears the link",
           "read_by": [
+            "alarms",
             "config",
             "core",
             "core/database",
@@ -6102,6 +6106,7 @@
             "templates"
           ],
           "shown_at": [
+            "alarms",
             "config",
             "core",
             "core/database",
@@ -18507,6 +18512,7 @@
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_export.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_gone_past.py",
         "farm/tests/test_midnight_edges.py",
@@ -19861,6 +19867,7 @@
             "config",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/handling",
             "farm/health",
             "farm/stock",
@@ -19875,6 +19882,7 @@
             "config",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/handling",
             "farm/health",
             "inventory",
@@ -20992,6 +21000,7 @@
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_harvest_without_facility.py",
         "farm/tests/test_lice_waiting.py",
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_plan_charts.py",
@@ -21531,7 +21540,7 @@
       "app": "farm",
       "model": "HarvestRecord",
       "table": "harvest_records",
-      "description": "Where a harvest went: the slaughter facility (required) and, when someone else carried the fish, the transport supplier and the wellboat or vehicle.",
+      "description": "Where a harvest went: the slaughter facility (required of fish for food; none for fish destroyed or sent to ensilage without going to one: `needs_facility`) and, when someone else carried the fish, the transport supplier and the wellboat or vehicle.",
       "columns": [
         {
           "name": "operation_id",
@@ -21556,7 +21565,7 @@
           "name": "facility_id",
           "field": "facility",
           "type": "uuid",
-          "null": false,
+          "null": true,
           "choices": [],
           "link": {
             "table": "slaughter_facilities",
@@ -21649,12 +21658,14 @@
           "read_by": [
             "farm",
             "farm/harvest",
+            "farm/health",
             "farm/stock",
             "reports"
           ],
           "shown_at": [
             "farm",
             "farm/harvest",
+            "farm/health",
             "farm/stock",
             "reports"
           ],
@@ -21742,6 +21753,12 @@
         },
         {
           "name": "chk_harvest_records_loss_reason",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_harvest_records_facility",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -21852,6 +21869,7 @@
         "core/tests_workspaces.py",
         "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_harvest_without_facility.py",
         "farm/tests/test_loss_causes.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "reports/tests/test_not_for_food.py",
@@ -26653,11 +26671,13 @@
           "why": "what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with",
           "read_by": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water"
           ],
           "shown_at": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water"
           ],
@@ -33648,6 +33668,7 @@
         "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_gone_past.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_harvest_without_facility.py",
         "farm/tests/test_health.py",
         "farm/tests/test_ledger_corrected.py",
         "farm/tests/test_listed_disease.py",
@@ -41411,7 +41432,8 @@
         "alarms/tests/test_reaction.py",
         "alarms/tests/test_refused_sensor_ph.py",
         "alarms/tests/test_refused_water.py",
-        "alarms/tests/test_said.py"
+        "alarms/tests/test_said.py",
+        "alarms/tests/test_tally.py"
       ]
     },
     {
@@ -60103,12 +60125,14 @@
           "why": "the person who recorded it",
           "read_by": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water",
             "reports"
           ],
           "shown_at": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water",
             "reports"
@@ -64434,7 +64458,8 @@
         "alarms/tests/test_migration_place.py",
         "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_pages.py",
-        "alarms/tests/test_queue_repair.py"
+        "alarms/tests/test_queue_repair.py",
+        "alarms/tests/test_tally.py"
       ]
     },
     {
@@ -64799,6 +64824,7 @@
           ],
           "shown_at": [
             "the read page of alarm rules",
+            "alarms",
             "sensors"
           ],
           "unread": "",
@@ -65047,7 +65073,8 @@
         "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_pages.py",
         "alarms/tests/test_queue_repair.py",
-        "alarms/tests/test_said.py"
+        "alarms/tests/test_said.py",
+        "alarms/tests/test_tally.py"
       ]
     },
     {
@@ -66314,6 +66341,7 @@
             "sensors/models"
           ],
           "shown_at": [
+            "alarms",
             "monitoring",
             "sensors"
           ],
@@ -66344,6 +66372,7 @@
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "monitoring",
             "sensors"
           ],
@@ -66493,12 +66522,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "monitoring",
             "reports",
             "sensors"
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "monitoring",
             "sensors"
           ],

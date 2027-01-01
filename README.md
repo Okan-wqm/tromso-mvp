@@ -397,7 +397,7 @@ Differences from the source:
   form across the site. A unit with stock or water records stays on its site, and so do a production department whose
   units have some and equipment with water records at its own points: moved, their past figures would be reported for
   another locality. A unit is not made shallower than an active depth point of it (inactive ones hold nothing). A deleted
-  unit can be restored from the admin.
+  unit can be brought back (Administration › Deleted records).
 - A site with live units is not deleted (F-212); the source deactivated their tanks. A unit is in a production
   department on a site: one left without a site before (see Production departments) is not offered for a new unit,
   and the unit is moved to a department on a site the next time it is saved.
@@ -534,7 +534,7 @@ The rules, each a database check as well, with the error on the field to change:
   (`FeedSuitability.suits(weight)`), so the bands of a feed range (0–5, 5–20 g) meet without
   overlapping; either end can be left open; the lower is below the upper. One row per species and stage.
 - Code (2 to 50 capital letters, digits, `-` and `_`) and name (whatever its case) are unique among
-  live feeds; a deleted feed frees them and a restore from the admin re-checks them.
+  live feeds; a deleted feed frees them and bringing one back re-checks them.
 
 The manufacturer is a live supplier of feed (a `SupplierLink`, see Purchasing › Suppliers); the list
 shows its status when it is not active. A supplier keeps the feed category while live feeds name it, and
@@ -648,7 +648,7 @@ Differences from the source:
 - One status; the second flag `isActive` is not carried over (SUP-05).
 - Code (required, 2 to 20 capital letters, digits, `-` and `_`), name (whatever its case) and
   organisation number are unique among live suppliers, as database constraints; a deleted supplier
-  frees them and a restore from the admin re-checks them (SUP-03, SUP-13).
+  frees them and bringing one back re-checks them (SUP-03, SUP-13).
 - The organisation number is on the form, without spaces, in capital letters (SUP-10); a Norwegian one (written with NO or MVA,
   or nine digits while the address names no other country) is asked with its check digit (LAW-24); the website is a
   URL, `https://` added when left out (SUP-21); the rating is 1 to 5 or none (SUP-17).
@@ -5592,7 +5592,7 @@ back, and logs nothing (`tasks.read.lying_on`, `experiments.sealing.kept_out`). 
 a draft seals nothing (When sealing starts). It is a warning, never a refusal. The list of recurring tasks and a task's drawer name them, and those who can no
 longer read tasks at all; "Nobody" is said when no one is left who does both.
 
-**Deleting**: a task is soft-deleted (the delete plan, restorable from the admin). Deleting a place does not
+**Deleting**: a task is soft-deleted (the delete plan; brought back on Deleted records). Deleting a place does not
 wait for its tasks (owner decision 7): they keep the link (`DO_NOTHING`), stay in the lists showing "Place
 deleted", and show the place again when it is restored; the confirmation counts them. A recurring task goes
 with its place (`CASCADE`), taking its planned tasks nobody touched (`Task.deleted_with`); the others stay.
@@ -6385,7 +6385,7 @@ for a land site, is refused with the reason, 12a-G7), a period or the day of the
 event or escape for a notice, the contact person (the person who starts it, as the authority asks for one on every report), and for
 a notice the person's account of what happened (what, when found, cause, fish dead, injured and involved, the situation, the
 measures; filled in from the event when it is started from one). The key (kind, site, period, event) is fixed once it exists and
-one live original is allowed for each; a draft can be edited and discarded (the delete plan, restorable in the admin), a filed
+one live original is allowed for each; a draft can be edited and discarded (the delete plan; brought back on Deleted records), a filed
 report never. A report page shows the figures as the records give them now, what keeps it from being **ready** (a species without
 its official code, a site without its organisation number, a cage that was due a count and has none, a treatment without an
 amount: each with where to put it right) and what is worth a look.
@@ -6567,7 +6567,7 @@ Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filte
   others remain. When none of its owners can use Messages any more (deactivated, or without the right), the member who has
   been in it the longest and can manages it: the page says so, and their first change of the members makes them an owner,
   logged. A channel its last member leaves is deleted with that membership at one moment (logged; its messages stay with
-  it, and the admin's restore brings it back with that member), so its name is free again (F-110, cross review F5).
+  it, and bringing it back brings that member too), so its name is free again (F-110, cross review F5).
   Channel names are unique among live channels, whatever their case.
 - The same form sent again, because the network was cut before its answer came, writes its message once: the form carries
   a one-time key (`core.models.EntryKey`), and the same words with it are the message that is there. Other words sent from
@@ -6809,7 +6809,7 @@ the detached row anyway. The confirmation says how many entries cite it; re-poin
 deleted entry's document can then go; restoring the entry waits for its document (core.softdelete.restore).
 Deleting a species keeps the documents' and entries' links to it, and the pages go on naming it ("Halibut (deleted)":
 what holds for one species never reads "Any species"); the form offers the live ones and names the others beside them. Both
-are soft deletes, restored from the admin.
+are soft deletes, brought back on the page Deleted records.
 
 **The activity log** records a document's metadata as for every tab, its file by its own name (never the
 storage's), where each upload is stored as a private value (Stored file, `core.audit.private`: another PDF of the
@@ -7436,7 +7436,7 @@ list and logged) or of an office department, plus a role with the HR areas. The 
 **Who names a manager** (`hr.scope.names_managers`): only a holder of Everyone on Employees, for both kinds of department,
 because whoever is named sees the department's people, their leave and their attendance. The same for what an existing office
 department stands under. Anyone else who may write departments creates them without a manager and edits them with the manager
-left as it is; the field says why, and the role matrix says it under both areas. A department they bring back in the admin
+left as it is; the field says why, and the role matrix says it under both areas. A department brought back
 (with its site too) comes without its manager, logged and said (`AuditedModel.withheld_on_restore`). So the job of setting up
 departments whole takes Production departments (or Departments) with Create and Edit **and** Everyone on Employees. On a new
 farm that is the platform admin (`createsuperuser`); neither of the ready production roles writes departments. The order: the
@@ -7451,7 +7451,7 @@ people: set the site's time zone on the site), a manager, a status and a descrip
 SQL: code unique among live rows (free again after a delete), name unique under one parent and among the top-level
 ones whatever its capitals (`nulls_distinct=False`; an employee number too, hr 0020), not its own parent, a trigger that refuses a cycle however it is written (it walks up
 through deleted rows too, so a restore cannot close a loop), code and status checks. A department with departments
-below it is not deleted (the delete plan names them); a deleted one is restored from the admin, checked like a new one.
+below it is not deleted (the delete plan names them); a deleted one is brought back on Deleted records, checked like a new one.
 
 ### Team list (`/hr/team/`) and the team scope
 
@@ -8728,6 +8728,42 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
     language (`core/tests_erasure.py`).
   What is erased where on a person's request, what remains and who may do it: [docs/erasure.md](docs/erasure.md).
 
+## Control centre and Deleted records (Company › Administration, `/administration/control/`, `/administration/deleted/`)
+
+Two pages for whoever runs the whole farm: what needs a look and where everything is kept, and what was deleted and its way
+back. Both are open to who may browse the database (`core.browse_database`, the platform admin), and both are drawn by the server,
+the same in both looks (`templates/core/control*.html`, `templates/core/deleted*.html`).
+
+**Control centre** (`core/control.py`; the farm's words in `config/control.py`). The page stands at once with the areas by name
+and asks for its board (`/administration/control/board/`) once: reading every area and counting every table takes seconds after ten
+years of records. The board says at what moment it was read.
+
+- **Areas** (`config.control.AREAS`): 17, each the apps (of `farm` the modules of its models) whose records are its. Every table of
+  the database viewer is in exactly one; a new one in none, or in two, fails `core/tests_control.py`.
+- **What needs a look** is asked of the area's own reader, the one its pages and the company overview ask: the units and the alarms
+  of the status strip, the stores' overview, the late tasks and reports, leave to decide, the sensors' tiles, the server's last word.
+  Nothing is judged here. An area without a reader, or one the person may not read, says "–" and never "In order"; a reader that
+  fails says "Could not be read" in its area, is logged, and takes no other area's answer with it.
+- **What can be done with each kind of record** (seen, added, corrected, deleted or voided on a page) is read from the code as the
+  data map reads it (`core.datamap.Paths`, kept for the server's life). An area opens on its kinds: the page each is on, its Add, what
+  is done when one is wrong, its table in the viewer.
+- **What no page does yet** is the data map's gaps, each in words for the farm (`config.control.GAPS`; a gap without words, and
+  words without a gap, fail a test).
+- **Rows** are the viewer's counts, through the seal. Here and on the viewer's list of tables one of more than 100,000 rows is said as
+  the database's own estimate to two figures, with "≈" (`Table.counts(quick=True)`); its own page counts it.
+- **The search** finds a page of the person's menu, a kind of record, and a record by its tab's own search and rows.
+
+**Deleted records** (`core/deleted.py`). Every record that was deleted or voided, newest first: what, who, when, why. One line is
+one deletion: what went along (a site's departments and systems) is counted there and named on its page. Filters: name or code as
+the activity log kept it, area, kind, way back, who, from and to (days on the company's clock).
+
+- **Brought back** by the one restore (`core.softdelete.restore`, The delete plan below) after a look at what comes along. It asks
+  the right to change the kind besides. A name or a code another record has taken meanwhile is asked for anew (`taken_names`; only
+  those, whatever is posted), the change is in the restore's log entry; a parent deleted too is named with its own way back.
+- **Entered again**: a voided record, and one its service alone writes, does not come back; its page is a press away.
+- Left out (`config.control.NOT_LISTED`, each with why): who left a channel. A confidential trial's deletions are seen by nobody outside
+  it, and make no difference to what the others read (`experiments/tests/test_deleted_sealed.py`).
+
 ## Database viewer
 
 Administration › Database (`/database/`) shows what the application really stores, table by table,
@@ -8735,8 +8771,8 @@ so the data can be checked against what the screens say. It is **read-only** (on
 there is no SQL console) and for the **platform admin only**: the permission `core.browse_database`
 is not in the access matrix, so no role can be given it.
 
-- **Tables** (`/database/`): every table by section with a line about it, its number of rows and, for
-  tables that soft-delete, the number of deleted rows. Names are the real PostgreSQL names
+- **Tables** (`/database/`): every table by section with a line about it, its number of rows (of a table past
+  100,000, the database's estimate) and, for tables that soft-delete, the number of deleted rows. Names are the real PostgreSQL names
   (`sites`, `audit_log`, `auth_user`).
 - **Data** (`/database/<table>/`): a grid with the database's column names and SQL types in a frozen
   header, a filter row under it, a frozen row-number column and monospace values. NULL is a faint
@@ -8818,8 +8854,8 @@ SCREENS = {
 - `columns`: a column no form covers: `computed` (the code fills it), `system` (set as part of the work),
   `dynamic` (a form makes its fields per record) or `gap` (a person should fill it and no form has it); `'*'` for all
   the rest. The audit columns, a primary key, an uneditable column and the parent of a row list need nothing.
-- `extra_fields`: a form field that is not a column and fills none. `restore=no(why)`: a soft-deleted record the admin
-  does not restore. `note`: a line the paths do not say.
+- `extra_fields`: a form field that is not a column and fills none. `restore=no(why)`: a soft-deleted record that
+  is not brought back. `note`: a line the paths do not say.
 - `unread`, `unseen`: a column nothing reads, and one people type and no page shows, with the reason (below).
 
 **Every column has a reader and a page, or says why.** The map has two columns more, "Read by" and "Shown at", and
@@ -10354,7 +10390,7 @@ button, the page that held it), never a server error.
 address (`?q=%00`) it is dropped before anything reads the address, a cookie that holds one is taken as not given, a form
 refuses it on the field, and a posted text a view reads by itself is answered 400 with nothing saved.
 
-**Restoring** (the admin's action, `core.softdelete.restore`): a delete stamps every record it deletes with one
+**Restoring** (the page Deleted records, and the admin's action; `core.softdelete.restore`): a delete stamps every record it deletes with one
 moment, so a restore brings back the record and what that delete took along (a site's production departments,
 systems and equipment, a draft experiment's design, a recurring task's planned tasks: F-029, F-067), parents first,
 each checked like a new one, all of it or nothing, one activity-log row each. A record deleted on its own before
@@ -10364,7 +10400,7 @@ The delete keeps those (`core.models.DetachedLink`: the record, the link, what i
 the restore of that delete puts each back, logged on the record as the clearing was, and removes the row. What happened
 to the record since is kept, never undone: one deleted since, given another value since, or refused by its model's rules
 now (`clean`, `relink_refusals`: a unit moved to another site, a medicine withdrawal its loop would change) stays as it
-is, and `restore` returns why, in the reader's language, which the admin's action shows as a warning. The restore reads
+is, and `restore` returns why, in the reader's language, which the page shows as a warning. The restore reads
 those records as the system (its own bookkeeping), and one would change a record the person may not see is refused to
 them with the delete's sentence (`reaches_hidden`, never which, never how many), the link kept. The
 record is locked, so two restores take turns, and a code taken by a record committed meanwhile is refused with its
@@ -10376,7 +10412,7 @@ locks the records it takes along and takes each only as it still is: one moved t
 there with what hangs under it, one deleted on its own meanwhile keeps its own moment (cross review F2). Deletes
 made before this stamped each record with its own moment: restoring one of those brings back the record alone. A
 record its service alone writes (`service_written`: HR's people, placements, plans, leave requests and attendance) has no
-Restore action: brought back by the admin it would skip the service's rules, so a voided or removed one is entered again
+way back there: brought back it would skip the service's rules, so a voided or removed one is entered again
 on its page (the data map says so for each), and `core.softdelete.restore` refuses one a parent's restore would bring
 along.
 
@@ -11088,6 +11124,8 @@ runs the server:
 | `/administration/opening-balances/` | Administration › Opening balances; `new/` registers one (the platform owner's right) |
 | `/roles/` | Administration › Roles (platform admin); `ready/` the ready roles in words, `new/?ready=<role>` a new role filled in from one, `<id>/opens/` what a role opens, to print |
 | `/users/` | Administration › Users (platform admin); `<id>/invite/` sends a person their invitation (again; POST) |
+| `/administration/control/` | Administration › Control centre: every area, what needs a look, where each kind of record is (platform admin); `<area>/` its kinds of record, `?q=` what is found, `board/` its body, for the poll |
+| `/administration/deleted/` | Administration › Deleted records: what was deleted or voided (platform admin); `<table>/<id>/` one, and its way back (POST) |
 | `/database/` | Administration › Database: every table (platform admin) |
 | `/database/<table>/` | One table: Data and Structure tabs; `export.csv` below it downloads the filtered rows |
 | `/language/` | Language switch (POST; sets the cookie and the account's language) |
@@ -11148,6 +11186,8 @@ runs the server:
 | `core/datamap.py`, `<app>/screens.py`, `core/test_datamap.py`, `docs/data-map.md`, `docs/data-map.json` | The data map: every table's screens, read from the code and the declarations; `manage.py data_map [--check]` |
 | `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, descriptions and masked columns |
 | `core/dbgrid.py`, `core/dbview.py`, `templates/core/database/` | The viewer's grid (search, filters, sort, cells, export) and its three pages |
+| `core/control.py`, `config/control.py`, `templates/core/control*.html` | The Control centre: the areas of the farm, what of each needs a look, what can be done with each kind of record and where, the search |
+| `core/deleted.py`, `templates/core/deleted*.html` | Deleted records: every deletion, and the way back of each |
 | `core/server.py`, `templates/core/server.html`, `templates/core/_server.html` | The Server page: the heartbeat's last word (`core_server_lines`), its age, and what each check means (README, Server page) |
 | `core/softdelete.py` | The delete plan: what deleting a record does to the records that point at it |
 | `core/crud.py`, `templates/crud/`, `templates/modal_base.html`, `frontend/components.ts` | One format for every tab: list, form, delete, dialog, permissions, audit |

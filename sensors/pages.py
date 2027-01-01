@@ -187,7 +187,7 @@ def alarm_events_props(request, events, *, page, connected, acknowledgeable):
 STATE_ORDER = ('ingest', 'online', 'stale', 'calibration', 'alarms', 'dead', 'qos0', 'refused', 'kept_lost', 'unplaced')
 
 
-def _state_tile(each, now):
+def state_tile(each, now):
     """One state tile in the design's words: its figure, a sub-line from the same read (the ingest's last heartbeat, how
     many devices are offline) and its status: critical for an ingest that is down, never heard or not
     connected to its broker, or an open alarm; warning for an offline device, a channel without a fresh value, a dead
@@ -224,7 +224,7 @@ def home_props(setup_tiles, state_tiles, now):
     ordered = sorted(state_tiles, key=lambda each: STATE_ORDER.index(each['key']) if each['key'] in STATE_ORDER
                      else len(STATE_ORDER))
     return {
-        'state': {'title': _('Ingest and devices'), 'tiles': [_state_tile(each, now) for each in ordered],
+        'state': {'title': _('Ingest and devices'), 'tiles': [state_tile(each, now) for each in ordered],
                   'meta': _('Worked out %(when)s · %(zone)s') % {'when': when(now), 'zone': company_zone().key}}
         if state_tiles else None,
         'setup': {'title': _('Setup'), 'tiles': [

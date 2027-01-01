@@ -5,7 +5,7 @@ the code and checked by a test (`core.test_datamap.DataMapTests`), written to do
 What the code already says is read from it, never written down again:
 - the tables, their columns, links (and what each link's `on_delete` does), constraints: the models;
 - a tab (core.crud.Resource): its create, edit and delete pages, its list and read pages, its row lists (a site's
-  contacts), the form each field is on and the inner tab it sits on, the delete plan and the restore in the admin;
+  contacts), the form each field is on and the inner tab it sits on, the delete plan and whether a deleted one comes back;
 - a many-to-many link: the field of the parent's form;
 - the database viewer entry (config/database.py), the description of a table (the viewer's, shown here too),
   the routes (the URL configuration) and the tests that mention the model.
@@ -149,6 +149,13 @@ class Screen:
     extra_fields: dict = field(default_factory=dict)
     restore: object = None
     note: str = ''
+
+
+def restorable(model):
+    """Whether a deleted record of `model` is brought back as it was: the kinds the admin offers its Restore for
+    (core.admin.register_audited: not one its service alone writes; an app lists its voided records without it)."""
+    registered = admin.site._registry.get(model)
+    return registered is not None and 'restore' in registered.actions
 
 
 # --- what the code says --------------------------------------------------------------------------------------
@@ -361,29 +368,16 @@ def descriptions():
 
 # --- the map ----------------------------------------------------------------------------------------------------
 
-class Map:
-    """Everything the generator and the test need, built once from the code."""
+class Paths:
+    """What can be done with each table and where, from the routes, the tabs and the apps' screens.py: nothing of the columns,
+    the files or the database, so a page may ask it (core.control, which keeps one for the server's life)."""
 
     def __init__(self):
         self.routes = routes()
         self.screens = declarations()
         self.problems = []
-        self.reading_problems = []
         self.resolved = {}
-        self.test_modules = test_modules()
-        self.viewer = {table.name: (str(table.section), sorted(table.masked))
-                       for _, tables in database.sections() for table in tables}
         self.models = {model._meta.label: model for model in project_models()}
-        self.tables = {}
-        for label in sorted(self.models, key=lambda label: (self.models[label]._meta.app_label,
-                                                            self.models[label]._meta.db_table)):
-            self.tables[label] = self.table(self.models[label])
-        for label in self.screens:
-            if label not in self.models:
-                app = label.partition('.')[0]
-                self.problems.append(
-                    f'{app}/screens.py declares {label}, which is not a table of the project: remove it, or fix '
-                    f'the model name.')
 
     # -- paths ---------------------------------------------------------------------------------------------------
     def view_paths(self, label, capability, views):
@@ -496,6 +490,27 @@ class Map:
         self.resolved[label] = {'paths': paths, 'verdicts': verdicts}
         return self.resolved[label]
 
+
+class Map(Paths):
+    """Everything the generator and the test need, built once from the code."""
+
+    def __init__(self):
+        super().__init__()
+        self.reading_problems = []
+        self.test_modules = test_modules()
+        self.viewer = {table.name: (str(table.section), sorted(table.masked))
+                       for _, tables in database.sections() for table in tables}
+        self.tables = {}
+        for label in sorted(self.models, key=lambda label: (self.models[label]._meta.app_label,
+                                                            self.models[label]._meta.db_table)):
+            self.tables[label] = self.table(self.models[label])
+        for label in self.screens:
+            if label not in self.models:
+                app = label.partition('.')[0]
+                self.problems.append(
+                    f'{app}/screens.py declares {label}, which is not a table of the project: remove it, or fix '
+                    f'the model name.')
+
     # -- one table -----------------------------------------------------------------------------------------------
     def table(self, model):
         label = model._meta.label
@@ -546,12 +561,13 @@ class Map:
         }
 
     def restore(self, model, screen, soft):
-        """How a soft-deleted record comes back: the admin's Restore action, or why not."""
+        """How a soft-deleted record comes back: on the page Deleted records (core.deleted), or why not."""
         if not soft:
             return {'status': 'n/a', 'why': ''}
         registered = admin.site._registry.get(model)
-        if registered is not None and 'restore' in registered.actions:
-            return {'status': 'admin', 'why': 'the Restore action in the admin (platform admin)'}
+        if restorable(model):
+            return {'status': 'page', 'why': 'Company › Administration › Deleted records (platform admin), and the admin\'s '
+                                             'Restore action'}
         if isinstance(screen.restore, Reason):
             return {'status': screen.restore.kind, 'why': screen.restore.why}
         if registered is not None:
@@ -835,7 +851,7 @@ def table_block(table):
              else 'left out on purpose (config/database.py)' if viewer.get('left_out') else 'not shown')
     masked = f' (never shown: {", ".join(viewer["masked"])})' if viewer['masked'] else ''
     restore = table['restore']
-    back = {'admin': 'restored in the admin', 'none': f'not restored: {restore["why"]}',
+    back = {'page': 'restored on the page Deleted records', 'none': f'not restored: {restore["why"]}',
             'gap': f'**GAP**: {restore["why"]}'}.get(restore['status'], '')
     lines.append(f'- **delete kind**: {table["delete_kind"]}' + (f'; {back}' if back else '')
                  + f'; **database viewer**: {shown}{masked}')

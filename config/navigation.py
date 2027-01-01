@@ -54,6 +54,10 @@ WORKSPACES = [
                 Entry(_('Alarm deadbands'), 'alarms:parameterdeadband_list', 'gauge', 'alarms.view_parameterdeadband'),
             ]),
             Group(_('Administration'), [
+                # The whole program on one page: each area, what of it needs a look and what can be done with its records
+                # (core/control.py), and every deleted record with its way back (core/deleted.py).
+                Entry(_('Control centre'), 'core:control', 'layout-dashboard', 'core.browse_database'),
+                Entry(_('Deleted records'), 'core:deleted', 'trash', 'core.browse_database'),
                 Entry(_('Activity log'), 'core:activity_log', 'history', 'core.view_auditlog'),
                 Entry(_('Roles'), 'core:group_list', 'shield', 'auth.view_group'),
                 Entry(_('Users'), 'core:user_list', 'users', 'auth.view_user'),

@@ -98,7 +98,7 @@ How far past its limit a water value must come back before an alarm on it clears
 - **edit**: alarm deadbands tab (`/alarms/deadbands/<uuid:pk>/`)
 - **delete**: alarm deadbands tab (`/alarms/deadbands/<uuid:pk>/delete/`)
 - **read**: alarm deadbands tab (`/alarms/deadbands/`, `/alarms/deadbands/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_deadbands
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Alarms › alarm_deadbands
 - **forms**: `ParameterDeadbandForm`
 - **constraints**: uq_alarm_deadbands_parameter_live (unique: parameter); chk_alarm_deadbands_parameter (check); chk_alarm_deadbands_not_negative (check); chk_alarm_deadbands_ceiling (check)
 - **tests that mention it**: `core/tests_formprops.py`, `core/tests_newlook_lists.py`, `core/tests_platform.py` and 4 more
@@ -247,7 +247,7 @@ Who is notified of which alarms: on a site (or every site) and a production depa
 - **edit**: alarm recipient rules tab (`/alarms/recipients/<uuid:pk>/`)
 - **delete**: alarm recipient rules tab (`/alarms/recipients/<uuid:pk>/delete/`)
 - **read**: alarm recipient rules tab (`/alarms/recipients/`, `/alarms/recipients/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_recipient_rules
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Alarms › alarm_recipient_rules
 - **forms**: `RecipientRuleForm`
 - **constraints**: chk_alarm_recipient_rules_who (check); uq_alarm_recipient_rules_live (unique: site, production_department, min_severity, level, role, user, on_shift_only, channel); chk_alarm_recipient_rules_level (check); chk_alarm_recipient_rules_severity (check); chk_alarm_recipient_rules_channel (check)
 - **tests that mention it**: `core/test_two_meanings.py`, `core/tests_newlook_coverage.py`, `core/tests_newlook_lists.py` and 11 more
@@ -282,7 +282,7 @@ How an alarm of a severity behaves, one row per severity (a person with the righ
 - **edit**: alarm severity rules tab (`/alarms/severity-rules/<uuid:pk>/`)
 - **delete**: none, by design: there is always one row per severity
 - **read**: alarm severity rules tab (`/alarms/severity-rules/`, `/alarms/severity-rules/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_severity_policies
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Alarms › alarm_severity_policies
 - **forms**: `SeverityPolicyForm`
 - **constraints**: uq_alarm_severity_policies_severity (unique: severity); chk_alarm_severity_policies_severity (check); chk_alarm_severity_policies_delays (check); chk_alarm_severity_policies_on_delay (check); chk_alarm_severity_policies_escalation (check); chk_alarm_severity_policies_repeat (check); chk_alarm_severity_policies_shift_ahead (check); chk_alarm_severity_policies_attempts (check); chk_alarm_severity_policies_retry (check); chk_alarm_severity_policies_shelve (check); chk_alarm_severity_policies_flood (check); chk_alarm_severity_policies_flood_window (check); chk_alarm_severity_policies_follow_up (check); chk_alarm_severity_policies_clock (check); chk_alarm_severity_policies_clock_window (check); chk_alarm_severity_policies_kept (check)
 - **tests that mention it**: `core/tests_newlook_lists.py`, `core/tests_platform.py`, `core/tests_workspaces.py` and 16 more
@@ -455,7 +455,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 | summary | varchar(300) |  |  | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, core, core/templatetags, farm/harvest, inventory | alarms, core, core/templatetags, farm/harvest, inventory |
 | words | jsonb | yes |  | system: not editable: set by the code | alarms, sensors | alarms, sensors |
 | unit_id | uuid | yes | tanks (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, core, sensors | alarms, core, sensors |
-| system_id | uuid | yes | systems (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, sensors | alarms, sensors |
+| system_id | uuid | yes | systems (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, config, sensors | alarms, config, sensors |
 
 ## core
 
@@ -498,7 +498,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_text.py` and 244 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_text.py` and 245 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -549,7 +549,7 @@ A link a delete cleared on a record that stays (SET_NULL, core.softdelete.execut
 - **create**: none, by design: written by the code: a delete that clears a link its model names (AuditedModel.relinked_on_restore: a unit's system) keeps it (core.softdelete.execute)
 - **edit**: none, by design: a kept link belongs to the delete that cleared it
 - **delete**: none, by design: removed by the code: the restore of that delete puts the link back and removes the row (core.softdelete.restore)
-- **read**: none, by design: read only by the restore of a delete (the admin's Restore), to put back what the delete cleared
+- **read**: none, by design: read only by the restore of a delete (Deleted records), to put back what the delete cleared
 - **how it works**: A system's delete takes its units out of it; its restore puts them back (behaviour catalogue 2-G9).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › core_detached_links
 - **tests that mention it**: `core/tests_sealing.py`, `experiments/tests/test_sealed_restore.py`
@@ -640,7 +640,7 @@ What the farm server's heartbeat found at its last run (deploy/scripts/heartbeat
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | name | varchar(80) |  |  | system: primary key |  |  |
-| state | varchar(8) |  |  | system: what the server's heartbeat found, and when | core | core |
+| state | varchar(8) |  |  | system: what the server's heartbeat found, and when | config, core | config, core |
 | moment | timestamp with time zone | yes |  | system: what the server's heartbeat found, and when | core, farm, farm/feeding, farm/handling, farm/harvest, farm/stock, hr, inventory, sensors, sensors-ingest/src, tasks | core, farm, farm/feeding, farm/handling, farm/harvest, farm/stock, hr, inventory, sensors, tasks |
 | amount | smallint | yes |  | system: what the server's heartbeat found, and when | core, farm, farm/calculator, farm/health, monitoring | core, farm, farm/calculator, farm/health, monitoring |
 | said_at | timestamp with time zone |  |  | system: not editable: set by the code | core | core |
@@ -699,7 +699,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **delete**: none, by design: there is always exactly one row (the database refuses a delete)
 - **read**: platform settings tab (`/administration/platform-settings/`, `/administration/platform-settings/<uuid:pk>/view/`)
 - **how it works**: The platform owner's rules, read by core.platform only.
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
 - **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_minimum_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_feed_plan_cover_days (check); chk_platform_settings_feeding_ack_percent (check); chk_platform_settings_weigh_soon_days (check); chk_platform_settings_capacity_high_percent (check); chk_platform_settings_weigh_now_days (check); chk_platform_settings_expiry_warning_days (check); chk_platform_settings_signin_tries (check); chk_platform_settings_signin_wait_seconds (check); chk_platform_settings_signin_wait_max_minutes (check); chk_platform_settings_signin_log_days (check); chk_platform_settings_unusual_loss_percent (check); chk_platform_settings_unusual_weight_percent (check); chk_platform_settings_unusual_dose_percent (check); chk_platform_settings_report_weighing_days (check); chk_platform_settings_duty_soon_days (check); chk_platform_settings_task_ahead_days (check); chk_platform_settings_share_ending_days (check); chk_platform_settings_oxygen_tolerance_pct (check); chk_platform_settings_salted_window_days (check); chk_platform_settings_salted_spread_hours (check); chk_platform_settings_device_offline_intervals (check); chk_platform_settings_calibration_soon_days (check); chk_platform_settings_server_silent_minutes (check); chk_platform_settings_sea_unit_max_fish (check); chk_platform_settings_fallow_months (check); chk_platform_settings_cage_max_density (check); chk_platform_settings_chitin_months (check); chk_platform_settings_weigh_order (check); chk_platform_settings_salted (check); chk_platform_settings_kept (check)
 - **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 54 more
@@ -1057,10 +1057,10 @@ A trial of one species on one site: its design, its allocation and its dates; al
 - **delete**: experiments tab (`/research/experiments/<uuid:pk>/delete/`)
 - **read**: experiments tab (`/research/experiments/`, `/research/experiments/<uuid:pk>/view/`)
 - **how it works**: A started experiment keeps every column but its status, name, notes, audience and approval (trg_experiments_frozen). Who may read it is set by its lead on the Sharing page.
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Research › experiments
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Research › experiments
 - **forms**: `ExperimentForm`, `AudienceForm`
 - **constraints**: uq_experiments_code (unique: code); chk_experiments_code (check); chk_experiments_status (check); chk_experiments_audience (check); chk_experiments_approval (check); chk_experiments_endpoint (check); chk_experiments_duration (check); chk_experiments_template (check); chk_experiments_started (check); chk_experiments_allocation (check); chk_experiments_allocation_deal (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 47 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 48 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1167,7 +1167,7 @@ A piece of equipment of a production department: a pump, a drum filter, a feeder
 - **edit**: equipment tab (`/equipment/<uuid:pk>/`)
 - **delete**: equipment tab (`/equipment/<uuid:pk>/delete/`)
 - **read**: equipment tab (`/equipment/`, `/equipment/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › equipment
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › equipment
 - **forms**: `EquipmentForm`
 - **constraints**: uq_equipment_code_live (unique: code); uq_equipment_serial_number_live (unique: serial_number); chk_equipment_not_its_own_parent (check); chk_equipment_warranty_after_purchase (check)
 - **tests that mention it**: `core/test_datamap.py`, `core/test_languages.py`, `core/test_world.py` and 22 more
@@ -1379,7 +1379,7 @@ A feeding table for one species: weight bands with their feed, meals and expecte
 - **edit**: feeding protocols tab (`/operations/feeding/protocols/<uuid:pk>/`)
 - **delete**: feeding protocols tab (`/operations/feeding/protocols/<uuid:pk>/delete/`)
 - **read**: feeding protocols tab (`/operations/feeding/protocols/`, `/operations/feeding/protocols/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › feeding_protocols
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › feeding_protocols
 - **forms**: `ProtocolForm`
 - **constraints**: uq_feeding_protocols_name_live (unique: name); chk_feeding_protocols_status (check); chk_feeding_protocols_expected_fcr (check); chk_feeding_protocols_uneaten (check); chk_feeding_protocols_mortality (check); chk_feeding_protocols_fcr_between (check); chk_feeding_protocols_uneaten_between (check); chk_feeding_protocols_sfr_between (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_formpanels.py`, `core/tests_versions.py` and 30 more
@@ -1418,7 +1418,7 @@ Feed given to one unit on one day: the farm's feeding record.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › feeding_records
 - **forms**: `FeedingForm`, `FeedingRoundForm`, `FeedingRowForm`
 - **constraints**: chk_feeding_records_amount (check); chk_feeding_records_target (check); chk_feeding_records_meals (check); chk_feeding_records_void_reason (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_log_names.py` and 62 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_log_names.py` and 63 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1455,10 +1455,10 @@ A feed the farm uses: its maker, what it is made for, its pellet and its analysi
 - **edit**: feeds tab (`/feeds/<uuid:pk>/`)
 - **delete**: feeds tab (`/feeds/<uuid:pk>/delete/`)
 - **read**: feeds tab (`/feeds/`, `/feeds/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › feeds
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › feeds
 - **forms**: `FeedForm`
 - **constraints**: uq_feeds_code_live (unique: code); uq_feeds_name_live (unique: name); chk_feeds_code (check); chk_feeds_feed_type (check); chk_feeds_feed_form (check); chk_feeds_buoyancy (check); chk_feeds_status (check); chk_feeds_pellet_size (check); chk_feeds_protein_pct (check); chk_feeds_fat_pct (check); chk_feeds_nfe_pct (check); chk_feeds_fibre_pct (check); chk_feeds_ash_pct (check); chk_feeds_moisture_pct (check); chk_feeds_phosphorus_pct (check); chk_feeds_gross_energy_mj_kg (check); chk_feeds_digestible_energy_mj_kg (check); chk_feeds_fractions (check); chk_feeds_phosphorus_in_ash (check); chk_feeds_digestible_energy (check); chk_feeds_price (check); chk_feeds_price_currency (check); chk_feeds_lead_time (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_data_access.py` and 95 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_data_access.py` and 96 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1535,7 +1535,7 @@ A harvest or a transport planned for the fish of one batch in one unit on a day:
 - **edit**: planned harvests and transports tab (`/operations/harvest-plan/<uuid:pk>/`)
 - **delete**: planned harvests and transports tab (`/operations/harvest-plan/<uuid:pk>/delete/`)
 - **read**: planned harvests and transports tab (`/operations/harvest-plan/`, `/operations/harvest-plan/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › handling_plan_items
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › handling_plan_items
 - **forms**: `HandlingPlanItemForm`
 - **constraints**: chk_handling_plan_items_kind (check); chk_handling_plan_items_destination (check); chk_handling_plan_items_count (check); chk_handling_plan_items_kg (check); chk_handling_plan_items_other_unit (check); chk_handling_plan_items_slaughter (check); uq_handling_plan_items_operation (unique: operation)
 - **tests that mention it**: `core/test_world.py`, `core/tests_read_page.py`, `core/tests_workspaces.py` and 50 more
@@ -1576,7 +1576,7 @@ How long the fish must have been without feed before they are handled: one row p
 - **edit**: handling rules tab (`/handling-rules/<uuid:pk>/`)
 - **delete**: handling rules tab (`/handling-rules/<uuid:pk>/delete/`)
 - **read**: handling rules tab (`/handling-rules/`, `/handling-rules/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › handling_rules
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › handling_rules
 - **forms**: `HandlingRuleForm`
 - **constraints**: uq_handling_rules_live (unique: kind, species); chk_handling_rules_kind (check); chk_handling_rules_hours (check); chk_handling_rules_max_hours (check); chk_handling_rules_max_not_below_min (check); chk_handling_rules_degree_days (check); chk_handling_rules_fast (check); chk_handling_rules_degree_days_harvest (check)
 - **tests that mention it**: `core/test_languages.py`, `core/tests_pending_checks.py`, `core/tests_seeded.py` and 19 more
@@ -1632,7 +1632,7 @@ How many health controls a year a site of a production form has, from a number o
 - **edit**: health control rules tab (`/health-controls/<uuid:pk>/`)
 - **delete**: health control rules tab (`/health-controls/<uuid:pk>/delete/`)
 - **read**: health control rules tab (`/health-controls/`, `/health-controls/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › health_control_rules
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › health_control_rules
 - **forms**: `HealthControlRuleForm`
 - **constraints**: uq_health_control_rules_live (unique: production_form, from_fish); chk_health_control_rules_form (check); chk_health_control_rules_per_year (check); chk_health_control_rules_delivery (check)
 - **tests that mention it**: `core/tests_seeded.py`, `core/tests_workspaces.py`, `farm/tests/test_health_controls.py` and 1 more
@@ -1701,7 +1701,7 @@ A health observation, a vet or fish-health visit, a lab result or a rise in mort
 | site_id | uuid |  | sites (DO_NOTHING) | HealthEventForm › Event | farm, farm/health, farm/resources, farm/stock, reports, reports/compute | the read page of health events, farm, farm/health, farm/resources, reports, reports/compute |
 | date | date |  |  | HealthEventForm › Event | farm, farm/health, farm/models, farm/resources, farm/stock, reports, reports/compute | the read page of health events, farm, farm/health, farm/resources, reports, reports/compute |
 | kind | varchar(20) |  |  | HealthEventForm › Event | crud, farm, farm/health, farm/models, farm/stock, reports, reports/compute | the read page of health events, crud, farm, farm/health, reports, reports/compute |
-| signs | text[] |  |  | HealthEventForm › Event | farm, farm/models, sensors-ingest/src | the read page of health events, farm |
+| signs | text[] |  |  | HealthEventForm › Event | core, farm, farm/models, sensors-ingest/src | the read page of health events, core, farm |
 | diagnosis | varchar(30) |  |  | HealthEventForm › Diagnosis | core, farm, farm/health, farm/models, farm/resources, reports, reports/compute | the read page of health events, core, farm, farm/health, farm/resources, reports, reports/compute |
 | confirmation | varchar(20) |  |  | HealthEventForm › Diagnosis | farm, farm/health, reports, reports/compute | the read page of health events, farm, farm/health, reports, reports/compute |
 | examined_by | varchar(150) |  |  | HealthEventForm › Examination | farm, farm/health, farm/resources | the read page of health events, farm, farm/health, farm/resources |
@@ -1759,7 +1759,7 @@ A sea-lice limit, or how many fish are examined in a cage, in some weeks of the 
 - **edit**: sea-lice limits tab (`/lice-limits/<uuid:pk>/`)
 - **delete**: sea-lice limits tab (`/lice-limits/<uuid:pk>/delete/`)
 - **read**: sea-lice limits tab (`/lice-limits/`, `/lice-limits/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › lice_rules
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › lice_rules
 - **forms**: `LiceRuleForm`
 - **constraints**: chk_lice_rules_kind (check); chk_lice_rules_place (check); chk_lice_rules_weeks (check); chk_lice_rules_value (check); chk_lice_rules_days (check); chk_lice_rules_in_place (check); chk_lice_rules_sample (check)
 - **tests that mention it**: `core/tests_seeded.py`, `core/tests_workspaces.py`, `farm/tests/test_lice_rules.py` and 1 more
@@ -1822,7 +1822,7 @@ A medicine or vaccine the farm uses.
 - **edit**: medicines tab (`/medicines/<uuid:pk>/`)
 - **delete**: medicines tab (`/medicines/<uuid:pk>/delete/`)
 - **read**: medicines tab (`/medicines/`, `/medicines/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › medicines
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › medicines
 - **forms**: `MedicineForm`
 - **constraints**: uq_medicines_name_live (unique: name); chk_medicines_kind (check); chk_medicines_administration (check); chk_medicines_status (check); chk_medicines_lice_report_code (check); chk_medicines_strength (check); chk_medicines_strength_positive (check); chk_medicines_strength_unit (check)
 - **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 49 more
@@ -1968,7 +1968,7 @@ One CLOSED day of one temperature probe at one place: a stored fact, like a wate
 | ranged | boolean |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 | hours_needed | smallint |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 | hold_seconds | integer |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
-| counts | boolean |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | core, core/database, farm, farm/health, farm/management/commands, farm/water, hr, inventory, reports/compute, sensors, sensors-ingest/src, tasks | core, core/database, farm, farm/health, farm/water, hr, inventory, reports/compute, sensors, tasks |
+| counts | boolean |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | config, core, core/database, farm, farm/health, farm/management/commands, farm/water, hr, inventory, reports/compute, sensors, sensors-ingest/src, tasks | config, core, core/database, farm, farm/health, farm/water, hr, inventory, reports/compute, sensors, tasks |
 | how | varchar(12) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/management/commands, farm/stock, farm/water, reports, reports/compute, sensors-ingest/src, tasks | farm, farm/stock, farm/water, reports, reports/compute, tasks |
 | note | varchar(500) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 | voided_at | timestamp with time zone | yes |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/management/commands, farm/water, sensors | farm, farm/water, sensors |
@@ -1984,10 +1984,10 @@ A production unit within a site: a hatchery hall, a nursery, a grow-out unit.
 - **edit**: production departments tab (`/production-departments/<uuid:pk>/`)
 - **delete**: production departments tab (`/production-departments/<uuid:pk>/delete/`)
 - **read**: production departments tab (`/production-departments/`, `/production-departments/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › production_departments
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › production_departments
 - **forms**: `ProductionDepartmentForm`
 - **constraints**: uq_production_departments_code_live (unique: code); uq_production_departments_site_name_live (unique: site, name); chk_production_departments_capacity (check); chk_production_departments_live_on_a_site (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 114 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 116 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2019,7 +2019,7 @@ A batch's target: the average weight it is grown to for harvest.
 - **edit**: production plans tab (`/operations/production-plans/<uuid:pk>/`)
 - **delete**: production plans tab (`/operations/production-plans/<uuid:pk>/delete/`)
 - **read**: production plans tab (`/operations/production-plans/`, `/operations/production-plans/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › production_plans
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › production_plans
 - **forms**: `ProductionPlanForm`
 - **constraints**: uq_production_plans_batch (unique: batch); chk_production_plans_target (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_read_page.py`, `core/tests_workspaces.py` and 9 more
@@ -2048,7 +2048,7 @@ A protocol in force for a unit, a whole batch or a batch in one unit, from a day
 - **edit**: protocol assignments tab (`/operations/feeding/assignments/<uuid:pk>/`)
 - **delete**: protocol assignments tab (`/operations/feeding/assignments/<uuid:pk>/delete/`)
 - **read**: protocol assignments tab (`/operations/feeding/assignments/`, `/operations/feeding/assignments/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › protocol_assignments
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › protocol_assignments
 - **forms**: `AssignmentForm`, `NewAssignmentForm`
 - **constraints**: chk_protocol_assignments_target (check); chk_protocol_assignments_period (check); excl_protocol_assignments_unit (exclusion: unit, valid_from, valid_until); excl_protocol_assignments_batch (exclusion: batch, valid_from, valid_until); excl_protocol_assignments_batch_in_unit (exclusion: unit, batch, valid_from, valid_until)
 - **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `core/tests_workspaces.py` and 34 more
@@ -2107,10 +2107,10 @@ A physical facility (locality).
 - **edit**: sites tab (`/sites/<uuid:pk>/`)
 - **delete**: sites tab (`/sites/<uuid:pk>/delete/`)
 - **read**: sites tab (`/sites/`, `/sites/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 197 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 199 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2166,7 +2166,7 @@ A slaughterhouse harvested fish go to: its name, Mattilsynet's approval number, 
 - **edit**: slaughter facilities tab (`/slaughter-facilities/<uuid:pk>/`)
 - **delete**: slaughter facilities tab (`/slaughter-facilities/<uuid:pk>/delete/`)
 - **read**: slaughter facilities tab (`/slaughter-facilities/`, `/slaughter-facilities/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › slaughter_facilities
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › slaughter_facilities
 - **forms**: `SlaughterFacilityForm`
 - **constraints**: uq_slaughter_facilities_approval_live (unique: approval_number); uq_slaughter_facilities_name_live (unique: name); chk_slaughter_facilities_approval_number (check); chk_slaughter_facilities_status (check); chk_slaughter_facilities_capacity (check); chk_slaughter_facilities_latitude (check); chk_slaughter_facilities_longitude (check); chk_slaughter_facilities_coordinates_paired (check)
 - **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_newlook_reads.py` and 6 more
@@ -2220,7 +2220,7 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 - **edit**: species tab (`/species/<uuid:pk>/`)
 - **delete**: species tab (`/species/<uuid:pk>/delete/`)
 - **read**: species tab (`/species/`, `/species/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › species
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › species
 - **forms**: `SpeciesForm`
 - **constraints**: uq_species_code_live (unique: code); uq_species_scientific_name_live (unique: scientific_name); chk_species_scientific_name (check); chk_species_code (check); chk_species_official_code (check); chk_species_category (check); chk_species_status (check); chk_species_cleaner_fish_type (check); chk_species_withdrawal_temperature (check); chk_species_optimum_temperature (check); chk_species_max_weight_ratio (check); chk_species_water (check)
 - **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 52 more
@@ -2299,7 +2299,7 @@ One thing a person did to the stock (a stocking, a mortality, a weighing), the u
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › stock_operations
 - **forms**: `MortalityForm`, `MortalityRowForm`, `CullForm`, `WeighingForm`, `TransferForm`, `LegForm`, `GradingForm`, `OutputForm`, `HarvestForm`, `DeliveryForm`, `EscapeForm`, `CountCorrectionForm`, `InputLineForm`, `MortalityRoundForm`, `StockVoidForm`
 - **constraints**: chk_stock_operations_kind (check); chk_stock_operations_void_reason (check); chk_stock_operations_ack_on_arrival (check); chk_stock_operations_size_mix_ack_on_arrival (check); chk_stock_operations_water_type_ack_on_placing (check); chk_stock_operations_fallow_ack_on_placing (check); chk_stock_operations_listed_disease_ack (check); chk_stock_operations_mattilsynet_permission (check); chk_stock_operations_health_event (check); chk_stock_operations_place (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_log_names.py` and 72 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_deleted.py`, `core/tests_entry_key.py` and 73 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2378,10 +2378,10 @@ A company the farm buys from: what it supplies (goods, live fish, services), how
 - **edit**: suppliers tab (`/suppliers/<uuid:pk>/`)
 - **delete**: suppliers tab (`/suppliers/<uuid:pk>/delete/`)
 - **read**: suppliers tab (`/suppliers/`, `/suppliers/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › suppliers
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › suppliers
 - **forms**: `SupplierForm`
 - **constraints**: uq_suppliers_code_live (unique: code); uq_suppliers_name_live (unique: name); uq_suppliers_organisation_number_live (unique: organisation_number); chk_suppliers_code (check); chk_suppliers_organisation_number (check); chk_suppliers_supplies (check); chk_suppliers_supplies_not_empty (check); chk_suppliers_status (check); chk_suppliers_rating (check); chk_suppliers_lead_time (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/helpers.py` and 27 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_deleted.py`, `core/tests_workspaces.py` and 28 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2442,7 +2442,7 @@ A production system of a site: a RAS, a pond, a cage line, a hatchery.
 - **edit**: systems tab (`/systems/<uuid:pk>/`)
 - **delete**: systems tab (`/systems/<uuid:pk>/delete/`)
 - **read**: systems tab (`/systems/`, `/systems/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › systems
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › systems
 - **forms**: `SystemForm`
 - **constraints**: uq_systems_site_code_live (unique: site, code); chk_systems_total_volume (check); chk_systems_max_biomass (check); chk_systems_water_flow (check); chk_systems_not_its_own_parent (check)
 - **tests that mention it**: `core/test_datamap.py`, `core/test_languages.py`, `core/test_world.py` and 82 more
@@ -2479,10 +2479,10 @@ A unit fish are held in: a tank, a pond or a cage.
 - **edit**: units tab (`/tanks/<uuid:pk>/`)
 - **delete**: units tab (`/tanks/<uuid:pk>/delete/`)
 - **read**: units tab (`/tanks/`, `/tanks/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › tanks
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › tanks
 - **forms**: `TankForm`
 - **constraints**: uq_tanks_code_live (unique: code); uq_tanks_regulatory_unit_id_live (unique: production_department, regulatory_unit_id); chk_tanks_kind (check); chk_tanks_status (check); chk_tanks_water_type (check); chk_tanks_water_origin (check); chk_tanks_shape_by_kind (check); chk_tanks_material_by_kind (check); chk_tanks_pond_type_by_kind (check); chk_tanks_liner_type_by_kind (check); chk_tanks_water_source_by_kind (check); chk_tanks_cage_type_by_kind (check); chk_tanks_frame_type_by_kind (check); chk_tanks_net_material_by_kind (check); chk_tanks_tank_required (check); chk_tanks_pond_required (check); chk_tanks_cage_required (check); chk_tanks_diameter_by_shape (check); chk_tanks_length_by_shape (check); chk_tanks_stated_volume_m3_by_shape (check); chk_tanks_width_by_shape (check); chk_tanks_square_sides (check); chk_tanks_long_side_first (check); chk_tanks_water_depth (check); chk_tanks_max_depth (check); chk_tanks_liner_by_pond_type (check); chk_tanks_liner_thickness (check); chk_tanks_submersion (check); chk_tanks_diameter_range (check); chk_tanks_length_range (check); chk_tanks_width_range (check); chk_tanks_stated_volume_m3_range (check); chk_tanks_depth_range (check); chk_tanks_surface_area_m2_range (check); chk_tanks_max_depth_range (check); chk_tanks_mesh_size_mm_range (check); chk_tanks_max_submersion_depth_range (check); chk_tanks_max_density_kg_m3_range (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 161 more
+- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 162 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2542,7 +2542,7 @@ A temperature profile in force for a unit, a whole batch or a batch in one unit,
 - **edit**: profile assignments tab (`/operations/feeding/profile-assignments/<uuid:pk>/`)
 - **delete**: profile assignments tab (`/operations/feeding/profile-assignments/<uuid:pk>/delete/`)
 - **read**: profile assignments tab (`/operations/feeding/profile-assignments/`, `/operations/feeding/profile-assignments/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › temperature_profile_assignments
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › temperature_profile_assignments
 - **forms**: `NewProfileAssignmentForm`, `ProfileAssignmentForm`
 - **constraints**: chk_temperature_profile_assignments_target (check); chk_temperature_profile_assignments_period (check); excl_temperature_profile_assignments_unit (exclusion: unit, valid_from, valid_until); excl_temperature_profile_assignments_batch (exclusion: batch, valid_from, valid_until); excl_temperature_profile_assignments_batch_in_unit (exclusion: unit, batch, valid_from, valid_until)
 - **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/plain_farm.py` and 10 more
@@ -2598,7 +2598,7 @@ The water temperature over the fish's weight for one species: its points (Temper
 - **edit**: temperature profiles tab (`/operations/feeding/temperature-profiles/<uuid:pk>/`)
 - **delete**: temperature profiles tab (`/operations/feeding/temperature-profiles/<uuid:pk>/delete/`)
 - **read**: temperature profiles tab (`/operations/feeding/temperature-profiles/`, `/operations/feeding/temperature-profiles/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › temperature_profiles
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › temperature_profiles
 - **forms**: `TemperatureProfileForm`
 - **constraints**: uq_temperature_profiles_name_live (unique: name); chk_temperature_profiles_status (check); chk_temperature_profiles_between (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_copies.py`, `core/tests_versions.py` and 11 more
@@ -2722,7 +2722,7 @@ How long a value of a water parameter says something about the water now (hours)
 - **edit**: water freshness tab (`/water-freshness/<uuid:pk>/`)
 - **delete**: none, by design: there is always one row per water parameter (the database refuses a delete)
 - **read**: water freshness tab (`/water-freshness/`, `/water-freshness/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › water_freshness
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › water_freshness
 - **forms**: `WaterFreshnessForm`
 - **constraints**: uq_water_freshness_parameter (unique: parameter); chk_water_freshness_hours (check); chk_water_freshness_sample_days (check); chk_water_freshness_ask_change (check); chk_water_freshness_kept (check)
 - **tests that mention it**: `core/tests_kept_rows.py`, `core/tests_rev.py`, `core/tests_workspaces.py` and 11 more
@@ -2752,7 +2752,7 @@ The water a species is kept in: for one parameter, the bounds outside which a va
 - **edit**: water limits tab (`/water-limits/<uuid:pk>/`)
 - **delete**: water limits tab (`/water-limits/<uuid:pk>/delete/`)
 - **read**: water limits tab (`/water-limits/`, `/water-limits/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › water_limits
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › water_limits
 - **forms**: `WaterLimitForm`
 - **constraints**: uq_water_limits_live (unique: species, parameter, water_type); chk_water_limits_parameter (check); chk_water_limits_water_type (check); chk_water_limits_any_bound (check); chk_water_limits_critical_low (check); chk_water_limits_warning_low (check); chk_water_limits_warning_high (check); chk_water_limits_critical_high (check); chk_water_limits_order (check)
 - **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_data_access.py` and 32 more
@@ -2848,7 +2848,7 @@ Where a water sample is taken: a named place on one unit, one system’s loop or
 - **edit**: sampling points tab (`/sampling-points/<uuid:pk>/`)
 - **delete**: sampling points tab (`/sampling-points/<uuid:pk>/delete/`)
 - **read**: sampling points tab (`/sampling-points/`, `/sampling-points/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › water_sampling_points
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › water_sampling_points
 - **forms**: `SamplingPointForm`
 - **constraints**: chk_water_sampling_points_one_owner (check); chk_water_sampling_points_kind (check); chk_water_sampling_points_name (check); chk_water_sampling_points_depth (check); chk_water_sampling_points_flow (check); chk_water_sampling_points_share (check); uq_water_sampling_points_unit_name (unique: unit, name); uq_water_sampling_points_unit_middle (unique: unit); uq_water_sampling_points_system_name (unique: system, name); uq_water_sampling_points_system_middle (unique: system); uq_water_sampling_points_equipment_name (unique: equipment, name); uq_water_sampling_points_equipment_middle (unique: equipment)
 - **tests that mention it**: `core/test_datamap.py`, `core/tests_rev.py`, `core/tests_sealing.py` and 38 more
@@ -2885,7 +2885,7 @@ How an average weight was measured: reference data (Setup › Reference data ›
 - **edit**: weight sources tab (`/weight-sources/<uuid:pk>/`)
 - **delete**: weight sources tab (`/weight-sources/<uuid:pk>/delete/`)
 - **read**: weight sources tab (`/weight-sources/`, `/weight-sources/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › weight_sources
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › weight_sources
 - **forms**: `WeightSourceForm`
 - **constraints**: uq_weight_sources_name_live (unique: name); uq_weight_sources_code (unique: code); chk_weight_sources_manual_kept (check)
 - **tests that mention it**: `core/tests_rev.py`, `core/tests_seeded.py`, `core/tests_workspaces.py` and 6 more
@@ -2929,7 +2929,7 @@ One warning a person went on past when a write changed a medicine withdrawal (th
 | record_label | varchar(255) |  |  | computed: what the withdrawal guard found and the person was shown, stored when they went on | farm/handling, farm/models | farm/handling |
 | warning | varchar(12) |  |  | computed: what the withdrawal guard found and the person was shown, stored when they went on | farm/handling, farm/health, farm/models, farm/stock | farm/handling, farm/health, farm/stock |
 | batch_id | uuid |  | batches (PROTECT) | computed: what the withdrawal guard found and the person was shown, stored when they went on | farm, farm/handling, farm/health, farm/models, farm/stock | farm, farm/handling, farm/health, farm/stock |
-| harvest_id | uuid | yes | stock_operations (PROTECT) | computed: what the withdrawal guard found and the person was shown, stored when they went on | farm, farm/handling, farm/health, farm/stock | farm, farm/handling, farm/health, farm/stock |
+| harvest_id | uuid | yes | stock_operations (PROTECT) | computed: what the withdrawal guard found and the person was shown, stored when they went on | config, farm, farm/handling, farm/health, farm/stock | config, farm, farm/handling, farm/health, farm/stock |
 | source | varchar(80) |  |  | computed: what the withdrawal guard found and the person was shown, stored when they went on | farm/handling, farm/health | farm/handling, farm/health |
 | until | date | yes |  | computed: what the withdrawal guard found and the person was shown, stored when they went on | farm/handling, farm/health | farm/handling, farm/health |
 | approximate | boolean |  |  | computed: what the withdrawal guard found and the person was shown, stored when they went on | config, farm/handling, farm/health, farm/management/commands, farm/templatetags, monitoring, monitoring/templatetags | config, farm/handling, farm/health, farm/templatetags, monitoring, monitoring/templatetags |
@@ -2975,7 +2975,7 @@ One stretch of a person’s presence: from a clock-in to a clock-out, by the per
 - **delete**: attendance records tab (`/hr/time/attendance/<uuid:pk>/delete/`)
 - **read**: attendance records tab (`/hr/time/attendance/`, `/hr/time/attendance/<uuid:pk>/view/`); hr.views.today (`/production/team/`, `/hr/`); hr.views.on_site (`/hr/today/on-site/`, `/production/team/today/on-site/`)
 - **how it works**: A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open longer than Scheduling settings' limit is a forgotten clock-out, closed on the Attendance page. The Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and void_presence.
-- **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › attendance_records (never shown: note)
+- **delete kind**: soft delete through the delete plan; not restored: not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › attendance_records (never shown: note)
 - **forms**: `AttendanceRecordForm`
 - **constraints**: chk_attendance_records_order (check); chk_attendance_records_via (check); chk_attendance_records_note (check); excl_attendance_employee_span (exclusion: employee, clock_in, clock_out)
 - **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_e2e_story.py` and 29 more
@@ -3007,7 +3007,7 @@ When a person says they left, for a clock-out they forgot: read by who closes th
 - **delete**: none, by design: the person changes it while the stretch is open; it goes with a voided stretch
 - **read**: hr.views.today (`/production/team/`, `/hr/`); hr.views.on_site (`/hr/today/on-site/`, `/production/team/today/on-site/`); hr.views.confirm_clock_out (`/hr/today/left/<uuid:pk>/`, `/production/team/today/left/<uuid:pk>/`)
 - **how it works**: A proposal, never a clock-out: the stretch is closed by hr.services.correct_presence alone, with this time (hr.services.confirm_clock_out) or another.
-- **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › clock_out_proposals
+- **delete kind**: soft delete through the delete plan; not restored: not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › clock_out_proposals
 - **constraints**: uq_clock_out_proposals_record (unique: record)
 - **tests that mention it**: `core/tests_data_access.py`, `hr/tests/test_clock_out_given.py`
 
@@ -3035,7 +3035,7 @@ The people of the company for HR: number, name (or the account that names them),
 - **delete**: none, by design: a person leaves with a last day (left_on); the record and its history stay readable
 - **read**: employees tab (`/hr/team/`, `/hr/team/<uuid:pk>/view/`)
 - **how it works**: Where a person works is a dated placement, not a column: the Placement tab saves it through hr.services.move. The form saves through hr.services.add_employee and change_employee; a last day is hr.services.leave_company.
-- **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › employees
+- **delete kind**: soft delete through the delete plan; not restored: not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › employees
 - **forms**: `EmployeeForm`
 - **constraints**: uq_employees_number_live (unique: employee_number); uq_employees_user_live (unique: user); chk_employees_identity (check); chk_employees_period (check); chk_employees_type (check); chk_employees_number (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_dead_links.py` and 42 more
@@ -3069,7 +3069,7 @@ Days that are not working days, for every site or for one.
 - **edit**: holidays tab (`/hr/settings/holidays/<uuid:pk>/`)
 - **delete**: holidays tab (`/hr/settings/holidays/<uuid:pk>/delete/`)
 - **read**: holidays tab (`/hr/settings/holidays/`, `/hr/settings/holidays/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › holidays
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: People › holidays
 - **forms**: `HolidayForm`
 - **constraints**: uq_holidays_day_site_live (unique: day, site)
 - **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_seeded.py` and 12 more
@@ -3098,7 +3098,7 @@ Extra days of leave for one person, type and year (carried over, or given on top
 - **edit**: extra leave tab (`/hr/settings/extra-leave/<uuid:pk>/`)
 - **delete**: extra leave tab (`/hr/settings/extra-leave/<uuid:pk>/delete/`)
 - **read**: extra leave tab (`/hr/settings/extra-leave/`, `/hr/settings/extra-leave/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › leave_allowances (never shown: note)
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: People › leave_allowances (never shown: note)
 - **forms**: `LeaveAllowanceForm`
 - **constraints**: uq_leave_allowances_person_type_year (unique: employee, leave_type, year); chk_leave_allowances_days (check); chk_leave_allowances_year (check); chk_leave_allowances_note (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `hr/tests/test_boundary.py` and 3 more
@@ -3130,7 +3130,7 @@ A person’s request to be away from a first to a last day, and how it was decid
 - **delete**: none, by design: a wrong request is cancelled, not deleted
 - **read**: leave requests tab (`/hr/leave/`, `/hr/leave/<uuid:pk>/view/`)
 - **how it works**: One approval step: Edit also approves, rejects and cancels; nobody decides their own request. Filed and changed through hr.services.file_leave and change_leave.
-- **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › leave_requests (never shown: decision_note, reason)
+- **delete kind**: soft delete through the delete plan; not restored: not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › leave_requests (never shown: decision_note, reason)
 - **forms**: `LeaveRequestForm`
 - **constraints**: chk_leave_requests_days (check); chk_leave_requests_status (check); chk_leave_requests_decided (check); chk_leave_requests_pending_undecided (check); excl_leave_requests_employee_days (exclusion: employee, first_day, last_day)
 - **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_e2e_story.py` and 28 more
@@ -3165,7 +3165,7 @@ The kinds of leave the company grants (annual, sick, parental), with the days a 
 - **edit**: leave types tab (`/hr/settings/leave-types/<uuid:pk>/`)
 - **delete**: leave types tab (`/hr/settings/leave-types/<uuid:pk>/delete/`)
 - **read**: leave types tab (`/hr/settings/leave-types/`, `/hr/settings/leave-types/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › leave_types
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: People › leave_types
 - **forms**: `LeaveTypeForm`
 - **constraints**: uq_leave_types_code_live (unique: code); chk_leave_types_code (check); chk_leave_types_days (check); chk_leave_types_status (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_newlook_coverage.py` and 27 more
@@ -3196,7 +3196,7 @@ The company’s office departments (finance, administration), nested under one a
 - **edit**: office departments tab (`/hr/departments/<uuid:pk>/`)
 - **delete**: office departments tab (`/hr/departments/<uuid:pk>/delete/`)
 - **read**: office departments tab (`/hr/departments/`, `/hr/departments/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › office_departments
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: People › office_departments
 - **forms**: `OfficeDepartmentForm`
 - **constraints**: uq_office_departments_code_live (unique: code); uq_office_departments_parent_name_live (unique: parent, name); chk_office_departments_parent_not_self (check); chk_office_departments_code (check); chk_office_departments_status (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_find.py` and 12 more
@@ -3230,7 +3230,7 @@ Where each person works from a day: one department, production or office, and th
 - **delete**: none, by design: a person leaves with a last day (left_on); the record and its history stay readable
 - **read**: hr.views.organisation_chart (`/hr/organization/`, `/production/team/organization/`)
 - **how it works**: One placement covers any day (exclusion constraint); a move closes the open one the day before.
-- **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › postings
+- **delete kind**: soft delete through the delete plan; not restored: not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › postings
 - **constraints**: chk_postings_one_department (check); chk_postings_period (check); excl_postings_employee_period (exclusion: employee, valid_from, valid_until)
 - **tests that mention it**: `core/test_two_meanings.py`, `core/tests_data_access.py`, `core/tests_e2e_story.py` and 16 more
 
@@ -3261,7 +3261,7 @@ The one row of scheduling limits and defaults (rest, breaks, daily and weekly ho
 - **edit**: scheduling settings tab (`/hr/settings/scheduling/<uuid:pk>/`)
 - **delete**: none, by design: there is always exactly one row (the database refuses a delete)
 - **read**: scheduling settings tab (`/hr/settings/scheduling/`, `/hr/settings/scheduling/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › scheduling_settings
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: People › scheduling_settings
 - **forms**: `SchedulingSettingsForm`
 - **constraints**: uq_scheduling_settings_singleton (unique: singleton); chk_scheduling_settings_singleton (check); chk_scheduling_week (check); chk_scheduling_rest (check); chk_scheduling_consecutive (check); chk_scheduling_rule (check); chk_scheduling_weekdays (check); chk_scheduling_punch_window (check); chk_scheduling_absent_after (check); chk_scheduling_forgotten_after (check); chk_scheduling_day (check); chk_scheduling_weekly_rest (check); chk_scheduling_breaks (check); chk_scheduling_settings_kept (check)
 - **tests that mention it**: `core/tests_kept_rows.py`, `core/tests_workspaces.py`, `hr/tests/helpers_plan.py` and 14 more
@@ -3303,7 +3303,7 @@ One person’s plan for one day: the shift they start that day, or none for plan
 - **delete**: plans tab (`/hr/schedule/<uuid:pk>/delete/`); hr.views.plan (`/production/team/schedule/plan/`, `/hr/schedule/plan/`)
 - **read**: plans tab (`/hr/schedule/`, `/hr/schedule/<uuid:pk>/view/`)
 - **how it works**: A cell is planned on its own dialog (hr.services.plan_day), in a batch (hr.services.plan_shifts) or by copying a week to empty days (hr.services.copy_week): all cells or none, by the same rules.
-- **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › shift_assignments (never shown: note)
+- **delete kind**: soft delete through the delete plan; not restored: not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › shift_assignments (never shown: note)
 - **forms**: `ShiftAssignmentForm`
 - **constraints**: uq_shift_assignments_employee_day (unique: employee, day)
 - **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_e2e_story.py` and 39 more
@@ -3333,7 +3333,7 @@ The shift patterns of the roster: a start and an end on the wall clock of the si
 - **edit**: shifts tab (`/hr/settings/shifts/<uuid:pk>/`)
 - **delete**: shifts tab (`/hr/settings/shifts/<uuid:pk>/delete/`)
 - **read**: shifts tab (`/hr/settings/shifts/`, `/hr/settings/shifts/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › shifts
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: People › shifts
 - **forms**: `ShiftForm`
 - **constraints**: uq_shifts_code_live (unique: code); chk_shifts_code (check); chk_shifts_span (check); chk_shifts_break (check); chk_shifts_grace (check); chk_shifts_tone (check); chk_shifts_status (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_log_said.py` and 43 more
@@ -3355,7 +3355,7 @@ The shift patterns of the roster: a start and an end on the wall clock of the si
 | ends_at | time |  |  | ShiftForm › Details | alarms, hr, hr/models, hr/resources | the read page of shifts, alarms, hr, hr/resources |
 | break_minutes | smallint |  |  | ShiftForm › Details | hr, hr/models, hr/resources | the read page of shifts, hr, hr/resources |
 | grace_minutes | smallint |  |  | ShiftForm › Details | hr, hr/resources | the read page of shifts, hr, hr/resources |
-| tone | smallint |  |  | ShiftForm › Details | core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, sensors, templates, ui | the read page of shifts, core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, sensors, templates, ui |
+| tone | smallint |  |  | ShiftForm › Details | config, core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, sensors, templates, ui | the read page of shifts, config, core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, sensors, templates, ui |
 | status | varchar(10) |  |  | ShiftForm › Details | hr, hr/resources | the read page of shifts, hr, hr/resources |
 
 <a id="hrworkingtimegroup"></a>
@@ -3367,7 +3367,7 @@ The ordinary working time of a kind of work (its week, over how many weeks it is
 - **edit**: working time groups tab (`/hr/settings/working-time/<uuid:pk>/`)
 - **delete**: working time groups tab (`/hr/settings/working-time/<uuid:pk>/delete/`)
 - **read**: working time groups tab (`/hr/settings/working-time/`, `/hr/settings/working-time/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › working_time_groups
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: People › working_time_groups
 - **forms**: `WorkingTimeGroupForm`
 - **constraints**: uq_working_time_groups_code_live (unique: code); chk_working_time_groups_code (check); chk_working_time_groups_week (check); chk_working_time_groups_averaging (check); chk_working_time_groups_day (check); chk_working_time_groups_status (check)
 - **tests that mention it**: `core/tests_workspaces.py`, `hr/tests/test_boundary.py`, `hr/tests/test_employees.py` and 3 more
@@ -3580,7 +3580,7 @@ A place on a site where the farm keeps stock: a feed warehouse, a silo, a cold r
 - **edit**: storage locations tab (`/storage-locations/<uuid:pk>/`)
 - **delete**: storage locations tab (`/storage-locations/<uuid:pk>/delete/`)
 - **read**: storage locations tab (`/storage-locations/`, `/storage-locations/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Storage › storage_locations
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Storage › storage_locations
 - **forms**: `StorageLocationForm`
 - **constraints**: uq_storage_locations_code_live (unique: code); uq_storage_locations_name_live (unique: site, name); chk_storage_locations_code (check); chk_storage_locations_kind (check); chk_storage_locations_status (check); chk_storage_locations_feeder (check); chk_storage_locations_capacity (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/story_ch04_05.py` and 20 more
@@ -3658,7 +3658,7 @@ An article, report, book, guideline or regulation in the library: its reference 
 - **edit**: documents tab (`/knowledge/library/<uuid:pk>/`)
 - **delete**: documents tab (`/knowledge/library/<uuid:pk>/delete/`)
 - **read**: documents tab (`/knowledge/library/`, `/knowledge/library/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Knowledge › documents
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Knowledge › documents
 - **forms**: `DocumentForm`
 - **constraints**: uq_documents_doi_live (unique: doi); chk_documents_title (check); chk_documents_authors (check); chk_documents_year (check); chk_documents_doi (check); chk_documents_url (check); chk_documents_language (check); chk_documents_topics (check); chk_documents_text_status (check); chk_documents_file (check); chk_documents_text_error (check); chk_documents_page_count (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 13 more
@@ -3703,7 +3703,7 @@ A piece of knowledge in a person's own words, with its source: "In Atlantic salm
 - **edit**: knowledge entries tab (`/knowledge/entries/<uuid:pk>/`); knowledge.views.review_entry (`/knowledge/entries/<uuid:pk>/review/`)
 - **delete**: knowledge entries tab (`/knowledge/entries/<uuid:pk>/delete/`)
 - **read**: knowledge entries tab (`/knowledge/entries/`, `/knowledge/entries/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Knowledge › knowledge_entries
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Knowledge › knowledge_entries
 - **forms**: `KnowledgeEntryForm`
 - **constraints**: chk_knowledge_entries_statement (check); chk_knowledge_entries_topics (check); chk_knowledge_entries_topics_not_empty (check); chk_knowledge_entries_source_kind (check); chk_knowledge_entries_document_source (check); chk_knowledge_entries_external_source (check); chk_knowledge_entries_expert_source (check); chk_knowledge_entries_quote (check); chk_knowledge_entries_url (check); chk_knowledge_entries_review (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_newlook_reads.py`, `core/tests_workspaces.py` and 9 more
@@ -3906,7 +3906,7 @@ The named wall screens of Monitoring: a name, the template its cards are drawn w
 - **delete**: monitoring boards tab (`/monitoring-boards/<uuid:pk>/delete/`)
 - **read**: monitoring boards tab (`/monitoring-boards/`, `/monitoring-boards/<uuid:pk>/view/`)
 - **how it works**: Deleting a board is a soft delete; its card rows stay and come back with it when it is restored.
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Monitoring › monitor_boards
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Monitoring › monitor_boards
 - **forms**: `MonitorBoardForm`
 - **constraints**: uq_monitor_boards_name_live (unique: name); chk_monitor_boards_name (check); chk_monitor_boards_mode (check); chk_monitor_boards_refresh (check); chk_monitor_boards_card_width (check); chk_monitor_boards_screen (check); chk_monitor_boards_distance (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_rounding.py`, `core/tests_workspaces.py` and 10 more
@@ -3942,7 +3942,7 @@ Which template a unit’s card gets: a rule for one unit, system, system type, s
 - **delete**: card template rules tab (`/card-template-rules/<uuid:pk>/delete/`)
 - **read**: card template rules tab (`/card-template-rules/`, `/card-template-rules/<uuid:pk>/view/`)
 - **how it works**: One scope per rule (a CHECK) and one live rule per scope, the global rule included (a unique index whose empty values count as equal). The global rule is never deleted and stays global. A rule of a deleted unit, system or species is kept and counts again when it is restored.
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Monitoring › monitor_card_assignments
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Monitoring › monitor_card_assignments
 - **forms**: `CardTemplateAssignmentForm`
 - **constraints**: chk_monitor_card_assignments_one_scope (check); uq_monitor_card_assignments_scope (unique: unit, system, system_type, species, kind); chk_monitor_card_assignments_system_type (check); chk_monitor_card_assignments_kind (check)
 - **tests that mention it**: `core/tests_workspaces.py`, `monitoring/tests/test_frame.py`, `monitoring/tests/test_load.py` and 5 more
@@ -3975,7 +3975,7 @@ The monitoring card templates: a name, the widgets of the card as a layout and t
 - **delete**: card templates tab (`/card-templates/<uuid:pk>/delete/`)
 - **read**: card templates tab (`/card-templates/`, `/card-templates/<uuid:pk>/view/`)
 - **how it works**: The layout is edited on the Design tab (the designer fills the JSON the validator checks); the layout version is stamped from the layout. The three built-ins come from migration 0002 and a trigger keeps them as they are: Copy makes an editable one. Deleting a template deletes its rules and detaches the boards and templates that point at it; restoring brings back the template with its rules (the boards and templates stay detached).
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Monitoring › monitor_card_templates
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Monitoring › monitor_card_templates
 - **forms**: `CardTemplateForm`
 - **constraints**: uq_monitor_card_templates_name_live (unique: name); chk_monitor_card_templates_name (check); chk_monitor_card_templates_schema (check); chk_monitor_card_templates_object (check); chk_monitor_card_templates_widgets (check); chk_monitor_card_templates_count (check); chk_monitor_card_templates_bytes (check); chk_monitor_card_templates_stamp (check); chk_monitor_card_templates_expanded (check); chk_monitor_card_templates_builtin (check); chk_monitor_card_templates_measure (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_page_sheets.py` and 14 more
@@ -4010,7 +4010,7 @@ The scale of the pH window on a monitoring card (monitoring/cards/render.py ph_w
 - **delete**: none, by design: there is always one row per water type (a CHECK keeps it)
 - **read**: pH window scales tab (`/ph-window-scales/`, `/ph-window-scales/<uuid:pk>/view/`)
 - **how it works**: The water type is the row's own: no form changes it. A card whose water has no row (a restore that lost it) says so and draws no window: no scale of the code stands in.
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Monitoring › monitor_ph_window_scales
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Monitoring › monitor_ph_window_scales
 - **forms**: `PhWindowScaleForm`
 - **constraints**: uq_monitor_ph_window_scales_water (unique: water_type); chk_monitor_ph_window_scales_water (check); chk_monitor_ph_window_scales_range (check); chk_monitor_ph_window_scales_span (check); chk_monitor_ph_window_scales_kept (check)
 - **tests that mention it**: `core/tests_workspaces.py`, `monitoring/tests/test_ph_scale.py`
@@ -4093,7 +4093,7 @@ A category the authority takes a loss under, from its code list ("tapskategorier
 - **edit**: loss categories tab (`/loss-categories/<uuid:pk>/`)
 - **delete**: loss categories tab (`/loss-categories/<uuid:pk>/delete/`)
 - **read**: loss categories tab (`/loss-categories/`, `/loss-categories/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Reports › regulatory_loss_categories
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Reports › regulatory_loss_categories
 - **forms**: `LossCategoryForm`
 - **constraints**: uq_loss_categories_live (unique: kind, name); chk_loss_categories_kind (check)
 - **tests that mention it**: `core/tests_seeded.py`, `core/tests_workspaces.py`, `reports/tests/test_daily_losses.py` and 3 more
@@ -4123,7 +4123,7 @@ A cause recorded here (the reason of a mortality, a cull, a harvest not for food
 - **edit**: causes of loss tab (`/loss-causes/<uuid:pk>/`)
 - **delete**: none, by design: there is one row per cause; one without a category is “not placed”
 - **read**: causes of loss tab (`/loss-causes/`, `/loss-causes/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Reports › regulatory_loss_placements
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Reports › regulatory_loss_placements
 - **forms**: `LossPlacementForm`
 - **constraints**: uq_loss_placements_live (unique: kind, cause); chk_loss_placements_kind (check)
 - **tests that mention it**: `core/tests_log_said.py`, `core/tests_seeded.py`, `core/tests_workspaces.py` and 3 more
@@ -4153,7 +4153,7 @@ A question only the authority can answer, on which a rule of a report rests (doc
 - **edit**: open questions tab (`/authority-questions/<uuid:pk>/`)
 - **delete**: open questions tab (`/authority-questions/<uuid:pk>/delete/`)
 - **read**: open questions tab (`/authority-questions/`, `/authority-questions/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Reports › regulatory_open_questions
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Reports › regulatory_open_questions
 - **forms**: `OpenQuestionForm`
 - **constraints**: uq_open_questions_code_live (unique: code); chk_open_questions_status (check); chk_open_questions_answer (check); chk_open_questions_days (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_seeded.py`, `core/tests_workspaces.py` and 6 more
@@ -4312,7 +4312,7 @@ A report to an authority for a site (a slaughter facility for the planned slaugh
 - **delete**: regulatory reports tab (`/reports/<uuid:pk>/delete/`)
 - **read**: regulatory reports tab (`/reports/`, `/reports/<uuid:pk>/view/`); reports.views.print_page (`/reports/<uuid:pk>/print/`); reports.views.export (`/reports/<uuid:pk>/export.<str:fmt>`); reports.views.year_page (`/reports/year/`)
 - **how it works**: Recording the filing freezes the report (ReportSnapshot); a correction of a filed report is a new report.
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Reports › regulatory_reports
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Reports › regulatory_reports
 - **forms**: `ReportForm`, `SubmitForm`
 - **constraints**: chk_regulatory_reports_kind (check); chk_regulatory_reports_scope (check); chk_regulatory_reports_when (check); chk_regulatory_reports_week (check); chk_regulatory_reports_month (check); chk_regulatory_reports_year (check); chk_regulatory_reports_site_notice (check); chk_regulatory_reports_escape (check); chk_regulatory_reports_no_cleaner_feed (check); chk_regulatory_reports_authority_id_when_filed (check); chk_regulatory_reports_late_when_filed (check); chk_regulatory_reports_health_event (check); chk_regulatory_reports_narrative (check); chk_regulatory_reports_channel (check); chk_regulatory_reports_submission (check); chk_regulatory_reports_kept (check); chk_regulatory_reports_not_itself (check); uq_regulatory_reports_period (unique: kind, site, facility, period_start); uq_regulatory_reports_site_notice (unique: kind, site, occurred_on); uq_regulatory_reports_event_notice (unique: kind, health_event); uq_regulatory_reports_escape_notice (unique: kind, escape); uq_regulatory_reports_correction (unique: corrects)
 - **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_data_access.py` and 57 more
@@ -4392,7 +4392,7 @@ When a channel needs a look: no fresh value, its device offline, above or below 
 - **edit**: alarm rules tab (`/sensors/alarm-rules/<uuid:pk>/`)
 - **delete**: alarm rules tab (`/sensors/alarm-rules/<uuid:pk>/delete/`)
 - **read**: alarm rules tab (`/sensors/alarm-rules/`, `/sensors/alarm-rules/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_alarm_rule
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Sensors › sensors_alarm_rule
 - **forms**: `AlarmRuleForm`
 - **constraints**: chk_sensors_alarm_rule_scope (check); chk_sensors_alarm_rule_kind (check); chk_sensors_alarm_rule_severity (check); chk_sensors_alarm_rule_quantity (check); chk_sensors_alarm_rule_threshold (check); chk_sensors_alarm_rule_numbers (check); chk_sensors_alarm_rule_default (check); uq_sensors_alarm_rule_default (unique: quantity)
 - **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 26 more
@@ -4451,7 +4451,7 @@ Where a channel's values belong over a time range: a sampling point or a system 
 - **delete**: channel bindings tab (`/sensors/bindings/<uuid:pk>/delete/`)
 - **read**: channel bindings tab (`/sensors/bindings/`, `/sensors/bindings/<uuid:pk>/view/`)
 - **how it works**: Made by the Move dialog (sensors/bindings.py move), which ends the channel’s open binding at the same moment, or for every channel of a device by the Move device dialog (move_device, which also takes a device out of the water); an edit changes only the end and the note.
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_binding
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Sensors › sensors_binding
 - **forms**: `BindForm`, `BindingForm`, `DeviceMoveForm`
 - **constraints**: chk_sensors_binding_one_target (check); chk_sensors_binding_period (check); chk_sensors_binding_role (check); ex_sensors_binding_channel_period (exclusion: channel, valid_from, valid_to)
 - **tests that mention it**: `core/test_world.py`, `core/tests_rev.py`, `core/tests_sealing.py` and 22 more
@@ -4511,7 +4511,7 @@ One value a device sends: what it measures (a quantity of sensors/quantities.py)
 - **edit**: channels tab (`/sensors/channels/<uuid:pk>/`)
 - **delete**: channels tab (`/sensors/channels/<uuid:pk>/delete/`)
 - **read**: channels tab (`/sensors/channels/`, `/sensors/channels/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_channel
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Sensors › sensors_channel
 - **forms**: `ChannelForm`
 - **constraints**: uq_sensors_channel_code_live (unique: device, code); chk_sensors_channel_code (check); chk_sensors_channel_name (check); chk_sensors_channel_quantity (check); chk_sensors_channel_unit_factor (check); chk_sensors_channel_unit_offset (check); chk_sensors_channel_fresh_heartbeats (check); chk_sensors_channel_source (check); chk_sensors_channel_value_path (check); chk_sensors_channel_protocol (check); chk_sensors_channel_address (check); chk_sensors_channel_reduction (check); chk_sensors_channel_deadband (check); chk_sensors_channel_heartbeat (check); chk_sensors_channel_range (check); chk_sensors_channel_state (check); chk_sensors_channel_calibrate_every (check); chk_sensors_channel_ph_scale (check)
 - **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 34 more
@@ -4592,7 +4592,7 @@ An MQTT broker the ingest service listens to: where it is, how the service signs
 - **edit**: connections tab (`/sensors/connections/<uuid:pk>/`)
 - **delete**: connections tab (`/sensors/connections/<uuid:pk>/delete/`)
 - **read**: connections tab (`/sensors/connections/`, `/sensors/connections/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_connection (never shown: secret_file)
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Sensors › sensors_connection (never shown: secret_file)
 - **forms**: `ConnectionForm`
 - **constraints**: uq_sensors_connection_name_live (unique: name); uq_sensors_connection_client_live (unique: client_id); chk_sensors_connection_name (check); chk_sensors_connection_host (check); chk_sensors_connection_client_id (check); chk_sensors_connection_port (check); chk_sensors_connection_keepalive (check); chk_sensors_connection_secret_file (check); chk_sensors_connection_secret_dots (check); chk_sensors_connection_username (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/__init__.py` and 12 more
@@ -4649,7 +4649,7 @@ A publisher's sign-in at the broker: a user name and the hash of its secret (Mos
 - **delete**: sensor credentials tab (`/sensors/credentials/<uuid:pk>/delete/`)
 - **read**: sensor credentials tab (`/sensors/credentials/`, `/sensors/credentials/<uuid:pk>/view/`)
 - **how it works**: The secret is made on the server and shown once, on create and on Replace the secret; only its hash is stored (masked in the database viewer, never in the activity log).
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_credential (never shown: password_hash)
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Sensors › sensors_credential (never shown: password_hash)
 - **forms**: `CredentialForm`
 - **constraints**: uq_sensors_credential_username_live (unique: username); chk_sensors_credential_username (check); chk_sensors_credential_hash (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/test_broker_user_once.py` and 8 more
@@ -4710,7 +4710,7 @@ A field device that publishes on one topic of a connection: a probe, a PLC, a ga
 - **delete**: devices tab (`/sensors/devices/<uuid:pk>/delete/`)
 - **read**: devices tab (`/sensors/devices/`, `/sensors/devices/<uuid:pk>/view/`)
 - **how it works**: Its site is where it is placed: a move to a place of another site changes it (Move device), the form only while it is out of the water.
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_device
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Sensors › sensors_device
 - **forms**: `DeviceForm`
 - **constraints**: uq_sensors_device_code_live (unique: connection, code); uq_sensors_device_topic_live (unique: connection, topic); chk_sensors_device_code (check); chk_sensors_device_name (check); chk_sensors_device_interval (check); chk_sensors_device_topic_given (check); chk_sensors_device_topic_hash (check); chk_sensors_device_topic_system (check); chk_sensors_device_topic_plus (check); chk_sensors_device_topic_level (check); chk_sensors_device_topic_plain (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `experiments/tests/test_heard_sealed.py` and 19 more
@@ -4844,7 +4844,7 @@ How the messages of a kind of device are written: one row shared by every device
 - **edit**: payload formats tab (`/sensors/payload-formats/<uuid:pk>/`)
 - **delete**: payload formats tab (`/sensors/payload-formats/<uuid:pk>/delete/`)
 - **read**: payload formats tab (`/sensors/payload-formats/`, `/sensors/payload-formats/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_payload_format
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Sensors › sensors_payload_format
 - **forms**: `PayloadFormatForm`
 - **constraints**: uq_sensors_payload_format_name_live (unique: name); chk_sensors_payload_format_name (check); chk_sensors_payload_format_encoding (check); chk_sensors_payload_format_shape (check); chk_sensors_payload_format_time_unit (check); chk_sensors_payload_format_array_keys (check); chk_sensors_payload_format_time_path (check); chk_sensors_payload_format_seq_path (check); chk_sensors_payload_format_items_path (check)
 - **tests that mention it**: `core/tests_workspaces.py`, `sensors/tests/__init__.py`, `sensors/tests/test_demo.py` and 3 more
@@ -4992,7 +4992,7 @@ A recurring task: the rule that plans a task at one place for its people, every 
 - **edit**: recurring tasks tab (`/operations/tasks/recurring/<uuid:pk>/`)
 - **delete**: recurring tasks tab (`/operations/tasks/recurring/<uuid:pk>/delete/`)
 - **read**: recurring tasks tab (`/operations/tasks/recurring/`, `/operations/tasks/recurring/<uuid:pk>/view/`)
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Tasks › task_series
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Tasks › task_series
 - **forms**: `TaskSeriesForm`
 - **constraints**: chk_task_series_one_place (check); chk_task_series_title (check); chk_task_series_category (check); chk_task_series_record (check); chk_task_series_priority (check); chk_task_series_frequency (check); chk_task_series_interval (check); chk_task_series_weekdays (check); chk_task_series_weekly (check); chk_task_series_monthly (check); chk_task_series_ends_after_start (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_logged_fields.py`, `core/tests_panel_next.py` and 15 more
@@ -5076,10 +5076,10 @@ A job at one place for one or more people, due on a day on the clock of the plac
 - **delete**: tasks tab (`/operations/tasks/<uuid:pk>/delete/`)
 - **read**: tasks tab (`/operations/tasks/`, `/operations/tasks/<uuid:pk>/view/`)
 - **how it works**: A status changes only through start, complete, cancel and reopen (tasks/services.py).
-- **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Tasks › tasks
+- **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Tasks › tasks
 - **forms**: `TaskForm`
 - **constraints**: chk_tasks_one_place (check); chk_tasks_title (check); chk_tasks_category (check); chk_tasks_record (check); chk_tasks_priority (check); chk_tasks_status (check); chk_tasks_started (check); chk_tasks_in_progress_started (check); chk_tasks_open_not_started (check); chk_tasks_done (check); chk_tasks_cancelled (check); chk_tasks_occurrence (check); uq_tasks_series_occurrence (unique: series, occurrence_date)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_formpanels.py` and 30 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_formpanels.py` and 31 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -5102,9 +5102,9 @@ A job at one place for one or more people, due on a day on the clock of the plac
 | due_time | time | yes |  | TaskForm › When and who | tasks, tasks/templatetags | the read page of tasks, tasks, tasks/templatetags |
 | site_id | uuid | yes | sites (DO_NOTHING) | TaskForm › Where | config, experiments, monitoring, tasks | the read page of tasks, config, experiments, monitoring, tasks |
 | production_department_id | uuid | yes | production_departments (DO_NOTHING) | TaskForm.location | config, experiments, monitoring, tasks | config, experiments, monitoring, tasks |
-| system_id | uuid | yes | systems (DO_NOTHING) | TaskForm.location | experiments, monitoring, tasks | monitoring, tasks |
+| system_id | uuid | yes | systems (DO_NOTHING) | TaskForm.location | config, experiments, monitoring, tasks | config, monitoring, tasks |
 | unit_id | uuid | yes | tanks (DO_NOTHING) | TaskForm.location | experiments, monitoring, tasks | experiments, monitoring, tasks |
-| equipment_id | uuid | yes | equipment (DO_NOTHING) | TaskForm.location | tasks | tasks |
+| equipment_id | uuid | yes | equipment (DO_NOTHING) | TaskForm.location | config, tasks | config, tasks |
 | batch_id | uuid | yes | batches (DO_NOTHING) | TaskForm › Where | config, experiments, monitoring, tasks | the read page of tasks, config, monitoring, tasks |
 | series_id | uuid | yes | task_series (DO_NOTHING) | system: the recurring task that planned it; none for a task made by hand | tasks | tasks |
 | occurrence_date | date | yes |  | system: not editable: set by the code | tasks | tasks |

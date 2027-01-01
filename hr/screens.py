@@ -5,7 +5,7 @@ from core.datamap import Screen, machine, no, system
 
 from . import views
 
-RESTORE = no('not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, '
+RESTORE = no('not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, '
              'where the rules run')
 
 SCREENS = {

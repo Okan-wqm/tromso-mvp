@@ -37,7 +37,7 @@ class RestoreTests(PeopleTestCase):
                 self.assertNotIn('restore', admin.site._registry[model].actions)
         self.assertIn('restore', admin.site._registry[OfficeDepartment].actions)
 
-    def test_the_data_map_says_why_and_not_restored_in_the_admin(self):
+    def test_the_data_map_says_why_and_not_brought_back(self):
         import json
 
         from core import datamap
@@ -45,7 +45,7 @@ class RestoreTests(PeopleTestCase):
         for model in DECLARED:
             table = next(table for table in tables if table['model'] == model._meta.object_name and table['app'] == 'hr')
             with self.subTest(model=model.__name__):
-                self.assertNotEqual(table['restore']['status'], 'admin')
+                self.assertNotEqual(table['restore']['status'], 'page')
                 self.assertIn('entered again', table['restore']['why'])
 
 

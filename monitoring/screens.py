@@ -1,5 +1,5 @@
 """What the data map (core.datamap) cannot read from the code, for the monitoring tables. A board is an ordinary tab
-(its create, edit, delete and read pages, and its restore in the admin, come from the code); its cards are a row list on
+(its create, edit, delete and read pages, and its way back from Deleted records, come from the code); its cards are a row list on
 that tab (saved as a whole list, logged on the board as one change), so their paths are the list's. Card templates and
 their rules are tabs of Reference data. Said here: how a deleted unit's row behaves, the columns no form writes (the
 old modes, the built-in mark, the layout version) and how the templates' and rules' rules work."""

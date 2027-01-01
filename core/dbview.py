@@ -31,7 +31,7 @@ def shown_table(name):
 
 @platform_admin_only
 def overview(request):
-    sections = [{'label': label, 'tables': [{'table': table, **table.counts()} for table in tables]}
+    sections = [{'label': label, 'tables': [{'table': table, **table.counts(quick=True)} for table in tables]}
                 for label, tables in database.sections() if tables]
     if ui.is_next(request):
         # the shared list page, a plate per section (core/database/overview.html's words)

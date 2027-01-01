@@ -469,6 +469,7 @@ RAW_SQL = {
     'core/database.py:Table.counts': 'the estimate of a hypertable’s rows; its rows are counted through the seal',
     'core/database.py:Table.structure': 'the catalogue of a table (columns, constraints, indexes)',
     'core/database.py:hypertables': 'the names of the hypertables',
+    'core/database.py:estimates': 'the rows of each table by the database’s own statistics, said to two figures (Control centre)',
     'core/erasure.py:_attempt': 'the erasure of a person’s data by the platform admin’s command, as the system',
     'core/rev.py:drop_hypertable_triggers': 'the revision counters’ triggers taken off the hypertables: schema '
                                              'statements, no row',

@@ -76,6 +76,7 @@ UNREACHED = {
     'alarms:alarm_note': POST,
     'alarms:alarm_list_part': FRAGMENT,
     'alarms:alarm_watch_notice': FRAGMENT,
+    'core:control_board': FRAGMENT,
     'core:database_export': FILE,
     'core:recorded': 'the link of the flash a create form sent twice is answered with (core.already): the walk sends no form twice',
     'core:set_language': POST_BACK,

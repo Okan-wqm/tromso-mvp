@@ -153,7 +153,7 @@ class AdminTests(RestoreTestCase):
 
 class DeleteConfirmationPromiseTests(RestoreTestCase):
     def test_what_the_confirmation_promises_is_true_for_every_farm_record_type(self):
-        # "It can be restored from the admin": a type missing from the admin would make that a lie.
+        # "The platform admin can bring it back on the page Deleted records": a type missing there would make that a lie.
         department = ProductionDepartment.objects.create(site=self.site, name='Hall', code='HA')
         species = Species.objects.create(common_name='Atlantic salmon', scientific_name='Salmo salar', code='SAL',
                                          saltwater=True)
@@ -162,7 +162,7 @@ class DeleteConfirmationPromiseTests(RestoreTestCase):
                     reverse('farm:productiondepartment_delete', args=[department.pk]),
                     reverse('farm:system_delete', args=[self.system.pk]),
                     reverse('farm:species_delete', args=[species.pk])):
-            self.assertContains(self.client.get(url), 'restored from the admin')
+            self.assertContains(self.client.get(url), 'can bring it back on the page Deleted records')
         for name in ('site', 'productiondepartment', 'system', 'species'):
             self.assertEqual(self.client.get(reverse(f'admin:farm_{name}_changelist')).status_code, 200)
 
@@ -180,9 +180,8 @@ class DeleteConfirmationPromiseTests(RestoreTestCase):
         for look in ('classic', 'next'):
             with self.subTest(look=look):
                 page = self.client.get(url, {'ui': look})
-                self.assertNotContains(page, 'it can be restored from the admin')
-                self.assertContains(page, 'It is not restored from the admin: one deleted by mistake is entered again on '
-                                          'its page.')
+                self.assertNotContains(page, 'can bring it back')
+                self.assertContains(page, 'It does not come back: one deleted by mistake is entered again on its page.')
 
 
 class ConfirmedVersionTests(RestoreTestCase):

@@ -1,0 +1,7 @@
+{% load i18n %}{% comment %} The Control centre's search: a page, a kind of record or a record, wherever it is kept (core.control.search). {% endcomment %}
+<div class="ui-toolbar">
+  <form method="get" action="{% url 'core:control' %}" role="search" aria-label="{% trans "Find a page, a kind of record or a record" %}">
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="control-q">{% trans "Find a page, a kind of record or a record" %}</label><input id="control-q" type="search" name="q" value="{{ q|default:'' }}" placeholder="{% trans "Page, kind or name" %}"></div>
+    <button type="submit" class="ui-btn" data-variant="ghost">{% trans "Search" %}</button>
+  </form>
+</div>

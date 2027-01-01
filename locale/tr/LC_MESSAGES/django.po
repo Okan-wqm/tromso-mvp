@@ -1016,10 +1016,28 @@ msgstr[0] "%(count)s pasif"
 msgstr[1] "%(count)s pasif"
 
 #, python-format
+msgid "%(count)s item below its reorder level"
+msgid_plural "%(count)s items below their reorder level"
+msgstr[0] "Sipariş seviyesinin altında %(count)s kalem"
+msgstr[1] "Sipariş seviyesinin altında %(count)s kalem"
+
+#, python-format
 msgid "%(count)s last day to confirm"
 msgid_plural "%(count)s last days to confirm"
 msgstr[0] "Onaylanacak %(count)s son gün"
 msgstr[1] "Onaylanacak %(count)s son gün"
+
+#, python-format
+msgid "%(count)s leave request to decide"
+msgid_plural "%(count)s leave requests to decide"
+msgstr[0] "Karar bekleyen %(count)s izin talebi"
+msgstr[1] "Karar bekleyen %(count)s izin talebi"
+
+#, python-format
+msgid "%(count)s lot past its expiry date"
+msgid_plural "%(count)s lots past their expiry date"
+msgstr[0] "Son kullanma tarihi geçmiş %(count)s lot"
+msgstr[1] "Son kullanma tarihi geçmiş %(count)s lot"
 
 #, python-format
 msgid "%(count)s member"
@@ -1059,6 +1077,12 @@ msgid "%(count)s notice due at once"
 msgid_plural "%(count)s notices due at once"
 msgstr[0] "hemen verilmesi gereken %(count)s bildirim"
 msgstr[1] "hemen verilmesi gereken %(count)s bildirim"
+
+#, python-format
+msgid "%(count)s notice to file at once"
+msgid_plural "%(count)s notices to file at once"
+msgstr[0] "Hemen sunulacak %(count)s bildirim"
+msgstr[1] "Hemen sunulacak %(count)s bildirim"
 
 #, python-format
 msgid "%(count)s of them for the whole farm"
@@ -1119,6 +1143,12 @@ msgstr[0] "%(count)s ekipman hiçbir sisteme bağlı değil."
 msgstr[1] "%(count)s ekipman hiçbir sisteme bağlı değil."
 
 #, python-format
+msgid "%(count)s place over its capacity"
+msgid_plural "%(count)s places over their capacity"
+msgstr[0] "Kapasitesi aşılan %(count)s yer"
+msgstr[1] "Kapasitesi aşılan %(count)s yer"
+
+#, python-format
 msgid "%(count)s place waits for a water sample today"
 msgid_plural "%(count)s places wait for a water sample today"
 msgstr[0] "%(count)s yer bugün su numunesi bekliyor"
@@ -1135,6 +1165,12 @@ msgid "%(count)s production department is not on any site."
 msgid_plural "%(count)s production departments are not on any site."
 msgstr[0] "%(count)s üretim departmanı hiçbir sahada değil."
 msgstr[1] "%(count)s üretim departmanı hiçbir sahada değil."
+
+#, python-format
+msgid "%(count)s record went along"
+msgid_plural "%(count)s records went along"
+msgstr[0] "%(count)s kayıt birlikte silindi"
+msgstr[1] "%(count)s kayıt birlikte silindi"
 
 #, python-format
 msgid "%(count)s record you may not see"
@@ -1859,6 +1895,10 @@ msgid "%(kind)s “%(record)s” came back without its %(field)s “%(was)s”. 
 msgstr "%(kind)s “%(record)s”, %(field)s “%(was)s” olmadan geri geldi. %(why)s"
 
 #, python-format
+msgid "%(kind)s “%(record)s” is back."
+msgstr "%(kind)s “%(record)s” geri geldi."
+
+#, python-format
 msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
 msgstr "%(kind)s “%(record)s” silinmiş: %(field)s geri konmaz."
 
@@ -1881,6 +1921,10 @@ msgstr "%(kind)s “%(record)s”, silmeden sonra verilen %(field)s değerini ko
 #, python-format
 msgid "%(kind)s: %(left)s of %(allowed)s days left in %(year)s"
 msgstr "%(kind)s: %(year)s yılında %(allowed)s günden %(left)s gün kaldı"
+
+#, python-format
+msgid "%(kind)s: show all that match"
+msgstr "%(kind)s: eşleşenlerin tümünü göster"
 
 #, python-format
 msgid ""
@@ -2497,6 +2541,10 @@ msgstr "“%(reason)s”, %(batch)s için bir itlaf nedeni değildir."
 #, python-format
 msgid "%(record)s is the primary one"
 msgstr "%(record)s birincil olan"
+
+#, python-format
+msgid "%(record)s was not brought back: %(reasons)s"
+msgstr "%(record)s geri getirilemedi: %(reasons)s"
 
 #, python-format
 msgid "%(record)s was not restored: %(reasons)s"
@@ -3816,6 +3864,9 @@ msgid "A connection is an MQTT broker the ingest service listens to. Its devices
 msgstr ""
 "Bağlantı, veri alım servisinin dinlediği bir MQTT broker’ıdır. Hangi konuların dinleneceğini "
 "cihazları belirler."
+
+msgid "A conversation is not deleted: a person leaves it, and what was written stays."
+msgstr "Bir konuşma silinmez: kişi konuşmadan ayrılır, yazılanlar kalır."
 
 msgid "A correction cannot have been filed before the report it corrects."
 msgstr "Bir düzeltme, düzelttiği rapordan önce sunulmuş olamaz."
@@ -5620,6 +5671,10 @@ msgstr "Birim ekle"
 msgid "Added"
 msgstr "Eklenme"
 
+msgctxt "on a page"
+msgid "Added"
+msgstr "Eklenen"
+
 #, python-format
 msgid "Added by %(who)s, %(when)s"
 msgstr "Ekleyen: %(who)s, %(when)s"
@@ -5854,6 +5909,9 @@ msgstr "Tüm işlemler"
 msgid "All adult female lice found on the fish examined, with or without egg strings."
 msgstr "İncelenen balıklarda bulunan tüm ergin dişi bitler, yumurta keseli veya kesesiz."
 
+msgid "All areas"
+msgstr "Tüm alanlar"
+
 msgid "All batches"
 msgstr "Tüm partiler"
 
@@ -5865,6 +5923,9 @@ msgstr "Tüm nedenler"
 
 msgid "All conversations"
 msgstr "Tüm konuşmalar"
+
+msgid "All deleted records"
+msgstr "Tüm silinen kayıtlar"
 
 msgid "All departments"
 msgstr "Tüm departmanlar"
@@ -6388,6 +6449,9 @@ msgstr "Yayımlanmış başka bir kaynak"
 msgid "Another question has this number."
 msgstr "Başka bir sorunun bu numarası var."
 
+msgid "Another record has this name now. Give this one a new name to bring it back."
+msgstr "Bu ad artık başka bir kayıtta. Geri getirmek için buna yeni bir ad verin."
+
 msgid "Another replicate of this group has this number."
 msgstr "Bu grubun başka bir tekrarı bu numarayı taşıyor."
 
@@ -6495,6 +6559,9 @@ msgstr "Antibakteriyel"
 
 msgid "Antifungal"
 msgstr "Antifungal"
+
+msgid "Any"
+msgstr "Hepsi"
 
 msgid "Any active location, on this site or another."
 msgstr "Bu sahada ya da başka bir sahada herhangi bir aktif yer."
@@ -6641,8 +6708,14 @@ msgstr "Bölge girilmemiş: daha sıkı sınır geçerli (Tesis › Sahalar)"
 msgid "Area or site"
 msgstr "Bölge veya saha"
 
+msgid "Areas"
+msgstr "Alanlar"
+
 msgid "Areas and sites"
 msgstr "Bölgeler ve sahalar"
+
+msgid "Areas that need a look"
+msgstr "Göz atılması gereken alanlar"
 
 msgid "Arrival of sensor readings"
 msgstr "Sensör ölçümlerinin gelişi"
@@ -7394,6 +7467,12 @@ msgstr "Molalar"
 msgid "Brief description of the site"
 msgstr "Sahanın kısa açıklaması"
 
+msgid "Bring back"
+msgstr "Geri getir"
+
+msgid "Bring these back first; this record belongs to them:"
+msgstr "Önce bunları geri getirin; bu kayıt onlara bağlı:"
+
 msgid "Broker"
 msgstr "Broker"
 
@@ -7669,6 +7748,9 @@ msgstr "Kalibrasyonlar, kanal oluşturulduktan sonra eklenebilir."
 
 msgid "Calibrations can be added once the equipment is created."
 msgstr "Kalibrasyonlar ekipman oluşturulduktan sonra eklenebilir."
+
+msgid "Can be brought back"
+msgstr "Geri getirilebilir"
 
 #, python-format
 msgid "Can no longer read tasks: %(names)s"
@@ -8780,6 +8862,9 @@ msgstr "Yüklenici"
 msgid "Control"
 msgstr "Kontrol"
 
+msgid "Control centre"
+msgstr "Kontrol merkezi"
+
 msgid "Control group"
 msgstr "Kontrol grubu"
 
@@ -8873,6 +8958,13 @@ msgstr "Su numunesini düzelt"
 
 msgid "Corrected"
 msgstr "Düzeltildi"
+
+msgctxt "on a page"
+msgid "Corrected"
+msgstr "Düzeltilen"
+
+msgid "Corrected on its page"
+msgstr "Kendi sayfasında düzeltilir"
 
 msgid "Correction"
 msgstr "Düzeltme"
@@ -9499,6 +9591,13 @@ msgstr "Silinme zamanı"
 msgid "Deleted by"
 msgstr "Silen"
 
+msgctxt "on a page"
+msgid "Deleted or voided"
+msgstr "Silinen veya iptal edilen"
+
+msgid "Deleted records"
+msgstr "Silinen kayıtlar"
+
 msgid "Deleted row"
 msgstr "Silinmiş satır"
 
@@ -10097,6 +10196,9 @@ msgstr "Her ağırlık yalnızca bir kez nokta olur."
 msgid "Each widget needs a short name: a lower-case letter, then up to 15 letters, digits, - or _."
 msgstr "Her bileşenin kısa bir adı olmalı: küçük bir harf, ardından en fazla 15 harf, rakam, - veya _."
 
+msgid "Each with its way back"
+msgstr "Her birinin geri yolu var"
+
 #, python-format
 msgid ""
 "Earlier result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on "
@@ -10411,6 +10513,9 @@ msgstr "%(date)s tarihli iptal edilmiş %(operation)s yerine yeniden giriliyor."
 msgid "Entered again in place of the voided treatment with %(what)s of %(date)s."
 msgstr "%(date)s tarihli, iptal edilen %(what)s tedavisinin yerine yeniden giriliyor."
 
+msgid "Entered again on its page"
+msgstr "Kendi sayfasında yeniden girilir"
+
 #, python-format
 msgid ""
 "Entered as %(value)s mg/L as PO₄; stored as phosphorus (PO₄-P), divided by %(factor)s (the molar "
@@ -10557,6 +10662,9 @@ msgstr "Her etkin nokta"
 
 msgid "Every alarm"
 msgstr "Her alarm"
+
+msgid "Every area is being read…"
+msgstr "Tüm alanlar okunuyor…"
 
 msgid "Every band has an SFR in every temperature column."
 msgstr "Her bandın her sıcaklık sütununda bir SFR’si olur."
@@ -11454,6 +11562,9 @@ msgstr "Filtrasyon boyutu"
 msgid "Fin damage"
 msgstr "Yüzgeç hasarı"
 
+msgid "Find a page, a kind of record or a record"
+msgstr "Sayfa, kayıt türü veya kayıt bulun"
+
 msgid "Findings"
 msgstr "Bulgular"
 
@@ -11505,6 +11616,9 @@ msgstr ""
 "gerçek tarihtir, düzeltme penceresinin başka hiçbir kayda izin verdiğinden daha eskidir; sayıları"
 " ve ağırlıkları devir gününe aittir. Onları yalnızca platform sahibi kaydeder ve her biri "
 "etkinlik günlüğünde kritik olarak yer alır."
+
+msgid "Fish and stock"
+msgstr "Balık ve stok"
 
 msgid "Fish are held in the tanks, ponds and cages of Setup."
 msgstr "Balıklar Kurulum’daki tanklarda, havuzlarda ve kafeslerde tutulur."
@@ -13795,6 +13909,12 @@ msgid_plural "It carried %(count)d harvests: keep “%(category)s” ticked."
 msgstr[0] "%(count)d hasadı taşıdı: “%(category)s” işaretli kalsın."
 msgstr[1] "%(count)d hasadı taşıdı: “%(category)s” işaretli kalsın."
 
+msgid "It comes back as it was, with what went along."
+msgstr "Olduğu gibi, birlikte silinenlerle geri gelir."
+
+msgid "It comes back as it was."
+msgstr "Olduğu gibi geri gelir."
+
 msgid "It decides whose people a person sees: those whose role has Everyone on Employees choose it."
 msgstr ""
 "Bu, bir kişinin kimlerin çalışanlarını göreceğini belirler: rolünde Çalışanlar için Herkes izni "
@@ -13802,19 +13922,25 @@ msgstr ""
 
 msgid ""
 "It disappears from every list but is not erased: the record stays in the database and the "
-"activity log keeps its history. It is not restored from the admin: one deleted by mistake is "
-"entered again on its page."
+"activity log keeps its history. It does not come back: one deleted by mistake is entered again on"
+" its page."
 msgstr ""
-"Tüm listelerden kalkar ama silinmez: kayıt veritabanında kalır ve etkinlik günlüğü geçmişini "
-"saklar. Yönetim panelinden geri yüklenmez: yanlışlıkla silinen bir kayıt kendi sayfasında yeniden"
-" girilir."
+"Her listeden kalkar ama yok olmaz: kayıt veritabanında kalır ve etkinlik günlüğü geçmişini "
+"saklar. Geri gelmez: yanlışlıkla silinen kayıt kendi sayfasında yeniden girilir."
 
 msgid ""
 "It disappears from every list but is not erased: the record stays in the database, the activity "
-"log keeps its history, and it can be restored from the admin."
+"log keeps its history, and the platform admin can bring it back on the page Deleted records."
 msgstr ""
-"Her listeden kaybolur ama silinmez: kayıt veritabanında kalır, etkinlik günlüğü geçmişini korur "
-"ve yönetim panelinden geri yüklenebilir."
+"Her listeden kalkar ama yok olmaz: kayıt veritabanında kalır, etkinlik günlüğü geçmişini saklar "
+"ve platform yöneticisi onu Silinen kayıtlar sayfasından geri getirebilir."
+
+msgid ""
+"It does not come back: it is entered again on its page, where the checks run, and what was "
+"recorded first stays readable here."
+msgstr ""
+"Geri gelmez: denetimlerin çalıştığı kendi sayfasında yeniden girilir; ilk yazılan burada "
+"okunabilir kalır."
 
 msgid "It ends soon, or cannot be read. Once it has ended, browsers refuse to open the console."
 msgstr "Süresi yakında doluyor veya okunamıyor. Süresi dolunca tarayıcılar konsolu açmayı reddeder."
@@ -14122,6 +14248,9 @@ msgstr "Tankın yemleme ataması da onunla birlikte biter."
 msgid "Its first day has not come yet."
 msgstr "İlk günü henüz gelmedi."
 
+msgid "Its last changes"
+msgstr "Kaydın son değişiklikleri"
+
 msgid "Its last run failed. It is tried again at its next turn."
 msgstr "Son çalışması başarısız oldu. Sırası gelince yeniden denenir."
 
@@ -14314,6 +14443,15 @@ msgstr "Alarm türü"
 msgid "Kind of loss"
 msgstr "Kayıp türü"
 
+msgid "Kind of record"
+msgstr "Kayıt türü"
+
+msgid "Kinds of record"
+msgstr "Kayıt türleri"
+
+msgid "Kinds of record on a page"
+msgstr "Sayfası olan kayıt türleri"
+
 msgid "Kinds of report"
 msgstr "Rapor türleri"
 
@@ -14398,6 +14536,9 @@ msgstr "Son yedek"
 
 msgid "Last calibration"
 msgstr "Son kalibrasyon"
+
+msgid "Last changes"
+msgstr "Son değişiklikler"
 
 msgid "Last commit at"
 msgstr "Son commit zamanı"
@@ -14895,6 +15036,9 @@ msgstr "Boylam"
 
 msgid "Longitude is required for a sea cage."
 msgstr "Deniz kafesi için boylam zorunludur."
+
+msgid "Look"
+msgstr "Bak"
 
 msgid "Look at it"
 msgstr "Role bak"
@@ -16173,6 +16317,9 @@ msgstr "Planlanan gün yok."
 msgid "No dead letters."
 msgstr "Kaydedilemeyen mesaj yok."
 
+msgid "No deleted record matches these filters."
+msgstr "Bu filtrelere uyan silinmiş kayıt yok."
+
 msgid "No delivery time: set one on the feed or its manufacturer."
 msgstr "Teslim süresi yok: yeme ya da üreticisine bir süre girin."
 
@@ -16539,6 +16686,9 @@ msgid ""
 msgstr ""
 "Bu kanalın hiçbir sahibi artık Mesajlar'ı kullanamıyor. En uzun süredir üye olan siz olduğunuz "
 "için kanalı artık siz yönetiyorsunuz."
+
+msgid "No page does it yet"
+msgstr "Henüz sayfası yok"
 
 msgid ""
 "No parameter has a sampling interval (Reference data › Water freshness), so no unit is said to "
@@ -17160,6 +17310,9 @@ msgstr "Gerekmiyor"
 msgid "Not needed for a notice given by telephone."
 msgstr "Telefonla verilen bir bildirim için gerekmez."
 
+msgid "Not on a page yet"
+msgstr "Henüz sayfası olmayan"
+
 #, python-format
 msgid ""
 "Not one card a page can be read from %(distance)s m on this screen: read it from %(farthest)s m "
@@ -17395,6 +17548,9 @@ msgstr ""
 "kadar tam bu konuda gönderdiğine bakın: broker başka konudaki bir mesajı hiçbir şey söylemeden "
 "atar."
 
+msgid "Nothing has been deleted yet."
+msgstr "Henüz hiçbir şey silinmedi."
+
 #, python-format
 msgid "Nothing has been heard from the server for %(age)s."
 msgstr "Sunucudan %(age)s boyunca haber alınmadı."
@@ -17417,6 +17573,10 @@ msgstr "Eksik değer için hiçbir şey varsayılmaz."
 msgid "Nothing is bound here now."
 msgstr "Şu anda buraya bağlı bir şey yok."
 
+#, python-format
+msgid "Nothing is called “%(q)s”."
+msgstr "“%(q)s” adında bir şey yok."
+
 msgid "Nothing is filled in for a missing value."
 msgstr "Eksik bir değer için hiçbir şey doldurulmaz."
 
@@ -17425,6 +17585,13 @@ msgstr "Stokta hiçbir şey yok: önce bir teslimat alın."
 
 msgid "Nothing is known to be missing: the site is not set up for its reports."
 msgstr "Eksik olduğu bilinen bir şey yok: saha, raporları için ayarlanmamış."
+
+msgid ""
+"Nothing is lost when it is deleted. A record that was deleted comes back with what went along; "
+"one that was voided stays readable and is entered again on its page, where the checks run."
+msgstr ""
+"Silinen hiçbir şey kaybolmaz. Silinen kayıt, birlikte silinenlerle geri gelir; iptal edilen kayıt"
+" okunabilir kalır ve denetimlerin çalıştığı kendi sayfasında yeniden girilir."
 
 msgid "Nothing is owed there: it was filed, closed already or is not due."
 msgstr "Orada bir şey gerekmiyor: sunuldu, zaten kapatıldı veya zamanı gelmedi."
@@ -17498,6 +17665,9 @@ msgstr "Bugün ya da daha sonraki tarihli bir kaydı yok."
 msgid "Nothing recorded for this item yet"
 msgstr "Bu kalem için henüz kayıt yok"
 
+msgid "Nothing recorded yet"
+msgstr "Henüz kayıt yok"
+
 msgid "Nothing to compare"
 msgstr "Karşılaştırılacak bir şey yok"
 
@@ -17540,6 +17710,9 @@ msgstr "Henüz yok"
 
 msgid "Nothing: every report owed for the year so far is filed or closed."
 msgstr "Hiçbir şey: yılın şimdiye kadar gereken her raporu sunuldu ya da kapatıldı."
+
+msgid "Nothing: everything the program keeps and a person should change has its page."
+msgstr "Yok: programın sakladığı ve bir kişinin değiştirmesi gereken her şeyin sayfası var."
 
 msgid "Notifiable diagnosis"
 msgstr "Bildirimi zorunlu tanı"
@@ -18142,6 +18315,10 @@ msgid "Open %(name)s"
 msgstr "%(name)s panosunu aç"
 
 #, python-format
+msgid "Open %(page)s"
+msgstr "Aç: %(page)s"
+
+#, python-format
 msgid "Open %(unit)s"
 msgstr "%(unit)s birimini aç"
 
@@ -18686,6 +18863,9 @@ msgstr "En kötü kartın sayfası (Home)"
 
 msgid "Page(s)"
 msgstr "Sayfa(lar)"
+
+msgid "Page, kind or name"
+msgstr "Sayfa, tür veya ad"
 
 msgid "Pages"
 msgstr "Sayfalar"
@@ -20291,6 +20471,9 @@ msgstr "Satır %(first)s–%(last)s / %(total)s"
 msgid "Rows %(first)s–%(last)s of %(total)s match"
 msgstr "Satır %(first)s–%(last)s / %(total)s eşleşiyor"
 
+msgid "Rows in the database"
+msgstr "Veritabanındaki satırlar"
+
 msgid "Rows of the table, scrolls sideways"
 msgstr "Tablonun satırları, yana kayar"
 
@@ -20960,6 +21143,10 @@ msgstr "İzleme ekranında görün"
 
 msgid "Seed"
 msgstr "Tohum"
+
+msgctxt "on a page"
+msgid "Seen"
+msgstr "Görülen"
 
 msgid "Seen by the person; it is not written to the log."
 msgstr "Kişi tarafından görülür; günlüğe yazılmaz."
@@ -22032,6 +22219,9 @@ msgstr "Durum ve notlar"
 msgid "Status since"
 msgstr "Durum başlangıcı"
 
+msgid "Stays as it was written"
+msgstr "Yazıldığı gibi kalır"
+
 msgid "Steel"
 msgstr "Çelik"
 
@@ -22886,6 +23076,9 @@ msgstr "%(ref)s onayı %(day)s tarihinde bitti."
 msgid "The approval %(ref)s ends on %(day)s, before the last day of the experiment (%(last)s)."
 msgstr "%(ref)s onayı %(day)s tarihinde, deneyin son gününden (%(last)s) önce bitiyor."
 
+msgid "The areas could not be read. They are asked for again by themselves."
+msgstr "Alanlar okunamadı. Kendiliğinden yeniden istenir."
+
 msgid "The areas’ rules"
 msgstr "Bölgelerin kuralları"
 
@@ -22903,6 +23096,9 @@ msgid ""
 msgstr ""
 "Norveç resmî bildirimlerindeki tür kodu (artskode), üç büyük harf, örn. Atlantik somonu için SAL."
 " Bildirimler kendi kodunuzu değil, bu kodu gönderir."
+
+msgid "The assistant is not part of the program yet: nobody can make one."
+msgstr "Asistan henüz programda yok: kimse oluşturamaz."
 
 #, python-format
 msgid ""
@@ -23853,6 +24049,17 @@ msgid "The form changed while it was being updated, so nothing is saved yet. Loo
 msgstr ""
 "Form güncellenirken değişti; bu nedenle henüz hiçbir şey kaydedilmedi. Formu kontrol edin, sonra "
 "kaydedin."
+
+msgid ""
+"The four columns after the kinds count those a page shows, adds, corrects, and deletes or voids. "
+"A kind that is not corrected is not missing it: a stocking or a feeding is voided and entered "
+"again, so what was recorded first stays readable, and what the program writes itself nobody "
+"changes."
+msgstr ""
+"Kayıt türlerinden sonraki dört sütun, bir sayfada görülen, eklenen, düzeltilen ve silinen ya da "
+"iptal edilen türleri sayar. Düzeltilmeyen bir türün eksiği yoktur: balık yerleştirme ya da "
+"yemleme kaydı iptal edilip yeniden girilir, böylece ilk yazılan okunabilir kalır; programın kendi"
+" yazdığını ise kimse değiştirmez."
 
 msgid "The global rule is never deleted: every unit must get a template. Change its template instead."
 msgstr "Genel kural asla silinmez: her birimin bir şablonu olmalı. Bunun yerine şablonunu değiştirin."
@@ -24912,6 +25119,9 @@ msgstr ""
 
 msgid "The program"
 msgstr "Program"
+
+msgid "The program writes it"
+msgstr "Program yazar"
 
 msgid "The protocol is assigned, so its table is fixed: duplicate it to change it."
 msgstr "Protokol atanmış, bu yüzden tablosu kilitli: değiştirmek için kopyalayın."
@@ -26128,6 +26338,9 @@ msgid "The weight measured %(date)s, %(days)s day ago, with no estimate since"
 msgid_plural "The weight measured %(date)s, %(days)s days ago, with no estimate since"
 msgstr[0] "%(date)s tarihinde ölçülen ağırlık (%(days)s gün önce), o zamandan beri tahmin yok"
 msgstr[1] "%(date)s tarihinde ölçülen ağırlık (%(days)s gün önce), o zamandan beri tahmin yok"
+
+msgid "The whole program"
+msgstr "Programın tamamı"
 
 msgid "The width cannot be more than the length."
 msgstr "Genişlik uzunluktan fazla olamaz."
@@ -27421,6 +27634,9 @@ msgstr "Eğilim"
 msgid "Trial restore of the newest backup"
 msgstr "En yeni yedeğin deneme geri yüklemesi"
 
+msgid "Try a part of the name or the code. Deleted records are found on their own page."
+msgstr "Adın ya da kodun bir kısmını deneyin. Silinen kayıtlar kendi sayfasında bulunur."
+
 msgid "Try again"
 msgstr "Yeniden dene"
 
@@ -27972,16 +28188,19 @@ msgid "Voided"
 msgstr "İptal edildi"
 
 msgid "Voided at"
-msgstr "Geçersiz kılınma zamanı"
+msgstr "İptal zamanı"
 
 msgid "Voided by"
-msgstr "Geçersiz kılan"
+msgstr "İptal eden"
 
 msgid "Voided feedings are not listed here: see the feeding records."
 msgstr "İptal edilen yemlemeler burada listelenmez: yemleme kayıtlarına bakın."
 
 msgid "Voided stock operation"
 msgstr "İptal edilen stok işlemi"
+
+msgid "Voided, and entered again"
+msgstr "İptal edilir, yeniden girilir"
 
 msgid "Voltage"
 msgstr "Gerilim"
@@ -28179,6 +28398,9 @@ msgstr "Su hacmi"
 
 msgid "Water volume (m³)"
 msgstr "Su hacmi (m³)"
+
+msgid "Way back"
+msgstr "Geri yolu"
 
 msgid "Web address"
 msgstr "Web adresi"
@@ -28447,6 +28669,12 @@ msgstr ""
 "Ağırlığı neyin ölçtüğü, sayfalarda geçtiği adıyla: elle tartılan bir örnek, bir biyokütle "
 "kamerası."
 
+msgid "What needs a look comes first"
+msgstr "Göz atılması gereken önde"
+
+msgid "What no page does yet"
+msgstr "Henüz sayfası olmayanlar"
+
 msgid ""
 "What only the authority can answer, and on which a rule of a report rests. Until a question is "
 "answered the rule is unverified: the report says so when it is filed. Send the questions, write "
@@ -28574,6 +28802,9 @@ msgstr "Bu listenin bilemeyeceği şeyler"
 msgid "What time was it counted?"
 msgstr "Saat kaçta sayıldı?"
 
+msgid "What was deleted"
+msgstr "Silinen kayıt"
+
 msgid "What was delivered"
 msgstr "Teslim edilen"
 
@@ -28592,6 +28823,9 @@ msgstr ""
 
 msgid "What was wrong"
 msgstr "Neyin yanlış olduğu"
+
+msgid "What went along"
+msgstr "Birlikte silinenler"
 
 msgid "What would it have done?"
 msgstr "Ne yapmış olurdu?"
@@ -28658,6 +28892,9 @@ msgstr "Ne zaman bulunduğu, sahanın saatiyle."
 
 msgid "When it was observed or said, if it matters."
 msgstr "Önemliyse, ne zaman gözlendiği ya da söylendiği."
+
+msgid "When one is wrong"
+msgstr "Biri yanlışsa"
 
 msgid "When received"
 msgstr "Alınma zamanı"
@@ -29066,6 +29303,9 @@ msgstr "Neden bu kategori"
 msgid "Why you export it"
 msgstr "Neden dışa aktarıyorsunuz"
 
+msgid "Why, and what went along"
+msgstr "Neden ve birlikte silinenler"
+
 msgid "Wider than the parameter’s whole range."
 msgstr "Parametrenin tüm aralığından daha geniş."
 
@@ -29150,6 +29390,9 @@ msgstr "Doğadan yakalandı"
 
 msgid "Winter ulcer"
 msgstr "Kış ülseri"
+
+msgid "With deleted records"
+msgstr "Silinmiş kaydı olan"
 
 msgid ""
 "With the status Closed: the first day the site takes no fish; until that day it is open. If fish "
@@ -29496,6 +29739,9 @@ msgstr "Saat bildireceğiniz unutulmuş bir çıkışınız yok. Bu arada kapat�
 msgid "You left %(channel)s."
 msgstr "%(channel)s kanalından ayrıldınız."
 
+msgid "You may not change this kind of record, so you cannot bring it back."
+msgstr "Bu kayıt türünü değiştirme yetkiniz yok, bu yüzden geri getiremezsiniz."
+
 msgid "You may not open this page"
 msgstr "Bu sayfayı açamazsınız"
 
@@ -29822,6 +30068,12 @@ msgid "and %(count)s earlier change"
 msgid_plural "and %(count)s earlier changes"
 msgstr[0] "ve daha önceki %(count)s değişiklik"
 msgstr[1] "ve daha önceki %(count)s değişiklik"
+
+#, python-format
+msgid "and %(count)s more"
+msgid_plural "and %(count)s more"
+msgstr[0] "ve %(count)s tane daha"
+msgstr[1] "ve %(count)s tane daha"
 
 #, python-format
 msgid "and %(count)s more: all alarms"
@@ -31544,6 +31796,12 @@ msgid "now %(value)s, %(source)s"
 msgstr "şu an %(value)s, %(source)s"
 
 #, python-format
+msgid "of %(total)s area"
+msgid_plural "of %(total)s areas"
+msgstr[0] "%(total)s alandan"
+msgstr[1] "%(total)s alandan"
+
+#, python-format
 msgid "of %(total)s sampling point"
 msgid_plural "of %(total)s sampling points"
 msgstr[0] "%(total)s numune noktasından"
@@ -31554,6 +31812,10 @@ msgid "of %(total)s unit"
 msgid_plural "of %(total)s units"
 msgstr[0] "%(total)s birimden"
 msgstr[1] "%(total)s birimden"
+
+#, python-format
+msgid "of %(total)s; the others are kept for the program itself"
+msgstr "toplam %(total)s türden; diğerleri programın kendisi için tutulur"
 
 msgid "of sea water of this salinity"
 msgstr "bu tuzluluktaki deniz suyununki"
@@ -32838,6 +33100,9 @@ msgstr "“Açtı”, bu kuralın o günlerde, o zamanki ayarıyla kaç kez alar
 
 msgid "“Weigh soon” comes before “Weigh now”."
 msgstr "“Yakında tartın”, “Şimdi tartın”dan önce gelir."
+
+msgid "“–”: the area has nothing of its own to watch, or you may not read it."
+msgstr "“–”: alanın izlenecek kendine ait bir şeyi yok ya da onu okuma yetkiniz yok."
 
 msgid "‰"
 msgstr "‰"

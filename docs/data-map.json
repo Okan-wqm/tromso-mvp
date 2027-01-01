@@ -995,8 +995,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Alarms",
@@ -2544,8 +2544,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Alarms",
@@ -3228,8 +3228,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Alarms",
@@ -4713,10 +4713,12 @@
           "why": "written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once)",
           "read_by": [
             "alarms",
+            "config",
             "sensors"
           ],
           "shown_at": [
             "alarms",
+            "config",
             "sensors"
           ],
           "unread": "",
@@ -5555,6 +5557,7 @@
         "core/tests_already.py",
         "core/tests_crud_mount.py",
         "core/tests_date_inputs.py",
+        "core/tests_deleted.py",
         "core/tests_e2e_story.py",
         "core/tests_entry_key.py",
         "core/tests_erasure.py",
@@ -6269,7 +6272,7 @@
         "read": {
           "status": "none",
           "paths": [],
-          "why": "read only by the restore of a delete (the admin's Restore), to put back what the delete cleared"
+          "why": "read only by the restore of a delete (Deleted records), to put back what the delete cleared"
         }
       },
       "note": "A system's delete takes its units out of it; its restore puts them back (behaviour catalogue 2-G9).",
@@ -6763,9 +6766,11 @@
           "how": "system",
           "why": "what the server's heartbeat found, and when",
           "read_by": [
+            "config",
             "core"
           ],
           "shown_at": [
+            "config",
             "core"
           ],
           "unread": "",
@@ -8878,8 +8883,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Administration",
@@ -13326,8 +13331,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Research",
@@ -13356,6 +13361,7 @@
         "experiments/tests/test_constraints.py",
         "experiments/tests/test_copy.py",
         "experiments/tests/test_copy_sealed.py",
+        "experiments/tests/test_deleted_sealed.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_dialogs_next.py",
@@ -15255,8 +15261,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -17958,8 +17964,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -18767,6 +18773,7 @@
         "experiments/tests/test_access.py",
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_deleted_sealed.py",
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_feed_figures_sealed.py",
         "experiments/tests/test_feeding_round_sealed.py",
@@ -19744,8 +19751,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -19756,6 +19763,7 @@
         "core/test_datamap.py",
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_deleted.py",
         "core/tests_erasure.py",
         "core/tests_formpanels.py",
         "core/tests_log_numbers.py",
@@ -21231,8 +21239,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -21759,8 +21767,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -22538,8 +22546,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -22987,12 +22995,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "core",
             "farm",
             "farm/models",
             "sensors-ingest/src"
           ],
           "shown_at": [
             "the read page of health events",
+            "core",
             "farm"
           ],
           "unread": "",
@@ -24655,8 +24665,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -25722,8 +25732,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -26832,6 +26842,7 @@
           "how": "computed",
           "why": "what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with",
           "read_by": [
+            "config",
             "core",
             "core/database",
             "farm",
@@ -26846,6 +26857,7 @@
             "tasks"
           ],
           "shown_at": [
+            "config",
             "core",
             "core/database",
             "farm",
@@ -27691,8 +27703,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -27703,6 +27715,8 @@
         "core/test_database.py",
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_control.py",
+        "core/tests_deleted.py",
         "core/tests_deletepayload.py",
         "core/tests_design_shell.py",
         "core/tests_entry_key.py",
@@ -28159,8 +28173,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -28689,8 +28703,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -30275,8 +30289,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -30293,8 +30307,10 @@
         "core/test_world.py",
         "core/tests.py",
         "core/tests_already.py",
+        "core/tests_control.py",
         "core/tests_crud_mount.py",
         "core/tests_dead_links.py",
+        "core/tests_deleted.py",
         "core/tests_deletepayload.py",
         "core/tests_design_shell.py",
         "core/tests_e2e_story.py",
@@ -31050,8 +31066,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -32054,8 +32070,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -34010,6 +34026,7 @@
       },
       "tests": [
         "core/tests_data_access.py",
+        "core/tests_deleted.py",
         "core/tests_entry_key.py",
         "core/tests_log_names.py",
         "core/tests_log_said.py",
@@ -35244,8 +35261,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -35254,6 +35271,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_deleted.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/story_ch04_05.py",
@@ -36146,8 +36164,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -37926,8 +37944,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -38050,6 +38068,7 @@
         "experiments/tests/test_booked_system.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_deleted_sealed.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_estimate_withheld.py",
@@ -38591,8 +38610,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -39294,8 +39313,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -41230,8 +41249,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -41819,8 +41838,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -43828,8 +43847,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -44231,8 +44250,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Facility",
@@ -44442,12 +44461,14 @@
           "how": "computed",
           "why": "what the withdrawal guard found and the person was shown, stored when they went on",
           "read_by": [
+            "config",
             "farm",
             "farm/handling",
             "farm/health",
             "farm/stock"
           ],
           "shown_at": [
+            "config",
             "farm",
             "farm/handling",
             "farm/health",
@@ -45552,7 +45573,7 @@
       "soft_delete": true,
       "restore": {
         "status": "none",
-        "why": "not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
+        "why": "not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
       },
       "viewer": {
         "section": "People",
@@ -45933,7 +45954,7 @@
       "soft_delete": true,
       "restore": {
         "status": "none",
-        "why": "not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
+        "why": "not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
       },
       "viewer": {
         "section": "People",
@@ -46437,7 +46458,7 @@
       "soft_delete": true,
       "restore": {
         "status": "none",
-        "why": "not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
+        "why": "not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
       },
       "viewer": {
         "section": "People",
@@ -46823,8 +46844,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "People",
@@ -47252,8 +47273,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "People",
@@ -47809,7 +47830,7 @@
       "soft_delete": true,
       "restore": {
         "status": "none",
-        "why": "not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
+        "why": "not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
       },
       "viewer": {
         "section": "People",
@@ -48249,8 +48270,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "People",
@@ -48765,8 +48786,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "People",
@@ -49171,7 +49192,7 @@
       "soft_delete": true,
       "restore": {
         "status": "none",
-        "why": "not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
+        "why": "not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
       },
       "viewer": {
         "section": "People",
@@ -49852,8 +49873,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "People",
@@ -50289,7 +50310,7 @@
       "soft_delete": true,
       "restore": {
         "status": "none",
-        "why": "not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
+        "why": "not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run"
       },
       "viewer": {
         "section": "People",
@@ -50666,6 +50687,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "core",
             "core/templatetags",
             "farm",
@@ -50681,6 +50703,7 @@
           ],
           "shown_at": [
             "the read page of shifts",
+            "config",
             "core",
             "core/templatetags",
             "farm",
@@ -50860,8 +50883,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "People",
@@ -51401,8 +51424,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "People",
@@ -54608,8 +54631,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Storage",
@@ -55779,8 +55802,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Knowledge",
@@ -56517,8 +56540,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Knowledge",
@@ -58820,8 +58843,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Monitoring",
@@ -59296,8 +59319,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Monitoring",
@@ -59805,8 +59828,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Monitoring",
@@ -60151,8 +60174,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Monitoring",
@@ -61129,8 +61152,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Reports",
@@ -61479,8 +61502,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Reports",
@@ -62004,8 +62027,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Reports",
@@ -64603,8 +64626,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Reports",
@@ -65527,8 +65550,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Sensors",
@@ -66293,8 +66316,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Sensors",
@@ -67676,8 +67699,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Sensors",
@@ -68591,8 +68614,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Sensors",
@@ -69129,8 +69152,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Sensors",
@@ -70332,8 +70355,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Sensors",
@@ -71786,8 +71809,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Sensors",
@@ -73634,8 +73657,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Tasks",
@@ -74469,11 +74492,13 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "experiments",
             "monitoring",
             "tasks"
           ],
           "shown_at": [
+            "config",
             "monitoring",
             "tasks"
           ],
@@ -74526,9 +74551,11 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "tasks"
           ],
           "shown_at": [
+            "config",
             "tasks"
           ],
           "unread": "",
@@ -75004,8 +75031,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
       },
       "viewer": {
         "section": "Tasks",
@@ -75037,6 +75064,7 @@
         "tasks/tests/test_series.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_deleted_sealed.py",
         "experiments/tests/test_filters_named.py",
         "experiments/tests/test_moved_out.py",
         "experiments/tests/test_oversee.py",

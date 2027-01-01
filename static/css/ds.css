@@ -183,6 +183,9 @@
   .ui-filters:not([open]) ~ .ui-filters-said { display: block; flex: 0 1 auto; align-self: center; min-width: 0; margin: 0; color: var(--text-1); font-size: var(--fs-small); font-weight: 600; overflow-wrap: anywhere; }
   .filters:has(> .ui-filters:not([open])) { padding-bottom: 1.25rem; }     /* a card's foot was its last field's margin */
   .filters > .ui-filters[open] { margin-bottom: var(--space-3); }
+  /* labelled controls one under another end at one edge: each row of them is filled, whatever its own width */
+  .ui-toolbar label:has(> :is(select, input:not([type="checkbox"]))) { flex: 1 1 auto; }
+  .ui-toolbar label > :is(select:not([multiple]), input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="search"])) { width: 100%; }
   .ui-more { display: block; margin: 0 0 var(--space-4); }
   .panel-help + .ui-more { margin-top: calc(-1 * var(--space-2)); }     /* up to the text it opens; a notice is a box, with an edge */
   .ui-more > summary { width: fit-content; list-style: none; color: var(--action); font-size: var(--fs-small); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

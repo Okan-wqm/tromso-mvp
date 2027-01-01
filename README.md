@@ -9633,7 +9633,8 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   (`Resource.list_next_props`): the arrow keys, Home and End move between the cells' controls; the paint works by
   keyboard (toggle buttons choose the paint and select the cells) and posts to the same batch route with the CSRF
   token, which plans all of them or none. A plan's link and "Plan this day" open the record's own page. They follow the design (Company Panel v2): a tile grid of one tile size (`data-fixed`: a secondary line too long for its
-  tile ends in an ellipsis and keeps its whole text in its title, never a figure or a state; six to a row on a wide screen,
+  tile ends in an ellipsis and keeps its whole text in its title, never a figure or a state, and on a phone, where a touch
+  opens no title, it wraps whole, as the bottom bar's names do; six to a row on a wide screen,
   two on a phone, four for the scheduling limits); Today's bar in the design's tones (here now in ink, not in yet dashed,
   absent in the warning colour, on leave light) with each part's figure before its words; a week's Previous, range, Next
   and Print in the page head; each shift's code in its own tone (`Shift.tone`, the tokens --tone-1..8); the roster's days

@@ -15,7 +15,7 @@
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}
 {% if wall %}<h1 class="sr-only">{% if board %}{{ board.name }}{% else %}{{ title }}{% endif %}</h1>{% endif %}
-{% alarm_watch sent_note=True live=True %}
+{% if wall or not UI_NEXT %}{% alarm_watch sent_note=True live=True %}{% endif %}
 <form method="get" class="monitor-toolbar ui-toolbar" role="search">
   {% if wall %}<input type="hidden" name="wall" value="1">{% endif %}
   <div class="monitor-filters">

@@ -49,6 +49,12 @@ class SaysTests(FrozenClock, SimpleTestCase):
                             {'name': 'Silo 2', 'onHand': '0'}, {'name': 'Silo 3', 'onHand': '0'}]}
         self.assertEqual(unsaid(OLD, payload), [])
 
+    def test_the_state_of_the_alarms_is_carried_by_the_line_at_the_top_only_while_that_line_says_it(self):
+        old = '<main><p class="notice" data-alarm-state>NOT checked</p><p>Tank 1</p></main>'
+        page = '<div>{}</div><main><p>Tank 1</p></main>'
+        self.assertEqual(unsaid(old, {}, new_html=page.format('<a data-strip="watch">Not checked</a>')), [])
+        self.assertEqual(unsaid(old, {}, new_html=page.format('')), [('text', 'NOT checked')])
+
     def test_a_dropped_column_link_or_repeated_figure_is_unsaid(self):
         payload = {'title': 'Storage locations', 'search': {'name': 'q', 'placeholder': 'Search storage locations'},
                    'columns': ['Location'],

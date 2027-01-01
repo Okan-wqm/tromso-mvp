@@ -58,7 +58,6 @@ class LayoutPagesTests(TestCase):
         # the strip beside the wall: its units lead to Monitoring; with an open alarm, one link each
         from django.urls import reverse
         monitor, alarms = reverse('monitoring:monitor'), reverse('alarms:alarm_list')
-        self.assertIn(f'<a class="ui-strip-item" href="{monitor}" data-strip="alarms" data-status="critical">',
-                      pages['strip-units.html'])
-        self.assertIn(f'href="{alarms}" data-strip-part="alarms">1 open alarm</a>', pages['strip-split.html'])
+        self.assertRegex(pages['strip-units.html'], rf'<a class="ui-strip-item" href="{monitor}" data-strip="alarms"[^>]* data-status="critical">')
+        self.assertRegex(pages['strip-split.html'], rf'href="{alarms}" data-strip-part="alarms">.*?1 open alarm<')
         self.assertIn(f'href="{monitor}" data-strip-part="units">', pages['strip-split.html'])

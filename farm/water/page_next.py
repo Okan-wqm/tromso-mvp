@@ -2,7 +2,7 @@
 table on the shared list page (island `list-page`, frontend/islands/ui/ListPage.tsx, words of core/listprops.py) from the
 context the view read for the classic page (templates/farm/water.html), in its words: the same rows, the same values
 judged on read (farm/water/read.py), the same filters as one GET form with the same names and values. The tabs, the
-alarms' safety line ({% alarm_watch promise=True %}), "How values are judged" and a history's heading are the server's,
+"How values are judged" and a history's heading are the server's,
 as on the classic page (templates/farm/water_next.html).
 
 A value is said as Production units says it (farm.stock.units_next.value_cell): its figure, in its status's chip when it

@@ -209,10 +209,6 @@ def _sites(user, sites, now):
 def _alarms(alarms):
     return {
         'title': _('Open alarms'), 'link': {'href': reverse('alarms:alarm_list'), 'label': _('Alarms')},
-        # the classic page's test (alarms/_not_sent.html: connected.push), in words for a page with no outbox under it
-        'safety': None if alarms['connected'].get('push') else _(
-            'Nothing is sent yet: the push transport is not connected (the mobile app comes later). Every notification '
-            'waits in the outbox on the Alarms page, with its recipient and level, and is sent once it is.'),
         'columns': {'severity': _('Severity'), 'what': _('What')},
         'rows': [{'key': str(alarm.pk), 'severity': str(alarm.get_severity_display()),
                   'kind': 'critical' if alarm.severity == 'critical' else 'warning', 'what': alarm.said,

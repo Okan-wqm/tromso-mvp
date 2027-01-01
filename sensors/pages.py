@@ -137,11 +137,10 @@ def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_quer
                       empty=_('No dead letters.'), page=page, pager_query=pager_query)
 
 
-def alarm_events_props(request, events, *, page, connected, acknowledgeable):
+def alarm_events_props(request, events, *, page, acknowledgeable):
     """Alarm events: the times a rule held, open ones first, each with who acknowledged it; Acknowledge is the row's
     action (a POST with the page's token) on the events in `acknowledgeable` (the alarms' one rule, asked by the view:
-    alarms.read.may_acknowledge) that nobody acknowledged yet. "Nothing is sent
-    yet" (alarms/_not_sent.html) while no push transport is connected."""
+    alarms.read.may_acknowledge) that nobody acknowledged yet."""
     def clock(event):
         return event.binding.clock if event.binding else None
 
@@ -176,10 +175,7 @@ def alarm_events_props(request, events, *, page, connected, acknowledgeable):
         'acknowledged': acknowledged(event),
     }, actions(event), status=None if event.closed_at else (
         'critical' if event.rule.severity == 'critical' else 'warning')) for event in events]
-    notices = [] if connected.get('push') else [L.notice('not-sent', 'warning', _(
-        'Nothing is sent yet: the push transport is not connected (the mobile app comes later). Every notification waits '
-        'in the outbox below, with its recipient and level, and is sent once it is.'))]
-    return page_props(request, label=_('Alarm events'), columns=columns, rows=table, notices=notices,
+    return page_props(request, label=_('Alarm events'), columns=columns, rows=table,
                       empty=_('No alarm events.'), page=page)
 
 

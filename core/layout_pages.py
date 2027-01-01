@@ -341,6 +341,10 @@ def _wall(language, pane='', cards_only=False):
             'computed_at': NOW.replace(tzinfo=None), 'count_line': '20 of 25 units shown'})
 
 
+CLOCK = {'key': 'clock', 'url': '', 'status': '', 'text': '06.11.2026, 10:19 · Europe/Oslo', 'day': '06.11.2026', 'time': '10:19',
+         'zone': 'Europe/Oslo'}         # the strip's (core/ui.py)
+
+
 def _strip(alarms=0):
     """The new look's status strip (core/_strip.html) as the server prints it beside the wall (`_wall('en')`): its units
     counted on their cards' rungs, as alarms.read counts them, with `alarms` open alarms (none: a server whose alarm engine
@@ -352,7 +356,7 @@ def _strip(alarms=0):
     attention = Attention(alarms=alarms, alarms_critical=alarms, critical=keys.count('critical'),
                           warning=keys.count('warning'), blind=keys.count('blind'), unjudged=keys.count('unjudged'))
     items = [ui.alarms_item(attention, N(has_perm=lambda perm: True)),
-             {'key': 'clock', 'url': '', 'status': '', 'text': '06.11.2026, 10:19 · Europe/Oslo'}]
+             CLOCK]
     return render_to_string('core/_strip.html', {'items': items})
 
 
@@ -386,8 +390,8 @@ def _shell_next():
         'THEMES': theme.THEMES, 'workspaces': [workspace], 'workspace': workspace, 'rail_sections': [section],
         'bottom_bar': [entry], 'page_area': 'farm', 'page_icon': 'building', 'page_group': 'Facility',
         'page_panel': 'Company', 'page_label': 'Sites', 'props': props,
-        'ui_strip': [{'key': 'alarms', 'url': reverse('alarms:alarm_list'), 'text': 'Reading the alarms…', 'status': ''},
-                     {'key': 'clock', 'url': '', 'status': '', 'text': '06.11.2026, 10:19 · Europe/Oslo'}],
+        'ui_strip': {'read': False, 'zone': CLOCK['zone'], 'items': [
+            {'key': 'alarms', 'url': reverse('alarms:alarm_list'), 'text': 'Reading the alarms…', 'status': ''}, CLOCK]},
     }
     fixture = Path(settings.BASE_DIR, 'core', 'testdata', 'islands-manifest.json')
     with mock.patch.object(assets, 'versioned', side_effect=lambda path: assets.static(path)), \

@@ -566,10 +566,9 @@ def alarm_events(request):
     page = paged(events, DEAD_PAGE, request.GET.get('page'))
     shown = list(page.object_list)               # the page's rows read once, for the rows and for who may acknowledge
     if ui.is_next(request):
-        props = pages.alarm_events_props(request, shown, page=page, connected=alarms_read.connected(),
+        props = pages.alarm_events_props(request, shown, page=page,
                                          acknowledgeable=_acknowledgeable(request.user, shown))
-        # the classic page's {% alarm_watch %} above it, drawn by the server
-        return _next_list(request, 'sensors:alarm_events', props, above='sensors/_alarm_watch.html')
+        return _next_list(request, 'sensors:alarm_events', props)
     return render_page(request, 'sensors/alarm_events.html', _context(
         'sensors:alarm_events', page=page, events=shown, connected=alarms_read.connected(),
         acknowledgeable=_acknowledgeable(request.user, shown)))

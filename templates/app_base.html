@@ -81,11 +81,12 @@
     <div class="console">
       <header class="topbar ui-topbar">
         <nav class="ui-crumbs" aria-label="{% trans "You are here" %}">
-          <p class="eyebrow{% if UI_NEXT and page_label %} ui-way{% endif %}">{% if UI_NEXT and page_label %}{% include "core/_way.html" with full=True %}{% else %}{% block eyebrow %}{% trans "Panel" %}{% endblock %}{% endif %}</p>
+          <p class="eyebrow{% if UI_NEXT and page_label %} ui-way{% endif %}">{% if UI_NEXT and page_label %}{% include "core/_way.html" %}{% else %}{% block eyebrow %}{% trans "Panel" %}{% endblock %}{% endif %}</p>
         </nav>
-        {% if UI_NEXT and ui_strip %}{% comment %} The status strip (core/ui.py strip): polled whole every 30 s while it is shown (from
-           1100 px), marked "not updated" after one failed answer; a rise of its alarms item is said in the live regions beside
-           it (frontend/strip.ts), never the item itself every 30 s. {% endcomment %}<div class="ui-strip" role="group" aria-label="{% trans "Status" %}" data-poll="{% url "core:ui_strip" %}" data-poll-every="30" data-poll-state="loading" data-poll-stale-after="1" data-poll-if-shown data-unread-text="{% trans "Not updated: the alarms cannot be read" %}" data-strip-said="ui-strip-said" data-strip-alert="ui-strip-alert">{% include "core/_strip.html" with items=ui_strip %}</div>
+        {% if UI_NEXT and ui_strip and not wall %}{% comment %} The line of state (core/ui.py strip), on every width: whether the alarms are checked and sent, what
+           needs a look, who is on site, the clock. Polled whole every 30 s, item by item (data-poll-merge: an item that says
+           the same stays as it is, and keeps the focus), marked "not updated" after one failed answer; a rise of what it says of
+           the alarms is said in the live regions beside it (frontend/strip.ts), never the item itself every 30 s. {% endcomment %}<div class="ui-strip" role="group" aria-label="{% trans "Status" %}" data-poll="{% url "core:ui_strip" %}" data-poll-every="30" data-poll-merge="data-strip"{% if not ui_strip.read %} data-poll-state="loading"{% endif %} data-poll-stale-after="1" data-unread-text="{% trans "Not updated: the alarms cannot be read" %}" data-zone="{{ ui_strip.zone }}" data-strip-said="ui-strip-said" data-strip-alert="ui-strip-alert">{% include "core/_strip.html" with items=ui_strip.items %}</div>
         <p class="sr-only" id="ui-strip-said" role="status"></p><p class="sr-only" id="ui-strip-alert" role="alert"></p>{% endif %}
         <div class="topbar-language">{% include "_language_switcher.html" %}</div>
 
@@ -100,6 +101,7 @@
               <strong>{{ user.get_full_name|default:user.get_username }}</strong>
               {% if user.email %}<span>{{ user.email }}</span>{% endif %}
             </p>
+            <div class="menu-language menu-language-here"><span>{% trans "Language" %}</span>{% include "_language_switcher.html" %}</div>
             <div class="menu-language menu-theme"><span>{% trans "Theme" %}</span>
               <form class="theme-switch" method="post" action="{% url 'core:set_theme' %}">
                 {% csrf_token %}
@@ -139,12 +141,11 @@
         {% endif %}
         <div class="page-head ui-head" data-area="{{ page_area|default:"neutral" }}">
           <div class="page-title">
-            {% if UI_NEXT and page_label %}<p class="ui-head-way ui-way">{% include "core/_way.html" %}</p>{% endif %}
             {% if page_icon %}<span class="ui-area" aria-hidden="true">{% include "icons/_icon.html" with name=page_icon %}</span>{% endif %}
             <h1>{% block heading %}{% trans "Overview" %}{% endblock %}</h1>
             {% block head_status %}{% endblock %}
           </div>
-          {% block head_actions %}{% include "ui/_head_actions.html" %}{% endblock %}
+          {% block head_actions %}{% if UI_NEXT %}{% include "ui/_head_actions.html" %}{% endif %}{% endblock %}
         </div>
         {% block content %}{% endblock %}
       </main>

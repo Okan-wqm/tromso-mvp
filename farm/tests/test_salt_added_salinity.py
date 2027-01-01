@@ -264,8 +264,8 @@ class OneWaterOfASystemTests(WaterTestCase):
 
 class EveryDoorInASaltedLoopTests(WaterTestCase):
     """R2-7: with salt added to T-02 and no salinity measured in the loop, every door that would take fresh water's 0
-    takes none: the write door asks for the measured salinity (never suggesting 0), the unit's chart, the replay and the
-    trail lack the salinity. With nothing salted, they take fresh water's 0 (R2-10: a point's replay too)."""
+    takes none: the write door asks for the measured salinity (never suggesting 0), the unit's chart and the
+    replay lack the salinity. With nothing salted, they take fresh water's 0 (R2-10: a point's replay too)."""
 
     def setUp(self):
         super().setUp()
@@ -321,12 +321,3 @@ class EveryDoorInASaltedLoopTests(WaterTestCase):
                 frame = self.frame(target)
                 self.assertEqual((frame.inputs['salinity_ppt'].value, frame.inputs['salinity_ppt'].origin),
                                  (0.0, ASSUMED))
-
-    def test_the_trail_lacks_the_salinity_in_a_salted_loop(self):
-        from sensors.trail import trail
-        self.salt()
-        found = trail(Tank.objects.get(pk=self.t1.pk), self.start, self.start + timedelta(hours=1))
-        self.assertEqual((found.points, found.missing), ([], [self.start]))
-        self.salt(False)
-        found = trail(Tank.objects.get(pk=self.t1.pk), self.start, self.start + timedelta(hours=1))
-        self.assertEqual([point.salinity_ppt for point in found.points], [0.0])

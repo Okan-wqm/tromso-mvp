@@ -3,7 +3,7 @@ water-owner-keys, R5-1): the system's units share recirculating water, and the u
 units of no salt beside it (a fully salted loop's salinity is its units': R4-2; an empty, fallow or inactive tank
 never counts: R5-5). Every reader that would take the system's salinity for a unit asks it: the look-up of a sample's
 salinity, the unit's chosen values (the page, the card, the chart, the calculator, the write door's stored basis, a
-live TAN's or oxygen's work-out), the replay and the trail. The reviewer's case: a RAS whose salinity probe is on the
+live TAN's or oxygen's work-out) and the replay. The reviewer's case: a RAS whose salinity probe is on the
 system (no loop point) reads 0.3 ‰, T-03 is fresh water, T-04 a salt bath at 10 ‰: 58 % at 12 °C is 5.87 mg/L there,
 critical, never 6.24 OK."""
 import ast
@@ -116,8 +116,8 @@ class SystemProbeTests(SourcesCase):
         make_unit('T-05', self.hall, system=self.ras2)                     # new, empty, no salt flag
         self.assertEqual(self.latest(self.mid4).get(SALINITY).value, D('0.3'))
 
-    def test_the_replay_and_the_trail_ask_the_same_rule(self):
-        """(c) `system_salinity_serves`, what sensors/read.py and sensors/trail.py ask: never for the bath of a mixed
+    def test_the_replay_asks_the_same_rule(self):
+        """(c) `system_salinity_serves`, what sensors/read.py asks: never for the bath of a mixed
         loop, for its fresh unit, for the bath once the loop is all salted; never for a point (no system tier)."""
         def serves(unit):
             return read.system_salinity_serves(Tank.objects.get(pk=unit.pk))
@@ -282,9 +282,8 @@ class OneRuleGuardTests(SimpleTestCase):
         self.assertEqual(found, [])
 
     def test_every_sensors_reader_of_tiers_and_a_salinity_asks_the_rule(self):
-        for path in ('sensors/read.py', 'sensors/trail.py'):
-            for function in self.functions(path):
-                text = ast.unparse(function)
-                if ('tiers(' in text or 'tiers_during(' in text) and 'SALINITY' in text:
-                    with self.subTest(path=path, function=function.name):
-                        self.assertIn('system_salinity_rule(', text)
+        for function in self.functions('sensors/read.py'):
+            text = ast.unparse(function)
+            if ('tiers(' in text or 'tiers_during(' in text) and 'SALINITY' in text:
+                with self.subTest(function=function.name):
+                    self.assertIn('system_salinity_rule(', text)

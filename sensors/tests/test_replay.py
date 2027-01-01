@@ -3,20 +3,17 @@ the unit's (or system's) water at each step of a range, a page of at most PAGE f
 order at that moment (a fresh sensor value at or before it, carried no longer than the channel's freshness; else a fresh
 sample; else missing, never invented), and the whole diagram of that moment's water worked out by farm/water/deffeyes.py
 (every frame its own geometry, frames whose diagram reads exactly the same inputs sharing one), one query of the readings
-per tier and page; and its JSON endpoint: the page's figures once each, the frames as columns, the cursor of the next page."""
-import gzip
-import json
+per tier and page; the page's figures once each and the cursor of the next page. Tank › Water and System › Water draw the
+chart of their window from it (farm/water/views.py `range_deffeyes`; farm/tests/test_range_deffeyes.py)."""
 from datetime import datetime, timedelta, timezone as tz
 from decimal import Decimal
 
-from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 
 from core.testing import FrozenClock, reads
 from farm.models import System, Tank
-from farm.tests.helpers import point_of, role
+from farm.tests.helpers import point_of
 from farm.tests.test_stock import make_unit
 from farm.water import calculation, chemistry, deffeyes, read as water_read, services as water_services
 
@@ -276,6 +273,8 @@ class PageTests(ReplayCase):
         for cursor in (-1, 60):
             with self.subTest(cursor=cursor), self.assertRaises(ValueError):
                 read.deffeyes_frames(self.t1, START, START + timedelta(hours=1), timedelta(minutes=1), cursor=cursor)
+        with self.assertRaises(read.FramesRefused):                  # and an end that is not after the start
+            read.deffeyes_frames(self.t1, START, START, timedelta(minutes=1))
 
     def test_pages_give_the_frames_one_range_gives(self):
         # A page's first frames take the values from before the page (still fresh) exactly as one long page does.
@@ -296,88 +295,6 @@ class PageTests(ReplayCase):
             with self.subTest(step=step), CaptureQueriesContext(connection) as queries:
                 read.deffeyes_frames(self.t1, START, START + timedelta(hours=3), step, cursor=1, size=size)
             self.assertEqual(len(readings_queries(queries)), 1)
-
-
-class EndpointTests(ReplayCase):
-    def reader(self):
-        user = get_user_model().objects.create_user('reader', 'reader@example.com', 'x')
-        user.groups.add(role('Reader', 'view_reading', 'view_watermeasurement'))
-        self.client.force_login(user)
-
-    def get(self, **params):
-        return self.client.get(reverse('sensors:deffeyes_frames'), {
-            'target': f'unit:{self.t1.pk}', 'start': '2026-10-10T00:05', 'end': '2026-10-10T00:55', 'step': '300',
-            **params})
-
-    def test_a_page_is_sent_compressed_to_a_browser_that_takes_gzip(self):
-        """Owner amendment B4: the replay endpoint compresses its page (the figures are geometry, no secret)."""
-        self.steady()
-        self.reader()
-        plain = self.get()
-        packed = self.client.get(reverse('sensors:deffeyes_frames'), {
-            'target': f'unit:{self.t1.pk}', 'start': '2026-10-10T00:05', 'end': '2026-10-10T00:55', 'step': '300'},
-            HTTP_ACCEPT_ENCODING='gzip')
-        self.assertNotIn('Content-Encoding', plain)
-        self.assertEqual(packed['Content-Encoding'], 'gzip')
-        self.assertLess(len(packed.content), len(plain.content))
-        self.assertEqual(json.loads(gzip.decompress(packed.content)), json.loads(plain.content))
-
-    def test_a_page_has_each_figure_once_and_the_frames_as_columns(self):
-        self.steady()
-        self.reader()
-        response = self.get()
-        self.assertEqual(response.status_code, 200)
-        found = json.loads(response.content)
-        frames = read.deffeyes_frames(self.t1, START + timedelta(minutes=5), START + timedelta(minutes=55),
-                                      timedelta(minutes=5))
-        self.assertEqual((found['total'], found['cursor'], found['next'], found['step_s']), (10, 0, None, 300.0))
-        self.assertEqual(found['first'], frames.frames[0].at.isoformat())
-        self.assertEqual(found['figures'], frames.figures)
-        columns = found['frames']
-        self.assertEqual(columns['figure'], [frame.figure for frame in frames.frames])
-        self.assertEqual(columns['dic'], [frame.point.dic for frame in frames.frames])
-        self.assertEqual(columns['inputs']['ph']['value'], [frame.inputs['ph'].value for frame in frames.frames])
-        self.assertEqual(columns['inputs']['ph']['origin'], ['sensor'] * 10)
-        self.assertEqual(set(columns['inputs']), {'ph', 'temperature_c', 'alkalinity_mg_l', 'salinity_ppt'})
-        # The server's SVG of a frame is drawn from the figure the player gets and the frame's own point.
-        figure = {**found['figures'][columns['figure'][3]], 'point': [columns['dic'][3], columns['alkalinity_meq'][3]]}
-        point = frames.frames[3].point
-        self.assertEqual(deffeyes.render(figure), deffeyes.render({**frames.figures[frames.frames[3].figure],
-                                                                   'point': [point.dic, point.alkalinity_meq]}))
-        self.assertNotIn('diagram', found)
-
-    def test_the_next_page_is_asked_by_its_cursor(self):
-        self.steady()
-        self.reader()
-        first = json.loads(self.get(step='60', start='2026-10-10T00:00', end='2026-10-11T12:00').content)
-        self.assertEqual((first['total'], first['next']), (2160, 2000))
-        second = json.loads(self.get(step='60', start='2026-10-10T00:00', end='2026-10-11T12:00',
-                                     cursor=str(first['next'])).content)
-        self.assertEqual((second['cursor'], second['next'], len(second['frames']['figure'])), (2000, None, 160))
-        self.assertEqual(self.get(cursor='2160').status_code, 400)
-        self.assertEqual(self.get(cursor='x').status_code, 400)
-
-    def test_it_needs_both_rights(self):
-        user = get_user_model().objects.create_user('reader', 'reader@example.com', 'x')
-        user.groups.add(role('Reader', 'view_reading'))
-        self.client.force_login(user)
-        self.assertEqual(self.client.get(reverse('sensors:deffeyes_frames'), {'target': f'unit:{self.t1.pk}'})
-                         .status_code, 403)
-
-    def test_a_range_outside_the_window_of_dates_is_refused_never_a_server_error(self):
-        """`start` and `end` are typed into an address: the calendar's ends (an overflow on the site's clock) and
-        anything outside 1900-2100 are refused (400) through core.dates.read_moment."""
-        self.reader()
-        for start, end in (('0001-01-01T00:30', '0001-01-02T00:30'), ('9999-12-30T00:00', '9999-12-31T00:00'),
-                           ('1899-12-30T00:00', '1899-12-31T00:00'), ('2026-10-10', '2026-10-11')):
-            with self.subTest(start=start, end=end):
-                self.assertEqual(self.get(start=start, end=end).status_code, 400)
-
-    def test_a_step_longer_than_any_time_is_refused_never_a_server_error(self):
-        self.reader()
-        for step in ('100000000000000000', '9' * 40):            # a short step is snapped up to the ladder, kept
-            with self.subTest(step=step):
-                self.assertEqual(self.get(step=step).status_code, 400)
 
 
 def insert_many(channel_no, rows):
@@ -569,32 +486,26 @@ class OneRuleTests(ReplayCase):
         self.assertEqual(salinity_of(self.t2), ('system_sensor', 0.3))
 
     def test_the_rule_of_the_systems_salinity_costs_the_same_for_any_range(self):
-        """Review 6 of water-owner-keys, N4: the replay and the trail read the rule of the system's salinity once per
+        """Review 6 of water-owner-keys, N4: the replay reads the rule of the system's salinity once per
         request (`water_read.system_salinity_rule`: one Context, its answer per day kept), never per frame, hour or
         day: a range of 40 hours over two days asks the database as often as one of 3 hours. (A guard: it passes on the
         code before the rule was answered per day too, which asked it once; review 7, N5.)"""
-        from sensors import trail
         hour = timedelta(hours=1)
 
         def replay(hours):
             read.deffeyes_frames(self.t1, START, START + hours * hour, hour)
 
-        def trail_of(hours):
-            trail.trail(self.t1, START, START + hours * hour)
-
-        for call in (replay, trail_of):
-            with self.subTest(call=call.__name__):
-                call(2)                                                     # what a first call reads once
-                with CaptureQueriesContext(connection) as short:
-                    call(3)
-                with CaptureQueriesContext(connection) as long:
-                    call(40)
-                self.assertEqual(len(long), len(short))
+        replay(2)                                                           # what a first call reads once
+        with CaptureQueriesContext(connection) as short:
+            replay(3)
+        with CaptureQueriesContext(connection) as long:
+            replay(40)
+        self.assertEqual(len(long), len(short))
 
     def test_a_baths_frames_take_the_reads_rule(self):
         """Review 9, R9-6, R9-3: T-01 marked fresh water, its own conductivity probe at 17 000 µS/cm (10.0 ‰ by PSS-78):
         its frames take that salinity, said from the conductivity (never fresh water's 0 assumed, nor the 0 typed the
-        day before), as its trail and its chart do; once the probe reads fresh water again, the frames go back."""
+        day before), as its chart does; once the probe reads fresh water again, the frames go back."""
         conductivity = make_channel(self.device, 'conductivity_25_us_cm')
         bindings.move(self.user, conductivity, point=self.mid1, at=START - timedelta(days=1))
         insert(conductivity.channel_no, [(START + timedelta(minutes=m), 17000.0 if m < 30 else 300.0)
@@ -604,6 +515,16 @@ class OneRuleTests(ReplayCase):
                                       timedelta(minutes=20)).frames
         self.assertEqual([(frame.inputs['salinity_ppt'].value, frame.inputs['salinity_ppt'].origin) for frame in frames],
                          [(10.0, 'conductivity'), (0.0, 'manual')])
+
+    def test_a_typed_bath_conductivity_is_never_carried_to_the_frames(self):
+        """Review 10, N2 (R9-1): 17 000 µS/cm typed the day before, no probe: the frames take fresh water's 0, never the
+        bath's 10.0 ‰ (the rule is the moment's own probe's: one typed earlier is never carried)."""
+        self.steady()
+        water_services.record(self.user, point=self.mid1, measured_at=START - timedelta(hours=12), source='manual',
+                              values={'conductivity_25_us_cm': Decimal('17000')})
+        frame = read.deffeyes_frames(self.t1, START + timedelta(minutes=10), START + timedelta(minutes=11),
+                                     timedelta(minutes=1)).frames[0]
+        self.assertEqual(frame.inputs['salinity_ppt'].value, 0.0)
 
     def test_a_serving_loops_probe_gives_the_frames_their_salinity(self):
         """Review 10, R10-5: a recirculating RAS, every unit marked fresh water, salt in the whole loop (its probe on the

@@ -105,8 +105,6 @@ class DoorTests(WaterTestCase):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'Cannot be worked out: ionic strength above 0.5')
         self.assertIsNone(page.context['chart'])
-        page = self.client.get(reverse('farm:water_system_chart', args=[self.ras.pk]))
-        self.assertEqual(page.status_code, 200)
 
     def test_the_calculator_with_the_values_typed_says_why_there_is_no_result(self):
         for name in ('farm:water_calculator', 'farm:water_calculator_results', 'farm:water_calculator_report'):

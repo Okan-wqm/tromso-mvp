@@ -543,12 +543,6 @@ class PageTests(ReadCase):
         for name in ('sensors:charts', 'sensors:chart_csv', 'sensors:live'):
             self.assertEqual(self.client.get(reverse(name), self.query()).status_code, 403, name)
 
-    def test_the_window_fragment_charts_every_bound_quantity_of_a_unit(self):
-        page = self.client.get(reverse('sensors:target_charts'), {'target': f'unit:{self.t1.pk}', 'range': '2y'})
-        self.assertEqual(page.status_code, 200)
-        self.assertContains(page, 'Temperature (°C)')
-        self.assertContains(page, '<svg')
-
 
 class DeviceStatusTests(ReadCase):
     def test_a_device_is_offline_after_three_intervals_without_a_message(self):

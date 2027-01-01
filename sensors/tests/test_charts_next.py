@@ -51,8 +51,6 @@ class ChartsNextTests(ChartDataCase):
                 classic = self.client.get(URL, {**self.query(), 'ui': 'classic'})
                 with translation.override(language):
                     self.assertEqual([str(label) for _key, label in classic.context['form'].fields['range'].choices][1:], said)
-                window = self.client.get(reverse('sensors:target_charts'), {'target': f'unit:{self.t1.pk}'}).content.decode()
-                self.assertEqual(re.findall(r'<a class="ui-tab"[^>]*>([^<]+)</a>', window), said)
 
     def test_the_compared_place_is_on_the_same_window(self):
         props = props_of(self.next(**self.query(compare=f'unit:{self.t2.pk}')).content.decode())

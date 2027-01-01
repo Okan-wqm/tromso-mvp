@@ -88,7 +88,7 @@ class OneRuleTests(SimpleTestCase):
         except native.ImpossibleWaterError:
             found = None
         try:
-            dic = eq.dic(alkalinity_mg_l / MEQ, ph)                 # as sensors/trail.py and the recorders ask
+            dic = eq.dic(alkalinity_mg_l / MEQ, ph)                 # as the recorders ask
         except native.ImpossibleWaterError:
             dic = None
         self.assertEqual(reason is None, found is not None, (temp_c, salinity, ph, alkalinity_mg_l, ions))

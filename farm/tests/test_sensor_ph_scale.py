@@ -177,7 +177,7 @@ class NotConvertedTests(SensorPhCase):
         self.assertIn('not fresh water with salt added', ph.refused)
 
     def test_without_a_sensor_temperature_a_samples_fresh_at_its_time_converts_it(self):
-        """The review of the audit, C2: as the oxygen's other unit, the replay and the trail, a probe without a fresh
+        """The review of the audit, C2: as the oxygen's other unit and the replay, a probe without a fresh
         sensor temperature is put on the NBS scale with the place's sample temperature fresh at the pH's time, and says
         where that temperature came from. The same water typed as a total-scale sample gives the same pH."""
         self.limits(self.sea)

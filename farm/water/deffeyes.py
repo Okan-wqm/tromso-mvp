@@ -221,7 +221,7 @@ def unworkable(temperature_c, salinity_ppt, alkalinity_mg_l=None, **ions):
 def why_impossible(temperature_c, salinity_ppt, ph, alkalinity_mg_l, **ions):
     """Why a water of this pH and alkalinity cannot be worked out, in the active language; '' when it can: the core
     refuses the water itself (`unworkable`), or its alkalinity is at or below the floor of its pH (`alkalinity_floor`).
-    The calculator's form, a unit's chart, a replay frame and the trail ask here before they work a water out; the
+    The calculator's form, a unit's chart and a replay frame ask here before they work a water out; the
     decision is the core's own (the equilibria it builds or refuses; its one rule of the floor, by which it refuses such
     a water, native.ImpossibleWaterError), so a water with no reason here is never refused there, and no page meets a
     refusal it has no words for. `ions`: its conductivity_25_us_cm, hardness_mg_l, phosphate_p_mg_l and water_origin,

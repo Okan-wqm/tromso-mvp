@@ -276,7 +276,7 @@ def ph_scale_changed(moment):
 
 
 def unevaluated_ph(why):
-    """Why a moment of a replay or a trail has no diagram: its sensor pH could not be put on the NBS scale."""
+    """Why a moment of a replay has no diagram: its sensor pH could not be put on the NBS scale."""
     return _('No diagram: the sensor’s pH cannot be put on the NBS scale (%(why)s).') % {'why': why}
 
 

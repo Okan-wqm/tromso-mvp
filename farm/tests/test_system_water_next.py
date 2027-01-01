@@ -1,5 +1,5 @@
 """System › Water (farm:system_water, ?ui=next): the system's points side by side on one time axis, drawn by the island of
-Tank › Water from the system's history_data (the JSON of farm:water_system_chart?view=history), the island heading each
+Tank › Water from the system's history_data, the island heading each
 point's charts with the point when the system has more than one; the window's props are Tank › Water's
 (farm.water.views.window_props); without the new look the address is the system's history on Water chemistry.
 On THE test world (core/test_world.py, clock at MOMENT): Test Loop 1 with TT-01's probe and samples; its props are kept
@@ -8,8 +8,9 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from core.island_props import keep, render_island
 from core.test_world import MOMENT, world
@@ -17,7 +18,7 @@ from core.testing import FrozenClock
 
 from .. import withdrawal_gate
 from ..models import SamplingPoint, System
-from ..water.views import history_url
+from ..water.views import history_data, history_url
 
 MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 
@@ -43,6 +44,12 @@ class SystemWaterNextTests(FrozenClock, TestCase):
         self.client.force_login(self.admin)
         self.url = reverse('farm:system_water', args=[self.system.pk])
 
+    def data(self):
+        """The system's history of the last seven days, as the page is given it (farm.water.views.history_data)."""
+        request = RequestFactory().get(self.url, {'range': '7d'})
+        request.user = self.admin
+        return history_data(request, self.system)
+
     def test_without_the_new_look_it_is_the_systems_history(self):
         self.assertRedirects(self.client.get(self.url, {'ui': 'classic'}), history_url(self.system),
                              fetch_redirect_response=False)
@@ -50,8 +57,8 @@ class SystemWaterNextTests(FrozenClock, TestCase):
     def test_the_points_side_by_side_from_the_systems_history_data(self):
         for language in ('en', 'nb', 'tr'):
             props = render_island(self.client, self.url, 'water', {'range': '7d'}, language)
-            data = self.client.get(reverse('farm:water_system_chart', args=[self.system.pk]),
-                                   {'view': 'history', 'range': '7d'}).json()
+            with translation.override(language):
+                data = self.data()
             self.assertEqual([place['point'] for place in props['places']], [place['point'] for place in data['places']])
             self.assertEqual((props['start'], props['end']), (data['start'], data['end']))
             self.assertEqual(props['unit']['code'], 'TL1')
@@ -78,8 +85,7 @@ class SystemWaterNextTests(FrozenClock, TestCase):
         since = MOMENT - timedelta(days=1)
 
         def places():
-            data = self.client.get(reverse('farm:water_system_chart', args=[self.system.pk]),
-                                   {'view': 'history', 'range': '7d'}).json()
+            data = self.data()
             return [(place['kind'], any(chart['quantity']['code'] == 'conductivity_us_cm' and not chart['empty']
                                         for chart in place['charts'])) for place in data['places']]
         points = SamplingPoint.objects.filter(system=self.system)

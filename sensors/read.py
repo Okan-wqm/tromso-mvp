@@ -304,7 +304,7 @@ def _during(target, start, end):
 
 def tiers_during(target, start, end):
     """[(from, until, `tiers`)] of a target between start and end, oldest first (`_during`): what each moment of a window is
-    read from, for a reader that picks the newest value at each (the replay, sensors/trail.py): at a moment, the values of
+    read from, for a reader that picks the newest value at each (the replay): at a moment, the values of
     the tiers of that moment, measured then or before."""
     target = _tier_unit(target)
     if isinstance(target, (Tank, System)):

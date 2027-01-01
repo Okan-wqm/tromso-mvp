@@ -1,6 +1,6 @@
 """One rule for a place's readings (sensors/read.py `place_rows`, `order_of`, `now_of`): a reading belongs to where the
 probe was at its time, and a place has one order of its probes. Every reader that turns channels into a place's figures is
-asked: the chart in every window (its mean, lowest, highest, gaps, marks, notes and CSV), its "now", the Deffeyes trail,
+asked: the chart in every window (its mean, lowest, highest, gaps, marks, notes and CSV), its "now",
 the salted-water history of the alarms and Live values; for a probe moved, taken out, lifted, replaced or dead, a unit
 with probes at two points, a backup, and a pH channel on another scale. All values are the test's own arithmetic."""
 import csv
@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from alarms.sources import _probe_history
 from farm.tests.helpers import point_of
-from sensors import bindings, chart, read, trail
+from sensors import bindings, chart, read
 from sensors.models import Binding, Channel, ChannelState, Device
 
 from . import make_channel, make_device
@@ -60,8 +60,8 @@ class PlaceCase(ReadCase):
         self.client.force_login(get_user_model().objects.create_superuser('su', 'su@example.com', 'x'))
 
     def page(self, **query):
-        return self.client.get(reverse('sensors:chart_data'), {
-            'target': f'unit:{self.t1.pk}', 'quantity': 'temperature_c', 'range': '24h', **query}).json()
+        return self.client.get(reverse('sensors:charts'), {'ui': 'next', 'target': f'unit:{self.t1.pk}',
+                                                           'quantity': 'temperature_c', 'range': '24h', **query}).context['props']
 
 
 class NowTests(PlaceCase):
@@ -173,12 +173,6 @@ class TwoPointsTests(PlaceCase):
         self.assertEqual(found['other_text'], 'From another point, the backup or the system’s channel')
         self.assertIn('Drawn: Middle, Bottom drain. Also measured, not drawn: Bottom drain, 4.0 °C.', found['notes'])
 
-    def test_the_trails_hour_is_the_middles(self):
-        self.two(30, 20)
-        end = self.now.replace(minute=0)
-        means = trail.hourly_means(self.t1, read.tiers(self.t1)[0][0], 'temperature_c', end - 6 * H, end)
-        self.assertEqual([mean for mean, *_rest in means.values()], [9.0] * 6)
-
 
 class ChangeOfProbeTests(PlaceCase):
     """MON-3: every reading of a bucket counts, whichever probe or stay it is from."""
@@ -245,7 +239,7 @@ class ChangeOfProbeTests(PlaceCase):
         self.assertIn('Drawn: Middle, Middle (total scale). Also measured, not drawn: Middle (total scale), 8.00 pH.',
                       chart.notes(found))
 
-    def test_the_salted_history_and_the_trail_count_the_hour_of_a_change_whole(self):
+    def test_the_salted_history_counts_the_hour_of_a_change_whole(self):
         old, new = (self.another(code, 'conductivity_25_us_cm') for code in ('C1', 'C2'))
         hour = self.day + 6 * H
         cut = hour + 10 * M
@@ -260,8 +254,6 @@ class ChangeOfProbeTests(PlaceCase):
         self.assertEqual(list(history[self.t1.pk].values()), wanted)
         self.assertEqual(history[self.t2.pk], {})
         self.assertEqual(len([query for query in queries if 'sensors_rollup_1h' in query['sql']]), 1)
-        means = trail.hourly_means(self.t1, read.tiers(self.t1)[0][0], 'conductivity_25_us_cm', hour - 3 * H, hour + 3 * H)
-        self.assertEqual([mean for mean, *_rest in means.values()], wanted)
 
 
 class LiveValuesTests(PlaceCase):

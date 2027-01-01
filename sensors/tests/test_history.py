@@ -1,9 +1,7 @@
 """Monitoring's reads with sensors (owner amendment A4), the services and plain endpoints the card designer will place:
 the Deffeyes inputs of a unit at a past moment in the A1 order with origins and ages relative to that moment (never a
-value from after it, a moved sensor counting for the tank it was in then), a system's own Deffeyes, the trail of a unit's
-point on the diagram from the hour tier, the channel that feeds each input, and binding a channel from a card's place
-through the Move dialog."""
-import json
+value from after it, a moved sensor counting for the tank it was in then), a system's own Deffeyes, the channel that feeds
+each input, and binding a channel from a card's place through the Move dialog."""
 import re
 from datetime import timedelta
 from decimal import Decimal
@@ -16,9 +14,9 @@ from django.utils import timezone
 from farm.models import System
 from farm.tests.helpers import point_of, role
 from farm.tests.test_stock import make_unit
-from farm.water import calculation, chemistry, deffeyes, read as water_read, services as water_services
+from farm.water import calculation, read as water_read, services as water_services
 
-from sensors import bindings, trail
+from sensors import bindings
 from sensors.models import Binding
 
 from . import SensorsCase, make_channel
@@ -120,143 +118,10 @@ class SystemChartTests(HistoryCase):
         reader = get_user_model().objects.create_user('reader', 'reader@example.com', 'x')
         reader.groups.add(role('Reader', 'view_watermeasurement'))
         self.client.force_login(reader)
-        self.assertContains(self.client.get(reverse('farm:water_system_chart', args=[self.ras.pk])), '7.40')
-
-
-class TrailTests(HistoryCase):
-    def test_the_trail_is_the_units_point_hour_by_hour_from_the_hour_tier(self):
-        start = self.now - timedelta(hours=4)
-        rows = []
-        for hour in range(4):
-            for minute in (10, 40):
-                rows.append((start + timedelta(hours=hour, minutes=minute), 7.0 + hour * 0.1 + minute / 1000))
-        insert(self.ph.channel_no, rows)
-        insert(self.channel.channel_no, [(start + timedelta(hours=hour, minutes=5), 10.0) for hour in range(4)])
-        self.sample(self.mid1, start - timedelta(days=1), alkalinity_mg_l='100', salinity_ppt='0')
-        found = trail.trail(self.t1, start, self.now)
-        self.assertEqual(len(found.points), 4)
-        for hour, point in enumerate(found.points):
-            expected_ph = 7.0 + hour * 0.1 + (0.010 + 0.040) / 2
-            self.assertEqual(point.at, start + timedelta(hours=hour))
-            self.assertAlmostEqual(point.ph, expected_ph, places=9)
-            eq = chemistry.water_equilibria(10.0, 0.0, 100.0)                    # formula 3: the alkalinity's ions
-            self.assertAlmostEqual(point.dic, eq.dic(100 / chemistry.MG_CACO3_PER_MEQ, expected_ph), places=9)
-        self.assertEqual(found.missing, [])
-
-    def test_an_unflagged_bath_is_drawn_at_its_conductivitys_salinity(self):
-        """Review 8 of water-salinity-followups, R8-4: a unit marked fresh water whose own conductivity proves salt (17 000
-        µS/cm: 10.0 ‰ by PSS-78) is drawn at that salinity, never at fresh water's 0."""
-        start = self.now - timedelta(hours=2)
-        conductivity = make_channel(self.device, 'conductivity_25_us_cm')
-        bindings.move(self.user, conductivity, point=self.mid1, at=self.since)
-        insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2)])
-        insert(self.channel.channel_no, [(start + timedelta(minutes=5), 10.0)])
-        insert(conductivity.channel_no, [(start + timedelta(minutes=20), 17000.0)])
-        self.sample(self.mid1, start - timedelta(hours=12), alkalinity_mg_l='100')
-        found = trail.trail(self.t1, start, self.now)
-        self.assertEqual([point.salinity_ppt for point in found.points], [10.0])
-        # and as salt-added water, as the unit's reading is (the audit's WAT-4)
-        said = chemistry.water_equilibria(10.0, 10.0, 100.0, conductivity_25_us_cm=17000.0, water_origin='salt_added')
-        self.assertAlmostEqual(found.points[0].dic, said.dic(100 / chemistry.MG_CACO3_PER_MEQ, 7.2), places=9)
-        # (the rule is the hour's own: a conductivity typed earlier is never carried: review 9, R9-1)
-
-    def test_a_typed_bath_conductivity_is_never_carried_to_the_trail(self):
-        """Review 10, N2 (R9-1's red test for the trail): 17 000 µS/cm typed the day before, no probe: the trail draws
-        fresh water's 0, never the bath's 10.0 ‰."""
-        start = self.now - timedelta(hours=2)
-        insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2)])
-        insert(self.channel.channel_no, [(start + timedelta(minutes=5), 10.0)])
-        self.sample(self.mid1, start - timedelta(hours=12), alkalinity_mg_l='100', conductivity_25_us_cm='17000')
-        found = trail.trail(self.t1, start, self.now)
-        self.assertEqual([point.salinity_ppt for point in found.points], [0.0])
-
-    def test_a_serving_loops_probe_is_the_trails(self):
-        """Review 10, R10-5: a recirculating RAS, salt in the whole loop (its probe on the system at 9 000 µS/cm), no unit
-        probe: the trail draws the loop's 5.0 ‰ as the read takes it."""
-        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
-        start = self.now - timedelta(hours=2)
-        conductivity = make_channel(self.device, 'conductivity_25_us_cm')
-        bindings.move(self.user, conductivity, system=self.ras, at=self.since)
-        insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2)])
-        insert(self.channel.channel_no, [(start + timedelta(minutes=5), 10.0)])
-        insert(conductivity.channel_no, [(start + timedelta(minutes=20), 9000.0)])
-        self.sample(self.mid1, start - timedelta(hours=12), alkalinity_mg_l='100')
-        found = trail.trail(self.t1, start, self.now)
-        self.assertEqual([point.salinity_ppt for point in found.points], [5.0])
-
-    def test_an_hour_without_an_input_is_listed_not_guessed(self):
-        start = self.now - timedelta(hours=2)
-        insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2)])
-        insert(self.channel.channel_no, [(start + timedelta(minutes=5), 10.0), (start + timedelta(hours=1, minutes=5),
-                                                                                10.0)])
-        self.sample(self.mid1, start - timedelta(days=1), alkalinity_mg_l='100', salinity_ppt='0')
-        found = trail.trail(self.t1, start, self.now)
-        self.assertEqual([point.at for point in found.points], [start])
-        self.assertEqual(found.missing, [start + timedelta(hours=1)])
-
-    def test_an_hour_whose_ph_and_alkalinity_cannot_go_together_is_listed_never_drawn(self):
-        """The core refuses a water below the alkalinity floor of its pH (the correction of 2026-11-10): the trail lists
-        that hour as impossible; before, it drew a point with a DIC below 0."""
-        start = self.now - timedelta(hours=2)
-        insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2), (start + timedelta(hours=1, minutes=10), 11.5)])
-        insert(self.channel.channel_no, [(start + timedelta(hours=hour, minutes=5), 10.0) for hour in range(2)])
-        self.sample(self.mid1, start - timedelta(days=1), alkalinity_mg_l='20', salinity_ppt='0')
-        self.assertTrue(deffeyes.why_impossible(10.0, 0.0, 11.5, 20.0))
-        found = trail.trail(self.t1, start, self.now)
-        self.assertEqual([point.at for point in found.points], [start])
-        self.assertEqual(found.impossible, [start + timedelta(hours=1)])
-        self.assertEqual(found.missing, [])
-        self.assertTrue(all(point.dic > 0 for point in found.points))
-        user = get_user_model().objects.create_user('reader', 'reader@example.com', 'x')
-        user.groups.add(role('Reader', 'view_watermeasurement'), role('Readings', 'view_reading'))
-        self.client.force_login(user)
-        response = self.client.get(reverse('sensors:trail'), {'target': f'unit:{self.t1.pk}', 'range': '6h'})
-        self.assertEqual(response.status_code, 200)
-        answer = json.loads(response.content)
-        self.assertEqual(answer['impossible'], [(start + timedelta(hours=1)).isoformat()])
-        self.assertEqual(len(answer['points']), 1)
-
-    def test_an_hour_the_core_refuses_is_listed_with_its_reason_never_a_server_error(self):
-        """The review's R1: a stored conductivity past the Davies range on a fresh water. The trail lists the hour with
-        the core's reason (deffeyes.unworkable, the gate a unit's chart asks); before, the whole trail raised."""
-        start = self.now - timedelta(hours=2)
-        insert(self.ph.channel_no, [(start + timedelta(hours=hour, minutes=10), 7.2) for hour in range(2)])
-        insert(self.channel.channel_no, [(start + timedelta(hours=hour, minutes=5), 12.0) for hour in range(2)])
-        self.sample(self.mid1, start - timedelta(days=1), alkalinity_mg_l='80', salinity_ppt='0',
-                    conductivity_25_us_cm='40000')
-        why = deffeyes.unworkable(12.0, 0.0, 80.0, conductivity_25_us_cm=40000.0)
-        self.assertIn('Cannot be worked out: ionic strength above 0.5', why)
-        found = trail.trail(self.t1, start, self.now)
-        self.assertEqual(found.points, [])
-        self.assertEqual(found.missing, [])
-        self.assertEqual(found.impossible, [])
-        self.assertEqual(found.unworkable, [(start, why), (start + timedelta(hours=1), why)])
-        user = get_user_model().objects.create_user('reader', 'reader@example.com', 'x')
-        user.groups.add(role('Reader', 'view_watermeasurement'), role('Readings', 'view_reading'))
-        self.client.force_login(user)
-        response = self.client.get(reverse('sensors:trail'), {'target': f'unit:{self.t1.pk}', 'range': '6h'})
-        self.assertEqual(response.status_code, 200)
-        answer = json.loads(response.content)
-        self.assertEqual(answer['unworkable'], [{'at': start.isoformat(), 'why': why},
-                                                {'at': (start + timedelta(hours=1)).isoformat(), 'why': why}])
-        self.assertEqual(answer['points'], [])
-
-    def test_the_trail_endpoint_needs_both_rights_and_gives_the_points(self):
-        start = self.now - timedelta(hours=1)
-        insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2)])
-        insert(self.channel.channel_no, [(start + timedelta(minutes=5), 10.0)])
-        self.sample(self.mid1, start - timedelta(days=1), alkalinity_mg_l='100', salinity_ppt='0')
-        user = get_user_model().objects.create_user('reader', 'reader@example.com', 'x')
-        user.groups.add(role('Reader', 'view_watermeasurement'))
-        self.client.force_login(user)
-        url = reverse('sensors:trail')
-        self.assertEqual(self.client.get(url, {'target': f'unit:{self.t1.pk}', 'range': '24h'}).status_code, 403)
-        user.groups.add(role('Readings', 'view_reading'))
-        user = get_user_model().objects.get(pk=user.pk)
-        self.client.force_login(user)
-        found = json.loads(self.client.get(url, {'target': f'unit:{self.t1.pk}', 'range': '6h'}).content)
-        self.assertEqual(len(found['points']), 1)
-        self.assertAlmostEqual(found['points'][0]['ph'], 7.2)
+        # the page that shows it: the calculator, the loop chosen under "Values from"
+        page = self.client.get(reverse('farm:water_calculator'), {'point': f'system:{self.ras.pk}'}, follow=True)
+        self.assertEqual(page.context['form']['ph'].value(), '7.40')
+        self.assertIsNotNone(page.context['chart'])
 
 
 class BindFromMonitoringTests(HistoryCase):
@@ -271,16 +136,3 @@ class BindFromMonitoringTests(HistoryCase):
         local = timezone.localtime(self.now - timedelta(minutes=5)).strftime('%Y-%m-%dT%H:%M')
         self.client.post(reverse('sensors:binding_create'), {**query, 'role': 'primary', 'valid_from': local})
         self.assertEqual(Binding.objects.get(channel=spare).point, self.mid2)
-
-
-class TrailOneRuleTests(HistoryCase):
-    def test_each_hour_picks_by_the_one_rule_the_units_own_fresh_sample_before_the_systems_sensor(self):
-        """The trail reads each input of an hour by `farm.water.read.choose` (owner rule A9) at the hour's end: the
-        unit's own fresh temperature sample comes before the system's sensor, never sensor-before-sample (A1)."""
-        start = self.now - timedelta(hours=3)
-        insert(self.ph.channel_no, [(start + timedelta(hours=hour, minutes=10), 7.2) for hour in range(3)])
-        insert(self.channel.channel_no, [(start + timedelta(hours=hour, minutes=5), 10.0) for hour in range(3)])
-        self.sample(self.mid1, start - timedelta(days=1), alkalinity_mg_l='100', salinity_ppt='0')
-        self.sample(self.mid1, start + timedelta(minutes=30), temperature_c='9.0')
-        found = trail.trail(self.t1, start, self.now)
-        self.assertEqual([point.temperature_c for point in found.points], [9.0, 9.0, 9.0])

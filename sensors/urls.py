@@ -16,8 +16,6 @@ urlpatterns += [
     path('sensors/devices/<uuid:pk>/listening/part/', views.device_listening_part, name='device_listening_part'),
     path('sensors/charts/', views.charts, name='charts'),
     path('sensors/charts/csv/', views.chart_csv, name='chart_csv'),
-    path('sensors/charts/data/', views.chart_data, name='chart_data'),
-    path('sensors/charts/place/', views.target_charts, name='target_charts'),
     path('sensors/live/', views.live, name='live'),
     path('sensors/live/part/', views.live_part, name='live_part'),
     path('sensors/dead-letters/', views.dead_letters, name='dead_letters'),
@@ -27,6 +25,4 @@ urlpatterns += [
     path('sensors/dead-letters/<int:pk>/payload/', views.dead_letter_payload, name='dead_letter_payload'),
     path('sensors/kept-loss/', views.kept_loss, name='kept_loss'),
     path('sensors/kept-loss/acknowledge/', views.kept_loss_ack, name='kept_loss_ack'),
-    path('sensors/charts/trail/', views.trail_points, name='trail'),
-    path('sensors/charts/deffeyes/', views.deffeyes_frames, name='deffeyes_frames'),
 ]

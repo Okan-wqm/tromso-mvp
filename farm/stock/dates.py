@@ -6,15 +6,17 @@ record may be voided (owner decisions Q3 and Q-F4). A record
 of a unit is on its site's clock; a movement of the store (inventory) on the clocks of the sites of its
 storage locations."""
 from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
 from core import elapsed
+from core.dates import company_zone
 from core.platform import correction_window_days, window_way_out
 
-from farm.models.site import zone_of
+from farm.models.site import Site, zone_of
 
 
 def site_today(site):
@@ -46,6 +48,17 @@ def earliest_today(units):
     fish on sites of several clocks are worked out on (the fish are held the longest so), for a write's guard and for
     a page alike."""
     return min((local_today(unit) for unit in units), default=local_today())
+
+
+def today_in(zone):
+    """Today on the clock of this name (Site.timezone), the company's for None."""
+    return timezone.localdate(timezone=ZoneInfo(zone) if zone else company_zone())
+
+
+def one_today():
+    """Today, when it is one day on every site's clock and on the company's; None while they show two."""
+    days = {today_in(zone) for zone in [None, *Site.all_objects.order_by().values_list('timezone', flat=True).distinct()]}
+    return days.pop() if len(days) == 1 else None
 
 
 def earliest(unit=None):

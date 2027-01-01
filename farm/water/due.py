@@ -158,8 +158,8 @@ def waiting(sites, now=None):
         return Due()
     units = list(Tank.objects.filter(production_department__site__in=sites).select_related('production_department__site', 'system')
                  .order_by('production_department__site__name', 'production_department__name', 'code'))
-    counts = stock_read.unit_counts([unit.pk for unit in units])
-    units = stock_read.data_shown([unit for unit in units if counts.get(unit.pk, 0) > 0])
+    stocked = {row['unit_id'] for row in stock_read.fish_now('unit_id', unit_id__in=[unit.pk for unit in units])}
+    units = stock_read.data_shown([unit for unit in units if unit.pk in stocked])
     if not units:
         return Due()
     taken = _Taken(units, set(days), KNOWN_DAYS, max(days.values()) + 1, now)

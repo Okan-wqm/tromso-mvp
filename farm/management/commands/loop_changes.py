@@ -38,11 +38,10 @@ def changes(since):
 
 def lived_since():
     """{Tank: {unit id: the first moment fish on the farm now lived in it}, System: the same of every system}."""
-    spans = read.spans()
-    here = {batch_id for (_unit, batch_id), (_first, last) in spans.items() if last is None}
-    units = {}
-    for (unit_id, batch_id), (first, _last) in spans.items():
-        if batch_id in here:
+    spans, units = read.Spans(), {}
+    spans.batches({row['batch_id'] for row in read.fish_now('batch_id')})
+    for stays in spans.of_batch.values():
+        for unit_id, (first, _last) in stays.items():
             begin = datetime.combine(first, time.min, tzinfo=UTC) - timedelta(days=1)      # whatever the site's clock
             units[unit_id] = min(begin, units.get(unit_id, begin))
     oldest = min(units.values(), default=None)

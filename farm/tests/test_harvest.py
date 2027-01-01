@@ -27,6 +27,7 @@ from ..models import (
 )
 from ..models.site import zone_of
 from ..stock import integrity, services
+from ..stock.at_sea import months_after
 from .helpers import WINDOW_WAY_OUT, correction_window, logged, make_facility, point_of, role
 from .test_feeding import FeedingTestCase
 from .test_protocols import ProtocolTestCase
@@ -436,6 +437,46 @@ class HarvestedPageTests(HarvestTestCase):
         self.assertEqual(response.context['by_batch'][0].fish, 9800)          # a voided harvest counts nowhere
         empty = self.client.get(self.url, {'facility': self.other.pk, 'to': self.day(3).isoformat()})
         self.assertContains(empty, 'No harvest matches these filters.')
+
+    def test_it_opens_on_the_last_twelve_months_and_says_so(self):
+        """The owner's choice: the period beside the total; "All years" and the dates still give every harvest."""
+        from ..harvest import views as harvest_views
+        since, day = self.day(1), services.shown_date
+        a_year_on = mock.patch.object(harvest_views, 'local_today', lambda unit=None: months_after(since, 12))
+
+        def shown(**query):
+            page = self.client.get(self.url, query)
+            text = page.content.decode()
+            if query.get('ui') == 'next':
+                props = props_of(text, 'list-page')
+                text = '\n'.join([*props['lines'], str(props['empty'])])
+            return text, [row['harvest'].fish for row in page.context['rows']], page.context
+        for look in ('classic', 'next'):
+            with self.subTest(look=look), a_year_on:
+                text, fish, _context = shown(ui=look)
+                self.assertEqual(fish, [5800])                                   # the first day of the twelve months counts
+                self.assertIn('1 harvest · 300 kg round weight, 290 kg in the book · the last twelve months, '
+                              f'from {day(since)}', text)
+                text, fish, _context = shown(ui=look, all='1')
+                self.assertEqual(fish, [5800, 4000])
+                self.assertIn('2 harvests · 510 kg round weight, 490 kg in the book · all years', text)
+                # harvested before them only: never "no harvest", and the way to it keeps the filter
+                text, fish, context = shown(ui=look, facility=self.facility.pk)
+                self.assertEqual(fish, [])
+                self.assertIn('No harvest in the last twelve months', text)
+                self.assertNotIn('No harvest matches these filters.', text)
+                rows = self.client.get(self.url + context['all_years_url']).context['rows']
+                self.assertEqual([row['harvest'].fish for row in rows], [4000])
+                self.assertIn('No harvest matches these filters.',
+                              shown(ui=look, facility=self.facility.pk, all='1', batch=self.second.pk)[0])
+        with a_year_on:                                                          # a date asked for is the period, whatever else is
+            for query, fish, said in (
+                    ({'from': self.day(5)}, [5800, 4000], f'from {day(self.day(5))} on'),
+                    ({'to': self.day(2)}, [4000], f'until {day(self.day(2))}'),
+                    ({'from': self.day(2), 'to': self.day(2)}, [4000], f'from {day(self.day(2))} to {day(self.day(2))}')):
+                for every in ({}, {'all': '1'}):
+                    _text, found, context = shown(**query, **every)
+                    self.assertEqual((found, context['period']), (fish, said))
 
     def test_only_the_page_is_built_and_the_totals_count_every_harvest(self):
         """The data-layering audit, L-12: the page is cut in the database and only its rows are built (records, plans,

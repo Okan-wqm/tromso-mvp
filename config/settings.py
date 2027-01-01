@@ -120,6 +120,8 @@ MIDDLEWARE = [
     'core.middleware.MenuAccessMiddleware',
     # The platform owner's settings are read once per request (core.platform).
     'core.middleware.PlatformSettingsMiddleware',
+    # A page's readers fold the same fish: a batch's stock lines are read once per GET (farm.stock.read.read_once).
+    'farm.stock.middleware.ReadOnceMiddleware',
     # Every page needs a signed-in user unless its view is marked @login_not_required (Django's LoginRequiredMiddleware);
     # a form sent by someone no longer signed in is said not saved on the way back (REVIEW-1 M6).
     'core.middleware.SignInRequiredMiddleware',

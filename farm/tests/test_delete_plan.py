@@ -1,15 +1,17 @@
 """Deleting a record follows the on_delete of the links that point at it (core.softdelete)."""
 from unittest import mock
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import models
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from core.models import AuditLog
+from core import sealing
+from core.models import AuditedModel, AuditLog
 from core.softdelete import execute, plan_delete, restore
 
-from ..models import ProductionDepartment, Site, System
+from ..models import ProductionDepartment, Site, System, Treatment
 from .helpers import role
 from core.testing import delete_confirmed
 
@@ -128,6 +130,17 @@ class ProtectTests(DeletePlanTestCase):
         self.hall_b.soft_delete(self.user)
         with mock.patch.object(DEPARTMENT_SITE_LINK, 'on_delete', models.PROTECT):
             self.assertTrue(plan_delete(self.site).can_delete)
+
+
+class NamedByTests(SimpleTestCase):
+    def test_a_record_is_named_only_by_links_to_what_has_no_seal(self):
+        """The plan reads them as the system, with the records (`AuditedModel.named_by`)."""
+        named = {model: model.named_by for model in apps.get_models() if issubclass(model, AuditedModel) and model.named_by}
+        self.assertIn(Treatment, named)
+        for model, links in named.items():
+            for link in links:
+                with self.subTest(model=model.__name__, link=link):
+                    self.assertIsNone(sealing.seal_of(model._meta.get_field(link).related_model))
 
 
 class StalePlanTests(DeletePlanTestCase):

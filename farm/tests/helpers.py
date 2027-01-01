@@ -1,7 +1,12 @@
 from contextlib import ContextDecorator
 from decimal import Decimal
+from unittest import mock
 """Shared test helpers for the farm tabs."""
 from django.contrib.auth.models import Group, Permission
+
+# For a test that holds a page's queries at a few units to those at many: where fish are now is asked as about many both times.
+# From `farm.stock.read.MANY` units on one sum answers every question of a page, so the larger farm costs a query or two less.
+one_sum_of_the_fish = mock.patch('farm.stock.read.MANY', 2)
 
 
 def site_data(**overrides):

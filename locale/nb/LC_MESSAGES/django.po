@@ -7205,12 +7205,34 @@ msgstr "Manuelt"
 
 #, python-format
 msgid ""
+"By the book %(location)s (%(site)s) has held no %(item)s since %(date)s: feeding emptied it, and "
+"nobody counted it. Count it at 0: until then every feeding of the time before is read again, and "
+"the pages of the store open slower."
+msgstr ""
+"Ifølge registeret har %(location)s (%(site)s) ikke hatt %(item)s siden %(date)s: fôringen tømte "
+"den, og ingen har talt den. Tell den til 0: til det er gjort, leses hver fôring fra tiden før på "
+"nytt, og lagersidene åpnes langsommere."
+
+#, python-format
+msgid ""
 "By the book %(location)s (%(site)s) holds %(held)s of %(item)s, lot %(lot)s, and %(location)s is "
 "deleted. Ask the platform admin to restore it, then count, move or write off what is there."
 msgstr ""
 "Ifølge registeret har %(location)s (%(site)s) %(held)s %(item)s, parti %(lot)s, og %(location)s "
 "er slettet. Be plattformadministratoren om å gjenopprette den, og tell, flytt eller kasser det "
 "som er der."
+
+#, python-format
+msgid ""
+"By the book %(location)s (%(site)s), deleted since, has held no %(item)s since %(date)s: feeding "
+"emptied it, and nobody counted it. Ask the platform admin to restore it, count it at 0 and delete"
+" it again: until then every feeding of the time before is read again, and the pages of the store "
+"open slower."
+msgstr ""
+"Ifølge registeret har %(location)s (%(site)s), senere slettet, ikke hatt %(item)s siden %(date)s:"
+" fôringen tømte den, og ingen har talt den. Be plattformadministratoren om å gjenopprette den, "
+"tell den til 0 og slett den igjen: til det er gjort, leses hver fôring fra tiden før på nytt, og "
+"lagersidene åpnes langsommere."
 
 msgid ""
 "By the records here no count fell due in the week: it is filed with the temperature and without "
@@ -15750,6 +15772,9 @@ msgstr ""
 "Ingen håndteringsregel for %(kind)s: sultingen er ikke kontrollert (Referansedata › "
 "Håndteringsregler)."
 
+msgid "No harvest in the last twelve months"
+msgstr "Ingen høsting de siste tolv månedene"
+
 msgid "No harvest matches these filters."
 msgstr "Ingen høsting passer til disse filtrene."
 
@@ -20618,6 +20643,9 @@ msgstr "Vis alle"
 #, python-format
 msgid "Show all %(plural)s"
 msgstr "Vis alle %(plural)s"
+
+msgid "Show all years"
+msgstr "Vis alle år"
 
 msgid "Show as"
 msgstr "Vis som"
@@ -28741,6 +28769,9 @@ msgstr "statuser for alarmtjenesten"
 msgid "alarms"
 msgstr "alarmer"
 
+msgid "all years"
+msgstr "alle år"
+
 msgid "already gone"
 msgstr "alt passert"
 
@@ -29725,8 +29756,16 @@ msgid "from %(date)s"
 msgstr "fra %(date)s"
 
 #, python-format
+msgid "from %(date)s on"
+msgstr "fra og med %(date)s"
+
+#, python-format
 msgid "from %(first)s"
 msgstr "fra %(first)s"
+
+#, python-format
+msgid "from %(first)s to %(last)s"
+msgstr "fra %(first)s til %(last)s"
 
 #, python-format
 msgid "from %(first)s, with no last day"
@@ -31088,6 +31127,10 @@ msgstr "fisken kan forlate anlegget fra omtrent %(date)s"
 msgid "the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s"
 msgstr "fiskens grense er bare satt i %(limit)s, og denne verdien kan ikke regnes om til den: %(why)s"
 
+#, python-format
+msgid "the last twelve months, from %(date)s"
+msgstr "de siste tolv månedene, fra %(date)s"
+
 msgid "the layout being designed"
 msgstr "oppsettet som utformes"
 
@@ -31295,6 +31338,10 @@ msgstr "ulest"
 #, python-format
 msgid "until %(at)s. The newest message is shown here as it comes."
 msgstr "til %(at)s. Den nyeste meldingen vises her etter hvert som den kommer."
+
+#, python-format
+msgid "until %(date)s"
+msgstr "til og med %(date)s"
 
 #, python-format
 msgid "until %(last)s"

@@ -31,6 +31,7 @@ back the record and what that delete took along (`restore`), never what was dele
 import contextvars
 import functools
 from dataclasses import dataclass, field
+from operator import or_
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, models, transaction
@@ -57,7 +58,13 @@ class DeletePlan:
     cascade: list = field(default_factory=list)   # deleted with obj; parents before their children
     detach: list = field(default_factory=list)    # (record, link) pairs whose link is cleared
     unlinked: list = field(default_factory=list)  # records linked many-to-many, whose link stops counting
-    kept_records: dict = field(default_factory=dict)   # model -> the pks of its records that keep their link
+    # What keeps its link, model by model: of a model that others hang on in turn the pks of its records (`kept_records`), of
+    # every other the links they are found by ({model: {link: the pks it points at}}), counted by the database (`kept`:
+    # {model: how many the person may see}, each record once). A unit's years of feedings are a number on the page.
+    kept_records: dict = field(default_factory=dict)
+    kept_links: dict = field(default_factory=dict)
+    kept: dict = field(default_factory=dict)
+    kept_hidden: int = 0                          # how many of the kept the person may not see
     # (model, pk) of a record the plan takes along, or (model, pk, link) of one it detaches -> (the link it hangs by,
     # (model, pk) of what it points at)
     via: dict = field(default_factory=dict)
@@ -67,7 +74,7 @@ class DeletePlan:
     def restricted(self):
         """How many records the delete reaches that the person may not see: never named, and never said as a count
         (the page says only that there are some)."""
-        return len(self.hidden)
+        return len(self.hidden) + self.kept_hidden
 
     def shown(self, record):
         return (type(record), record.pk) not in self.hidden
@@ -104,13 +111,6 @@ class DeletePlan:
                 })
         return groups
 
-    @property
-    def kept(self):
-        """{model: how many of its records keep their link}, each record counted once."""
-        counted = {model: len([pk for pk in pks if (model, pk) not in self.hidden])
-                   for model, pks in self.kept_records.items()}
-        return {model: count for model, count in counted.items() if count}
-
     def kept_groups(self):
         """[{'label': 'Water samples', 'count': 120, 'note': ...}]: kept as they are; the note says what
         becomes of them while it is deleted (the model's `kept_note`)."""
@@ -130,27 +130,59 @@ class DeletePlan:
 _PERSON = contextvars.ContextVar('softdelete_person', default=None)
 
 
+# What the plan of the moment has asked already (`once`; None: no plan is being collected).
+_ASKED = contextvars.ContextVar('softdelete_asked', default=None)
+
+
+def once(key, compute):
+    """`compute()`, asked once a plan: a site's plan asks each of its systems and units the same question of the whole farm
+    (which fish a withdrawal holds now). A plan only reads, so its first answer holds for the whole of it; the next plan
+    asks again (the one carried out is not the one the confirmation showed). Outside a plan nothing is kept."""
+    asked = _ASKED.get()
+    if asked is None:
+        return compute()
+    if key not in asked:
+        asked[key] = compute()
+    return asked[key]
+
+
 def plan_delete(obj):
     """What deleting `obj` would do, without doing it. Collected as the system (a delete reaches every record its links
     reach), then shown as the person: what they may not see is never named nor counted (the page says only that there
     is some), a delete that reaches it is refused to them, and a delete it holds is refused all the same, said with what
     the person may see (`held`; M1 of REVIEW-1 of core-fixes-3: "13 weighings name it" where the list said 12)."""
     plan = DeletePlan(obj)
-    person = _PERSON.set(sealing.capture())
+    person, asked = _PERSON.set(sealing.capture()), _ASKED.set({})
     try:
         with sealing.system('the delete plan'):
             _collect(obj, plan, {(type(obj), obj.pk)})
     finally:
         _PERSON.reset(person)
+        _ASKED.reset(asked)
     deleted = {(type(record), record.pk) for record in plan.cascade}
     plan.detach = [(record, link) for record, link in plan.detach if (type(record), record.pk) not in deleted]
     plan.unlinked = list({(type(record), record.pk): record for record in plan.unlinked
                           if (type(record), record.pk) not in deleted}.values())
-    kept = {model: {pk for pk in pks if (model, pk) not in deleted} for model, pks in plan.kept_records.items()}
-    plan.kept_records = {model: pks for model, pks in kept.items() if pks}
+    _count_kept(plan, deleted)
     _hide(plan)
     plan.blockers = list(dict.fromkeys(plan.blockers))     # a sentence once: `held` and `_hide` may both say one
     return plan
+
+
+def _count_kept(plan, deleted):
+    """Counts what keeps its link (`DeletePlan.kept`): as the system, and of a sealed model as the person looking. What the
+    delete takes along by another link is not kept."""
+    found = {model: models.Q(pk__in=pks) for model, pks in plan.kept_records.items()}
+    for model, links in plan.kept_links.items():
+        found[model] = functools.reduce(or_, (models.Q(**{f'{link}__in': pks}) for link, pks in links.items()))
+    for model, asked in found.items():
+        rows = model.objects.filter(asked).exclude(pk__in=[pk for kind, pk in deleted if kind is model]).order_by()
+        with sealing.system('the delete plan'):
+            every = rows.all().count()
+        seen = rows.all().count() if every and sealing.seal_of(model) else every
+        if seen:
+            plan.kept[model] = seen
+        plan.kept_hidden += every - seen
 
 
 def _hide(plan):
@@ -158,8 +190,6 @@ def _hide(plan):
     reached = {}
     for record in [*plan.cascade, *(record for record, _link in plan.detach), *plan.unlinked]:
         reached.setdefault(type(record), set()).add(record.pk)
-    for model, pks in plan.kept_records.items():
-        reached.setdefault(model, set()).update(pks)
     for model, pks in reached.items():
         seen = set(model._default_manager.filter(pk__in=pks).values_list('pk', flat=True)) \
             if sealing.seal_of(model) else pks
@@ -202,12 +232,17 @@ def _cascade(children, plan, seen, link, parent):
             _collect(child, plan, seen)
 
 
+def _named(rows):
+    """The rows with what their names are read from (`AuditedModel.named_by`)."""
+    return rows.select_related(*rows.model.named_by) if rows.model.named_by else rows
+
+
 def _collect(obj, plan, seen):
     plan.blockers.extend(obj.delete_blockers())
     for relation in obj._meta.related_objects:
         model = relation.related_model
         if relation.many_to_many and issubclass(model, AuditedModel):
-            plan.unlinked.extend(model.objects.filter(**{relation.field.name: obj}))
+            plan.unlinked.extend(_named(model.objects.filter(**{relation.field.name: obj})))
             continue
         # Only links from other farm records; plain rows (a site's contacts) stay with their parent.
         if not relation.one_to_many or not issubclass(model, AuditedModel):
@@ -217,11 +252,14 @@ def _collect(obj, plan, seen):
         if action is models.DO_NOTHING:
             planned = list(model.deleted_with(link, obj))
             _cascade(planned, plan, seen, link, obj)
-            pks = set(model.objects.filter(**{link: obj}).exclude(pk__in=[record.pk for record in planned])
-                      .values_list('pk', flat=True))
-            _keep(model, pks, plan)
+            _keep(model, link, {obj.pk}, plan)
             continue
-        children = list(model.objects.filter(**{link: obj}))
+        rows = model.objects.filter(**{link: obj})
+        if action in (models.PROTECT, models.RESTRICT):
+            blocker = held(rows, lambda count: protected(model, count))        # counted, not read: a feed's years of feedings
+            plan.blockers += [blocker] if blocker else []
+            continue
+        children = list(_named(rows))
         if not children:
             continue
         if action is models.CASCADE:
@@ -229,22 +267,28 @@ def _collect(obj, plan, seen):
         elif action is models.SET_NULL:
             plan.detach.extend((child, link) for child in children)
             plan.via.update({(type(child), child.pk, link): (link, (type(obj), obj.pk)) for child in children})
-        elif action in (models.PROTECT, models.RESTRICT):
-            plan.blockers.append(held(model.objects.filter(**{link: obj}), lambda count: protected(model, count)))
 
 
-def _keep(model, pks, plan):
-    """Notes the records of `model` with these pks as kept, and what they keep in turn: a deleted unit keeps its
-    sampling points and they their water samples."""
-    new = pks - plan.kept_records.get(model, set())
-    if not new:
+def _keepers(model):
+    """[(model, link)] of the records that keep their link to one of `model` when it is deleted."""
+    return [(relation.related_model, relation.field.name) for relation in model._meta.related_objects
+            if relation.one_to_many and issubclass(relation.related_model, AuditedModel)
+            and relation.on_delete is models.DO_NOTHING]
+
+
+def _keep(model, link, pks, plan):
+    """Notes the records of `model` that point by `link` at these pks as kept, and what they keep in turn: a deleted unit
+    keeps its sampling points and they their water samples. Only the records that others hang on are read."""
+    below = _keepers(model)
+    if not below:
+        plan.kept_links.setdefault(model, {}).setdefault(link, set()).update(pks)
         return
-    plan.kept_records.setdefault(model, set()).update(new)
-    for relation in model._meta.related_objects:
-        child = relation.related_model
-        if relation.one_to_many and issubclass(child, AuditedModel) and relation.on_delete is models.DO_NOTHING:
-            found = child.objects.filter(**{f'{relation.field.name}__in': new}).values_list('pk', flat=True)
-            _keep(child, set(found), plan)
+    new = (set(model.objects.filter(**{f'{link}__in': pks}).values_list('pk', flat=True))
+           - plan.kept_records.get(model, set()))
+    if new:
+        plan.kept_records.setdefault(model, set()).update(new)
+        for child, name in below:
+            _keep(child, name, new, plan)
 
 
 def protected(model, count):

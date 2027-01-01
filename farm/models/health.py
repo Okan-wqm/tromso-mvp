@@ -408,6 +408,7 @@ class Treatment(AuditedModel):
     deleting the other record does: a medicine or vet a treatment names cannot be deleted (PROTECT, kept for
     traceability); a deleted unit keeps its treatments (the many-to-many rows stay, core.softdelete)."""
 
+    named_by = ('medicine',)
     Method, Reason, DoseUnit, AmountUnit, Source = (TreatmentMethod, TreatmentReason, DoseUnit, AmountUnit,
                                                      MedicineSource)
 

@@ -25,9 +25,10 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
 from farm.models import (
-    Batch, EscapeRecord, HarvestRecord, HealthEvent, OpeningBalance, Site, SlaughterFacility, StockMovement, Tank,
+    Batch, EscapeRecord, HealthEvent, OpeningBalance, Site, SlaughterFacility, StockMovement, Tank,
 )
-from farm.models.harvest import NOT_FOR_FOOD, FacilityStatus
+from farm.harvest.read import went_for_food
+from farm.models.harvest import FacilityStatus
 from farm.models.species import SALMONID_CODES
 from farm.stock.dates import shown_date
 from farm.stock.read import Presence
@@ -163,8 +164,13 @@ def due(today=None):
     existing = _existing()
     found.closed = list(DueClosure.objects.select_related('site', 'facility', 'closed_by'))
     sites = list(Site.objects.order_by('name'))
+    units = defaultdict(set)
+    for unit_id, site_id in Tank.all_objects.filter(production_department__site__in=sites).values_list(
+            'pk', 'production_department__site'):
+        units[site_id].add(unit_id)
+    presence = Presence.whether(set().union(*units.values()))                  # of every site at once
     for site in sites:
-        _site(site, today, existing, found)
+        _site(site, presence.only(units[site.pk]), today, existing, found)
     _slaughter(today, existing, found.rows)
     _escapes(today, existing, found.rows)
     _diseases(today, existing, found.rows)
@@ -182,7 +188,10 @@ def due_of(site, reports, within, days, today=None):
     day before). `reports`: the reports it may have started for them (reports/site_year.py: one year of them)."""
     today = today or periods.oslo_today()
     found, existing = DueList(), _existing(reports, site)
-    _site(site, today, existing, found, within, days)
+    # when the site was emptied is asked of every later day too (_site_notices)
+    presence = Presence.of_units(list(Tank.all_objects.filter(production_department__site=site).values_list('pk', flat=True)),
+                                 days[0], None if reports_its_use(site) else days[1])
+    _site(site, presence, today, existing, found, within)
     _escapes(today, existing, found.rows, site)
     _diseases(today, existing, found.rows, site)
     _unexplained(today, existing, found.rows, site)
@@ -249,14 +258,11 @@ def _asked_at(today):
     return timezone.now() if today == periods.oslo_today() else datetime.combine(today, time.min, periods.OSLO)
 
 
-def _site(site, today, existing, found, within=None, days=(None, None)):
+def _site(site, presence, today, existing, found, within=None):
     """The rows of a site: the periods from its reports-from date to the last closed one in which it held the fish of each
-    kind it owes (`within`: of these only those it says yes to, all in `days`), or what is missing for it to be listed; and
-    a line for each periodic kind, owed or not, with the reason when nothing is due."""
+    kind it owes (`within`: of these only those it says yes to), or what is missing for it to be listed; and a line for each
+    periodic kind, owed or not, with the reason when nothing is due. `presence`: when its units held fish."""
     owed_kinds = dict(owed(site))
-    units = list(Tank.all_objects.filter(production_department__site=site))
-    # when the site was emptied is asked of every later day too (_site_notices)
-    presence = Presence.of_units([unit.pk for unit in units], days[0], None if reports_its_use(site) else days[1])
     holds = bool(presence.timelines)              # a live line in one of its units, ever (farm.stock.read)
     batches = Batch.all_objects.select_related('species').in_bulk({batch for _unit, batch in presence.timelines})
     uncoded = sorted({str(batch.species) for batch in batches.values() if not batch.species.official_code})
@@ -327,11 +333,16 @@ def _site_notices(site, today, existing, presence, found):
 def _periodic_line(site, kind, fish, today, existing, presence, batches, found, within=None):
     """The rows owed of a periodic kind at a site, added to the list, and its line."""
     rows, with_fish, open_fish = [], 0, False
+    of_it = {batch_id for batch_id, batch in batches.items() if _category(batch)[fish]}
+    there = presence.days_of(lot for lot in presence.timelines if lot[1] in of_it)
+    left = iter(there)
+    stay = next(left, None)
     for period in periods.periods_between(KINDS[kind].grain, site.reports_from, today - timedelta(days=1)):
         if within is not None and not within(period):
             continue
-        if not any(_category(batches[batch])[fish] and presence.present_between(unit, batch, period.start, period.end)
-                   for unit, batch in presence.timelines):
+        while stay is not None and stay[1] is not None and stay[1] < period.start:       # both run on in time
+            stay = next(left, None)
+        if stay is None or stay[0] > period.end:
             continue
         if period.end >= today:
             open_fish = True                          # a period still open is owed when it has closed
@@ -463,18 +474,13 @@ def _slaughter(today, existing, rows):
         key = (facility.pk, periods.Period.of(periods.WEEK, day))
         weeks[key] = facility
         planned.setdefault(key, []).append(item)
-    lines = Prefetch('operation__movements', StockMovement.objects.select_related(
-        'unit__production_department__site').order_by('id'))
-    records = list(HarvestRecord.objects.select_related('facility', 'operation').prefetch_related(lines))
-    from_plans = compute.slaughter.plans_of(record.operation_id for record in records)   # owed with their plan
-    for record in records:
-        if record.operation_id in from_plans or record.purpose in NOT_FOR_FOOD:
-            continue
-        first = next(iter(record.operation.movements.all()), None)
-        site = first.unit.production_department.site if first is not None else None
-        if site is None or site.reports_from is None or record.operation.date < site.reports_from:
-            continue
-        weeks.setdefault((record.facility_id, periods.Period.of(periods.WEEK, record.operation.date)), record.facility)
+    # Every other harvest for food there ever was: those of a plan are owed with it.
+    went = went_for_food(besides=[item.operation_id for item in plans if item.operation_id])
+    since = dict(Site.all_objects.filter(reports_from__isnull=False).values_list('pk', 'reports_from'))
+    unplanned = {(facility_id, periods.Period.of(periods.WEEK, day)) for facility_id, day, site_id in went
+                 if site_id in since and day >= since[site_id]} - weeks.keys()
+    facilities = SlaughterFacility.all_objects.in_bulk({facility_id for facility_id, _week in unplanned})
+    weeks.update({key: facilities[key[0]] for key in sorted(unplanned, key=lambda key: (key[1].start, facilities[key[0]].name))})
     for (facility_id, period), facility in weeks.items():
         row = _row(ReportKind.SLAUGHTER_PLANNED, facility, period, today, existing)
         if row is not None:

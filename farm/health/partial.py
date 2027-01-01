@@ -79,7 +79,7 @@ def asked(units, day, reason, medicine, said, without=None):
     with sealing.system('the sea lice of a site: every cage with salmonids counts, also one of confidential work'):
         cages = {unit.pk: unit for unit in Tank.all_objects.filter(production_department__site=site)
                  .select_related('production_department__site')}
-        presence = stock_read.Presence.of_units(set(cages))
+        presence = stock_read.Presence.of_units(set(cages), day, day, since=day)
         batches = {pk: [each for each in presence.batches.get(pk, ()) if presence.count_at_end(pk, each, day) > 0]
                    for pk in cages}
         kinds = stock_read.batches_of({each for held in batches.values() for each in held})

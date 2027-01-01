@@ -243,7 +243,8 @@ export function ListToolbar({ toolbar }: { toolbar: ListPageProps['toolbar'] }) 
               <input type="checkbox" name={filter.name} value="1" defaultChecked={filter.value === '1'} /> {filter.label}
             </label>
           ) : <label key={filter.name}>
-            <span className="sr-only">{filter.label}</span>
+            {/* a list of choices says what it is by its first one ("All sites"); an empty day box says it only by its label */}
+            <span className={filter.kind === 'day' ? undefined : 'sr-only'}>{filter.label}</span>
             {filter.kind === 'day' ? (
               <input type="text" name={filter.name} defaultValue={filter.value} placeholder={filter.placeholder}
                 autoComplete="off" data-date-input="day" />

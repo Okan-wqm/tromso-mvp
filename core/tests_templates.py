@@ -82,6 +82,13 @@ class PagePartsTests(SimpleTestCase):
         to a side, so no table widens the page or hides its last columns unseen."""
         self.assertEqual(outline(in_a_frame), [])
 
+    def test_a_day_box_says_which_day_it_is_where_it_is_seen(self):
+        """Two empty day boxes side by side, their From and To for a screen reader only, could not be told apart. The new
+        look's lists are held to it in a browser (frontend/test/listpage.browser.test.ts)."""
+        hidden = re.compile(r'class="sr-only"[^>]*>(?:(?!</label>|<input|<select).)*(?:</span>|</label>|\s)*\{% (?:day|moment)_input', re.S)
+        self.assertTrue(hidden.search('<label class="sr-only" for="a">From</label>\n {% day_input "from" first %}'))
+        self.assertEqual([path for path, _markup in templates() if hidden.search((Path(settings.BASE_DIR) / path).read_text(encoding='utf-8'))], [])
+
     def test_the_frame_rule_takes_either_name_and_nothing_else(self):
         def found(markup):
             reader = Outline(in_a_frame)

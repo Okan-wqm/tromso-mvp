@@ -37,6 +37,9 @@ test('the list page in a browser', { skip: skipWithout(BROWSERS) }, async (t) =>
       const tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await tab.goto(`${origin}/page/industry/en`);
       await tab.waitForSelector('[data-island="listpage"][data-mounted] input[name="from"][data-date-input="day"]');
+      // two empty day boxes side by side: which is which is read over them, not only heard
+      const label = tab.locator('label:has(> input[name="from"]) > span');
+      assert.ok(((await label.boundingBox())?.width ?? 0) > 8, 'its label is seen');
       await tab.fill('input[name="from"]', '6.1.2026');
       await tab.focus('input[name="q"]');
       assert.equal(await tab.inputValue('input[name="from"]'), '06.01.2026', 'put dd.mm.yyyy when the box is left');

@@ -95,7 +95,7 @@ def _filtered(params, request):
 def _period(params):
     """(the first day the page shows, or None, and the period in words, said beside the total). Without a date and without
     "All years" the page is of the last twelve months: the book's kilos are worked out for every harvest it adds up, and a
-    farm keeps its harvests for many years (the owner's choice of 2026-12-29)."""
+    farm keeps its harvests for many years (decided 2026-12-29)."""
     first, last = (shown_date(params[key]) if params[key] else '' for key in ('from', 'to'))
     params['all'] = '1' if params['all'] == '1' else ''
     if first and last:

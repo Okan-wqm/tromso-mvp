@@ -439,7 +439,7 @@ class HarvestedPageTests(HarvestTestCase):
         self.assertContains(empty, 'No harvest matches these filters.')
 
     def test_it_opens_on_the_last_twelve_months_and_says_so(self):
-        """The owner's choice: the period beside the total; "All years" and the dates still give every harvest."""
+        """The period beside the total; "All years" and the dates still give every harvest."""
         from ..harvest import views as harvest_views
         since, day = self.day(1), services.shown_date
         a_year_on = mock.patch.object(harvest_views, 'local_today', lambda unit=None: months_after(since, 12))

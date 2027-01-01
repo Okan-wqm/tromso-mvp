@@ -5,7 +5,7 @@
 # Asserts that every message and every sample is accounted for, per device and per channel, and reports latency,
 # ingest CPU and memory, broker memory and connections.
 #   bench/multisource.sh [SECONDS=1800] [N=500]
-# Own database sensors_ms, own containers ms-*; removed at the end (KEEP=1 keeps them).
+# Own database sensors_ms, own containers ms-*, the login role sensors_ingest_e2e; removed at the end (KEEP=1 keeps them).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1
@@ -30,6 +30,8 @@ cleanup() {
   [ "${KEEP:-0}" = 1 ] && return
   docker rm -f -v ms-ingest ms-broker1 ms-broker2 ms-pub >/dev/null 2>&1
   docker network rm ms-net >/dev/null 2>&1
+  docker run --rm --network balik-ciftligi_default -e PGPASSWORD=balik "$PG_IMAGE" psql -h db -U balik -d postgres -q \
+    -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "DROP ROLE IF EXISTS sensors_ingest_e2e" >/dev/null 2>&1
 }
 trap cleanup EXIT
 healthz() { docker exec ms-ingest bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /healthz HTTP/1.0\r\n\r\n" >&3; tail -n1 <&3'; }
@@ -59,6 +61,10 @@ docker run --rm --network balik-ciftligi_default -e PGPASSWORD=balik -v "$(win "
   psql -h db -U balik -d $DB -q -f /s/seed.sql >/dev/null || { echo "seed failed"; exit 1; }
 
 docker build -q -t sensors-ingest:bench sensors-ingest >/dev/null || exit 1
+# the publisher, in the toolchain image and the volumes of tests/run.sh
+docker image inspect sensors-ingest-dev:1.88 >/dev/null 2>&1 || { echo "no image sensors-ingest-dev:1.88: sensors-ingest/tests/run.sh makes it"; exit 1; }
+docker run --rm -v "$REPO:/w" -v si-cargo:/usr/local/cargo/registry -v si-target:/t -e CARGO_TARGET_DIR=/t/target \
+  -w /w/sensors-ingest sensors-ingest-dev:1.88 cargo build -q --release --locked --example multisource || exit 1
 for b in ms-broker1 ms-broker2; do
   docker run -d --name $b --network ms-net -v "$REPO/sensors-ingest/mosquitto:/mosquitto/config:ro" \
     -v "$(win "$PWD/$ST/$b"):/mosquitto/auth" --tmpfs /mosquitto/data --entrypoint sh "$MOSQ" \

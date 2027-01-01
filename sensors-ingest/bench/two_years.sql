@@ -25,22 +25,22 @@ SELECT 'raw size after compression', pg_size_pretty(hypertable_size('sensors_rea
 FROM chunk_compression_stats('sensors_reading');
 
 \echo == roll up (the refresh policies, whole range)
-CALL refresh_continuous_aggregate('sensors_rollup_1m', NULL, now() - interval '1 minute');
+CALL refresh_continuous_aggregate('sensors_rollup_5m', NULL, now() - interval '5 minutes');
 CALL refresh_continuous_aggregate('sensors_rollup_1h', NULL, now() - interval '1 hour');
-SELECT '1m rows', count(*) FROM sensors_rollup_1m;
+SELECT '5m rows', count(*) FROM sensors_rollup_5m;
 SELECT '1h rows', count(*) FROM sensors_rollup_1h;
-SELECT '1m rows / raw rows (plan gate 40 %)',
-       round(100.0 * (SELECT count(*) FROM sensors_rollup_1m) / (SELECT count(*) FROM sensors_reading), 1);
+SELECT '5m rows / raw rows (plan gate 40 %)',
+       round(100.0 * (SELECT count(*) FROM sensors_rollup_5m) / (SELECT count(*) FROM sensors_reading), 1);
 ANALYZE;
 
 \echo == q1: one channel, two years, local days from the 1 h tier
 SELECT count(*) FROM (
   SELECT time_bucket('1 day', bucket, 'Europe/Oslo') d, sum(sum_v) / sum(n), min(vmin), max(vmax)
   FROM sensors_rollup_1h WHERE channel_no = 1 AND bucket >= now() - interval '730 days' GROUP BY d) q;
-\echo == q2: ten channels, seven days, 15 minute buckets from the 1 m tier
+\echo == q2: ten channels, seven days, 15 minute buckets from the 5 m tier
 SELECT count(*) FROM (
   SELECT channel_no, time_bucket('15 minutes', bucket) b, sum(sum_v) / sum(n), min(vmin), max(vmax)
-  FROM sensors_rollup_1m WHERE channel_no BETWEEN 1 AND 10 AND bucket >= now() - interval '7 days' GROUP BY 1, 2) q;
+  FROM sensors_rollup_5m WHERE channel_no BETWEEN 1 AND 10 AND bucket >= now() - interval '7 days' GROUP BY 1, 2) q;
 \echo == q3: latest of 500 channels (state table)
 SELECT count(*) FROM sensors_channel_state WHERE channel_no = ANY (ARRAY(SELECT generate_series(1, 500)));
 \echo == q4: value at a moment a year ago (step-after, inside a compressed chunk)

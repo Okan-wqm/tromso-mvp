@@ -2,8 +2,8 @@
 # End to end (owner amendment A2) and the failure drills of S10: the compose services of the profile `sensors`
 # (Mosquitto, the ingest image, the Node-RED field simulator) under the project name sensors-e2e, writing to the
 # database sensors_e2e of the existing database container. Prints PASS/FAIL and the measured numbers, and writes them
-# to e2e/.state/results.txt. Never touches the dev database `balik`; removes its containers at the end
-# (KEEP=1 keeps them).
+# to e2e/.state/results.txt. Never touches the dev database `balik`; removes its containers, its database and the login
+# role sensors_ingest_e2e at the end (KEEP=1 keeps them).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1
@@ -34,7 +34,12 @@ gaps() { sql "SELECT count(*) FILTER (WHERE d > interval '1.5 s'), coalesce(extr
   FROM (SELECT ts - lag(ts) OVER (ORDER BY ts) AS d FROM sensors_reading WHERE channel_no = $1 AND ts >= '$2' AND ts < '$3'
   AND quality & 8 = 0) s"; }
 late_rows() { sql "SELECT count(*) FROM sensors_reading WHERE quality & 8 <> 0"; }
-cleanup() { [ "${KEEP:-0}" = 1 ] || "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1; }
+cleanup() {
+  [ "${KEEP:-0}" = 1 ] && return
+  "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1
+  docker run --rm --network balik-ciftligi_default -e PGPASSWORD=balik "$PG_IMAGE" psql -h db -U balik -d postgres -q \
+    -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "DROP ROLE IF EXISTS sensors_ingest_e2e" >/dev/null 2>&1
+}
 trap cleanup EXIT
 
 echo "== setup"

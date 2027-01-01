@@ -541,8 +541,11 @@ class RandomFarms:
                 self.floors_carried(farm, step, found)
             if step.stock:
                 self.asked_of_the_room(farm, step, found)
+            elif step.records:
+                for record in step.records:
+                    self.asked_of_the_feed(farm, record, record.high_rate_ack, found)
             elif step.said.startswith('feeding'):
-                self.asked_of_the_feed(farm, step.done, step, found)
+                self.asked_of_the_feed(farm, step.done, 'high_rate_ack' in step.asked, found)
 
     def asked_of_the_withdrawals(self, farm, step, found):
         """What the guard asked: the harvests a write brought inside a withdrawal, the fish it freed or combined."""
@@ -554,7 +557,10 @@ class RandomFarms:
             return key if key in known else 'new'
 
         def named(harvested):
-            return {(op, said(batch), said(source), said(whose)): until for (op, batch, source, whose), until in harvested.items()}
+            ends = defaultdict(set)
+            for (op, batch, source, whose), until in harvested.items():
+                ends[op, said(batch), said(source), said(whose)].add(until)
+            return dict(ends)
 
         def lots(found):
             return {(codes[unit], said(batch)): until for (unit, batch), until in found.items()}
@@ -629,7 +635,7 @@ class RandomFarms:
             unit in step.into if moment == own else holds(without, moment, unit) <= most)]
         found.same(f'whether it asks about the room ({over})', 'over_capacity_ack' in step.asked, bool(over))
 
-    def asked_of_the_feed(self, farm, record, step, found):
+    def asked_of_the_feed(self, farm, record, asked, found):
         """Whether the day's feed is asked about: above the limit of the fish's estimate at the start of the day."""
         books = farm.books([record.date])
         cleaner, target = books.rows.cleaner, record.target
@@ -639,7 +645,7 @@ class RandomFarms:
         start = {batch: grams for (unit, batch), (_fish, grams, _stay) in books.at_end(record.date - DAY).items()
                  if unit == record.unit_id and (batch in cleaner) == (target == CLEANER)}
         there += sum((grams for batch, grams in start.items() if (record.unit_id, record.date, batch) not in books.figures), ZERO) / 1000
-        found.same(f'whether the feed is asked about ({kilos} kg for {there} kg)', 'high_rate_ack' in step.asked,
+        found.same(f'whether the feed is asked about ({kilos} kg for {there} kg)', asked,
                    100 * kilos / there > books.rows.settings.feeding_ack_percent)
 
 

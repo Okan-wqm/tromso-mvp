@@ -4,7 +4,7 @@ window of ITS day, as on a farm. The same seed is the same farm: the ids too (`R
 falls to an id falls the same way."""
 import random
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -35,7 +35,7 @@ from farm.models.handling import KIND_OF_OPERATION, WithdrawalAcknowledgement
 from farm.resources.feed import FeedResource
 from farm.resources.medicine import MedicineWithdrawalList
 from farm.resources.species import SpeciesResource
-from farm.stock import services
+from farm.stock import services, unusual
 from farm.water import services as water_services
 
 from .helpers import make_facility, make_species, point_of
@@ -70,6 +70,7 @@ class Step:
     locked: frozenset = frozenset()                  # the batches the write that stood took the locks of
     alone: dict = None                               # a round: what its rows leave and ask, recorded one by one
     together: dict = None                            # and what the round left and asked
+    records: tuple = ()                              # the feedings of a feeding round
     floors: object = None                            # a treatment entered again: the floors of the one before, {(batch, day)}
 
 
@@ -78,7 +79,7 @@ class RandomFarm:
     # what a step does, and how often of a hundred
     DOES = {'stocking': 7, 'operation': 15, 'tour': 9, 'void': 9, 'again': 5, 'feedings': 18, 'water': 10, 'assignment': 4,
             'treatment': 9, 'corrected': 3, 'floor': 2, 'reference': 2.5, 'rule': 3.5, 'gone_or_back': 3, 'first_cold': 4,
-            'round': 4, 'other_loop': 5}
+            'round': 4, 'other_loop': 5, 'moved_twice': 4, 'feeding_round': 6}
     MEDICATED = .07                                   # the share of the runs of feedings that are of medicated feed
 
     def __init__(self, seed, steps=60, days=700, begins=date(2024, 9, 16)):
@@ -94,16 +95,21 @@ class RandomFarm:
 
     @contextmanager
     def running(self):
-        """The farm's clock, its ids, and what its writes lock. The ids are drawn where `uuid4` takes its chance from: a model's default
-        holds the function itself."""
+        """The farm's clock, its ids, and what its writes lock. The clock goes on by a microsecond each time it is read, so no two records
+        of one write are entered at the same moment, as on a real one. The ids are drawn where `uuid4` takes its chance from: a model's
+        default holds the function itself."""
         ids, real = random.Random(f'ids {self.seed}'), services.locked
+
+        def clock():
+            self.now += timedelta(microseconds=1)
+            return self.now
 
         def locked(model, pks, **given):
             pks = set(pks)
             if model is Batch:
                 self.locks |= pks
             return real(model, pks, **given)
-        with mock.patch(CLOCK, side_effect=lambda: self.now), mock.patch.object(
+        with mock.patch(CLOCK, side_effect=clock), mock.patch.object(
                 uuid, 'os', SimpleNamespace(urandom=ids.randbytes)), mock.patch.object(
                 services, 'locked', locked):
             yield self
@@ -111,7 +117,7 @@ class RandomFarm:
     # ---- the farm --------------------------------------------------------------------------------------------------------
     def build(self):
         rng = self.rng
-        self.user = get_user_model().objects.create_superuser('farm', 'farm@example.com', 'x')
+        self.user, self.mate = (get_user_model().objects.create_superuser(name, f'{name}@example.com', 'x') for name in ('farm', 'mate'))
         self.land = Site.objects.create(name='Hall site', code='HS', timezone='Europe/Oslo')
         self.sea = Site.objects.create(name='Sea site', code='SS', timezone='America/Santiago', type='sea_cage', latitude=D(69),
                                        longitude=D(17))
@@ -245,7 +251,8 @@ class RandomFarm:
         replicate = Replicate.objects.create(group=group, number=1)
         ReplicateUnit.objects.create(replicate=replicate, unit=unit, from_on=first, until_on=first + DAY * 900)
         Experiment.objects.filter(pk=experiment.pk).update(status='running', allocation_method='manual', allocation_note='x')
-        Member.objects.create(experiment=experiment, user=self.user, role='lead')
+        for user, role in ((self.user, 'lead'), (self.mate, 'researcher')):
+            Member.objects.create(experiment=experiment, user=user, role=role)
 
     def _name(self, key):
         return next(unit.code for unit in self.units if unit.pk == key[0]), Batch.all_objects.get(pk=key[1]).code
@@ -455,21 +462,9 @@ class RandomFarm:
             (unit, batch, day, some), = met
             rows = [(unit, batch, some, 'disease'), *(row for row in rows if (row[0].pk, row[1].pk) != (unit.pk, batch.pk))]
         rows = [services.DeadRow(*row, notes='x' if row[3] == 'other' else '') for row in rows]
-        entries = {model: set(model.objects.values_list('pk', flat=True)) for model in (WithdrawalAcknowledgement, AuditLog, StockMovement)}
-
-        def left(asked, refused):
-            """The records of the day's round and what was asked and logged, without what tells one try from another."""
-            lines = StockMovement.objects.exclude(pk__in=entries[StockMovement])
-            return {
-                'asked': asked, 'refused': refused,
-                'lines': sorted((each.unit.code, each.batch.code, each.count_delta, each.avg_weight_g, each.measured_weight_kg, each.reason,
-                                 each.operation.notes, each.operation.kind) for each in lines.select_related('unit', 'batch', 'operation')),
-                'fish': {self._name(key): found[:2] for key, found in sorted(self.books(growth=False).at_end(date.max - DAY).items(), key=str)},
-                'acknowledged': sorted((str(each.batch_id), each.warning, str(each.until), each.record_label) for each in
-                                       WithdrawalAcknowledgement.objects.exclude(pk__in=entries[WithdrawalAcknowledgement])),
-                'log': sorted((each.action, each.severity, str(each.entity_type), each.entity_label, str(sorted(
-                    (name, str(value)) for name, value in each.changes.items()))) for each in AuditLog.objects.exclude(pk__in=entries[AuditLog])),
-                'units': dict(Tank.objects.values_list('code', 'status'))}
+        left = self._left_by(StockMovement, 'unit', 'batch', 'operation', of=lambda line: (
+            line.unit.code, line.batch.code, line.count_delta, line.avg_weight_g, line.measured_weight_kg, line.reason, line.operation.notes,
+            line.operation.kind))
 
         def one_by_one():
             asked, refused = {}, {}
@@ -505,10 +500,7 @@ class RandomFarm:
                     acks.update({index: change.fingerprint for index, change in found.items()})
                     given = [replace(row, withdrawal_ack=acks.get(index)) for index, row in enumerate(rows)]
             self.tally['round asked'] += bool(changes)
-            if changes:
-                asked = [changes[index] for index in sorted(changes)]
-                step.changed.append(withdrawal.Change(*([each for change in asked for each in getattr(change, name)]
-                                                        for name in ('harvested', 'released', 'combined', 'held_again'))))
+            step.changed += self._as_one(changes)
             step.together = left({index: change.messages() for index, change in changes.items()}, {})
             return done[0]
         step = Step(f'round {day:%d.%m.%Y} {[(row.unit.code, row.batch.code, row.count) for row in rows]}', 'maybe', stock=True, day=day,
@@ -517,11 +509,51 @@ class RandomFarm:
             step.alone = one_by_one()
             transaction.set_rollback(True)
         self.go(step, together)
-        if step.alone['refused'] and step.together:               # nothing of it stands: what each row is refused for is said
+        yield self._beside(step, rows)
+
+    def _left_by(self, model, *related, of):
+        """What tells what a round leaves from what the same records leave: a function of what was asked and refused, called after either.
+        `of`: what a row of `model`, the records, says; nothing in it tells one try from another."""
+        entries = {each: set(each.objects.values_list('pk', flat=True)) for each in (WithdrawalAcknowledgement, AuditLog, model)}
+
+        def left(asked, refused):
+            new = {each: each.objects.exclude(pk__in=entries[each]) for each in entries}
+            return {
+                'asked': asked, 'refused': refused, 'records': sorted(map(of, new[model].select_related(*related)), key=str),
+                'fish': {self._name(key): found[:2] for key, found in sorted(self.books(growth=False).at_end(date.max - DAY).items(), key=str)},
+                'acknowledged': sorted((str(each.batch_id), each.warning, str(each.until), each.record_label) for each in
+                                       new[WithdrawalAcknowledgement]),
+                'log': sorted((each.action, each.severity, str(each.entity_type), each.entity_label, str(sorted(
+                    (name, str(value)) for name, value in each.changes.items()))) for each in new[AuditLog]),
+                'units': dict(Tank.objects.values_list('code', 'status'))}
+        return left
+
+    @staticmethod
+    def _as_one(changes):
+        """[the one Change] of what the rows of a round were asked ({the row: its Change}); [] of nothing."""
+        asked = [changes[index] for index in sorted(changes)]
+        return [withdrawal.Change(*([each for change in asked for each in getattr(change, name)]
+                                    for name in ('harvested', 'released', 'combined', 'held_again')))] if asked else []
+
+    @staticmethod
+    def _beside(step, rows):
+        """A round that was refused: nothing of it stands, so only what each row is refused for is left to compare."""
+        if step.alone['refused'] and step.together:
             step.alone = {'refused': step.alone['refused']}
         elif step.done is None and step.together is None:         # refused whole: each row is refused
             step.alone, step.together = {'refused': len(rows)}, {'refused': len(step.alone['refused'])}
-        yield step
+        return step
+
+    def _some_harvested(self, unit, batch, day):
+        """Some of a batch's fish in a unit sent to slaughter, not all of them."""
+        rng, have = self.rng, self.books(growth=False).at_end(day).get((unit.pk, batch.pk), (0,))[0]
+        if have > 1:
+            some = rng.randint(1, have - 1)
+            yield self._operation(
+                f'harvest {unit.code} {batch.code} {some}', 'harvest', day, [(unit, batch, 'harvest', -some, None, None, '')],
+                lambda **more: services.record_harvest(self.user, count=some, measured_weight_kg=D(rng.randint(100, 9000)) / 10,
+                                                       facility=self.facility, unit=unit, batch=batch, day=day, **more),
+                lambda: check.assess(KIND_OF_OPERATION['harvest'], unit, day, batch, with_earliest=False, operation='harvest').fingerprint)
 
     def transfer(self, unit, batch, day, legs, handling, replaces=None):
         lines = [line for pair, (target, fish) in enumerate(legs, 1) for line in (
@@ -596,7 +628,147 @@ class RandomFarm:
                 yield self.feeding(unit, day, kilos, at, rng.choice([None, None, 1, 2, 4]), target,
                                    self.medicated if medicated else rng.choice(self.feeds))
 
-    def feeding(self, unit, day, kilos, at, meals, target, feed, replaces=None):
+    def _fed_before_a_harvest(self):
+        """Some fish harvested, some days ago or today: [(the unit, a day they were there to be fed on before it)]."""
+        rng, books = self.rng, self.books(growth=False)
+        for (unit_id, batch_id), _have in rng.sample(self.stocked, len(self.stocked)):
+            unit, batch = next(unit for unit in self.units if unit.pk == unit_id), Batch.all_objects.select_related('species').get(pk=batch_id)
+            day = self.today(unit) - DAY * rng.randint(0, 6)
+            fed = day - DAY * rng.randint(0, 5)
+            if unit.pk not in self.out and not batch.species.is_cleaner_fish and (unit_id, batch_id) in books.at_end(fed - DAY):
+                yield from self._some_harvested(unit, batch, day)
+                return [(unit, fed)]
+        return []
+
+    def feeding_round(self):
+        """What was fed on a day in several units of a site, in one write, from a page that showed what was recorded of the day when it was opened.
+        The same feedings are recorded one by one before it and undone: what each leaves and asks is kept beside what the round leaves and
+        asks. Often one is of medicated feed, before a harvest recorded already; often somebody else records or voids a feeding of one of
+        its rows while it is filled in, and that row, no other, is asked about it: not the one of the cleaner fish beside them either."""
+        rng, met = self.rng, []
+        if rng.random() < .4:
+            met = yield from self._fed_before_a_harvest()
+        cleaner = self.books(growth=False).rows.cleaner
+        there = list(dict.fromkeys((key[0], 'cleaner_fish' if key[1] in cleaner else 'production') for key, _fish in self.stocked
+                                   if key[0] not in self.out))
+        if there:
+            at_sea = (met[0][0].pk if met else rng.choice(there)[0]) in self.at_sea
+            there = [each for each in there if (each[0] in self.at_sea) == at_sea]
+        chosen = rng.sample(there, min(len(there), rng.randint(2, 7)))
+        places = {unit.pk: unit for unit in self.units}
+        if not chosen:
+            return
+        day = min(self.back(places[unit_id]) for unit_id, _target in chosen)
+        if rng.random() < .5:                                       # both fish of a unit, when one has both
+            chosen += [each for each in there if each not in chosen and any(each[0] == unit_id for unit_id, _target in chosen)]
+        for unit, day in met:
+            chosen = [(unit.pk, 'production'), *(each for each in chosen if each != (unit.pk, 'production'))]
+        held, limit = self.books(growth=False).at_end(day), D(str(PlatformSettings.get().feeding_ack_percent))
+        rows, several = [], rng.random() < .15                      # with medicated feed in several
+        for unit_id, target in chosen:
+            grams = sum((found[1] for (unit, batch), found in held.items() if unit == unit_id and (batch in cleaner) == (target != 'production')), D(0))
+            rate = D(rng.randint(2, 40)) / 1000 if rng.random() < .6 else limit * rng.randint(50, 150) / 10000        # or about what is asked of
+            medicine = bool(met) and not rows or several and rng.random() < .5
+            rows.append(feeding_services.FedRow(
+                unit=places[unit_id], target=target, feed=self.medicated if medicine else rng.choice(self.feeds), notes=rng.choice(['', 'x']),
+                amount_kg=max(D('0.001'), (grams / 1000 * rate).quantize(D('0.001')))))
+
+        def recorded():
+            """{(unit, target): the ids of the day's feedings of its fish}."""
+            found = {(row.unit.pk, row.target): set() for row in rows}
+            for pk, *of in FeedingRecord.objects.filter(date=day).values_list('pk', 'unit_id', 'target'):
+                found.get(tuple(of), set()).add(str(pk))
+            return found
+        shown = recorded()
+        if rng.random() < .5:
+            both = [row for row in rows if sum(row.unit.pk == other.unit.pk for other in rows) > 1]
+            row = rng.choice(both or rows)
+            theirs = sorted(shown[row.unit.pk, row.target])
+            if theirs and rng.random() < .4:
+                yield from self.void(FeedingRecord.objects.get(pk=rng.choice(theirs)))
+            else:
+                yield self.feeding(row.unit, day, row.amount_kg, None, None, row.target, rng.choice(self.feeds), by=self.mate)
+        since = recorded()
+        at, meals = rng.choice([None, None, time(rng.randint(0, 23), rng.choice([0, 30]))]), rng.choice([None, 1, 3])
+        today = min(self.today(row.unit) for row in rows)
+        opened = rng.choice([None, day, day, today])
+        rows = [replace(row, answer=unusual.Answer(shown=frozenset(shown[row.unit.pk, row.target]))) for row in rows]
+        once = [say() for say in unusual.left_open(day, opened, today)]        # asked once for a round, and of each record made alone
+        left = self._left_by(FeedingRecord, 'unit', 'feed', of=lambda meal: (
+            meal.unit.code, meal.date, meal.time, meal.target, meal.feed.code, meal.amount_kg, meal.meals, meal.feeder_id, meal.notes,
+            meal.high_rate_ack, meal.created_by_id, meal.replaces_id, meal.placed_by, meal.legacy))
+
+        def ticked(row, error, asked):
+            """The row with the question it was refused with answered, the question kept in `asked`; None: it is refused."""
+            if isinstance(error, withdrawal.WithdrawalChanged):
+                kind, said, answered = 'withdrawal', error.change.messages(), replace(row, withdrawal_ack=error.change.fingerprint)
+            elif hasattr(error, 'unusual'):
+                kind, said, answered = 'somebody else', error.messages, replace(row, answer=replace(row.answer, ack=error.unusual))
+            elif hasattr(error, 'error_dict') and 'high_rate_ack' in error.message_dict:
+                kind, said, answered = 'high rate', error.messages, replace(row, ack=True)
+            else:
+                return None
+            asked[kind] = [each for each in said if each not in once]
+            return answered if answered != row else None
+
+        def questions(asked):
+            """{the row: {what it was asked of: the words}}."""
+            return {index: kept for index, said in asked.items() if (kept := {kind: words for kind, words in said.items() if words})}
+
+        def one_by_one():
+            asked, refused = defaultdict(dict), {}
+            for index, row in enumerate(rows):
+                while row is not None:
+                    try:
+                        with transaction.atomic():
+                            feeding_services.record_feeding(
+                                self.user, unit=row.unit, day=day, feed=row.feed, amount_kg=row.amount_kg, time=at, meals=meals, notes=row.notes,
+                                ack=row.ack, target=row.target, withdrawal_ack=row.withdrawal_ack, answer=replace(row.answer, opened=opened))
+                        break
+                    except ValidationError as error:
+                        row = ticked(row, error, asked[index])
+                        if row is None:
+                            refused[index] = error.messages
+            return {**left(questions(asked), refused), 'left open': opened == day < today,
+                    'of somebody else': [index for index, row in enumerate(rows) if shown[row.unit.pk, row.target] != since[row.unit.pk, row.target]]}
+
+        def together():
+            """The round, its questions ticked as they come."""
+            given, asked, changes, ack = list(rows), defaultdict(dict), {}, ''
+            while True:
+                self.locks.clear()
+                try:
+                    done = feeding_services.record_feeding_round(self.user, day=day, rows=given, time=at, meals=meals, opened=opened, ack=ack)
+                    break
+                except services.RowsRefused as error:
+                    answers = {index: ticked(given[index], each, asked[index]) for index, each in error.rows.items()}
+                    changes.update({index: each.change for index, each in error.rows.items() if isinstance(each, withdrawal.WithdrawalChanged)})
+                    if not any(answers.values()):
+                        step.together = {'refused': {index: each.messages for index, each in error.rows.items()}}
+                        raise
+                    given = [answers.get(index) or row for index, row in enumerate(given)]
+                except ValidationError as error:
+                    if getattr(error, 'unusual', ack) == ack:
+                        raise
+                    ack = error.unusual
+            self.tally['feedings asked of a withdrawal'] += bool(changes)
+            self.tally['feedings left open'] += bool(ack)
+            self.tally['feedings asked of a high rate'] += any('high rate' in said for said in asked.values())
+            self.tally['feedings asked of somebody else'] += any('somebody else' in said for said in asked.values())
+            step.changed += self._as_one(changes)
+            step.together = {**left(questions(asked), {}), 'left open': bool(ack),
+                             'of somebody else': sorted(index for index, said in asked.items() if 'somebody else' in said)}
+            step.records = tuple(done)
+            return done[0]
+        step = Step(f'feedings {day:%d.%m.%Y} {at} {[(row.unit.code, row.target, row.feed.code, str(row.amount_kg)) for row in rows]}', 'maybe',
+                    day=day, units=tuple({row.unit.pk: row.unit for row in rows}.values()))
+        with transaction.atomic():
+            step.alone = one_by_one()
+            transaction.set_rollback(True)
+        self.go(step, together)
+        yield self._beside(step, rows)
+
+    def feeding(self, unit, day, kilos, at, meals, target, feed, replaces=None, by=None):
         refusal = None
         if at is not None and datetime.combine(day, at, tzinfo=self.zone[unit.pk]) > self.now:
             refusal = 'a time to come'
@@ -612,7 +784,7 @@ class RandomFarm:
         step = Step(f'feeding {unit.code} {day:%d.%m.%Y} {at} {kilos} kg {target} {feed.code}', refusal, day=day,
                     units=(unit,) if type(feed).objects.get(pk=feed.pk).feed_type == 'medicated' else ())
         return self.go(step, lambda **more: feeding_services.record_feeding(
-            self.user, unit=unit, day=day, feed=feed, amount_kg=kilos, time=at, meals=meals, target=target,
+            by or self.user, unit=unit, day=day, feed=feed, amount_kg=kilos, time=at, meals=meals, target=target,
             **({'replaces': replaces} if replaces is not None else {}), **more))
 
     def water(self):
@@ -723,15 +895,8 @@ class RandomFarm:
                 yield self._sample(unit, datetime.combine(start - DAY * rng.randint(1, 4), time(8, 15), tzinfo=self.zone[unit.pk]), D(rng.randint(40, 140)) / 10)
             yield self._course([unit], short, start, start)
             day = start + DAY * rng.randint(8, 12)
-            have = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
-            if have > 1 and not batch.species.is_cleaner_fish:
-                some = rng.randint(1, have - 1)
-                place = {'unit': unit, 'batch': batch, 'day': day}
-                yield self._operation(
-                    f'harvest {unit.code} {batch.code} {some}', 'harvest', day, [(unit, batch, 'harvest', -some, None, None, '')],
-                    lambda **more: services.record_harvest(self.user, count=some, measured_weight_kg=D(rng.randint(100, 9000)) / 10,
-                                                           facility=self.facility, **place, **more),
-                    lambda: check.assess(KIND_OF_OPERATION['harvest'], unit, day, batch, with_earliest=False, operation='harvest').fingerprint)
+            if not batch.species.is_cleaner_fish:
+                yield from self._some_harvested(unit, batch, day)
             day = min(today - DAY, day + DAY * rng.randint(0, 3))
             have = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
             if have and self.near(unit):
@@ -771,14 +936,7 @@ class RandomFarm:
             if first:
                 yield self._into(unit, to, at=moved)
             day = start + DAY * rng.randint(8, 11)
-            have = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
-            if have > 1:
-                some = rng.randint(1, have - 1)
-                yield self._operation(
-                    f'harvest {unit.code} {batch.code} {some}', 'harvest', day, [(unit, batch, 'harvest', -some, None, None, '')],
-                    lambda **more: services.record_harvest(self.user, count=some, measured_weight_kg=D(rng.randint(100, 9000)) / 10,
-                                                           facility=self.facility, unit=unit, batch=batch, day=day, **more),
-                    lambda: check.assess(KIND_OF_OPERATION['harvest'], unit, day, batch, with_earliest=False, operation='harvest').fingerprint)
+            yield from self._some_harvested(unit, batch, day)
             have = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
             if have and self.near(unit) and rng.random() < .6:
                 yield self.transfer(unit, batch, day, [(rng.choice(self.near(unit)), have)], lambda: check.assess(
@@ -799,6 +957,51 @@ class RandomFarm:
         at = rng.choice([None, self.now - timedelta(minutes=rng.randint(60, 60 * 24 * 40)), 'wrong'])
         yield self._into(unit, rng.choice([loop for loop in [None, *self.loops] if (loop.pk if loop is not None else None) != unit.system_id]),
                          at=at if at != 'wrong' else None, wrong=at == 'wrong')
+
+    def moved_twice(self):
+        """A unit put into another loop twice while fish come and go: those of a course in degree-days come to it between its moves, before
+        or after them, or leave it and come back; then the loop it is in is measured, cold, for the first time since. Only a move with
+        the fish in the unit ends the days they were not measured in (farm/water/degree_days.py)."""
+        rng, short = self.rng, next(each for each in self.medicines if each.name == 'Few degrees')
+        here = [unit for unit in self.halls if unit.pk not in self.out]
+        for (unit_id, batch_id), _have in rng.sample(self.stocked, len(self.stocked)):
+            unit, batch = next(unit for unit in self.units if unit.pk == unit_id), Batch.all_objects.select_related('species').get(pk=batch_id)
+            if unit not in here or len(here) < 2 or batch.species.is_cleaner_fish:
+                continue
+            tank = unit if rng.random() < .35 else rng.choice([each for each in here if each is not unit])
+            today, zone = self.today(unit), self.zone[unit_id]
+            # from after the last time anything of their water was measured, or the tank was moved
+            since = [UnitSystemPeriod.objects.get(unit=tank, valid_to=None).valid_from, *WaterMeasurement.objects.filter(
+                Q(point__unit__in=[unit, tank]) | Q(point__system__in=[each.system_id for each in (unit, tank) if each.system_id]),
+                temperature_c__isnull=False).order_by('-measured_at').values_list('measured_at', flat=True)[:1]]
+            first = max([today - DAY * (WINDOW - 4), *(each.astimezone(zone).date() + DAY for each in since if each is not None)])
+            if (today - first).days < 12:
+                continue
+            start = today - DAY * rng.randint(12, (today - first).days)
+            if (unit_id, batch_id) not in self.books(growth=False).at_end(start - DAY):
+                continue
+            yield self._course([unit], short, start, start)
+            days = sorted(rng.sample(range(1, (today - start).days - 1), rng.randint(3, 5)))
+            moves, where = set(rng.sample(range(len(days)), 2)), unit
+            for index, day in enumerate(start + DAY * each for each in days):
+                if index in moves:
+                    within = Tank.objects.values_list('system_id', flat=True).get(pk=tank.pk)
+                    last = [loop for loop in self.loops if loop.pk != within]
+                    yield self._into(tank, rng.choice(last if index == max(moves) else [*last, *([None] if within is not None else [])]),
+                                     at=datetime.combine(day, time(rng.randint(0, 23), 30), tzinfo=zone))
+                    continue
+                have = self.books(growth=False).at_end(day).get((where.pk, batch_id), (0,))[0]
+                to = tank if where is not tank else rng.choice(self.near(tank))
+                if have:
+                    gone = self.transfer(where, batch, day, [(to, have)], lambda where=where, day=day: check.assess(
+                        KIND_OF_OPERATION['transfer'], where, day, batch, with_earliest=False, operation='transfer').fingerprint)
+                    yield gone
+                    where = to if gone.done is not None else where
+            loop = next((loop for loop in self.loops if loop.pk == tank.system_id), None)
+            if loop is not None:
+                at = datetime.combine(start + DAY * rng.randint(days[-1] + 1, (today - start).days - 1), time(0, 5), tzinfo=zone)
+                yield self._sample(loop, at, D(rng.randint(2, 25)) / 10, said=', the first')
+            return
 
     def _into(self, unit, system, at=None, wrong=False):
         """The unit put into a system (None: out of its own) as its form does it: now, `at` a moment gone by, or for having been entered
@@ -939,7 +1142,8 @@ class RandomFarm:
         return tuple(unit for unit in self.units if unit.pk in given)
 
     # ---- taken back, and entered again ------------------------------------------------------------------------------------
-    def void(self):
+    def void(self, record=None):
+        """A record voided: this one, or any of the correction window."""
         rng, user = self.rng, self.user
         begins = min(self.today(unit) for unit in self.units) - DAY * WINDOW
         records = [*StockOperation.objects.filter(date__gte=begins).order_by('created_at', 'pk'),
@@ -949,7 +1153,7 @@ class RandomFarm:
                                              .order_by('created_at', 'pk')), min(2, len(found)))]
         if not records:
             return []
-        record = rng.choice(records)
+        record = record or rng.choice(records)
         what = type(record).__name__
         writes = {'StockOperation': services.void, 'FeedingRecord': feeding_services.void_feeding,
                   'Treatment': health_services.void_treatment, 'WaterMeasurement': water_services.void}

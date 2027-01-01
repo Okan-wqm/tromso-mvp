@@ -46,7 +46,6 @@
 }
 .card-facts div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .5rem; }
 .card-facts dt { color: var(--text-2); }
-.card-facts-long div { grid-template-columns: minmax(0, 1fr) auto; }      /* a long name beside a short figure (the alarm severity rules) */
 .card-facts dd { margin: 0; overflow-wrap: anywhere; }
 
 .card-foot {

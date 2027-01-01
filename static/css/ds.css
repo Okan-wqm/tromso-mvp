@@ -538,7 +538,7 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
    feeding and status, stands in sight without a sideways scroll. So a table takes its words' room before its frame's: a
    chip, a gauge's words, a place's name and every small line wrap; and where the screen is not wide, its cells stand a
    little closer, a row's buttons with words (and no icon beside them) stand one under the other, and the large figure is
-   the phone's. What a page then still has too much of it says as a small line under the cell it belongs to
+   a size smaller. What a page then still has too much of it says as a small line under the cell it belongs to
    (core/listprops.py `named`, .row-sub). Held by frontend/test/prodrest.pages.ts. */
 @media screen and (min-width: 640px) {
   :is(.ui-table, .data-table) :is(.ui-chip, .badge) { white-space: normal; line-height: 1.25; }
@@ -550,7 +550,7 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   .ui-table .ui-row-actions:has(.ui-btn) { flex-wrap: wrap; }
   .ui-table .ui-row-actions .ui-btn { padding-inline: var(--space-3); }
   .ui-table .ui-row-actions .ui-btn .icon { display: none; }
-  .ui-table .ui-readout { font-size: 24px; }
+  .ui-table .ui-readout { font-size: var(--fs-h2); }
   .data-table td.row-actions:has(.button, .ui-btn) { white-space: normal; }
   .data-table td.row-actions:has(.button, .ui-btn) > * { margin: 0 0 var(--space-1) var(--space-1); }
   .data-table td.row-actions :is(.button, .ui-btn) { padding-inline: var(--space-3); overflow-wrap: normal; white-space: nowrap; }

@@ -415,7 +415,7 @@ test('lists with much to say on an office screen: what a person decides on in si
       if (island) entry(island).css.forEach((sheet) => sheets.add(`<link rel="stylesheet" href="/static/islands/${sheet}">`));
       const tab = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       await tab.goto(`http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/page/${key}`);
-      await tab.waitForSelector(island ? '[data-island][data-mounted] :is(table, .ui-list-cards)' : 'main :is(table, .card-grid)');
+      await tab.waitForSelector(island ? '[data-island][data-mounted] :is(table, .ui-list-cards)' : 'main :is(table, .ui-list-cards)');
       const part = await tab.locator(island ? '[data-island]' : 'main').first().evaluate((each) => {
         each.querySelectorAll('script').forEach((script) => script.remove());
         return each.innerHTML;
@@ -460,7 +460,7 @@ test('lists with much to say on an office screen: what a person decides on in si
             }
           }
         }
-        const cards = page.querySelectorAll('.ui-list-card, .card').length;
+        const cards = page.querySelectorAll('.ui-list-card').length;
         return { page: page.dataset.page ?? '', heads, hidden, broken, cards, frame: page.clientWidth };
       }));
       assert.equal(found.length, WIDE.length * LANGUAGES.length, `${look}: every page is drawn`);

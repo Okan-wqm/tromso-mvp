@@ -858,6 +858,11 @@ class WithdrawalFloor(models.Model):
         day = day_name(self.not_before) if self.not_before else 'unknown'
         return f'{self.treatment_id} · {self.batch_id}: not before {day}'
 
+    def holds_on(self, day):
+        """Whether it still holds its fish on `day`: not lifted, and its own day not come (one without a day: until it is
+        lifted)."""
+        return self.lifted_at is None and (self.not_before is None or self.not_before > day)
+
 
 class ClosingBaseline(models.Model):
     """A withdrawal as it stood when a catch-up of probe days began that its first step did not finish

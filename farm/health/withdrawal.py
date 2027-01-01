@@ -98,7 +98,7 @@ from functools import partial
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.utils import formats
 from django.utils.translation import gettext as _, gettext_lazy, gettext_noop, ngettext
 
@@ -2081,15 +2081,15 @@ def floor_sentence(withdrawal):
     params = {'worked': shown_date(withdrawal.worked_out) if withdrawal.worked_out else '', 'why': floor.get_origin_display(),
               'when': shown_date(floor.created_at.astimezone(company_zone()).date())}
     if withdrawal.worked_out is None:                   # an end without a rule (rule 8) held past the day it gives up
-        return _('A floor (%(why)s, %(when)s) holds the fish longer. It is lifted by the platform’s administrator, who '
-                 'answers the withdrawal question first.') % params
+        return _('A floor (%(why)s, %(when)s) holds the fish longer. Whoever may edit treatments can lift it on Treatments, '
+                 'where the withdrawal question is asked first.') % params
     if floor.not_before is None:
         return _('Held without an end by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: '
-                 'the end it had was unknown and is kept. The floor is lifted by the platform’s administrator, who '
-                 'answers the withdrawal question first.') % params
+                 'the end it had was unknown and is kept. Whoever may edit treatments can lift the floor on Treatments, '
+                 'where the withdrawal question is asked first.') % params
     return _('Held to %(floor)s by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: the end it '
-             'had is kept. The floor ends by itself on that day, or is lifted before by the platform’s '
-             'administrator, who answers the withdrawal question first.') % {
+             'had is kept. The floor ends by itself on that day. Whoever may edit treatments can lift it before on '
+             'Treatments, where the withdrawal question is asked first.') % {
         **params, 'floor': shown_date(floor.not_before)}
 
 
@@ -2300,10 +2300,17 @@ def floors():
                 .select_related('treatment__medicine', 'batch').order_by('pk'))
 
 
+def holding_floors():
+    """The `floors` that still hold somebody: their own day has not come on the clock of the course's units."""
+    found = floors()
+    prefetch_related_objects(found, 'treatment__units__production_department__site')
+    return [floor for floor in found if floor.holds_on(earliest_today(floor.treatment.units.all()))]
+
+
 def floors_said(treatments):
-    """{treatment id: [sentence]} for the Treatments list: every floor its withdrawals ever had, the oldest first, the lifted
-    and the passed ones too (a floor is evidence of why an end did not move earlier; the cross check's XCK-7): the day, when
-    and why it was set, what moved the end (as stored), and who lifted it, when and why. Those the person may read
+    """{treatment id: [(WithdrawalFloor, sentence)]} for the Treatments list: every floor its withdrawals ever had, the oldest
+    first, the lifted and the passed ones too (a floor is evidence of why an end did not move earlier; the cross check's XCK-7):
+    the day, when and why it was set, what moved the end (as stored), and who lifted it, when and why. Those the person may read
     (sealed with the course and the batch), in one query."""
     found = defaultdict(list)
     for floor in WithdrawalFloor.objects.filter(treatment_id__in=[treatment.pk for treatment in treatments]).select_related(
@@ -2318,7 +2325,7 @@ def floors_said(treatments):
             text += ' ' + _('Lifted on %(when)s by %(name)s: %(reason)s') % {
                 'when': shown_date(floor.lifted_at.astimezone(company_zone()).date()),
                 'name': floor.lifted_by.get_username(), 'reason': floor.lift_reason}
-        found[floor.treatment_id].append(text)
+        found[floor.treatment_id].append((floor, text))
     return found
 
 

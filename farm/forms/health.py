@@ -25,7 +25,7 @@ from ..models.species import in_reading_order
 from ..stock.dates import site_earliest, site_today, sites_of, too_old
 from ..stock.read import day_shown, offered_day
 from ..stock.services import refuse_withheld
-from .stock import DATE, DECIMAL, NOTES, Acknowledged, EventChoice, ServiceErrors, handling_ack_field
+from .stock import DATE, DECIMAL, NOTES, Acknowledged, EventChoice, ServiceErrors, VoidForm, handling_ack_field
 
 
 def supplier_label(supplier):
@@ -518,3 +518,13 @@ class LiceCountForm(ServiceErrors, BoundedModelForm):
             user, unit=data['unit'], day=data['date'], fish_counted=data['fish_counted'],
             adult_females=data['adult_females'], mobile=data['mobile'], attached=data['attached'],
             notes=data['notes'], token=data['token'])
+
+
+class FloorLiftForm(VoidForm):
+    """The stock's void form, said of a floor under a medicine withdrawal that is lifted (farm.health.views.lift_floor)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['reason'].label = _('Reason for lifting')
+        self.fields['reason'].help_text = _('E.g. “the vet confirmed that the earlier end is right”. The floor stays with its '
+                                            'treatment, lifted, with this reason and your name.')

@@ -1,11 +1,12 @@
-"""Two things of the medicine withdrawals that could be done or seen on the server alone, on their page (1.1.2027):
+"""Three things of the medicine withdrawals that could be done or seen on the server alone, on their pages (1.1.2027):
 
 - a closed temperature day worked out again (Water chemistry › Temperature days; `manage.py probe_days correct` before);
+- a floor under a withdrawal lifted (Treatments; `manage.py withdrawal_floors lift` before);
 - a catch-up of the closing under way said (Temperature days; the heartbeat's line alone before).
 
-The write stays the service's (farm/water/services.py `correct_probe_day`), through the withdrawal guard: its question is asked
-on the page before anything is written, and what is asked, refused and stored is what every other page that goes through the
-guard asks, refuses and stores."""
+Both writes stay the services' (farm/water/services.py `correct_probe_day`, farm/health/services.py `lift_floor`), through the
+withdrawal guard: its question is asked on the page before anything is written, and what is asked, refused and stored is what
+every other page that goes through the guard asks, refuses and stores."""
 import threading
 from datetime import timedelta
 from unittest import mock
@@ -24,16 +25,18 @@ from sensors.models import Binding
 from sensors.provider import PROVIDER
 
 from .. import withdrawal_gate as gate
-from ..health import withdrawal
-from ..models import ProbeDay, ProductionDepartment, Site, WithdrawalAcknowledgement
+from ..health import services as health_services, withdrawal
+from ..models import ProbeDay, ProductionDepartment, Site, WithdrawalAcknowledgement, WithdrawalFloor
 from ..stock.dates import local_today, shown_date
 from ..water import services
 from .helpers import may_record, point_of, role
 from .test_degree_days_sources import SourcesCase
+from .test_gone_past import GonePastTestCase
 from .test_probe_day_catch_up import CatchUpCase, Ticking
 from .test_stock import make_species, make_unit, stock_fish
+from .test_withdrawal_locks import bath_of
 
-DAYS, AGAIN = 'farm:temperature_days', 'farm:temperature_day_again'
+DAYS, TREATMENTS, AGAIN, LIFT = 'farm:temperature_days', 'farm:treatments', 'farm:temperature_day_again', 'farm:floor_lift'
 WHY = 'the sensor hung in another tank'
 GO_ON = 'Go on despite these warnings'
 
@@ -203,6 +206,88 @@ class DayAgainTests(OnScreen, SourcesCase):
         self.assertEqual(ProbeDay.objects.filter(voided_at=None).count(), 4)
 
 
+class FloorTests(OnScreen, GonePastTestCase):
+    """A bath 9 days ago with one day of withdrawal, over long since; a floor holds its fish for 3 days more."""
+
+    def setUp(self):
+        super().setUp()
+        self.course = self.treat(self.medicine(days=1), 9, 9)
+        self.floor = self.floor_at(self.course, -3)
+        self.address = reverse(LIFT, args=[self.floor.pk])
+
+    def floor_at(self, course, days_ago):
+        moved = withdrawal.Moved(course, self.batch.pk, self.day(days_ago), withdrawal.end_of(course, self.batch.pk))
+        with gate.opened('test fixture: a floor of a landing'):
+            return health_services.set_floors([moved], 'landing', 'A new rule.')[0]
+
+    def as_it_was(self):
+        self.floor.refresh_from_db()
+        self.assertEqual((self.floor.lifted_at, self.floor.lifted_by, self.floor.lift_reason), (None, None, ''))
+        self.assertEqual(WithdrawalAcknowledgement.objects.count(), 0)
+        self.assertEqual(len(self.held()), 1)
+
+    def test_the_question_is_asked_first_and_the_answer_is_kept(self):
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse(TREATMENTS), {'ui': look}).content.decode()
+            self.assertIn(self.address, page)
+            self.assertIn(f'Lift the floor of {self.batch.code}', page)
+        self.assert_says(self.address, f'With the floor, no harvest before {shown_date(self.day(-3))}',
+                         f'By the days counted: harvest from {shown_date(self.day(7))}', 'A new rule.')
+        change = self.asked(self.address)
+        self.assertEqual([warning.warning for warning in change.warnings], ['released'])
+        back = f'{reverse(TREATMENTS)}?show=floor'
+        answer = self.client.post(self.address, {'reason': WHY, 'withdrawal_ack': change.fingerprint},
+                                  query_params={'next': back})
+        self.assertRedirects(answer, back, fetch_redirect_response=False)
+        self.assertIn(f'The floor is lifted. The withdrawal of {self.batch.code}', said(answer))
+        self.floor.refresh_from_db()
+        self.assertEqual((self.floor.lifted_by, self.floor.lift_reason, self.held()), (self.user, WHY, []))
+        [kept] = WithdrawalAcknowledgement.objects.all()
+        self.assertEqual((kept.warning, kept.record_type, kept.record_id, kept.created_by),
+                         ('released', 'withdrawal floor', str(self.floor.pk), self.user))
+        page = self.client.get(reverse(TREATMENTS), {'ui': 'classic'})
+        self.assertContains(page, f'by {self.user.get_username()}: {WHY}')
+        self.assertNotContains(page, self.address)
+        again = self.client.post(self.address, {'reason': 'once more'})
+        self.assertContains(again, 'This floor is already lifted.', status_code=422)
+        self.floor.refresh_from_db()
+        self.assertEqual(self.floor.lift_reason, WHY)
+
+    def test_nothing_is_written_without_the_right_or_without_a_reason(self):
+        client = self.refused_without(self.address, ['view_treatment'])
+        page = client.get(reverse(TREATMENTS), {'ui': 'classic'})
+        self.assertContains(page, 'A new rule.')                                 # the floor itself is read
+        self.assertNotContains(page, self.address)
+
+    def test_what_changed_since_the_question_is_asked_again(self):
+        seen = self.asked(self.address).fingerprint
+        other = self.treat(self.medicine(name='Alpha Max vet.', days=7), 7, 7)   # holds the same fish one day more
+        self.assertTrue(other)
+        answer = self.client.post(self.address, {'reason': WHY, 'withdrawal_ack': seen})
+        self.assertContains(answer, 'The warnings changed since the form was shown', status_code=422)
+        self.floor.refresh_from_db()
+        self.assertIsNone(self.floor.lifted_at)
+
+    def test_where_a_second_person_must_approve_it_is_said_and_refused(self):
+        self.refused_for_a_second_person(self.address)
+
+    def test_the_list_finds_the_floors_that_hold_somebody_and_offers_no_other(self):
+        over = self.treat(self.medicine(name='Alpha Max vet.', days=1), 8, 8)
+        gone = self.floor_at(over, -1)
+        with gate.opened('test fixture: a floor whose day has come'), rewriting(WithdrawalFloor):
+            WithdrawalFloor.objects.filter(pk=gone.pk).update(not_before=self.today)
+        page = self.client.get(reverse(TREATMENTS), {'ui': 'classic'})
+        self.assertEqual({row['treatment'].pk: [url.split('?')[0] for _batch, url in row['lift_urls']] for row in page.context['rows']},
+                         {over.pk: [], self.course.pk: [self.address]})
+        held = self.client.get(reverse(TREATMENTS), {'show': 'floor', 'ui': 'classic'})
+        self.assertEqual([row['treatment'].pk for row in held.context['rows']], [self.course.pk])
+        self.assert_same_in_both_looks(TREATMENTS, show='floor')
+
+    def test_the_withdrawal_itself_says_where_its_floor_is_lifted(self):
+        [held] = self.held()
+        self.assertIn('Whoever may edit treatments can lift it before on Treatments', withdrawal.describe(held))
+
+
 class CatchUpTests(OnScreen, CatchUpCase):
     def setUp(self):
         super().setUp()
@@ -226,6 +311,16 @@ class CatchUpTests(OnScreen, CatchUpCase):
         self.assertEqual(self.page().context['catching_up'], [])
         for look in ('classic', 'next'):
             self.assertNotContains(self.page(look), 'catching up after a stop')
+
+    def test_the_dialog_that_lifts_a_floor_says_it_too(self):
+        course = self.treat(self.medicine(days=1), 9, 9)
+        moved = withdrawal.Moved(course, self.batch.pk, self.day(-3), withdrawal.end_of(course, self.batch.pk))
+        with gate.opened('test fixture: a floor of a landing'):
+            [floor] = health_services.set_floors([moved], 'landing', 'A new rule.')
+        address, warning = reverse(LIFT, args=[floor.pk]), 'its next step can set a floor lifted now again'
+        self.assertNotContains(self.client.get(address), warning)
+        services.catch_up_probe_days(self.at(1), days=1, budget=1, clock=Ticking(1))
+        self.assert_says(address, warning)
 
 
 class TwoPeopleAtOnceTests(TransactionTestCase):
@@ -278,6 +373,20 @@ class TwoPeopleAtOnceTests(TransactionTestCase):
                 first.join(60)
                 second.join(60)
         return {name: answer.status_code for name, answer in answers.items()}, answers
+
+    def test_one_floor_is_lifted_once(self):
+        course = bath_of(self.boss, self.unit, self.today - timedelta(days=9), days=1)
+        moved = withdrawal.Moved(course, self.batch.pk, self.today + timedelta(days=3), withdrawal.end_of(course, self.batch.pk))
+        [floor] = health_services.set_floors([moved], 'landing', 'A new rule.')
+        address = reverse(LIFT, args=[floor.pk])
+        client = Client()
+        client.force_login(self.boss)
+        seen = client.post(address, {'reason': WHY}).context['form'].withdrawal_change.fingerprint
+        codes, answers = self.both(address, {'reason': WHY, 'withdrawal_ack': seen})
+        self.assertEqual(codes, {'boss': 302, 'other': 422})
+        self.assertContains(answers['other'], 'This floor is already lifted.', status_code=422)
+        floor.refresh_from_db()
+        self.assertEqual((floor.lifted_by, WithdrawalAcknowledgement.objects.count()), (self.boss, 1))
 
     def test_one_day_is_worked_out_again_once(self):
         with gate.opened('test fixture: a closed day straight in the database'):

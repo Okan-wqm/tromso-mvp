@@ -60,6 +60,7 @@ ROUTE_RECORDS = {
     'farm:stock_void': 'farm.StockOperation', 'farm:stock_batch': 'farm.Batch', 'farm:feeding_record': 'farm.Tank',
     'farm:feeding_void': 'farm.FeedingRecord', 'farm:water_unit_chart': 'farm.Tank',
     'farm:water_void': 'farm.WaterMeasurement', 'farm:temperature_day_again': 'farm.ProbeDay',
+    'farm:floor_lift': 'farm.WithdrawalFloor',
     'farm:treatment_last_day': 'farm.Treatment', 'farm:treatment_void': 'farm.Treatment',
     'farm:treatment_paperwork': 'farm.Treatment', 'inventory:take': 'farm.Treatment',
     'farm:healthevent_void': 'farm.HealthEvent', 'farm:lice_void': 'farm.LiceCount',

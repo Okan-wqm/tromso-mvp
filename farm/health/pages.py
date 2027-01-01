@@ -17,7 +17,7 @@ from core.people import recorder
 from core.templatetags.dates import company_clock, site_clock
 
 from .. import words
-from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, unit_voidable, withdrawal_reason
+from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, lift_label, unit_voidable, withdrawal_reason
 
 DASH = '–'
 
@@ -142,6 +142,7 @@ def treatments_props(request, context):
             if row['last_day_url']:
                 actions.append(L.link(row['last_day_url'], str(words.GIVEN_AS_PLANNED if row['last_day_open'] else words.LAST_DAY),
                                       'calendar', labelled=True))
+            actions += [L.link(url, lift_label(batch), 'calendar', labelled=True) for batch, url in row['lift_urls']]
             if row['void_url'] and unit_voidable(treatment):
                 actions.append(L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True))
         elif row['again_url']:
@@ -167,6 +168,7 @@ def treatments_props(request, context):
         L.choice('show', str(words.SHOW), params['show'], [('', str(words.ALL_TREATMENTS)),
                                                      (context['under_withdrawal'], str(words.UNDER_WITHDRAWAL_TODAY)),
                                                      (context['last_day'], str(words.LAST_DAY_TO_CONFIRM)),
+                                                     (context['by_a_floor'], str(words.HELD_BY_A_FLOOR)),
                                                      (context['vaccinations'], str(words.VACCINATIONS))]),
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),

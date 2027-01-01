@@ -20,8 +20,11 @@ from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db.models.functions import Now
+from django.utils.formats import date_format
+from django.utils.translation import gettext as _, ngettext
 
 from core import elapsed
+from core.dates import company_zone
 
 from .models import AlarmWorkerStatus, WorkerState
 
@@ -78,6 +81,30 @@ class Watch:
     @property
     def checked(self):
         return not self.reason
+
+    @property
+    def said(self):
+        """Why the alarms are not checked or not sent, since when, in words ('' while they are): the pages' notice
+        (templates/alarms/_watch_notice.html) and the Control centre's sign."""
+        if self.checked:
+            return ''
+        words = {'since': date_format(self.since.astimezone(company_zone()), 'DATETIME_FORMAT') if self.since else '',
+                 'steps': self.failed_steps, 'count': self.row.undeliverable if self.row is not None else 0}
+        return {
+            NEVER: _('The alarms are NOT being checked: no alarm worker has run here. No alarm is raised and nobody is told.'),
+            STOPPED: _('The alarms are NOT being checked since %(since)s: the alarm worker stopped. No alarm is raised and nobody is '
+                       'told until it runs again.'),
+            STALE: _('The alarms are NOT being checked since %(since)s: the alarm worker does not answer. No alarm is raised and '
+                     'nobody is told until it runs again.'),
+            SENDER: _("The alarm notifications are NOT being sent since %(since)s: the alarm worker's sender does not answer. The "
+                      'alarms are raised and listed, but nobody is told.'),
+            UNDELIVERABLE: ngettext(
+                '%(count)s critical notification cannot be delivered, queued %(since)s: its people are NOT reached. Look at the open '
+                'alarms and tell them another way.',
+                '%(count)s critical notifications cannot be delivered, the oldest queued %(since)s: their people are NOT reached. '
+                'Look at the open alarms and tell them another way.', words['count']),
+            FAILING: _('Part of the alarms is NOT being checked since %(since)s: these steps of the alarm worker fail: %(steps)s.'),
+        }[self.reason] % words
 
     @property
     def error(self):

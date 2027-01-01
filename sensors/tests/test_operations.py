@@ -390,7 +390,7 @@ class KeptLossAckTests(SensorsCase):
         from sensors import pages
         self.client.force_login(user)
         tiles = {str(tile['label']): tile for tile in self.client.get(reverse('sensors:home')).context['state_tiles']}
-        return pages._state_tile(tiles[self.LABEL], timezone.now())
+        return pages.state_tile(tiles[self.LABEL], timezone.now())
 
     def test_a_loss_not_acknowledged_is_critical_whatever_its_age_and_leads_to_the_page_that_acknowledges_it(self):
         self.status.kept_lost_at = timezone.now() - timedelta(days=30)

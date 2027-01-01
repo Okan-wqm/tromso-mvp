@@ -1,19 +1,27 @@
 """The Control centre (core.control, config.control): every table of the database viewer is in one area, what no page does is said in
 words and no words outlive their gap, an area whose reader fails says so and takes no other's answer with it, and the pages are for
 who may browse the database."""
+import ast
 from dataclasses import fields
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from config import control as words
-from core import control, database, datamap, deleted, query, sealing
+from core import control, database, datamap, dates, deleted, query, sealing
 from core.testing import LookPages
-from farm.models import ProductionDepartment, Site
+from farm.health import diseases
+from farm.models import Equipment, EquipmentType, ProductionDepartment, Site, System
+from farm.tests.helpers import leave_without_site, stock_fish
+from farm.tests.test_stock import make_unit
 
 BOARD = reverse('core:control_board')
 
@@ -157,7 +165,7 @@ class ControlTests(LookPages, TestCase):
 
 
 class SignTests(TestCase):
-    """An area is "In order" only where its own pages warn of nothing, and what is counted is what there is."""
+    """An area has "Nothing waiting" only where its own pages warn of nothing, and what is counted is what there is."""
 
     @classmethod
     def setUpTestData(cls):
@@ -172,7 +180,7 @@ class SignTests(TestCase):
             return [(sign.status, str(sign.text)) for sign in control.signs_of(area, self.admin)[1]]
 
     def test_every_list_the_storage_page_warns_from_has_its_words(self):
-        """A warning added to the store's overview and not here would stand under "In order"."""
+        """A warning added to the store's overview and not here would stand under "Nothing waiting"."""
         from inventory.read import Overview, SiteItem
         warned = {field.name for field in fields(Overview) if isinstance(getattr(Overview(), field.name), list)}
         self.assertEqual(set(words.STORAGE), warned - {'site_items'})
@@ -186,7 +194,7 @@ class SignTests(TestCase):
                          site_items=[SimpleNamespace(uncovered=3, expired_used=0), SimpleNamespace(uncovered=0, expired_used=2)])
         lines = [SimpleNamespace(status=status) for status in ('critical', 'warning', 'warning', 'ok')]
         with mock.patch('inventory.read.overview', lambda: found), mock.patch('farm.health.read.waiting_for_store', lambda day: [1]), \
-                mock.patch('inventory.feed_plan.plan', lambda: SimpleNamespace(lines=lines)):
+                mock.patch('inventory.feed_plan.plan', lambda: SimpleNamespace(lines=lines, seen=SimpleNamespace(stays=[]))):
             self.assertEqual(self.said('storage'), [
                 ('critical', '1 feed to order now'), ('warning', '1 lot past its expiry date'), ('warning', '1 feed fed and never delivered'),
                 ('warning', '2 items below their reorder level'), ('warning', '1 place over its capacity'),
@@ -195,12 +203,10 @@ class SignTests(TestCase):
                 ('warning', '1 item fed from an expired lot'), ('warning', '1 treatment waiting for its medicine'),
                 ('warning', '2 feeds to look at in the feed plan')])
 
-    def test_an_empty_store_is_in_order(self):
+    def test_nothing_waits_in_an_empty_store(self):
         self.assertEqual(self.said('storage'), [])
 
     def test_a_site_with_fish_that_no_report_is_known_of_is_not_in_order(self):
-        from farm.tests.helpers import stock_fish
-        from farm.tests.test_stock import make_unit
         self.assertEqual(self.said('reports'), [])
         hall = ProductionDepartment.objects.create(site=Site.objects.create(name='Bergen', code='BG'), name='Hall', code='HA')
         stock_fish(self.admin, make_unit('T-01', hall), 100, '50', days_ago=5)
@@ -218,13 +224,157 @@ class SignTests(TestCase):
         found = SimpleNamespace(**{**{name: getattr(found, name) for name in dir(found) if not name.startswith('_')},
                                    'alarms': 0, 'critical': 2, 'unreadable': 3, 'warning': 1})
         with mock.patch('alarms.read.attention', lambda: found):
-            self.assertEqual(self.said('facility'), [('critical', '2 units critical'), ('critical', '3 units cannot be read'),
+            self.assertEqual(self.said('facility')[:3], [('critical', '2 units critical'), ('critical', '3 units cannot be read'),
                                                      ('warning', '1 unit with a warning')])
 
     def test_a_forgotten_clock_out_needs_a_look(self):
         self.assertEqual(self.said('people'), [])
         with mock.patch('hr.read.muster', lambda moment, limit: (4, [], 2)):
             self.assertEqual(self.said('people'), [('warning', '2 forgotten clock-outs')])
+
+
+    def test_alarms_nobody_checks_are_the_first_sign_in_the_words_of_the_alarms_page(self):
+        """Review 2, V1: with no alarm worker the board said "In order" over the Alarms page's "NOT being checked"."""
+        first = self.said('alarms')[0]
+        self.assertEqual((first[0], first[1][:33]), ('critical', 'The alarms are NOT being checked:'))
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('alarms:alarm_list')), first[1])
+
+    def test_every_reason_the_alarms_are_not_checked_has_its_words(self):
+        from alarms import watch
+        since = timezone.now()
+        for reason in (watch.NEVER, watch.STOPPED, watch.STALE, watch.FAILING, watch.SENDER, watch.UNDELIVERABLE):
+            with self.subTest(reason=reason):
+                found = watch.Watch(reason, since, since, since, None, 'outbox', SimpleNamespace(undeliverable=2, last_error=''))
+                with mock.patch('alarms.watch.state', lambda: found):
+                    self.assertEqual(self.said('alarms')[0], ('critical', found.said))
+                self.assertIn('NOT', found.said)
+        self.assertEqual(watch.Watch('', since, since, None, None).said, '')
+
+    def test_alarms_that_are_checked_and_not_sent_need_a_look(self):
+        from alarms import watch
+        now = timezone.now()
+        with mock.patch('alarms.watch.state', lambda: watch.Watch('', now, now, None, None)):
+            self.assertEqual(self.said('alarms')[0], ('warning', 'Nothing is sent until the push transport is connected.'))
+            with mock.patch('alarms.transports.connected_channels', lambda: ['push']):
+                self.assertNotIn('Nothing is sent', str(self.said('alarms')))
+
+    def test_recurring_tasks_whose_day_is_not_made_need_a_look(self):
+        """Review 2, V2."""
+        from tasks.models import TaskSeries
+        self.assertEqual(self.said('tasks'), [])
+        day = dates.company_today() - timedelta(days=3)
+        TaskSeries.objects.create(title='Check the oxygen', site=Site.objects.create(name='Bergen', code='BG'), starts_on=day,
+                                  generated_until=day, frequency='daily', interval=1)
+        self.assertEqual(self.said('tasks'), [('warning', '1 recurring task not planned up to today')])
+
+    def test_a_feed_plan_that_does_not_count_a_batch_is_not_in_order(self):
+        """Review 2, V5: "no feed to order" over a batch whose need is not counted."""
+        hall = ProductionDepartment.objects.create(site=Site.objects.create(name='Bergen', code='BG'), name='Hall', code='HA')
+        stock_fish(self.admin, make_unit('T-01', hall), 1000, '50', days_ago=5)
+        self.assertEqual(self.said('storage'), [('critical', '1 batch whose feed need is not counted')])
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('inventory:feed_plan'), {'ui': 'next'}), 'is not counted to its horizon')
+
+    def test_what_hangs_in_the_air_of_the_farm_s_structure_is_counted_as_its_lists_count_it(self):
+        site = Site.objects.create(name='Bergen', code='BG')
+        hall = ProductionDepartment.objects.create(site=site, name='Hall', code='HA')
+        self.assertEqual(self.said('facility'), [])
+        leave_without_site(ProductionDepartment.objects.create(name='Shed', code='SH', site=site))
+        System.objects.create(name='RAS 1', code='R1', site=site, type='hatchery')
+        pump = Equipment.objects.create(name='Pump', code='P1', production_department=hall, equipment_type=EquipmentType.objects.first())
+        # a link to a deleted system stays, and its pump serves none (EquipmentSystem)
+        gone = System.objects.create(name='RAS 2', code='R2', site=site, type='hatchery')
+        pump.system_links.create(system=gone)
+        System.objects.filter(pk=gone.pk).update(is_deleted=True, deleted_at=timezone.now())
+        self.assertEqual(self.said('facility'), [
+            ('warning', '1 production department on no site'), ('warning', '1 system in no department'),
+            ('warning', '1 system with no water flow stated'), ('warning', '1 piece of equipment in no system')])
+        self.client.force_login(self.admin)
+        with sealing.as_viewer(self.admin):
+            for sign in control.signs_of(words.AREAS[0], self.admin)[1]:
+                with self.subTest(sign=sign.text):
+                    self.assertEqual(self.client.get(sign.url).status_code, 200)
+        self.assertContains(self.client.get(reverse('farm:equipment_list'), {'system': 'none'}), 'Pump')
+
+    def test_a_listed_disease_mattilsynet_was_not_told_of_is_red(self):
+        from farm.models import HealthEvent
+        self.assertEqual(self.said('health'), [])
+        site = Site.objects.create(name='Bergen', code='BG')
+        HealthEvent.objects.create(site=site, date=dates.company_today(), kind='lab_result', diagnosis=diseases.NOTIFIABLE[0],
+                                   confirmation='suspected')
+        self.assertEqual(self.said('health')[0], ('critical', '1 listed disease to notify Mattilsynet of'))
+
+    def test_sites_behind_on_their_controls_and_courses_with_no_end_need_a_look(self):
+        with mock.patch('farm.health.controls.behind', lambda: [1, 2]), mock.patch('farm.health.withdrawal.unresolved', lambda: [1]):
+            self.assertEqual(self.said('health'), [('warning', '2 sites behind on their health controls'),
+                                                   ('warning', '1 old course whose withdrawal has no known end')])
+
+    def test_fish_with_no_water_value_need_a_look(self):
+        self.assertEqual(self.said('water'), [])
+        hall = ProductionDepartment.objects.create(site=Site.objects.create(name='Bergen', code='BG'), name='Hall', code='HA')
+        stock_fish(self.admin, make_unit('T-01', hall), 1000, '50', days_ago=5)
+        self.assertIn(('warning', '1 unit with fish and no water value'), self.said('water'))
+
+
+# Every warning a page writes above its list or its chart (core.listprops.notice with the tone "warning" or "critical"): the area of
+# the board that has its sign, or why it has none. A notice added to a page is put here, so no area says "Nothing waiting" over it.
+SHOWN = 'of what this page shows now, not of the farm'
+FIGURES = 'a reservation on the figures of this page, said of the same batches by the feed plan’s sign'
+NOTICES = {
+    'alarms/pages.py': {"'clipped'": SHOWN},
+    'experiments/resources.py': {"'ending'": 'an experiment’s people are told on its page; the board names no experiment'},
+    'farm/feeding/pages.py': {"'flagged'": 'what the program does not do yet', "'clipped'": SHOWN},
+    'farm/harvest/batch_plan.py': {"'stand-in'": FIGURES},
+    'farm/harvest/plan_page.py': {"'stand-in'": FIGURES, "'outside-table'": FIGURES},
+    'farm/health/lists.py': {"'notify'": 'health', "f'notify-{event.pk}'": 'health', "f'controls-{at}'": 'health'},
+    'farm/health/pages.py': {"'unresolved'": 'health', "f'unresolved-{at}'": 'health'},
+    'farm/resources/equipment.py': {"'unlinked'": 'facility'},
+    'farm/resources/production_department.py': {"'without-site'": 'facility'},
+    'farm/resources/system.py': {"'without-department'": 'facility', "'water-flow'": 'facility'},
+    'farm/resources/water_limit.py': {"'missing'": 'water'},
+    'farm/resources/water_point.py': {"f'share-{note.owner.pk}'": 'water'},
+    'farm/water/days_next.py': {"f'catching-up-{at}'": 'water'},
+    'farm/water/page_next.py': {"'sensors-failed'": 'water', "'clipped'": SHOWN},
+    'inventory/feed_plan_page.py': {"'incomplete'": 'storage', "'no-target'": 'storage', "'short'": 'storage', "'stand-in'": 'storage',
+                                    "'outside-table'": 'storage', 'key': 'storage'},
+    'sensors/lists.py': {"'uncovered'": 'sensors'},
+    'sensors/pages.py': {"'not-sent'": 'alarms'},
+    'tasks/resources.py': {"'unplanned'": 'tasks'},
+}
+
+
+class NoticeTests(SimpleTestCase):
+    def found(self):
+        """{file: {key as written}} of the notices whose tone is, or may be, warning or critical."""
+        found = {}
+        for app in settings.INSTALLED_APPS:
+            for path in sorted((settings.BASE_DIR / app).rglob('*.py')) if '.' not in app else ():
+                if 'test' in path.name or {'tests', 'migrations'} & set(path.parts):
+                    continue
+                for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+                    if not (isinstance(node, ast.Call) and ast.unparse(node.func) in ('L.notice', 'listprops.notice') and len(node.args) > 1):
+                        continue
+                    tones = {each.value for each in ast.walk(node.args[1]) if isinstance(each, ast.Constant)}
+                    if not tones or tones & {'warning', 'critical'}:          # none written: a variable, which may be either
+                        found.setdefault(path.relative_to(settings.BASE_DIR).as_posix(), set()).add(ast.unparse(node.args[0]))
+        return found
+
+    def test_every_warning_a_page_writes_has_its_sign_or_its_reason(self):
+        self.assertEqual(self.found(), {path: set(keys) for path, keys in NOTICES.items()})
+
+    def test_an_area_named_has_a_reader(self):
+        watched = {area.key for area in control.areas() if area.signs is not None}
+        named = {said for keys in NOTICES.values() for said in keys.values() if ' ' not in said}
+        self.assertEqual(named - watched, set())
+
+
+class RowsTests(SimpleTestCase):
+    def test_about_goes_before_more_than(self):
+        """Review 2, V13: "more than" an estimate, which may be too high, is not known."""
+        for more, estimated, said in ((False, False, '5'), (True, False, '&gt; 5'), (False, True, '≈ 5'), (True, True, '≈ 5')):
+            with self.subTest(more=more, estimated=estimated):
+                self.assertEqual(render_to_string('core/_rows.html', {'counts': {'rows': 5, 'more': more, 'estimated': estimated}}).strip(), said)
 
 
 class QuickCountTests(TestCase):

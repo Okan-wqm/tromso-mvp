@@ -166,7 +166,7 @@ READS_ALLOWED = {
     ('farm/resources/feed.py', 'FeedingRecord'): 2,
     ('farm/resources/assignment_tab.py', 'Batch'): 3,
     ('farm/resources/harvest_plan.py', 'StockMovement'): 1,
-    ('farm/resources/health_event.py', 'HealthEvent'): 5,
+    ('farm/resources/health_event.py', 'HealthEvent'): 3,
     ('farm/resources/medicine.py', 'Treatment'): 2,
     ('farm/resources/species.py', 'StockMovement'): 2,
     ('farm/stock/integrity.py', 'HandlingAcknowledgement'): 2,

@@ -58,6 +58,18 @@ class ControlsTests(HealthTestCase):
     def of_form(self, form):
         self.bergen.production_form = form
 
+    def test_the_sites_behind_are_those_of_a_form_a_rule_is_for(self):
+        """What the Control centre counts (config.control), as the site's own line says it."""
+        changes = {self.bergen.pk: [(date(2025, 11, 1), 0, None, 100000)]}
+        with mock.patch.object(controls.stock_read, 'production_changes', return_value=changes), \
+                mock.patch.object(controls, 'site_today', return_value=date(2026, 9, 30)):
+            self.assertEqual(controls.behind(), [self.bergen])
+            for month in range(1, 9):
+                self.visit(date(2026, month, 5))
+            self.assertEqual(controls.behind(), [])
+            Site.objects.filter(pk=self.bergen.pk).update(production_form='other')
+            self.assertEqual(controls.behind(), [])
+
     def test_the_year_is_counted_against_the_rule_of_the_form_and_the_fish(self):
         for month in range(1, 8):
             self.visit(date(2026, month, 5))

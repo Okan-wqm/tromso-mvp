@@ -222,6 +222,20 @@ def how_line():
              'delivery time − the order margin. Expired lots are counted in the stock, and said.')
 
 
+def doubts(stays):
+    """The batches of a person's own reading of the plan (`plan.seen.stays`, or those of a site) whose need is not counted whole, or
+    is counted with a reservation, each under the key of the notice that says it. The page's notices and the Control centre's signs
+    (config.control) both read it."""
+    return {
+        'incomplete': [stay for stay in stays if stay.why],
+        'no-target': [stay for stay in stays if stay.target_g is None and stay.site is not None and stay.planned is not None
+                      and stay.departure is None],
+        'short': [stay for stay in stays if stay.short_of_target],
+        'stand-in': [stay for stay in stays if temperature_note(stay)],
+        'outside-table': [stay for stay in stays if stay.planned is not None and stay.planned.outside_days],
+        'plans-not-counted': [stay for stay in stays if stay.planned is not None and stay.planned.not_counted]}
+
+
 def notices(request, plan, site_id=None):
     """What the plan does not count, the batches counted without a target and those whose need stops early: of the
     person's own reading (`plan.seen`, through the sealed managers), so a batch, a protocol or a temperature the seal
@@ -232,14 +246,14 @@ def notices(request, plan, site_id=None):
                                          'until they are received.')),
             L.notice('cleaner-fish', 'info', _('The feed of cleaner fish kept beside production fish is not counted '
                                                'yet.'))]
-    gaps = [stay for stay in stays if stay.why]
+    found = doubts(stays)
+    gaps = found['incomplete']
     if gaps:
         said.append(L.notice('incomplete', 'critical', ngettext(
             'The need of %(count)d batch in a unit is not counted to its horizon:',
             'The need of %(count)d batches in units is not counted to their horizon:', len(gaps)) % {'count': len(gaps)},
             items=[f'{stay.label}: {stay.why}' for stay in gaps]))
-    untargeted = [stay for stay in stays if stay.target_g is None and stay.site is not None and stay.planned is not None
-                  and stay.departure is None]
+    untargeted = found['no-target']
     if untargeted:
         link, plans = None, ui.url_open(request.user, 'farm:productionplan_list')
         if plans and request.user.has_perm(SET_TARGET):
@@ -250,7 +264,7 @@ def notices(request, plan, site_id=None):
             len(untargeted))
             % {'count': len(untargeted), 'days': days_text(plan.need.default_days)},
             link=link, items=[stay.label for stay in untargeted]))
-    short = [stay for stay in stays if stay.short_of_target]
+    short = found['short']
     if short:
         said.append(L.notice('short', 'warning', ngettext(
             '%(count)d batch in a unit does not reach its target within the production plans’ horizon: counted to '
@@ -261,7 +275,7 @@ def notices(request, plan, site_id=None):
     # planned (the owner's rule, 2026-12-01). Of the person's own reading only, at the temperature they may read: of
     # confidential work they are not in, nothing but its kilos is shown (the owner, 2026-12-03), no count and no notice
     # that only it would make appear (experiments/tests/test_confidential.py NonInterferenceTests)
-    standing = [stay for stay in stays if temperature_note(stay)]
+    standing = found['stand-in']
     if standing:
         said.append(L.notice('stand-in', 'warning', ngettext(
             '%(count)d batch in a unit is planned at a temperature not measured now:',
@@ -270,13 +284,13 @@ def notices(request, plan, site_id=None):
             items=[f'{stay.label}: {temperature_note(stay)}' for stay in standing]))
     # an estimate that counted feed given outside the feeding table at its nearest column is said wherever it is read
     # (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans say it: of the person's own reading, as above
-    outside = [(stay, note) for stay, note in zip(stays, outside_notes(request.user, stays)) if note]
+    outside = found['outside-table']
     if outside:
         said.append(L.notice('outside-table', 'warning', ngettext(
             '%(count)d batch in a unit is planned from an estimate that counted feed given outside the feeding table:',
             '%(count)d batches in units are planned from an estimate that counted feed given outside the feeding '
             'table:', len(outside)) % {'count': len(outside)},
-            items=[f'{stay.label}: {note}' for stay, note in outside]))
+            items=[f'{stay.label}: {note}' for stay, note in zip(outside, outside_notes(request.user, outside))]))
     for key, kind, title, of in (
             ('departures', 'info', _('Fish planned to leave are counted to that day, and a transport’s fish where they go:'),
              lambda planned: [each.said for each in planned.departures]),

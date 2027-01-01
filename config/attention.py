@@ -47,7 +47,7 @@ def _named(names, count):
     return ', '.join([*names, *([_('and %(more)s more') % {'more': more}] if more > 0 else [])])
 
 
-def _plans(user):
+def plans(user):
     """The harvests and transports planned for a day that has passed (farm.harvest.read.overdue_plans)."""
     if not ui.may_open(user, 'farm:handlingplanitem_list'):
         return []
@@ -61,7 +61,7 @@ def _plans(user):
             'plans': _named(names, plans.count)}, plans.url, _('Harvest plan'), title)]
 
 
-def _courses(user):
+def courses(user):
     """The courses whose planned last day has come and nobody has confirmed (farm.health.read.last_days_open), as long as the
     day can still be changed (farm.health.services.change_last_day): for a person who may say it. The older ones wait on
     Treatments."""
@@ -125,7 +125,7 @@ def _calibrations(user):
                 f"{reverse('sensors:channel_list')}?calibration=due", _('Channels'), title)]
 
 
-def _shifts(user):
+def shifts(user):
     """The times nobody is on shift whom the alarm recipient rules count on, in the words of Alarm recipients
     (alarms.read.EmptyShift), with the page the person mends them on."""
     recipients = ui.url_open(user, 'alarms:recipientrule_list')
@@ -142,7 +142,7 @@ def _shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*_shifts(user), *_temperatures(user, holds, here), *_courses(user), *_plans(user), *_calibrations(user)]
+    return [*shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

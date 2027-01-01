@@ -87,8 +87,6 @@ class HealthEventResource(Resource):
             objects = objects.distinct()      # a search in the units can match an event twice
         every = list(Site.objects.order_by('name'))
         visits = controls.of_sites(every)
-        listed = HealthEvent.objects.filter(diagnosis__in=diseases.NOTIFIABLE).select_related('site')
-        events = list(listed)
         return objects, {
             'sites': sites, 'chosen_site': chosen_site,
             'kinds': HealthEvent.Kind.choices, 'chosen_kind': chosen_kind,
@@ -96,7 +94,7 @@ class HealthEventResource(Resource):
             'show_voided': request.GET.get('voided') == '1',
             # Whom Mattilsynet has been told of: the filed notices (farm/health/notices.py); None: not checked.
             'told': notices.told(HealthEvent.all_objects.filter(diagnosis__in=diseases.NOTIFIABLE)),
-            'to_notify': [(event, notices.start_url(event, request.user)) for event in notices.pending(events) or []],
+            'to_notify': [(event, notices.start_url(event, request.user)) for event in notices.waiting()],
             # how many of the year's health controls each site has had (farm/health/controls.py)
             'controls': [(site.name, visits[site.pk].said(), visits[site.pk].behind) for site in every
                          if visits[site.pk].said()],

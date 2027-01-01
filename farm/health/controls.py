@@ -17,7 +17,7 @@ from datetime import date, timedelta
 
 from django.utils.translation import gettext as _
 
-from farm.models import HealthControlRule, HealthEvent
+from farm.models import HealthControlRule, HealthEvent, Site
 from farm.models.health import EventKind
 from farm.stock import read as stock_read
 from farm.stock.dates import shown_date, site_today
@@ -98,6 +98,13 @@ def of_sites(sites, on=None):
         found[site_id] = Controls(**facts, asked=max(1, round(rule.per_year * (days + left) / year)),
                                   by_now=rule.per_year * days // year, rule=rule)
     return found
+
+
+def behind():
+    """The live sites behind on their health controls today; only those of a production form a rule is for are worked out."""
+    sites = list(Site.objects.filter(production_form__in=HealthControlRule.objects.order_by().values('production_form')))
+    found = of_sites(sites)
+    return [site for site in sites if found[site.pk].behind]
 
 
 def before_delivery(unit, day):

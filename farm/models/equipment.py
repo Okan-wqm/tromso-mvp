@@ -8,6 +8,7 @@ from django.db.models import F, Q
 from django.utils.functional import cached_property
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
+from core import sealing
 from core.models import AuditedModel, CodedMixin, SealedManager, TreeMixin
 from core.schema import Schema, SchemaValuesField
 
@@ -223,6 +224,13 @@ class Equipment(CodedMixin, TreeMixin, AuditedModel):
         if site_now != site_id and has_records(self):
             errors['production_department'] = _('It has water records on its site: it can only move to a production '
                                                 'department of the same site.')
+
+    @classmethod
+    def in_no_system(cls):
+        """The condition of the equipment that serves no system (the equipment list, the Control centre): a link to a deleted system
+        stays and does not count (EquipmentSystem). Asked of the links the person may see: a pump whose only link is to a loop
+        hidden from them serves no system they may see, and a join would read the hidden link."""
+        return ~sealing.visible_exists(EquipmentSystem, 'equipment', system__is_deleted=False)
 
     def _check_silos(self, site_id, errors):
         """The silos that fill it name a feeder on their own site (inventory.models.StorageLocation.clean): moved to another

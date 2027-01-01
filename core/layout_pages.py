@@ -399,7 +399,8 @@ def _alarm_watch():
     """The alarms' notices as the monitoring wall prints them (templates/alarms/_watch.html with `live` and `sent_note`,
     the tag {% alarm_watch %}'s template): nothing is checked (no worker has run) and nothing is sent (no transport),
     the two notices a wall shows at once. frontend/test/wall.browser.test.ts sets them above the wall in both looks."""
-    watch = N(checked=False, reason='never', since=None, last_pass_at=None, failed_steps='', row=None)
+    from alarms.watch import NEVER, Watch
+    watch = Watch(NEVER, None, None, None, None)
     return render_to_string('alarms/_watch.html', {'watch': watch, 'promise': False, 'sent_note': True,
                                                    'connected': False, 'live': True, 'poll_seconds': 30})
 

@@ -23,6 +23,7 @@ from django.utils.translation import gettext as _, gettext_noop
 
 from core.templatetags.dates import site_clock
 
+from ..models import HealthEvent
 from . import diseases
 
 _providers = []
@@ -87,6 +88,12 @@ def pending(events):
         return None
     return [event for event in events
             if event.notifiable and not event.is_deleted and told_of(notified, event) is None]
+
+
+def waiting():
+    """The live events with a diagnosis on the list that Mattilsynet has not been told of (`pending`), the newest first; none
+    when it is not checked."""
+    return pending(list(HealthEvent.objects.filter(diagnosis__in=diseases.NOTIFIABLE).select_related('site'))) or []
 
 
 def start_url(event, user):

@@ -5994,10 +5994,10 @@ msgstr "List også"
 #, python-format
 msgid ""
 "Also set for a deleted species: %(species)s. That stays, and counts again when the species is "
-"restored."
+"restored; it can be unticked here then."
 msgstr ""
 "Gjelder også en slettet art: %(species)s. Det blir stående og teller igjen når arten "
-"gjenopprettes."
+"gjenopprettes; da kan krysset fjernes her."
 
 msgid "Altinn form"
 msgstr "Altinn-skjema"

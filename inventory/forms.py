@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.formsets import formset_factory, inlineformset_factory
 from core.widgets import DependentSelect
+from farm.forms.equipment import WORKING_FIRST, FeederChoice
 from farm.forms.health import dose_acknowledgement
 from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
 from farm.models import Equipment, EquipmentType, Feed, Medicine, Site, Supplier
@@ -104,6 +105,7 @@ class StorageLocationForm(CodedFormMixin, TabbedForm):
     class Meta:
         model = StorageLocation
         fields = tab_fields(LOCATION_TABS)
+        field_classes = {'feeder': FeederChoice}
         localized_fields = ['capacity']
         help_texts = {
             'site': _('A location stays on the site it was created on.'),
@@ -129,7 +131,7 @@ class StorageLocationForm(CodedFormMixin, TabbedForm):
             'capacity_unit').choices)
         feeders = (Equipment.objects.filter(equipment_type__category=EquipmentType.Category.FEEDING,
                                             production_department__site__isnull=False)
-                   .select_related('production_department').order_by('name'))
+                   .select_related('production_department').order_by(WORKING_FIRST, 'name'))
         feeder = self.fields['feeder']
         feeder.queryset = feeders
         feeder.empty_label = _('None')

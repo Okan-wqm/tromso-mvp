@@ -6019,10 +6019,10 @@ msgstr "Ayrıca listele"
 #, python-format
 msgid ""
 "Also set for a deleted species: %(species)s. That stays, and counts again when the species is "
-"restored."
+"restored; it can be unticked here then."
 msgstr ""
 "Silinmiş bir tür için de geçerli: %(species)s. Bu kalır ve tür geri yüklendiğinde yeniden geçerli"
-" olur."
+" olur; işareti o zaman burada kaldırılabilir."
 
 msgid "Altinn form"
 msgstr "Altinn formu"

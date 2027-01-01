@@ -101,7 +101,7 @@ class SpeciesLinked:
         """What the record's form says of the deleted species it is still linked to (its choices leave them out), or ''."""
         names = ', '.join(species.shown_name for species in self.linked_species if species.is_deleted)
         return names and _('Also set for a deleted species: %(species)s. That stays, and counts again when the species is '
-                           'restored.') % {'species': names}
+                           'restored; it can be unticked here then.') % {'species': names}
 
 
 def with_linked_species(records):

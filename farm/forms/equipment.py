@@ -1,6 +1,6 @@
 from django import forms
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import Case, Q, When
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core.crud import NO_RULE, BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm
@@ -24,6 +24,16 @@ EQUIPMENT_FORM_TABS = [
     (SPECIFICATIONS, _('Technical specifications'), []),
 ]
 DATE = DayInput()
+WORKING_FIRST = Case(When(status=Equipment.Status.OPERATIONAL, then=0), default=1)      # an order: then by name
+
+
+class FeederChoice(forms.ModelChoiceField):
+    """A site's feeders, those in operation first (`WORKING_FIRST`), any other with its status: one taken out of use since may
+    have given a feeding entered late (D-2 of the facility audit), and a silo may stand at it, so it is offered, and named for
+    what it is."""
+
+    def label_from_instance(self, feeder):
+        return str(feeder) if feeder.status == Equipment.Status.OPERATIONAL else f'{feeder} · {feeder.get_status_display()}'
 
 
 class EquipmentForm(CodedFormMixin, TabbedForm):

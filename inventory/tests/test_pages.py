@@ -425,6 +425,15 @@ class LocationTabTests(StoreTestCase):
         delete_confirmed(self.client, reverse('farm:site_delete', args=[self.tromso.pk]))
         self.assertTrue(StorageLocation.all_objects.get(pk=self.far.pk).is_deleted)
 
+    def test_a_feeder_out_of_work_is_offered_last_with_its_status(self):
+        """As where a feeding is entered: a silo could be joined to a feeder taken out of use without a word of it."""
+        feeder = self.feeder()
+        Equipment.objects.filter(pk=feeder.pk).update(status=Equipment.Status.MAINTENANCE)
+        page = self.client.get(reverse('inventory:storagelocation_edit', args=[self.silo.pk]), {'ui': 'classic'})
+        offered = [str(label) for value, label in page.context['form'].fields['feeder'].choices if value]
+        feeder.refresh_from_db()
+        self.assertEqual(offered, [f'{feeder} · {feeder.get_status_display()}'])
+
     def test_deleting_the_feeder_leaves_the_silo_without_one(self):
         feeder = self.feeder()
         self.silo.feeder = feeder

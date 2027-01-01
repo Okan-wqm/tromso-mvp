@@ -6,7 +6,6 @@ from dataclasses import replace
 
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db.models import Case, When
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import DRAFT, BoundedModelForm
@@ -22,6 +21,7 @@ from ..stock.dates import earliest, local_today, shown_date
 from ..stock.services import GUARD
 from ..templatetags.feeding import amount
 from ..templatetags.stock import grams
+from .equipment import WORKING_FIRST, FeederChoice
 from .stock import DATE, DECIMAL, NOTES, Acknowledged, FiguresAsked, LooksWrong, ServiceErrors
 
 
@@ -99,14 +99,6 @@ def high_rate_field():
                               help_text=_('Tick it only when the amount is right, e.g. for fry that are fed more.'))
 
 
-class FeederChoice(forms.ModelChoiceField):
-    """The site's feeders, those in operation first, any other with its status: one taken out of use since may have given a
-    feeding entered late, so it is offered, and named for what it is (D-2 of the facility audit)."""
-
-    def label_from_instance(self, feeder):
-        return str(feeder) if feeder.status == Equipment.Status.OPERATIONAL else f'{feeder} · {feeder.get_status_display()}'
-
-
 class FeedChoice(forms.ModelChoiceField):
     def label_from_instance(self, feed):
         return feed_label(feed)
@@ -177,8 +169,7 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
             del self.fields['shown_mark']
         if not self.is_bound:                    # what was sent is read on the day it names (`clean_date`)
             self._read_offered_day()
-        self.fields['feeder'].queryset = feeders_for(unit).order_by(
-            Case(When(status=Equipment.Status.OPERATIONAL, then=0), default=1), 'name')
+        self.fields['feeder'].queryset = feeders_for(unit).order_by(WORKING_FIRST, 'name')
         self._target = self.fields['target']
         self._target.choices = [('', _('As the feed suits')), *FeedTarget.choices]
         if not (any(share.cleaner for share in stock_read.offered(unit, stock, earliest(unit)))

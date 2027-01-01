@@ -4,7 +4,7 @@ address carries it, inside one window of dates (01.01.1900 to 31.12.2100). The o
 another shape (11/06/2026, 06-11-2026, a two-digit year) is never reinterpreted, a date outside the window is refused
 (never a server error further on), and a moment needs its time (never a silent 00:00)."""
 import re
-from datetime import date, datetime, time, timezone as dt_timezone
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 
 from django import forms
@@ -222,6 +222,25 @@ def on_clock_or_sooner(wall, zone):
         return on_clock(wall, zone)
     except ValidationError as error:
         return wall.replace(fold=0 if error.code == 'repeated' else 1, tzinfo=zone)
+
+
+def on_clock_or_change(wall, zone):
+    """`on_clock`, never refused, and never further on than the clock itself: a wall time the clocks show twice (an autumn
+    night) is its first pass, and one they skip (a spring night) is the moment of the change, the first there is after it
+    (02:30 is 03:00 summer time). For a span between two wall times, a planned shift's: its end is never before its start
+    (hr.clock.span)."""
+    try:
+        return on_clock(wall, zone)
+    except ValidationError as error:
+        if error.code == 'repeated':
+            return wall.replace(fold=0, tzinfo=zone)
+    # read at the offset after the change a skipped time lies before it, at the offset before it after it: halved down to it
+    before, after = (wall.replace(fold=fold, tzinfo=zone).astimezone(dt_timezone.utc) for fold in (1, 0))
+    offset = before.astimezone(zone).utcoffset()
+    while after - before > timedelta(seconds=1):
+        middle = before + (after - before) // 2
+        before, after = (middle, after) if middle.astimezone(zone).utcoffset() == offset else (before, middle)
+    return after.replace(microsecond=0).astimezone(zone)
 
 
 def _shaped(text):

@@ -7398,8 +7398,9 @@ filled cells (an empty one has nothing to clear, F-024). Leave and
 holidays are joined when the week is read, there is no publish step, and every change is logged with its before and after.
 
 **Real instants, not wall-clock sums** (`hr/clock.py`): a shift on a day becomes two UTC instants through the site's time zone, so
-22:00-06:00 is 7 hours on the night the clocks go forward and 9 on the night they go back, and the rest between shifts is the
-real gap, across a week's border and for a night shift (the source computed 1920 minutes where 480 is right: HR-08).
+22:00-06:00 is 7 hours on the night the clocks go forward and 9 on the night they go back (a start or an end inside the hour
+they skip is the moment they change, `core.dates.on_clock_or_change`, so no shift has less than no hours), and the rest between
+shifts is the real gap, across a week's border and for a night shift (the source computed 1920 minutes where 480 is right: HR-08).
 
 **The rules** (`hr/rules.py`, pure functions, one place each): two shifts that overlap and a shift on a day of approved leave
 always block; a rest shorter than the minimum warns or blocks by the setting; more hours than the person's week or day, more

@@ -4,14 +4,17 @@ the zone is the site's (`farm.models.site.zone_of`). The length of a shift is th
 wall-clock difference: docs/aquaculture-platform-bugs.md HR-08)."""
 from datetime import datetime, time, timedelta, timezone as utc
 
+from core.dates import on_clock_or_change
+
 
 def span(day, shift, zone):
-    """(start, end) of `shift` on `day` as aware UTC instants. A time that does not exist (the hour skipped when the
-    clocks go forward) or exists twice takes its first reading."""
-    start = datetime.combine(day, shift.starts_at, tzinfo=zone)
+    """(start, end) of `shift` on `day` as aware UTC instants, the end never before the start. A time the clocks show twice
+    takes its first reading; one they skip (the hour lost when they go forward) is the moment they change, the first there is
+    (core.dates.on_clock_or_change): 02:30-03:00 on that night has no length, where it was planned with minus half an hour."""
     end_day = day if shift.ends_at > shift.starts_at else day + timedelta(days=1)
-    end = datetime.combine(end_day, shift.ends_at, tzinfo=zone)
-    return start.astimezone(utc.utc), end.astimezone(utc.utc)
+    start, end = (on_clock_or_change(datetime.combine(on, at), zone).astimezone(utc.utc)
+                  for on, at in ((day, shift.starts_at), (end_day, shift.ends_at)))
+    return start, end
 
 
 def minutes(start, end):
@@ -20,8 +23,9 @@ def minutes(start, end):
 
 
 def net_minutes(start, end, break_minutes):
-    """The planned minutes of a span without its unpaid break."""
-    return minutes(start, end) - break_minutes
+    """The planned minutes of a span without its unpaid break; none when the night the clocks go forward left less than the
+    break of it."""
+    return max(minutes(start, end) - break_minutes, 0)
 
 
 def start_of_day(day, zone):

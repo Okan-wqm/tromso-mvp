@@ -497,6 +497,19 @@ def english(text):
         return str(sentences.again(text.made_of) if isinstance(text, Sentence) else text)
 
 
+def in_english(name_of):
+    """Marks a function that says how the log names a record: its words are made in English whoever's request it runs in. A
+    choice's `get_…_display()`, a sampling point's or an event's own name are in the language in force the moment they are
+    read, so `english()` around them came too late: a count recorded by a Turkish reader was kept as "Sayım · TS-01".
+    core/tests_log_names.py holds every name given to an entry to it."""
+    @functools.wraps(name_of)
+    def named(*args, **kwargs):
+        with source_language():
+            return name_of(*args, **kwargs)
+    named.in_english = True
+    return named
+
+
 def message(text):
     """An enumerated value (a choice, yes/no): stored as its msgid, with its context when the label has one, and shown
     translated (`in_words`). Only these are translated, so a site that happens to be called "Pond" keeps its name in every

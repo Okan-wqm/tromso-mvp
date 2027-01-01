@@ -1345,15 +1345,14 @@ def _describe(line):
     return text
 
 
+@audit.in_english
 def label(operation, lines=None):
     """How the activity log names an operation: what, where, which batch and when, so a search for a
     unit's or a batch's code finds it."""
     lines = lines if lines is not None else list(operation.movements.select_related('unit', 'batch'))
     codes = list(dict.fromkeys(line.unit.code for line in lines))
     batches = ', '.join(dict.fromkeys(line.batch.code for line in lines))
-    with audit.source_language():
-        kind = operation.kind_label()
-    head, tail = f'{kind} · ', f' · {batches} · {operation.date.isoformat()}'
+    head, tail = f'{operation.kind_label()} · ', f' · {batches} · {operation.date.isoformat()}'
     units = ', '.join(codes)
     room = audit.LABEL_LENGTH - len(head) - len(tail)
     if len(units) > room:                      # a stocking into many tanks: the first ones, then an ellipsis, never a failed write

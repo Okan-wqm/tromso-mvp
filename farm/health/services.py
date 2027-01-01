@@ -67,20 +67,23 @@ COUNT_FIELDS = ['unit', 'date', 'fish_counted', 'adult_females', 'mobile', 'atta
 BATHS = (TreatmentMethod.BATH, TreatmentMethod.DIP, TreatmentMethod.FRESHWATER)
 
 
+@audit.in_english
 def treatment_label(treatment, units=None):
     """How the activity log names a treatment: what, where, which medicine and when, in English."""
     units = units if units is not None else list(treatment.units.all())
-    what = treatment.medicine.name if treatment.medicine_id else audit.english(treatment.get_method_display())
-    return (f'{audit.english(gettext_lazy("Treatment"))} · {", ".join(sorted(unit.code for unit in units))} · '
+    what = treatment.medicine.name if treatment.medicine_id else treatment.get_method_display()
+    return (f'{_("Treatment")} · {", ".join(sorted(unit.code for unit in units))} · '
             f'{what} · {treatment.start_date.isoformat()}–{treatment.end_date.isoformat()}')
 
 
+@audit.in_english
 def count_label(count):
-    return f'{audit.english(gettext_lazy("Sea-lice count"))} · {count.unit.code} · {count.date.isoformat()}'
+    return f'{_("Sea-lice count")} · {count.unit.code} · {count.date.isoformat()}'
 
 
+@audit.in_english
 def event_label(event):
-    return f'{audit.english(gettext_lazy("Health event"))} · {event.site} · {event}'
+    return f'{_("Health event")} · {event.site} · {event}'
 
 
 def _already(model, token):
@@ -763,6 +766,7 @@ def event_named(user, event):
 
 
 # ---- floors: an end that does not move earlier unasked ---------------------------------------------------
+@audit.in_english
 def floor_label(floor):
     return f'{treatment_label(floor.treatment)} · {floor.batch.code}'
 

@@ -20,7 +20,7 @@ authority as a bath given here), it asks for no paperwork and takes nothing from
 A wrong answer is corrected as any record is: the treatment is voided with its reason (Health › Treatments), and the
 question answered again in the batch's details. Written only inside the withdrawal guard (farm.stock.services)."""
 from django.core.exceptions import ValidationError
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.translation import gettext as _
 
 from core import audit
 from farm.models import Treatment
@@ -111,8 +111,9 @@ def answered(user, batch, answer):
         audit.record_update(user, batch, before, audit.snapshot(batch, ['medicine_before']))
 
 
+@audit.in_english
 def label(treatment):
     """How the activity log names it, in English: before the fish of which batch came, what and when."""
-    what = treatment.medicine.name if treatment.medicine_id else audit.english(MedicineBefore.UNKNOWN.label)
-    return (f'{audit.english(gettext_lazy("Given before the fish came"))} · {treatment.before_batch.code} · {what} · '
+    what = treatment.medicine.name if treatment.medicine_id else str(MedicineBefore.UNKNOWN.label)
+    return (f'{_("Given before the fish came")} · {treatment.before_batch.code} · {what} · '
             f'{treatment.end_date.isoformat()}')

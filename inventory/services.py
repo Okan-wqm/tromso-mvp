@@ -133,7 +133,7 @@ def item_for(product, user=None, unit=None):
                     'medicine': product, 'unit': item.get_unit_display()}})
             item.soft_delete(user)
             with audit.source_language():
-                audit.record_delete(user, item, label=str(item))           # "… (retired, kg)"
+                audit.record_delete(user, item, label=audit.english(item))           # "… (retired, kg)"
             item = None
         if item is None:
             if unit not in MEDICINE_UNITS:
@@ -182,6 +182,7 @@ def _resolve(user, wanted):
     return lot
 
 
+@audit.in_english
 def _lot_name(lot):
     """How the activity log names a lot: its item and number (English, like every log row)."""
     return f'{lot.item} · {lot.number or "-"}{f" · {lot.expiry_date.isoformat()}" if lot.expiry_date else ""}'
@@ -572,6 +573,7 @@ def describe(line):
     return text
 
 
+@audit.in_english
 def label(operation, lines=None):
     """How the activity log names an operation: what, where, which items and lots, when; a search for a
     location's code, a feed's or a lot's number finds it."""
@@ -579,7 +581,7 @@ def label(operation, lines=None):
                                                                                  'lot__item__medicine'))
     places = [line.location.code for line in lines] or ([operation.location.code] if operation.location_id else [])
     lots = ', '.join(dict.fromkeys(f'{line.lot.item.tag} {line.lot.number or "-"}' for line in lines))
-    return ' · '.join(part for part in (audit.english(operation.get_kind_display()), ', '.join(dict.fromkeys(places)),
+    return ' · '.join(part for part in (operation.get_kind_display(), ', '.join(dict.fromkeys(places)),
                                         lots, operation.date.isoformat()) if part)
 
 

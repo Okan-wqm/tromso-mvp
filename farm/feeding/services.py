@@ -16,7 +16,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
 from django.db.models import prefetch_related_objects
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.translation import gettext as _
 
 from core import access, audit, platform
 from core.dates import on_clock_or_sooner
@@ -42,10 +42,11 @@ from .said import fed_said
 LOGGED = ['unit', 'date', 'time', 'feed', 'target', 'amount_kg', 'meals', 'feeder', 'notes']
 
 
+@audit.in_english
 def label(record):
     """How the activity log names a feeding: what, where, when, how much and which feed, so a search
     for the unit's or the feed's code finds it. In English, like every log row, whoever records it."""
-    return (f'{audit.english(gettext_lazy("Feeding"))} · {record.unit.code} · {record.date.isoformat()} · '
+    return (f'{_("Feeding")} · {record.unit.code} · {record.date.isoformat()} · '
             f'{record.amount_kg.normalize():f} kg · {record.feed.code}')
 
 

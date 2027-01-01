@@ -35,6 +35,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import access, audit, platform, sealing
 from core.models import AuditLog, EntryKey
+from core.text import capfirst
 from farm import loops
 from farm.health import withdrawal
 from farm.models import (ClosingBaseline, ClosingCatchUp, Equipment, ProbeDay, ProbeDayClosing, SamplingPoint, System,
@@ -217,10 +218,11 @@ def _basis(rows, measured_at, by_row=False, required=False):
     return found
 
 
+@audit.in_english
 def label(sample):
     """How the activity log names a sample: where and when, on the site's clock, so a search for a unit's
     code finds it."""
-    return f'{audit.english(WaterMeasurement._meta.verbose_name).capitalize()} · {sample.point} · ' \
+    return f'{capfirst(str(WaterMeasurement._meta.verbose_name))} · {sample.point} · ' \
            f'{local_time(sample.measured_at, sample.point):%Y-%m-%d %H:%M}'
 
 

@@ -48,6 +48,9 @@ class ExperimentForm(TabbedForm):
     pre-registered, and a changed trial is a copy. The number is given on saving (core.codes.next_code, inside the
     creating transaction) and never changes."""
 
+    rare = ('hypothesis', 'primary_endpoint', 'notes')
+    mine = 'site'
+
     tabs = DETAILS_TABS
     fixed_after_creation = ('species', 'site')
 

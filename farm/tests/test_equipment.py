@@ -177,7 +177,7 @@ class EquipmentRoundTripTests(EquipmentTestCase):
         self.assertContains(response, 'class="modal-head"')
         for tab in ('general', 'location', 'details', 'specifications'):
             self.assertContains(response, f'data-tab="{tab}"')
-        self.assertContains(response, 'Choose a type on the General tab')
+        self.assertContains(response, 'Choose the type first: its specifications are asked here.')
 
 
 class EquipmentValidationTests(EquipmentTestCase):

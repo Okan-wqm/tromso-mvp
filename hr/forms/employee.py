@@ -59,6 +59,9 @@ class EmployeeForm(TabbedForm):
     panel once saved; a move offers every department (a person changes sides by a dated move, hr.services.move). The
     form reads what was typed: a name for a person without an account, and the day a new placement starts."""
 
+    rare = ('left_on', 'working_time_group', 'title', 'from_day')
+    again = ('employment_type', 'joined_on', 'working_time_group', 'department')
+
     tabs = TABS
     department = DepartmentField(label=_('Department'), required=False)
     title = forms.CharField(label=pgettext_lazy('job', 'Title'), max_length=100, required=False)

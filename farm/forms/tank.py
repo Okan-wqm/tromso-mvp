@@ -93,6 +93,8 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
     calculates them when the unit is saved. A copy of a unit (`copied`) says once, on the first tab, what it was filled in
     from and what is to be looked at again."""
 
+    rare = ('status_reason', 'water_origin', 'regulatory_unit_id')
+
     copied = COPIED
     tabs = [
         ('general', _('General'), ['name', 'code', 'kind', 'status', 'status_changed_at', 'status_reason',
@@ -263,7 +265,7 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
             self._bound(field, name, kind, shape, text)
 
         if kind is None:
-            self.tab_help[DIMENSIONS] = _('Choose the kind on the General tab; its dimensions appear here.')
+            self.tab_help[DIMENSIONS] = _('Choose the kind first: its dimensions are asked here.')
         elif 'shape' in names and not shape:
             self.tab_help[DIMENSIONS] = _('Choose the shape; the measures it is worked out from appear with it.')
         if not adding and unit.has_stock():

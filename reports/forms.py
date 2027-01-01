@@ -166,6 +166,8 @@ OPEN_QUESTION_TABS = [('question', _('Question'), ['code', 'question', 'authorit
 class OpenQuestionForm(TabbedForm):
     """A question for the authority, its answer and who asked when."""
 
+    rare = ('asked_by', 'asked_on')
+
     tabs = OPEN_QUESTION_TABS
 
     class Meta:
@@ -180,12 +182,19 @@ class OpenQuestionForm(TabbedForm):
                                   'then asked at every filing, as an open one is, until the report is changed.'),
                       'answer': _('What the authority said, and where (the mail, the page). Needed to mark it answered.')}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance._state.adding:
+            self.rare = (*self.rare, 'answer', 'answered_on')         # a new question has none yet
+
 
 LOSS_CATEGORY_TABS = [('category', _('Category'), ['kind', 'name', 'words', 'official_code'])]
 
 
 class LossCategoryForm(TabbedForm):
     """A category the authority takes a loss under, and its code from the authority's list."""
+
+    again = ('kind',)
 
     tabs = LOSS_CATEGORY_TABS
 

@@ -26,6 +26,8 @@ GROUP_TABS = [('details', _('Details'), ['name', 'code', 'week_minutes', 'averag
 
 
 class ShiftForm(CodedFormMixin, TabbedForm):
+    rare = ('tone', 'status')
+    again = ()
     tabs = SHIFT_TABS
 
     class Meta:
@@ -62,6 +64,7 @@ class ShiftForm(CodedFormMixin, TabbedForm):
 
 
 class HolidayForm(TabbedForm):
+    again = ('site',)
     tabs = HOLIDAY_TABS
 
     class Meta:
@@ -144,6 +147,7 @@ class NorwayHolidaysForm(forms.Form):
 
 
 class WorkingTimeGroupForm(CodedFormMixin, TabbedForm):
+    rare = ('averaging_weeks', 'max_day_minutes', 'max_week_minutes', 'basis', 'status')
     tabs = GROUP_TABS
 
     class Meta:

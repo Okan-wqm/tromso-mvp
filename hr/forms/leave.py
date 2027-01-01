@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
-from core import navigation
+from core import asking, navigation
 from core.crud import CodedFormMixin, TabbedForm, tab_fields
 from core.widgets import DayInput
 from farm.stock.dates import site_today
@@ -41,6 +41,8 @@ class LeaveTypeForm(CodedFormMixin, TabbedForm):
 class LeaveAllowanceForm(TabbedForm):
     """Extra leave days of one person, one type and one year; the three are chosen once. Only a type with a yearly
     allowance has something to add to."""
+
+    again = ('leave_type', 'year', 'days')
 
     tabs = ALLOWANCE_TABS
     fixed_after_creation = ('employee', 'leave_type', 'year')
@@ -120,16 +122,16 @@ class LeaveRequestForm(TabbedForm):
         whose = self.instance.employee if not self.instance._state.adding else self._named(employees) if self.is_bound else own
         left = leave.left_this_year(whose, site_today(None)) if whose is not None and scope.sees_type(user, whose) else []
         if left:
-            self.fields['leave_type'].help_text = f"{whose.full_name}: {'; '.join(str(item) for item in left)}."
+            asking.remark(self, 'leave_type', f"{whose.full_name}: {'; '.join(str(item) for item in left)}.")
         if not active.exists():
             # An empty list with no word of why was a dead end (flow fault B-03): say what is missing and where it is.
             # Where: by the menu's own names (core.navigation.trail, as the correction window's refusal says its page,
             # B-07), so the sentence follows the menu; Leave types has no menu line, it is a part of Scheduling settings.
-            self.fields['leave_type'].help_text = _(
+            asking.remark(self, 'leave_type', _(
                 'There is no active leave type yet, so a request cannot be filed. Leave types are added in '
                 '%(where)s › %(types)s, by a person whose role may.') % {
                 'where': navigation.trail('hr.view_schedulingsettings', _('Scheduling settings')),
-                'types': _('Leave types')}
+                'types': _('Leave types')})
         if not self.instance._state.adding and not scope.sees_reason(user, self.instance.employee):
             del self.fields['reason']          # the person's own words: not for a lead
 

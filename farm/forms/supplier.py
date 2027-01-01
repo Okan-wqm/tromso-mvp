@@ -20,6 +20,9 @@ class SupplierForm(CodedFormMixin, TabbedForm):
     """The supplier dialog. Its contact persons are a list of their own on the Contact tab (a RowList,
     like a site's contacts)."""
 
+    rare = ('organisation_number', 'rating')
+    again = ('supplies', 'country')
+
     tabs = SUPPLIER_FORM_TABS
 
     class Meta:

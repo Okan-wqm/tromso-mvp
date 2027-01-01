@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm
 from core.formsets import formset_factory
-from core.widgets import EMPTY_CHOICE, ClockInput, DayInput
+from core.widgets import CODE, EMPTY_CHOICE, ClockInput, DayInput
 
 from .. import words
 from ..handling import check, fasting
@@ -323,6 +323,8 @@ class OperationForm(LooksWrong, Acknowledged, EnteredAgain, ServiceErrors, forms
     """An operation on the fish of one unit: the batch (to choose when the unit holds more than one), the
     date (the farm's today by default) and notes."""
 
+    rare = ('notes',)
+
     token = forms.UUIDField(widget=forms.HiddenInput)
     batch = forms.ChoiceField(label=_('Batch'))
     date = forms.DateField(label=_('Date'), widget=DATE)
@@ -331,6 +333,7 @@ class OperationForm(LooksWrong, Acknowledged, EnteredAgain, ServiceErrors, forms
     service_fields = {'unit': NON_FIELD_ERRORS, 'species': NON_FIELD_ERRORS, 'destinations': NON_FIELD_ERRORS,
                       'replaces': NON_FIELD_ERRORS}
     ack_fields = ('unusual_ack',)
+    unit_by_unit = False     # recorded unit after unit, walking: the dialog offers to save and go on to the next (farm/onward.py)
     rows = None          # the formset of the units the fish go into, for a transfer or a grading
     rows_label = ''
     # Fields whose change renders the dialog again from what was entered, saving nothing (data-refresh; a weighing
@@ -413,6 +416,9 @@ CAUSE_HELP = _('From January 2027 every loss is reported to Fiskeridirektoratet 
 
 
 class MortalityForm(OperationForm):
+    unit_by_unit = True
+    rare = ('measured_weight_kg', 'health_event', 'notes')
+
     count = FishField(label=_('Dead fish'))
     cause = forms.ChoiceField(label=pgettext_lazy('mortality', 'Cause'), choices=MortalityCause.choices,
                               initial=MortalityCause.UNKNOWN, help_text=CAUSE_HELP)
@@ -511,6 +517,8 @@ class MortalityRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
 
 
 class CullForm(OperationForm):
+    rare = ('health_event', 'notes')
+
     count = FishField(label=_('Culled fish'))
     reason = forms.ChoiceField(label=_('Reason'), choices=CullReason.choices, help_text=CAUSE_HELP)
     health_event = event_field()
@@ -545,6 +553,7 @@ class CullForm(OperationForm):
 class WeighingForm(OperationForm):
     """A sample weighed: the number of fish and their weight together (bulk weighing), or the average."""
 
+    unit_by_unit = True
     sample_count = FishField(label=_('Fish weighed'), required=False)
     sample_weight_kg = forms.DecimalField(
         label=_('Their weight (kg)'), max_digits=12, decimal_places=4, min_value=Decimal('0.0001'), required=False,
@@ -638,6 +647,8 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
     the units they go into are rows below it (InputLineFormSet), whose fish must add up to the fish
     arriving (the source never checked, STK-05)."""
 
+    rare = ('supplier_batch_ref', 'strain', 'name', 'expected_harvest_date', 'notes')
+
     token = forms.UUIDField(widget=forms.HiddenInput)
     species = SpeciesChoice(label=pgettext_lazy('singular', 'Species'),
                             queryset=Species.objects.filter(status__in=services.STOCKABLE_SPECIES))
@@ -662,7 +673,7 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
         fields = ['species', 'input_stage', 'origin', 'provenance', 'supplier', 'supplier_batch_ref', 'strain',
                   'year_class', 'medicine_before', 'name', 'input_date', 'expected_harvest_date', 'notes']
         field_classes = {'supplier': SupplierChoice}
-        widgets = {'input_date': DATE, 'expected_harvest_date': DATE, 'notes': NOTES}
+        widgets = {'supplier_batch_ref': forms.TextInput(attrs=CODE), 'input_date': DATE, 'expected_harvest_date': DATE, 'notes': NOTES}
         help_texts = {
             'supplier': _('Who sold the fish: a supplier of live fish and eggs (Purchasing › Suppliers); none for '
                           'the own hatchery or wild-caught fish.'),
@@ -801,7 +812,7 @@ class BatchDetailsForm(ServiceErrors, BoundedModelForm):
         fields = ['name', 'supplier', 'supplier_batch_ref', 'strain', 'year_class', 'provenance', 'medicine_before',
                   'expected_harvest_date', 'notes']
         field_classes = {'supplier': SupplierChoice}
-        widgets = {'expected_harvest_date': DATE, 'notes': NOTES}
+        widgets = {'supplier_batch_ref': forms.TextInput(attrs=CODE), 'expected_harvest_date': DATE, 'notes': NOTES}
         help_texts = {field: BatchInputForm.Meta.help_texts[field]
                       for field in ('supplier', 'strain', 'year_class', 'provenance', 'medicine_before')}
 
@@ -1005,6 +1016,8 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
     who carried them. Fish that do not go to food may have gone to no facility: the dialog is drawn again once they are said
     to be destroyed or ensiled (`refresh_on`), and says so before the save (HRV-LATE-1)."""
 
+    rare = ('transport', 'vessel', 'notes')
+
     ack_fields = (*DISEASE_FIELDS, 'unusual_ack')
     count = FishField(label=_('Fish harvested'))
     measured_weight_kg = forms.DecimalField(
@@ -1157,6 +1170,8 @@ class CountCorrectionForm(OperationForm):
     """A recount that found fewer or more fish of a batch than the book (a vaccination count, a counter at a transfer:
     REVIEW-06-08 M3): the difference, either way, and why the counts differ (required). Never a mortality nor an
     escape: the monthly biomass report counts it as its counting error. Fish found are asked about as an arrival is."""
+
+    rare = ()           # no notes: why the counts differ is asked
 
     FEWER, MORE = 'fewer', 'more'
     direction = forms.ChoiceField(label=_('The count found'), widget=forms.RadioSelect, initial=FEWER,

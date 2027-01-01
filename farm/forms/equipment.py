@@ -3,10 +3,11 @@ from django.core.exceptions import ValidationError
 from django.db.models import Case, Q, When
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
+from core import asking
 from core.crud import NO_RULE, BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm
 from core.formsets import inlineformset_factory
 from core.links import LinkList
-from core.widgets import DayInput, DependentSelect
+from core.widgets import CODE, DayInput, DependentSelect
 
 from ..models import (Equipment, EquipmentSystem, EquipmentType, FeederCalibration, ProductionDepartment, Supplier,
                       System)
@@ -42,6 +43,9 @@ class EquipmentForm(CodedFormMixin, TabbedForm):
     again with what was entered (TabbedForm.refresh_on). The production department decides the site:
     the systems and the parent offered are those of its site."""
 
+    rare = ('parent',)
+    again = ('category', 'equipment_type', 'production_department', 'systems', 'manufacturer', 'model', 'supplier')
+
     tabs = EQUIPMENT_FORM_TABS
     refresh_on = ('category', 'equipment_type')
     words_only = {'status': NO_RULE}
@@ -73,6 +77,7 @@ class EquipmentForm(CodedFormMixin, TabbedForm):
         widgets = {
             'name': forms.TextInput(attrs={'placeholder': _('e.g. Main circulation pump')}),
             'code': forms.TextInput(attrs={'placeholder': _('e.g. PMP-001'), 'data-uppercase': ''}),
+            'serial_number': forms.TextInput(attrs=CODE),
             'purchase_date': DATE,
             'warranty_end_date': DATE,
             'installation_date': DATE,
@@ -126,9 +131,8 @@ class EquipmentForm(CodedFormMixin, TabbedForm):
             if dropped:
                 field = self.fields['systems']
                 field.dropping = dropped       # a save drops them: a change, even with nothing else changed
-                field.help_text = ' '.join([str(field.help_text), gettext(
-                    'Its links to deleted systems (%(systems)s) are dropped when it is saved.') % {
-                    'systems': ', '.join(dropped)}])
+                asking.remark(self, 'systems', gettext(
+                    'Its links to deleted systems (%(systems)s) are dropped when it is saved.') % {'systems': ', '.join(dropped)})
 
         # Equipment can be a part of equipment on its site, but not of itself or of one of its parts.
         parents = Equipment.objects.select_related('production_department').order_by('name')
@@ -156,7 +160,7 @@ class EquipmentForm(CodedFormMixin, TabbedForm):
         self.specification_fields = {}
         fieldsets = []
         if self.chosen_type is None:
-            self.tab_help[SPECIFICATIONS] = _('Choose a type on the General tab; its specifications appear here.')
+            self.tab_help[SPECIFICATIONS] = _('Choose the type first: its specifications are asked here.')
         else:
             schema = self.chosen_type.schema
             stored = self.instance.specifications if self.chosen_type == stored_type else None

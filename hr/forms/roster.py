@@ -22,6 +22,8 @@ class ShiftAssignmentForm(TabbedForm):
     the user's to plan, never their own, and runs the rules on the plan as it would be after the save: a blocking finding
     is an error on the form, a warning is told after the save. A cleared cell is a delete (logged)."""
 
+    again = ('day', 'shift')
+
     tabs = TABS
     fixed_after_creation = ('employee', 'day')
 

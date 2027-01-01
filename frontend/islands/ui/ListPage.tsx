@@ -137,8 +137,8 @@ export interface ListPageProps {
     keep: { name: string; value: string }[];
     filters: ListFilter[];
     /** the button the filters stand behind on a phone (core/folded.py): its name with their number, whether they stand
-     *  open, and those in force in words, beside it while it is closed */
-    fold?: { label: string; open: boolean; said: string } | null;
+     *  open, and those in force in words, beside it while it is closed; what the list covers in words, for paper */
+    fold?: { label: string; open: boolean; said: string; covered?: string } | null;
     submit: string;
     add: ListLink | null;
   };
@@ -232,6 +232,7 @@ export function ListToolbar({ toolbar }: { toolbar: ListPageProps['toolbar'] }) 
           <>
             <details className="ui-filters" open={fold.open}><summary className="ui-btn">{fold.label}<Icon name="chevron-down" /></summary></details>
             {fold.said ? <p className="ui-filters-said">{fold.said}</p> : null}
+            {fold.covered ? <p className="ui-filters-covered">{fold.covered}</p> : null}
           </>
         ) : null}
         {filters.map((filter) => (

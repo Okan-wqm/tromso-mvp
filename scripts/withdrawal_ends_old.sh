@@ -3,10 +3,10 @@
 # (README, Landing a change of the withdrawal rule): `manage.py withdrawal_ends dump` run with the OLD code (REF,
 # default the local `main`, what the dev server runs) against the development database, the dump written to OUT.
 #
-# It makes a throwaway worktree of REF next to the others (F:/dev/balik-wt/landing-old), copies this checkout's
-# farm/management/commands/withdrawal_ends.py into it (its `dump` reads only what the old code has too), builds REF's
-# test-runner image when it is missing, runs the dump in it on the compose project's network, and removes the worktree
-# on every way out. The dump holds development-database data: OUT must lie outside every git checkout (the repository
+# It makes a throwaway worktree of REF next to the others (F:/dev/balik-wt/landing-old), builds REF's test-runner image
+# when it is missing, runs REF's own `withdrawal_ends dump` in it on the compose project's network, and removes the
+# worktree on every way out. Nothing of this checkout goes into it: the old code says its own ends, as in an upgrade
+# of a farm (deploy/scripts/upgrade.sh). The dump holds development-database data: OUT must lie outside every git checkout (the repository
 # is public), e.g. F:/dev/balik-notes/degree-days/ends-before-landing.json, written with forward slashes and no space.
 # Writes nothing to the database.
 #
@@ -64,7 +64,7 @@ export MSYS_NO_PATHCONV=1
 cleanup() { git -C "$HERE" worktree remove --force "$OLD" >/dev/null 2>&1 || true; }
 trap cleanup EXIT INT TERM HUP
 git -C "$HERE" worktree add --detach "$OLD" "$REF" >/dev/null
-cp "$HERE/farm/management/commands/withdrawal_ends.py" "$OLD/farm/management/commands/withdrawal_ends.py"
+[ -f "$OLD/farm/management/commands/withdrawal_ends.py" ] || refuse "$REF has no withdrawal_ends: its ends cannot be compared"
 IMG=$(cd "$OLD" && sh scripts/testrunner/image.sh build)
 FIRST=
 if [ "${WITHDRAWAL_ENDS_MIGRATE:-}" = 1 ]; then

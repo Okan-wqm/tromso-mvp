@@ -165,7 +165,9 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
 as long as step 1's base backup is on the server (until the next one, `BACKUP_BASE_DAYS`):
 
 - **No migration ran** (a stop before step 6, a release step that refused, a release without one): the old code and images
-  again. Nothing is lost, and it asks nothing.
+  again. Nothing is lost, and it asks nothing. It looks at the database first: one that was moved to another TimescaleDB, or
+  migrated, by hand is none the old release can run on. Then it refuses, before it touches anything, and says what the database
+  holds; the way back is the restore by hand below.
 - **A migration ran**: going back is a restore, to the moment of step 5. **Everything recorded since is lost**: it says from
   when, by the farm's clock, counts the entries of the activity log and the sensor readings since (or says that they could
   not be counted), and does nothing until that moment is typed. It prepares the database of that moment beside the present
@@ -275,8 +277,8 @@ sh scripts/upgrade.sh to <release tag>        # goes on from step 4
 ```
 
 Its way back on a farm is a restore on the old images, by hand, as in "When it fails" above, to the moment written down
-before the move. Not `upgrade.sh back`: it does not know of a move made by hand. The go-live stack workflow tests the script on the development
-database's setup (below), not yet on a farm's stack: the first farm to move does it on a restored copy first.
+before the move. `upgrade.sh back` sees what was moved or migrated by hand, refuses with nothing touched, and says so. The
+go-live stack workflow tests the script on the development database's setup (below), not yet on a farm's stack: the first farm to move does it on a restored copy first.
 
 **One release everywhere:** TimescaleDB **2.32.1**, the same image by the same digest
 (`timescale/timescaledb:2.32.1-pg17@sha256:2f5e6969...`), in production (`deploy/db/Dockerfile`), development

@@ -1291,6 +1291,10 @@ msgid "%(days)d days"
 msgstr "%(days)d gün"
 
 #, python-format
+msgid "%(days)d days: part of these days is in confidential work"
+msgstr "%(days)d gün: bu günlerin bir kısmı gizli bir çalışmada"
+
+#, python-format
 msgid "%(days)s day late"
 msgid_plural "%(days)s days late"
 msgstr[0] "%(days)s gün geç"
@@ -1586,12 +1590,22 @@ msgid "%(fish)s fish: %(females)s adult female, %(mobile)s mobile, %(attached)s 
 msgstr "%(fish)s balık: %(females)s ergin dişi, %(mobile)s hareketli, %(attached)s tutunmuş bit"
 
 #, python-format
+msgid "%(fish)s in %(days)d day, %(percent)s"
+msgid_plural "%(fish)s in %(days)d days, %(percent)s"
+msgstr[0] "%(days)d günde %(fish)s, %(percent)s"
+msgstr[1] "%(days)d günde %(fish)s, %(percent)s"
+
+#, python-format
 msgid "%(fish)s of at most %(most)s fish (%(percent)s)"
 msgstr "%(fish)s / en çok %(most)s balık (%(percent)s)"
 
 #, python-format
 msgid "%(fish)s recaptured"
 msgstr "%(fish)s adet yeniden yakalandı"
+
+#, python-format
+msgid "%(fish)s today, %(percent)s"
+msgstr "bugün %(fish)s, %(percent)s"
 
 #, python-format
 msgid "%(form)s · from %(fish)s fish"
@@ -8244,6 +8258,10 @@ msgstr "Yalnızca temizleyici balıklar"
 #, python-format
 msgid "Cleaner fish: %(batches)s · %(fish)s fish"
 msgstr "Temizleyici balık: %(batches)s · %(fish)s balık"
+
+#, python-format
+msgid "Cleaner fish: %(dead)s"
+msgstr "Temizleyici balık: %(dead)s"
 
 #, python-format
 msgid ""
@@ -19432,6 +19450,17 @@ msgstr "%(date)s için zaten kayıtlı: %(said)s"
 msgid "Recorded as"
 msgstr "Kaydedildiği işlem"
 
+msgid ""
+"Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is"
+" later, and the share of the fish that were in it. By day, the oldest first: a dash is a day with"
+" none recorded, which does not say that none died. Culled fish, fish taken as samples and escaped"
+" fish are not counted"
+msgstr ""
+"Bu birimde bugün ve son 7 günde, balıklar daha sonra geldiyse geldiklerinden beri, ölü olarak "
+"kaydedilenler ve birimdeki balıkların içindeki payları. Gün gün, en eski gün başta: çizgi, kayıt "
+"olmayan bir gündür; hiç ölen olmadığı anlamına gelmez. İtlaf edilen, numune olarak alınan ve "
+"kaçan balıklar sayılmaz"
+
 msgid "Recorded as done."
 msgstr "Yapıldı olarak kaydedildi."
 
@@ -29638,6 +29667,10 @@ msgstr "kritik sınır %(bound)s"
 msgid "criticality %(level)d"
 msgstr "kritiklik %(level)d"
 
+#, python-format
+msgid "day by day: %(counts)s"
+msgstr "gün gün: %(counts)s"
+
 msgid "days"
 msgstr "gün"
 
@@ -30849,6 +30882,15 @@ msgstr "hiçbir şey ölçülmemiş, 0 alındı (ihtiyatlı taraf)"
 msgid "none planned: %(why)s"
 msgstr "hiçbiri planlanmadı: %(why)s"
 
+#, python-format
+msgid "none recorded in %(days)d day"
+msgid_plural "none recorded in %(days)d days"
+msgstr[0] "%(days)d günde kayıt yok"
+msgstr[1] "%(days)d günde kayıt yok"
+
+msgid "none recorded today"
+msgstr "bugün kayıt yok"
+
 msgid "not asked whether they were given medicine before they came"
 msgstr "gelmeden önce ilaç verilip verilmediği sorulmadı"
 
@@ -31788,6 +31830,10 @@ msgstr "tedavi yanıtları"
 
 msgid "treatments"
 msgstr "tedaviler"
+
+#, python-format
+msgid "under %(percent)s"
+msgstr "%(percent)s altında"
 
 msgid "unit"
 msgstr "birim"

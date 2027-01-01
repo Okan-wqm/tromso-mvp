@@ -1512,8 +1512,8 @@ One warning a person went on past when recording a handling (a harvest, a transf
 | treatment_id | uuid | yes | treatments (PROTECT) | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm, farm/handling, farm/health, farm/models | farm, farm/handling, farm/health |
 | warning | varchar(12) |  |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/health, farm/models, farm/stock | farm/handling, farm/health, farm/stock |
 | batch_id | uuid | yes | batches (PROTECT) | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm, farm/handling, farm/harvest, farm/health, farm/models, farm/stock | farm, farm/handling, farm/harvest, farm/health, farm/stock |
-| withdrawal_source | varchar(80) |  |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/health, farm/models | farm/handling, farm/health |
-| withdrawal_until | date | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/health, farm/models | farm/handling, farm/health |
+| withdrawal_source | varchar(80) |  |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
+| withdrawal_until | date | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
 | withdrawal_approximate | boolean |  |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
 | withdrawal_reason | varchar(500) |  |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | config, farm, farm/handling, farm/models | config, farm, farm/handling |
 | last_fed_at | timestamp with time zone | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/feeding, farm/handling, farm/models | farm/feeding, farm/handling |
@@ -1985,7 +1985,7 @@ A production unit within a site: a hatchery hall, a nursery, a grow-out unit.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › production_departments
 - **forms**: `ProductionDepartmentForm`
 - **constraints**: uq_production_departments_code_live (unique: code); uq_production_departments_site_name_live (unique: site, name); chk_production_departments_capacity (check); chk_production_departments_live_on_a_site (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 112 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 113 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2108,7 +2108,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 191 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 192 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2297,7 +2297,7 @@ One thing a person did to the stock (a stocking, a mortality, a weighing), the u
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › stock_operations
 - **forms**: `MortalityForm`, `MortalityRowForm`, `CullForm`, `WeighingForm`, `TransferForm`, `LegForm`, `GradingForm`, `OutputForm`, `HarvestForm`, `DeliveryForm`, `EscapeForm`, `CountCorrectionForm`, `InputLineForm`, `MortalityRoundForm`, `StockVoidForm`
 - **constraints**: chk_stock_operations_kind (check); chk_stock_operations_void_reason (check); chk_stock_operations_ack_on_arrival (check); chk_stock_operations_size_mix_ack_on_arrival (check); chk_stock_operations_water_type_ack_on_placing (check); chk_stock_operations_fallow_ack_on_placing (check); chk_stock_operations_listed_disease_ack (check); chk_stock_operations_mattilsynet_permission (check); chk_stock_operations_health_event (check); chk_stock_operations_place (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_newlook_reads.py` and 69 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_newlook_reads.py` and 70 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4829,7 +4829,7 @@ A person's acknowledgement of the messages lost while only the ingest held them 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | id | bigint |  |  | system: primary key |  |  |
-| total | bigint |  |  | computed: the total of the ingest the person saw on the page, or its total now for the command | core, core/database, crud, experiments, farm, farm/handling, farm/resources, farm/water, hr, hr/resources, inventory, knowledge, sensors, sensors-ingest/src, sensors/models, templates, ui | core, core/database, crud, experiments, farm, farm/handling, farm/resources, farm/water, hr, hr/resources, inventory, knowledge, sensors, templates, ui |
+| total | bigint |  |  | computed: the total of the ingest the person saw on the page, or its total now for the command | core, core/database, crud, experiments, farm, farm/handling, farm/resources, farm/stock, farm/water, hr, hr/resources, inventory, knowledge, sensors, sensors-ingest/src, sensors/models, templates, ui | core, core/database, crud, experiments, farm, farm/handling, farm/resources, farm/stock, farm/water, hr, hr/resources, inventory, knowledge, sensors, templates, ui |
 | acknowledged_by_id | integer | yes | auth_user (SET_NULL) | system: the person who acknowledged it | sensors | sensors |
 | acknowledged_at | timestamp with time zone |  |  | system: set when saved | alarms, sensors, sensors/models | alarms, sensors |
 

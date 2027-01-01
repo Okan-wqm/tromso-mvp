@@ -24,6 +24,10 @@ FCR_SAID = ('Biological feed conversion ratio: the feed given per kg of growth, 
 # what the classic header's abbreviation says of the survival column (7-G2: the stay's, the batch's under it)
 SURVIVAL_SAID = ('Of the fish that came into this unit, since they came: dead fish only. Fish taken '
                  'as samples are left out: they are not counted as deaths')
+# and of the column of the dead
+DEAD_SAID = ('Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is later, and the '
+             'share of the fish that were in it. By day, the oldest first: a dash is a day with none recorded, which does not say '
+             'that none died. Culled fish, fish taken as samples and escaped fish are not counted')
 # a value that cannot be evaluated is never drawn as an OK one: its figure in the warning chip, as its point's status
 VALUE_CHIP = {'critical': 'critical', 'warning': 'warning', 'stale': 'stale', 'unevaluated': 'warning'}
 POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',
@@ -211,8 +215,8 @@ def units_props(request, context):
     show_feeding, show_water = context['show_feeding'], context['show_water']
     params = context['params']
     # the water and the last feeding in sight on an office screen (core/listprops.py named), the stay's results after them
-    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('biomass', _('Biomass'), numeric=True),
-               L.column('density', _('Density · capacity'))]
+    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('dead', _('Dead fish'), numeric=True),
+               L.column('biomass', _('Biomass'), numeric=True), L.column('density', _('Density · capacity'))]
     if show_water:
         columns += [L.column('temperature', _('Temp. (°C)'), numeric=True), L.column('oxygen', _('O₂ (mg/L)'), numeric=True)]
     if show_feeding:
@@ -225,6 +229,7 @@ def units_props(request, context):
         water = row['water']
         cells = {
             'unit': unit_cell(row), 'batch': batch_cell(row),
+            'dead': L.cell(row['dead'][0], sub=row['dead'][1]),
             'biomass': L.cell(kilos(stock.held_kg if stock else None)),          # the estimate, as density's
             'density': density_cell(stock),
             'survival': survival_cell(stock, *(fcr_said(row['feeding']) if show_feeding else ())),
@@ -269,8 +274,9 @@ def units_props(request, context):
                          search={'name': 'q', 'value': context['query'], 'label': search, 'placeholder': search},
                          keep=[('unit', params['unit'])] if params['unit'] else []),
         'notices': [],
-        # the bFCR and survival columns' explanations (the classic headers' abbreviation titles), said above the table
-        'lines': ([f"{_('bFCR')}: {_(FCR_SAID)}"] if show_feeding and context['rows'] else [])
+        # the dead fish, bFCR and survival columns' explanations (the classic headers' abbreviation titles), said above the table
+        'lines': ([f"{_('Dead fish')}: {_(DEAD_SAID)}"] if context['rows'] else [])
+        + ([f"{_('bFCR')}: {_(FCR_SAID)}"] if show_feeding and context['rows'] else [])
         + ([f"{_('Survival here')}: {_(SURVIVAL_SAID)}"] if context['rows'] else []),
         'table': {'label': _('Production units, scrolls sideways'), 'columns': columns, 'rows': rows,
                   'actionsLabel': _('Actions')},

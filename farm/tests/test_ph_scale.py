@@ -46,7 +46,7 @@ class HelpTests(SimpleTestCase):
         self.assertEqual(str(ph.label), 'pH (NBS scale)')
         self.assertEqual(str(ph.help), HELP)
         for language, words in (('nb', ('NBS/NIST', 'TRIS', '0,09', '0,15', '5 til 35 ‰', '19 til 28 %')),
-                                ('tr', ('NBS/NIST', 'TRIS', '0,09', '0,15', '5–35 ‰', '% 19–28'))):
+                                ('tr', ('NBS/NIST', 'TRIS', '0,09', '0,15', '5–35 ‰', '%19–28'))):
             with self.subTest(language=language), translation.override(language):
                 said = str(ph.help)
                 self.assertNotEqual(said, HELP)

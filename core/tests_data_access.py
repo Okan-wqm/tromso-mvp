@@ -158,8 +158,6 @@ READS_ALLOWED = {
     ('farm/health/withdrawal.py', 'HandlingAcknowledgement'): 1,
     ('farm/health/withdrawal.py', 'StockMovement'): 6,
     ('farm/management/commands/check_withdrawal.py', 'Batch'): 2,
-    ('farm/management/commands/check_withdrawal.py', 'HandlingAcknowledgement'): 2,
-    ('farm/management/commands/check_withdrawal.py', 'WithdrawalAcknowledgement'): 1,
     ('farm/management/commands/fix_seed_size_mix.py', 'Batch'): 4,
     ('farm/models/harvest.py', 'HarvestRecord'): 1,
     ('farm/models/site.py', 'StockMovement'): 2,

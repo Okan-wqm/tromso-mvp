@@ -2101,6 +2101,26 @@ clock. Before its first day a row may change or be deleted; from then on only it
 The list groups the rows of one dialog, filters by site, unit, batch, protocol and in force / starting later /
 ended, and counts the fish each row feeds today after the more specific rows.
 
+**A row on a tank a confidential trial has booked** (EXP-LATE-1; a profile's row alike) is a standing fact of the
+tank, not a record of the trial's days: whoever is not in the trial reads it on every day the tank is open, so the
+meal board, Production units, the plans and the feed plan give its ration before the trial's first day and from the
+morning after its last one. (It was hidden whole as soon as its days met the trial's: "No protocol is assigned", for
+ever, to the people who feed the fish.) While today is one of the trial's days it is hidden with the tank, as is every
+row that reached into those days, and a row wholly inside them, a trial's own diet, always is. A first or last day
+that has come inside them is not said, on a page or its print or in a message: "first day not shown", "last day not
+shown". **What such a row can be relied on for**: which table feeds the fish today and until when, the rations of the
+open days and every figure worked out from them. What it cannot: since when the table applies (or until when it did),
+what the fish were given by on the days not shown, and so a growth plan over those days, which says on its page that
+it is not shown (its file, which has no words, then holds the start alone); the raw copies (activity log, kept
+versions, database viewer and its file) leave such a row out. Its last day is set by whoever feeds the tank, its first
+day stays; no table is given to, or taken from, a day that has come inside the trial's. **A day ahead is said and
+taken as if there were no trial**: a refusal or a "not shown" there would tell the booked days to whoever tries them
+one by one. What that costs: a last day somebody in the trial writes onto the farm's table, for a day still ahead, is
+read by everyone until the trial's first day. A new row, or a later last day, over days a hidden row holds is refused
+as over any row in the way ("Another protocol is assigned to this unit on some of these days."), which names neither
+row nor day (`core.sealing.Seal.standing`, `withheld_days`; `TargetedAssignment.said`;
+`farm.feeding.read.table_withheld`).
+
 **Temperature profiles** (Operations › Feeding › Temperature profiles, table `temperature_profiles` with its points
 `temperature_profile_points`; owner decisions 15–17) are reference data per species like a protocol: points of fish
 weight (g) → water temperature (°C), read in between (smooth, the default) or from each point on (step), the first
@@ -5829,7 +5849,9 @@ cells (a tank or a system it books, for the days it books them: the view `experi
 dated inside them are absent from every page, list, count, choice, export, chart, the activity log, the delete plan
 (said to be there, never named nor counted, and a delete that reaches one is refused to them), alarms and their notifications
 (an alarm on a sealed cell reaches only who may see it), and the database viewer. A tank or system itself is hidden
-only while today is inside one of its cells, so a booking for next month hides nothing today. A tank joins or leaves a
+only while today is inside one of its cells, so a booking for next month hides nothing today; what is assigned to a tank until
+further notice, its feeding table and its temperature profile, is hidden with it on the cell's days and read on every other
+(a **standing** row, `Seal.standing`; Feeding › An assignment says what is shown of it). A tank joins or leaves a
 system that is booked from today on only once the booking is over, and "today" is the experiment's site's day at the
 statement's moment (`system_booked_from_today`, experiments 0010; it was the database's UTC date, which held a system
 past an Oslo site's midnight and let tanks go on a site west of UTC on the booking's own last day: REVIEW-1 T1-1, held

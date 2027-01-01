@@ -240,6 +240,8 @@ SYSTEM_CALLS = {
                                                   'with the source; nothing of it is shown',
     'experiments/read.py:system_booked_until': 'until when a system is booked, for the forms of a tank and of a system: the '
                                                'day alone, as the booking check says it',
+    'experiments/read.py:_ration_off_diet': 'an experiment’s ration check: the tables its own tanks were fed by on its own days, '
+                                            'of the fish the person reads there; another trial’s cell on the tank today hid them',
     'experiments/read.py:cards': 'the oversee card, which says only the trial, its lead, its approval, its days and '
                                  'its care instructions',
     'experiments/preflight.py:report': 'the report before confidentiality goes live: counts and names every experiment',
@@ -370,6 +372,8 @@ SYSTEM_CALLS = {
                                              'wrong day; said only to who may read the fish of all its units '
                                              '(at_sea.closed)',
     'farm/stock/read.py:Spans.batches': 'the stock fold’s spans, over every line of a batch',
+    'farm/models/assignment.py:TargetedAssignment.validate_constraints': 'one row in force per unit and day, as the database holds '
+                                                                         'it; the refusal names no row and no day',
     'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
                                                 'stored '
                                                 '(read as the person, a trial\'s fish were neither locked nor asked)',

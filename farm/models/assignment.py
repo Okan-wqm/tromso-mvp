@@ -101,6 +101,10 @@ class Assignable:
             raise ValidationError(errors)
 
 
+# What a row says in the place of a day that is withheld from the reader (core.sealing.withheld_days): never the day, nor why.
+WITHHELD_DAYS = {'valid_from': _('first day not shown'), 'valid_until': _('last day not shown')}
+
+
 def _period():
     return DateRange(F('valid_from'), F('valid_until'), Value('[]'))
 
@@ -163,7 +167,31 @@ class TargetedAssignment(AuditedModel):
     def __str__(self):
         target = ' · '.join(part for part in (self.unit.code if self.unit_id else '',
                                                self.batch.code if self.batch_id else '') if part)
-        return f'{self.subject} · {target} · {day_name(self.valid_from)}'
+        return f'{self.subject} · {target} · {self.said("valid_from", day_name)}'
+
+    @property
+    def withheld(self):
+        """The names of its days that are not for whoever is looking (core.sealing.withheld_days)."""
+        return sealing.withheld_days(self)
+
+    def said(self, field, words=None):
+        """The row's `valid_from` or `valid_until` as whoever is looking may read it (`words` of the day; its usual date
+        without): the words of WITHHELD_DAYS where the day is not for them, '' where there is none. THE one way a page, a
+        message or a file says a day of a row."""
+        day = getattr(self, field)
+        if day is None:
+            return ''
+        if field in self.withheld:
+            return str(WITHHELD_DAYS[field])
+        return words(day) if words is not None else formats.date_format(day, 'DATE_FORMAT')
+
+    @property
+    def said_from(self):
+        return self.said('valid_from')
+
+    @property
+    def said_until(self):
+        return self.said('valid_until')
 
     @property
     def scope(self):
@@ -194,6 +222,13 @@ class TargetedAssignment(AuditedModel):
 
     def started(self):
         return self.valid_from <= self.today()
+
+    def validate_constraints(self, exclude=None):
+        """The overlap with the rows in force is asked of every row, as the database's own constraint asks it: read as the
+        person, a row hidden from them (a trial's own diet, booked ahead) was not found here and refused by the database
+        after, in other words than a row they may read. The words name no day and no row."""
+        with sealing.system('the overlap of assignments: one row in force per unit and day, wherever it is'):
+            super().validate_constraints(exclude=exclude)
 
     def delete_blockers(self):
         return [str(self.STARTED)] if self.started() else []

@@ -1,10 +1,10 @@
 """Operations › Feeding › Feed plan (inventory/feed_plan.py): the page, a feed's page at a site, their file and their
 charts, once for both looks. Every figure is the plan's (one read per request); nothing is worked out here but words.
 
-- The page: a row per site and feed (on hand, the need today and to the horizon, the days left, with and without the lots
-  that expire before they are eaten, the day it runs out, the delivery time and where it comes from, the order-by day, how
-  much to order, never without the day it covers to and that orders under way are not known, the status), filtered by
-  site; above it what the plan does not count (orders not delivered yet), the batches counted without a target (with Set
+- The page: a row per site and feed (on hand, the need today and to the horizon, the day it runs out with the days left
+  under it, with and without the lots that expire before they are eaten, the order-by day with the delivery time and where
+  it comes from under it, how much to order, never without the day it covers to and that orders under way are not known,
+  the status: in sight together on an office screen of 1280 px, frontend/test/prodrest.pages.ts), filtered by site; above it what the plan does not count (orders not delivered yet), the batches counted without a target (with Set
   target) and the batches whose need stops early (with why); below it a chart per row of the projected stock day by day
   against 0 and the reorder level, the order-by day marked.
 - A feed at a site (`?site=&feed=` drills down to its own address): the same figures, the batches in units that eat it
@@ -34,6 +34,8 @@ from . import feed_plan
 from .templatetags.inventory import delta, quantity
 
 SET_TARGET = 'farm.add_productionplan'
+EDIT_FEED = 'farm.change_feed'
+SHORT = 18      # letters of a name or a figure that stay on one line in the table
 GROWTH = 'farm.view_productionplan'
 CHIP = {feed_plan.CRITICAL: 'critical', feed_plan.WARNING: 'warning', feed_plan.OK: 'ok'}
 
@@ -46,19 +48,10 @@ def status_label(status):
     return {feed_plan.CRITICAL: _('Critical'), feed_plan.WARNING: _('Warning'), feed_plan.OK: _('OK')}[status]
 
 
-def lead_text(lead):
-    """3 days · supplier, 5 days · this feed, or none."""
-    if lead.days is None:
-        return _('None set')
-    return ngettext('%(days)d day', '%(days)d days', lead.days) % {'days': lead.days}
-
-
 def days_left_text(line, left):
-    """`left` (Line.days_left, or usable_days_left) in words."""
+    """`left` (Line.days_left, or usable_days_left) of a feed that is eaten, in words."""
     if left is not None:
         return ngettext('%(days)d day', '%(days)d days', left) % {'days': left}
-    if not line.needed:
-        return DASH
     count = (line.horizon - line.today).days
     return ngettext('more than %(days)d day', 'more than %(days)d days', count) % {'days': count}
 
@@ -68,8 +61,9 @@ def drill_url(line):
 
 
 def nowrap(text):
-    """A short name kept on one line in a narrow column ("Grower 4", "30 kg"), in both looks: its spaces unbreaking."""
-    return str(text).replace(' ', '\u00a0')
+    """A short name kept on one line in a narrow column ("Grower 4", "30 kg"), in both looks: its spaces unbreaking. A long
+    one breaks at its spaces, or it pushes what to order off an office screen."""
+    return str(text).replace(' ', '\u00a0') if len(str(text)) <= SHORT else str(text)
 
 
 def target_text(grams_value):
@@ -113,11 +107,35 @@ def growth_url(stay):
 
 # ---- the page's words -------------------------------------------------------------------------------------------
 def columns():
-    return [L.column('site', _('Site')), L.column('feed', _('Feed')), L.column('on_hand', _('On hand'), numeric=True),
+    return [L.column('feed', _('Feed')), L.column('on_hand', _('On hand'), numeric=True),
             L.column('today', _('Need today'), numeric=True), L.column('need', _('Need to the horizon'), numeric=True),
-            L.column('left', _('Days left'), numeric=True), L.column('runs_out', _('Runs out on')),
-            L.column('lead', _('Delivery time')), L.column('order_by', _('Order by')),
+            L.column('runs_out', _('Runs out on')), L.column('order_by', _('Order by')),
             L.column('order', _('To order'), numeric=True), L.column('status', _('Status'))]
+
+
+def runs_out_cell(line):
+    """The day it runs out; under it the days left, and the days left without the lots that expire before they are eaten."""
+    said = []
+    if line.needed:
+        said.append(_('%(days)s left') % {'days': days_left_text(line, line.days_left)})
+        if line.expires_uneaten:
+            said.append(_('%(days)s without expiring lots') % {'days': days_left_text(line, line.usable_days_left)})
+    if line.below_reorder is not None:
+        said.append(_('Below the reorder level on %(date)s') % {'date': _day(line.below_reorder)})
+    return L.cell(_day(line.runs_out) if line.runs_out else _('Beyond the horizon') if line.needed else _('Not needed'), sub=said)
+
+
+def order_by_cell(line, user):
+    """The day to order by; under it the delivery time it is worked out from. Where a date or an amount is missing for want of
+    one, the way to the feed's form, where it is entered, for who may edit it (a deleted feed has no form)."""
+    lead = line.lead
+    if lead.days is not None:
+        days = ngettext('%(days)d day', '%(days)d days', lead.days) % {'days': lead.days}
+        return L.cell(_day(line.order_by) if line.order_by else DASH,
+                      sub=[_('Delivery time: %(days)s, %(source)s') % {'days': days, 'source': lead.source_label}])
+    edit = line.to_order.why == feed_plan.NO_DELIVERY_TIME and user.has_perm(EDIT_FEED) and not line.feed.is_deleted
+    return L.cell(_('Set the delivery time') if edit else DASH, sub=[_('Delivery time: not set')],
+                  href=reverse('farm:feed_edit', args=[line.feed.pk]) if edit else None)
 
 
 def order_cell(line):
@@ -125,16 +143,17 @@ def order_cell(line):
     not known here; or a dash and why there is no amount."""
     order = line.to_order
     if order.kg is None:
-        why = {feed_plan.NO_DELIVERY_TIME: _('No amount: the feed has no delivery time.'),
+        why = {feed_plan.NO_DELIVERY_TIME: _('No amount: the feed has no delivery time. It is entered on the feed’s page, '
+                                             '%(tab)s › %(field)s.') % {
+                   'tab': _('Price and notes'), 'field': line.feed._meta.get_field('lead_time_days').verbose_name},
                feed_plan.NOT_COUNTED: _('No amount: an order is to cover until %(until)s, and a batch here is counted to '
                                         '%(counted)s only.') % {'until': _day(order.until), 'counted': _day(line.counted_to)},
                feed_plan.CONFIDENTIAL: _('No amount: difference from confidential work.')}.get(order.why)
         return L.cell(DASH, sub=[why] if why else [])
     if order.kg:
-        # Translators: kept on one line, which sets its column's width: short, and the date last.
-        said = [nowrap(_('to cover until %(date)s') % {'date': _day(order.until)})]
+        said = [_('to cover until %(date)s') % {'date': _day(order.until)}]
         if line.reorder_kg:
-            said.append(_('and back to the reorder level'))
+            said.append(_('and %(level)s on hand after it') % {'level': nowrap(quantity(line.reorder_kg))})
         said.append(_('Orders under way are not known here.'))
     elif order.missing_kg:             # short before it arrives, and eaten no more from then on
         said = [_('an order would arrive on %(date)s, after it is last eaten here') % {'date': _day(order.arrives)}]
@@ -143,38 +162,28 @@ def order_cell(line):
     if order.missing_kg:
         said.append(_('%(kilos)s too little before an order arrives (%(date)s)') % {
             'kilos': quantity(order.missing_kg), 'date': _day(order.arrives)})
-    return L.cell(nowrap(quantity(order.kg)) if order.kg else _('Nothing to order'), sub=said)
+    return L.cell(nowrap(quantity(order.kg)), sub=said)
 
 
-def row(line, href=True):
+def row(line, user, href=True):
     """A site and feed as the page's row (also the drill page's one-row summary)."""
-    runs_out_sub = []
-    if line.below_reorder is not None:
-        runs_out_sub.append(_('Below the reorder level on %(date)s') % {'date': _day(line.below_reorder)})
     on_hand_sub = [_('Reorder level %(level)s') % {'level': nowrap(quantity(line.reorder_kg))}] if line.reorder_kg else []
     if not line.stocked:
         on_hand_sub.append(_('Never delivered to the store'))
     elif line.on_hand <= 0 and line.needed:
         on_hand_sub.append(_('None on hand here'))
-    feed_sub = [line.feed.code]
     status_sub = [line.why] if line.why else []
     return L.row(f'{line.site.pk}-{line.feed.pk}', {
-        'site': L.cell(line.site.name),
-        'feed': L.cell(nowrap(line.feed.name), href=drill_url(line) if href else None, strong=True, sub=feed_sub),
+        'feed': L.cell(nowrap(line.feed.name), href=drill_url(line) if href else None, strong=True,
+                       sub=[line.site.name, line.feed.code]),
         'on_hand': L.cell(quantity(line.on_hand), sub=on_hand_sub),
         'today': L.cell(quantity(line.need_today) if line.need_today else DASH, sub=[_('left of today’s ration')]
                         if line.need_today else []),
         'need': L.cell(quantity(line.need_kg) if line.needed else DASH,
                        sub=[_('to %(date)s, the last day it is eaten') % {'date': _day(line.horizon)}]
                        if line.needed else []),
-        'left': L.cell(days_left_text(line, line.days_left), sub=[
-            _('%(days)s without expiring lots') % {
-                'days': days_left_text(line, line.usable_days_left)}] if line.needed and line.expires_uneaten else []),
-        'runs_out': L.cell(_day(line.runs_out) if line.runs_out else (_('Beyond the horizon') if line.needed
-                                                                       else _('Not needed')),
-                           sub=runs_out_sub),
-        'lead': L.cell(lead_text(line.lead), sub=[line.lead.source_label] if line.lead.source else []),
-        'order_by': L.cell(_day(line.order_by) if line.order_by else DASH),
+        'runs_out': runs_out_cell(line),
+        'order_by': order_by_cell(line, user),
         'order': order_cell(line),
         'status': L.cell(chip=L.chip(CHIP[line.status], status_label(line.status)), sub=status_sub),
     }, status=line.status if line.status != feed_plan.OK else None)
@@ -347,7 +356,7 @@ def page_props(request, plan, lines, sites, chosen, files):
                                 (reverse('inventory:storage'), _('Storage')),
                                 (ui.url_open(request.user, 'farm:productionplan_list'), _('Production plans'))) if url)]))
     return L.page_props(
-        request, label=_('Feed plan'), columns=columns(), rows=[row(line) for line in lines], filters=filters,
+        request, label=_('Feed plan'), columns=columns(), rows=[row(line, request.user) for line in lines], filters=filters,
         notices=said, lines=[how_line(), order_line(plan.need), rules_line(plan.need)],
         empty={'title': _('Nothing to plan at this site.'), 'text': None, 'add': None,
                'link': {'href': reverse('inventory:feed_plan'), 'label': _('Clear filters')}} if chosen else {
@@ -412,7 +421,7 @@ def line_props(request, plan, line, title, files):
                            (f"{reverse('inventory:feed_plan')}?{urlencode({'site': line.site.pk})}",
                             _('Back to the feed plan'))])]
     said += notices(request, plan, line.site.pk)
-    summary = L.section('summary', _('Feed plan'), columns(), [row(line, href=False)])
+    summary = L.section('summary', _('Feed plan'), columns(), [row(line, request.user, href=False)])
     return L.page_props(
         request, label=title, columns=[L.column('date', _('Date')), L.column('need', _('Need'), numeric=True),
                                        L.column('stock', _('Projected stock'), numeric=True)],

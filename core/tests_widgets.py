@@ -59,12 +59,12 @@ class BrowserCodeTests(SimpleTestCase):
     SOURCE = (Path(settings.BASE_DIR) / 'frontend' / 'components.ts').read_text(encoding='utf-8')
 
     def test_a_cleared_choice_tells_the_selects_that_depend_on_it(self):
-        fit = self.SOURCE[self.SOURCE.index('const fitSelect'):self.SOURCE.index('const fitRows')]
+        fit = self.SOURCE[self.SOURCE.index('const fitSelect'):self.SOURCE.index('const fit = ()')]
         self.assertIn("select.value = '';", fit)
         self.assertIn("select.dispatchEvent(new Event('change', { bubbles: true }))", fit)
 
     def test_a_form_is_drawn_again_once_for_the_field_the_person_changed(self):
-        refresh = self.SOURCE[self.SOURCE.index('function initRefresh'):self.SOURCE.index('// ---- link lists')]
+        refresh = self.SOURCE[self.SOURCE.index('function initRefresh'):self.SOURCE.index('/** The forms that redraw themselves')]
         self.assertIn('event.isTrusted', refresh)
         redraw = (Path(settings.BASE_DIR) / 'frontend' / 'redraw.ts').read_text(encoding='utf-8')      # one for the dialog and the page
         changed = redraw[redraw.index('  changed('):redraw.index('/** The press of this form is over')]

@@ -322,7 +322,7 @@ class DialogTests(StoreTestCase):
         self.assertEqual(draft.context['pairs'], [])
         self.assertEqual(draft.context['form'].initial['date'], '31.13.2026')
         said = [str(message) for message in get_messages(draft.wsgi_request)]
-        self.assertTrue(any(text.startswith('“31.13.2026” is not a date this page reads') for text in said), said)
+        self.assertTrue(any(text.startswith('There is no 31.13.2026 in the calendar.') for text in said), said)
 
     def test_the_item_and_lot_pages(self):
         self.receive('100', cost='2', currency='EUR')

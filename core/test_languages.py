@@ -119,7 +119,7 @@ class AccountLanguageTests(TestCase):
         Profile.objects.create(user=self.user, language='nb')
         response = self.client.get(reverse('home'), headers={'Accept-Language': 'tr'})
         self.assertEqual(lang_of(response), 'nb')
-        self.assertContains(response, 'Velkommen, ali')
+        self.assertContains(response, 'Rollen din gir ennå ikke tilgang til noen av selskapets tall.')
         self.assertContains(response, 'aria-current="true"', count=1)
 
     def test_a_person_without_a_saved_language_follows_the_cookie_then_the_browser(self):

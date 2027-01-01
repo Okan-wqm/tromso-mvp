@@ -26,7 +26,9 @@
 #       or --withdrawals-end-earlier, which goes past the very lines that were shown and is kept in the record. A release
 #       from before that command cannot be compared: said there and again at the end, never passed over.
 #   sh scripts/upgrade.sh back
-#       To the release before. While no migration ran: the old code and images, nothing lost. After one it is a restore:
+#       To the release before. While no migration ran: the old code and images, nothing lost. It looks at the database first:
+#       one that was moved to another TimescaleDB or migrated by hand (step 4 may send a person there) is none the old release
+#       can run on, and it refuses, with nothing touched, and names the way back. After a migration it is a restore:
 #       step 1's base backup and the WAL up to the moment of step 5. It says from when everything is lost and wants that
 #       moment typed. The data it replaces is not deleted: it stays in a volume of its own, named at the end.
 #   sh scripts/upgrade.sh state
@@ -90,12 +92,13 @@ stamp() { date -u +%Y%m%dT%H%M%SZ; }
 # ---- what state the farm is in, from the record alone
 
 farm_now() {
-  case "$(get database)" in
+  case "$(get past)$(get database)" in
     going) data="its database is being put back to $(get moment)" ;;
     restored) data="its database is as it was at $(get moment)" ;;
     changed) data="its database holds migrations of the new release, all or a part of them: the release before must not be started on it" ;;
     same) data="its database is as the release before knows it: there was no migration to run" ;;
-    *) data="nothing was changed in its database" ;;
+    '') data="nothing was changed in its database" ;;
+    *) data="its database was changed by hand: $(get past). The release before must not be started on it" ;;
   esac
   case "$(get services)" in
     stopped) echo "the console, the jobs, the alarm worker and the ingest are STOPPED: nobody can sign in, no alarm is raised, and the broker keeps the sensors' messages meanwhile; $data" ;;
@@ -110,11 +113,17 @@ commands() {
   fi
   say "To go on, after that:  sh $DIR/upgrade.sh to $(get to_name)"
   say "                       (or to a corrected release, by its own tag)"
-  if [ "$(get database)" = changed ]; then
+  if [ -n "$(get past)" ]; then
+    say "To go back:            not with this script, $(get from_name) cannot run on the database: $(way_back)"
+  elif [ "$(get database)" = changed ]; then
     say "To go back:            sh $DIR/upgrade.sh back      everything since $(local_time "$(get moment)") would be lost; it asks first"
   else
-    say "To go back:            sh $DIR/upgrade.sh back      nothing is lost by it"
+    say "To go back:            sh $DIR/upgrade.sh back      nothing is lost by it (it looks first whether the database was changed by hand)"
   fi
+}
+way_back() {
+  made_at=$(get backup)
+  echo "a restore on its images, to the moment written down before that was done, or of the dump from before it (docs/ops/upgrade.md, \"When it fails\"${made_at:+; step 1 of this upgrade made a backup at $made_at})"
 }
 stopped() {  # stopped WHY WHAT-TO-DO: the end of a run that cannot go on
   trap '' INT TERM HUP
@@ -192,6 +201,22 @@ holds() { docker run --rm --entrypoint sh "$1" -c 'echo "PostgreSQL $(postgres -
 HOLDS="SELECT format('PostgreSQL %s TimescaleDB %s', current_setting('server_version_num')::int / 10000, extversion)
   FROM pg_extension WHERE extname = 'timescaledb'"
 
+made() { git ls-tree -r --name-only --full-tree "$1" | grep '/migrations/[0-9][^/]*\.py$'; }
+# What keeps the release before from being started on the database as it is, though no migration of this upgrade does: a move to
+# another TimescaleDB, or the new release's `migrate`, by hand. Asked of the image and of the code of both releases, never of
+# what the database was when the upgrade began: it may have been done by then.
+past_it() {  # in words; nothing when nothing does; 1 when it cannot be asked
+  image=$(sed -n 's/^DB_IMAGE=//p' "$DIR/images.before" | tail -n 1)
+  old=$(holds "${image:-balik-db:local}") && there=$(ask "$HOLDS") \
+    && $PSQL -c "SELECT app || '/migrations/' || name || '.py' FROM django_migrations" > "$DIR/applied" 2>> "$LOG" \
+    && made "$(get from)" > "$DIR/made.before" && made "$(get to)" > "$DIR/made.after" || return 1
+  words=''
+  [ "$old" = "$there" ] || words="it holds $there, and the image of $(get from_name) is $old"
+  only=$(grep -xFf "$DIR/made.after" "$DIR/applied" | grep -vxFf "$DIR/made.before" | LC_ALL=C sort | tr '\n' ' ')
+  [ -z "$only" ] || words="${words:+$words; }it holds migrations $(get from_name) does not have: ${only% }"
+  [ -z "$words" ] || echo "$words"
+}
+
 step_images() {
   begin "4 images" "built, and tried against the farm while it still runs"
   run dc build || stopped "an image could not be built" "read the build's last lines above (no room? no network?)"
@@ -204,6 +229,11 @@ step_images() {
   if [ "$new" != "$old" ]; then
     stopped "the release's database image holds $new, the farm's database $old" \
       "move it first, by hand: docs/ops/upgrade.md, \"A new TimescaleDB\" (a new PostgreSQL major is a restore into a new server)"
+  fi
+  if [ "$(get database)" != changed ]; then        # else the migrations there are this upgrade's own, and its moment is from before
+    past=$(past_it) || stopped "whether $(get from_name) could run on the database again could not be asked" \
+      "is its database image still here (docker image ls), and the database healthy? See the log"
+    put past "$past"
   fi
   run dc run --rm --no-deps -T release python manage.py check --deploy --fail-level WARNING \
     || stopped "the deploy check refuses a setting" "correct what its id above names in $ENV_FILE or in the secrets"
@@ -398,10 +428,16 @@ to() {
   say ""
   say "DONE: the farm runs on $ref."
   [ -z "$(get not_compared)" ] || say_not_compared
-  if [ "$(get database)" = changed ]; then
-    say "Going back loses everything since $(local_time "$(get moment)"), and is possible from here until the next base backup:"
-  else say "Going back loses nothing (the release had no migration):"; fi
-  say "  sh $DIR/upgrade.sh back"
+  if [ -n "$(get past)" ]; then
+    say "There is no going back with this script: the database was changed by hand, and $(get from_name) cannot run on it"
+    say "($(get past))."
+    say "The way back is $(way_back)."
+  else
+    if [ "$(get database)" = changed ]; then
+      say "Going back loses everything since $(local_time "$(get moment)"), and is possible from here until the next base backup:"
+    else say "Going back loses nothing (the release had no migration):"; fi
+    say "  sh $DIR/upgrade.sh back"
+  fi
   say "Now sign in, look at what the release changed, record one thing, see that new readings arrive, and write the"
   say "release and the date in the farm's record. The log: $LOG"
 }
@@ -466,6 +502,18 @@ back_code() {
 back() {
   restores=0
   case "$(get database)" in changed|going) restores=1 ;; esac
+  if [ "$(get swap)" = '' ]; then
+    past=$(get past)                       # of the moment a restore goes back to; without one it is the database as it is now
+    if [ "$restores" = 0 ]; then
+      if past=$(past_it); then put past "$past"
+      elif grep -q '^past=' "$RECORD"; then  # a database the new release cannot start is a reason to go back
+        past=$(get past)
+        say "The database or its old image does not answer: gone by what step 4 found."
+      else die "whether $(get from_name) can run on the database cannot be asked: is the database running (docker compose up -d db), and the database image of before still here (docker image ls)?"; fi
+    fi
+    [ -z "$past" ] || die "$(get from_name) cannot run on the database: $past.
+The way back is $(way_back)."
+  fi
   if [ "$restores" = 1 ] && [ "$(get swap)" = '' ]; then
     say_loss
     since=$(local_time "$(get moment)")

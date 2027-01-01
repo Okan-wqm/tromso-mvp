@@ -30,7 +30,7 @@ from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import Resolver404, URLResolver, get_resolver, resolve, reverse
 
 from core.test_world import MOMENT, feeding_ops_world, harvest_ops_world, health_ops_world, sensors_world, world
-from core.testing import FrozenClock
+from core.testing import FrozenClock, absent_names
 
 PER_STATE = 2
 HREF = re.compile(r'href="([/?][^"#]*)"')
@@ -203,6 +203,32 @@ def _signed_out_seeds(person):
     }
 
 
+# Pages only the new look has: the classic look leads to its own page of the same water (farm/water/views.py, system_page.py).
+NEXT_ONLY = {'farm:tank_water', 'farm:system_water'}
+
+# What a template names and may not find, each with why it is no mistake: everything else a page names and does not find fails
+# the walk (core.testing.absent_names), for Django draws it as nothing.
+ABSENT = {
+    # A tab's row list is drawn once its record is saved (crud/_row_list.html asks `{% if rows %}`): a new record's form has none.
+    'calibrations': 'the row list of a new probe or device', 'checklist': 'the row list of a new task',
+    'points': 'the row list of a new temperature profile', 'reorder': 'the row list of a new storage location',
+    'suitability': 'the row list of a new feed', 'team': 'the row list of a new experiment',
+    'units': 'the row list of a new monitoring board', 'withdrawals': 'the row list of a new medicine',
+    # What a shared part may be given, and draws only when it is.
+    'at': 'a value of an earlier moment (farm/_water_value.html): the page of now gives none',
+    'tick': "the capacity bar's mark (farm/_unit_capacity.html), asked for by the monitoring card alone",
+    'in_batches': "the new look's line under the fish count (_production_overview.html)",
+    'row.ns': "what keeps the ids of a unit's second card on a wall apart (monitoring/_card_fit.html)",
+    'tile.href': 'a tile whose page this role does not open', 'tile.source': 'a tile with no source to name',
+    'tile.sub': 'a tile with one line', 'tile.sub2': 'a tile with one line or two',
+    'row.water.readings.oxygen_mg_l': 'a unit whose oxygen was never measured: farm/_water_face.html says so in words',
+    'row.water.readings.temperature_c': 'a unit whose temperature was never measured: farm/_water_face.html says so in words',
+    # What a template asks of an object that answers only sometimes.
+    'document.hit_text': 'set by a search of the library alone (knowledge.read)',
+    'field.field.widget.input_type': 'a widget that is no plain input (registration/_field.html asks for "password")',
+}
+
+
 # Routes that answered a refusal (a 4xx but 405) or a server error (a 5xx) at a seed's address, each with why. A refusal
 # or an error anywhere else (an address a page links to, a seed of a route not listed here) always fails: a broken link.
 REFUSED = {
@@ -300,7 +326,7 @@ class NewLookCoverageTests(FrozenClock, TestCase):
         from the home page and the seeds as the test admin, then signed out from the sign-in page and the signed-out seeds
         through the sign-in frame's pages only (SIGNED_OUT); the seeds kept for the REFUSED check: a refusal is admitted at
         a listed seed only."""
-        self.seeds = _seeds()
+        self.seeds, self.absent = _seeds(), {}
         self.client.force_login(self.admin)
         seeds = self.seeds
         self.assertEqual([route for route, address in seeds.items() if not address], [], 'a seed found no record')
@@ -323,7 +349,9 @@ class NewLookCoverageTests(FrozenClock, TestCase):
             states[state] += 1
             client.cookies['ui'] = 'next'
             try:
-                answer = client.get(address)
+                with absent_names() as absent:
+                    answer = client.get(address)
+                self.absent.update({each: f'{address} ({why})' for each, why in absent.items() if each not in self.absent})
             except Exception as error:   # a server error: said with its address, the walk goes on
                 opened[route].append((address, f'server error {type(error).__name__}: {error}'))
                 continue
@@ -340,6 +368,23 @@ class NewLookCoverageTests(FrozenClock, TestCase):
                     seen.add(each)
                     queue.append(each)
         return opened
+
+    def classic(self, addresses):
+        """One address of every route again in the classic look, still the one a person has until they choose: what it names and
+        does not find goes into `absent`; what does not answer a page is returned in words."""
+        problems = []
+        self.client.cookies['ui'] = 'classic'
+        for address in addresses:
+            try:
+                with absent_names() as absent:
+                    answer = self.client.get(address)
+            except Exception as error:
+                problems.append(f'server error in the classic look at {address}: {type(error).__name__}: {error}')
+                continue
+            self.absent.update({each: f'{address}, classic ({why})' for each, why in absent.items() if each not in self.absent})
+            if answer.status_code != 200:
+                problems.append(f'{address} answers {answer.status_code} in the classic look')
+        return problems
 
     def test_every_route_is_in_the_new_look_or_listed(self):
         opened = self.walk()
@@ -362,6 +407,10 @@ class NewLookCoverageTests(FrozenClock, TestCase):
         differ('RESTYLED', RESTYLED, {route: address for route, address in classic.items() if route in RESTYLED},
                'restyled classic pages still drawn classic')
         differ('UNREACHED', UNREACHED, {route: '' for route in unreached}, 'routes no link of the test world leads to')
+        problems += self.classic(next(address for address, what in found if what in ('new', 'classic'))
+                                 for route, found in opened.items()
+                                 if route not in SIGNED_OUT | NEXT_ONLY and any(what in ('new', 'classic') for _address, what in found))
+        differ('ABSENT', ABSENT, self.absent, 'names a template asks for and does not find, drawn as nothing')
         refused = {route: next(address for address, what in found if refusal(what))
                    for route, found in opened.items() if any(refusal(what) for _address, what in found)}
         differ('REFUSED', REFUSED, refused, 'routes that answered a refusal (4xx but 405) or a 5xx: a broken link unless listed')

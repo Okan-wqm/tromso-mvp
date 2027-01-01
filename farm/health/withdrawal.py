@@ -1435,9 +1435,7 @@ def acknowledgements(found):
     operations = {each.operation_id for each in found}
     delivered = {each.operation_id for each in found if each.delivery}
     given = defaultdict(list)
-    for operation, batch, source, until in HandlingAcknowledgement.objects.filter(
-            operation_id__in=operations, warning=AcknowledgedWarning.WITHDRAWAL, batch__isnull=False).values_list(
-            'operation_id', 'batch_id', 'withdrawal_source', 'withdrawal_until'):
+    for operation, batch, source, until in check.withdrawals_gone_past(operations):
         given[(operation, batch, source)].append(
             ('the delivery was recorded' if operation in delivered else 'the harvest was recorded', until))
     itself = audit.entity_type_of(StockOperation)

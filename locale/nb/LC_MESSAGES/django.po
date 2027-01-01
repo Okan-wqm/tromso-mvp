@@ -851,6 +851,12 @@ msgstr[0] "%(count)d tilbakeholdelsesrad lagret."
 msgstr[1] "%(count)d tilbakeholdelsesrader lagret."
 
 #, python-format
+msgid "%(count)d year"
+msgid_plural "%(count)d years"
+msgstr[0] "%(count)d år"
+msgstr[1] "%(count)d år"
+
+#, python-format
 msgid "%(count)s (voided, not entered again yet)"
 msgstr "%(count)s (annullert, ikke registrert på nytt ennå)"
 
@@ -1283,6 +1289,10 @@ msgid "%(days)d days"
 msgstr "%(days)d dager"
 
 #, python-format
+msgid "%(days)d days: part of these days is in confidential work"
+msgstr "%(days)d dager: en del av disse dagene er i konfidensielt arbeid"
+
+#, python-format
 msgid "%(days)s day late"
 msgid_plural "%(days)s days late"
 msgstr[0] "%(days)s dag for sent"
@@ -1460,7 +1470,7 @@ msgstr "%(field)s «%(record)s» er slettet."
 
 #, python-format
 msgid "%(filed)s; a correction is started"
-msgstr "%(filed)s; en rettelse er påbegynt"
+msgstr "%(filed)s; en korrigering er startet"
 
 #, python-format
 msgid "%(first)s and %(second)s"
@@ -1571,12 +1581,22 @@ msgid "%(fish)s fish: %(females)s adult female, %(mobile)s mobile, %(attached)s 
 msgstr "%(fish)s fisk: %(females)s voksne hunnlus, %(mobile)s bevegelige, %(attached)s fastsittende lus"
 
 #, python-format
+msgid "%(fish)s in %(days)d day, %(percent)s"
+msgid_plural "%(fish)s in %(days)d days, %(percent)s"
+msgstr[0] "%(fish)s på %(days)d dag, %(percent)s"
+msgstr[1] "%(fish)s på %(days)d dager, %(percent)s"
+
+#, python-format
 msgid "%(fish)s of at most %(most)s fish (%(percent)s)"
 msgstr "%(fish)s av høyst %(most)s fisk (%(percent)s)"
 
 #, python-format
 msgid "%(fish)s recaptured"
 msgstr "%(fish)s gjenfanget"
+
+#, python-format
+msgid "%(fish)s today, %(percent)s"
+msgstr "%(fish)s i dag, %(percent)s"
 
 #, python-format
 msgid "%(form)s · from %(fish)s fish"
@@ -3746,7 +3766,7 @@ msgstr ""
 "hvilke emner."
 
 msgid "A correction cannot have been filed before the report it corrects."
-msgstr "En korreksjon kan ikke være sendt inn før rapporten den korrigerer."
+msgstr "En korrigering kan ikke være sendt inn før rapporten den korrigerer."
 
 msgid "A correction of it has been started: discard that first."
 msgstr "En korrigering av den er startet: forkast den først."
@@ -8212,6 +8232,10 @@ msgid "Cleaner fish: %(batches)s · %(fish)s fish"
 msgstr "Rensefisk: %(batches)s · %(fish)s fisk"
 
 #, python-format
+msgid "Cleaner fish: %(dead)s"
+msgstr "Rensefisk: %(dead)s"
+
+#, python-format
 msgid ""
 "Cleaner fish: %(fish)s fish, %(biomass)s: not in the figures below, which are the production "
 "fish's."
@@ -8693,7 +8717,7 @@ msgstr "Korrigering"
 
 #, python-format
 msgid "Correction of a report filed on %(day)s"
-msgstr "Korreksjon av en rapport sendt inn %(day)s"
+msgstr "Korrigering av en rapport sendt inn %(day)s"
 
 msgid "Correction started: check it against the records and file it again."
 msgstr "Korrigering startet: kontroller den mot registreringene og send den inn på nytt."
@@ -13785,6 +13809,9 @@ msgstr "Slutten den hadde da"
 msgid "Its feed conversion leaves out %(tanks)s: no weighing at the move."
 msgstr "Fôrfaktoren utelater %(tanks)s: ingen veiing ved flyttingen."
 
+msgid "Its feeding assignment ends with it."
+msgstr "Fôringstildelingen av karet avsluttes samtidig."
+
 msgid "Its first day has not come yet."
 msgstr "Den første dagen har ikke kommet ennå."
 
@@ -16565,9 +16592,9 @@ msgid ""
 " setting or a rule they are computed by changed. Check the figures below before filing a "
 "correction."
 msgstr ""
-"Ingen av registreringene denne rapporten leste er endret siden den ble levert: tallene er "
+"Ingen av registreringene denne rapporten leste er endret siden den ble sendt inn: tallene er "
 "annerledes fordi en innstilling eller en regel de beregnes etter er endret. Kontroller tallene "
-"under før du leverer en korrigering."
+"under før du sender inn en korrigering."
 
 msgid "None on hand here"
 msgstr "Ingenting på lager her"
@@ -19371,6 +19398,17 @@ msgstr "Allerede registrert %(date)s: %(said)s"
 
 msgid "Recorded as"
 msgstr "Registrert som"
+
+msgid ""
+"Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is"
+" later, and the share of the fish that were in it. By day, the oldest first: a dash is a day with"
+" none recorded, which does not say that none died. Culled fish, fish taken as samples and escaped"
+" fish are not counted"
+msgstr ""
+"Registrert som døde i denne enheten i dag og de siste 7 dagene, eller siden fisken kom når det er"
+" senere, og andelen av fisken som var i den. Dag for dag, den eldste først: en strek er en dag "
+"uten registrering, og det sier ikke at ingen døde. Utsortert fisk, fisk tatt ut som prøver og "
+"rømt fisk er ikke talt med"
 
 msgid "Recorded as done."
 msgstr "Registrert som gjort."
@@ -22745,12 +22783,10 @@ msgstr "De talte dagene gir"
 
 msgid ""
 "The days it has been in the experiment stay as they are, and what it gave up to its last day "
-"stays in the figures. The replicate keeps its number. Its feeding assignment ends with it, and "
-"the new tank gets the diet of the group for its days."
+"stays in the figures."
 msgstr ""
 "Dagene karet har vært i forsøket blir stående som de er, og det det ga fram til siste dag blir "
-"stående i tallene. Replikatet beholder nummeret sitt. Fôringstildelingen avsluttes med det, og "
-"det nye karet får gruppens fôrregime for sine dager."
+"stående i tallene."
 
 msgid "The days of its tanks have run out."
 msgstr "Dagene for karene er utløpt."
@@ -24491,6 +24527,13 @@ msgid ""
 msgstr ""
 "Referansen til dyreforsøksgodkjenningen (FOTS) forsøket kjøres under. En som har tilsyn med "
 "karene ser den sammen med lederens navn og telefon."
+
+msgid ""
+"The replicate keeps its number. Its feeding assignment ends with it, and the new tank gets the "
+"diet of the group for its days."
+msgstr ""
+"Replikatet beholder nummeret sitt. Fôringstildelingen avsluttes med det, og det nye karet får "
+"gruppens fôrregime for sine dager."
 
 msgid "The report is computed in a newer way than when it was filed."
 msgstr "Rapporten beregnes på en nyere måte enn da den ble sendt inn."
@@ -29564,6 +29607,10 @@ msgstr "kritisk grense %(bound)s"
 msgid "criticality %(level)d"
 msgstr "kritikalitet %(level)d"
 
+#, python-format
+msgid "day by day: %(counts)s"
+msgstr "dag for dag: %(counts)s"
+
 msgid "days"
 msgstr "dager"
 
@@ -30772,6 +30819,15 @@ msgstr "ingenting målt, satt til 0 (den sikre siden)"
 msgid "none planned: %(why)s"
 msgstr "ingenting planlagt: %(why)s"
 
+#, python-format
+msgid "none recorded in %(days)d day"
+msgid_plural "none recorded in %(days)d days"
+msgstr[0] "ingen registrert på %(days)d dag"
+msgstr[1] "ingen registrert på %(days)d dager"
+
+msgid "none recorded today"
+msgstr "ingen registrert i dag"
+
 msgid "not asked whether they were given medicine before they came"
 msgstr "ikke spurt om de fikk legemidler før de kom"
 
@@ -31711,6 +31767,10 @@ msgstr "behandlingssvar"
 
 msgid "treatments"
 msgstr "behandlinger"
+
+#, python-format
+msgid "under %(percent)s"
+msgstr "under %(percent)s"
 
 msgid "unit"
 msgstr "enhet"

@@ -12,8 +12,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
 from . import seeded
-from .dates import logged_dates, moment_name
-from .numbers import logged_numbers
+from .dates import moment_name
 from .ranges import InstantRange
 from .sealing import SealedMixin
 
@@ -329,9 +328,11 @@ class AuditLog(models.Model):
         return gettext(self.entity_type)
 
     def shown_label(self):
-        """The record's name as a page shows it, its dates dd.mm.yyyy and its amounts in the language's own writing (the
-        stored row keeps them ISO and with a point)."""
-        return logged_numbers(logged_dates(self.entity_label))
+        """The record's name as a page shows it: of a kind of record the product names, its date dd.mm.yyyy and its amount in
+        the language's own writing (the stored row keeps them ISO and with a point); a name a person gave, as they gave it
+        (core.logwords)."""
+        from .logwords import name
+        return name(self.entity_type, self.entity_label)
 
     def shown_changes(self):
         """[(label, old, new)] in the active language. The stored rows stay in English. A private value is shown as
@@ -340,7 +341,8 @@ class AuditLog(models.Model):
         prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; ". A text the product itself
         wrote into the row (core.seeded) is said in the active language, as the record's page says it. A value that names
         records some readers may not see (core.audit.sealed: a withdrawal's warnings gone past) is said for whoever is
-        reading (core.audit.said). A number is said as its field's pages say it, never as it is stored (core.audit.spoken)."""
+        reading (core.audit.said). A number is said as its field's pages say it, never as it is stored, and a person's own
+        words as they typed them (core.audit.spoken)."""
         from .audit import SEALED, field_of, in_words, label_in_words, said, spoken
 
         def shown(label, value):

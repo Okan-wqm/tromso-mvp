@@ -4,6 +4,7 @@ database), corrections, the exports, the permissions, the activity log, the data
 import csv
 import io
 import json
+import re
 from datetime import datetime, timedelta, timezone as dt_tz
 from decimal import Decimal
 
@@ -74,6 +75,12 @@ class DraftTests(ReportPagesTestCase):
         page = self.client.get(reverse('reports:report_detail', args=[report.pk]))
         self.assertContains(page, 'As the records give it now')
         self.assertContains(page, '3,850')
+        # the page, and its paper, say which report it is, in both looks (LATE-45)
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('reports:report_detail', args=[report.pk]), {'ui': look})
+            self.assertContains(page, f'<h1>{report}</h1>', 1, html=True)
+            self.assertRegex(page.content.decode(), rf'<title>\s*{re.escape(str(report))}\b')
+        page = self.client.get(reverse('reports:report_detail', args=[report.pk]), {'ui': 'classic'})
         self.assertEqual(page.context['deadline'], day(11, 7))
         self.client.post(reverse('reports:report_edit', args=[report.pk]), report_data(
             contact_phone='+47 12345678', notes='Checked', version='1'))

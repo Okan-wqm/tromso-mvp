@@ -105,7 +105,7 @@ def days_withheld(units, first, last):
     stock's guard has the same rule: farm.stock.services._hidden_day)."""
     cells = sealing.hidden_cells(ProtocolAssignment)
     return any(begins <= min(last or date.max, today) and ends >= first
-               for unit in units for begins, ends, today in cells.get(str(unit), ()))
+               for unit in units for begins, ends, today, _zone in cells.get(str(unit), ()))
 
 
 def save(user, made):

@@ -62,9 +62,12 @@ def fresh_for(channel):
 
 def calibration_said(found):
     """(chip kind or '', its words) of a sensors.read.CalibrationDay: by which day the probe is to be calibrated, that the
-    day has passed, or that it never was: no day is named then, since nobody entered one."""
+    day has passed, or that it never was: no day is named then, since nobody entered one. One that may have been calibrated
+    in confidential work hidden from whoever is looking says that too: the day is of the calibrations they may read."""
     from django.utils import formats
     from django.utils.translation import gettext
+
+    from farm.water import unshown
 
     from .read import LATE
     if found.last is None:
@@ -72,6 +75,8 @@ def calibration_said(found):
     else:
         said = (gettext('Calibration was due %(day)s') if found.state == LATE else gettext('Calibrate by %(day)s')) % {
             'day': formats.date_format(found.day, 'DATE_FORMAT')}
+    if found.withheld:
+        said = unshown.words() if found.last is None else f'{said} ({unshown.words()})'
     return ('warning' if found.state else ''), said
 
 

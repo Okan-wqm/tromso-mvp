@@ -9,6 +9,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.crud import TabbedForm
+from core.fields import WithheldField
 from core.widgets import DayInput
 
 from ..feeding import assignments
@@ -196,12 +197,7 @@ class AssignmentBase(TabbedForm):
             for name in (subject, 'valid_from'):
                 self.fields[name].disabled = True
                 self.fields[name].help_text = _('Fixed: the row has started. End it and add another to change it.')
-        for name in stored.withheld:
-            # a day that is not for the person (core.sealing.withheld_days) is said in words, here and on the read page, and
-            # is kept as it is
-            self.fields[name] = forms.CharField(label=self.fields[name].label, disabled=True, required=False,
-                                                help_text=WITHHELD_HELP[name])
-            self.initial[name] = stored.said(name)
+        WithheldField.put(self, WITHHELD_HELP)
 
     def clean_valid_until(self):
         until = self.cleaned_data.get('valid_until')

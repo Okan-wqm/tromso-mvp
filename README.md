@@ -6227,9 +6227,6 @@ of a tank go to the people its rules name as if there were no trial.
 - The alarm "A critical alarm reached nobody" is seen by everyone its rules reach: an outsider who sees it and no such
   alarm on their own list learns that a hidden critical alarm is open, and by their number how many (review 3, S8):
   safety over secrecy.
-- A sensor rule and its channel stay sealed by the channel's history (any binding ever on a cell), while their events
-  and alarms are sealed by their own place: after a probe moves from a sealed tank to an open one, the open tank's people
-  get its alarms but cannot open the rule that raises them (review 3, S9).
 - Changing a site's time zone while a confidential experiment runs there moves every sealed day of its cells at once:
   rows at the old and new edges change visibility (review 4, L4).
 - alarms 0023 places only open silent-probe warnings: a closed one stays unplaced and readable by everyone, naming its
@@ -7178,6 +7175,20 @@ the device.
   now first, then those there before.
 - Readings taken while the probe is carried count for the place it left until the moment typed for the move: take it
   out of the water when it is lifted (Out of the water) and move it when it goes in.
+- **A probe in a tank a confidential trial has booked.** Where a probe is bound is a standing fact of the place, as the table
+  that feeds a tank is (Protocols and Assignments): outside the trial's days the binding, the channel, its rules, its
+  calibrations and the probe on the water page are the farm's as if there were no trial, before it and after it. While today
+  is one of the trial's days they are hidden with the tank, and a binding wholly inside those days stays the trial's; a
+  start or an end inside them is said as "start not shown", "end not shown". (One binding that had ever met a trial's days
+  used to hide the channel for good: the people of the tank got its alarms and could not open the rule that raised them.)
+  **A reading is a record of its moment**: what was measured while the channel held a place in a trial hidden from the person
+  is theirs on no page, for good. One place cuts it, the sensors' read layer (`sensors/withheld.py`, the stretches from
+  `core.sealing.hidden_times`), before anything is counted: the values, their count, mean, lowest and highest, the newest
+  value, the probe days, a rehearsed rule's answer. Every chart, table, file, monitoring card, water history and replay says
+  "Not shown: confidential work" for the stretch and never draws it as a probe that fell silent; a value only kept from the
+  stretch (a channel that stores changes) is cut with it. The calibrations and the alarms of those days are the trial's.
+  `sensors/tests/test_withheld.py` lists every module that reads the stores and fails on a new one. A person from whom
+  nothing is hidden, and the system (the alarms, the ingest), read as before with no further query.
 
 ### Storage
 

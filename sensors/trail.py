@@ -16,7 +16,7 @@ hour when there, IONS)."""
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from farm.water import calculation, chemistry, deffeyes, messages, parameters, read as water_read
+from farm.water import calculation, chemistry, deffeyes, messages, parameters, read as water_read, unshown
 
 from . import read
 
@@ -45,7 +45,8 @@ class Trail:
     points: list = field(default_factory=list)
     missing: list = field(default_factory=list)        # the hours without every input
     impossible: list = field(default_factory=list)     # the hours whose pH and alkalinity cannot go together
-    unworkable: list = field(default_factory=list)     # (hour, why) of the hours whose water the core refuses
+    # (hour, why) of the hours whose water the core refuses, or is not for the reader (sensors/withheld.py)
+    unworkable: list = field(default_factory=list)
 
 
 def hourly_means(owner, conditions, code, start, end):
@@ -87,9 +88,13 @@ def trail(owner, start, end):
     # and whether a pH on another scale is taken
     said_at = calculation.waters_of(owner, start)
     found = Trail(owner, start, end)
+    hidden = unshown.times(owner, start, end)
     for index in range(hours):
         at = start + index * HOUR
         moment = at + HOUR
+        if any(since <= at < until for since, until in hidden):
+            found.unworkable.append((at, unshown.words()))
+            continue
         part = next(index for index, (_since, until, _tiered) in enumerate(parts) if until is None or moment < until)
         tiered, sensed, said = parts[part][2], sensed_in[part], said_at(moment)
         values, scales, probe_conductivity = {}, {}, None

@@ -7,19 +7,19 @@ import uuid
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
-from core import audit, formpanels, listprops, sealing
+from core import audit, formpanels, listprops, readable, sealing
 from core.crud import CreateView, Resource, RowHistory, done, filter_by, offered, refusal_text, render_page
 from core.models import AuditLog
 from farm.forms.freshness import longer_fresh
 from farm.models import Equipment, Site, System, Tank
 from farm.models.site import zone_of
 
-from . import alarms, bindings, credentials, heard, lists, read, services, tryout, words
+from . import alarms, bindings, credentials, heard, lists, read, services, tryout, withheld, words
 from .forms import (AlarmRuleForm, BindForm, BindingForm, CalibrationFormSet, ChannelForm, ConnectionForm,
                     CredentialForm, DeviceForm, PayloadFormatForm, default_fresh_s, place_of)
 from .models import AlarmRule, Binding, Channel, Connection, Credential, Device, PayloadFormat, Role
@@ -153,8 +153,8 @@ class DeviceResource(Resource):
                     listprops.column('until', words.UNTIL)], [
                     listprops.row(index, {
                         'where': listprops.cell(stay.places[0] if stay.places else '', sub=stay.places[1:]),
-                        'from': listprops.cell(formpanels.moment(stay.start, device.site)),
-                        'until': listprops.cell(formpanels.moment(stay.end, device.site)) if stay.end
+                        'from': listprops.cell(stay.start_said),
+                        'until': listprops.cell(stay.end_said) if stay.end
                         else listprops.cell(chip=listprops.chip('neutral', words.NOW))})
                     for index, stay in enumerate(history)]) if history else formpanels.help_text(words.NEVER_PLACED_YET)]),
         ]
@@ -191,7 +191,8 @@ class ChannelCalibrations(RowHistory):
                   'device’s time before the unit conversion. Stored values are calibrated; a later calibration never changes '
                   'them. The earliest calibration also covers the time before it. The calibrations are saved separately from '
                   'the channel’s details.')
-    empty_text = _('No calibrations: values are stored as the device sends them (after the unit conversion).')
+    empty_text = _('No calibrations to show. Without one, values are stored as the device sends them (after the unit '
+                   'conversion).')
     add_label, save_label = _('Add calibration'), _('Save calibrations')
     pending_text = _('Calibrations can be added once the channel is created.')
     formset = CalibrationFormSet
@@ -232,6 +233,12 @@ class ChannelResource(Resource):
         fresh = [formpanels.panel('reduction', None, [formpanels.help_text(words.fresh_for(channel))], tab='reduction')
                  ] if channel is not None else []
         return fresh + formpanels.row_list_panels(cls, view, channel, extra)
+
+    @classmethod
+    def read_parts(cls, request, channel):
+        """The times of confidential work hidden from the person: a calibration of then is not in the list above."""
+        said = withheld.said(channel)
+        return [readable.part('withheld', _('Calibrations'), [{'text': said}])] if said else []
 
     @classmethod
     def queryset(cls):
@@ -428,10 +435,18 @@ class BindingResource(Resource):
         return bindings.severity_of(getattr(obj, 'closed_days_left', None))
 
     @classmethod
+    def allowed(cls, request, obj, action):
+        """A binding that held at a time withheld from the person is not deleted by them: the values of that work would have
+        no place any more (sensors.bindings.withheld_refusal)."""
+        return super().allowed(request, obj, action) and not (
+            action == 'delete' and bindings.withheld_refusal(obj.channel, obj.valid_from, obj.valid_to))
+
+    @classmethod
     def queryset(cls):
+        """The newest first (core.sealing.newest_first)."""
         return (Binding.objects.visible()
                 .select_related('channel__device', 'point__unit', 'point__system', 'point__equipment', 'system',
-                                'equipment').order_by('-valid_from'))
+                                'equipment').order_by(sealing.newest_first(Binding, 'valid_from')))
 
     list_filters = staticmethod(lists.binding_filters)
 
@@ -449,7 +464,8 @@ class BindingResource(Resource):
             channel = ''
             place = place_of(request.GET.get('place', ''))
             if place is not None:
-                objects = objects.filter(_at_place(place)).order_by(F('valid_to').desc(nulls_first=True), '-valid_from')
+                objects = objects.filter(_at_place(place)).order_by(*(
+                    sealing.newest_first(Binding, field) for field in ('valid_to', 'valid_from')))      # no end yet: first
         sites = offered(request, 'site', Site.objects.filter(sensor_devices__isnull=False).distinct().order_by('name'))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'channel__device__site_id')
         objects, chosen_role = filter_by(request, objects, 'role', Role.choices, 'role')

@@ -270,7 +270,7 @@ def table_withheld(policy, unit_id, batch_id, first, last):
     looking, so that nothing calculated over those days can be shown: a day that has come inside a cell hidden from them, on
     which no table they may read feeds the fish, or a table or a temperature profile begins or ends (core.sealing.
     withheld_days). The farm's own table that stood over the cell is read over it as without the cell (EXP-LATE-1)."""
-    cells = [(begins, min(ends, today)) for begins, ends, today in
+    cells = [(begins, min(ends, today)) for begins, ends, today, _zone in
              sealing.hidden_cells(ProtocolAssignment).get(str(unit_id), ()) if begins <= min(last, today) and ends >= first]
     if not cells:
         return False

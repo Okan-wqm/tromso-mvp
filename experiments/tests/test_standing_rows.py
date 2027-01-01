@@ -5,6 +5,7 @@ all its days are inside cells; a day of it that has come inside a cell is withhe
 as without the trial, for a refusal or a word there would tell the booking. That an outsider's pages are the same with and
 without the trial is test_confidential's (NonInterferenceTests); here is what differs on purpose, the rule against its
 plain statement, and the writes."""
+from contextlib import contextmanager
 from datetime import datetime, time, timedelta
 from unittest import mock
 from zoneinfo import ZoneInfo
@@ -51,6 +52,13 @@ class StandingCase(TestCase):
 
     def day(self, ahead):
         return self.today + timedelta(days=ahead)
+
+    @contextmanager
+    def taken_back(self, **said):
+        """A subtest whose rows are taken back after it: a placement is never deleted, and one trial would stand in the next."""
+        with self.subTest(**said), transaction.atomic():
+            yield
+            transaction.set_rollback(True)
 
     def trial(self, first, last, **kwargs):
         return world.build_standing_trial(self, self.day(first), self.day(last), **kwargs)

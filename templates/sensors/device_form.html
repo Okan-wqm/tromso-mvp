@@ -55,7 +55,7 @@
       <thead><tr><th scope="col">{{ sw.where }}</th><th scope="col">{{ sw.from }}</th><th scope="col">{{ sw.until }}</th></tr></thead>
       <tbody>
         {% for stay in placement_history %}
-        <tr><td>{% for place in stay.places %}{{ place }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td><td>{{ stay.start|site_clock:object.site|date:"DATETIME_FORMAT" }}</td><td>{% if stay.end %}{{ stay.end|site_clock:object.site|date:"DATETIME_FORMAT" }}{% else %}<span class="badge">{{ sw.now }}</span>{% endif %}</td></tr>
+        <tr><td>{% for place in stay.places %}{{ place }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td><td>{{ stay.start_said }}</td><td>{% if stay.end %}{{ stay.end_said }}{% else %}<span class="badge">{{ sw.now }}</span>{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

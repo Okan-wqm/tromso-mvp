@@ -16,7 +16,8 @@ import { SeriesChart } from './ui/SeriesChart.js';
 import { formatNumber, keysOf, place, type ChartData, type SeriesWords } from './lib/series.js';
 
 interface Group { label: string; options: { value: string; label: string }[] }
-interface Now { value: number | null; at: number | null; fresh: boolean; channel: number }
+/** `withheld`: what is said of a newest value measured in confidential work hidden from the reader */
+interface Now { value: number | null; at: number | null; fresh: boolean; channel: number; withheld?: string }
 
 interface Words extends SeriesWords {
   place: string; quantity: string; time: string; from: string; to: string; draw: string; choose: string;
@@ -52,6 +53,7 @@ function Options({ groups, empty }: { groups: Group[]; empty?: string }) {
 
 function nowText(now: Now | null, chart: ChartData, words: Words, locale: string): string {
   if (!now) return words.noBinding;
+  if (now.withheld) return now.withheld;
   if (now.value === null || !now.fresh) return words.stale;
   return `${formatNumber(now.value, chart.quantity.decimals, locale)} ${chart.quantity.unit} ${words.now}`;
 }

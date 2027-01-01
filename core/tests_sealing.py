@@ -326,6 +326,8 @@ SYSTEM_CALLS = {
                                                            'and last day: one the person may not see still stops them',
     'tasks/services.py:materialise': 'the days of a recurring task that have their task already: one moved to a place the '
                                      'person does not see still has its day (12b-G11); only the days are read',
+    'tasks/services.py:withdraw': 'the planned tasks of a recurring task whose rule changes, each taken back: one hidden from '
+                                  'whoever changes it would stay of the old rule beside the new one’s; none is named to them',
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
     'reports/due.py:due_of': 'the same due list for one site and a span of days (a site’s reports of a year)',
@@ -498,9 +500,12 @@ RAW_SQL = {
                                                'by the closing of probe days, as the system)',
     'sensors/read.py:_newest_of': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
                                '(value_at, the alarm rules’ rate, the sources’ values_at)',
-    'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned',
-    'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned',
-    'sensors/read.py:replay_rows': 'the readings of the channels the sealed managers returned',
+    'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned, at the times the person may read '
+                                 '(sensors/withheld.py)',
+    'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned, over the same times',
+    'sensors/read.py:replay_rows': 'the readings of the channels the sealed managers returned, over the same times',
+    'sensors/withheld.py:first_row': 'the time of the first reading after a stretch the person may not read (the value kept from '
+                                     'that stretch is cut with it), of a channel they may read',
     'sensors/storage.py:_rows': 'the catalogue of the sensor data’s storage (jobs, compression, sizes) and the readings '
                                 'counted per channel and day, as the system (a database check, the heartbeat, an '
                                 'operator’s measurement)',

@@ -18,7 +18,7 @@ from core.language import save_account_language
 from core.models import AuditLog
 from farm.models import HandlingRule, ProductionDepartment, SamplingPoint, Site, Tank, WeightSource
 from farm.tests.helpers import make_species, stock_fish
-from hr.models import Employee
+from hr.models import Employee, Holiday
 from reports.models import OpenQuestion
 
 LOOKS = ('classic', 'next')
@@ -58,7 +58,7 @@ class EverySeedTests(TestCase):
                 if field not in AS_WRITTEN.get(label, {}):
                     self.assertIn(text, seeded.seeds().get(label, {}).get(field, ()), 'name this seed in config/seeded.py')
         for label, fields in seeded.seeds().items():
-            if label != 'farm.SamplingPoint':      # written with a unit
+            if label not in ('farm.SamplingPoint', 'hr.Holiday'):      # written with a unit, and when HR asks for them
                 for field in fields:
                     self.assertTrue(any(each[:2] == (label, field) for each in found), f'{label}.{field} is no longer seeded')
 
@@ -75,10 +75,14 @@ class EverySeedTests(TestCase):
                             self.assertLessEqual(len(said), room, 'the edit form takes no more')
                             self.assertEqual(sorted(re.findall(r'\d+', said)), sorted(re.findall(r'\d+', text)))
 
-    def test_a_new_units_points_are_the_rules(self):
+    def test_a_new_units_points_and_norways_holidays_are_the_rules(self):
         from farm.water.points import DEFAULTS
+        from hr import norway
         names = seeded.seeds()['farm.SamplingPoint']['name']
         self.assertTrue({name for points in DEFAULTS.values() for _kind, name in points} <= set(names))
+        for year in range(2026, 2060):
+            for _day, name in norway.public_holidays(year):
+                self.assertIn(name, seeded.seeds()['hr.Holiday']['name'])
 
 
 class SeededCase(TestCase):
@@ -282,6 +286,19 @@ class SearchTests(SeededCase):
 
 class WrittenInEnglishTests(SeededCase):
     """What the product writes itself stays English at rest, whoever asks for it."""
+
+    def test_norways_holidays_are_said_in_every_language(self):
+        self.read('nb')
+        year = self.client.get(reverse('hr:holiday_norway')).context['form'].fields['year'].choices[-1][0]
+        self.client.post(reverse('hr:holiday_norway'), {'year': year, 'days': [f'{year}-12-25']})
+        self.assertEqual(Holiday.objects.get().name, 'Christmas Day')
+        for look in LOOKS:
+            self.assertShows(self.page(reverse('hr:holiday_list'), 'nb', look), 'Første juledag')
+            self.assertShows(self.page(reverse('hr:holiday_list'), 'en', look), 'Christmas Day')
+        self.assertEqual(self.found_in_norwegian(), 1)
+
+    def found_in_norwegian(self):
+        return len(self.page(reverse('hr:holiday_list'), 'nb', q='juledag').context['objects'])
 
     def test_what_is_put_at_a_point_is_logged_in_english(self):
         from types import SimpleNamespace

@@ -10,7 +10,7 @@ from core.crud import DRAFT, Resource, ResourceView, done
 from core.durations import minutes_said
 from farm.stock.dates import site_today
 
-from .. import rules, services
+from .. import norway, rules, services
 from ..forms.scheduling import HolidayForm, NorwayHolidaysForm, SchedulingSettingsForm, ShiftForm, WorkingTimeGroupForm
 from ..models import Holiday, LeaveType, SchedulingSettings, Shift, WorkingTimeGroup
 
@@ -96,9 +96,11 @@ class NorwayHolidaysView(ResourceView):
             return self.page(form, refused=True)
         days, r = form.cleaned_data['days'], self.resource
         try:
+            with audit.source_language():             # the row holds the product's English, said in every reader's language
+                names = dict(norway.public_holidays(form.shown_year))
             with transaction.atomic():
-                for day, name in days:
-                    holiday = Holiday.objects.create(day=day, name=name, created_by=request.user, updated_by=request.user)
+                for day, _name in days:
+                    holiday = Holiday.objects.create(day=day, name=names[day], created_by=request.user, updated_by=request.user)
                     audit.record_create(request.user, holiday, r.recorded(holiday), entity_type=r.entity_type())
         except IntegrityError:
             form.add_error(None, gettext('Someone added one of these days at the same time. Look at the list again.'))
@@ -131,9 +133,9 @@ class HolidayResource(Resource):
         return {'columns': [L.column('day', _('Day')), L.column('holiday', _('Holiday')), L.column('site', _('Site'))],
                 'rows': [L.row(holiday.pk, {
                     'day': L.cell(formats.date_format(holiday.day, 'DATE_FORMAT'), sub=[dateformat.format(holiday.day, 'l')]),
-                    'holiday': L.title(view, context, holiday, holiday.name),
+                    'holiday': L.title(view, context, holiday, holiday.shown_name),
                     'site': L.cell(holiday.site.name if holiday.site else _('Every site')),
-                }, L.edit_delete(view, context, holiday, holiday.name)) for holiday in objects]}
+                }, L.edit_delete(view, context, holiday, holiday.shown_name)) for holiday in objects]}
 
     @classmethod
     def queryset(cls):

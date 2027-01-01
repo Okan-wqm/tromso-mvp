@@ -116,8 +116,10 @@ class Holiday(AuditedModel):
         ]
         indexes = [models.Index(fields=['day'])]
 
+    shown_name = seeded.shown('name')
+
     def __str__(self):
-        return f'{self.name} ({day_name(self.day)})'
+        return f'{self.shown_name} ({day_name(self.day)})'
 
 
 def default_weekdays():

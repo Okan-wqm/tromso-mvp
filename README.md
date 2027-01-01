@@ -7472,7 +7472,7 @@ list, for who may add a holiday) saves typing them: the days of a year worked ou
 with them; two on one day are one holiday with both names), shown with a tick each before anything is saved. Ticked are the days
 to come; a day already gone and one the company took away before are offered without a tick, and a day that is in the list
 already is named and left as it is. Each ticked day becomes a holiday of every site like one typed in, all or none; it is changed
-or deleted like any other.
+or deleted like any other. Its name is stored in English and said in each reader's language until HR changes it (`core/seeded.py`).
 The eves are no public holidays and are typed in where the company gives them.
 
 ### Time & shifts › Shift schedule (`/hr/schedule/`)
@@ -9284,7 +9284,7 @@ so an invitation email arrives in the new person's language, and the page its li
 (`core.views.SetPasswordView`), the pages after it too: a password set there puts the language in the browser's cookie. Numbers and dates follow the language
 (`60,3913`); a date is shown and typed the European way in every language (`02.11.2026`, `02.11.2026 13:05`, owner rule). The activity log is stored in English and shown translated, each choice as the word it was written as, a number and a date as the language writes them (one English word can be two in Norwegian: [docs/i18n.md](docs/i18n.md)).
 The words the product itself writes into a farm's rows (the ready weight source, the handling rules' notes, the working time groups, the questions for the
-authorities, a new unit's sampling points) are said in the reader's language until the farm changes them, and then as typed (`core/seeded.py`).
+authorities, a new unit's sampling points, Norway's holidays) are said in the reader's language until the farm changes them, and then as typed (`core/seeded.py`).
 
 GNU gettext is not needed: `manage.py update_catalogs` and `manage.py compile_catalogs` (Babel) do
 what `makemessages` and `compilemessages` do; they skip the system checks, so they run without the

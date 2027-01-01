@@ -780,8 +780,9 @@ def water_rungs(middle, now):
     # The oxygen of a unit with fish that has no fresh value (owner decision of 2026-11-23): critical, said as missing or
     # old data, from the water's one judgement (farm.water.read.PointWater.silent_oxygen).
     silent = _silent(middle)
+    unshown = middle.why_unshown if middle is not None else []      # beside a missing or old value, never alone
     if critical or silent:
-        return WaterRungs(critical=(*critical, *silent, *unevaluated),
+        return WaterRungs(critical=(*critical, *silent, *unevaluated, *(unshown if old or silent else ())),
                           old=(*(text for text in old if text in critical), *silent))
     warning += unevaluated
     stale = []
@@ -797,6 +798,7 @@ def water_rungs(middle, now):
         stale.append(_('Live sensor values could not be read: samples only.'))
     unjudged = [_('%(label)s: no limit for these fish') % {'label': reading.parameter.label}
                 for reading in (middle.unjudged if middle is not None else ())]
+    stale += unshown if stale else []
     return WaterRungs(warning=tuple(warning), old=tuple(text for text in old if text in warning), blind=tuple(stale),
                       unjudged=tuple(unjudged))
 

@@ -43,7 +43,7 @@
 <div class="table-wrap">
   <table class="data-table">
     <thead>
-      <tr><th scope="col">{% trans "Unit" %}</th><th scope="col">{% trans "Kind" %}</th><th scope="col">{% trans "Production department" %}</th><th scope="col">{% trans "System" %}</th><th scope="col" class="num">{% trans "Volume (m³)" %}</th><th scope="col" class="num">{% trans "Water volume (m³)" %}</th><th scope="col" class="num">{% trans "Max density (kg/m³)" %}</th><th scope="col" class="num">{% trans "Max biomass (kg)" %}</th><th scope="col">{% trans "Water type" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+      <tr><th scope="col">{% trans "Unit" %}</th><th scope="col">{% trans "Kind" %}</th><th scope="col">{% trans "System" %}</th><th scope="col" class="num">{% trans "Volume (m³)" %}</th><th scope="col" class="num">{% trans "Max density (kg/m³)" %}</th><th scope="col" class="num">{% trans "Max biomass (kg)" %}</th><th scope="col">{% trans "Water type" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
     </thead>
     <tbody>
       {% for unit in objects %}
@@ -51,12 +51,11 @@
         <td>
           {% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:tank_edit' unit.pk %}" data-modal>{{ unit.name }}</a>{% else %}<a class="row-title row-title-inline" href="{% url 'farm:tank_detail' unit.pk %}" data-modal>{{ unit.name }}</a>{% endif %}
           <span class="row-sub">{{ unit.code }}{% if unit.regulatory_unit_id %} · {{ unit.regulatory_unit_id }}{% endif %}</span>
+          <span class="row-sub">{{ unit.production_department.name }}{% if unit.production_department.site %}, {{ unit.production_department.site.name }}{% else %} <span class="text-warning">{% trans "No site" %}</span>{% endif %}</span>
         </td>
         <td>{{ unit.get_kind_display }}<span class="row-sub">{{ unit.subtype }}</span></td>
-        <td>{{ unit.production_department.name }}<span class="row-sub">{% if unit.production_department.site %}{{ unit.production_department.site.name }}{% else %}<span class="text-warning">{% trans "No site" %}</span>{% endif %}</span></td>
         <td>{{ unit.system_said|default:"–" }}</td>
-        <td class="num">{{ unit.volume_m3|floatformat:"-2g" }}</td>
-        <td class="num">{% if unit.water_volume_m3 is not None %}{{ unit.water_volume_m3|floatformat:"-2g" }}{% else %}–{% endif %}</td>
+        <td class="num">{{ unit.volume_m3|floatformat:"-2g" }}<span class="row-sub">{% trans "Water volume (m³)" %}: {% if unit.water_volume_m3 is not None %}{{ unit.water_volume_m3|floatformat:"-2g" }}{% else %}–{% endif %}</span></td>
         <td class="num">{{ unit.max_density_kg_m3|floatformat:"-2g" }}</td>
         <td class="num">{{ unit.max_biomass_kg|floatformat:"-2g" }}</td>
         <td>{{ unit.get_water_type_display }}</td>

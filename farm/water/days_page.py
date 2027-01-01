@@ -5,12 +5,13 @@ of one unit (the days of the places its degree-days read, `degree_days.probe_day
 linked from the unit's and the system's Water page and from their history. A read page: a day is never edited, and corrected
 or backfilled only through the withdrawal guard (manage.py probe_days). Read with the water samples' right, sealed as they."""
 from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import permission_required
 from django.db.models import Q
 from django.urls import reverse
-from django.utils import formats
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _, ngettext
 
 from core.crud import render_page
@@ -20,8 +21,9 @@ from core.templatetags.dates import company_clock
 from core.ui import is_next
 
 from ..models import ProbeDay, ProbeDayClosing, System, Tank
+from ..models.site import zone_of
 from ..stock.dates import shown_date
-from . import degree_days, parameters
+from . import degree_days, parameters, unshown
 from .views import PAGE_SIZE, VIEW, _context, history_url
 
 FILTERS = ('unit', 'system', 'from', 'to', 'voided')
@@ -110,6 +112,14 @@ def _filtered(params, request):
     return days, unit or system, choices
 
 
+def _times(params, zone):
+    """(from, until) of the days the filters choose, as moments on a clock: what was hidden in them is said of (unshown)."""
+    def begins(day):
+        return timezone.make_aware(datetime.combine(day, time.min), zone)
+    return (begins(params['from'] or date(1900, 1, 1)),
+            min(begins(params['to'] + timedelta(days=1)), timezone.now()) if params['to'] else timezone.now())
+
+
 @permission_required(VIEW, raise_exception=True)
 def temperature_days(request):
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
@@ -125,6 +135,7 @@ def temperature_days(request):
         history_url=history_url(owner) if owner is not None else reverse('farm:water'),
         count_line=ngettext('%(count)d day', '%(count)d days', page.paginator.count) % {'count': page.paginator.count})
     context['title'] = _('Temperature days used for withdrawal')
+    context['unshown'] = unshown.lines(unshown.places(*_times(params, zone_of(site)), owner))
     if is_next(request):
         from .days_next import days_props
         return render_page(request, 'crud/list_next.html', {**context, 'group': context['eyebrow'],

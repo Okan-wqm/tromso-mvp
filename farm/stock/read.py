@@ -20,7 +20,7 @@ from bisect import bisect_right
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import NamedTuple
@@ -191,15 +191,124 @@ def lines_of_operation(operation):
     return StockMovement.objects.filter(operation=operation).order_by('id')
 
 
+# What counts as dead wherever deaths are counted from the lines: no cull (a fish taken as a sample is one), no escape, no recount.
+DIED = Q(kind=MovementKind.MORTALITY)
+
+
 def deaths_on(unit_ids, day):
     """{(unit id, batch id): [the live mortality lines of `day` in these units, the first entered first]}, each with its
     operation and who recorded it, as the person looking may read them: what a round's row shows beside the number to enter
     (farm/stock/mortality_round.py), and what is compared with it at the save (unusual.py)."""
     found = defaultdict(list)
-    for line in (live_lines().filter(unit_id__in=list(unit_ids), kind=MovementKind.MORTALITY, operation__date=day)
+    for line in (live_lines().filter(DIED, unit_id__in=list(unit_ids), operation__date=day)
                  .select_related('operation__created_by').order_by('operation__created_at', 'pk')):
         found[line.unit_id, line.batch_id].append(line)
     return found
+
+
+DEAD_DAYS = 7            # the days `deaths_lately` goes back to, today among them: the week a person compares today with
+
+
+@dataclass(frozen=True)
+class Dead:
+    """The fish of one kind recorded dead in a unit on its last days (`deaths_lately`), today the last of them."""
+    days: tuple              # how many on each day, the oldest first; None: none recorded that day, which does not say none died
+    fish: int                # the fish in the unit on those days: those there at the end of today and those that left since
+    fish_today: int          # the same of today alone
+    withheld: bool = False   # an earlier day has a line the person may not read: `days` is today alone
+    cleaner: object = None   # the Dead of the cleaner fish beside them, when any are recorded (D-1: figures of their own)
+
+    @property
+    def today(self):
+        return self.days[-1]
+
+    @property
+    def total(self):
+        recorded = [count for count in self.days if count is not None]
+        return sum(recorded) if recorded else None
+
+    @property
+    def percent_today(self):
+        return HUNDRED * self.today / self.fish_today if self.today and self.fish_today else None
+
+    @property
+    def percent(self):
+        return HUNDRED * self.total / self.fish if self.total and self.fish else None
+
+
+def deaths_lately(units, stock):
+    """{unit id: Dead} of today and the DEAD_DAYS - 1 days before it, each unit on its own site's days: beside each unit of
+    Production units, to see that the dead are rising. The deaths are those `deaths_on` lists and a stay's `deaths` count
+    (`DIED`), in one grouped statement for all `units`, as the person looking may read them. `stock`: their `stock_of`.
+
+    The days begin with the fish there now when those came inside them (`Dead.days` is shorter then), as "Survival here"
+    does. A unit without fish has its entry when some are recorded dead in it, over all the days: a tank whose last fish died
+    yesterday must not read as merely empty. Nothing is summed over a day with a line the person may not read (`withheld`, of
+    whatever kind the line is, so that the words do not tell of a death): the rest alone would be said as the week's. A trial
+    that wrote no line makes no difference to what they read, here as in a stay's survival (LinesSeen)."""
+    today = {unit.pk: local_today(unit) for unit in units}
+    if not today:
+        return {}
+    span = [timedelta(days=back) for back in range(DEAD_DAYS)]
+    lines = defaultdict(list)
+    for unit_id, cleaner, *line in (
+            live_lines().filter(unit_id__in=list(today), operation__date__gte=min(today.values()) - span[-1]).order_by()
+            .values_list('unit_id', 'batch__species__cleaner_fish_type', 'operation__date', 'batch_id')
+            .annotate(died=Sum('count_delta', filter=DIED), moved=Sum('count_delta'),
+                      # all that left, but not what a recount took off: those fish were never there (the fold's `fish_in`)
+                      left=Sum('count_delta', filter=Q(count_delta__lt=0) & ~Q(reason=AdjustmentReason.COUNT_CORRECTION)))):
+        lines[unit_id, FeedTarget.CLEANER_FISH if cleaner else FeedTarget.PRODUCTION].append(line)
+    shut = _days_with_hidden_lines([(unit_id, day - back) for unit_id, day in today.items() for back in span])
+    found = {}
+    for unit_id, day in today.items():
+        item = stock.get(unit_id)
+        own, cleaner = (_dead(lines[unit_id, target], item.of(target).shares if item else [], [day - back for back in span],
+                              {at for at in span if (unit_id, day - at) in shut})
+                        for target in (FeedTarget.PRODUCTION, FeedTarget.CLEANER_FISH))
+        cleaner = cleaner if cleaner.total else None
+        if item or own.total or own.withheld or cleaner:
+            found[unit_id] = replace(own, cleaner=cleaner)
+    return found
+
+
+def _days_with_hidden_lines(places):
+    """The (unit id, day) among `places` with a live line the person looking may not read: the days in a cell hidden from them
+    (sealing.hidden_places: no statement for a person from whom nothing is hidden) on which something was written there."""
+    shut = sealing.hidden_places(StockMovement, places)
+    if not shut:
+        return shut
+    with sealing.system('the stock: which days of a unit have a line the person looking may not read'):
+        return shut & set(live_lines().filter(unit_id__in={unit_id for unit_id, _day in shut},
+                                              operation__date__in={day for _unit_id, day in shut}).order_by()
+                          .values_list('unit_id', 'operation__date').distinct())
+
+
+def _dead(lines, shares, days, shut):
+    """The Dead of one kind of fish in a unit from its `lines` ((day, batch id, died, moved, left), summed), its `shares` there
+    now and its `days`, today first; `shut`: how far back (timedelta) the days lie with a line the person may not read."""
+    there, batches = sum(share.count for share in shares), {share.batch.pk for share in shares}
+    since = min((share.since for share in shares), default=None)
+    by_day = defaultdict(lambda: [None, 0, 0])
+    for day, batch_id, died, moved, left in lines:
+        if day > days[0]:                     # dated ahead of the unit's today (a clock changed): the count has it already
+            there -= moved
+        elif day != since or batch_id in batches:       # what the fish before these did on the day these came is not theirs
+            of_day = by_day[day]
+            of_day[0] = (of_day[0] or 0) - died if died is not None else of_day[0]
+            of_day[1] += moved
+            of_day[2] -= left or 0
+    stocked, fish, counts, of_today = there > 0, there, [], None
+    for day in days:
+        if days[0] - day in shut:
+            return Dead(tuple(counts[:1]) or (None,), of_today or there, of_today or there, withheld=True)
+        died, moved, left = by_day.get(day, (None, 0, 0))
+        counts.append(died)
+        fish += left
+        of_today = fish if of_today is None else of_today
+        there -= moved
+        if stocked and (day == since or there <= 0):    # the day their count here begins: a stocking, a takeover
+            break
+    return Dead(tuple(reversed(counts)), fish, of_today)
 
 
 def present(*by, **where):
@@ -837,6 +946,11 @@ class BatchShare:
         return HUNDRED * self.count / self.unit_count
 
     @property
+    def since_unread(self):
+        """Whether the day the stay began is not for the person looking (`day_unread`)."""
+        return day_unread(self.batch.pk, self.since)
+
+    @property
     def stay_seen(self):
         return self.reads is None or self.reads.stay(self.unit_id, self.batch.pk, self.since)
 
@@ -880,6 +994,17 @@ class BatchLife:
     @property
     def survival(self):
         return survival(self.stocked, self.deaths, self.samples) if self.seen else None
+
+
+def day_unread(batch_id, day):
+    """Whether what was done to the batch on `day` is hidden from the person looking: a trial stocked, weighed or moved the fish
+    that day, and no line of the batch they may read bears the day. The fish, their number and their weight today are for
+    whoever keeps the tank they are in now; the day it was done is said as not shown."""
+    if day is None or (batch_id, day) not in sealing.hidden_values(
+            StockMovement, 'batch_id', 'operation__date', where=Q(operation__is_deleted=False)):
+        return False
+    return not sealing.memo(('a line read', batch_id, day), lambda: StockMovement.objects.filter(
+        batch=batch_id, operation__date=day, operation__is_deleted=False).exists())
 
 
 def seen_lines(batch_ids):
@@ -1176,6 +1301,9 @@ class UnitStock:
                           {share.batch.pk: share.batch for share in self.shares}, factors)
 
     def days(self, today):
+        """How many days its fish have been here; None when that is not known, or not for the person looking."""
+        if any(share.since_unread for share in self.counted or self.shares if share.since == self.since):
+            return None
         return (today - self.since).days if self.since else None
 
 
@@ -1233,22 +1361,18 @@ def withheld(units):
     confidential experiment's water or systems sees its tanks, never their fish: the fold reads every line of a batch as
     the system, so fish stocked before the cell were shown with the cell's own lines (a death, a harvest) folded in, more
     of the data than an outsider, who reads none of it (REVIEW-6 §4). Such a tank says so, never "empty", and takes no
-    stock or feeding write from them (sealing-hotfix REVIEW-1 M-2). So is a unit out of any cell that holds fish of a
-    batch hidden from the person: a trial's fish stay in the tank it leaves, or that its days have run out on, and no line
-    of them is the person's to read. It read as empty, and the next fish were stocked on top of them (EXP-17). The first line
-    of the batch recorded in the open (a weighing, a count, a death) opens it. The same sentence for both, so that it tells
-    neither from the other. None for the system and a person from whom nothing is hidden, with no query; read once a
-    request for the same units otherwise (sealing.memo)."""
+    stock or feeding write from them (sealing-hotfix REVIEW-1 M-2). A unit out of every such cell is none of them, whatever
+    fish it holds: those a trial stocked and left in it are fed, watched and held by their withdrawal by whoever keeps the
+    tank now, so their batch is read there (farm/sealing.py `_in_an_open_unit`; before it such a tank read as empty, and
+    fish were stocked on top, EXP-17, then as closed to the people who were to tend it). None for the system and a person
+    from whom nothing is hidden, with no query; read once a request for the same units otherwise (sealing.memo)."""
     ids = [unit.pk for unit in units]
     if not ids or not any(sealing.reach().hidden.values()):
         return frozenset()
 
     def read():
         shown = set(sealing.narrow(Tank.all_objects.filter(pk__in=ids), part='data').values_list('pk', flat=True))
-        held = [(row['unit_id'], row['batch_id']) for row in fish_now('unit_id', 'batch_id', unit_id__in=ids)]
-        unread = sealing.hidden_among(Batch, {batch_id for _unit_id, batch_id in held})
-        return frozenset([*(pk for pk in ids if pk not in shown),
-                          *(unit_id for unit_id, batch_id in held if batch_id in unread)])
+        return frozenset(pk for pk in ids if pk not in shown)
     return sealing.memo(('withheld', frozenset(ids)), read)
 
 

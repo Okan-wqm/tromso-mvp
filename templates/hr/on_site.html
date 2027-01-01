@@ -54,7 +54,7 @@
         <tr>
           <td class="ui-paper-only"><span class="ui-paper-box"></span></td>
           <th scope="row"><span class="ui-cell-strong">{{ row.employee.full_name }}</span><span class="ui-cell-sub">{% if row.department %}{{ row.department.name }}{% else %}{% trans "Not placed" %}{% endif %}</span></th>
-          <td>{{ row.shift.name }}<span class="ui-cell-sub">{{ row.shift.starts_at|time:"TIME_FORMAT" }}–{{ row.shift.ends_at|time:"TIME_FORMAT" }}</span></td>
+          <td>{{ row.shift.name }}<span class="ui-cell-sub">{{ row.shift.starts_at|time:"TIME_FORMAT" }}–{{ row.shift.ends_at|time:"TIME_FORMAT" }}</span>{% if row.left_at %}<span class="ui-cell-sub">{% blocktrans trimmed with left=row.left_at|on_clock:site.zone|date:"DATETIME_FORMAT" %}Clocked out {{ left }}{% endblocktrans %}</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

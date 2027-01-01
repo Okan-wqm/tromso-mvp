@@ -7,6 +7,7 @@ density reads it; the trial's table, its name, its FCR and the feed given in its
 import re
 from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -15,7 +16,8 @@ from core import sealing
 from farm import withdrawal_gate
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.models import FeedingProtocol, FeedingRecord, ProductionPlan, ProtocolAssignment, ProtocolBand, ProtocolRate
+from farm.models import (FeedingProtocol, FeedingRecord, ProductionPlan, ProtocolAssignment, ProtocolBand, ProtocolRate,
+                         Tank)
 from farm.stock import read as stock_read, services as stock_services
 from farm.templatetags.feeding import feed_kg
 from farm.templatetags.stock import grams
@@ -110,6 +112,21 @@ class MovedOutWeightTests(TestCase):
                     stock = feeding_read.with_estimates(stock_read.stock_of([unit]), user=user)
                     self.assertAlmostEqual(stock[unit.pk].estimate.factors[batch.pk] * system_book(stock[unit.pk]), system[0][3], 9)
 
+    def test_a_page_that_asks_the_estimate_twice_says_what_one_that_asks_it_once_says(self):
+        """The company overview counts what needs a look from the rations it walks as the person, and gives its sites the
+        estimates of that walk (`with_estimates`): the ones read on their own, as the system, for everyone."""
+        for user in (*self.outsiders, *self.insiders):
+            with self.subTest(user=user.username):
+                with sealing.as_viewer(user):
+                    alone = feeding_read.with_estimates(stock_read.stock_of(list(Tank.objects.all())))
+                with sealing.as_viewer(user):
+                    counted = stock_read.stock_of(list(Tank.objects.all()))
+                    feeding_read.with_estimates(counted, days=feeding_read.rations_today(counted))
+                    with mock.patch.object(feeding_read, 'project', side_effect=AssertionError('walked again')):
+                        after = feeding_read.with_estimates(stock_read.stock_of(list(Tank.objects.all())))
+                self.assertTrue(alone)
+                self.assertEqual({pk: item.estimate for pk, item in after.items()}, {pk: item.estimate for pk, item in alone.items()})
+
     def test_every_page_shows_everyone_the_same_weight_and_nothing_of_the_trial(self):
         for unit, batch in self.held:
             [(_batch, _start, now, *_rest, left)] = day_of(unit, self.today)
@@ -125,7 +142,8 @@ class MovedOutWeightTests(TestCase):
                 for name, ask in pages.items():
                     for user in (*self.outsiders, *self.insiders):
                         with self.subTest(page=name, look=look or 'classic', unit=unit.code, user=user.username):
-                            html = world.page_text(ask(user, look))
+                            # a figure on a named line of a cell never breaks from its unit (core.listprops.named)
+                            html = world.page_text(ask(user, look)).replace('\u00a0', ' ').replace('\\u00a0', ' ')
                             self.assertIn(weight, html)
                             if user in self.outsiders:             # (the team reads X's tanks without a table too)
                                 self.assertNotIn('without an expected FCR', html)

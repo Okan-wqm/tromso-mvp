@@ -6,7 +6,8 @@ manage.py run_alarms after its one pass.
 - **What, in which order.** The outbox's queue (alarms.OutboxEntry: what is still to be sent, written with each
   notification and removed once it is sent, covered or given up, so a round reads what waits, never the whole history):
   the critical ones first, then the oldest queued.
-- **What is said.** Each notification goes with its `text`, in the person's language: the severity and the summary; a
+- **What is said.** Each notification goes with its `text`, in the person's language: the severity and what the alarm is
+  (`Alarm.said`, its own words in that language), whatever language the worker runs in; a
   critical alarm that has cleared by the time it is sent (it came and went while the transport was down or failing: an
   oxygen crash, a power cut) says it was critical and has cleared, when it opened and when it cleared. A warning whose
   alarm cleared before it was ever tried is given up instead, its attempt saying why.
@@ -322,10 +323,15 @@ def _listing(flood, limit, moment):
     return best
 
 
+def _language(person):
+    """The language a person is told in: their profile's, else the platform's."""
+    return getattr(getattr(person, 'profile', None), 'language', '') or settings.LANGUAGE_CODE
+
+
 def text(notification, flood=None, limit=None):
     """What the person is told, in their language (their profile's, else the platform's), on the site's clock, in at
     most `limit` UTF-8 bytes (the transport's `max_bytes`; F-A: a message over a push service's or an SMS gateway's
-    payload limit is refused for ever): the alarm's severity, when it opened and its summary; a critical alarm that
+    payload limit is refused for ever): the alarm's severity, when it opened and what it is; a critical alarm that
     has cleared by the time it is sent says it was critical and has cleared, when it opened and when it cleared (the
     decision of 2026-11-24: a critical that came and went while the transport was down is still said); a word about a
     snooze says so. With `flood` (alarms/floods.py): the follow-up message of criticals names each (its
@@ -335,10 +341,9 @@ def text(notification, flood=None, limit=None):
     counts the rest; anything else too long is cut between two words (`_within`)."""
     from core.templatetags.dates import on, zone_for
     alarm = notification.alarm
-    language = getattr(getattr(notification.recipient, 'profile', None), 'language', '') or settings.LANGUAGE_CODE
     clearance = AlarmClearance.objects.filter(alarm=alarm).first()
     moment = (lambda at: on(at, zone_for(alarm.site)).strftime('%d.%m.%Y %H:%M'))
-    with translation.override(language):
+    with translation.override(_language(notification.recipient)):
         return _within(_listing(flood, limit, moment) if flood is not None and flood.listed else _said(
             notification, flood, clearance, moment), limit)
 
@@ -356,7 +361,7 @@ def _said(notification, flood, clearance, moment):
             'summary': flood.example}
     # The figure in a summary is the one it opened with: each says when that was, before it, so a cut never loses it (audit
     # of 2026-12-26, ALM-V3: a retry, an escalation or a push that arrives hours later read as the value now).
-    said = {'summary': alarm.summary, 'opened': moment(alarm.opened_at)}
+    said = {'summary': alarm.said, 'opened': moment(alarm.opened_at)}
     if notification.kind == NotificationKind.SNOOZED:
         return _('Snoozed (opened %(opened)s): %(summary)s') % said
     if notification.kind == NotificationKind.RESUMED:
@@ -366,7 +371,7 @@ def _said(notification, flood, clearance, moment):
             'severity': alarm.get_severity_display(), **said}
     if alarm.severity == Severity.CRITICAL and clearance is not None:
         return _('Critical, now cleared: %(summary)s. Opened %(opened)s, cleared %(cleared)s.') % {
-            **said, 'cleared': moment(clearance.cleared_at)}
+            **said, 'summary': alarm.about, 'cleared': moment(clearance.cleared_at)}
     return _('%(severity)s (opened %(opened)s): %(summary)s') % {'severity': alarm.get_severity_display(), **said}
 
 
@@ -551,8 +556,9 @@ def _send_summary(delivery, members, transport, moment, timeout):
     if not mine:
         return
     try:
-        flood = Flood(len(mine), min(row.alarm.opened_at for row in mine), mine[0].alarm.summary, cleared=True,
-                      last_cleared=max(row.cleared_at for row in mine), summary=True)
+        with translation.override(_language(mine[0].recipient)):
+            flood = Flood(len(mine), min(row.alarm.opened_at for row in mine), mine[0].alarm.said, cleared=True,
+                          last_cleared=max(row.cleared_at for row in mine), summary=True)
         result = _call(transport, mine[0], timeout, flood)
         delivery.floods += 1
         if isinstance(result, Sent):
@@ -606,17 +612,18 @@ def _send_flood(delivery, mine, transport, found, kind, moment, timeout):
     cleared = dict(AlarmClearance.objects.filter(alarm__in=[notification.alarm_id for notification in mine])
                    .values_list('alarm', 'cleared_at'))
     since = min(notification.alarm.opened_at for notification in mine)
-    if mine[0].alarm.severity == Severity.CRITICAL:
-        mine = sorted(mine, key=lambda notification: notification.alarm_id in cleared)    # the open ones named first
-        size = len(mine)
-        flood = Flood(size, since, mine[0].alarm.summary, listed=tuple(
-            (notification.alarm.summary, cleared.get(notification.alarm_id)) for notification in mine),
-            open=sum(1 for notification in mine if notification.alarm_id not in cleared))
-    else:
-        all_cleared = len(cleared) == len({notification.alarm_id for notification in mine})
-        size = len(mine) if all_cleared else found.count + len(mine)
-        flood = Flood(size, since, mine[0].alarm.summary, cleared=all_cleared,
-                      last_cleared=max(cleared.values(), default=None))
+    with translation.override(_language(mine[0].recipient)):          # one person's: their language
+        if mine[0].alarm.severity == Severity.CRITICAL:
+            mine = sorted(mine, key=lambda notification: notification.alarm_id in cleared)    # the open ones named first
+            size = len(mine)
+            flood = Flood(size, since, mine[0].alarm.said, listed=tuple(
+                (notification.alarm.about, cleared.get(notification.alarm_id)) for notification in mine),
+                open=sum(1 for notification in mine if notification.alarm_id not in cleared))
+        else:
+            all_cleared = len(cleared) == len({notification.alarm_id for notification in mine})
+            size = len(mine) if all_cleared else found.count + len(mine)
+            flood = Flood(size, since, mine[0].alarm.said, cleared=all_cleared,
+                          last_cleared=max(cleared.values(), default=None))
     result = _call(transport, mine[0], timeout, flood)
     delivery.floods += 1
     _count(delivery, [services.attempt(notification, result, moment(), flood_key=kind, flood_size=size)

@@ -195,7 +195,7 @@ class FarmStory(Story):
         # read on the page as the deputy got it: the form's errors are lazy text, said again in the test's language
         # (English) once the request is over, while the number was written in his (Turkish) at the save
         over = new_point(deputy, flow_share_pct='0.5')
-        t.assertContains(over, 'TT-01 çıkışları, çıkış akımının 100,50 % kadarını alırdı: en çok 100.')
+        t.assertContains(over, 'TT-01 çıkışları, çıkış akımının %100,50 kadarını alırdı: en çok %100.')
         deputy.post(reverse('core:set_language'), {'language': 'nb', 'next': reverse('home')})
         over = new_point(deputy, flow_share_pct='0.5')
         t.assertContains(over, 'Utløpene på TT-01 ville tatt 100,50 % av utstrømmen: høyst 100.')

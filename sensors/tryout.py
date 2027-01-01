@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import formpanels, listprops as L
 from core.crud import DRAFT
 from core.durations import span_said
+from farm.water import unshown
 
 from . import rehearsal
 
@@ -101,7 +102,8 @@ def _row(rule, found, played, saved):
     return L.row(channel.pk, {
         'channel': L.cell(channel.code, strong=True, sub=[f'{channel.device.code} · {channel.get_quantity_display()}']),
         'would': would, **({'did': L.cell(formats.localize(played.opened))} if saved else {}), 'stood': stood, 'last': last,
-        'days': L.cell(_days(played.days) or (_('None in these days') if played.zone else _('Not placed in these days')))})
+        'days': L.cell(_days(played.days) or (_('None in these days') if played.zone else _('Not placed in these days')),
+                       sub=[unshown.words()] if played.withheld else [])})
 
 
 def _why(played):

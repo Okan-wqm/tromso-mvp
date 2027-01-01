@@ -1,2 +1,3 @@
 {% comment %} The button a list's filters stand behind on a phone (core/folded.py; the same markup as the islands' ListToolbar,
-   frontend/islands/ui/ListPage.tsx) and the filters in force in words: `label`, `open`, `said`. {% endcomment %}<details class="ui-filters"{% if open %} open{% endif %}><summary class="ui-btn">{{ label }}{% include "icons/_icon.html" with name="chevron-down" %}</summary></details>{% if said %}<p class="ui-filters-said">{{ said }}</p>{% endif %}
+   frontend/islands/ui/ListPage.tsx) and the filters in force in words: `label`, `open`, `said`; on paper what the list covers, `covered`, stands in the
+   controls' place. {% endcomment %}<details class="ui-filters"{% if open %} open{% endif %}><summary class="ui-btn">{{ label }}{% include "icons/_icon.html" with name="chevron-down" %}</summary></details>{% if said %}<p class="ui-filters-said">{{ said }}</p>{% endif %}{% if covered %}<p class="ui-filters-covered">{{ covered }}</p>{% endif %}

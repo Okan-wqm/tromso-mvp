@@ -4,8 +4,9 @@ from ... import checks
 
 
 class Command(BaseCommand):
-    help = ('Reports what disagrees in the HR records, the rules a database constraint cannot hold (a last day with a placement '
-            'after it, leave after it, a person placed in no department). Nothing is changed.')
+    help = ('Reports what disagrees in the HR records, the rules a database constraint cannot hold (a placement, leave, a planned day '
+            'or a clock-in outside the days a person works here, a person placed in no department, people in an inactive department or '
+            'in one without a site). Nothing is changed.')
 
     def handle(self, *args, **options):
         found = checks.problems()

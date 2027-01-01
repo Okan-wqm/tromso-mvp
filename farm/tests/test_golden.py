@@ -88,6 +88,21 @@ class GoldenV1Tests(SimpleTestCase):
         self.assertLessEqual(sum(path.stat().st_size for path in V1.iterdir()), 3_000_000)
 
 
+class RecorderTests(SimpleTestCase):
+    """A manifest names the script that recorded it by its sha256. A recording is never made again only to name today's
+    script, so a script changed since says so in its own first lines: nobody takes the hash for today's file."""
+
+    RECORDERS = {'v1': 'record_golden', 'v3': 'record_golden_v3', 'v4': 'record_golden_v4'}
+
+    def test_a_recorder_is_the_manifests_or_says_that_it_changed_since(self):
+        for version, name in self.RECORDERS.items():
+            with self.subTest(version=version):
+                manifest = json.loads((V1.parent / version / 'manifest.json').read_text(encoding='utf-8'))
+                source = (ROOT / 'chemcore' / 'scripts' / f'{name}.py').read_bytes().replace(b'\r\n', b'\n')
+                says = b'no longer the manifest' in source.partition(b'\nimport ')[0]
+                self.assertEqual(says, manifest['recorder_sha256'] != hashlib.sha256(source).hexdigest())
+
+
 class CorpusTests(SimpleTestCase):
     """The corpus covers what the plan names, the edges included, and records which inputs Python refuses."""
 

@@ -258,6 +258,17 @@ class ThePageTests(OnSiteCase):
         self.assertIn('Bob Bravo Nursery B 02.03.2026 07:00 Clock-out forgotten', said)
         self.assertIn('2 people clocked in without a name for you', said)
 
+    def test_who_clocked_out_of_the_running_shift_says_when(self):
+        """Kari came at six and left at nine: still on the list, and not as one who was never seen. What ended before the shift
+        began says nothing of it."""
+        self.clocked(at(WED, 2), self.kari, at(WED, 4))
+        self.assertNotIn('Clocked out', self.words(self.get(self.lead)))
+        self.clocked(at(WED, 6), self.kari, at(WED, 9))
+        for look in ('classic', 'next'):
+            said = self.words(self.get(self.lead, ui=look))
+            self.assertIn('Kari Lie Nursery A Early 06:00–14:00 Clocked out 04.03.2026 09:00', said)
+            self.assertIn('1 person: not known whether they are here', said)
+
     def test_nobody_clocked_in_is_not_said_as_nobody_here(self):
         AttendanceRecord.objects.all().delete()
         self.assertIn('Nobody is clocked in here.', self.words(self.get(self.lead)))

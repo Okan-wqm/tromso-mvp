@@ -33,6 +33,13 @@ test('the means sit at their buckets\' middles and a gap breaks the line, never 
   assert.deepEqual(placed.gaps, [[120, 300]]);
 });
 
+test('a time in confidential work breaks the line and is said on the chart, never drawn as a probe that fell silent', () => {
+  const placed = place(chart({ withheld: [[120, 300]], withheld_text: 'Not shown: confidential work', gaps: [] }), WORDS, 'en');
+  assert.deepEqual(placed.series.find((each) => each.label === 'Sensor')?.values, [9, 9.2, null, 8.8, undefined]);
+  assert.deepEqual([placed.gaps, placed.spans], [[], [{ from: 120, to: 300, label: 'Not shown: confidential work' }]]);
+  assert.equal('spans' in place(chart(), WORDS, 'en'), false);
+});
+
 test('meter and lab samples are drawn apart at their own moments; the keys name only what is drawn', () => {
   const placed = place(chart(), WORDS, 'en');
   assert.deepEqual(placed.series.find((each) => each.label === 'Meter or test kit')?.values, [undefined, 9.5, undefined, undefined, undefined]);

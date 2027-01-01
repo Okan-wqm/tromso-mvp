@@ -2,10 +2,11 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
 from django.db import models
 from django.db.models import F, Func, Q
+from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.models import AuditedModel
-from core.sealing import SealedMixin, sealed
+from core.sealing import SealedMixin, StandingRow, sealed
 from farm.models import Equipment, SamplingPoint, System
 from farm.models.water_point import live_owner
 
@@ -64,7 +65,7 @@ class BindingManager(SealedMixin, models.Manager.from_queryset(BindingQuerySet))
         return super().get_queryset().filter(is_deleted=False)
 
 
-class Binding(AuditedModel):
+class Binding(StandingRow, AuditedModel):
     """Where a channel's values belong over a time range: a sampling point or a system for a water value (a system's own
     water as a whole, owner rule A1), a piece of equipment or a system for a process value. Primary or backup: per target
     and quantity at most one of each at a time. History is never edited: a sensor moved to another tank closes its
@@ -72,6 +73,7 @@ class Binding(AuditedModel):
     in. A deleted target keeps its bindings, out of sight, and they come back when it is restored."""
 
     Role = Role
+    WITHHELD_DAYS = {'valid_from': _('start not shown'), 'valid_to': _('end not shown')}
 
     channel = models.ForeignKey(Channel, on_delete=models.CASCADE, related_name='bindings', verbose_name=_('Channel'))
     point = models.ForeignKey(SamplingPoint, null=True, blank=True, on_delete=models.DO_NOTHING,
@@ -128,6 +130,18 @@ class Binding(AuditedModel):
         """The zone its times are typed and shown on (sensors.bindings.clock: the place's site, else the device's)."""
         from ..bindings import clock
         return clock(self.channel.device, self.target)
+
+    def say_day(self, value):
+        """A moment of it on its clock."""
+        return formats.date_format(timezone.localtime(value, self.clock), 'DATETIME_FORMAT')
+
+    @property
+    def said_from(self):
+        return self.said('valid_from')
+
+    @property
+    def said_to(self):
+        return self.said('valid_to')
 
     def took(self, moment):
         """Whether a value measured at `moment` is this place's: taken while the binding held (a moved probe's value

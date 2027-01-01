@@ -24,6 +24,7 @@
 import { initDateInputs } from './date-input.js';
 import { initFieldNotes } from './field-note.js';
 import { offerLinks, watchLinks } from './link-list.js';
+import { bindPaper } from './paper.js';
 import { required, SAID } from './dom.js';
 import { Redraw, redrawOf } from './redraw.js';
 import { type Answer, go, type Note, noteOf, send, showMessages, shut, TYPED, unsentOf, word } from './save.js';
@@ -387,6 +388,8 @@ function initLeaving(): void {
 }
 
 // ---- printing ------------------------------------------------------------------------------------------
+bindPaper();
+
 function initPrint(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>('button[data-print]').forEach((button) => {
     button.hidden = false;

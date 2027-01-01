@@ -1,14 +1,17 @@
 """The words of the water-chemistry core's codes (owner amendment B2: the core is language-free; the browser receives
 finished words). One table: code -> the msgid the chart always used, so the EN, TR and NB catalogues carry over
-unchanged. farm/tests/test_native_geometry.py checks that every code the core gives has its words here."""
+unchanged. farm/tests/test_native_geometry.py checks that every code the core gives has its words here.
+
+What an alarm says too is a sentence of parts (core.sentences.say), so the alarm keeps its parts and says it in its
+reader's language: give `say` the figures themselves (a Decimal), never a text already written for one language."""
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
 from django.utils.formats import number_format
-from django.utils.timesince import timesince
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.dates import pass_of
+from core.sentences import age, joined, say, small
 
 from . import native, parameters
 
@@ -55,11 +58,36 @@ def dosing_note(code):
     return '' if code is None else DOSING_NOTES[code]
 
 
+# Why the core refuses a water, by the class of its refusal (chemcore/py/src/lib.rs, `err`): what does not go together,
+# and what to look at. The core's own text is English and for its readers; these are the words a page says. Each class of
+# a refusal has its own words (farm/tests/test_core_refusal.py lists them: a new one without words goes red there).
+CORE_REFUSALS = {
+    native.OutOfRangeError: _('ionic strength above 0.5, outside what the fresh-water formulas hold for: check the '
+                              'conductivity and its unit (µS/cm), and give the salinity if it is sea water'),
+    native.ImpossibleWaterError: _('no water has this pH with so little alkalinity: check the pH, the alkalinity and, '
+                                   'where it is given, the phosphate'),
+    native.SeawaterScaleError: _('a pH on the total, the seawater or the free scale is taken for sea water of 5 ‰ or '
+                                 'more only: check the salinity, or give the pH on the NBS scale'),
+    native.ChartTooLargeError: _('the values are too large for the chart: check the alkalinity, the pH and the target'),
+    native.NonFiniteError: _('a value is missing or is no number: check what was entered'),
+    ValueError: _('a value is outside what the formulas hold for: check the temperature, the salinity, the alkalinity '
+                  'and the conductivity'),
+    ArithmeticError: _('these values give no result together: check the temperature, the salinity, the pH and the '
+                       'alkalinity'),
+}
+
+
+def why_refused(error):
+    """Why the core refuses a water (the ValueError or arithmetic error a call of farm/water/native.py raised), in the
+    words after "Cannot be worked out:" or "cannot be evaluated:": its class's, else those of the nearest class it is
+    one of (CORE_REFUSALS). A sentence of parts: an alarm that repeats it says it in its reader's language too."""
+    return say(next(CORE_REFUSALS[kind] for kind in type(error).__mro__ if kind in CORE_REFUSALS))
+
+
 def refused(error):
-    """A refusal of the core (the ValueError or arithmetic error a call of farm/water/native.py raised) as the sentence
-    a page says in the place of the value, the chart or the result: the core's own reason, in its words. The one
+    """A refusal of the core as the sentence a page says in the place of the value, the chart or the result. The one
     wording of it: a sample's NH₃ (read._ammonia) and the gate of every chart and calculation (deffeyes.unworkable)."""
-    return _('Cannot be worked out: %(why)s.') % {'why': error}
+    return _('Cannot be worked out: %(why)s.') % {'why': why_refused(error)}
 
 
 # A judged NH₃ the core refuses to work out, judged on the safe-side basis alone (read.Context._ammonia_on_basis; the
@@ -97,18 +125,18 @@ def salinity_not_assumed(days, salted=(), unsalted=(), unstated=()):
     salinity does not serve it, the units with none added that keep it off (review 5, R5-5); and the systems whose
     water flow is not stated, where stating it (flow-through) would keep the salt in its tank (review 6, N5)."""
     if salted and unsalted:
-        said = _('no salinity was measured here in the %(days)d days before, and the loop’s salinity does not serve '
-                 'it: salt was added to %(units)s in this water but not to %(others)s; measure the salinity here') % {
-            'days': days, 'units': ', '.join(salted), 'others': ', '.join(unsalted)}
+        said = say(_('no salinity was measured here in the %(days)d days before, and the loop’s salinity does not serve '
+                     'it: salt was added to %(units)s in this water but not to %(others)s; measure the salinity here'),
+                   days=days, units=', '.join(salted), others=', '.join(unsalted))
     elif salted:
-        said = _('no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to '
-                 '%(units)s in this water; measure the salinity') % {'days': days, 'units': ', '.join(salted)}
+        said = say(_('no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to '
+                     '%(units)s in this water; measure the salinity'), days=days, units=', '.join(salted))
     else:
-        return _('no salinity was measured here in the %(days)d days before and none is assumed; measure the '
-                 'salinity') % {'days': days}
+        return say(_('no salinity was measured here in the %(days)d days before and none is assumed; measure the '
+                     'salinity'), days=days)
     if unstated:
-        said = _('%(said)s, or state the water flow of %(systems)s: salt counts as reaching every unit of a system '
-                 'whose water flow is not stated') % {'said': said, 'systems': ', '.join(unstated)}
+        said = say(_('%(said)s, or state the water flow of %(systems)s: salt counts as reaching every unit of a system '
+                     'whose water flow is not stated'), said=said, systems=', '.join(unstated))
     return said
 
 
@@ -117,12 +145,10 @@ def judged_within(bounds, decimals, unit):
     it can have, from 3.15 to 4.31 mg/L." """
     step = Decimal(1).scaleb(-decimals)                       # rounded outwards: the range said holds the range
     if bounds[1] is None:                                     # at least, no high bound (on its basis somewhere)
-        return _('Judged at every value it can have, %(low)s %(unit)s or more.') % {
-            'low': number_format(bounds[0].quantize(step, rounding=ROUND_FLOOR), decimals), 'unit': unit}
-    low, high = (number_format(bound.quantize(step, rounding=rounding), decimals)
-                 for bound, rounding in zip(bounds, (ROUND_FLOOR, ROUND_CEILING)))
-    return _('Judged at every value it can have, from %(low)s to %(high)s %(unit)s.') % {
-        'low': low, 'high': high, 'unit': unit}
+        return say(_('Judged at every value it can have, %(low)s %(unit)s or more.'),
+                   low=bounds[0].quantize(step, rounding=ROUND_FLOOR), unit=unit)
+    low, high = (bound.quantize(step, rounding=rounding) for bound, rounding in zip(bounds, (ROUND_FLOOR, ROUND_CEILING)))
+    return say(_('Judged at every value it can have, from %(low)s to %(high)s %(unit)s.'), low=low, high=high, unit=unit)
 
 
 # The few visible words beside an NH₃ judged on its bounds because its salinity is not known (read._ammonia_within).
@@ -190,29 +216,29 @@ def may_be_worse(judged, worse, inputs):
     its alarm (read.Context.judge; review 5 of water-owner-keys, R5-6): "at least warning, may be critical: measure the
     salinity"."""
     from .evaluate import Status
-    return _('at least %(judged)s, may be %(worse)s: %(measure)s') % {
-        'judged': str(Status(judged).label).lower(), 'worse': str(Status(worse).label).lower(),
-        'measure': '; '.join(str(MEASURE_WORDS[code]) for code in inputs if code in MEASURE_WORDS)
-        or str(MEASURE_WORDS['salinity_ppt'])}
+    return say(_('at least %(judged)s, may be %(worse)s: %(measure)s'), judged=small(Status(judged).label),
+               worse=small(Status(worse).label),
+               measure=joined('; ', [MEASURE_WORDS[code] for code in inputs if code in MEASURE_WORDS]
+                              or [MEASURE_WORDS['salinity_ppt']]))
 
 
 def limit_unchecked(code, why):
     """Why an oxygen value judged by a row of its own unit cannot be evaluated for a row of its other unit it cannot be
     put in exactly (read.Reading.refusal; review 4 of water-owner-keys, R4-4): the words after "cannot be evaluated:"."""
-    return _('its limit in %(limit)s cannot be checked: %(why)s') % {'limit': parameters.get(code).label, 'why': why}
+    return say(_('its limit in %(limit)s cannot be checked: %(why)s'), limit=parameters.get(code).label, why=why)
 
 
 def limit_in_other_unit(code, why):
     """Why an oxygen value the fish's limit is set in the other unit only for cannot be evaluated (read.Context.judge;
     coordinator 2026-11-29: never "no limit", which is silent): the reason after "cannot be evaluated:"."""
-    return _('the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s') % {
-        'limit': parameters.get(code).label, 'why': why}
+    return say(_('the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s'),
+               limit=parameters.get(code).label, why=why)
 
 
 def unevaluated(reading):
     """What a page and an alarm say of a value the limits would judge that the core refused to work out
     (read.Reading.refused, its reason): the one wording of it (the verification of 2026-11-18, V-A)."""
-    return _('%(label)s cannot be evaluated: %(why)s.') % {'label': reading.parameter.label, 'why': reading.refusal}
+    return say(_('%(label)s cannot be evaluated: %(why)s.'), label=reading.parameter.label, why=reading.refusal)
 
 
 # The scales a pH may be measured on besides NBS, as a sentence says them (the core's codes, chemcore/core/src/scale.rs).
@@ -256,23 +282,23 @@ PH_SENSOR_REFUSED = {
                   'measured here in the days before'),
     'not_sea': _('a pH on the %(scale)s is taken for sea water of 5 ‰ or more only (not fresh water with salt added); '
                  'set the channel’s pH scale to NBS if the probe is calibrated with NBS/NIST buffers'),
-    # The core refused the water itself (read.OnNbs; the review of the water-chemistry audit, C5): its own reason.
+    # The core refused the water itself (read.OnNbs; the review of the water-chemistry audit, C5): its reason.
     'core': _('a pH on the %(scale)s is put on the NBS scale by the chemistry core, which cannot work this water out: '
               '%(why)s'),
 }
 
 
-def ph_sensor_refused(why, scale, error=''):
-    """Why a sensor's pH on `scale` was not put on the NBS scale (PH_SENSOR_REFUSED's key `why`; `error`, the core's own
-    reason where it refused the water: 'core')."""
-    return PH_SENSOR_REFUSED[why] % {'scale': PH_SCALES[scale], 'why': error}
+def ph_sensor_refused(why, scale, error=None):
+    """Why a sensor's pH on `scale` was not put on the NBS scale (PH_SENSOR_REFUSED's key `why`; `error`, the core's
+    refusal of the water where that is why: 'core')."""
+    return say(PH_SENSOR_REFUSED[why], scale=PH_SCALES[scale], **({} if error is None else {'why': why_refused(error)}))
 
 
 def ph_scale_changed(moment):
     """Why a sensor's pH measured before its channel's pH scale was changed (at `moment`, on the site's clock) is used
     nowhere: the scale it was measured on is not known any more."""
-    return _('measured before the channel’s pH scale was changed (%(time)s): the scale it was measured on is not '
-             'known') % {'time': moment.strftime('%d.%m.%Y %H:%M')}
+    return say(_('measured before the channel’s pH scale was changed (%(time)s): the scale it was measured on is not '
+                 'known'), time=moment.strftime('%d.%m.%Y %H:%M'))
 
 
 def unevaluated_ph(why):
@@ -525,11 +551,10 @@ def last_own(reading):
     card's reason says it (read.said_value): "last own value 59.99 critical", never 60.0 beside "critical below 60.0"."""
     from ..models.water_point import local_time
     from .evaluate import Status
-    from .read import said_value
-    return _('last own value %(value)s %(status)s on %(time)s, no recent data: measure this unit') % {
-        'value': said_value(reading),
-        'status': str(Status(reading.judged).label).lower(),
-        'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M')}
+    from .read import said_figure
+    return say(_('last own value %(value)s %(status)s on %(time)s, no recent data: measure this unit'),
+               value=said_figure(reading), status=small(Status(reading.judged).label),
+               time=local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M'))
 
 
 def from_system(place):
@@ -550,9 +575,9 @@ def no_fresh_oxygen(silence):
     The card's own words for a value missing or old (monitoring.read)."""
     reading = silence.reading
     if reading is None:
-        return _('%(label)s: no recent data') % {'label': parameters.get(parameters.OXYGEN_MG_L).label}
-    return _('%(label)s: no recent data, %(age)s old') % {'label': reading.parameter.label,
-                                                          'age': timesince(reading.at, silence.now, depth=1)}
+        return say(_('%(label)s: no recent data'), label=parameters.get(parameters.OXYGEN_MG_L).label)
+    return say(_('%(label)s: no recent data, %(age)s old'), label=reading.parameter.label,
+               age=age(reading.at, silence.now))
 
 
 def waits_for(place):
@@ -581,7 +606,7 @@ def last_at_point(reading):
     from .evaluate import Status
     from .read import said_value
     return _('Last value at %(point)s %(value)s %(status)s on %(time)s, no recent data: measure there') % {
-        'point': reading.point.name, 'value': said_value(reading),
+        'point': reading.point.shown_name, 'value': said_value(reading),
         'status': str(Status(reading.judged).label).lower(),
         'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M')}
 
@@ -593,7 +618,7 @@ def lacking_newer(reading):
     measure there again." """
     from ..models.water_point import local_time
     return _('The sample of %(time)s at %(point)s gives no value (%(why)s): measure there again.') % {
-        'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M'), 'point': reading.point.name,
+        'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M'), 'point': reading.point.shown_name,
         'why': str(reading.note).rstrip('.')}
 
 
@@ -665,7 +690,7 @@ def result_said(word, value, newer):
         return local_time(moment, point).strftime('%d.%m.%Y %H:%M')
 
     return RESULT_SAID[word] % {
-        'status': str(Status(value.judged).label).lower(), 'value': said_value(value), 'point': value.point.name,
+        'status': str(Status(value.judged).label).lower(), 'value': said_value(value), 'point': value.point.shown_name,
         'time': when(value.at, value.point), 'until': when(value.fresh_until, value.point),
         'newer': said_value(newer), 'newer_time': when(newer.at, newer.point)}
 
@@ -693,7 +718,7 @@ def older_at_system(older, shown):
     from .read import said_value
     return _('Older value at %(point)s: %(status)s %(value)s on %(time)s, before this unit’s own %(newer)s of '
              '%(newer_time)s.') % {
-        'point': older.point.name, 'status': str(Status(older.judged).label).lower(), 'value': said_value(older),
+        'point': older.point.shown_name, 'status': str(Status(older.judged).label).lower(), 'value': said_value(older),
         'time': local_time(older.at, older.point).strftime('%d.%m.%Y %H:%M'), 'newer': said_value(shown),
         'newer_time': local_time(shown.at, older.point).strftime('%d.%m.%Y %H:%M')}
 

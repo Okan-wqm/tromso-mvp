@@ -166,13 +166,13 @@ class AlarmTests(StoppedProbeCase):
         self.assertEqual(set(found), {made['ph'].channel_no, made['oxygen'].channel_no})
         severity, said = found[made['oxygen'].channel_no]
         self.assertEqual(severity, 'critical')
-        self.assertTrue(said.startswith('Dissolved oxygen (mg/L O₂): No fresh value · PROBE-T › O2: T-02 › '), said)
+        self.assertRegex(said, r'^T-02 › .+ · Dissolved oxygen \(mg/L O₂\): No fresh value · PROBE-T › O2$')
         severity, said = found[made['ph'].channel_no]
         self.assertEqual(severity, 'warning')
-        self.assertTrue(said.startswith('pH (NBS scale): No fresh value · PROBE-T › PH: T-02 › '), said)
+        self.assertRegex(said, r'^T-02 › .+ · pH \(NBS scale\): No fresh value · PROBE-T › PH$')
         self.as_person('alarm-reader', 'view_alarm')
         page = self.client.get(reverse('alarms:alarm_list')).content.decode()
-        oxygen_row = next(row for row in page.split('<tr ') if 'O2: T-02' in row)
+        oxygen_row = next(row for row in page.split('<tr ') if 'PROBE-T › O2' in row)
         self.assertIn('badge-critical', oxygen_row)
-        ph_row = next(row for row in page.split('<tr ') if 'PH: T-02' in row)
+        ph_row = next(row for row in page.split('<tr ') if 'PROBE-T › PH' in row)
         self.assertNotIn('badge-critical', ph_row)

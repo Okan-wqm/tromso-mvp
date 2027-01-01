@@ -614,7 +614,7 @@ class CalculatorForm(forms.Form):
     temperature_c = _measured('temperature_c', required=True)
     ph = _measured('ph', required=True, low=4)
     ph_loaded = loaded_field('ph')
-    ph_scale = ph_scale_field(_('The scale the pH above was measured on. Other than NBS: for sea water of 5 ‰ or more; '
+    ph_scale = ph_scale_field(_('The scale the pH was measured on. Other than NBS: for sea water of 5 ‰ or more; '
                                 'the chart and every value are then worked out and drawn on the NBS scale. The target '
                                 'pH and the pH limits are NBS.'))
     salinity_ppt = _measured('salinity_ppt', required=True)
@@ -630,7 +630,7 @@ class CalculatorForm(forms.Form):
     hardness_mg_l = _measured('hardness_mg_l')
     phosphate_p_mg_l = phosphate_field(parameters.get(parameters.PHOSPHATE).help)
     phosphate_loaded = loaded_field(parameters.PHOSPHATE)
-    phosphate_unit = phosphate_unit_field(_('The unit the phosphate above is in. As PO₄ the number is 3.07 times the '
+    phosphate_unit = phosphate_unit_field(_('The unit the phosphate is in. As PO₄ the number is 3.07 times the '
                                             'number as P: everything is worked out with it as P, and every dose says '
                                             'the phosphate it was worked out with.'))
     water_origin = forms.ChoiceField(

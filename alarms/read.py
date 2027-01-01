@@ -388,7 +388,8 @@ class Listed:
 def open_criticals():
     """[(id, what it is about)] of the open critical alarms, the newest first, whatever the list on the screen shows: what a
     screen reader is told of when one is new (templates/alarms/_criticals.html)."""
-    return list(Alarm.objects.filter(OPEN, severity='critical').order_by('-opened_at', '-id').values_list('pk', 'summary'))
+    return [(alarm.pk, alarm.said) for alarm in Alarm.objects.filter(OPEN, severity='critical').order_by('-opened_at', '-id')
+            .only('summary', 'words')]
 
 
 @dataclass(frozen=True)

@@ -25,10 +25,11 @@ from django.db.models.signals import m2m_changed, pre_delete, pre_save
 from django.utils import translation
 from django.utils.functional import Promise
 from django.utils.text import capfirst
-from django.utils.translation import gettext, gettext_lazy as _, gettext_noop, pgettext
+from django.utils.translation import gettext, gettext_lazy as _, gettext_noop
 
-from . import logwords, sealing
+from . import logwords, sealing, sentences
 from .models import AuditLog
+from .sentences import Sentence, context_of
 
 
 # Record types whose entries only some people may read in the activity log: {entity type: permission}. An app that
@@ -325,9 +326,11 @@ def _named_works(notes, entries):
 
 def _plain_words(value):
     """The words of a logged value that every reader of the entry is shown; none of a `sealed` one, which is judged by itself
-    for each reader (`said`)."""
+    for each reader (`said`), and the names a kept sentence holds (core.sentences)."""
     if isinstance(value, str):
         return [value]
+    if isinstance(value, dict):
+        return _plain_words([*value.get('with', {}).values()])
     if isinstance(value, (list, tuple)):
         return [words for each in value for words in _plain_words(each)]
     return []
@@ -491,23 +494,17 @@ def source_language():
 
 def english(text):
     with source_language():
-        return str(text)
-
-
-def context_of(text):
-    """What a label says it is a word of (`pgettext_lazy('leave status', 'Approved')`: a leave's status), None for a plain one.
-    Read from the lazy label itself: words already made of it (`str`, `get_status_display()`) no longer know."""
-    if not isinstance(text, Promise):
-        return None
-    made_by, args, named = text.__reduce__()[1][:3]
-    return (args[0] if args else named['context']) if made_by is pgettext else None
+        return str(sentences.again(text.made_of) if isinstance(text, Sentence) else text)
 
 
 def message(text):
     """An enumerated value (a choice, yes/no): stored as its msgid, with its context when the label has one, and shown
     translated (`in_words`). Only these are translated, so a site that happens to be called "Pond" keeps its name in every
     language. Give it the label itself (`Status.CLOSED.label`, or `choice` for a record's field), never the words of
-    `get_…_display()`: they have lost their context, and one English word is two in Norwegian."""
+    `get_…_display()`: they have lost their context, and one English word is two in Norwegian. A sentence of parts
+    (core.sentences) is stored as what it is made of, this same form with its values."""
+    if isinstance(text, Sentence):
+        return text.made_of
     context = context_of(text)
     return {'msgid': english(text), **({'context': context} if context else {})}
 
@@ -515,8 +512,7 @@ def message(text):
 def in_words(value):
     """A stored `message` in the active language: with the context it was stored with, or as the plain word where it has none
     (an entry written before the context was kept). `of` says what it is a value of (`private`)."""
-    msgid, context, what = value['msgid'], value.get('context'), value.get('of')      # names: the extraction reads literals
-    words = pgettext(context, msgid) if context else gettext(msgid)
+    words, what = sentences.again(value), value.get('of')
     return f'{gettext(what)}: {words}' if what else words
 
 
@@ -563,6 +559,11 @@ def _logged_labels():
         if _holds(field) == 'number' and (unit := _UNIT_OF_A_LABEL.search(label)):
             units.add(unit[1])
     return kinds, units
+
+
+def field_of(entity_type, label):
+    """The field behind a label of an entry; None where no field has it (a value a service words itself, a field gone since)."""
+    return _logged_fields().get((entity_type, label), (None, None))[1]
 
 
 def label_in_words(entity_type, label):

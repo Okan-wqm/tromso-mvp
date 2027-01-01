@@ -61,6 +61,8 @@ NOT_A_WRITER = {
                                               'first)',
     'farm.health.withdrawal.guarded_units': "the withdrawal guard around a checked write (the caller's right asked "
                                             'first)',
+    'farm.health.withdrawal.acknowledge': "the guard's step, and that of health.services.acknowledge_inside: both have asked "
+                                          "for the right first",
     'farm.health.arrival.write': "the stocking's step (and the batch's details'), inside their checked calls: the medicine "
                                  'the fish came with',
     'farm.health.arrival.answered': "the same step's answer on the batch, inside the same checked calls",

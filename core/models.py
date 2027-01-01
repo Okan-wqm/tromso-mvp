@@ -11,6 +11,7 @@ from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
+from . import seeded
 from .dates import moment_name
 from .ranges import InstantRange
 from .sealing import SealedMixin
@@ -167,7 +168,7 @@ class CodedMixin:
     name_field = 'name'
 
     def __str__(self):
-        return f'{getattr(self, self.name_field)} ({self.code})'
+        return f'{seeded.said(self, self.name_field)} ({self.code})'
 
     def save(self, *args, **kwargs):
         self.code = self.code.strip().upper()
@@ -327,21 +328,28 @@ class AuditLog(models.Model):
         return gettext(self.entity_type)
 
     def shown_label(self):
-        """The record's name as a page shows it: of a kind of record the product names, its date dd.mm.yyyy and its amount in
-        the language's own writing (the stored row keeps them ISO and with a point); a name a person gave, as they gave it
-        (core.logwords)."""
+        """The record's name as a page shows it: a sentence the entry itself keeps in parts (an alarm's opening: core.sentences)
+        in the active language; of a kind of record the product names, its date dd.mm.yyyy and its amount in the language's own
+        writing (the stored row keeps them ISO and with a point); a name a person gave, as they gave it (core.logwords)."""
+        from .audit import bounded, english
         from .logwords import name
+        from .sentences import again
+        for value in self.changes.values():
+            new = value[1] if isinstance(value, list) and len(value) == 2 else None
+            if isinstance(new, dict) and 'with' in new and bounded(english(again(new))) == self.entity_label:
+                return str(again(new))
         return name(self.entity_type, self.entity_label)
 
     def shown_changes(self):
         """[(label, old, new)] in the active language. The stored rows stay in English. A private value is shown as
         its words ("Private text", "Email: Private text" when it says what it is), never with its digest: this is the
         one place a stored value becomes text on a page (the activity log and a record's History tab), so no page
-        prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; ". A value that names
+        prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; ". A text the product itself
+        wrote into the row (core.seeded) is said in the active language, as the record's page says it. A value that names
         records some readers may not see (core.audit.sealed: a withdrawal's warnings gone past) is said for whoever is
         reading (core.audit.said). A number is said as its field's pages say it, never as it is stored, and a person's own
         words as they typed them (core.audit.spoken)."""
-        from .audit import SEALED, in_words, label_in_words, said, spoken
+        from .audit import SEALED, field_of, in_words, label_in_words, said, spoken
 
         def shown(label, value):
             if isinstance(value, list):
@@ -351,7 +359,7 @@ class AuditLog(models.Model):
                 return shown(label, said(value))
             if isinstance(value, dict):
                 return in_words(value)
-            return spoken(self.entity_type, label, value)
+            return spoken(self.entity_type, label, seeded.logged(field_of(self.entity_type, label), value))
         return [(label_in_words(self.entity_type, label), shown(label, old), shown(label, new))
                 for label, (old, new) in self.changes.items()]
 

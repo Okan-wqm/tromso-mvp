@@ -7,6 +7,9 @@ import { join, resolve } from 'node:path';
 
 const TEMPLATES = resolve('templates');
 
+/** The width of a printed sheet, in CSS pixels: a landscape A4 inside its 8 mm margins (static/css/ds.css, @page). */
+export const SHEET = 1062;
+
 /** The names (static/css/<name>.css) a template links, in order. */
 export function sheetsOf(template: string, pageStyles: string[] = []): string[] {
   const text = readFileSync(join(TEMPLATES, template), 'utf8');

@@ -61,14 +61,15 @@ def _harvest_row(row):
     transport = record.transport.name if record and record.transport else DASH
     actions = [L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True)] if row['void_url'] else []
     return L.row(operation.pk, {
-        'date': L.cell(formats.date_format(operation.date, 'DATE_FORMAT'),
+        'date': L.cell(formats.date_format(operation.date, 'DATE_FORMAT'), sub=[L.named(
+            str(words.RECORDED_BY), operation.created_by.get_username() if operation.created_by else 'system',
+            formats.date_format(company_clock(operation.created_at), 'DATETIME_FORMAT'))],
                        chips=[L.chip('neutral', str(words.VOIDED))] if operation.is_deleted else ()),
         'unit': L.cell(unit.code, strong=True, sub=[unit.production_department.name + (
             f' · {harvest.site.name}' if harvest.site else '')]),
         'batch': L.cell(harvest.batch.code, sub=[harvest.batch.species.common_name]),
         'fish': L.cell(fish(harvest.fish)),
-        'round': L.cell(kilos(harvest.weighed_kg)),
-        'average': L.cell(grams(harvest.avg_weight_g)),
+        'round': L.cell(kilos(harvest.weighed_kg), sub=[L.named(str(words.AVG_WEIGHT), grams(harvest.avg_weight_g))]),
         'book': L.cell(kilos(book.kg if book else None)),
         'difference': L.cell(signed_kilos(book.difference_kg), sub=[signed_percent(book.difference_pct)])
         if book else L.cell(DASH),
@@ -78,11 +79,9 @@ def _harvest_row(row):
         'facility': L.cell(record.facility.name if record.facility else str(words.NO_FACILITY), sub=[
             *([record.facility.approval_number] if record.facility else []), *(
             [str(record.get_purpose_display()), str(record.get_loss_reason_display())]
-            if record.purpose != HarvestPurpose.FOOD else [])])
+            if record.purpose != HarvestPurpose.FOOD else []),
+            L.named(str(words.TRANSPORT), transport, record.vessel)])
         if record else L.cell(DASH),
-        'transport': L.cell(transport, sub=[record.vessel if record and record.vessel else '']),
-        'by': L.cell(operation.created_by.get_username() if operation.created_by else 'system',
-                     sub=[formats.date_format(company_clock(operation.created_at), 'DATETIME_FORMAT')]),
         'notes': L.cell(operation.notes or None, sub=notes, chips=chips),
     }, actions, voided=operation.is_deleted)
 
@@ -120,11 +119,9 @@ def harvests_props(request, context):
     else:
         columns = [L.column('date', str(words.DATE)), L.column('unit', str(words.UNIT)), L.column('batch', str(words.BATCH)),
                    L.column('fish', str(words.FISH), numeric=True), L.column('round', str(words.ROUND_WEIGHT), numeric=True),
-                   L.column('average', str(words.AVG_WEIGHT), numeric=True), L.column('book', str(words.BOOK), numeric=True),
-                   L.column('difference', str(words.DIFFERENCE), numeric=True),
+                   L.column('book', str(words.BOOK), numeric=True), L.column('difference', str(words.DIFFERENCE), numeric=True),
                    L.column('loss', str(words.UNACCOUNTED_LOSS), numeric=True),
-                   L.column('facility', str(words.SLAUGHTER_FACILITY)), L.column('transport', str(words.TRANSPORT)),
-                   L.column('by', str(words.RECORDED_BY)), L.column('notes', str(words.NOTES))]
+                   L.column('facility', str(words.SLAUGHTER_FACILITY)), L.column('notes', str(words.NOTES))]
         rows = [_harvest_row(row) for row in context['rows']]
         page = context['page']
     filters = [

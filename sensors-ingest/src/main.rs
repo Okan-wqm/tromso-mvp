@@ -6,13 +6,15 @@ use tokio::sync::watch;
 
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
-    tracing_subscriber::fmt()
-        .json()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .init();
+    let asked = std::env::var("RUST_LOG").ok();
+    let (level, wrong) = env::log_level(asked.as_deref());
+    tracing_subscriber::fmt().json().with_env_filter(tracing_subscriber::EnvFilter::new(level)).init();
+    if let Some(wrong) = wrong {
+        tracing::error!(error = %wrong, "log level not known");
+    }
+    for name in env::unknown(std::env::vars_os().filter_map(|(name, _)| name.into_string().ok())) {
+        tracing::warn!(name = %name, "no setting of the ingest has this name: it changes nothing (src/env.rs has the list)");
+    }
     let opts = match env::options(|k| std::env::var(k).ok(), |p| std::fs::read_to_string(p)) {
         Ok(o) => o,
         Err(e) => {
@@ -20,6 +22,16 @@ async fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         }
     };
+    // what runs, as it was understood: the bench prints its figures with this line (bench/run.sh)
+    tracing::info!(
+        batch_ms = opts.settings.batch_ms,
+        batch_max = opts.settings.batch_max,
+        batch_bytes = opts.settings.batch_bytes,
+        queue = opts.queue_capacity,
+        queue_bytes = opts.queue_bytes,
+        log = level,
+        "settings"
+    );
     let (stop, stop_rx) = watch::channel(false);
     tokio::spawn(async move {
         wait_for_signal().await;

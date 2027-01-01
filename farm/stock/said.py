@@ -2,16 +2,20 @@
 of its own record (an escape's, a delivery's, a harvest's, an opening balance's), what the person went on past, who
 recorded it and who voided it. One source of the words; the operation is read with `records.with_related`, and a harvest's
 or a count correction's lines with their book kilos (farm.harvest.read.add_book)."""
+from decimal import Decimal
+
 from django.utils import formats
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 
 from core.templatetags.dates import site_clock
 
 from .. import words
 from ..models import StockOperation
+from ..models.harvest import HarvestPurpose
 from ..models.stock import MovementKind
 from ..templatetags.harvest import signed_kilos, signed_percent
-from ..templatetags.stock import fish, grams, kilos, signed
+from ..templatetags.stock import DASH, fish, grams, kilos, percent, signed
+from .read import DEAD_DAYS
 
 
 def lines_of(operation):
@@ -52,6 +56,49 @@ def death_said(line, day, site):
                        f'{formats.date_format(at, "TIME_FORMAT" if at.date() == day else "DATETIME_FORMAT")}'])
 
 
+def _share(of_fish):
+    """The dead as a share of the fish, two decimals; one too small for them is said so, never as 0."""
+    return _('under %(percent)s') % {'percent': percent(Decimal('0.01'), 2)} if of_fish < Decimal('0.01') else percent(of_fish, 2)
+
+
+def _days(dead):
+    """"40 in 7 days, 0.31 %", of fewer days where the count of the fish began inside them; "none recorded in 7 days"."""
+    days = {'days': len(dead.days)}
+    if dead.total is None:
+        return ngettext('none recorded in %(days)d day', 'none recorded in %(days)d days', len(dead.days)) % days
+    return ngettext('%(fish)s in %(days)d day, %(percent)s', '%(fish)s in %(days)d days, %(percent)s', len(dead.days)) % {
+        **days, 'fish': fish(dead.total), 'percent': _share(dead.percent)}
+
+
+def dead_said(dead):
+    """(the line, [the lines under it]) of the dead of a unit today and lately (read.deaths_lately; None: nothing to say), one
+    source of the words for both looks of Production units. A day without a record is a dash and "none recorded", never 0:
+    that someone looked and found none dead is not kept (the mortality round's rule)."""
+    if dead is None:
+        return DASH, []
+    today = _('none recorded today') if dead.today is None else _('%(fish)s today, %(percent)s') % {
+        'fish': fish(dead.today), 'percent': _share(dead.percent_today)}
+    if dead.withheld:
+        under = [_('%(days)d days: part of these days is in confidential work') % {'days': DEAD_DAYS}]
+    elif dead.total is None:
+        today, under = _days(dead), []
+    else:
+        under = [_days(dead)]
+        if len(dead.days) > 1:
+            under.append(_('day by day: %(counts)s') % {
+                'counts': ' · '.join(DASH if count is None else fish(count) for count in dead.days)})
+    if dead.cleaner is not None:
+        cleaner, rest = dead_said(dead.cleaner)
+        under.append(_('Cleaner fish: %(dead)s') % {'dead': ', '.join([cleaner, *rest[:1]])})
+    return today, under
+
+
+def not_for_food(harvest):
+    """Where the fish of a harvest went when not to food, and why: ["Destruction, not for food", "Sick"]; [] for food."""
+    return [] if harvest.purpose == HarvestPurpose.FOOD else [
+        str(part) for part in (harvest.get_purpose_display(), harvest.get_loss_reason_display()) if part]
+
+
 def facts(operation, lines):
     """The facts of its own record, a sentence each."""
     said = []
@@ -69,9 +116,9 @@ def facts(operation, lines):
     if delivery is not None:
         said.append([_('To %(destination)s') % {'destination': delivery.destination}, delivery.destination_site_number])
     if harvest is not None:
-        said.append([*([_('To %(facility)s') % {'facility': harvest.facility}] if harvest.facility else
-                       [words.NO_FACILITY, harvest.get_purpose_display()]),
-                     harvest.transport.name if harvest.transport else '', harvest.vessel])
+        # fish that did not go to food say so and why, wherever they went: "To Fjord Slakteri" alone reads as food
+        said.append([_('To %(facility)s') % {'facility': harvest.facility} if harvest.facility else words.NO_FACILITY,
+                     *not_for_food(harvest), harvest.transport.name if harvest.transport else '', harvest.vessel])
     if operation.listed_disease_ack:                    # LAW-3
         said.append([_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}
                      if operation.mattilsynet_permission else words.NO_PERMISSION_GIVEN])

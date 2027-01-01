@@ -177,7 +177,7 @@ class SamplingPointResource(WithdrawalInput, Resource):
             'notices': notices,
             'rows': [L.row(point.pk, {
                 'owner': owner(point),
-                'point': L.title(view, context, point, point.name, sub=[point.description]),
+                'point': L.title(view, context, point, point.shown_name, sub=[point.description]),
                 'kind': L.cell(point.get_kind_display(), sub=[point.role.label]),
                 'flow': figure(point.flow_m3_h),
                 'share': figure(point.flow_share_pct),

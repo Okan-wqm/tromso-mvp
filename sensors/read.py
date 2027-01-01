@@ -30,7 +30,11 @@ A unit's chart reads its middle point's channels, then its system's; a system's,
 its own (and the system's when it is a system's middle point); a piece of equipment's, its own. A place has exactly the
 readings taken while a channel was bound there, at every tier: on a rollup's tiers the whole buckets of a binding come
 from the rollup and the parts of a bucket it only partly holds (a move, a device taken out, a window's edge) from the
-readings (`parts_of`), so a bucket that holds a move is shared by the two places."""
+readings (`parts_of`), so a bucket that holds a move is shared by the two places.
+
+What was measured at a place while it was in confidential work hidden from whoever is looking is not in any answer
+(sensors/withheld.py, the one cut): no value, no count, no mean; a chart says it (`Chart.withheld`) where a gap would look
+like a dead probe."""
 import math
 from bisect import bisect_right
 from dataclasses import dataclass, field, replace
@@ -45,13 +49,13 @@ from farm.models import Equipment, SamplingPoint, System, Tank
 from farm.models.site import zone_of
 from farm.models.water_point import OWNER_FIELDS, PointKind, site_of
 from farm.models.water import NBS
-from farm.water import calculation, deffeyes, messages, parameters, read as water_read
+from farm.water import calculation, deffeyes, messages, parameters, read as water_read, unshown
 from farm.water.evaluate import is_fresh
 from farm.water.parameters import PH
 from farm.water.read import (WINDOW, Series as WaterSeries, as_parameter, choose, ph_on_nbs)
 
-from . import quantities
-from .models import Binding, Calibration, Channel, ChannelState, ChannelStatus, DeviceState, Reduction
+from . import quantities, withheld
+from .models import Binding, Calibration, Channel, ChannelStatus, DeviceState, Reduction
 from .quality import BAD_MASK
 
 MAX_POINTS, CAP = 600, 1500
@@ -87,6 +91,7 @@ class State:
     quality: int | None
     fresh_s: int
     now: datetime
+    withheld: bool = False         # its newest value was measured in confidential work hidden from whoever is looking
 
     @property
     def fresh_from(self):
@@ -119,7 +124,7 @@ class State:
         """The state of a channel from its `sensors_channel_state` row (None: the ingest has not written it yet)."""
         return cls(channel_no, getattr(row, 'last_value', None), getattr(row, 'last_value_ts', None),
                    getattr(row, 'last_good_at', None), getattr(row, 'last_seen_at', None),
-                   getattr(row, 'last_quality', None), fresh_s, now)
+                   getattr(row, 'last_quality', None), fresh_s, now, getattr(row, 'withheld', False))
 
     def taken_at(self, binding):
         """The state as the binding's place may read it: itself when its value was taken while the channel was bound
@@ -133,7 +138,7 @@ def latest(channel_nos, now=None):
     now = now or timezone.now()
     channel_nos = list(channel_nos)
     fresh = dict(Channel.all_objects.filter(channel_no__in=channel_nos).values_list('channel_no', 'fresh_s'))
-    states = ChannelState.objects.in_bulk(channel_nos)
+    states = withheld.states(channel_nos)
     return {number: State.of(number, states.get(number), fresh.get(number, 0), now) for number in channel_nos}
 
 
@@ -167,8 +172,10 @@ def newest(lookups):
     nothing and may look further look again, down to their own floor, the envelope from the lowest of those floors (none:
     every chunk, the one case planned as before). The answers are those of one look-up without the probe: when a reading
     lies in the nearer stretch, the newest is there. Moments further apart are asked in a statement a stretch: in one,
-    every look-up was planned over every chunk between the oldest and the newest of them."""
-    lookups = list(lookups)
+    every look-up was planned over every chunk between the oldest and the newest of them.
+
+    A moment withheld from whoever is looking gives nothing, and a later one never a value from before the stretch."""
+    lookups = [(number, moment, withheld.floor(number, moment, floor), ceiling) for number, moment, floor, ceiling in lookups]
     near = {index: moment - PROBE if floor is None else max(floor, moment - PROBE)
             for index, (_number, moment, floor, _ceiling) in enumerate(lookups)}
     found = _newest(lookups, near)
@@ -224,6 +231,7 @@ class Segment:
     order: tuple = ()             # its probe's place in the one order of the target's (`order_of`): equal ones are merged
     binding: object = field(default=None, compare=False)   # the stay itself (its `target`: the place it was bound to)
     every_s: int = 0              # its device sends about this often
+    alone: bool = False           # its row counts as its own value only (withheld.parts)
 
 
 @dataclass(frozen=True)
@@ -287,8 +295,24 @@ def _tiered(found):
 
 def _during(target, start, end):
     """[(from, until, tiers)] of a unit or a system between start and end, oldest first (None: no bound): the tiers as they
-    were then, cut where the unit was moved to another system (farm/loops.py; FAC-1) and where a point was made inactive
-    (FAC-V2). A move shows no day before it in the water of another loop."""
+    were then (`_tiers_over`), with nothing in them while the place was in confidential work hidden from whoever is looking:
+    not its own, and not its system's, which would be said of its water."""
+    found = _tiers_over(target, start, end)
+    for first, last in unshown.times(target, start, end):
+        cut = []
+        for since, until, tiered in found:
+            cut += [part for part in (
+                (since, first if until is None else min(until, first), tiered) if since is None or since < first else None,
+                (first if since is None else max(since, first), last if until is None else min(until, last), [([], [])]),
+                (last if since is None else max(since, last), until, tiered) if until is None or until > last else None,
+            ) if part is not None and (part[0] is None or part[1] is None or part[0] < part[1])]
+        found = cut
+    return found
+
+
+def _tiers_over(target, start, end):
+    """The tiers of `_during`, cut where the unit was moved to another system (farm/loops.py; FAC-1) and where a point was
+    made inactive (FAC-V2). A move shows no day before it in the water of another loop."""
     if isinstance(target, Tank):
         timeline = water_read.tiers_over([target], start, nested=False, sites=False)[target.pk]
         return [(span.since, span.until, _tiered(span.tiers)) for span in timeline.between(start, end)]
@@ -372,37 +396,45 @@ def segments_for(conditions, quantity, start, end):
     return segments_and_cuts(conditions, quantity, start, end)[0]
 
 
-def stays_of(binding, rank, bound, start, end):
-    """[Segment] of one binding (with its channel) between start and end, `rank` the index of its `bound` among its
-    place's (`order_of`): one for each time the bound is the place's (`Bound.during`), none when it has no time there. A pH
-    channel's starts no earlier than its last change of scale."""
-    channel, found = binding.channel, []
-    first, last = max(binding.valid_from, start), min(binding.valid_to or end, end)
-    scale, since = '', None
-    if channel.quantity == PH:
-        scale, since = ('' if channel.ph_scale == NBS else channel.ph_scale), channel.ph_scale_from
-        if since is not None:
-            first = max(first, since)
+def _times_of(binding, bound, start, end, since=None):
+    """[(from, until, whether it came there then)] of one binding between start and end (and from `since`), one for each time
+    its bound is the place's (`Bound.during`)."""
+    first, last, found = max(binding.valid_from, start), min(binding.valid_to or end, end), []
+    if since is not None:
+        first = max(first, since)
     for came, left in bound.during or ((None, None),):
         begin, finish = first if came is None else max(first, came), last if left is None else min(last, left)
         if begin < finish:
-            moved_in = binding.valid_from > start and (came is None or binding.valid_from >= came)
-            found.append(Segment(
-                channel.channel_no, begin, finish, binding.role, bound.origin, channel.fresh_s,
-                channel.reduction == Reduction.DEADBAND, moved_in, scale, since,
-                order_of(rank if bound.rank is None else bound.rank, bound, binding, scale), binding,
-                channel.device.expected_interval_s))
+            found.append((begin, finish, binding.valid_from > start and (came is None or binding.valid_from >= came)))
     return found
 
 
+def stays_of(binding, rank, bound, start, end):
+    """[Segment] of one binding (with its channel) between start and end, `rank` the index of its `bound` among its
+    place's (`order_of`): one for each time the bound is the place's (`Bound.during`), none when it has no time there. A pH
+    channel's starts no earlier than its last change of scale. Cut at the times withheld from whoever is looking
+    (withheld.parts)."""
+    channel, scale, since = binding.channel, '', None
+    if channel.quantity == PH:
+        scale, since = ('' if channel.ph_scale == NBS else channel.ph_scale), channel.ph_scale_from
+    return [Segment(
+        channel.channel_no, part, stop, binding.role, bound.origin, channel.fresh_s, channel.reduction == Reduction.DEADBAND,
+        moved_in and part == begin, scale, since,
+        order_of(rank if bound.rank is None else bound.rank, bound, binding, scale), binding,
+        channel.device.expected_interval_s, alone)
+        for begin, finish, moved_in in _times_of(binding, bound, start, end, since)
+        for part, stop, alone in withheld.parts(channel.channel_no, begin, finish)]
+
+
 def segments_and_cuts(conditions, quantity, start, end):
-    """([Segment], [(channel number, the change)]): the segments of `segments_for` and the pH channels whose values in the
+    """([Segment], [(channel number, the change)], [(from, until)]): the segments of `segments_for`; the pH channels whose
+    values in the
     window from before their last change of pH scale were left out, each once (a chart says it even when nothing is
     left to draw: the review of the water-chemistry audit, C4). A pH channel's segment starts no earlier than its last
     change of pH scale (`Channel.ph_scale_from`): what it measured before is on a scale not known any more, and is
     drawn and used nowhere (the water-chemistry audit of 2026-11-19, F1); it says its scale when not NBS
-    (`Segment.ph_scale`)."""
-    found, cuts = [], {}
+    (`Segment.ph_scale`); and the times of these channels that are withheld from whoever is looking (sensors/withheld.py)."""
+    found, cuts, hidden = [], {}, []
     for rank, bound in enumerate(conditions):
         bindings = (Binding.objects.visible().filter(bound.where, channel__quantity=quantity, valid_from__lt=end)
                     .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=start))
@@ -412,8 +444,12 @@ def segments_and_cuts(conditions, quantity, start, end):
             if since is not None and since > max(binding.valid_from, start):
                 cuts[binding.channel.channel_no, since] = None      # some of its time here is before the change
             found += stays_of(binding, rank, bound, start, end)
+            stretches = withheld.times().get(binding.channel.channel_no)
+            if stretches:
+                hidden += [(max(first, begin), min(last, finish)) for begin, finish, _came in
+                           _times_of(binding, bound, start, end) for first, last in stretches if first < finish and last > begin]
     found.sort(key=lambda segment: (segment.order, segment.start))
-    return found, list(cuts)
+    return found, list(cuts), unshown.joined(hidden)
 
 
 def now_of(target, quantity, now):
@@ -509,6 +545,7 @@ class Chart:
     segments: list = field(default_factory=list)
     cuts: list = field(default_factory=list)        # [(channel number, its pH scale's change)]: values left out before it
     beside: list = field(default_factory=list)      # [Beside]: measured here in the window and not in the line
+    withheld: list = field(default_factory=list)    # [(from, until)]: what was measured here then is not for the reader
 
     @property
     def empty(self):
@@ -587,9 +624,11 @@ def place_rows(segments, width, tier, zone):
                                 f'vmin AS lo, vmax AS hi, first_ts AS f, last_ts AS l FROM {view} '
                                 f'WHERE channel_no = %s AND bucket >= %s AND bucket < %s AND n > 0')
                 params += [width, *local, segment.channel_no, first, last]
+        run = ('1::bigint AS n, value AS s, value AS lo, value AS hi' if segment.alone else
+               'n::bigint AS n, coalesce(run_sum, value) AS s, coalesce(run_min, value) AS lo, '
+               'coalesce(run_max, value) AS hi')
         for begin, finish in parts:
-            branches.append(f'SELECT {who}, time_bucket(%s, ts) AS g, time_bucket(%s, ts{on}) AS b, n::bigint AS n, '
-                            f'coalesce(run_sum, value) AS s, coalesce(run_min, value) AS lo, coalesce(run_max, value) AS hi, '
+            branches.append(f'SELECT {who}, time_bucket(%s, ts) AS g, time_bucket(%s, ts{on}) AS b, {run}, '
                             f'ts AS f, ts AS l FROM sensors_reading WHERE channel_no = %s AND ts >= %s AND ts < %s AND {clean}')
             params += [grain, width, *local, segment.channel_no, begin, finish]
     rows, spoke = ' UNION ALL '.join(branches), 'true'
@@ -632,14 +671,20 @@ def series(target, quantity, start, end, *, max_points=MAX_POINTS, now=None, pla
     width = width_for(start, end, max_points)
     tier = tier_of(width)
     bounds, sampled = place or places_during(target, start, end)
-    found, cuts = segments_and_cuts(bounds, quantity, start, end)
+    found, cuts, hidden = segments_and_cuts(bounds, quantity, start, end)
     rows, beside = place_rows(found, width, tier, zone)
     buckets = [Bucket(begin, _bucket_end(begin, width, tier, zone), total / n, low, high, int(n), first, last,
                       segment.channel_no, segment.role, segment.origin, segment.fresh_s, every, segment.every_s)
                for begin, n, total, low, high, first, last, segment, every in rows]
+    blank = gaps(buckets, start, end, now)
+    # Said of the place's own times in confidential work always, and of another place its water is read from (its system) where
+    # nothing else was drawn: there a gap would look like a dead probe.
+    hidden = unshown.joined([*unshown.times(target, start, end), *(
+        (max(first, begin), min(last, finish)) for first, last in hidden
+        for begin, finish in (blank if buckets else [(start, end)]) if first < finish and last > begin)])
     chart = Chart(target, quantities.get(quantity), start, end, width, tier, zone, buckets,
-                  gaps(buckets, start, end, now), segments=found, reduced=any(s.reduced for s in found), cuts=cuts,
-                  beside=beside)
+                  gaps(buckets, start, end, now, hidden) if hidden else blank, segments=found,
+                  reduced=any(s.reduced for s in found), cuts=cuts, beside=beside, withheld=hidden)
     chart.samples = _samples(sampled, quantity)
     channel_nos = {segment.channel_no for segment in found}
     scale_changes = {(segment.ph_scale_from, segment.channel_no) for segment in found
@@ -653,21 +698,17 @@ def series(target, quantity, start, end, *, max_points=MAX_POINTS, now=None, pla
     return chart
 
 
-def gaps(buckets, start, end, now):
+def gaps(buckets, start, end, now, hidden=()):
     """[(from, to)]: spacings between drawn values longer than the channel's freshness and one interval of its device
-    (`Bucket.held`), and before the first and after the last one inside the window (up to now). Never filled."""
+    (`Bucket.held`), and before the first and after the last one inside the window (up to now). Never filled. `hidden`: the
+    times withheld from the reader, which are no gap: what is left of a spacing beside them is one by the same length."""
     if not buckets:
         return []
-    found = []
-    limit = min(end, now)
-    if buckets[0].first_ts - start > buckets[0].held:
-        found.append((start, buckets[0].first_ts))
-    for before, after in zip(buckets, buckets[1:]):
-        if after.first_ts - before.last_ts > before.held:
-            found.append((before.last_ts, after.first_ts))
-    if limit - buckets[-1].last_ts > buckets[-1].held:
-        found.append((buckets[-1].last_ts, limit))
-    return found
+    spacings = [(start, buckets[0].first_ts, buckets[0].held),
+                *((before.last_ts, after.first_ts, before.held) for before, after in zip(buckets, buckets[1:])),
+                (buckets[-1].last_ts, min(end, now), buckets[-1].held)]
+    return [(begin, finish) for first, last, held in spacings for begin, finish in withheld.without(first, last, hidden)
+            if finish - begin > held]
 
 
 def _samples(sampled, quantity):
@@ -814,6 +855,7 @@ class CalibrationDay:
     last: datetime | None        # its last calibration; None: never calibrated, and `day` counts from the day it was made
     day: date
     state: str                   # LATE: the day has passed; SOON: it is near, or today; '': later
+    withheld: bool = False       # it may have been calibrated since, in confidential work hidden from whoever is looking
 
 
 def calibration_days(channels=None, now=None):
@@ -835,8 +877,11 @@ def calibration_days(channels=None, now=None):
         zone, every = zone_of(channel.device.site), channel.calibrate_every_days
         day = timezone.localdate(channel.calibrated_at or channel.created_at, zone) + timedelta(days=every)
         left = (day - timezone.localdate(now, zone)).days
+        unseen = withheld.times().get(channel.channel_no, ())
         days[channel.pk] = CalibrationDay(channel, channel.calibrated_at, day,
-                                          LATE if left < 0 else SOON if left <= min(soon, every // 2) else '')
+                                          LATE if left < 0 else SOON if left <= min(soon, every // 2) else '',
+                                          any(channel.calibrated_at is None or until > channel.calibrated_at
+                                              for _begins, until in unseen))
     return days
 
 
@@ -888,7 +933,9 @@ class Frame:
     inputs: dict                  # code -> FrameInput
     point: FramePoint | None
     missing: tuple = ()           # the required codes without a usable value at that moment
-    impossible: str = ''          # why the pH and the alkalinity cannot go together (deffeyes.why_impossible)
+    # why there is no diagram: the pH and the alkalinity cannot go together (deffeyes.why_impossible), or the water of that
+    # moment is not for the reader (unshown.words)
+    impossible: str = ''
     figure: int | None = None     # the index of its diagram in Frames.figures
 
 
@@ -1065,8 +1112,12 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     limits = {name: float(offer.value) for name, offer in calculation.chart_limits(calculation.fish_limits(target)).items()}
     found = Frames(target, start, end, step, tier, total, cursor, cursor + count if cursor + count < total else None)
     waters, own_probe = [], {}
+    hidden = unshown.times(target, first, page_end)
     for slot in range(count):
         at = first + slot * step
+        if any(since <= at < until for since, until in hidden):
+            waters.append((at, {}, (), unshown.words(), None))
+            continue
         part = next(index for index, (_since, until, _tiered) in enumerate(parts) if until is None or at < until)
         tiered, said = parts[part][2], said_at(at)
         inputs, missing = {}, []
@@ -1079,7 +1130,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                 if within != part or each != code or (index, slot) not in rows:
                     continue
                 ts, value = rows[(index, slot)]
-                if at - ts <= timedelta(seconds=segment.fresh_s):
+                if at - ts <= timedelta(seconds=segment.fresh_s) and withheld.floor(segment.channel_no, at, ts) == ts:
                     candidates[rank].append(Candidate(ts, FrameInput(
                         float(as_parameter(code, value)), segment.origin, (at - ts).total_seconds(), segment.channel_no,
                         segment.ph_scale)))

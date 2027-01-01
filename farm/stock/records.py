@@ -23,6 +23,7 @@ from core.ui import is_next
 from ..handling import passed
 from ..harvest import read as harvest_read
 from ..models import Batch, EscapeRecord, OpeningBalance, Site, StockMovement, StockOperation, Supplier, Tank
+from ..models.harvest import HarvestPurpose
 from ..models.stock import MovementKind, OperationKind
 from . import again, read, said, services
 from .dates import earliest
@@ -99,7 +100,7 @@ def _choices(params):
                                  'supplier': Supplier.all_objects})
     return {'site': [(str(site.pk), site.name) for site in found['site']],
             'unit': [(str(unit.pk), f'{unit.code} · {unit.name}') for unit in found['unit']],
-            'batch': [(str(batch.pk), f'{batch.code} · {batch.name}' if batch.name else batch.code) for batch in found['batch']],
+            'batch': [(str(batch.pk), f'{batch.code} · {batch.called}' if batch.called else batch.code) for batch in found['batch']],
             'supplier': [(str(supplier.pk), supplier.name) for supplier in found['supplier']],
             'strain': [(strain, strain) for strain in sorted({batch.strain for batch in batches if batch.strain})],
             'kind': [(kind, str(label)) for kind, label in KINDS.items()]}
@@ -223,7 +224,7 @@ FILE_FIELDS = (
     'batch__supplier__name', 'batch__supplier_batch_ref', 'batch__strain', 'count_delta', 'avg_weight_g',
     'measured_weight_kg', 'sample_count', 'sample_weight_kg', 'size_class', 'reason',
     'operation__delivery_record__destination', 'operation__harvest_record__facility__name',
-    'operation__harvest_record__purpose', 'operation__notes', 'operation__created_by__username', 'operation__created_at',
+    'operation__harvest_record__purpose', 'operation__harvest_record__loss_reason', 'operation__notes', 'operation__created_by__username', 'operation__created_at',
     'operation__is_deleted', 'operation__deleted_by__username', 'operation__deleted_at', 'operation__void_reason', 'operation__replaces_id',
     *(f'operation__{name}' for name in said.ACCEPTED))
 
@@ -247,14 +248,15 @@ def _file(operations, params):
              .filter(**{lookup: value for lookup, value in said_of.items() if value not in ('', None)})
              .order_by('-operation__date', '-operation__created_at', '-operation__pk', 'pk'))
     for (operation, day, kind, opening, escape, line, site, unit, batch, species, supplier, supplier_batch, strain, fish,
-         average, weighed, sample_fish, sample_kilos, size, reason, destination, facility, purpose, notes, recorder, recorded,
+         average, weighed, sample_fish, sample_kilos, size, reason, destination, facility, purpose, loss_reason, notes, recorder, recorded,
          voided, voider, voided_at, void_reason, replaces, *accepted) in lines.values_list(*FILE_FIELDS).iterator(chunk_size=csvfile.PART):
-        # fish destroyed or sent to ensilage that went to no facility: said, never an empty cell (HRV-LATE-1)
-        to = destination if destination is not None else '' if purpose is None else facility or f'no facility ({purpose})'
+        # fish destroyed or sent to ensilage: said, with a facility and without one, never an empty cell (HRV-LATE-1)
+        to = (destination if destination is not None else '' if purpose is None else facility if purpose == HarvestPurpose.FOOD
+              else f'{facility or "no facility"} ({purpose})')
         yield (str(operation), day.isoformat(), 'opening' if opening else 'escape' if escape else kind, line,
                names(site or ''), names(unit), names(batch), names(species), names(supplier or ''), names(supplier_batch),
                names(strain), '' if line == MovementKind.WEIGHING else fish, _plain(average), _plain(weighed),
-               _plain(sample_fish), _plain(sample_kilos), names(size), reason, names(to), names(notes),
+               _plain(sample_fish), _plain(sample_kilos), names(size), reason or loss_reason or '', names(to), names(notes),
                ' '.join(name for name, ticked in zip(said.ACCEPTED, accepted) if ticked), names(recorder or 'system'),
                _moment(recorded), names(voider or 'system') if voided else '', _moment(voided_at) if voided else '',
                names(void_reason), str(replaces or ''))

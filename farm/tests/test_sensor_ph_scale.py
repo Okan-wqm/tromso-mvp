@@ -25,9 +25,10 @@ from .test_stock import make_unit
 from .test_water_sources import FakeProvider
 
 TOTAL = 'total'
-# A reason the chemistry core gives for a water it cannot work out, stood in (the review of the water-chemistry audit,
-# C5): whatever water it refuses, the pH says the core's reason, never "not sea water".
-CORE_REFUSED = 'the water is outside what the constants hold for'
+# A water the chemistry core cannot work out, stood in (the review of the water-chemistry audit, C5): whatever water it
+# refuses, the pH says why in the words of the refusal (messages.CORE_REFUSALS), never "not sea water".
+CORE_REFUSED = ('ionic strength above 0.5, outside what the fresh-water formulas hold for: check the conductivity and its '
+                'unit (µS/cm), and give the salinity if it is sea water')
 
 
 def core_refuses_the_conversion():
@@ -37,7 +38,7 @@ def core_refuses_the_conversion():
 
     def equilibria(*args, **kwargs):
         if len(args) == 2 and set(kwargs) == {'water_origin'}:
-            raise ValueError(CORE_REFUSED)
+            raise native.OutOfRangeError('the core\'s own words, which no page says')
         return real(*args, **kwargs)
     return mock.patch.object(read.chemistry, 'water_equilibria', side_effect=equilibria)
 

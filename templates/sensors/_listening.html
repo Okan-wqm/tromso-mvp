@@ -6,7 +6,8 @@
 {% else %}<p class="panel-help">{% if listening.message %}{% trans "Nobody listens now. This is the last message of the time somebody did; it is removed a day after." %}{% else %}{% trans "Nobody listens now. A message is kept only while somebody listens: then the newest one is shown here as it comes." %}{% endif %}</p>
 <form method="post" action="{% url "sensors:device_listen" listening.device.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "Listen for ten minutes" %}</button></form>
 {% endif %}
-{% if listening.message %}{% with message=listening.message %}
+{% if listening.message.withheld %}<p class="panel-help">{{ listening.message.withheld }}</p>
+{% elif listening.message %}{% with message=listening.message %}
 <p>{% blocktrans trimmed with at=message.at|site_clock:listening.device.site|date:"DATETIME_FORMAT" size=message.size %}Received {{ at }}. Its size in bytes: {{ size }}.{% endblocktrans %}{% if message.cut %} {% blocktrans trimmed with shown=message.cut %}Only the first {{ shown }} are kept and shown.{% endblocktrans %}{% endif %}</p>
 <div class="more mono"><pre tabindex="0" role="region" aria-label="{% trans "The message itself" %}">{{ message.text }}</pre></div>
 {% if listening.paths %}<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Looked for at" %}"><table class="ui-table">

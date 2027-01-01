@@ -20,6 +20,7 @@ from core.testing import FrozenClock, LookPages
 
 BUTTON = re.compile(r'<details class="ui-filters"( open)?><summary class="ui-btn">([^<]*)<')
 SAID = re.compile(r'<p class="ui-filters-said">([^<]*)</p>')
+COVERED = re.compile(r'<p class="ui-filters-covered">([^<]*)</p>')
 ISLAND = re.compile(r'<script id="[\w-]+" type="application/json">(.*?)</script>', re.DOTALL)
 SITES = [('', 'All sites'), ('1', 'North & sea'), ('2', 'South')]
 
@@ -38,6 +39,11 @@ def form(site='', day='', ticked=False):
             f'<select id="s" name="site">{options}</select><label>From <input type="text" name="from" value="{day}"></label>'
             f'<label class="check"><input type="checkbox" name="voided" value="1"{" checked" if ticked else ""}> Show voided</label>'
             f'<button type="submit">Filter</button></form>\n<a href="/add/">Add</a>')
+
+
+def named(covered):
+    """The filters a list's words for paper name."""
+    return [each.partition(': ')[0] for each in covered.split(' · ')]
 
 
 class FoldTests(SimpleTestCase):
@@ -62,14 +68,21 @@ class FoldTests(SimpleTestCase):
             Context({'body': long})))
 
     def test_the_name_says_how_many_are_in_force_and_the_words_which(self):
-        self.assertEqual(folded.filters(said(), {}), {'label': 'Filters', 'open': False, 'said': ''})
+        self.assertEqual(folded.filters(said(), {}), {'label': 'Filters', 'open': False, 'said': '', 'covered': 'Site: All sites'})
         self.assertEqual(folded.filters(said('1', ticked=True), {'site': '1', 'voided': '1'}),
-                         {'label': 'Filters (2)', 'open': True, 'said': 'Site: North & sea · Show voided'})
+                         {'label': 'Filters (2)', 'open': True, 'said': 'Site: North & sea · Show voided', 'covered': 'Site: North & sea · Show voided'})
+
+    def test_paper_is_told_the_first_choice_too_for_it_may_narrow_the_list(self):
+        body = ('<form><select name="status" aria-label="Status"><option value="">Open</option><option value="all">All</option></select>'
+                '<input type="checkbox" name="voided" value="1" aria-label="Show voided"></form>')
+        found = folded.filters(folded.read(body), {})
+        self.assertEqual((found['said'], found['covered']), ('', 'Status: Open'))
+        self.assertEqual(COVERED.findall(self.drawn(body)), ['Status: Open'])
 
     def test_it_stands_open_only_for_a_filter_the_address_sets(self):
         # a period the page sets by itself is said, not opened; an empty field, a page's number and a search open nothing
         self.assertEqual(folded.filters(said(day='01.12.2026'), {'site': '', 'page': '2', 'q': 'cod'}),
-                         {'label': 'Filters (1)', 'open': False, 'said': 'From: 01.12.2026'})
+                         {'label': 'Filters (1)', 'open': False, 'said': 'From: 01.12.2026', 'covered': 'Site: All sites · From: 01.12.2026'})
         self.assertTrue(folded.filters(said(day='01.12.2026'), {'from': '01.12.2026'})['open'])
 
     def test_a_row_of_links_is_a_filter_of_what_their_addresses_differ_in(self):
@@ -85,7 +98,7 @@ class FoldTests(SimpleTestCase):
         self.assertEqual(SAID.findall(drawn), ['Site: North &amp; sea'])
         self.assertLess(drawn.index('<form'), drawn.index('<details'))       # so an Add link after the form is not hidden with it
         self.assertLess(drawn.index('<details'), drawn.index('type="hidden"'))
-        without = re.sub(r'<details class="ui-filters".*?</details>|<p class="ui-filters-said">.*?</p>', '', drawn, flags=re.DOTALL)
+        without = re.sub(r'<details class="ui-filters".*?</details>|<p class="ui-filters-(?:said|covered)">.*?</p>', '', drawn, flags=re.DOTALL)
         self.assertEqual(''.join(without.split()), ''.join(body.split()))
         self.assertEqual(self.drawn('<p>No filter here</p>'), '<p>No filter here</p>')
         alone = Template('{% load folded %}{% folded_filters %}{{ body|safe }}{% endfolded_filters %}').render(Context({'body': body}))
@@ -147,7 +160,8 @@ class BothLooksTests(FrozenClock, LookPages, TestCase):
         self.client.force_login(self.signed_in)
 
     def buttons(self, address, query=None, language='en'):
-        """((whether there is a button, whether it stands open, its name, the filters said), the filters) of each look."""
+        """((whether there is a button, whether it stands open, its name, the filters said, what the list covers),
+        the filters) of each look."""
         old, new = self.look_pages(address, query, language)
         found = []
         for page in (old, new):
@@ -155,12 +169,12 @@ class BothLooksTests(FrozenClock, LookPages, TestCase):
             toolbars = [data['toolbar'] for data in map(json.loads, ISLAND.findall(main)) if data.get('toolbar')]
             if toolbars and toolbars[0]['fold']:
                 fold, = (each['fold'] for each in toolbars)
-                found.append((True, fold['open'], fold['label'], fold['said']))
+                found.append((True, fold['open'], fold['label'], fold['said'], fold['covered']))
             elif drawn := BUTTON.findall(main):
                 (is_open, label), = drawn
-                found.append((True, bool(is_open), label, unescape(''.join(SAID.findall(main)))))
+                found.append((True, bool(is_open), label, unescape(''.join(SAID.findall(main))), unescape(''.join(COVERED.findall(main)))))
             else:
-                found.append((False, False, '', ''))
+                found.append((False, False, '', '', ''))
         main = old[old.index('<main'):old.index('</main>')]
         body = main[main.index('<details class="ui-filters"'):] if found[0][0] else ''
         return found, folded.read(body[:body.index('</form>')] if '</form>' in body else body)
@@ -178,15 +192,17 @@ class BothLooksTests(FrozenClock, LookPages, TestCase):
                 if not controls:        # the classic page has no filters (Bindings has them in the new look alone)
                     self.assertFalse(old[0], page)
                     continue
-                self.assertEqual(old, new, page)
+                self.assertEqual(old[:4], new[:4], page)
+                self.assertEqual(named(old[4]), named(new[4]), page)        # "Fish: All" and "Fish: Stocked and empty"
                 folds += 1
                 self.assertFalse(old[1], 'nothing is set by the address')
+                self.assertTrue(old[4] or all(each['kind'] != 'select' for each in controls), 'what it covers, for paper')
                 pressed = next(({each['name']: option['value']} for each in controls if each['kind'] == 'select' and each['name']
                                 for option in reversed(each['options'][1:]) if option['value'] and option['value'] != each['value']), None)
                 if pressed is None:
                     continue
                 (old, new), _controls = self.buttons(address, {**query, **pressed})
-                self.assertEqual(old, new, (page, pressed))
+                self.assertEqual((*old[:4], named(old[4])), (*new[:4], named(new[4])), (page, pressed))
                 self.assertTrue(old[1], f'{page}: {pressed} is set and hidden')
                 self.assertTrue(old[3], f'{page}: {pressed} is set and not said')
         self.assertGreater(folds, 25)

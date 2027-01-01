@@ -10,9 +10,9 @@ import type { Page } from 'playwright-core';
 
 import { BROWSERS, skipWithout } from './browsers.js';
 import { each, type Look } from './shell.js';
+import { SHEET } from './sheets.js';
 
 const THEMES = ['industry', 'fjord', 'polarnatt', 'nordlys', 'tang', 'laks'];
-const SHEET = 1062;      // a landscape A4 inside its margins (components.css @page), in CSS pixels
 const HEADS = ['Unit', 'Batch', 'Fish', 'Average weight', 'Biomass', 'Density and capacity', 'Survival here', 'Temperature', 'Oxygen (mg/L)', 'Last fed'];
 
 function list(look: Look): string {
@@ -23,6 +23,18 @@ ${HEADS.slice(1, -1).map((head) => `<td class="nowrap">${head} 12.5</td>`).join(
   return `<div id="all"><h1>Units</h1><div class="ui-tiles" data-fixed>${tile.repeat(5)}</div><form class="toolbar"><input type="text" name="from" placeholder="28.12.2026"></form><div class="table-wrap ui-table-wrap"><table class="ui-table" data-across><thead><tr>
 ${HEADS.map((head) => `<th scope="col">${head}</th>`).join('')}<th scope="col" class="${pinned}"><span class="sr-only">Actions</span></th></tr></thead><tbody>${[1, 2, 3].map(row).join('')}</tbody></table></div><p id="end">The last line.</p></div>`;
 }
+
+// A list as the server and the islands draw it: its views, its filters with what they cover in words, a search nobody made,
+// a plate with a table of fourteen columns (the severity rules') and the pager.
+const WIDE = ['Name', 'Parameter', 'Water type', 'Critical under', 'Warning under', 'Note under', 'Note over', 'Warning over', 'Critical over', 'Delay before', 'Delay after', 'Repeat every', 'Valid from', 'Changed by'];
+const full = (look: Look, columns = WIDE): string => `<nav class="ui-tabs" aria-label="Alarms"><a class="ui-tab" id="here" href="/a/" aria-current="page">Rules</a><a class="ui-tab" id="other" href="/b/">Recipients</a></nav>
+<div class="ui-toolbar"><form method="get" class="${look === 'next' ? 'ui-list-filters' : 'toolbar-filter'}"><div class="ui-search" id="none"><input type="search" name="q" placeholder="Search"></div>
+<details class="ui-filters"><summary class="ui-btn">Filters (1)</summary></details><p class="ui-filters-said">Status: Open</p><p class="ui-filters-covered">Site: All sites · Status: Open</p>
+<label class="control"><select name="site"><option value="">All sites</option></select></label><select class="control" name="status"><option>Open</option></select></form></div>
+<section class="ui-plate"><div class="ui-plate-head"><h2>Rules</h2></div><div class="ui-plate-body"><div class="table-wrap ui-table-wrap"><table class="${look === 'next' ? 'ui-table' : 'data-table'}" data-across><thead><tr>${columns.map((head) => `<th scope="col">${head}</th>`).join('')}</tr></thead>
+<tbody><tr>${columns.map((head, at) => `<td class="nowrap">${at % 4 ? `${head} of the unit` : `<span class="ui-chip" data-status="warning"><span>${head} of the unit</span></span>`}<span class="row-sub nowrap">since 28.12.2026 14:20</span></td>`).join('')}</tr>
+<tr>${columns.map(() => `<td class="num"><span class="figure">${columns === WIDE ? '1 234,567' : '1\u00a0234\u00a0567,89\u00a0kg'}</span></td>`).join('')}</tr></tbody></table></div></div></section>
+<nav class="pager list-pager" aria-label="Pages"><span>1–50 of 120</span><span class="pager-links"><a class="ui-btn" href="?page=2">Next</a><span id="of">Page 1 of 3</span></span></nav>`;
 
 const lines = (count: number): string => Array.from({ length: count }, (_, at) => `<p class="line">Line ${at + 1} of what is known of the unit.</p>`).join('');
 const panel = (look: Look): string => `${list(look)}<div><aside class="drawer" tabindex="-1"><div class="drawer-head"><h2 class="drawer-title">T-1</h2></div><div class="drawer-body">${lines(60)}</div></aside></div>`;
@@ -64,6 +76,34 @@ test('on paper no value lies under a row\'s actions, an empty date box is empty 
     assert.deepEqual(await tab.evaluate(() => [...document.querySelectorAll('.ui-tile span')].filter((part) => getComputedStyle(part).overflowX !== 'visible' && (part.scrollWidth > part.clientWidth + 1 || part.scrollHeight > part.clientHeight + 2)).map((part) => part.className)), [], `${look}: a tile's words are cut, and paper has no title to read them in`);
     assert.equal(await tab.evaluate(() => getComputedStyle(document.querySelector('[name="from"]') as Element, '::placeholder').color), 'rgba(0, 0, 0, 0)', `${look}: the example date is printed as if it were the day`);
     assert.ok(await tab.evaluate(() => document.documentElement.scrollHeight <= Math.max(innerHeight, (document.getElementById('end') as Element).getBoundingClientRect().bottom + scrollY + 20)), `${look}: room under the last line`);
+    await tab.close();
+  });
+});
+
+test('on paper a table of many columns has the sheet\'s width, a figure is whole and a plate has no frame', { skip: skipWithout(BROWSERS) }, async () => {
+  for (const columns of [WIDE, WIDE.slice(0, 9)]) await each((look) => full(look, columns), async (look, open) => {
+    const tab = await open(1440);
+    await print(tab);
+    const found = await tab.evaluate(() => {
+      const table = document.querySelector('table') as HTMLElement;
+      const past = [...table.querySelectorAll('th, td, td *')].filter((part) => part.getBoundingClientRect().right > innerWidth + 1).length;
+      const split = [...table.querySelectorAll('.figure')].filter((part) => part.getClientRects().length > 1).length;
+      return { table: table.getBoundingClientRect().right <= innerWidth + 1, past, split, frame: getComputedStyle(document.querySelector('.ui-plate') as Element).borderTopWidth };
+    });
+    assert.deepEqual(found, { table: true, past: 0, split: 0, frame: '0px' }, `${look}, ${columns.length} columns`);
+    await tab.close();
+  });
+});
+
+test('on paper a list says what it covers in words; its controls, its other views and the pager\'s links are left off', { skip: skipWithout(BROWSERS) }, async () => {
+  await each((look) => full(look), async (look, open) => {
+    const tab = await open(1440);
+    const shown = (): Promise<string[]> => tab.evaluate(() => ['#here', '#other', '#none', '.ui-filters-covered', '.control', '.pager a', '#of'].filter((part) => [...document.querySelectorAll(part)].some((each) => each.getClientRects().length)));
+    assert.deepEqual(await shown(), ['#here', '#other', '#none', '.control', '.pager a', '#of'], `${look}: on the screen`);
+    await print(tab);
+    assert.deepEqual(await shown(), ['#here', '.ui-filters-covered', '#of'], `${look}: on paper`);
+    await tab.evaluate(() => { (document.querySelector('#none input') as HTMLInputElement).value = 'cod'; });
+    assert.ok((await shown()).includes('#none'), `${look}: a search that was made is said`);
     await tab.close();
   });
 });

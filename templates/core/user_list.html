@@ -7,7 +7,7 @@
   <table class="data-table">
     <thead>
       <tr>
-        <th scope="col">{% trans "Username" %}</th><th scope="col">{% trans "Name" %}</th><th scope="col">{% trans "Email" %}</th><th scope="col">{% trans "Roles" %}</th>
+        <th scope="col">{% trans "Username" %}</th><th scope="col">{% trans "Email" %}</th><th scope="col">{% trans "Roles" %}</th>
         <th scope="col">{% trans "Status" %}</th><th scope="col">{% trans "Invitation" %}</th><th scope="col">{% trans "Last sign-in" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th>
       </tr>
     </thead>
@@ -17,8 +17,8 @@
         <th scope="row">
           {% if can_change %}<a href="{% url 'core:user_edit' person.pk %}" data-modal>{{ person.username }}</a>{% else %}<a href="{% url 'core:user_detail' person.pk %}" data-modal>{{ person.username }}</a>{% endif %}
           {% if person.is_superuser %}<span class="badge badge-admin">{% trans "Platform admin" %}</span>{% endif %}
+          <span class="row-sub">{{ person.get_full_name }}</span>
         </th>
-        <td>{{ person.get_full_name }}</td>
         <td>{{ person.email }}</td>
         <td>{{ person.groups.all|join:", " }}</td>
         <td>{% if person.is_active %}<span class="badge badge-active">{% trans "Active" %}</span>{% else %}<span class="badge badge-inactive">{% trans "Inactive" %}</span>{% endif %}</td>

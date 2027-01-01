@@ -14,7 +14,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core import platform
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
-from core.fields import LinesField
+from core.fields import LinesField, WithheldField
 from core.formsets import inlineformset_factory
 from core.widgets import DayInput, DependentSelect, NONE
 from farm import recording
@@ -319,6 +319,7 @@ class TaskSeriesForm(PlaceForm):
         self.fields['interval'].help_text = EVERY[frequency]
         if self.instance._state.adding:
             self.fields['starts_on'].initial = shared_today()
+        WithheldField.put(self)
 
     def clean(self):
         cleaned = super().clean()

@@ -114,6 +114,7 @@ NOTES = _('Notes')
 SITE = _('Site')
 FROM = _('From')
 TO = _('To')
+GOES_TO = _('Goes to')          # where a planned harvest or transport goes (TO is a period's last day)
 SHOW_VOIDED = _('Show voided')
 NO_FEEDING_MATCHES_THESE_FILTERS = _('No feeding matches these filters.')
 NO_FEEDING_RECORDED_YET = _('No feeding recorded yet')
@@ -290,7 +291,7 @@ THE_SFR_IS_ITS_BANDS = _('The FCR, the uneaten share and the SFR of fish between
                          'protocol’s own rule for each (smooth, or a step at the band’s edge: its Feeding table tab '
                          'shows the values). A month of mortality is 30 days; the fish that die are taken to weigh '
                          'the average.')
-NO_MEASURED_POINT_YET = _('No measured weight in this unit yet.')
+NO_MEASURED_POINT_YET = _('No measured weight in this unit to show.')
 HARVESTS_AND_TRANSPORTS = _('Harvests and transports')
 EDIT_OR_CANCEL = _('Edit or cancel')
 SET_TARGET = _('Set target')

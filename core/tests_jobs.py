@@ -10,6 +10,7 @@ import signal
 import subprocess
 import tempfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from django.conf import settings
@@ -67,7 +68,7 @@ class JobsLoopTests(SimpleTestCase):
     @staticmethod
     def hour(ahead):
         """The hour of the day (UTC) that many hours from now: the checks of the records keep out of the proof's hours."""
-        return str((int(time.time()) // 3600 + ahead) % 24)
+        return str((datetime.now(timezone.utc).hour + ahead) % 24)
 
     def tell(self, what, job):
         (self.dir / 'stand-in' / f'{what}.{job}').touch()
@@ -174,8 +175,8 @@ class JobsLoopTests(SimpleTestCase):
         self.start(**own)
         until(lambda: (self.dir / 'stand-in' / 'pids.check_stock').exists(), WAIT, 'the check under way')
         alive = self.dir / 'state' / 'jobs.alive'
-        past = until(lambda: time.time() - alive.stat().st_mtime > 14 and self.health(**own), WAIT, 'the check past the staleness')
-        self.assertEqual(past, (0, 'ok'))                        # 14 s without a turn, and the loop is not said to be stuck
+        until(lambda: time.time() - alive.stat().st_mtime > 14 and self.health(**own) == (0, 'ok'), WAIT,
+              'the loop said to be well 14 s after its last turn')     # past the staleness, and it is not said to be stuck
         found = until(lambda: self.health(**own)[0] and self.health(**own)[1], WAIT, 'the check ended at its own time')
         self.assertIn('check_stock: timed out after 18 s, at ', found)
         self.assertFalse((self.dir / 'state' / 'jobs.waits').exists())

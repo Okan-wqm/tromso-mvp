@@ -13,7 +13,8 @@ clock (alarms.clock) and, for each channel, what the ingest remembers of it (Cha
   with the same receipt (sensors-ingest pipeline.rs `process`).
 - A reader sees the channels they may see (core.sealing), and no word that there is another: a device all of whose
   channels are hidden from them reads as one without channels, here as on its Channels tab.
-- What was measured is for who may read the sensor values, why a message was refused for who may read Dead letters."""
+- What was measured is for who may read the sensor values, why a message was refused for who may read Dead letters; what was
+  measured in confidential work hidden from the reader is said to be that (sensors/withheld.py)."""
 from datetime import timedelta
 
 from django.db.models import Exists, OuterRef
@@ -23,9 +24,10 @@ from django.utils.translation import gettext as _
 
 from core import platform
 from farm.templatetags.water import age
+from farm.water import unshown
 
-from . import quality, read, services
-from .models import Channel, ChannelState, ChannelStatus, DeadLetter, DeadReason, Device, DeviceListening
+from . import quality, read, services, withheld
+from .models import Channel, ChannelStatus, DeadLetter, DeadReason, Device, DeviceListening
 from .models.device import topics_meet
 
 READINGS, LETTERS = 'sensors.view_reading', 'sensors.view_deadletter'
@@ -61,13 +63,16 @@ def said(device, user, now=None):
 def listening(device, user, now=None):
     """The message itself, for who may listen to the device (services.may_listen), else None and no word of it: {'until':
     until when somebody listens or listened, or None, 'on': whether it is so now, 'message': {'text', 'at', 'size', 'cut'}
-    or None, 'paths': [(channel's code, where it is looked for)]}."""
+    or None ({'withheld': words} of one that came during confidential work hidden from them), 'paths': [(channel's code,
+    where it is looked for)]}."""
     if not services.may_listen(user, device):
         return None
     now = now or timezone.now()
     row = DeviceListening.objects.filter(device_id=device.pk).first()
     message = None
-    if row is not None and row.payload is not None:
+    if row is not None and row.payload is not None and withheld.message_hidden(device.pk, row.received_at):
+        message = {'withheld': unshown.words()}
+    elif row is not None and row.payload is not None:
         payload = bytes(row.payload)
         message = {'text': payload.decode('utf-8', errors='replace'), 'at': row.received_at, 'size': row.payload_len,
                    'cut': len(payload) if row.payload_len > len(payload) else 0}
@@ -168,7 +173,7 @@ def _rows(device, last, channels, may_read, now):
     """[{channel, value, at, age, state: (chip kind, words), sub: [line]}] of the device's channels."""
     from .lists import moment
     from .templatetags.sensors import measured
-    states = ChannelState.objects.in_bulk([channel.channel_no for channel in channels])
+    states = withheld.states(channel.channel_no for channel in channels)
     rows = []
     for channel in channels:
         state = states.get(channel.channel_no)
@@ -209,5 +214,7 @@ def _state(channel, state, last, now):
             'when': moment(state.last_seen_at, channel.device.site)}]
     if _bad(state):
         return 'warning', _('Read, not used'), quality.describe(_bad(state))
+    if getattr(state, 'withheld', False):
+        return 'neutral', unshown.words(), []
     fresh = read.State.of(channel.channel_no, state, channel.fresh_s, now).fresh
     return ('ok', _('Fresh'), []) if fresh else ('stale', _('Stale'), [])

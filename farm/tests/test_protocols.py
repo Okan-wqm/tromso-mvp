@@ -40,9 +40,17 @@ from .helpers import WINDOW_WAY_OUT, correction_window, make_facility, may_recor
 from .test_feeding import FeedingTestCase
 from .test_stock import make_unit
 from farm import withdrawal_gate
+from core.island_props import props_of
 from core.testing import delete_confirmed, rewriting
 
 D = Decimal
+
+
+def grids(props):
+    """Every grid of rows among an island's props, however deep it stands."""
+    if isinstance(props, dict):
+        return ([props] if props.get('kind') == 'grid' else []) + [each for value in props.values() for each in grids(value)]
+    return [each for value in props for each in grids(value)] if isinstance(props, list) else []
 
 
 def nov(day):
@@ -654,6 +662,29 @@ class ProtocolPageTests(ProtocolTestCase):
         stale = self.client.post(url, table_data(protocol.version - 1, '12 14', [whole]))
         self.assertIn('Someone else changed this feeding protocol', stale.context['table_form'].non_field_errors()[0])
         self.assertFalse(protocol.bands.exists())
+
+    def test_a_band_can_be_added_before_its_columns_and_is_still_there_when_they_come(self):
+        """The Add band button was dead until the temperatures had been given and their box was left: a browser gives a press on
+        a dead button to nobody, so whoever typed 8 12 and pressed it, pressed for nothing, as often as they liked."""
+        self.create()
+        protocol = FeedingProtocol.objects.get()
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                self.client.cookies['ui'] = look
+                page = self.client.get(reverse('farm:feedingprotocol_edit', args=[protocol.pk]))
+                self.assertContains(page, 'Give the temperature columns first')
+                if look == 'classic':
+                    self.assertRegex(page.content.decode(), r'<button type="button" class="[^"]*" data-add-row>')
+                else:
+                    [grid] = grids(props_of(page.content.decode(), 'record-form'))
+                    self.assertEqual((grid['add'], [key for key in grid if 'isabled' in key]), ('Add band', []))
+        self.client.cookies['ui'] = 'classic'
+        row = {'min_weight_g': '0', 'max_weight_g': '', 'feed': str(self.feed.pk), 'meals_per_day': '4', 'expected_fcr': ''}
+        came = self.client.post(reverse('farm:feedingprotocol_table', args=[protocol.pk]),
+                                {**table_data(protocol.version, '12 16', [row]), '_draft': 'temperatures'})
+        [band] = came.context['bands'].forms
+        self.assertEqual((band['feed'].value(), band['meals_per_day'].value()), (str(self.feed.pk), '4'))
+        self.assertEqual([cell.name for cell in band.cells], ['sfr_120', 'sfr_160'])
 
     def test_changing_the_columns_renders_the_grid_again_and_saves_nothing(self):
         self.create()

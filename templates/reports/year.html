@@ -8,7 +8,7 @@
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}
-<div class="ui-toolbar">
+<div class="ui-toolbar ui-screen-only">
   <form method="get" class="ui-list-filters">
     <label><span class="sr-only">{% trans "Site" %}</span><select name="site" data-autosubmit>
       {% for each in sites %}<option value="{{ each.pk }}"{% if each.pk == site.pk %} selected{% endif %}>{{ each.name }}</option>{% endfor %}

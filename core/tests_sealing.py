@@ -326,6 +326,8 @@ SYSTEM_CALLS = {
                                                            'and last day: one the person may not see still stops them',
     'tasks/services.py:materialise': 'the days of a recurring task that have their task already: one moved to a place the '
                                      'person does not see still has its day (12b-G11); only the days are read',
+    'tasks/services.py:withdraw': 'the planned tasks of a recurring task whose rule changes, each taken back: one hidden from '
+                                  'whoever changes it would stay of the old rule beside the new one’s; none is named to them',
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
     'reports/due.py:due_of': 'the same due list for one site and a span of days (a site’s reports of a year)',
@@ -367,6 +369,8 @@ SYSTEM_CALLS = {
                                        'being stocked): said as "a restricted batch" or "the new batch"',
     'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '
                                    'before: asked of a batch the caller holds, no unit is named',
+    'farm/stock/read.py:_days_with_hidden_lines': 'on which days of a unit a line is hidden from the person: nothing is summed '
+                                                 'over them, and no line, unit or day of it is said',
     'farm/stock/read.py:partly_hidden': 'which units have a line hidden from the person: left out of a number that is said to them',
     'farm/stock/read.py:production_changes': 'when a site held production fish: a day worked out from some of its lines is a '
                                              'wrong day; said only to who may read the fish of all its units '
@@ -461,6 +465,7 @@ RAW_SQL = {
                                       'columns: counts per table, no row, as the system',
     'core/checks.py:invalid_indexes': 'the catalogue of the indexes PostgreSQL marks invalid: their names, no row',
     'core/codes.py:next_code': 'the next number of a code sequence: a number, no record',
+    'core/copies.py:make': 'an advisory lock on the names of a kind of record, no rows',
     'core/database.py:Table.counts': 'the estimate of a hypertable’s rows; its rows are counted through the seal',
     'core/database.py:Table.structure': 'the catalogue of a table (columns, constraints, indexes)',
     'core/database.py:hypertables': 'the names of the hypertables',
@@ -471,6 +476,8 @@ RAW_SQL = {
     'core/rev.py:mark_built': 'the revision counters of core_rev',
     'core/rev.py:missing': 'the revision counters of core_rev',
     'core/rev.py:rebuild': 'the revision counters of core_rev',
+    'core/rev.py:rebuild_after_restore': 'the restored dump’s mark taken off core_rev (the table’s comment), no row',
+    'core/rev.py:restored': 'the restored dump’s mark on core_rev (the table’s comment), no row',
     'core/rev.py:rev': 'the revision counters of core_rev',
     'core/rev.py:settle': 'the revision counters of core_rev',
     'core/rev.py:stamp': 'the revision counters of core_rev',
@@ -497,9 +504,12 @@ RAW_SQL = {
                                                'by the closing of probe days, as the system)',
     'sensors/read.py:_newest_of': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
                                '(value_at, the alarm rules’ rate, the sources’ values_at)',
-    'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned',
-    'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned',
-    'sensors/read.py:replay_rows': 'the readings of the channels the sealed managers returned',
+    'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned, at the times the person may read '
+                                 '(sensors/withheld.py)',
+    'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned, over the same times',
+    'sensors/read.py:replay_rows': 'the readings of the channels the sealed managers returned, over the same times',
+    'sensors/withheld.py:first_row.read': 'the time of the first reading after a stretch the person may not read (the value kept from '
+                                     'that stretch is cut with it), of a channel they may read',
     'sensors/storage.py:_rows': 'the catalogue of the sensor data’s storage (jobs, compression, sizes) and the readings '
                                 'counted per channel and day, as the system (a database check, the heartbeat, an '
                                 'operator’s measurement)',

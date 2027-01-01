@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace as N
 from unittest import mock
+from uuid import UUID
 
 from django.conf import settings
 from django.template.loader import render_to_string
@@ -139,7 +140,7 @@ def _meal():
         # their chips are the board's longest
         said = (f'Fed outside the table on {outside} feeding days: counted as growth at the table’s nearest '
                 'temperature, no more') if outside else ''
-        return N(fish=fish, biomass_kg=Decimal('1048.3'), end_g=Decimal('66.2'), measured_g=Decimal('66.0'),
+        return N(batch_id=UUID(int=1), fish=fish, biomass_kg=Decimal('1048.3'), end_g=Decimal('66.2'), measured_g=Decimal('66.0'),
                  last_weighed=date(2026, 11, 3), as_stocked=False, outside_days=outside, estimate_outside_said=said,
                  blind_days=blind, blind_said=blind_said(blind, on=[date(2026, 11, 3 + n) for n in range(blind)]),
                  next_meal_kg=next_kg,
@@ -185,7 +186,7 @@ def _overview():
 
     with translation.override('nb'):
         point, readings = _readings('nb')
-        outlet = N(name='Østre sideutløp ved bunnen')
+        outlet = N(shown_name='Østre sideutløp ved bunnen')
         alerts = []
         for status, where, codes in ((Status.CRITICAL, outlet, ('co2_mg_l', 'ph')),
                                      (Status.CRITICAL, point, ('temperature_c',)),
@@ -253,14 +254,13 @@ def _wall(language, pane='', cards_only=False):
     the pane of that unit (monitoring/_dock.html: its Big card with the line that names and closes it, as the dock
     beside the wall holds it). `cards_only`: the cards themselves, not their markup (`_strip`)."""
     from datetime import timedelta
-    from uuid import UUID
 
     from farm.models import ProductionDepartment, SamplingPoint, Site, Tank
     from farm.water import calculation, parameters
     from farm.water.evaluate import Status
     from farm.water.read import Observation, Origin, PointWater, Reading
     from monitoring import read
-    from monitoring.cards import builtin, resolve
+    from monitoring.cards import builtin, catalogue, resolve
 
     def row(**bounds):
         return N(**{'critical_low': None, 'warning_low': None, 'warning_high': None, 'critical_high': None,
@@ -324,7 +324,7 @@ def _wall(language, pane='', cards_only=False):
             from dataclasses import replace
             big = N(pk=builtin.BIG, shown_name='Big', expanded_id=builtin.DETAILED, measure=builtin.BIG_MEASURE)
             card = replace(next(card for card in cards if card.unit.code == pane),
-                           template=resolve.Resolved(big, builtin.BIG_LAYOUT, resolve.VIEW))
+                           template=resolve.Resolved(big, catalogue.drawn(builtin.BIG_LAYOUT), resolve.VIEW))
             views = [{'label': label, 'current': label == 'Close-up', 'url': '#', 'poll': '#'}
                      for label in ('Close-up', 'Full scale')]
             return render_to_string('monitoring/_dock.html', {

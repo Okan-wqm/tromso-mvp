@@ -1106,6 +1106,7 @@ EOF
   say "an upgrade to a release whose second migration fails: it stops there, says what state the farm is in, and is half done"
   if on_the_farm sh scripts/upgrade.sh to broken > "$out" 2>&1; then cat "$out"; echo "FAIL: it went through"; exit 1; fi
   sed 's/^/expected: /' "$out"
+  grep -q "withdrawals and [0-9]* fasts written to /ends/before.json" "$out" || { echo "FAIL: the withdrawals' ends were not written down by the image that ran"; exit 1; }
   grep -q "^STOPPED in step 6 start: the release step failed at the migrations" "$out" \
     && grep -q "^The farm now: .* are STOPPED: .*the release before must not be started on it" "$out" || { echo "FAIL: not told so"; exit 1; }
   if on_the_farm sh scripts/upgrade.sh state > "$out"; then cat "$out"; echo "FAIL: not told as half done"; exit 1; fi
@@ -1116,7 +1117,9 @@ EOF
   moment=$(sudo sed -n 's/^moment=//p' "$record/record")
 
   say "forward to the corrected release: the same moment to go back to, every check passed"
-  on_the_farm sh scripts/upgrade.sh to next
+  on_the_farm sh scripts/upgrade.sh to next | tee "$out"
+  grep -q "^DONE: the farm runs on next" "$out" && grep -q "withdrawals compared: 0 would end earlier" "$out" \
+    || { echo "FAIL: not done, or the withdrawals' ends were not compared before the start"; exit 1; }
   [ "$(sudo sed -n 's/^moment=//p' "$record/record")" = "$moment" ] || { echo "FAIL: the moment to go back to was taken anew"; exit 1; }
   [ "$(there "SELECT to_regclass('stack_upgrade') IS NOT NULL")" = t ] || { echo "FAIL: the release's migration did not run"; exit 1; }
   docker inspect -f '{{.Config.Image}}' farm-ci-web-1 | grep -x balik-web:next

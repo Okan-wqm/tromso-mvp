@@ -10575,9 +10575,12 @@ midnight (if a midnight passes in between, start again at step 3). The dumps hol
 8. If step 2 or 3 stopped half way, remove `F:\dev\balik-wt\landing-old` (`git worktree remove --force`); the script
    removes it on every way out of its own.
 
-**In production** (only with the owner's go-ahead): the same order, with web AND the jobs container stopped from before
-the dump until after the compare (and `--floor`): the jobs run `close_probe_days` on their first turn, and web would
-serve the new ends before the floors exist.
+**In production** `deploy/scripts/upgrade.sh` does it at every upgrade, so that no release moves an end unseen: with web, the
+jobs, the alarm worker and the ingest stopped it dumps the ends with the image that ran until now (step 5), migrates, and
+compares them with the new image before web and the jobs start (step 6): the jobs run `close_probe_days` on their first turn,
+and web would serve the new ends before the floors exist. An `EARLIER` line stops it there; it goes on with the ends kept as
+floors, or with `--withdrawals-end-earlier "<who says so, and why>"`, kept in the upgrade's record. A release from before
+`withdrawal_ends` is said not to be compared (docs/ops/upgrade.md, `core/tests_upgrade.py`).
 
 ### Starting a production server
 
@@ -10591,7 +10594,8 @@ rows against the dump's and removes it; the heartbeat says what it showed and ho
 `core/tests_backup_proof.py`). An upgrade is one command, `sh deploy/scripts/upgrade.sh to <release tag>`, and so is the way
 back (`back`): it runs the runbook's steps in their order, stops at the first that fails and says what state the farm is in
 and what to do; a server that restarts in the middle says `HALF DONE` in the heartbeat until somebody goes on; going back
-after a migration is a restore, says from when everything is lost and wants that moment typed (docs/ops/upgrade.md,
+after a migration is a restore, says from when everything is lost and wants that moment typed; a medicine withdrawal that
+would end earlier on the new release stops it before anything serves that end (docs/ops/upgrade.md,
 `core/tests_upgrade.py`). The web image is
 the `web` stage of `docker/testrunner.Dockerfile`: gunicorn (`deploy/web/gunicorn.conf.py`, threaded workers), the
 catalogs and the static files under hashed names built in, run as an unprivileged user. Before anything serves, the

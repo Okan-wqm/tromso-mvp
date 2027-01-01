@@ -44,6 +44,18 @@ version is compared with the new image's, the deploy check and `check_pending_co
   only one that did not fail before is the upgrade's.
 - **Kept messages**: while the heartbeat says that messages wait to be written, it does not stop the ingest
   ([incident.md](incident.md)); `--anyway` goes on past this too, and loses them.
+- **The medicine withdrawals** end where the farm was told, or the upgrade stops. A release can work them out another way
+  (a corrected rule, another reading of the water's temperature). So step 5 writes down the end of every open withdrawal as
+  the release that ran until now works it out, and step 6, after the migrations and before the console and the jobs start,
+  holds the new release's ends against them (README, Landing a change of the withdrawal rule). One that would end earlier
+  stops it there: fish the farm was told to hold would be free to harvest. The lines `EARLIER` name the unit, the batch, the
+  medicine, until when the fish were held and until when they would be. Ask who answers for the fish's medicines; then
+  either keep the longer ends, with the command it prints (`withdrawal_ends compare ... --floor --reason "..."`: each stays
+  as it was until a person lifts it, [incident.md](incident.md)), or let them end earlier with
+  `to <release tag> --withdrawals-end-earlier "<who says so, and why>"`, which goes past the lines that were shown, no
+  others, and is kept in the upgrade's record (`/var/lib/balik/upgrade/record`) and its log. Then the same `to` again. A
+  release from before `withdrawal_ends` cannot be asked: the upgrade says `NOT COMPARED`, goes on, and says it again at its
+  end; look at the open withdrawals yourselves then.
 - **The monitor alerts meanwhile** (the services are stopped, and the heartbeat says so): tell whoever is on call.
 - **The server restarts in the middle**: the record (`/var/lib/balik/upgrade`, outside the checkout) says how far it came.
   `state` and the heartbeat's line `upgrade:` say `HALF DONE` when nobody is running it, and `none recorded` when none ever
@@ -75,14 +87,20 @@ dc config -q                                                       #    WEB_IMAG
 dc build                                                           # 4. the new images; then, the farm still running:
 dc run --rm --no-deps -T release python manage.py check --deploy --fail-level WARNING     # an unsafe setting, and
 dc run --rm --no-deps -T manage python manage.py check_pending_constraints    # rows a new CHECK constraint refuses
-dc stop web jobs alarms ingest                                     # 5. nothing writes while the schema changes
+dc stop web jobs alarms ingest                                     # 5. nothing writes while the schema changes; the ends
+mkdir -p /var/lib/balik/upgrade/ends && docker inspect -f 'WEB_IMAGE={{.Image}}' "$(dc ps -aq web)" > /var/lib/balik/upgrade/web.before
+                                                                   #    of the withdrawals, by the image that ran until now
+dc --env-file /var/lib/balik/upgrade/web.before run --rm --no-deps -T -u root -v /var/lib/balik/upgrade/ends:/ends manage \
+  python manage.py withdrawal_ends dump --out /ends/before.json
 dc exec -T db psql -X -At -U postgres -d balik -c "SELECT clock_timestamp()"      # the moment to go back to: WRITE IT DOWN
 dc exec -T db psql -X -At -U postgres -d balik -c "SELECT pg_current_xact_id()"   # and its WAL goes to the archive,
 dc exec -T db psql -X -At -U postgres -d balik -c "SELECT pg_switch_wal()"        # (wait until it is there: ls -l)
 dc exec -T backup sh /usr/local/lib/balik-backup/agent.sh ship        # then off the server
-dc up -d                                                           # 6. release runs: check --deploy, migrate,
-                                                                   #    rights, static files; then everything starts.
-                                                                   #    dc logs release: "release: done"
+dc up -d release                                                   # 6. check --deploy, migrate, rights, static files
+docker wait "$(dc ps -aq release)"                                 #    0, and dc logs release says "release: done"
+dc run --rm --no-deps -T -u root -v /var/lib/balik/upgrade/ends:/ends:ro manage \
+  python manage.py withdrawal_ends compare /ends/before.json       #    an end that moved EARLIER: stop, see below
+dc up -d                                                           #    then everything starts
                                                                    # 7. dc ps: every service healthy
 dc exec -T db psql -X -At -U postgres -d balik -f /etc/balik/sql/functions.sql -f /etc/balik/sql/limits.sql   # 8.
 sh scripts/check-roles.sh                                          #    the roles hold on the new tables

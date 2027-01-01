@@ -570,7 +570,9 @@ class LandingTests(SourcesCase):
                 self.run_command('compare', path)
             self.assertEqual(WithdrawalFloor.objects.count(), 0)
             said = self.run_command('compare', path, '--floor', '--reason', 'The rule of 26.11.2026.')
-        self.assertIn('EARLIER\tT-01', said)
+        # which fish, until when they were held and until when they would be: what an upgrade stops with (deploy/scripts/upgrade.sh)
+        [earlier] = [line.split('\t') for line in said.splitlines() if line.startswith('EARLIER')]
+        self.assertEqual(earlier[1:3] + earlier[5:], ['T-01', self.batch.code, f'was {self.day(-5)}', f'now {self.today}'])
         self.assertIn('1 floors set', said)
         [floor] = WithdrawalFloor.objects.all()
         self.assertEqual((floor.treatment, floor.batch, floor.not_before, floor.origin, floor.reason),

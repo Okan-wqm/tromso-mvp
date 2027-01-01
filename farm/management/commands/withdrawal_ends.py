@@ -10,6 +10,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import translation
 
 from core.dates import read_day
+from core.management.files import text_of, writable
 
 from farm.handling import fasting
 from farm.health import withdrawal
@@ -72,8 +73,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         with translation.override('en'):
             if options['action'] == 'dump':
+                out = writable(options['out'])
                 found = dump()
-                with open(options['out'], 'w', encoding='utf-8') as file:
+                with open(out, 'w', encoding='utf-8') as file:
                     json.dump(found, file, indent=1, sort_keys=True)
                 self.stdout.write(f'{len(found["withdrawals"])} withdrawals and {len(found["fasts"])} fasts written '
                                   f'to {options["out"]}.')
@@ -85,12 +87,15 @@ class Command(BaseCommand):
         from farm.models.health import FloorOrigin
         if options['floor'] and not options['reason'].strip():
             raise CommandError('--floor needs --reason: what changed the rule (it is kept with every floor).')
-        with open(options['file'], encoding='utf-8') as file:
-            before = json.load(file)
-        was = {}
-        for key, row in before['withdrawals'].items():
-            treatment_id, batch_id = key.split('|')
-            was[(treatment_id, batch_id)] = read_day(row['until']) if row['until'] else None
+        written, was = text_of(options['file']), {}
+        try:
+            before = json.loads(written)
+            for key, row in before['withdrawals'].items():
+                treatment_id, batch_id = key.split('|')
+                was[(treatment_id, batch_id)] = read_day(row['until']) if row['until'] else None
+            before['fasts'].items()
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise CommandError(f'{options["file"]} is not what "withdrawal_ends dump" writes: nothing was compared.') from None
         # which fish: the unit of then and the batch (the dump of an older release does not name it)
         codes = {str(pk): code for pk, code in Batch.all_objects.filter(
             pk__in={batch_id for _treatment, batch_id in was}).values_list('pk', 'code')}

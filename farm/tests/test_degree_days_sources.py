@@ -551,6 +551,19 @@ class LandingTests(SourcesCase):
         call_command('withdrawal_ends', *args, stdout=out)
         return out.getvalue()
 
+    def test_a_file_it_cannot_use_is_named_before_the_work(self):
+        with tempfile.TemporaryDirectory() as folder:
+            text = os.path.join(folder, 'text')
+            with open(text, 'w', encoding='utf-8') as file:
+                file.write('{"withdrawals": 3}')
+            with mock.patch('farm.management.commands.withdrawal_ends.dump', side_effect=AssertionError('worked out first')):
+                for args, said in ((('compare', '/nowhere/x.json'), '/nowhere/x.json cannot be read (No such file or directory)'),
+                                   (('compare', text), f'{text} is not what "withdrawal_ends dump" writes'),
+                                   (('dump', '--out', '/nowhere/x.json'), '/nowhere/x.json cannot be written'),
+                                   (('dump', '--out', folder), f'{folder} cannot be written')):
+                    with self.subTest(args=args), self.assertRaisesMessage(CommandError, said):
+                        self.run_command(*args)
+
     def test_an_end_that_would_move_earlier_stops_the_landing_or_is_floored(self):
         for days_ago in range(1, 6):
             self.temperature(self.t1, days_ago, '4')

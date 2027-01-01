@@ -35,8 +35,9 @@ What follows from it:
   the log kept as plain words, setting the trigger aside in a transaction of its own before its updates and back in
   one of its own after them, whatever happened; on a database with no such entry it touches nothing.) Every other product command (README, Management commands) runs as the app role:
   `dc run --rm manage python manage.py <command>`.
-- `manage.py sensors_ingest_role` is a development tool on a farm's server: the ingest's role signs in with the
-  password `roles.sql` gave it.
+- `manage.py sensors_ingest_role` is not for a farm's server: it is for development and a server without this stack. Here the
+  ingest's role signs in with the password `roles.sql` gave it, its secret file's, and `scripts/rotate-db-password.sh` changes
+  it; the app role may not change roles, and the command says so and does nothing.
 - **The append-only tables** (the activity log, who opened what, the alarms' history and shelving, the withdrawal
   acknowledgements, the filed reports' snapshots, and the facts of the stock, the store, the withdrawals and the tasks:
   README, Written once) are refused `UPDATE` and `DELETE` by the app role's rights as well

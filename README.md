@@ -7116,7 +7116,8 @@ the device.
 - **Checked, not trusted**: `sensors/storage.py` is the one definition of the above (no retention job on the readings
   or a rollup and no job that calls `drop_chunks`; each rollup's refresh policy over 75 days, the daily job and the
   compression policies there; the late limit a day inside the window; the rollups exactly the ones the code reads,
-  `read.ROLLUPS`; none of those jobs failing its last run; the readings and every rollup compressed per channel, the
+  `read.ROLLUPS`; none of those jobs failing its last run, switched off or
+  run less often than its migration set it (`EVERY`); the readings and every rollup compressed per channel, the
   hypertables' settings and every compressed chunk's). It cannot see a job that calls a function that calls
   `drop_chunks`, a job or a person deleting readings by age with DELETE, nor a host cron or `pg_cron` doing either,
   and it knows the daily job by its name. **Readings refused as too old are loud**: the heartbeat fails on any in

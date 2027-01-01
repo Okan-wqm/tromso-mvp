@@ -498,13 +498,14 @@ class PageTests(FeedPlanWorld, TestCase):
         rows = list(csv.reader(io.StringIO(response.content.decode())))
         self.assertEqual(rows[0], ['site', 'feed_code', 'feed', 'date', 'need_kg', 'projected_stock_kg', 'on_hand_kg',
                                    'reorder_level_kg', 'lead_time_days', 'lead_time_source', 'runs_out_on', 'order_by',
-                                   'status'])
+                                   'status', 'runs_out_without_expiring_lots_on', 'order_kg', 'order_arrives_on',
+                                   'order_covers_to', 'missing_before_it_arrives_kg', 'order_note'])
         f3 = [row for row in rows[1:] if row[1] == 'GR-6']
         self.assertEqual([(row[3], row[4], row[5]) for row in f3], [
             (self.ahead(0).isoformat(), '0.000', '0.000'), (self.ahead(1).isoformat(), '11.000', '-11.000'),
             (self.ahead(2).isoformat(), '12.088', '-23.088'), (self.ahead(3).isoformat(), '13.283', '-36.371')])
-        self.assertEqual(f3[0][8:], ['2', 'supplier', self.ahead(1).isoformat(), self.ahead(-2).isoformat(),
-                                     'critical'])
+        self.assertEqual(f3[0][8:13], ['2', 'supplier', self.ahead(1).isoformat(), self.ahead(-2).isoformat(),
+                                       'critical'])
         self.assertEqual(len(rows) - 1, 4 + 4 + 1)       # Tromso: Grower 6 and Grower 4 to D3, Start 2 today only
         unknown = self.client.get(self.url, {'ui': 'classic', 'site': 'not-a-site'})
         self.assertEqual(len(unknown.context['lines']), 5)    # an unknown site is no filter

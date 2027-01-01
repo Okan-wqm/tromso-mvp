@@ -464,12 +464,13 @@ RATION_TEMPERATURE = (0, 40)         # °C a ration may be read at without a mea
 RATION_TEMPERATURE_AGE = (1, 8760)   # hours a measured temperature gives a ration for: an hour at least, a year at most
 PLAN_BATCH_CELLS = (1, 5000)         # days of the shift schedule planned in one go: one at least; a bound on one request
 # The feed plan (inventory/feed_plan.py): the days a batch is fed on after its target is reached, the days a batch without
-# a target is counted over, how soon an order-by day is a warning, and how many days before the stock runs out a delivery
-# should arrive.
+# a target is counted over, how soon an order-by day is a warning, how many days before the stock runs out a delivery
+# should arrive, and how many days from the day it arrives an order is to cover (a day at least; a year at most).
 FEED_PLAN_MARGIN_DAYS = (0, 365)
 FEED_PLAN_DEFAULT_DAYS = (1, 3650)
 FEED_PLAN_WARNING_DAYS = (0, 365)
 FEED_PLAN_ORDER_MARGIN_DAYS = (0, 365)
+FEED_PLAN_COVER_DAYS = (1, 365)
 # Feeding: above which share (%) of the fish's estimated biomass a day's feed is asked again (farm/feeding/services.py), and
 # after how many days since the last measured weight the pages say "weigh soon" and "weigh now" (farm/feeding/read.py).
 FEEDING_ACK_PERCENT = (1, 100)
@@ -540,7 +541,9 @@ class PlatformSettings(AuditedModel):
     - The feed plan (inventory/feed_plan.py, the owner's decisions of 30.11.2026): how many days a batch is fed on after
       the day its target weight is reached (a safety margin, 10), over how many days a batch without a target is
       counted (90), how many days before an order-by day the plan warns (7), and how many days before the stock runs out a
-      delivery should arrive (2; the owner's answer of 30.11.2026: order by = runs out − delivery time − these days).
+      delivery should arrive (2; the owner's answer of 30.11.2026: order by = runs out − delivery time − these days), and
+      how many days from the day it arrives an order is to cover (30: an order a month, and well inside the 90 days a
+      batch without a target is counted over, past which no amount can be said).
     - The store (inventory/read.py): how many days before a lot's expiry, a medicine's or a feed's, the Storage overview
       lists it as expiring (30, the value the code held; plan/medicine-stock/SPEC.md 2.3).
     - Signing in (core/signin.py): how many wrong passwords before the next try waits (5), how long it waits first (30 s,
@@ -617,6 +620,9 @@ class PlatformSettings(AuditedModel):
     feed_plan_order_margin_days = models.PositiveSmallIntegerField(
         _('Feed plan: a delivery arrives this many days before the stock runs out'), default=2,
         validators=[MinValueValidator(FEED_PLAN_ORDER_MARGIN_DAYS[0]), MaxValueValidator(FEED_PLAN_ORDER_MARGIN_DAYS[1])])
+    feed_plan_cover_days = models.PositiveSmallIntegerField(
+        _('Feed plan: an order covers this many days from the day it arrives'), default=30,
+        validators=[MinValueValidator(FEED_PLAN_COVER_DAYS[0]), MaxValueValidator(FEED_PLAN_COVER_DAYS[1])])
     feeding_ack_percent = models.PositiveSmallIntegerField(
         _('Feeding: a day’s feed above this much of the biomass is asked again (%)'), default=10,
         validators=[MinValueValidator(FEEDING_ACK_PERCENT[0]), MaxValueValidator(FEEDING_ACK_PERCENT[1])])
@@ -754,6 +760,7 @@ class PlatformSettings(AuditedModel):
                                         ('feed_plan_default_days', FEED_PLAN_DEFAULT_DAYS),
                                         ('feed_plan_warning_days', FEED_PLAN_WARNING_DAYS),
                                         ('feed_plan_order_margin_days', FEED_PLAN_ORDER_MARGIN_DAYS),
+                                        ('feed_plan_cover_days', FEED_PLAN_COVER_DAYS),
                                         ('feeding_ack_percent', FEEDING_ACK_PERCENT), ('weigh_soon_days', WEIGH_DAYS),
                                         ('weigh_now_days', WEIGH_DAYS),
                                         ('expiry_warning_days', EXPIRY_WARNING_DAYS), ('signin_tries', SIGNIN_TRIES),

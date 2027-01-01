@@ -4043,6 +4043,20 @@ from the Storage overview and from Production plans. Computed on read, once per 
   the order margin (a delivery arrives that many days before the stock is gone); the day it falls below the reorder
   level.
   Orders not delivered yet are not counted: there is no record of them until they are received (the page says so).
+- **How much to order** (`Line.to_order`, the page's To order, the file's `order_kg`), were it ordered today: it arrives
+  after the delivery time and is to cover the days of the setting from that day on (Platform settings › Feed plan: 1 to 365,
+  30). Kilos = what the lots on hand cannot give on those days + what is missing to the reorder level after them, in whole
+  kilos, rounded up (a feed has no bag size to round up to). The lots are eaten first expiring first and none after its
+  expiry (`Line.drawn`, the one walk, which the expiring lots are read from too). What the fish miss before it can arrive is
+  said and not ordered (`missing_before_it_arrives_kg` in the file). It is never a bare number: the page says the day it
+  covers to and that orders under way are not known here (`order_note` in the file). Where the plan cannot say there is no number but the reason: no delivery time; a
+  batch that eats on after the last day it is counted to, when that day is before the last one to cover (no protocol, a plan
+  that stops, a batch without a target whose default days are over); part of the need confidential work the person may not
+  read.
+
+  By hand (`inventory/tests/test_order_amount.py`): 40 kg on hand, a reorder level of 30 kg, 2 days to deliver, an order to
+  cover 3 days, eaten 18.15, 19.965 and 14.641 kg on days 2, 3 and 4. Ordered today it arrives on day 2. The 40 kg give day 2
+  (21.85 left), day 3 (1.885 left) and 1.885 of day 4: 12.756 missing. 12.756 + 30 = 42.756: **43 kg**.
 - **Delivery time**: `Supplier.lead_time_days` (Terms and notes tab; 3 for a new supplier, and the migration gave every
   existing supplier 3), inherited by the feeds it makes; `Feed.lead_time_days` (Price and notes tab) only where a feed
   differs. `Feed.lead_time()` is the one rule; the page shows the days and where they come from (supplier / this feed),
@@ -4106,15 +4120,16 @@ from the Storage overview and from Production plans. Computed on read, once per 
   with and without a sealed experiment, with a trial booked ahead on tanks of the compared farm, and as people holding
   a share of the water or of the systems alone: such a holder is shown no fish of the cell's tanks, those stocked
   before the cell included (`farm.stock.read.withheld`, since sealing-hotfix; on Production units too). It allows these kilos alone
-  (`KILOS_ONLY`: the need and stock figures, each one quantity by the amount rule, and one difference line of a fixed
-  shape).
+  (`KILOS_ONLY`: the need and stock figures, each one quantity by the amount rule, one difference line of a fixed
+  shape, and a dash with that line's words, fixed too, in the place of the amount to order of a feed the work eats).
 - **Expiry** (the owner): expired lots are counted in the stock and said ("5 kg expired"), and so are the lots that
   expire before they would be eaten, eaten first expiring first as the store's book draws them ("7.9 kg expires before
-  it is eaten").
+  it is eaten"). Where there are such lots, the days left without them stand under the days left (`Line.usable_days_left`);
+  the stock, the day it runs out, the order-by day and the status go on counting them.
 - Cleaner fish kept beside production fish are not counted yet, and the page says so. The fish, weight and target of
   the batches eating a feed are shown only to who may read the production plans.
 - **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
-  out on, delivery time and its source, order by, status), a site filter, a chart per row (the shared charts island,
+  out on, delivery time and its source, order by, to order, status), a site filter, a chart per row (the shared charts island,
   `core/chartprops.py`, after the list in both looks: the projected stock on whole days against 0 and the reorder
   level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`; `?format=excel` for a spreadsheet of the reader's language, `core/csvfile.py`). A feed at a site
   (`/operations/feed-plan/<site>/<feed>/`) lists the batches in units that eat it (their kilos and days, their growth
@@ -8131,8 +8146,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
   `core.platform.plan_horizon_days()` is its one reader.
 - **Feed plan** (Operations › Feeding › Feed plan): the days a batch is fed on after its target weight is reached (0 to
   365, 10), the days a batch without a target is counted over (1 to 3650, 90; today the first, never past the
-  production plans' horizon), how many days before an order-by day the plan warns (0 to 365, 7), and how many days before the stock runs
-  out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1).
+  production plans' horizon), how many days before an order-by day the plan warns (0 to 365, 7), how many days before the stock runs
+  out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1), and how many days from the day it
+  arrives an order is to cover (1 to 365, 30: an order a month, well inside the 90 days above, past which no amount can be said).
   `core.platform.feed_plan_rules()` is their one reader.
 - **Feeding**: the share of the biomass a day's feed is asked again above (1 to 100 %, 10), and the days since the last measured
   weight after which the meal board and the cards say "Weigh soon" (1 to 364, 14) and "Weigh now" (up to 365, 28; always after

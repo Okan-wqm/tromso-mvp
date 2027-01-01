@@ -32,10 +32,10 @@ from farm.models import Feed, FeedingRecord, Medicine, ProductionDepartment, Sit
 from farm.tests.helpers import make_species, stock_fish
 from farm.tests.test_random_farms import Differences, seeds
 from farm.tests.test_stock import make_unit
-from inventory import read, services
+from inventory import feed_plan, read, services
 from inventory.models import ACKS, InventoryItem, InventoryOperation, StorageLocation
 
-from .plain_store import PlainBook, left_by_departures
+from .plain_store import PlainBook, left_by_departures, planned
 
 D, DAY, ZERO = Decimal, timedelta(days=1), Decimal(0)
 STARTED = date(2025, 3, 3)
@@ -314,6 +314,7 @@ class Comparison:
             for (place, _lot), kilos in buckets.items():
                 totals[(books[feed].places[place].site_id, feed.pk)] += kilos
         self.found.table('what a site has', read.site_stock(), dict(totals))
+        self.ahead(held)
         self.overview(books, totals)
         for product, item in self.items.items():
             for site in store.sites if item is not None else ():
@@ -330,9 +331,37 @@ class Comparison:
             self.found.where += ', an outsider'
             self.holding()
             self.found.table('what a site has', read.site_stock(), dict(totals))
+            self.ahead(held)
             self.counted()
             self.a_count_asked()
             self.from_a_day()
+
+    def ahead(self, held):
+        """The lots of each site as the feed plan reads them, and what it says of them for made-up days ahead: when they are eaten
+        without those that expire first, and how much to order."""
+        lots = defaultdict(lambda: defaultdict(lambda: ZERO))
+        for feed, buckets in held.items():
+            book = self.books[feed]
+            for (place, lot), kilos in buckets.items():
+                if kilos:
+                    lots[(book.places[place].site_id, feed.pk)][lot] += kilos
+        want = {(site, feed.pk): [(self.books[feed].lots[lot].expiry_date, kilos) for lot, kilos in lots[(site, feed.pk)].items()]
+                for site, pk in list(lots) for feed in self.store.feeds if feed.pk == pk}
+        order = lambda lot: (lot[0] is None, lot[0] or STARTED, lot[1])   # noqa: E731
+        got = read.site_lots()
+        self.found.table('the lots of a site', {key: sorted(found, key=order) for key, found in got.items()},
+                         {key: sorted(found, key=order) for key, found in want.items()})
+        rng = random.Random(f'ahead {self.store.seed} {self.found.where}')      # dice of its own, as `self.rng` is the others'
+        for (site, feed), here in want.items():
+            today = self.store.today(site)
+            need = [D(rng.randint(0, 400)) / 10 for _day in range(rng.randint(1, 40))] + [D(1)]
+            level, lead, cover = rng.choice((None, D(rng.randint(1, 300)))), rng.randint(0, 9), rng.randint(1, 45)
+            line = feed_plan.Line(None, Feed(lead_time_days=lead), today, sum((kilos for _expiry, kilos in here), ZERO), True, level,
+                                  tuple(feed_plan.Day(today + DAY * index, kilos, ZERO) for index, kilos in enumerate(need)),
+                                  lots=tuple(got.get((site, feed), ())), cover_days=cover)
+            said = line.to_order
+            self.found.same(f'eaten and ordered, {need} a day, {level}, {lead}, {cover}', (line.usable_runs_out, said.kg, said.missing_kg),
+                            planned(today, need, here, level, lead, cover))
 
     def holding(self):
         """What each place holds today, and at the end of a day of the window and of any day before."""

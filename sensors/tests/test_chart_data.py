@@ -1,5 +1,4 @@
-"""The chart as data (sensors/chart.py `data`, sensors:chart_data), what the Charts page and Tank › Water behind `?ui=next`
-draw: exactly the SVG chart's buckets, gaps, samples (with their source: meter or lab) and marks, the CSV beside it, the
+"""The chart as data (sensors/chart.py `data`), what the Charts page and Tank › Water behind `?ui=next` draw: exactly the SVG chart's buckets, gaps, samples (with their source: meter or lab) and marks, the CSV beside it, the
 fish's limit bands only for a person who may read the water, the channel's newest value with its freshness, and a query
 the form refuses answered with its reasons, never an empty chart."""
 from datetime import timedelta
@@ -19,7 +18,7 @@ from sensors.models import ChannelState, Device
 from . import make_channel, make_connection
 from .test_read import READER, ReadCase, insert
 
-URL = reverse('sensors:chart_data')
+URL = reverse('sensors:charts')
 
 
 class ChartDataCase(ReadCase):
@@ -33,6 +32,12 @@ class ChartDataCase(ReadCase):
     def query(self, **extra):
         return {'target': f'unit:{self.t1.pk}', 'quantity': 'temperature_c', 'start': '2026-10-01T00:00',
                 'end': '2026-10-01T02:00', **extra}
+
+    def asked(self, **query):
+        """What the Charts page in the new look is given to draw for a query."""
+        response = self.client.get(URL, {**query, 'ui': 'next'})
+        self.assertEqual(response.status_code, 200)
+        return response.context['props']
 
 
 class ChartDataTests(ChartDataCase):
@@ -68,13 +73,11 @@ class ChartDataTests(ChartDataCase):
         found = read.series(self.t1, 'temperature_c', now - timedelta(hours=6), now)
         self.assertEqual([sample['source'] for sample in chart.data(found, 'T-01')['samples']], ['manual', 'lab'])
 
-    def test_the_endpoint_gives_the_chart_its_csv_and_the_newest_value(self):
+    def test_the_page_has_the_chart_its_csv_and_the_newest_value(self):
         now = timezone.now()
         ChannelState.objects.create(channel_no=self.temp.channel_no, last_value=9.5, last_value_ts=now - timedelta(
             seconds=20), last_good_at=now - timedelta(seconds=20))
-        response = self.client.get(URL, self.query())
-        self.assertEqual(response.status_code, 200)
-        body = response.json()
+        body = self.asked(**self.query())
         self.assertEqual(sum(body['chart']['buckets']['n']), 40)
         self.assertTrue(body['csv'].startswith(reverse('sensors:chart_csv') + '?'))
         self.assertEqual((body['now']['value'], body['now']['fresh']), (9.5, True))
@@ -90,7 +93,7 @@ class ChartDataTests(ChartDataCase):
         now = timezone.now()
         ChannelState.objects.create(channel_no=self.temp.channel_no, last_value=9.5, last_value_ts=now - timedelta(
             seconds=20), last_good_at=now - timedelta(seconds=20))
-        body = self.client.get(URL, self.query()).json()
+        body = self.asked(**self.query())
         self.assertEqual(set(body['chart']['buckets']['channel']), {self.temp.channel_no, loop.channel_no})
         self.assertEqual(body['chart']['buckets']['channel'][-1], self.temp.channel_no)
         # the loop's buckets are marked as the system's, as the SVG chart marks them (review of batch 1, F1)
@@ -99,14 +102,14 @@ class ChartDataTests(ChartDataCase):
         self.assertEqual((body['now']['channel'], body['now']['value'], body['now']['fresh']),
                          (self.temp.channel_no, 9.5, True))
         # the window ends inside the loop's run: the loop's channel is drawn last, and the tank's own probe has a value now
-        body = self.client.get(URL, self.query(end='2026-10-01T01:00')).json()
+        body = self.asked(**self.query(end='2026-10-01T01:00'))
         self.assertEqual(body['chart']['buckets']['channel'][-1], loop.channel_no)
         self.assertEqual((body['now']['channel'], body['now']['fresh']), (self.temp.channel_no, True))
 
     def test_a_stale_newest_value_says_it_is_not_fresh(self):
         old = timezone.now() - timedelta(days=1)
         ChannelState.objects.create(channel_no=self.temp.channel_no, last_value=9.5, last_value_ts=old, last_good_at=old)
-        self.assertFalse(self.client.get(URL, self.query()).json()['now']['fresh'])
+        self.assertFalse(self.asked(**self.query())['now']['fresh'])
 
     def test_the_bands_for_a_person_who_may_read_the_water(self):
         salmon = make_species()
@@ -114,14 +117,13 @@ class ChartDataTests(ChartDataCase):
         WaterLimit.objects.create(species=salmon, parameter='temperature_c', water_type='any',
                                   warning_high=Decimal(15), critical_high=Decimal(18))
         self.reader.groups.add(role('Water reader', 'view_watermeasurement'))
-        bands = self.client.get(URL, self.query()).json()['chart']['bands']
+        bands = self.asked(**self.query())['chart']['bands']
         self.assertEqual(bands, {'warning_high': 15.0, 'critical_high': 18.0})
 
     def test_a_refused_query_is_answered_with_its_reasons(self):
-        response = self.client.get(URL, self.query(end='2026-09-01T00:00'))
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('The end comes after the start.', str(response.json()['errors']))
-        self.assertEqual(self.client.get(URL).status_code, 400)
+        body = self.asked(**self.query(end='2026-09-01T00:00'))
+        self.assertIsNone(body['chart'])
+        self.assertIn('The end comes after the start.', str(body['errors']))
 
     def test_reading_needs_its_right(self):
         self.client.force_login(get_user_model().objects.create_user('other', 'other@example.com', 'x'))
@@ -140,16 +142,17 @@ class SimulatedAndCompareTests(ChartDataCase):
         self.assertTrue(all(drawn['buckets']['simulated']))
 
     def test_compare_reads_a_second_place_on_exactly_the_same_window(self):
-        body = self.client.get(URL, self.query(compare=f'unit:{self.t2.pk}')).json()
+        body = self.asked(**self.query(compare=f'unit:{self.t2.pk}'))
         first, second = body['chart'], body['compare']['chart']
         self.assertEqual((second['start'], second['end'], second['width_s']),
                          (first['start'], first['end'], first['width_s']))
         self.assertTrue(second['empty'])                                 # nothing bound at T-02: said, not hidden
         self.assertIsNone(body['compare']['now'])
-        other = self.client.get(URL, self.query(compare=f'unit:{self.t1.pk}', compare_quantity='ph')).json()
+        other = self.asked(**self.query(compare=f'unit:{self.t1.pk}', compare_quantity='ph'))
         self.assertEqual(other['compare']['chart']['quantity']['code'], 'ph')
 
     def test_a_compare_that_is_not_one_is_refused(self):
         for extra in ({'compare': 'unit:nothing'}, {'compare': f'unit:{self.t2.pk}', 'compare_quantity': 'colour'}):
             with self.subTest(extra=extra):
-                self.assertEqual(self.client.get(URL, self.query(**extra)).status_code, 400)
+                body = self.asked(**self.query(**extra))
+                self.assertEqual((body['chart'], list(body['errors'])), (None, ['compare']))

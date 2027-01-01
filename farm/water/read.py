@@ -201,13 +201,13 @@ def origin_with(source, origin):
     """THE water origin the equilibria of a water are worked out with: 'salt added' where its salinity is the one its own
     conductivity proves in a unit taken as fresh water (`source`: a SalinityFound's, CONDUCTIVITY_SAYS_SALT; review 7,
     R7-2: such salt was added there), else `origin`, its units' (`common_origin`). Asked by the reading, the chart, the
-    calculator, the trail and the replay, so all draw the water the reading was worked out with (WAT-4, 27.12.2026: the
-    four others took the sea path, up to 17 % less NH₃)."""
+    calculator and the replay, so all draw the water the reading was worked out with (WAT-4, 27.12.2026: the
+    others took the sea path, up to 17 % less NH₃)."""
     return Tank.WaterOrigin.SALT_ADDED.value if source == CONDUCTIVITY_SAYS_SALT else origin
 
 
 def by_a9(own, system, system_serves):
-    """Owner rule A9 for a place's probe value (the trail's hour, the replay's frame: review 10, R10-5): its own probe's,
+    """Owner rule A9 for a place's probe value (the replay's frame, the alarms' hour: review 10, R10-5): its own probe's,
     else its system's where the system's salinity serves it (`Context.moment_probe` for the read)."""
     return own if own is not None else (system if system_serves else None)
 
@@ -236,7 +236,7 @@ def conductivity_rule(taken_as_fresh, conductivity, until=None):
     own, a probe's value then) at `SALT_LINE` or more by PSS-78 gives that moment's salinity (CONDUCTIVITY_SAYS_SALT),
     beyond PSS-78 none (BEYOND_PSS78), as a SalinityFound; None where it does not apply (below the line, no conductivity,
     or sea, brackish or salted water: their order stands; review 8, R8-1). Asked by the read (`Context._salt_proof`),
-    the door (through it), the chart and the calculator (`PointWater.salinity_rule`), the trail and the replay, each at
+    the door (through it), the chart and the calculator (`PointWater.salinity_rule`) and the replay, each at
     its own moment: one rule, never carried to another moment."""
     if not taken_as_fresh or conductivity is None:
         return None
@@ -497,7 +497,7 @@ class OnNbs:
 def ph_on_nbs(ph, scale, temperature, salinity, origin):
     """The OnNbs of a pH measured on `scale` (a PhScale code) in water of this temperature and salinity, its salt from
     `origin` (`scale_origin`): its value on the NBS scale, or why there is none. THE conversion of every pH: a typed
-    sample's (services.on_nbs), a sensor's (Context.sensor_ph), a replay frame's and a trail hour's."""
+    sample's (services.on_nbs), a sensor's (Context.sensor_ph) and a replay frame's."""
     try:
         equilibria = chemistry.water_equilibria(float(temperature), float(salinity), water_origin=origin)
         if not equilibria.takes_ph_scale(scale):
@@ -808,7 +808,7 @@ def tiers(units, *, nested, own=None, sites=True):
     """{unit id: [Tier]}: owner rule A9's tiers of each unit, nearest first: THE resolver of where a unit's water is
     read, for every reader of it (the water page's `_places`, the ration's temperature in farm/feeding/temperature.py,
     the degree-days' day in farm/water/degree_days.py, the closing of probe days in farm/water/services.py, and the
-    sensors' trail and a unit's chart, sensors/read.py `tiers` and `places`). The unit's own-water points (`own_water`: the middle point first, never the inlet), then its system (its loop point, or
+    sensors' replay and a unit's chart, sensors/read.py `tiers` and `places`). The unit's own-water points (`own_water`: the middle point first, never the inlet), then its system (its loop point, or
     the system's own sensors when it has no loop point, as the water page reads them), then, when `nested`, the loop
     points of the systems that one is nested in. Which tier wins and how is each reader's (the newest fresh value; the
     lowest of a day); where a unit's water is read is not.
@@ -1295,7 +1295,7 @@ class PointWater:
     targets: frozenset = frozenset()    # the sensor targets its place reads (own, then its system's)
     system_point: object = None     # a unit without a point of its own: its system's loop point it is read at, if any
     # The salinity the read's rule takes for the place where none is measured with a value (`Context.salinity_found`,
-    # SalinityFound): what the chart, the calculator and the trail take (review 8, R8-4). None where not read.
+    # SalinityFound): what the chart and the calculator take (review 8, R8-4). None where not read.
     salinity_rule: object = None
     # The place's probe conductivity of the moment (`Context.moment_probe`, a Reading), what the write door takes
     # (`_salinity_basis`) and the alarm of a unit that looks continuously salted reads (review 10, R10-1, R10-2).
@@ -1712,7 +1712,7 @@ class Context:
         day: review 6, R6-2). Every reader that takes a system's salinity for a place asks it: the look-up of a
         sample's salinity (`water_loops`), the place's chosen values (`flag_places`: the page, the card, the chart, the
         calculator, the write door's basis, a live TAN's or oxygen's work-out), a conductivity of the system's that
-        would give the place its salinity (`conductivity_serves`) and the replay and the trail
+        would give the place its salinity (`conductivity_serves`) and the replay
         (`system_salinity_rule`) (review 5 of water-owner-keys, R5-1)."""
         system = self._systems.get(system_id)
         if system is None:
@@ -1785,7 +1785,7 @@ class Context:
         newest, else, by owner rule A9, the newest of a system's that serves it (`conductivity_serves`). What the read's
         rule (`PointWater.salinity_rule`), the write door (`_salinity_basis`), a live oxygen's other unit
         (`_in_other_unit`), a live % worked out from a mg/L (`_candidates`) and a live TAN (`_live_worked`) take; the
-        trail and the replay take the same order with their hour's or frame's probe values (`by_a9`). A typed
+        replay takes the same order with its frame's probe values (`by_a9`). A typed
         conductivity is never a probe: it counts for its own row only (review 9, R9-1)."""
         probes = [each for each in probes if each is not None and each.origin in LIVE]
         own = [each for each in probes if self.own_conductivity(each)]
@@ -1986,7 +1986,7 @@ class Context:
         (`fresh_live`, {code: the newest fresh live Observation}, as a sensor's TAN takes its pH and temperature), else
         the place's chosen `temperature` (a Reading: a sample's, or a sensor's no longer fresh now) where it is fresh AT
         the pH's own time (`fresh_at`, as the oxygen's other unit takes the point's temperature, `_in_other_unit`; the
-        replay and the trail convert with a sample's temperature too: the review of the audit, C2), and the salinity of
+        replay converts with a sample's temperature too: the review of the audit, C2), and the salinity of
         the same moment (`salinity_for`: a fresh sensor's, else the point's fresh sample's, else 0 in fresh water), for
         sea water of 5 ‰ or more only (`scale_origin`). A pH no longer fresh at `now` is put on it the same way at its
         own moment, with the place's sensor values fresh THEN (`at_moment(its time)`, {code: Observation}) instead of
@@ -2922,7 +2922,7 @@ def _live_worked(fresh_own, fresh_system, fresh_live, context):
                       if fresh_live.get(code) is not None}
             # The moment's probe conductivity (`Context.moment_probe`; PSS-78: review 6, R6-3; review 10, R10-1), and a
             # salinity probe of the same moment never outranks it where it proves salt in a unit taken as fresh water
-            # (review 7, R7-1; review 10, R10-4: the order the read, the chart, the trail and the replay keep).
+            # (review 7, R7-1; review 10, R10-4: the order the read, the chart and the replay keep).
             place = fresh_tier[TAN].point
             conductivity = context.moment_probe(place, [fresh_own.get(CONDUCTIVITY_25),
                                                         fresh_system.get(CONDUCTIVITY_25)],
@@ -3849,7 +3849,7 @@ def _tier_inputs(where, answer, manual):
 def system_salinity_rule(unit, since=None):
     """moment -> whether the salinity of a unit's system tier serves it on that moment's day (`Context.salinity_serves`,
     counted on that day: review 6, R6-2), read once for a whole range (one Context, a constant few queries whatever the
-    frames: N4): what the replay and the trail ask of the system tier (sensors/read.py, sensors/trail.py; review 5,
+    frames: N4): what the replay asks of the system tier (sensors/read.py; review 5,
     R5-1). Never for any other target (it has no system tier). `since`: the first moment it will be asked for."""
     if not isinstance(unit, Tank):
         return lambda moment: False

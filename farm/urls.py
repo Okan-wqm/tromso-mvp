@@ -43,7 +43,6 @@ urlpatterns += [
     path('operations/units/<uuid:pk>/water/', water.tank_water, name='tank_water'),
     path('operations/systems/<uuid:pk>/water/', system_page.system_water, name='system_water'),
     path('operations/water/units/<uuid:pk>/chart/', water.unit_chart, name='water_unit_chart'),
-    path('operations/water/systems/<uuid:pk>/chart/', water.system_chart, name='water_system_chart'),
     path('operations/water/record/', water.record_sample, name='water_record'),
     path('operations/water/round/', water.record_round, name='water_round'),
     path('operations/water/void/<uuid:pk>/', water.void_sample, name='water_void'),

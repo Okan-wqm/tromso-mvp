@@ -1,5 +1,5 @@
-"""A unit's and a system's water history as data (farm:water_unit_chart and farm:water_system_chart with
-`?view=history`), what Tank › Water and System › Water draw: the window (24 h, 7 d, 30 d, from and to, or the 12 hours
+"""A unit's and a system's water history as data (farm/water/views.py `history_data`), what Tank › Water and System › Water
+draw: the window (24 h, 7 d, 30 d, from and to, or the 12 hours
 each side of an alarm), one chart per parameter on that window with the fish's limit bands, the NH₃-N worked out per
 sample, the events each for the person who may read them, the Deffeyes replay of the same window; a system's points
 side by side. A time that is not one is refused, never read as another window; the old fragment is unchanged."""
@@ -25,12 +25,12 @@ class HistoryPageTests(WaterTestCase):
         self.stock()
         self.limit('oxygen_mg_l', critical_low=6, warning_low=7)
         self.sample(self.t1, hours=3, oxygen_mg_l='6.50', tan_mg_l='0.500', ph='7.20', temperature_c='12.0')
-        self.url = reverse('farm:water_unit_chart', args=[self.t1.pk])
+        self.url = reverse('farm:tank_water', args=[self.t1.pk])
 
-    def history(self, **query):
-        response = self.client.get(self.url, {'view': 'history', **query})
+    def history(self, url='', **query):
+        response = self.client.get(url or self.url, {'ui': 'next', **query})
         self.assertEqual(response.status_code, 200, response.content[:300])
-        return response.json()
+        return response.context['props']
 
     def test_the_default_window_is_the_last_24_hours_with_every_parameter_on_it(self):
         found = self.history()
@@ -75,7 +75,7 @@ class HistoryPageTests(WaterTestCase):
                       {'start': '2020-01-01T00:00', 'end': '2026-01-01T00:00'}, {'around': 'x'},
                       {'around': '2050-01-01T00:00'}, {'around': '01.01.2100 00:00'}):   # no window after now
             with self.subTest(query=query):
-                self.assertEqual(self.client.get(self.url, {'view': 'history', **query}).status_code, 400)
+                self.assertEqual(self.client.get(self.url, {'ui': 'next', **query}).status_code, 400)
 
     def test_the_12_hours_around_an_alarm(self):
         opened = (timezone.now() - timedelta(days=1)).replace(second=0, microsecond=0)
@@ -103,8 +103,7 @@ class HistoryPageTests(WaterTestCase):
 
     def test_a_system_shows_each_of_its_points_side_by_side(self):
         self.sample(self.ras, hours=2, oxygen_mg_l='8.00')
-        response = self.client.get(reverse('farm:water_system_chart', args=[self.ras.pk]), {'view': 'history'})
-        places = response.json()['places']
+        places = self.history(reverse('farm:system_water', args=[self.ras.pk]))['places']
         self.assertEqual(places[0]['kind'], 'middle')                          # the loop first
         self.assertEqual([sample['value'] for sample in places[0]['charts'][0]['samples']], [8.0])
 
@@ -112,10 +111,10 @@ class HistoryPageTests(WaterTestCase):
         other = get_user_model().objects.create_user('other', 'other@example.com', 'x')
         other.groups.add(role('Stock reader', 'view_stockoperation'))
         self.client.force_login(other)
-        self.assertEqual(self.client.get(self.url, {'view': 'history'}).status_code, 403)
+        self.assertEqual(self.client.get(self.url, {'ui': 'next'}).status_code, 403)
 
-    def test_without_view_the_fragment_is_the_old_one(self):
-        response = self.client.get(self.url)
+    def test_the_monitoring_cards_window_keeps_its_fragment(self):
+        response = self.client.get(reverse('farm:water_unit_chart', args=[self.t1.pk]))
         self.assertTemplateUsed(response, 'farm/_unit_chart.html')
         self.assertEqual(response['Content-Type'].split(';')[0], 'text/html')
 

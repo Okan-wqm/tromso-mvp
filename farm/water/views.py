@@ -23,7 +23,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import BadRequest, ValidationError
 from django.db.models import Q
-from django.http import Http404, JsonResponse
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
@@ -502,7 +502,7 @@ def calculator_report(request):
     return render(request, 'farm/water_calculator_report.html', context)
 
 
-# ---- a unit's or a system's own chart ----------------------------------------------------------------------------
+# ---- a unit's own chart -------------------------------------------------------------------------------------------
 def _moment(request, owner):
     """The past moment `?at=` names, on the clock of the owner's site (A4: the Deffeyes as it was then); None without
     one. A value that is not a time, or a time the clocks skip or repeat, is refused (400): never read as now."""
@@ -522,18 +522,27 @@ def _moment(request, owner):
     return first
 
 
-def _owner_chart(request, owner, here):
+@permission_required(VIEW, raise_exception=True)
+def unit_chart(request, pk):
+    """The Deffeyes chart of one unit's water, as the body of the monitoring cards' window (the fragment is polled):
+    the chart, the readings it is drawn from with their origin, age, status and point, the limits and species of the
+    fish, and the unit's points as links to the same fragment for another one. `?point=` is one of the unit's own active
+    points (404 for any other); without it, the middle point. `?at=` draws the water as it was at a past moment (on the
+    site's clock). A water that cannot be drawn is refused with what it lacks (farm/water/calculation.chart_of). Gated
+    by the right to read water samples alone: it shows nothing else of the unit's records."""
+    unit = get_object_or_404(Tank.objects.select_related('production_department__site'), pk=pk)
     chosen = None
     if request.GET.get('point'):
-        chosen = next((point for point in calculation.points_for(owner) if str(point.pk) == request.GET['point']), None)
+        chosen = next((point for point in calculation.points_for(unit) if str(point.pk) == request.GET['point']), None)
         if chosen is None:
             raise Http404
-    at = _moment(request, owner)
-    result = calculation.chart_of(owner, chosen, at=at)
+    here = reverse('farm:water_unit_chart', args=[unit.pk])
+    at = _moment(request, unit)
+    result = calculation.chart_of(unit, chosen, at=at)
     labels = CalculatorForm().fields
     kept = {'at': request.GET['at']} if at is not None else {}
     return render(request, 'farm/_unit_chart.html', {
-        'unit': owner, 'result': result, 'uid': f'chart-{result.point.pk}' if result.point else 'chart', 'at': at,
+        'unit': unit, 'result': result, 'uid': f'chart-{result.point.pk}' if result.point else 'chart', 'at': at,
         'chart': getattr(getattr(result, 'calculation', None), 'chart', None),
         'point_links': [{'point': point, 'url': f'{here}?{urlencode({"point": point.pk, **kept})}',
                          'current': result.point is not None and point.pk == result.point.pk}
@@ -765,11 +774,6 @@ def history_data(request, owner, now=None):
         'samples': history_url(owner)}
 
 
-def _owner_history(request, owner):
-    """`history_data` as JSON (`?view=history` of unit_chart and system_chart)."""
-    return JsonResponse(history_data(request, owner))
-
-
 # ---- Tank › Water: the one home of a tank's water history (behind ?ui=next) ---------------------------------------
 def _history_words():
     """Every word Tank › Water and System › Water draw (the island words nothing of its own)."""
@@ -821,30 +825,6 @@ def tank_water(request, pk):
     return render_page(request, 'farm/tank_water.html', {
         'title': f'{unit.code} · {_("Water")}', 'eyebrow': f'{place.section.label} · {place.entry.label}', 'props': data,
         'units_url': reverse('farm:production_units') + f'?{urlencode({"unit": unit.pk})}', 'days_url': days_url(unit)})
-
-
-@permission_required(VIEW, raise_exception=True)
-def unit_chart(request, pk):
-    """The Deffeyes chart of one unit's water, as the body of the monitoring cards' window (the fragment is polled):
-    the chart, the readings it is drawn from with their origin, age, status and point, the limits and species of the
-    fish, and the unit's points as links to the same fragment for another one. `?point=` is one of the unit's own active
-    points (404 for any other); without it, the middle point. `?at=` draws the water as it was at a past moment (on the
-    site's clock). A water that cannot be drawn is refused with what it lacks (farm/water/calculation.chart_of). Gated
-    by the right to read water samples alone: it shows nothing else of the unit's records. `?view=history`: the unit's
-    water history as JSON instead (`_owner_history`: Tank › Water), each part of it for the person who may read it."""
-    unit = get_object_or_404(Tank.objects.select_related('production_department__site'), pk=pk)
-    if request.GET.get('view') == HISTORY:
-        return _owner_history(request, unit)
-    return _owner_chart(request, unit, reverse('farm:water_unit_chart', args=[unit.pk]))
-
-
-@permission_required(VIEW, raise_exception=True)
-def system_chart(request, pk):
-    """A system's own Deffeyes chart (A4): its loop's water and the system's sensors, as a unit's (`unit_chart`)."""
-    system = get_object_or_404(System.objects.select_related('site'), pk=pk)
-    if request.GET.get('view') == HISTORY:
-        return _owner_history(request, system)
-    return _owner_chart(request, system, reverse('farm:water_system_chart', args=[system.pk]))
 
 
 # ---- the dialogs ---------------------------------------------------------------------------------------

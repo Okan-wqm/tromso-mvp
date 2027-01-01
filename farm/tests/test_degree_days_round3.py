@@ -398,7 +398,7 @@ class ScriptTests(SourcesCase):
 
 
 class OneTierRuleTests(SourcesCase):
-    def test_the_sensors_trail_takes_a_units_tiers_from_the_one_resolver(self):
+    def test_the_sensors_take_a_units_tiers_from_the_one_resolver(self):
         from sensors import read as sensors_read
         self.assertIn('water_read.tiers(', inspect.getsource(sensors_read.tiers))
 

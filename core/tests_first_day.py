@@ -14,8 +14,7 @@ from . import navigation
 # {route: what it answers to a plain GET on an empty farm}
 NO_PAGE = {
     'hr:clock_out_give': 403, 'hr:production_clock_out_give': 403, 'monitoring:pane': 404, 'reports:due_close': 404, 'reports:duty_done': 404,
-    'sensors:chart_csv': 400, 'sensors:chart_data': 400, 'sensors:deffeyes_frames': 404, 'sensors:target_charts': 404,
-    'sensors:trail': 404,
+    'sensors:chart_csv': 400,
 }
 
 

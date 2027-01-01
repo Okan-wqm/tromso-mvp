@@ -1,7 +1,6 @@
 """System › Water (behind ?ui=next): a recirculating system's water history, each of its active points side by side, loop
-first (calculation.points_for), on the one time axis of the window. The data is the system's `history_data` (the JSON of
-`farm:water_system_chart?view=history`): the same charts, worked-out values, events, Deffeyes for the range and window as
-Tank › Water, drawn by the same island (`water`, frontend/islands/water.tsx) with nothing of its own in the browser.
+first (calculation.points_for), on the one time axis of the window. The data is the system's `history_data`: the same
+charts, worked-out values, events, Deffeyes for the range and window as Tank › Water, drawn by the same island (`water`, frontend/islands/water.tsx) with nothing of its own in the browser.
 A system has several points: the island heads each point's charts with the point's name. Without the new look the
 address is the system's history on Water chemistry, today's page for it (as Tank › Water's)."""
 from django.contrib.auth.decorators import permission_required

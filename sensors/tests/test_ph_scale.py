@@ -1,7 +1,7 @@
 """A pH scale per sensor pH channel (owner decision 1 of 2026-11-17; the water-chemistry audit of 2026-11-19, F1): the
 channel's column and its rules, what the provider says of a pH value, the channel's form and pages, and every place a
 sensor pH is worked out from: the water's latest values (farm/tests/test_sensor_ph_scale.py has the rules), the
-Deffeyes replay and the trail. A channel's values from before a change of its scale are used nowhere."""
+Deffeyes replay. A channel's values from before a change of its scale are used nowhere."""
 from datetime import datetime, timedelta, timezone as tz
 from decimal import Decimal
 
@@ -18,7 +18,7 @@ from farm.tests.test_sensor_ph_scale import CORE_REFUSED, core_refuses_the_conve
 from farm.tests.test_stock import make_unit
 from farm.water import read as water_read, services as water_services, sources
 
-from sensors import bindings, chart, provider, read, trail
+from sensors import bindings, chart, provider, read
 from sensors.models import Channel, ChannelState
 
 from . import SensorsCase, make_channel, one
@@ -183,32 +183,6 @@ class ReplayTests(SeaWaterCase):
                 self.assertNotIn('ph', frame.inputs)
                 self.assertIn(f'cannot work this water out: {CORE_REFUSED}', frame.impossible)
                 self.assertNotIn('sea water of 5 ‰', frame.impossible)
-
-
-class TrailTests(SeaWaterCase):
-    def test_an_hours_ph_is_put_on_the_nbs_scale(self):
-        self.steady(minutes=180)
-        found = trail.trail(self.sea, START, START + timedelta(hours=2))
-        self.assertEqual([point.ph for point in found.points], [self.nbs(), self.nbs()])
-
-    def test_where_the_water_takes_no_such_ph_the_hour_says_why(self):
-        Tank.objects.filter(pk=self.sea.pk).update(water_type='brackish', water_origin='salt_added')
-        self.sea.refresh_from_db()
-        self.steady(minutes=180)
-        found = trail.trail(self.sea, START, START + timedelta(hours=2))
-        self.assertEqual(found.points, [])
-        self.assertEqual(len(found.unworkable), 2)
-        self.assertTrue(all('not fresh water with salt added' in why for _at, why in found.unworkable))
-
-    def test_where_the_core_cannot_work_the_water_out_the_hour_says_the_cores_reason(self):
-        """The review of the water-chemistry audit, C5: it said "not sea water" for every failed conversion."""
-        self.steady(minutes=180)
-        with core_refuses_the_conversion():
-            found = trail.trail(self.sea, START, START + timedelta(hours=2))
-        self.assertEqual(found.points, [])
-        self.assertEqual([why for _at, why in found.unworkable], [
-            'No diagram: the sensor’s pH cannot be put on the NBS scale (a pH on the total scale is put on the NBS scale '
-            f'by the chemistry core, which cannot work this water out: {CORE_REFUSED}).'] * 2)
 
 
 class LiveTests(SeaWaterCase):

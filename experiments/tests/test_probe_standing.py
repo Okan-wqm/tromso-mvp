@@ -179,9 +179,9 @@ class ReadingTests(ProbeCase):
                 'end': wall(self.at(0)), **changes}
 
     def test_a_chart_draws_the_farms_days_and_says_the_rest_in_words(self):
-        answer = self.get('sensors:chart_data', self.window())
+        answer = self.get('sensors:charts', self.window(ui='next'))
         self.assertEqual(answer.status_code, 200)
-        drawn = answer.json()['chart']
+        drawn = answer.context['props']['chart']
         self.hides(answer.content.decode())
         self.assertEqual(drawn['withheld'], [[int(self.begins.timestamp()), int(self.ends.timestamp())]])
         self.assertEqual(drawn['withheld_text'], WORDS)
@@ -197,7 +197,7 @@ class ReadingTests(ProbeCase):
                 page = self.get('sensors:charts', self.window(ui=look)).content.decode()
                 self.hides(page)
                 self.assertIn(WORDS, page)
-        seen = self.get('sensors:chart_data', self.window(), user=self.lead).json()['chart']
+        seen = self.get('sensors:charts', self.window(ui='next'), user=self.lead).context['props']['chart']
         self.assertEqual((max(seen['buckets']['max']), 'withheld' in seen), (TRIALS, False))
 
     def test_the_farms_days_are_drawn_as_without_a_trial(self):
@@ -220,15 +220,15 @@ class ReadingTests(ProbeCase):
         self.assertIn('17.77', self.get('sensors:chart_csv', self.window(), user=self.lead).content.decode())
 
     def test_the_tanks_water_history_says_it_over_its_charts(self):
-        query = {'view': 'history', 'start': self.window()['start'], 'end': self.window()['end']}
-        answer = self.get('farm:water_unit_chart', query, args=[self.standing_tank.pk])
+        query = {'ui': 'next', 'start': self.window()['start'], 'end': self.window()['end']}
+        answer = self.get('farm:tank_water', query, args=[self.standing_tank.pk])
         self.assertEqual(answer.status_code, 200)
         self.hides(answer.content.decode())
-        (place,) = answer.json()['places']
+        (place,) = answer.context['props']['places']
         self.assertTrue(place['withheld'].startswith(WORDS))
         self.assertTrue(place['charts'][0]['withheld'])
-        self.assertNotIn('withheld', self.get('farm:water_unit_chart', query, args=[self.standing_tank.pk], user=self.lead)
-                         .json()['places'][0])
+        self.assertNotIn('withheld', self.get('farm:tank_water', query, args=[self.standing_tank.pk], user=self.lead)
+                         .context['props']['places'][0])
 
     def test_a_past_moment_inside_has_no_value_and_none_before_it_stands_for_it(self):
         number = self.probe.channel_no

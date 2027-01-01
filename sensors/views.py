@@ -11,10 +11,9 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import BinaryField, F
 from django.db.models.functions import Length, Substr
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.gzip import gzip_page
 from django.utils import formats, timezone
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _, gettext_lazy
@@ -23,15 +22,14 @@ from django.views.decorators.http import require_POST
 from alarms import read as alarms_read, services as alarm_services, sources as alarm_sources
 from core import dialogs, followed, navigation, ui
 from core.crud import DRAFT, Crossed, done, refusal_text, render_page
-from core.dates import read_moment
 from core.durations import window_said, window_said_lazy
-from farm.models import Equipment, System, Tank
+from farm.models import Equipment
 from farm.models.site import zone_of
-from farm.water import deffeyes, unshown
+from farm.water import unshown
 from core.query import paged
 from core.widgets import EXAMPLE, MomentInput
 
-from . import bindings, chart, credentials, heard, pages, quantities, read, services, trail, withheld
+from . import bindings, chart, credentials, heard, pages, quantities, read, services, withheld
 from .forms import DeviceMoveForm, on_site_clock, place_choices, place_of
 from .models import (AlarmEvent, Binding, Channel, ChannelStatus, Connection, Credential, DeadLetter, DeadReason,
                      Device, IngestStatus)
@@ -261,31 +259,20 @@ def chart_now(found, now):
             'channel': state.channel_no, **({'withheld': unshown.words()} if state.withheld else {})}
 
 
-@permission_required(READ, raise_exception=True)
-def chart_data(request):
-    """The Charts page's chart as data (the query of the page and of its CSV: a place, a quantity, a preset or from and
-    to), for the page behind `?ui=next`: what `charts` draws as SVG (sensors/chart.py `data`), the fish's limit bands for
-    a person who may read the water, the newest value of the channel, and the CSV's address. A query the form refuses
-    is answered 400 with the form's reasons, never an empty chart.
-
-    Compare: `compare` names a second place ("kind:pk", as `target`) and `compare_quantity` its quantity (the first's when
-    not given); its chart is read by the same `series` on EXACTLY the first one's window (one now, the same instants),
-    so the two share one time axis, with its own bands and newest value. A second place or quantity that is not one is
-    a 400, never a chart left out silently."""
-    form = ChartForm(request.GET or None)
-    found = chart_payload(request, form)
-    if 'errors' in found:
-        return JsonResponse(found, status=400)
-    return JsonResponse(found)
-
-
 def _errors(form):
     return {'errors': {name: [str(error) for error in errors] for name, errors in form.errors.items()}}
 
 
 def chart_payload(request, form):
-    """{'chart', 'now', 'compare', 'csv'} of a Charts query (`chart_data`, and the page in the new look), or {'errors'}
-    when the form or the compare refuses it."""
+    """{'chart', 'now', 'compare', 'csv'} of a Charts query, for the page in the new look: what `charts` draws as SVG
+    (sensors/chart.py `data`), the fish's limit bands for a person who may read the water, the newest value of the
+    channel, and the CSV's address. A query the form or the compare refuses gives {'errors'} with the reasons, never an
+    empty chart.
+
+    Compare: `compare` names a second place ("kind:pk", as `target`) and `compare_quantity` its quantity (the first's when
+    not given); its chart is read by the same `series` on EXACTLY the first one's window (one now, the same instants),
+    so the two share one time axis, with its own bands and newest value. A second place or quantity that is not one is
+    refused, never a chart left out silently."""
     if not form.is_bound or not form.is_valid():
         return _errors(form)
     data = form.cleaned_data
@@ -303,26 +290,6 @@ def chart_payload(request, form):
         answer['compare'] = {'chart': chart.data(second, str(other), chart_bands(request.user, other)),
                              'now': chart_now(second, now)}
     return answer
-
-
-@permission_required(READ, raise_exception=True)
-def target_charts(request):
-    """A window's charts (a monitoring card, a Deffeyes window): every quantity bound to a place over a preset time, the
-    manual samples as points; the presets reload the window."""
-    target = place_of(request.GET.get('target'))
-    if target is None:
-        raise Http404
-    key = request.GET.get('range') if request.GET.get('range') in dict(RANGES) else '24h'
-    now = timezone.now()
-    start = now - dict(RANGES)[key]
-    drawn = []
-    for code in read.bound_quantities(target, start, now):
-        found = read.series(target, code, start, now)
-        drawn.append({'quantity': found.quantity, 'svg': mark_safe(chart.draw(found, str(target))),
-                      'notes': chart.notes(found)})
-    base = f'{reverse("sensors:target_charts")}?{urlencode({"target": request.GET["target"]})}'
-    links = [{'label': window_said(span), 'url': f'{base}&range={each}', 'current': each == key} for each, span in RANGES]
-    return render(request, 'sensors/_target_charts.html', {'target': target, 'charts': drawn, 'links': links})
 
 
 def _live(request, is_next):
@@ -361,27 +328,6 @@ def live_part(request):
     """The values alone, as the page asks for them again (frontend/poll.ts, core.followed)."""
     is_next, _counted = followed.asked(request)
     return followed.answer(request, _live(request, is_next))
-
-
-@permission_required((READ, 'farm.view_watermeasurement'), raise_exception=True)
-def trail_points(request):
-    """The trail of a unit's or a system's water on the Deffeyes diagram over a preset time (A4), hour by hour, as JSON
-    for the card designer's chart: the hours drawn, the hours without every input, the hours whose pH and alkalinity
-    cannot go together and the hours whose water the core refuses, each with its reason (never drawn). It joins the sensors and the water
-    samples, so it needs the right to read both."""
-    target = place_of(request.GET.get('target'))
-    if not isinstance(target, (Tank, System)):
-        raise Http404
-    key = request.GET.get('range') if request.GET.get('range') in dict(RANGES) else '24h'
-    end = timezone.now().replace(minute=0, second=0, microsecond=0)
-    found = trail.trail(target, end - dict(RANGES)[key], end)
-    return JsonResponse({
-        'points': [{'at': point.at.isoformat(), 'temperature_c': point.temperature_c, 'ph': point.ph,
-                    'alkalinity_mg_l': point.alkalinity_mg_l, 'salinity_ppt': point.salinity_ppt, 'dic': point.dic,
-                    'alkalinity_meq': point.alkalinity_meq} for point in found.points],
-        'missing': [moment.isoformat() for moment in found.missing],
-        'impossible': [moment.isoformat() for moment in found.impossible],
-        'unworkable': [{'at': moment.isoformat(), 'why': why} for moment, why in found.unworkable]})
 
 
 # ---- moving a whole device (a portable probe) ------------------------------------------------------------------
@@ -655,58 +601,3 @@ def alarm_event_acknowledge(request, pk):
             alarm_services.acknowledge(alarm, request.user, app='console')
     messages.success(request, _('Alarm event acknowledged.'))
     return redirect(reverse('sensors:alarm_events'))
-
-
-def _frames_refused():
-    return JsonResponse({'error': _('Give a start before the end on the site’s clock, a step in seconds and a '
-                                    'cursor inside the range.')}, status=400)
-
-
-@gzip_page                 # owner amendment B4: the page compressed (geometry, no secret)
-@permission_required((READ, 'farm.view_watermeasurement'), raise_exception=True)
-def deffeyes_frames(request):
-    """A page of the Deffeyes replay of a unit's or a system's water (A6, A7, A8) as JSON for the player: `figures`, the
-    whole diagram of each different water of the page once (deffeyes.figure: the server's SVG draws the same with
-    deffeyes.render), and the frames as columns, frame i at `first` + i × `step_s`: its figure's index (None without a
-    diagram), the point, what was missing or why the water cannot be, and each input's value, origin, age and channel.
-    `start`/`end` on the site's clock (else `range` ending now, 7 days by default), `step` in seconds (snapped up to the
-    ladder), `cursor` the first frame of the page (0 by default; `next` gives the following page's, None after the last).
-    It joins the sensors and the water samples, so it needs the right to read both."""
-    target = place_of(request.GET.get('target'))
-    if not isinstance(target, (Tank, System)):
-        raise Http404
-    zone = read.zone_for(target)
-    try:
-        if request.GET.get('start') and request.GET.get('end'):
-            walls = [read_moment(request.GET[name]) for name in ('start', 'end')]   # core.dates: inside 1900-2100
-            if None in walls:
-                raise ValueError('Not a moment this page reads.')
-            start, end = (on_site_clock(wall, zone) for wall in walls)
-        else:
-            end = timezone.now().replace(minute=0, second=0, microsecond=0)
-            start = end - dict(RANGES).get(request.GET.get('range', ''), timedelta(days=7))
-        step = timedelta(seconds=int(request.GET.get('step') or 3600))
-        cursor = int(request.GET.get('cursor') or 0)
-    except (ValueError, OverflowError, ValidationError):     # OverflowError: a step longer than a timedelta holds
-        return _frames_refused()
-    try:
-        found = read.deffeyes_frames(target, start, end, step, cursor=cursor)
-    except (read.FramesRefused, OverflowError):              # the range's own fault; a fault of the water is not one
-        return _frames_refused()
-    frames = found.frames
-    return JsonResponse({
-        'plot': {'left': deffeyes.LEFT, 'top': deffeyes.TOP, 'size': deffeyes.PLOT},
-        'step_s': found.step.total_seconds(), 'tier': found.tier, 'total': found.total, 'cursor': found.cursor,
-        'next': found.next, 'first': frames[0].at.isoformat(), 'figures': found.figures,
-        'frames': {
-            'figure': [frame.figure for frame in frames],
-            'missing': [list(frame.missing) for frame in frames],
-            'impossible': [frame.impossible for frame in frames],
-            **{name: [None if frame.point is None else getattr(frame.point, name) for frame in frames]
-               for name in ('dic', 'alkalinity_meq', 'ph', 'co2_mg_l')},
-            'inputs': {code: {
-                'value': [frame.inputs[code].value if code in frame.inputs else None for frame in frames],
-                'origin': [frame.inputs[code].origin if code in frame.inputs else None for frame in frames],
-                'age_s': [frame.inputs[code].age_s if code in frame.inputs else None for frame in frames],
-                'channel': [frame.inputs[code].channel_no if code in frame.inputs else None for frame in frames]}
-                for code in read.REPLAY_INPUTS if any(code in frame.inputs for frame in frames)}}})

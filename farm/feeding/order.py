@@ -16,7 +16,8 @@ answers it for every page, kept by the projection's walk (farm/feeding/projectio
   farm/feeding/read.py count it).
 - The known limit: when only some of the day's meals were given and only some of the fish moved after them, the feed given
   still counts for the fish that stayed first (they are then shown to have more of their ration, the moved fish less).
-- What a person's walk may not read is not carried (core.sealing): feed eaten in a confidential tank stays there.
+- Feed eaten in a tank of confidential work is carried as any: the weight is the stock's, the same whoever looks; its kilos
+  are not said to a person who may not read the feeding (farm.feeding.read.project).
 - The book is not touched: a feeding's split among batches, FCR, the feed rate and the reports' feed are farm/feeding/fold.py's.
 
 This module keeps where the fish of the day's lines went; it knows nothing of rations. Pure: no database."""

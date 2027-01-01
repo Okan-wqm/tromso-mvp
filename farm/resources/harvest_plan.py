@@ -19,13 +19,13 @@ from core.crud import Resource
 from core.models import AuditLog
 from core.dates import read_day
 from core.find import matches
-from core.query import starting
+from core.query import chosen as chosen_records, starting
 
 from ..feeding import read as feeding_read
 from ..forms.harvest import FROM_ADDRESS, HandlingPlanItemForm, ProductionPlanForm, planned_kg
 from ..handling import check, fasting
 from ..harvest import enough, forecast, lists, read as harvest_read, views as harvest_views
-from ..models import HandlingPlanItem, ProductionPlan, Site, StockMovement, Tank
+from ..models import Batch, HandlingPlanItem, ProductionPlan, Site, StockMovement, Tank
 from ..models.harvest import PlanKind, PlanStatus
 from ..models.stock import MovementKind
 from ..stock import read as stock_read
@@ -120,18 +120,17 @@ class HandlingPlanItemResource(FromAddress, Resource):
     def filter_list(cls, request, objects):
         """The items the filters choose, each with what the list shows of it (computed, nothing stored)."""
         items = HandlingPlanItem.objects.all()                            # those the person may see (core.sealing)
-        sites = Site.objects.filter(pk__in=items.values('unit__production_department__site'))
-        units = Tank.objects.filter(pk__in=items.values('unit')).order_by('code')
+        choices = {'site': Site.objects.filter(pk__in=items.values('unit__production_department__site')).order_by('name'),
+                   'unit': Tank.objects.filter(pk__in=items.values('unit')).order_by('code')}
         chosen = {key: request.GET.get(key, '') for key in ('kind', 'status', 'site', 'unit', 'from', 'to')}
         if chosen['kind'] in PlanKind.values:
             objects = objects.filter(kind=chosen['kind'])
         else:
             chosen['kind'] = ''
-        for key, choices, lookup in (('site', sites, 'unit__production_department__site'), ('unit', units, 'unit')):
-            if chosen[key] in {str(pk) for pk in choices.values_list('pk', flat=True)}:
-                objects = objects.filter(**{lookup: chosen[key]})
-            else:
-                chosen[key] = ''
+        named = chosen_records(chosen, choices, {'site': Site.objects, 'unit': Tank.objects})
+        for key, lookup in (('site', 'unit__production_department__site'), ('unit', 'unit')):
+            if named[key] is not None:
+                objects = objects.filter(**{lookup: named[key]})
         for key, lookup in (('from', 'date__gte'), ('to', 'date__lte')):
             day = read_day(chosen[key], request)
             chosen[key] = day or ''          # a date: the input shows it as the language writes it
@@ -142,8 +141,8 @@ class HandlingPlanItemResource(FromAddress, Resource):
         else:
             chosen['status'] = ''
         return PlanRows(request, objects), {
-            'kinds': PlanKind.choices, 'statuses': PlanStatus.choices, 'sites': sites.order_by('name'),
-            'units': units, 'chosen': chosen, 'tabs': harvest_views.tabs(request, 'plan'),
+            'kinds': PlanKind.choices, 'statuses': PlanStatus.choices, 'sites': choices['site'],
+            'units': choices['unit'], 'chosen': chosen, 'tabs': harvest_views.tabs(request, 'plan'),
             'plan_harvest_url': f'{reverse(cls.url_name("create"))}?kind={PlanKind.HARVEST}',
             'plan_transport_url': f'{reverse(cls.url_name("create"))}?kind={PlanKind.TRANSPORT}',
         }
@@ -242,27 +241,28 @@ class ProductionPlanResource(FromAddress, Resource):
         return super().queryset().select_related('batch__species')
 
     @classmethod
+    def filtered_out(cls, request, everything):
+        """A row is a batch in stock, with a plan or without: a list a filter leaves empty is the filter's, whether a plan is set or not."""
+        return any(request.GET.get(key) for key in ('site', 'unit', 'batch'))
+
+    @classmethod
     def filter_list(cls, request, objects):
         """One row per batch in stock in each unit it is in, with its plan (or "Set target"), and the plans of
         batches no longer in stock. Searched by unit, batch or species; filtered by site, unit and batch (each in the
-        address, so a filtered view is a link; a value that names nothing offered is dropped)."""
+        address, so a filtered view is a link; a value that names nothing is dropped: core.query.named)."""
         plans = {plan.batch_id: plan for plan in objects}
         units = list(Tank.objects.select_related('production_department__site').order_by('code'))
         stock = stock_read.stock_of(units)
         last_fed = feeding_read.last_fed_in(stock)      # all the page shows of the feeding figures: no feeding walk
         sites = sorted({unit.production_department.site for unit in units if unit.pk in stock
                         and unit.production_department.site}, key=lambda site: site.name)
-        chosen_site = request.GET.get('site', '')
-        if chosen_site not in {str(site.pk) for site in sites}:
-            chosen_site = ''
         in_units = [unit for unit in units if unit.pk in stock and stock[unit.pk].counted]
         batches = sorted({share.batch.pk: share.batch for item in stock.values() for share in item.counted}.values(),
                          key=lambda batch: batch.code)
-        chosen_unit, chosen_batch = request.GET.get('unit', ''), request.GET.get('batch', '')
-        if chosen_unit not in {str(unit.pk) for unit in in_units}:
-            chosen_unit = ''
-        if chosen_batch not in {str(batch.pk) for batch in batches}:
-            chosen_batch = ''
+        params = {key: request.GET.get(key, '') for key in ('site', 'unit', 'batch')}
+        choices = {'site': sites, 'unit': in_units, 'batch': batches}
+        chosen_records(params, choices, {'site': Site.objects, 'unit': Tank.objects, 'batch': Batch.objects})
+        chosen_site, chosen_unit, chosen_batch = params.values()
         query = request.GET.get('q', '').strip()
         estimates = forecast.forecasts([(item.unit, share) for item in stock.values() for share in item.counted],
                                        {batch_id: plan.target_weight_g for batch_id, plan in plans.items()})
@@ -297,8 +297,8 @@ class ProductionPlanResource(FromAddress, Resource):
         if not chosen_site and not query and not chosen_unit and not chosen_batch:
             in_stock = stock_read.batches_in_stock()
             rows += [{'plan': plan, 'share': None} for batch_id, plan in plans.items() if batch_id not in in_stock]
-        return rows, {'sites': sites, 'chosen_site': chosen_site, 'units': in_units, 'chosen_unit': chosen_unit,
-                      'batches': batches, 'chosen_batch': chosen_batch, 'tabs': harvest_views.tabs(request, 'targets')}
+        return rows, {'sites': choices['site'], 'chosen_site': chosen_site, 'units': choices['unit'], 'chosen_unit': chosen_unit,
+                      'batches': choices['batch'], 'chosen_batch': chosen_batch, 'tabs': harvest_views.tabs(request, 'targets')}
 
 
 def share_row(request, unit, share, plan, fed, withdrawal, earliest):

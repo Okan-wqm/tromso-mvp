@@ -307,7 +307,9 @@ def page_props(request, plan, lines, sites, chosen, files):
     return L.page_props(
         request, label=_('Feed plan'), columns=columns(), rows=[row(line) for line in lines], filters=filters,
         notices=said, lines=[how_line(), rules_line(plan.need)],
-        empty={'title': _('Nothing to plan yet'), 'text': _('No feed is needed by a batch in stock, and none is on hand '
+        empty={'title': _('Nothing to plan at this site.'), 'text': None, 'add': None,
+               'link': {'href': reverse('inventory:feed_plan'), 'label': _('Clear filters')}} if chosen else {
+            'title': _('Nothing to plan yet'), 'text': _('No feed is needed by a batch in stock, and none is on hand '
                                                           'at a site.'), 'link': None, 'add': None})
 
 

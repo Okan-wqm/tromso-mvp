@@ -7,6 +7,7 @@ calendar the years here keep."""
 import re
 
 from django import forms
+from django.core.exceptions import ValidationError
 
 from . import dates, numbers
 
@@ -27,6 +28,38 @@ def number(value, *, least=0, most=LARGEST):
 def year(value):
     """A year of the calendar core.dates reads."""
     return number(value, least=dates.FIRST.year, most=dates.LAST.year)
+
+
+def named(value, offered, every):
+    """(the record a list's filter names in the address, or None; what the filter offers, that record among them, a list).
+    `offered`: the records the filter offers, often only those with a row on the list; `every`: all the person may see of the kind
+    (a queryset or a manager). A record without a row stays chosen, and the list is empty and says so: dropped, a link to a tank that was
+    never treated showed every tank's treatments, and so did the list once the last row of the tank chosen was voided. A
+    value that names nothing is dropped, and so is a record hidden from the person: the managers do not find it either, so the
+    two are told apart by nothing."""
+    offered = list(offered)
+    found = next((each for each in offered if str(each.pk) == value), None)
+    if found is None and value:
+        try:
+            found = every.filter(pk=value).first()
+        except (ValidationError, ValueError):           # no id at all
+            pass
+        if found is not None and str(found.pk) == value:
+            offered.append(found)
+        else:
+            found = None
+    return found, offered
+
+
+def chosen(params, choices, every):
+    """{key: the record the filter of that key names, or None} (`named`), for each key of `every`; `params` and `choices` are put right:
+    a value that names nothing is '', and what a filter offers is a list with the record chosen in it."""
+    found = {}
+    for key, among in every.items():
+        found[key], choices[key] = named(params[key], choices[key], among)
+        if found[key] is None:
+            params[key] = ''
+    return found
 
 
 def starting(form_class, params, names):

@@ -1,7 +1,7 @@
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core import listprops as L
-from core.crud import NONE, Resource, filter_by
+from core.crud import NONE, Resource, filter_by, offered
 
 from ..forms.lice_rule import LiceRuleForm
 from ..models import LiceRule, Site
@@ -33,7 +33,7 @@ class LiceRuleResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         objects, chosen_kind = filter_by(request, objects, 'kind', LiceRule.Kind.choices, 'kind')
-        sites = Site.objects.filter(lice_rules__is_deleted=False).distinct().order_by('name')
+        sites = offered(request, 'site', Site.objects.filter(lice_rules__is_deleted=False).distinct().order_by('name'))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'site', allow_none=True)
         return objects, {'kinds': LiceRule.Kind.choices, 'chosen_kind': chosen_kind, 'sites': sites, 'chosen_site': chosen_site,
                          'none_value': NONE, 'intro': INTRO}

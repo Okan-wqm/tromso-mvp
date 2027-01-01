@@ -8,7 +8,7 @@ from django.urls import path, reverse
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import formpanels, listprops, readable, sealing
-from core.crud import DRAFT, Resource, ResourceView, UpdateView, done, filter_by
+from core.crud import DRAFT, Resource, ResourceView, UpdateView, done, filter_by, offered
 
 from .. import words
 from ..feeding import curves, lists, protocols
@@ -55,7 +55,7 @@ class FeedingProtocolResource(Resource):
         objects = objects.annotate(in_force=sealing.visible_count(
             ProtocolAssignment, 'protocol', Q(valid_until__isnull=True) | Q(valid_until__gte=today),
             valid_from__lte=today))
-        species = Species.objects.filter(feeding_protocols__is_deleted=False).distinct().order_by('common_name')
+        species = offered(request, 'species', Species.objects.filter(feeding_protocols__is_deleted=False).distinct().order_by('common_name'))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', ProtocolStatus.choices, 'status')
         return objects, {'species_list': species, 'chosen_species': chosen_species,

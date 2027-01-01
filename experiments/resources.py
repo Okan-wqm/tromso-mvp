@@ -20,7 +20,7 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy, pgettext_lazy
 
 from core import already, dialogs, formpanels, listprops as L, sealing as core_sealing
-from core.crud import DRAFT, Resource, ResourceView, RowList, UpdateView, done, filter_by, is_modal, render_page
+from core.crud import DRAFT, Resource, ResourceView, RowList, UpdateView, done, filter_by, offered, is_modal, render_page
 from core.find import matching
 from core.models import AccessEvent, EntryKey
 from core.people import person_name
@@ -165,8 +165,8 @@ class ExperimentResource(Resource):
         if view == MINE:
             objects = objects.filter(members__user=request.user)       # one row a person: no duplicates
         # The choices are read through the experiments the person may see (core.sealing), never through a join.
-        sites = Site.objects.filter(pk__in=Experiment.objects.values('site')).order_by('name')
-        species = Species.objects.filter(pk__in=Experiment.objects.values('species')).order_by('common_name')
+        sites = offered(request, 'site', Site.objects.filter(pk__in=Experiment.objects.values('site')).order_by('name'))
+        species = offered(request, 'species', Species.objects.filter(pk__in=Experiment.objects.values('species')).order_by('common_name'))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'site_id')
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', Status.choices, 'status')

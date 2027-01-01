@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext as _, ngettext
 
-from core.crud import CreateView, done, filter_by
+from core.crud import CreateView, done, filter_by, offered
 
 from ..feeding import assignments
 from ..feeding.resolve import Resolver
@@ -92,14 +92,14 @@ class AssignmentTab:
     def filter_list(cls, request, objects):
         today, subject = local_today(), cls.model.SUBJECT
         live = cls.model.objects.filter(is_deleted=False)      # those the person may see (core.sealing)
-        sites = Site.objects.filter(pk__in=live.values('unit__production_department__site'))
+        sites = offered(request, 'site', Site.objects.filter(pk__in=live.values('unit__production_department__site')))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'unit__production_department__site')
-        units = Tank.all_objects.filter(pk__in=live.values('unit')).order_by('code')
+        units = offered(request, 'unit', Tank.all_objects.filter(pk__in=live.values('unit')).order_by('code'), Tank.all_objects)
         objects, chosen_unit = filter_by(request, objects, 'unit', units, 'unit_id')
-        batches = Batch.all_objects.filter(pk__in=live.values('batch')).order_by('-code')
+        batches = offered(request, 'batch', Batch.all_objects.filter(pk__in=live.values('batch')).order_by('-code'), Batch.all_objects)
         objects, chosen_batch = filter_by(request, objects, 'batch', batches, 'batch_id')
         # From `live` too, not a join on `assignments`: a trial's diet assigned only inside its cell is not offered.
-        subject_list = cls.subject_model.objects.filter(pk__in=live.values(subject)).order_by('name')
+        subject_list = offered(request, subject, cls.subject_model.objects.filter(pk__in=live.values(subject)).order_by('name'))
         objects, chosen_subject = filter_by(request, objects, subject, subject_list, f'{subject}_id')
         periods = [(IN_FORCE, _('In force today')), (PLANNED, _('Starting later')), (ENDED, _('Ended'))]
         chosen_period = request.GET.get('period', '')

@@ -1,7 +1,7 @@
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
-from core.crud import Resource, filter_by
+from core.crud import Resource, filter_by, offered
 
 from ..forms.health import HealthEventForm
 from ..health import controls, diseases, lists, notices, read as health_read, services
@@ -72,7 +72,7 @@ class HealthEventResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        sites = Site.objects.filter(pk__in=health_read.event_sites()).order_by('name')   # seen (core.sealing)
+        sites = offered(request, 'site', Site.objects.filter(pk__in=health_read.event_sites()).order_by('name'))   # seen (core.sealing)
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'site_id')
         objects, chosen_kind = filter_by(request, objects, 'kind', HealthEvent.Kind.choices, 'kind')
         states = [(OPEN, _('Open')), (CLOSED, pgettext_lazy('health event', 'Closed')), (NOTIFIABLE, _('Notifiable diagnosis'))]

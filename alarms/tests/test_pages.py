@@ -64,7 +64,7 @@ class PageTests(AlarmsCase):
         for look in ('classic', 'next'):
             with self.subTest(look=look):
                 page = self.client.get(reverse('alarms:alarm_list'), {'ui': look, 'state': 'all'})
-                self.assertContains(page, f'The alarms as they were at {timezone.localtime(timezone=company_zone()):%d.%m.%Y}')
+                self.assertContains(page, f'As of {timezone.localtime(timezone=company_zone()):%d.%m.%Y}')
                 self.assertContains(page, f'data-poll="{reverse("alarms:alarm_watch_notice")}"')
         self.assertContains(self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk])),
                             f'data-poll="{reverse("alarms:alarm_watch_notice")}"')

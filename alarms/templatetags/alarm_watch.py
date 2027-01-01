@@ -12,6 +12,7 @@ from django import template
 from django.conf import settings
 
 from .. import read, watch
+from ..resources import shift_notices
 from ..models import Channel
 from ..transports import connected_channels
 
@@ -31,4 +32,4 @@ def alarm_watch(promise=False, sent_note=False, live=False):
 @register.inclusion_tag('alarms/_empty_shifts.html', takes_context=True)
 def empty_shifts(context):
     user = context['request'].user
-    return {'empty_shifts': read.empty_shifts(planner=user) if read.plans_shifts(user) else []}
+    return {'said': shift_notices(read.empty_shifts(planner=user) if read.plans_shifts(user) else [])}

@@ -147,7 +147,7 @@ class OverseeTests(ReviewCase):
     def test_the_sharing_page_says_the_exception(self):
         self.client.force_login(self.lead)
         response = self.client.get(reverse('experiments:experiment_sharing', args=[self.experiment.pk]))
-        self.assertContains(response, 'The people whose role holds Oversee')
+        self.assertContains(response, 'People whose role holds Oversee')
 
     def test_the_card_has_the_leads_on_call_number_and_is_logged_against_the_experiment(self):
         Experiment.objects.filter(pk=self.experiment.pk).update(on_call_phone='+47 400 00 000')
@@ -667,7 +667,7 @@ class SafetyNetTests(ReviewCase):
                     self.assertContains(page, 'names people who do not hold Oversee', count=1)
         self.assertEqual(alarms_read.rules_naming_outsiders(), [named])
         drawn = render_to_string(RecipientRuleResource.list_above_next,
-                                 {'connected': {'push': True}, 'outsiders': [named]})
+                                 {'connected': {'push': True}, 'notices_over': RecipientRuleResource.notices([named], [])})
         self.assertIn('names people who do not hold Oversee', drawn)
 
     @override_settings(ALARM_TRANSPORTS=RECORDING)

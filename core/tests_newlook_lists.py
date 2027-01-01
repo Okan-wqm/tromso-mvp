@@ -222,7 +222,7 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                     self.assert_page_says_all(reverse('alarms:alarm_list'), language=language, island='list-page')
             _old, new = self.look_pages(reverse('alarms:alarm_list'))
         main = new[new.index('<main'):new.index('</main>')]
-        self.assertRegex(main, r'class="ui-notice" data-tone="critical" role="status" data-units-note>')
+        self.assertRegex(main, r'class="ui-notice" data-notice="units" data-tone="critical" role="alert">')
         self.assertIn('Alarm flood: 3 open', main)
         self.assertIn('<details class="ui-explain">', main)
         self.assertLess(main.index('Alarm flood'), main.index('data-island="list-page"'))

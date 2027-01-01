@@ -310,10 +310,12 @@ class StripAlarmsTests(AlarmsCase):
         for look in ('classic', 'next'):                                 # the Alarms page is not empty in either look
             listing = self.client.get(reverse('alarms:alarm_list'), {'ui': look}).content.decode()
             self.assertIn('No alarm is open.', listing)
+            at = listing.index('data-units-note' if look == 'classic' else 'data-notice="units"')
+            note = listing[at:listing.index('</p>', at)]                 # the sentence, and when it was so
             self.assertIn('On the Monitoring screen: 1 unit critical. 1 unit with critical or warning water has no open '
-                          'alarm.', listing)
-            self.assertNotIn('yet', listing[listing.index('data-units-note'):listing.index('</p>', listing.index('data-units-note'))])
-            self.assertIn(f'<a href="{monitor}">See them on Monitoring</a>', listing)
+                          'alarm.', note)
+            self.assertNotIn('yet', note)
+            self.assertIn(f'<a href="{monitor}">See them on Monitoring</a>', note)
 
     def test_the_alarms_page_says_nothing_of_units_when_none_needs_a_look(self):
         self.limits()

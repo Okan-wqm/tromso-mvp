@@ -80,7 +80,8 @@ def _listed(request, is_next, counted=''):
     shown = {'state': state, 'page': page.number, **({followed.COUNTED: listed.counted} if listed.counted else {})}
     if is_next:
         # the shared list page (alarms/pages.py), its safety lines first and the server's (alarms/_list_head_next.html)
-        context |= {'follow_head': 'alarms/_list_head_next.html',
+        context |= {'follow_head': 'alarms/_list_head_next.html', 'follow_foot': 'alarms/_list_foot_next.html',
+                    'flood_notices': pages.flood_notices(context['floods']),
                     'props': pages.alarm_list_props(request, page, state, context['title'], can_acknowledge)}
     template = 'crud/_list_part_next.html' if is_next else 'alarms/_alarm_list.html'
     return {**context, 'follow': followed.follow(request, 'alarms:alarm_list_part', template, is_next, **shown)}
@@ -125,6 +126,7 @@ def alarm_list(request):
     context = {**_listed(request, is_next), 'units_note': units_note(request.user)}
     if is_next:
         return render_page(request, 'crud/list_next.html', {**context, 'group': context['eyebrow'],
+                                                            'units_notices': pages.units_notices(context['units_note'], context['as_of']),
                                                             'list_above': 'alarms/_list_above_next.html'})
     return render_page(request, 'alarms/alarm_list.html', context)
 

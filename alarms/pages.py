@@ -22,8 +22,7 @@ DASH = '–'
 # What is said of an alarm with no notification that is not for want of anybody to notify (read.mark_untold).
 UNTOLD = {'critical': gettext_lazy('Through its critical alarm'), 'next': gettext_lazy('Whom to notify is being worked out')}
 MOST_PEOPLE = 10            # the people What opens most names above its lines (each line names its own, all of them)
-TUNED = gettext_lazy('How long a value must hold before it is an alarm, and how far back it must come before the alarm clears, '
-                     'are set for all of them:')
+TUNED = gettext_lazy('How long a value must hold before it is an alarm, and how far it must come back to end it, are set here:')
 
 
 def moment(value, where):
@@ -34,6 +33,31 @@ def moment(value, where):
 def severity(alarm):
     """An alarm's severity as the classic page's badge: critical in red, any other as a warning."""
     return L.chip('critical' if alarm.severity == 'critical' else 'warning', alarm.get_severity_display())
+
+
+def units_notices(note, at):
+    """What the Alarms page says of the units that need a look on Monitoring (`note`: alarms.views.units_note), as they were at
+    `at`: [] when none does."""
+    if not note:
+        return []
+    monitoring = (note['url'], _('See them on Monitoring')) if note['url'] else None
+    dated = _('As it was at %(at)s.') % {'at': moment(at, None)}
+    if note.get('failed'):
+        return [L.notice('units-unread', 'critical', _('The units that need a look could not be read here.'), link=monitoring, detail=dated)]
+    status, said = note['status'], [_('On the Monitoring screen: %(units)s.') % {'units': note['text']}]
+    if note['unalarmed']:
+        said.append(ngettext('%(count)s unit with critical or warning water has no open alarm.',
+                             '%(count)s units with critical or warning water have no open alarm.', note['unalarmed'])
+                    % {'count': note['unalarmed']})
+    return [L.notice('units', status, ' '.join(said), link=monitoring, detail=dated)]
+
+
+def flood_notices(floods):
+    """Each flood of open alarms of one kind (alarms.floods), a warning each."""
+    return [L.notice('flood', 'warning', _('Alarm flood: %(size)s open %(severity)s alarms of one kind since %(since)s.') % {
+        'size': flood.size, 'severity': flood.alarms[0].get_severity_display(), 'since': moment(flood.since, flood.alarms[0].site)},
+        items=[flood.alarms[0].about], detail=_('Each is listed below; a person gets one message for them. The first:'))
+        for flood in floods]
 
 
 def shown(state):
@@ -198,17 +222,12 @@ def most_props(request, context):
                                 more=L.details(_('Who'), line['who']) if line['who'] else None),
     }, [L.link(*line['lead'], labelled=True)] if line['lead'][0] else ())
         for line in context['lines']]
-    notices = [L.notice('counted', 'info', context['said'], whole=True)]
-    if context['clipped']:
-        notices.append(L.notice('clipped', 'warning', context['clipped']))
-    if context['people']:
-        notices.append(L.notice('people', 'info', whole=True, **context['people']))
-    if context['tuned']:
-        notices.append(L.notice('tuned', 'info', TUNED, link=context['tuned'][0], more=context['tuned'][1:]))
     return L.page_props(
         request, label=context['title'], columns=[L.column(*each) for each in most_columns()], rows=rows,
         filters=[shown(context['state']), L.day('from', _('From'), context['first']), L.day('to', _('To'), context['last'])],
-        notices=notices, empty=_('No alarm opened on these days.'), page=context['page'], pager_query=context['pager_query'])
+        notices=[L.notice('clipped', 'warning', context['clipped'])] if context['clipped'] else (), lines=[context['said']],
+        how=[L.how(**context['people'])] if context['people'] else (),
+        foot=[L.foot(TUNED, *context['tuned'])] if context['tuned'] else (), empty=_('No alarm opened on these days.'), page=context['page'], pager_query=context['pager_query'])
 
 
 def snoozes_props(request, page, in_force, label):
@@ -238,6 +257,7 @@ def snoozes_props(request, page, in_force, label):
     }) for snooze in page.object_list]
     return L.page_props(
         request, label=label, columns=columns, rows=rows,
-        notices=[L.notice('help', 'info', _('A snoozed alarm is still raised, kept and cleared; nobody is notified of it and '
-                                            'it is not escalated until the snooze ends. Snooze an open alarm on its page.'))],
+        how=[L.how(_('The alarm is still raised, kept and cleared. Nobody is notified of it, and it goes to nobody else, until the snooze '
+                     'ends.'), _('What a snooze does'), figures=False),
+             L.how(_('On the page of an open alarm.'), _('Where to snooze'), figures=False)],
         empty=_('No alarm has been snoozed.'), page=page)

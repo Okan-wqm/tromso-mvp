@@ -6313,7 +6313,8 @@
       "tests": [
         "core/tests_versions.py",
         "farm/tests/test_migration_row_versions.py",
-        "farm/tests/test_production_plan.py"
+        "farm/tests/test_production_plan.py",
+        "experiments/tests/test_standing_rows.py"
       ]
     },
     {
@@ -6662,7 +6663,8 @@
         "core/tests_date_inputs.py",
         "core/tests_versions.py",
         "farm/tests/test_migration_fast_maximum.py",
-        "farm/tests/test_migration_row_versions.py"
+        "farm/tests/test_migration_row_versions.py",
+        "experiments/tests/test_standing_rows.py"
       ]
     },
     {
@@ -11675,6 +11677,7 @@
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_sealing_schema.py",
+        "experiments/tests/test_standing_rows.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_survival.py",
         "experiments/tests/test_tasks_out_of_sight.py",
@@ -13249,6 +13252,7 @@
         "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_sharing.py",
+        "experiments/tests/test_standing_rows.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_survival.py",
         "experiments/tests/test_tasks_out_of_sight.py",
@@ -18633,6 +18637,7 @@
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
+        "experiments/tests/test_standing_rows.py",
         "experiments/tests/test_treatments_company_sealed.py",
         "experiments/tests/test_university.py",
         "experiments/tests/test_write_paths_sealed.py",
@@ -28191,12 +28196,14 @@
           "read_by": [
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/models"
           ],
           "shown_at": [
             "the read page of protocol assignments",
             "experiments",
-            "farm"
+            "farm",
+            "farm/feeding"
           ],
           "unread": "",
           "unseen": ""
@@ -28243,11 +28250,13 @@
           "read_by": [
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/models"
           ],
           "shown_at": [
             "experiments",
-            "farm"
+            "farm",
+            "farm/feeding"
           ],
           "unread": "",
           "unseen": ""
@@ -28563,6 +28572,7 @@
         "experiments/tests/test_moved_out_weight.py",
         "experiments/tests/test_one_clock.py",
         "experiments/tests/test_sealed_joins.py",
+        "experiments/tests/test_standing_rows.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_withheld_assignments.py",
         "experiments/tests/test_write_paths_sealed.py",
@@ -38449,7 +38459,9 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_unit_assignment_species.py",
-        "inventory/tests/test_feed_plan.py"
+        "inventory/tests/test_feed_plan.py",
+        "experiments/tests/test_standing_rows.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -38715,7 +38727,8 @@
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
-        "inventory/tests/test_feed_plan.py"
+        "inventory/tests/test_feed_plan.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -39150,7 +39163,8 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_unit_assignment_species.py",
-        "inventory/tests/test_feed_plan.py"
+        "inventory/tests/test_feed_plan.py",
+        "experiments/tests/world.py"
       ]
     },
     {

@@ -1439,6 +1439,14 @@ msgid "%(first)s to %(last)s"
 msgstr "%(first)s til %(last)s"
 
 #, python-format
+msgid "%(first)s, until %(last)s"
+msgstr "%(first)s, til %(last)s"
+
+#, python-format
+msgid "%(first)s, with no last day"
+msgstr "%(first)s, uten siste dag"
+
+#, python-format
 msgid "%(first)s–%(last)s of %(total)s"
 msgstr "%(first)s–%(last)s av %(total)s"
 
@@ -3907,6 +3915,13 @@ msgstr ""
 
 msgid "A feeding table has at least one band."
 msgstr "En fôringstabell har minst én vektklasse."
+
+msgid ""
+"A feeding table or temperature profile of these days is not shown to you, so the plan over them "
+"is not."
+msgstr ""
+"En fôringstabell eller temperaturprofil for disse dagene vises ikke for deg, og derfor heller "
+"ikke planen over dem."
 
 #, python-format
 msgid "A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs."
@@ -16729,6 +16744,12 @@ msgstr "Ikke satt"
 
 msgid "Not set up for reports"
 msgstr "Ikke satt opp for rapporter"
+
+msgid "Not shown to you. It stays as it is: the last day can be set."
+msgstr "Vises ikke for deg. Den blir stående som den er: siste dag kan settes."
+
+msgid "Not shown to you: the row has ended. Assign another from a later day."
+msgstr "Vises ikke for deg: raden er avsluttet. Tildel en ny fra en senere dag."
 
 #, python-format
 msgid "Not shown: %(why)s."
@@ -29878,6 +29899,9 @@ msgstr "innsendt rapportinnhold"
 msgid "filed report contents"
 msgstr "innsendte rapportinnhold"
 
+msgid "first day not shown"
+msgstr "første dag vises ikke"
+
 msgid "five-minute summaries"
 msgstr "femminuttssammendrag"
 
@@ -30136,6 +30160,9 @@ msgstr "laboratorium"
 #, python-format
 msgid "last day confirmed by %(name)s, %(date)s"
 msgstr "siste dag bekreftet av %(name)s, %(date)s"
+
+msgid "last day not shown"
+msgstr "siste dag vises ikke"
 
 #, python-format
 msgid "last fed %(date)s (%(at)s)"

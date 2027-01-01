@@ -1451,6 +1451,14 @@ msgid "%(first)s to %(last)s"
 msgstr "%(first)s – %(last)s"
 
 #, python-format
+msgid "%(first)s, until %(last)s"
+msgstr "%(first)s, %(last)s tarihine kadar"
+
+#, python-format
+msgid "%(first)s, with no last day"
+msgstr "%(first)s, son günü olmadan"
+
+#, python-format
 msgid "%(first)s–%(last)s of %(total)s"
 msgstr "%(first)s–%(last)s / %(total)s"
 
@@ -3932,6 +3940,13 @@ msgstr ""
 
 msgid "A feeding table has at least one band."
 msgstr "Bir yemleme tablosunda en az bir ağırlık aralığı olmalı."
+
+msgid ""
+"A feeding table or temperature profile of these days is not shown to you, so the plan over them "
+"is not."
+msgstr ""
+"Bu günlerin bir yemleme tablosu ya da sıcaklık profili size gösterilmiyor, bu yüzden bu günleri "
+"kapsayan plan da gösterilmiyor."
 
 #, python-format
 msgid "A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs."
@@ -16786,6 +16801,12 @@ msgstr "Girilmedi"
 
 msgid "Not set up for reports"
 msgstr "Raporlar için kurulmamış"
+
+msgid "Not shown to you. It stays as it is: the last day can be set."
+msgstr "Size gösterilmiyor. Olduğu gibi kalır: son gün belirlenebilir."
+
+msgid "Not shown to you: the row has ended. Assign another from a later day."
+msgstr "Size gösterilmiyor: satır sona erdi. Daha sonraki bir günden başlayan yeni bir atama yapın."
 
 #, python-format
 msgid "Not shown: %(why)s."
@@ -29958,6 +29979,9 @@ msgstr "sunulan rapor içeriği"
 msgid "filed report contents"
 msgstr "sunulan rapor içerikleri"
 
+msgid "first day not shown"
+msgstr "ilk gün gösterilmiyor"
+
 msgid "five-minute summaries"
 msgstr "beş dakikalık özetler"
 
@@ -30216,6 +30240,9 @@ msgstr "laboratuvar"
 #, python-format
 msgid "last day confirmed by %(name)s, %(date)s"
 msgstr "son günü onaylayan: %(name)s, %(date)s"
+
+msgid "last day not shown"
+msgstr "son gün gösterilmiyor"
 
 #, python-format
 msgid "last fed %(date)s (%(at)s)"

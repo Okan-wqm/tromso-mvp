@@ -261,6 +261,28 @@ def as_recorded(units, batch_ids, first, last, moment):
             'fasting': lambda unit_id, day: fasts.get((unit_id, day))}
 
 
+def table_withheld(policy, unit_id, batch_id, first, last):
+    """Whether a plan of the batch in the unit from `first` to `last` comes to a day whose table is withheld from the person
+    looking, so that nothing calculated over those days can be shown: a day that has come inside a cell hidden from them, on
+    which no table they may read feeds the fish, or a table or a temperature profile begins or ends (core.sealing.
+    withheld_days). The farm's own table that stood over the cell is read over it as without the cell (EXP-LATE-1)."""
+    cells = [(begins, min(ends, today)) for begins, ends, today in
+             sealing.hidden_cells(ProtocolAssignment).get(str(unit_id), ()) if begins <= min(last, today) and ends >= first]
+    if not cells:
+        return False
+    changes = {getattr(row, name) for row in policy.assigned() if row.unit_id in (unit_id, None)
+               and row.batch_id in (batch_id, None) for name in row.withheld}
+    until = min(last, max(ends for _begins, ends in cells))
+    for day in (first + timedelta(days=each) for each in range((until - first).days + 1)):
+        fed = policy.resolve(unit_id, batch_id, day)[0] is not None
+        if any(begins <= day <= ends for begins, ends in cells):
+            if day in changes or not fed:
+                return True
+        elif not fed:
+            return False                                # the plan stops here, on a day they read
+    return False
+
+
 def ration_moment(unit, day, now):
     """The moment a unit's ration of `day` reads its temperature at: `now` for its today (and a day after it), the end of
     the day for a day before it."""

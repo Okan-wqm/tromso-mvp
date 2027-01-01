@@ -293,7 +293,7 @@ def empty(view, context):
                 'link': {'href': context['list_url'], 'label': _('Show all %(plural)s') % {'plural': r.plural}}, 'add': None}
     if context.get('filtered_out'):
         return {'title': _('No %(plural)s match these filters') % {'plural': r.plural}, 'text': None,
-                'link': {'href': context['list_url'], 'label': _('Clear filters')}, 'add': None}
+                'link': context.get('way_back'), 'add': None}
     return {'title': _('No %(plural)s yet') % {'plural': r.plural},
             'text': str(r.empty_text) if r.empty_text else _('Add the first %(name)s.') % {'name': r.name},
             'link': None,

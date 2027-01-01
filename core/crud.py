@@ -728,6 +728,9 @@ class Resource:
     list_next_props = None    # its island's props, when the page is an island: (view, objects, context) -> dict
     search_placeholder = ''
     empty_text = ''
+    # For a list that opens on a part of its records (a tab, the last days): the query that shows them all, '' where no one
+    # query does. None: it opens on all of them, so an empty one has none yet.
+    all_at = None
 
     # --- names derived from the model -------------------------------------------------------
     @classmethod
@@ -943,9 +946,21 @@ class Resource:
         """Whether a list without a row is empty by what its address chose (a filter, a tab) and not because there is nothing
         of its kind yet (FAC-9: a filter nothing matched said "No units yet"). `everything`: the list before the search and
         the filters, as the person may reach it."""
-        if not any(value for key, value in request.GET.items() if key not in ('q', 'page', LOOK)):
+        if cls.all_at is None and not cls.filters_asked(request):
             return False
         return everything.exists() if isinstance(everything, models.QuerySet) else bool(everything)
+
+    @staticmethod
+    def filters_asked(request):
+        return any(value for key, value in request.GET.items() if key not in ('q', 'page', LOOK))
+
+    @classmethod
+    def way_back(cls, request, list_url):
+        """The link a list its filters left empty leads back with, {'href', 'label'}: to all its records where it opens on a
+        part of them (`all_at`), else to the list without its filters; None when it stands there already."""
+        if cls.all_at:
+            return {'href': f'{list_url}?{cls.all_at}', 'label': _('Show all %(plural)s') % {'plural': cls.plural}}
+        return {'href': list_url, 'label': _('Clear filters')} if cls.filters_asked(request) else None
 
     @classmethod
     def list_filters(cls, view, context):
@@ -1117,6 +1132,7 @@ class ListView(ResourceView):
         # What a new search keeps, as pairs: a template's `request.GET.items` is the parameter named items, if one is given.
         context = self.context(objects=objects, query=query, page=page, pager_query=kept.urlencode(),
                                filtered_out=not objects and self.resource.filtered_out(request, everything),
+                               way_back=self.resource.way_back(request, self.url('list')),
                                kept=[(key, value) for key, values in kept.lists() if key != 'q' for value in values], **filters)
         if self.resource.list_rows is not None and is_next(request):
             # The new look's list page (core/listprops.py): the same rows, read by the same view, drawn by the island.

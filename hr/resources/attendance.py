@@ -116,6 +116,7 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
     # --- the list in the new look (core/listprops.py), the words of hr/attendance_list.html -------------------------
     search_placeholder = _('Search by name or number')
     empty_text = _('The clock-ins of your team in these days appear here.')
+    all_at = ''                     # it opens on the last days; the two dates above ask for others
 
     @classmethod
     def list_filters(cls, view, context):

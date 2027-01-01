@@ -36,7 +36,7 @@
   <p>{% trans "Try another search." %} <a href="{{ list_url }}">{% blocktrans trimmed %}Show all {{ plural }}{% endblocktrans %}</a></p>
   {% elif filtered_out %}
   <h2>{% blocktrans trimmed %}No {{ plural }} match these filters{% endblocktrans %}</h2>
-  <p><a href="{{ list_url }}">{% trans "Clear filters" %}</a></p>
+  {% if way_back %}<p><a href="{{ way_back.href }}">{{ way_back.label }}</a></p>{% endif %}
   {% else %}
   <h2>{% blocktrans trimmed %}No {{ plural }} yet{% endblocktrans %}</h2>
   <p>{% block empty_text %}{% blocktrans trimmed %}Add the first {{ name }}.{% endblocktrans %}{% endblock %}</p>

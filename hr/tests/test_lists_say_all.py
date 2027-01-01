@@ -1,5 +1,6 @@
 """What the lists of people, plans and leave leave out, or used to: they show the newest and page to the rest, keep the
 search on every link, and say what is not on them (HR-12 to HR-19)."""
+import re
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
@@ -71,6 +72,44 @@ class NewestLeaveTests(PlanCase):
             self.assertIn('tab=all', page.context['pager_query'])
             self.assertIn('q=ola', page.context['pager_query'])
             self.assertContains(page, 'page=2')
+
+
+class NoneInThisPartTests(PlanCase):
+    """A list that opens on a part of its records said "No leave requests yet" when that part was empty."""
+
+    def said(self, route, **query):
+        """What the empty list says in each look: (title, the address it leads to or None)."""
+        url, found = reverse(f'hr:production_{route}_list'), set()
+        for ui in LOOKS:
+            page = self.client.get(url, {**query, 'ui': ui})
+            context = page.context
+            if ui == 'next':
+                empty = context['props']['empty']
+                found.add((empty['title'], empty['link'] and empty['link']['href']))
+            else:
+                title = re.search(r'<div class="empty">.*?<h2>(.*?)</h2>', page.content.decode(), re.S).group(1)
+                back = context['way_back'] if context['filtered_out'] else None
+                found.add((title, back and back['href']))
+                if back:
+                    self.assertContains(page, f'href="{back["href"]}"')
+        self.assertEqual(len(found), 1, 'the two looks say the same')
+        return found.pop()
+
+    def test_leave_with_none_waiting(self):
+        self.client.force_login(self.lead)
+        self.assertEqual(self.said('leaverequest'), ('No leave requests yet', None))
+        services.decide_leave(self.lead, services.file_leave(self.lead, self.person, self.annual, d(9), d(9)), True)
+        self.assertEqual(self.said('leaverequest'),
+                         ('No leave requests match these filters', f'{reverse("hr:production_leaverequest_list")}?tab=all'))
+
+    def test_attendance_with_none_in_the_last_days(self):
+        self.client.force_login(self.lead)
+        self.assertEqual(self.said('attendancerecord'), ('No attendance records yet', None))
+        long_ago = at(MON, 6) - timedelta(days=60)
+        AttendanceRecord.objects.create(employee=self.person, clock_in=long_ago, clock_out=long_ago + timedelta(hours=8), via='self')
+        self.assertEqual(self.said('attendancerecord'), ('No attendance records match these filters', None))
+        self.assertEqual(self.said('attendancerecord', to='2020-01-01'),
+                         ('No attendance records match these filters', reverse('hr:production_attendancerecord_list')))
 
 
 class SearchKeptTests(PlanCase):

@@ -227,6 +227,7 @@ class LeaveRequestResource(services.PersonFirst, Resource):
     # --- the list in the new look (core/listprops.py), the words of hr/leave_list.html ------------------------------
     search_placeholder = _('Search by name or type')
     empty_text = _('Requests for leave of your team appear here, with who may approve them.')
+    all_at = 'tab=all'              # it opens on those waiting for a decision
     STATUS_CHIPS = {LeaveStatus.PENDING: 'hold', LeaveStatus.APPROVED: 'ok', LeaveStatus.REJECTED: 'critical'}
 
     @classmethod

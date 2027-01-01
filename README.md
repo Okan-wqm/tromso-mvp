@@ -10629,6 +10629,8 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
    A form opens in the classic look's dialog, which takes a page's content without its head; one that needs a script or a
    sheet of its own (the card designer) says `form_page = True` and is a page from every link. A class a dialog or a read
    page draws has its rule in `static/css/components.css`, never in one page's own sheet (`core/tests_page_sheets.py`).
+   A list that opens on a part of its records (Leave on those waiting, Attendance on the last days) says so with `all_at`,
+   the query that shows them all: its empty part then never reads "No leave requests yet" (`Resource.filtered_out`).
 3. **The permission matrix**: the area in `config/access.py`, so a role can be given it.
 4. **The menu entry** in `config/navigation.py`, in the right panel, under the right main heading
    (Setup for structure and reference lists, Operations for daily records) and group, with the read

@@ -176,6 +176,15 @@ MIDNIGHT_EXEMPT = {
 MIDNIGHT_EXEMPT_MOST = 2
 
 
+def _steady():
+    """The time now as a clock that never goes back: the machine's own, set right while a run goes, can (CI run 53178595818: a
+    share's revoke was dated before the share)."""
+    from datetime import timedelta
+    from time import monotonic
+    began, at = datetime.now(dt_timezone.utc), monotonic()
+    return lambda: began + timedelta(seconds=monotonic() - at)
+
+
 class MidnightClock:
     """The clock of a run with a midnight inside every test (`TEST_MIDNIGHT`): before a test's body (its class's data, its
     set-up) the clock reads just before the next midnight of `zone` after the run began, crawling (a thousandth of real
@@ -187,7 +196,7 @@ class MidnightClock:
 
     def __init__(self, zone, real=None):
         from datetime import time as day_time, timedelta
-        self._real = real or (lambda: datetime.now(dt_timezone.utc))
+        self._real = real or _steady()
         local = self._real().astimezone(zone)
         self.midnight = datetime.combine(local.date() + timedelta(days=1), day_time(0), tzinfo=zone)
         self._spent = 0.0       # real seconds spent before bodies so far

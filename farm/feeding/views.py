@@ -440,8 +440,8 @@ def record_feeding(request, pk):
                 # is, from their last feeding; a cleaner fish's feeding is not the salmon's (the handling check's rule, D-1)
                 broken = fast_broken(unit, record.date, read.fed_moment(record), record.target)
                 if broken is not None:
-                    messages.warning(request, broken.broken_text(
-                        read.last_fed_at(unit, broken.on, batch=broken.item.batch).moment))
+                    last = read.last_fed_at(unit, broken.on, batch=broken.item.batch)
+                    messages.warning(request, broken.broken_text(None if last.hidden else last.moment))
                 if record.feed.feed_type == Feed.Type.MEDICATED and not health_withdrawal.covered(record):
                     # Medicated feed holds the fish with an unknown withdrawal until its treatment is recorded.
                     messages.warning(request, _('No in-feed treatment covers this day: record it under Health › '

@@ -307,8 +307,9 @@ def share_row(request, unit, share, plan, fed, withdrawal, earliest):
     that hold the unit's fish today (check.in_force: the unit's, of every batch in it, S-02; None: not checked);
     `earliest`: the batch's check.Earliest there (all three read for the page at once)."""
     today = local_today(unit)
-    row = {'unit': unit, 'share': share, 'plan': plan, 'last_fed': fed.record.date if fed else None,
-           'today': today, 'withdrawal': withdrawal, 'earliest': earliest,
+    hidden = bool(fed and fed.hidden)               # in a cell the person may not read: said so, without its day
+    row = {'unit': unit, 'share': share, 'plan': plan, 'last_fed': fed.record.date if fed and not hidden else None,
+           'last_fed_hidden': hidden, 'today': today, 'withdrawal': withdrawal, 'earliest': earliest,
            'expected': share.batch.expected_harvest_date, 'plan_harvest_url': '',
            'growth_url': reverse('farm:production_plan', args=[unit.pk, share.batch.pk]),
            'batch_plan_url': f'{reverse("farm:batch_plan")}?{urlencode({"batch": share.batch.pk})}'}

@@ -281,6 +281,8 @@ html[data-ui="next"] .is-next .monitor-stock > .row-sub:first-child { color: var
 html[data-ui="next"] .is-next .monitor-figures > div { container-type: inline-size; padding: .615em .77em; }
 html[data-ui="next"] .is-next .monitor-figures > div > dd { font-size: clamp(calc(var(--fs-body) / var(--k, 1)), 13cqi, 1.538em); line-height: 1.1; white-space: nowrap; }
 html[data-ui="next"] .is-next .monitor-figures-more > div > dd { font-size: 1.308em; line-height: 1.1; white-space: nowrap; }
+/* (why a figure is not shown, under its dash: words, which wrap in their cell; FED-LATE-2) */
+html[data-ui="next"] .is-next .monitor-figures-more > div > dd.row-sub { font-size: var(--fs-caption); line-height: 1.3; white-space: normal; }
 /* a value of its own (the Operator view's oxygen and temperature): one box, its figure large when the template says */
 html[data-ui="next"] .is-next .monitor-value { grid-template-columns: minmax(0, 1fr); }
 html[data-ui="next"] .is-next .monitor-value.is-large dd:first-of-type { font-size: 2.6em; font-weight: 700; }
@@ -357,6 +359,7 @@ html[data-ui="next"] .is-next .monitor-rows { margin: 0; }
 html[data-ui="next"] .is-next .monitor-rows > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2em .9em; padding: .3em 0; border-top: 1px solid var(--line-hair); }
 html[data-ui="next"] .is-next .monitor-rows dt { color: var(--text-3); }
 html[data-ui="next"] .is-next .monitor-rows dd { margin: 0 0 0 auto; font-weight: 600; text-align: right; }
+html[data-ui="next"] .is-next .monitor-rows dd.row-sub { flex-basis: 100%; font-weight: 400; }
 /* The water: a row a value, its name, the figure (in its status's tone, with its glyph) and where it came from and
    how old; each sampling point of "every active point" a hairline box under its name on the sunken tone. */
 html[data-ui="next"] .is-next .monitor-point .metrics { display: block; border: 0; }

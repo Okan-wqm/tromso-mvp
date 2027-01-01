@@ -2359,7 +2359,8 @@ need their own days.
 (`farm/feeding/read.py`; the walk is `farm/feeding/fold.py`, one pass over the stock fold):
 
 - **Last fed**: the latest day of a record in the current stay of the unit's fish (Today, Yesterday or
-  the date). A unit's figures are its production fish's, and its cleaner fish's when they are alone in it (last fed, fed
+  the date), "in confidential work" without its day where it was given in a cell the person may not read (FED-LATE-2).
+  A unit's figures are its production fish's, and its cleaner fish's when they are alone in it (last fed, fed
   today, the last 7 days, the feed rate, the FCR: `read.own_shares`; FED-3).
 - **bFCR** (biological) = feed / biological gain, **eFCR** (economic) = feed / economic gain, over a
   window from the first measured point of the fish's stay in the unit (their stocking, or fish graded in)
@@ -5960,6 +5961,26 @@ Before the hotfix the walk asked that tank's ration with the tank missing among 
 Production plans failed (a 500) for everyone outside the work (REVIEW-6 F6-3); leaving the tank out instead gave those
 fish a stale estimate with no growth, said nowhere (sealing-hotfix REVIEW-1 H-1). `experiments/tests/test_hidden_lineage.py`
 holds the person's estimate, the meal board's ration and Production plans' estimate to the system's.
+
+**A figure that rests on feed or fish hidden from the person is not said as if it were whole** (FED-LATE-2). A tank back from
+a trial's cell with its fish showed a person outside the trial a bFCR of the feed of the other days alone over the whole
+growth (0.60 where the fish's was 1.40), a week's feed and a feed rate without the cell's days, an older feed as the one in
+use, and a last feeding from before the cell, so a harvest the day after it was let through as fasted for days. The walk is as
+stored for everyone (`feeding.read.figures`), and each figure is the stock's own or is withheld in words:
+
+| Figure | To a person outside the trial |
+|---|---|
+| bFCR, eFCR, the window with its feed and growth (Production units, the drawer, the cards) | withheld, "part of this stay is in confidential work", when a feeding or a stock line of the window's days is hidden (`LinesSeen.between`): the stock's own, less the feed they may read, is the feed of the cell. A window wholly before or after the cell is everyone's. A unit of two batches with one of them withheld says no FCR of its own |
+| the feed of a batch's stay (the drawer) | withheld likewise, when a feeding of the stay is hidden |
+| the last 7 days' feed and the feed rate (the drawer, the cards) | withheld, "part of these days is in confidential work", when one of the days was fed, or held fish, in the cell |
+| the feed in use | withheld when the latest feeding of the stay is hidden |
+| last fed (the units list, the drawer, the cards, the meal board, Production plans, the sentence after a save) | "in confidential work", without its day, hour or unit (`LastFed.hidden`) |
+| the fast before a harvest, a transport or a treatment, and the earliest suitable date | the stock's own, whoever asks, as a medicine withdrawal is: too short a fast is asked about, the earliest date is the true one; when, where and how long before is not said |
+| a measured point of the growth plan | none of a day in the cell |
+
+The overview's feed cards and the totals of the feeding lists stay what they are: the sum of the records the person may read,
+which those lists show. `experiments/tests/test_feed_figures_sealed.py` holds each of them in both looks, for people outside the
+trial and for those who read it.
 
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the

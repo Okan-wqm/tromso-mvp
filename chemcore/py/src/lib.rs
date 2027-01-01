@@ -1,6 +1,7 @@
 //! The Python module `chemcore`: a thin skin over `chemcore_core`. Only `farm/water/native.py` imports it.
 //! Errors become the exception Python's formulas raised at the same place (ValueError, ZeroDivisionError,
-//! OverflowError); a non-finite input or result is `chemcore.NonFiniteError` (a ValueError): never a NaN as a number.
+//! OverflowError); a non-finite input or result is `chemcore.NonFiniteError` (a ValueError): never a NaN as a number,
+//! alone (`ok`) or anywhere in an answer of several (`finished`).
 use chemcore_core::analysis as a;
 use chemcore_core::chemistry as c;
 use chemcore_core::dosing as d;
@@ -10,10 +11,11 @@ use chemcore_core::geometry as g;
 use chemcore_core::num::ChemError;
 use chemcore_core::plots as pl;
 use chemcore_core::scale as sc;
+use pyo3::BoundObject;
 use pyo3::create_exception;
 use pyo3::exceptions::{PyOverflowError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyTuple};
+use pyo3::types::{PyDict, PyFloat, PyList, PyTuple};
 
 create_exception!(
     chemcore,
@@ -46,7 +48,8 @@ fn err(error: ChemError) -> PyErr {
              are at least the alkalinity (or a DIC below 0 was given)",
         ),
         ChemError::SeawaterScale => SeawaterScaleError::new_err(
-            "a pH on the total, the seawater or the free scale is taken for sea water of 5 permil or more only (the \n             sea path's constants alone): give the NBS pH",
+            "a pH on the total, the seawater or the free scale is taken for sea water of 5 permil or more only (the \
+             sea path's constants alone): give the NBS pH",
         ),
         ChemError::OutOfRange => PyValueError::new_err(
             "ionic strength above 0.5: outside the range of the Davies equation (a conductivity in mS/cm, or a sea \
@@ -77,6 +80,31 @@ fn inputs(values: &[f64]) -> PyResult<()> {
     } else {
         Err(err(ChemError::NonFinite))
     }
+}
+
+/// Every number of an answer of several (dicts, lists, tuples) finite, else `NonFiniteError`: the answers' `ok`.
+fn finite(answer: &Bound<'_, PyAny>) -> PyResult<()> {
+    if let Ok(number) = answer.cast::<PyFloat>() {
+        return ok(Ok(number.value())).map(|_| ());
+    }
+    if let Ok(dict) = answer.cast::<PyDict>() {
+        return dict.values().iter().try_for_each(|value| finite(&value));
+    }
+    if answer.is_instance_of::<PyList>() || answer.is_instance_of::<PyTuple>() {
+        return answer.try_iter()?.try_for_each(|value| finite(&value?));
+    }
+    Ok(())
+}
+
+/// An answer of several numbers as it goes to Python: checked whole (`finite`).
+fn finished<'py, T>(py: Python<'py>, answer: T) -> PyResult<Bound<'py, PyAny>>
+where
+    T: IntoPyObject<'py>,
+    PyErr: From<T::Error>,
+{
+    let answer = answer.into_pyobject(py)?.into_any().into_bound();
+    finite(&answer)?;
+    Ok(answer)
 }
 
 /// The crate's version.
@@ -766,7 +794,7 @@ fn analyse<'py>(
     target_alkalinity_mg_l: Option<f64>,
     pressure: f64,
     phosphate_p_mg_l: Option<f64>,
-) -> PyResult<Bound<'py, PyDict>> {
+) -> PyResult<Bound<'py, PyAny>> {
     let water = a::Water {
         temperature_c,
         salinity_ppt,
@@ -824,7 +852,7 @@ fn analyse<'py>(
     dict.set_item("co2", border(py, &result.co2)?)?;
     dict.set_item("nh3", border(py, &result.nh3)?)?;
     dict.set_item("h2s", border(py, &result.h2s)?)?;
-    Ok(dict)
+    finished(py, dict)
 }
 
 /// The alkalinity floor of a pH in a medium (the formula; formula 3: the alkalinity and the ions measured).
@@ -882,17 +910,18 @@ fn why_impossible(
 /// The chart's box: (DIC end, alkalinity end, DIC step, alkalinity step).
 #[pyfunction]
 #[pyo3(signature = (dic, alkalinity_meq, target=None, alkalinity_high_mg_l=None, extra=Vec::new()))]
-fn box_of(
+fn box_of<'py>(
+    py: Python<'py>,
     dic: f64,
     alkalinity_meq: f64,
     target: Option<(f64, f64)>,
     alkalinity_high_mg_l: Option<f64>,
     extra: Vec<(f64, f64)>,
-) -> PyResult<(f64, f64, f64, f64)> {
+) -> PyResult<Bound<'py, PyAny>> {
     inputs(&[dic, alkalinity_meq])?;
     let chart = a::box_of(dic, alkalinity_meq, target, alkalinity_high_mg_l, &extra)
         .map_err(|_| ChartTooLargeError::new_err("the values need more than 12 ticks of 5e7 on an axis"))?;
-    Ok((chart.dic, chart.alkalinity, chart.dic_step, chart.alkalinity_step))
+    finished(py, (chart.dic, chart.alkalinity, chart.dic_step, chart.alkalinity_step))
 }
 
 // ---- the chart in its own units (chemcore/core/src/geometry.rs) ------------------------------------------------
@@ -989,16 +1018,20 @@ fn safe_zone_gaps(
 /// The safe zone of a water in a given box, as a polygon (DIC, alkalinity).
 #[pyfunction]
 #[pyo3(signature = (water, limits, chart, target=None, pressure=1.0))]
-fn safe_zone(
-    water: &Bound<'_, PyDict>,
-    limits: &Bound<'_, PyDict>,
+fn safe_zone<'py>(
+    py: Python<'py>,
+    water: &Bound<'py, PyDict>,
+    limits: &Bound<'py, PyDict>,
     chart: (f64, f64, f64, f64),
     target: Option<Point>,
     pressure: f64,
-) -> PyResult<Vec<Point>> {
+) -> PyResult<Bound<'py, PyAny>> {
     let limits = limits_of(limits)?;
     let analysis = analysis_of(water, &limits, target, pressure)?;
-    g::safe_zone(&analysis, &limits, &chart_box(chart)).map_err(geometry_err)
+    finished(
+        py,
+        g::safe_zone(&analysis, &limits, &chart_box(chart)).map_err(geometry_err)?,
+    )
 }
 
 /// The chart of a water in its own units, as a dict (see chemcore_core::geometry::Geometry; notes as codes).
@@ -1016,7 +1049,7 @@ fn geometry<'py>(
     dosing: Option<&Bound<'py, PyDict>>,
     simulator: Vec<Point>,
     extent: Vec<Point>,
-) -> PyResult<Bound<'py, PyDict>> {
+) -> PyResult<Bound<'py, PyAny>> {
     let mut chosen = g::Layers::default();
     for layer in &layers {
         match layer.as_str() {
@@ -1100,14 +1133,14 @@ fn geometry<'py>(
     dict.set_item("waypoint", shape.waypoint)?;
     dict.set_item("simulator", shape.simulator)?;
     dict.set_item("notes", shape.notes)?;
-    Ok(dict)
+    finished(py, dict)
 }
 
 /// The parts of a polyline inside a box (DIC end, alkalinity end, steps): Liang-Barsky per segment, joined within
 /// 1e-9 (the small plots' clipping too).
 #[pyfunction]
-fn clip_polyline(points: Vec<Point>, chart: (f64, f64, f64, f64)) -> PyResult<Vec<Vec<Point>>> {
-    Ok(g::clip_polyline(&points, &chart_box(chart)))
+fn clip_polyline<'py>(py: Python<'py>, points: Vec<Point>, chart: (f64, f64, f64, f64)) -> PyResult<Bound<'py, PyAny>> {
+    finished(py, g::clip_polyline(&points, &chart_box(chart)))
 }
 
 // ---- dosing (chemcore/core/src/dosing.rs) ----------------------------------------------------------------------
@@ -1140,14 +1173,9 @@ fn at_target(start: Point, end: Point) -> bool {
 
 /// (lower key, a, higher key, b) of two reagents from start to end, or None.
 #[pyfunction]
-fn split(
-    start: Point,
-    end: Point,
-    first: &str,
-    second: &str,
-) -> PyResult<Option<(&'static str, f64, &'static str, f64)>> {
-    Ok(d::split(start, end, reagent_of(first)?, reagent_of(second)?)
-        .map(|(lower, a, higher, b)| (lower.key, a, higher.key, b)))
+fn split<'py>(py: Python<'py>, start: Point, end: Point, first: &str, second: &str) -> PyResult<Bound<'py, PyAny>> {
+    let found = d::split(start, end, reagent_of(first)?, reagent_of(second)?);
+    finished(py, found.map(|(lower, a, higher, b)| (lower.key, a, higher.key, b)))
 }
 
 /// The recipes, practical first: [{'doses': [(key, concentration, grams or None, delta DIC, delta alkalinity)],
@@ -1162,7 +1190,7 @@ fn recipes<'py>(
     chosen: Vec<String>,
     volume: Option<f64>,
     air: Option<(PyRef<'py, Equilibria>, f64)>,
-) -> PyResult<Vec<Bound<'py, PyDict>>> {
+) -> PyResult<Bound<'py, PyAny>> {
     let keys: Vec<&str> = chosen.iter().map(String::as_str).collect();
     let air = air.as_ref().map(|(equilibria, co2_mg_l)| d::Air {
         equilibria: &equilibria.0,
@@ -1192,13 +1220,13 @@ fn recipes<'py>(
         dict.set_item("priority", recipe.priority())?;
         made.push(dict);
     }
-    Ok(made)
+    finished(py, made)
 }
 
 /// The chart's dosing layer: {'lines': [(key, points)], 'wedge', 'path', 'waypoint', 'note': a code or None}.
 #[pyfunction]
 #[pyo3(signature = (start, end, chosen))]
-fn visual<'py>(py: Python<'py>, start: Point, end: Option<Point>, chosen: Vec<String>) -> PyResult<Bound<'py, PyDict>> {
+fn visual<'py>(py: Python<'py>, start: Point, end: Option<Point>, chosen: Vec<String>) -> PyResult<Bound<'py, PyAny>> {
     let keys: Vec<&str> = chosen.iter().map(String::as_str).collect();
     let shown = d::visual(start, end, &keys).map_err(err)?;
     let dict = PyDict::new(py);
@@ -1207,25 +1235,25 @@ fn visual<'py>(py: Python<'py>, start: Point, end: Option<Point>, chosen: Vec<St
     dict.set_item("path", shown.path)?;
     dict.set_item("waypoint", shown.waypoint)?;
     dict.set_item("note", shown.note)?;
-    Ok(dict)
+    finished(py, dict)
 }
 
 /// The simulator's steps: [(key or None, grams, DIC, alkalinity, pH or None, CO2 mg/L or None, below the air)].
 #[pyfunction]
 #[pyo3(signature = (equilibria, start, ph, amounts, volume, air_co2_mg_l=None))]
-#[allow(clippy::type_complexity)]
-fn simulate(
-    equilibria: PyRef<'_, Equilibria>,
+fn simulate<'py>(
+    py: Python<'py>,
+    equilibria: PyRef<'py, Equilibria>,
     start: Point,
     ph: f64,
     amounts: Vec<(String, f64)>,
     volume: f64,
     air_co2_mg_l: Option<f64>,
-) -> PyResult<Vec<(Option<&'static str>, f64, f64, f64, Option<f64>, Option<f64>, bool)>> {
+) -> PyResult<Bound<'py, PyAny>> {
     let eq = equilibria.0;
     let amounts: Vec<(&str, f64)> = amounts.iter().map(|(key, grams)| (key.as_str(), *grams)).collect();
     let steps = d::simulate(&eq, start, ph, &amounts, volume, air_co2_mg_l).map_err(err)?;
-    Ok(steps
+    let steps: Vec<_> = steps
         .iter()
         .map(|step| {
             (
@@ -1238,7 +1266,8 @@ fn simulate(
                 step.below_air,
             )
         })
-        .collect())
+        .collect();
+    finished(py, steps)
 }
 
 // ---- the four small charts (chemcore/core/src/plots.rs) ------------------------------------------------------------
@@ -1254,7 +1283,7 @@ fn plots<'py>(
     limits: &Bound<'py, PyDict>,
     target: Option<Point>,
     pressure: f64,
-) -> PyResult<Bound<'py, PyDict>> {
+) -> PyResult<Bound<'py, PyAny>> {
     let target = target.map(|(ph, alkalinity_mg_l)| a::Target { ph, alkalinity_mg_l });
     let found = pl::plots(&water_of(water)?, &limits_of(limits)?, target.as_ref(), pressure).map_err(err)?;
     let dict = PyDict::new(py);
@@ -1275,7 +1304,7 @@ fn plots<'py>(
             }
         }
     }
-    Ok(dict)
+    finished(py, dict)
 }
 
 // ---- a simulator step judged, the bands, the saturation index ------------------------------------------------------
@@ -1292,7 +1321,7 @@ fn judge_step<'py>(
     alkalinity: f64,
     target: Option<Point>,
     pressure: f64,
-) -> PyResult<Bound<'py, PyDict>> {
+) -> PyResult<Bound<'py, PyAny>> {
     inputs(&[ph, alkalinity])?;
     let (water, limits) = (water_of(water)?, limits_of(limits)?);
     let target = target.map(|(ph, alkalinity_mg_l)| a::Target { ph, alkalinity_mg_l });
@@ -1306,20 +1335,21 @@ fn judge_step<'py>(
     dict.set_item("nh3", border(py, &step.nh3)?)?;
     dict.set_item("h2s_ug_l", step.h2s_ug_l)?;
     dict.set_item("h2s", border(py, &step.h2s)?)?;
-    Ok(dict)
+    finished(py, dict)
 }
 
 /// The danger, alert and safe bands of a border (pH, toxic above, status code) on a pH axis from low to high.
 #[pyfunction]
-fn bands(
+fn bands<'py>(
+    py: Python<'py>,
     ph: Option<f64>,
     toxic_above: bool,
     status: &str,
     low: f64,
     high: f64,
-) -> PyResult<Vec<(&'static str, f64, f64)>> {
+) -> PyResult<Bound<'py, PyAny>> {
     let status = a::Status::from_code(status).ok_or_else(|| PyValueError::new_err(format!("no status {status}")))?;
-    Ok(pl::bands(
+    let found = pl::bands(
         &a::Border {
             ph,
             toxic_above,
@@ -1328,7 +1358,8 @@ fn bands(
         },
         low,
         high,
-    ))
+    );
+    finished(py, found)
 }
 
 /// log10 Omega of a water (its Equilibria) with this DIC and pH, calcium (mg/L) and Ksp.

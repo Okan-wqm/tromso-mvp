@@ -46,13 +46,18 @@ san() {  # san NAME...: subjectAltName entries, an address as IP, anything else 
   done
   echo "$out"
 }
+new_ca() {  # new_ca FILES WHO: said whenever an authority is made: a farm that is restored has one already
+  echo "  a NEW authority: $2. A farm that is restored, or moves here, must bring its own ($1)"
+  echo "  from the owner's safe instead: remove these, put those here (docs/ops/rotate-secrets.md). A new farm: put both in the safe now"
+}
 readable() { chmod 0444 "$@"; }
 
 case "${1:-}" in
   mqtt-ca)
     ca "$DIR/mqtt/ca.crt" "$DIR/mqtt-ca/ca.key" "farm MQTT CA"
     readable "$DIR/mqtt/ca.crt"
-    echo "made mqtt/ca.crt and mqtt-ca/ca.key" ;;
+    echo "made mqtt/ca.crt and mqtt-ca/ca.key"
+    new_ca "mqtt/ca.crt and mqtt-ca/ca.key" "the broker refuses every device that has a certificate of another, until it is visited" ;;
   mqtt-server)
     shift
     [ $# -ge 1 ] || { echo "usage: certs.sh mqtt-server NAME..." >&2; exit 2; }
@@ -79,7 +84,11 @@ case "${1:-}" in
     echo "made mqtt-devices/$2: load client.crt, client.key and ca.crt into the device, then remove the folder" ;;
   proxy-internal)
     [ $# = 2 ] || { echo "usage: certs.sh proxy-internal HOST" >&2; exit 2; }
-    [ -e "$DIR/proxy-ca/ca.crt" ] || ca "$DIR/proxy-ca/ca.crt" "$DIR/proxy-ca/ca.key" "farm console CA"
+    if [ ! -e "$DIR/proxy-ca/ca.crt" ]; then
+      ca "$DIR/proxy-ca/ca.crt" "$DIR/proxy-ca/ca.key" "farm console CA"
+      echo "made proxy-ca/ca.crt and proxy-ca/ca.key"
+      new_ca "proxy-ca/ca.crt and proxy-ca/ca.key" "every browser must install it before it opens the console"
+    fi
     fresh "$DIR/tls/fullchain.pem" "$DIR/tls/privkey.pem"
     mkdir -p "$DIR/tls"
     key "$DIR/tls/privkey.pem"

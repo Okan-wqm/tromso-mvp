@@ -456,6 +456,51 @@ class SecretsTests(SimpleTestCase):
                 self.assertTrue(host.endswith('.invalid'), host)
 
 
+class SafeTests(SimpleTestCase):
+    """What a farm that is restored must bring from the owner's safe (OPS-2): the two scripts that would make it anew say so when
+    they do, never when it is there, and the restore begins with the one table that names all of it."""
+    KEPT = ('restic_password', 'django_audit_digest_key', 'backup.env', 'mqtt-ca/ca.key', 'mqtt/ca.crt', 'proxy-ca/ca.key',
+            'proxy-ca/ca.crt')
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.secrets = Path(folder.name)
+        (self.secrets / 'mqtt_passwd_extra').write_text('ingest:$7$x\n', encoding='utf-8')     # made in the broker's own image: no Docker here
+
+    def run_script(self, *words):
+        done = subprocess.run(['sh', str(BASE / 'deploy' / 'scripts' / words[0]), *words[1:]], capture_output=True, text=True,
+                              env={**os.environ, 'SECRETS_DIR': str(self.secrets)}, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_a_key_and_an_authority_made_anew_are_said_and_those_brought_along_are_not(self):
+        said = self.run_script('make-secrets.sh')
+        for name in ('django_audit_digest_key', 'restic_password'):
+            self.assertRegex(said, rf"made {name}\n  NEW[.:] (.|\n)*?brings its own from the owner's safe")
+        self.assertEqual(said.count('NEW'), 2)                                                      # the others can be made again
+        self.assertNotIn('NEW', self.run_script('make-secrets.sh'))
+        for words, files in ((('certs.sh', 'mqtt-ca'), 'mqtt/ca.crt and mqtt-ca/ca.key'),
+                             (('certs.sh', 'proxy-internal', 'farm.test'), 'proxy-ca/ca.crt and proxy-ca/ca.key')):
+            with self.subTest(words=words):
+                said = self.run_script(*words)
+                self.assertIn(f'made {files}\n  a NEW authority: ', said)
+                self.assertIn(f'must bring its own ({files})', said)
+        for name in ('fullchain.pem', 'privkey.pem'):
+            (self.secrets / 'tls' / name).unlink()
+        self.assertNotIn('NEW', self.run_script('certs.sh', 'proxy-internal', 'farm.test'))         # the authority is there
+
+    def test_the_restore_begins_with_everything_the_safe_holds(self):
+        pages = BASE / 'docs' / 'ops'
+        table = (pages / 'rotate-secrets.md').read_text(encoding='utf-8').split('\n## What must also live off the server')[1].split('\n## ')[0]
+        for name in self.KEPT:
+            row = next((line for line in table.splitlines() if f'`{name}`' in line), '')
+            self.assertRegex(row, r'^\|[^|]+\| (\*\*)?yes', name)
+        step = re.search(r'(?ms)^1\. Install the server.*?(?=^2\. )', (pages / 'backup-and-restore.md').read_text(encoding='utf-8'))[0]
+        self.assertIn('[rotate-secrets.md](rotate-secrets.md)', step)
+        self.assertIn('everything the owner\'s safe\n   holds of this farm into `SECRETS_DIR`', step)
+
+
 class WebHealthTests(TestCase):
     def test_the_web_containers_check_asks_a_page_that_reaches_the_database(self):
         """ING-8: the sign-in page alone answers 200 with the database away. The request the check really sends (taken by

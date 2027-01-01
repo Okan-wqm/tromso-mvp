@@ -27,11 +27,13 @@ mkdir -p "$DIR"
 chmod 0700 "$DIR"
 
 made() { chmod 0444 "$DIR/$1"; echo "made $1"; }
-random() {  # random NAME BYTES: a random value without characters a shell, a URL or a libpq string treats specially
+random() {  # random NAME BYTES [WORDS]: a random value without characters a shell, a URL or a libpq string treats specially; WORDS
+          # are said when it is made, never when it was there
   [ -e "$DIR/$1" ] && { echo "kept $1"; return 0; }
   openssl rand -base64 "$(( $2 * 2 ))" | tr -d '\n+/=' | cut -c1-"$(( $2 * 4 / 3 ))" > "$DIR/$1"
   [ "$(wc -c < "$DIR/$1")" -ge 32 ] || { echo "openssl gave too little for $1" >&2; rm -f "$DIR/$1"; exit 1; }
   made "$1"
+  [ -z "${3:-}" ] || echo "  $3"
 }
 template() {  # template NAME TEXT: a file a person fills in
   [ -e "$DIR/$1" ] && { echo "kept $1"; return 0; }
@@ -46,8 +48,9 @@ random db_app_password 32
 random db_ingest_password 32
 random db_backup_password 32
 random django_secret_key 48
-random django_audit_digest_key 48
-random restic_password 48
+random django_audit_digest_key 48 "NEW. A farm that is restored or moved here brings its own from the owner's safe: remove this file and put
+  that one here now. Under another key no private value of the activity log can be compared with those logged before"
+random restic_password 48 "NEW: it opens no backup made before. A farm that is restored or moved here brings its own from the owner's safe"
 random mqtt_ingest 32
 
 if [ -e "$DIR/mqtt_passwd_extra" ]; then

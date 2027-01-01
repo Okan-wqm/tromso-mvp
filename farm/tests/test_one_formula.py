@@ -123,7 +123,10 @@ NOT_CHEMISTRY = {
                                           "given: the same product the core makes for the grams (dosing.rs), so the "
                                           "two cannot differ; moving it into the core would change the recorded shape "
                                           "of golden v1's dosing block",
-                             'Dose.kilograms': 'grams shown as kilograms'},
+                             'Dose.kilograms': 'grams shown as kilograms',
+                             'ShelfDose.product': "the core's dose over the strength on the product's label: how much to weigh, "
+                                                  'not what happens in the water',
+                             'ShelfDose.product_kilograms': 'grams shown as kilograms'},
     'farm/water/charts.py': {'nice_step': 'the step of an axis (the scene)',
                              '_decimals': 'the decimals of an axis label (the scene)',
                              'draw': 'a small chart in pixels (the scene)'},
@@ -131,6 +134,7 @@ NOT_CHEMISTRY = {
                                   'Calculation.change': "the difference of the core's values, shown",
                                   'calculate': 'counts the reagents chosen',
                                   'offers': "the altitude's accepted range (an input check)",
+                                  'volume_of': 'the least volume the form takes (an input check)',
                                   'limit_offers': "a limit pair's order (an input check)"},
 }
 

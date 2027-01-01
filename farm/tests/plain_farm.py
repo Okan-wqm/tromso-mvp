@@ -179,6 +179,7 @@ class Fish:
     came_in: int = 0
     dead: int = 0
     culled: int = 0
+    lived: list = field(default_factory=list)          # [(the day, fish in, fish dead, fish taken as samples)] of the stay
     stay: object = None
 
 
@@ -421,10 +422,13 @@ class Books:
             stay.lost += gone
         if line.kind == 'mortality':
             fish.dead += count
+            fish.lived.append((op.day, 0, count, 0))
         elif line.kind == 'cull':
             fish.culled += count
+            fish.lived.append((op.day, 0, 0, count if line.reason == 'sampling' else 0))
         elif line.reason == 'count_correction':
             fish.came_in -= count
+            fish.lived.append((op.day, -count, 0, 0))
         elif line.kind == 'harvest':
             points[key] = 'close'
         # the estimate: they leave with its own average, graded fish as weighed
@@ -459,13 +463,14 @@ class Books:
         if not here:
             fish.stay = Stay(line.unit, line.batch, op.day)
             self.stays[key].append(fish.stay)
-            fish.since, fish.came_in, fish.dead, fish.culled = op.stocked_on or op.day, 0, 0, 0
+            fish.since, fish.came_in, fish.dead, fish.culled, fish.lived = op.stocked_on or op.day, 0, 0, 0, []
             fish.measured, fish.as_stocked = (op.day, op.stocked_on is None) if line.kind == 'input' else source[2]
             if line.kind == 'input' or op.kind == 'grading':
                 points[key] = 'start'
         else:
             fish.stay.added += grams
         fish.count, fish.grams, fish.came_in = here + count, fish.grams + grams, fish.came_in + count
+        fish.lived.append((op.day, count, 0, 0))
         if source:
             for place, last in source[5]:
                 fish.stay.been.setdefault((place, last), op.day)
@@ -786,6 +791,20 @@ class Books:
                           max(datetime.combine(meal.day, meal.time, tzinfo=zone).replace(fold=fold).astimezone(UTC) for fold in (0, 1)))
                 found.append((moment.astimezone(UTC), meal.recorded, meal.id))
         return (max(found)[0], max(found)[2]) if found else None
+
+
+def survival(lived):
+    """% of the fish that came in that did not die, of [(the day, fish in, dead, taken as samples)]: fish taken on a day are left out
+    of it from the next one on, themselves and their part of the deaths up to then, as if they had come and gone beside it."""
+    came = dead = Fraction(0)
+    for day in sorted({day for day, *_rest in lived}):
+        here = [sum(each) for each in zip(*(rest for on, *rest in lived if on == day))]
+        came, dead = came + here[0], dead + here[1]
+        if here[2] and (here[2] < came - dead or here[2] == came - dead and not dead):
+            left = 1 - here[2] / (came - dead)
+            came, dead = came * left, dead * left
+    share = 100 * (1 - dead / came) if came else Fraction(100)
+    return Decimal(share.numerator) / share.denominator
 
 
 def conversion(stay):

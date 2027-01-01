@@ -347,7 +347,7 @@ class RandomFarm:
             unit, batch = next(each for each in self.units if each.pk == line.unit_id), line.batch
             day = replaces.date if rng.random() < .8 else self.back(unit)
         that_day = self.books(growth=False).at_end(day).get((unit.pk, batch.pk), (0,))[0]
-        kinds = {'mortality': 2, 'cull': 1, 'escape': 1, 'delivery': 1, 'harvest': 2, 'count': 2, 'weighing': 5, 'transfer': 6, 'grading': 3}
+        kinds = {'mortality': 2, 'cull': 2, 'escape': 1, 'delivery': 1, 'harvest': 2, 'count': 2, 'weighing': 5, 'transfer': 6, 'grading': 3}
         if batch.species.is_cleaner_fish:
             kinds.update(harvest=.2, cull=3)
         kind = rng.choices(list(kinds), list(kinds.values()))[0]
@@ -367,7 +367,8 @@ class RandomFarm:
             weighed = rng.choice([None, D(rng.randint(1, 900)) / 100])
             call = lambda **more: services.record_mortality(user, count=some, cause='disease', measured_weight_kg=weighed, **place, **more)
         elif kind == 'cull':
-            call = lambda **more: services.record_cull(user, count=some, reason='sick', notes='x', **place, **more)
+            reason = 'sampling' if rng.random() < .6 and 'sampling' in services.cull_reasons(batch) else 'sick'
+            call = lambda **more: services.record_cull(user, count=some, reason=reason, notes='x', **place, **more)
         elif kind == 'escape':
             lines = [(unit, batch, 'adjustment', -some, None, None, 'escape')]
             call = lambda **more: services.record_escape(user, count=some, cause='hole', **place, **more)

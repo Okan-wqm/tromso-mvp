@@ -4842,8 +4842,8 @@ msgstr "Bir paylaşım en çok iki yıl sürer: bugün verilebilecek son gün %(
 msgid "A share lasts at most two years: renew it when it ends."
 msgstr "Bir paylaşım en çok iki yıl sürer: bitince yenileyin."
 
-msgid "A share of the outflow, from 0 to 100 %, can be stated for an outlet only."
-msgstr "Çıkış payı, %0 ile %100 arasında, yalnızca bir çıkış için belirtilebilir."
+msgid "A share of the outflow, from 0 to 100, can be stated for an outlet only."
+msgstr "Çıkış payı, 0 ile 100 arasında, yalnızca bir çıkış için belirtilebilir."
 
 msgid "A shift cannot start and end at the same time."
 msgstr "Bir vardiya aynı anda başlayıp bitemez."

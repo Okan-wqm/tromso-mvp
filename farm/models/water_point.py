@@ -189,7 +189,7 @@ def _checks():
             condition=Q(flow_share_pct__isnull=True) | (Q(kind__in=OUTLET_KINDS) & Q(flow_share_pct__gte=0,
                                                                                        flow_share_pct__lte=100)),
             name='chk_water_sampling_points_share',
-            violation_error_message=_('A share of the outflow, from 0 to 100 %, can be stated for an outlet only.')),
+            violation_error_message=_('A share of the outflow, from 0 to 100, can be stated for an outlet only.')),
     ]
 
 

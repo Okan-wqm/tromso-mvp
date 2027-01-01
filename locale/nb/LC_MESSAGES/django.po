@@ -4822,8 +4822,8 @@ msgstr "En deling varer høyst to år: %(day)s er den siste dagen den kan ha i d
 msgid "A share lasts at most two years: renew it when it ends."
 msgstr "En deling varer høyst to år: forny den når den slutter."
 
-msgid "A share of the outflow, from 0 to 100 %, can be stated for an outlet only."
-msgstr "En andel av utstrømmen, fra 0 til 100 %, kan bare oppgis for et utløp."
+msgid "A share of the outflow, from 0 to 100, can be stated for an outlet only."
+msgstr "En andel av utstrømmen, fra 0 til 100, kan bare oppgis for et utløp."
 
 msgid "A shift cannot start and end at the same time."
 msgstr "Et skift kan ikke starte og slutte samtidig."

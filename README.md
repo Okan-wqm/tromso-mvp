@@ -8100,7 +8100,9 @@ from which device, how late) is logged. The server side is built; the push trans
     the row says stopped, exit 0. Its intervals are counted on the monotonic clock: a server clock that jumps neither
     stops nor hurries them;
   - its timings are the deployment's (`settings.ALARM_WORKER`, each from the environment, refused at start when they
-    make no sense), not the farm's rules; the Alarms page shows them read-only beside the worker's figures (state, last
+    make no sense), not the farm's rules; three of them a large farm may have to raise (`ALARM_WORKER_STALE_AFTER`,
+    `ALARM_WORKER_HANG_EXIT`, `ALARM_WORKER_STATEMENT_TIMEOUT`, and the dead man's two: `deploy/farm.env.example`), the
+    others are the developer's alone (Production settings); the Alarms page shows them read-only beside the worker's figures (state, last
     pass and how long it took, last round through the outbox, notifications waiting and the oldest, criticals that
     cannot be delivered; the coordinator's call on the review: no page edits them);
   - **landing**: the worker is a compose service of its own, started with `docker compose --profile alarms up -d` (a
@@ -10527,6 +10529,8 @@ page):
 | `ACCOUNT_LINK_HOURS` | how long an invitation's or a reset's link works (1 or more) | 24 |
 | `PASSWORD_RESET_MAILS_PER_HOUR` | reset mails one account is sent in an hour (1 or more) | 3 |
 
+On a farm's server they stand in `deploy/farm.env` (`deploy/farm.env.example` has each in a line of plain words).
+
 A development server (`DJANGO_DEBUG` on, the default) without `EMAIL_HOST` uses Django's console backend: the mail is
 printed in the `runserver` terminal, link and all. **With `DJANGO_DEBUG=0` there is no console to fall back on**: the
 mailer is SMTP whatever the environment holds, and the system check `core.checks.mail_is_configured` stops `runserver`,
@@ -10649,6 +10653,21 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 - static files under hashed names (ManifestStaticFilesStorage; the proxy keeps them a year, the import map reaches the
   modules by them, `core/templatetags/assets.py`);
 - Django's warnings and errors go to stderr (with DEBUG off Django's own handler prints nothing).
+
+**Which settings a farm may set.** Those `deploy/farm.env.example` lists: `deploy/compose.yml` hands each on, and one left out or
+empty is the program's own default. The program reads a few more, which the stack does not hand on, so a line of them in
+`farm.env` would do nothing. They are the developer's alone (`core.tests_deploy.HandedOnSettingsTests` holds the program,
+compose, the example and this table against each other):
+
+| Setting, the developer's alone | Why no farm sets it |
+|---|---|
+| `ALARM_WORKER_TICK`, `ALARM_WORKER_SWEEP`, `ALARM_WORKER_BACKOFF_MAX`, `ALARM_WORKER_DB_DOWN_EXIT`, `ALARM_WORKER_MAX_FAILURES`, `ALARM_WORKER_LOCK_TIMEOUT`, `ALARM_WORKER_SEND_TIMEOUT`, `ALARM_WORKER_SEND_ROUND` | the worker's pace, which its tests and the promise "within 10 s of a value" stand on |
+| `ATTENTION_CACHE_SECONDS` | how long a page's marks are kept; the upgrade's order counts on it |
+| `DB_CONNECT_TIMEOUT`, `DB_KEEPALIVES_IDLE` | for a database on another machine; a farm's stands beside the program |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | for a console opened under several names; a farm's has one, `SITE_HOST` |
+| `DJANGO_STATIC_ROOT` | the image's own folder (and `DJANGO_MEDIA_ROOT`, set in the image) |
+| `GUNICORN_GRACEFUL_TIMEOUT`, `GUNICORN_MAX_REQUESTS`, `GUNICORN_LOG_LEVEL` | the web server's upkeep; its sizes are the farm's |
+| `CLOCK_GUARD`, `DB_TEST_NAME` | the tests' |
 
 Every secret may come from a file instead of the environment: `DJANGO_SECRET_KEY_FILE`, `DJANGO_AUDIT_DIGEST_KEY_FILE`,
 `DB_PASSWORD_FILE`, `EMAIL_HOST_PASSWORD_FILE` (the first line; both a variable and its file set, or a file that cannot

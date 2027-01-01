@@ -501,6 +501,56 @@ class SafeTests(SimpleTestCase):
         self.assertIn('everything the owner\'s safe\n   holds of this farm into `SECRETS_DIR`', step)
 
 
+class HandedOnSettingsTests(SimpleTestCase):
+    """A farm sets its server in farm.env, and compose hands on what it names: a setting the program reads and compose does not
+    name could be written there and would do nothing, without a word. So each is handed on and explained in the example, or named
+    in the README as the developer's alone."""
+    COMPOSE = '\n'.join(line for line in (BASE / 'deploy' / 'compose.yml').read_text(encoding='utf-8').splitlines()
+                        if not line.lstrip().startswith('#'))
+    FROM_THE_FARM = set(re.findall(r'(?<!\$)\$\{([A-Z_0-9]+)', COMPOSE))
+
+    def read(self):
+        """The settings the program itself reads from its environment."""
+        text = ''.join((BASE / name).read_text(encoding='utf-8') for name in ('config/settings.py', 'deploy/web/gunicorn.conf.py'))
+        return set(re.findall(r"(?:environ\.get\(|environ\[|_env\(|_secret\(|_number\()'([A-Z_0-9]+)'", text))
+
+    def given(self):
+        """What the stack gives the program: by compose, or in the image."""
+        image = (BASE / 'docker' / 'testrunner.Dockerfile').read_text(encoding='utf-8')
+        names = set(re.findall(r'(?m)^ +([A-Z_0-9]+):', self.COMPOSE)) | set(re.findall(r'\b(D[A-Z_]+)=', image))
+        return names | {name.removesuffix('_FILE') for name in names}
+
+    def test_what_compose_does_not_hand_on_is_named_as_the_developers_alone_and_nothing_else_is(self):
+        readme = (BASE / 'README.md').read_text(encoding='utf-8')
+        table = readme.split("| Setting, the developer's alone |", 1)[1].split('\n\n', 1)[0]
+        alone = {name for row in table.splitlines()[2:] for name in re.findall(r'`([A-Z_0-9]+)`', row.split('|')[1])}
+        self.assertGreater(len(self.read()), 40)
+        self.assertEqual(self.read() - self.given(), alone)
+
+    def test_every_setting_compose_takes_from_the_farm_stands_in_the_example(self):
+        example = (BASE / 'deploy' / 'farm.env.example').read_text(encoding='utf-8')
+        said = set(re.findall(r'(?m)^(?:# )?([A-Z_0-9]+)=', example))
+        # the disk's limit is the heartbeat's, in its own file on the host (docs/ops/monitoring.md)
+        self.assertEqual(self.FROM_THE_FARM - said, {'HEARTBEAT_DISK_PERCENT'})
+        for name in re.findall(r'(?m)^# ([A-Z_0-9]+)=', example):        # one left out has a line of words above it
+            with self.subTest(name=name):
+                before = example.split(f'\n# {name}=', 1)[0].splitlines()[-1]
+                self.assertRegex(before, r'^(# .+|[A-Z_0-9]+=.*)$')
+
+    def test_a_setting_left_out_is_handed_on_empty_and_is_the_programs_default(self):
+        empty = re.findall(r'(?m)^ +([A-Z_0-9]+): \$\{[A-Z_0-9]+:-\}$', self.COMPOSE)
+        self.assertIn('ACCOUNT_LINK_HOURS', empty)
+        code = ('import json, config.settings as s; print(json.dumps([s.PASSWORD_RESET_TIMEOUT, s.PASSWORD_RESET_MAILS_PER_HOUR, '
+                's.MAIL_SEND_SECONDS, s.SECURE_HSTS_INCLUDE_SUBDOMAINS, s.SECURE_HSTS_PRELOAD, s.KNOWLEDGE_READ_AT_ONCE, '
+                's.ALARM_WORKER]))')
+        found = []
+        for env in ({}, {name: '' for name in empty}):
+            base = {name: value for name, value in os.environ.items() if name not in empty}
+            found.append(subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True, cwd=BASE,
+                                        env={**base, **env}).stdout)
+        self.assertEqual(found[0], found[1])
+
+
 class WebHealthTests(TestCase):
     def test_the_web_containers_check_asks_a_page_that_reaches_the_database(self):
         """ING-8: the sign-in page alone answers 200 with the database away. The request the check really sends (taken by

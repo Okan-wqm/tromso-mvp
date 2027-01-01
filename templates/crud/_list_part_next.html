@@ -1,5 +1,6 @@
-{% load assets i18n %}{% comment %} A followed list in the new look (crud/_followed.html, core/followed.py): its head (follow_head), drawn by the server, and
-   the island, which stands still: an answer (`polled`) holds its new props, and frontend/islands/ui/mount.tsx draws the
+{% load assets i18n %}{% comment %} A followed list in the new look (crud/_followed.html, core/followed.py): its head (follow_head) and its foot (follow_foot), drawn by the
+   server, and the island, which stands still: an answer (`polled`) holds its new props, and frontend/islands/ui/mount.tsx draws the
    island with them, touching only what changed. {% endcomment %}{% include follow_head %}
 <div class="followed-part" data-key="list" data-poll-keep>{% if not polled %}{% trans "Loading the list…" as loading %}{% island "list-page" props label=loading %}{% endif %}</div>
+{% if follow_foot %}{% include follow_foot %}{% endif %}
 {% if polled %}<div hidden data-key="props">{{ props|json_script:"island-list-page-answer" }}</div>{% endif %}

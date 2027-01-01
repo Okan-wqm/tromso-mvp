@@ -15,11 +15,13 @@ from pathlib import Path
 from django.conf import settings
 from django.middleware.csrf import get_token
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from . import folded, ui
 
 ICONS = Path(settings.BASE_DIR) / 'templates' / 'icons'
-TONES = {'critical', 'warning', 'ok', 'neutral', 'info'}    # info: a page's help sentence (the classic panel-help)
+TONES = ('critical', 'warning')       # of a notice, worst first: what explains is a `how`, what leads on a `foot`
+IN_SIGHT = 2                          # how many notices stand over a page's work; every critical one does (`over`)
 STATUS_CHIP = {'active': 'ok', 'inactive': 'neutral'}     # a record's Active / Inactive as its chip
 # A record's status as its chip, by the classic list's badge (`badge badge-<status>`; static/css/ds.css maps each onto a
 # tone): the same tone, but an active or operational record is the design's OK and a trial status its hold.
@@ -42,8 +44,10 @@ def _icon(name):
     return name
 
 
-def column(key, label, numeric=False):
-    return {'key': key, 'label': str(label), 'numeric': bool(numeric)}
+def column(key, label, numeric=False, help=''):
+    """A column of the table; `help` says what its values mean or how they are worked out: behind the "?" of its head and, by
+    its name, in "How it is worked out" at the table's foot (`explained`), the one place a phone's cards and paper have."""
+    return {'key': key, 'label': str(label), 'numeric': bool(numeric), **({'help': str(help)} if help else {})}
 
 
 def chip(kind, text):
@@ -183,26 +187,71 @@ def tabs(label, items):
                                           for href, text, count, current in items]}
 
 
-def notice(key, tone, text, link=None, more=(), title=None, items=(), whole=False):
-    """A sentence above the table in its tone; `link` (href, label) ends it with a link ("Show them"), `more` with more such
-    links after it (Sampling points of one owner: "Show all · Add a point to it"). `title` heads it, `items` list under it
-    what it is about, a line each (Water limits' fish with no limit: "Atlantic salmon (Any water): Oxygen, pH"). A long
-    introduction (`info` or `neutral`, words alone) is cut on a phone with the whole of it one press away (core/folded.py); a warning never
-    is, nor what says a figure or a state of today (`whole`)."""
+def links(pairs):
+    return [{'href': href, 'label': str(label)} for href, label in pairs if href]
+
+
+def notice(key, tone, text, link=None, more=(), items=(), detail=''):
+    """What needs a person today (critical or warning), over the work: one sentence, and the `link` (href, label) that leads to
+    doing something about it, with `more` such links after it. What it is about (`items`, a line each: its words, or (words, href)) and a
+    further sentence (`detail`) stand behind "Which (2)" or "Why" in the notice itself. What only explains is a `how`, a file or another
+    page a `foot`."""
     if tone not in TONES:
         raise ValueError(f'no notice tone {tone!r}')
+    items = [{'text': str(item[0]), 'href': item[1] or None} if isinstance(item, tuple) else {'text': str(item), 'href': None}
+             for item in items]
     said = {'key': key, 'tone': tone, 'text': str(text)}
-    if link is not None:
-        said['link'] = {'href': link[0], 'label': str(link[1])}
-    if more:
-        said['more'] = [{'href': href, 'label': str(label)} for href, label in more]
-    if title is not None:
-        said['title'] = str(title)
-    if items:
-        said['items'] = [str(item) for item in items]
-    if tone in ('info', 'neutral') and not (whole or link or more or items) and (fold := folded.intro(said['text'])):
-        said['fold'] = fold
+    if ways := links([*([link] if link else []), *more]):
+        said['links'] = ways
+    if items or detail:
+        said['which'] = {'label': _('Which (%(count)s)') % {'count': len(items)} if items else _('Why'), 'items': items,
+                         'text': str(detail)}
     return said
+
+
+def at_the_server(user, text):
+    """(text, link) of a `notice` only an administrator can act on: the way to the Server page for who may open it, who finds there what to
+    do; anybody else is told whom to tell."""
+    address = ui.url_open(user, 'core:server')
+    return (text, (address, _('Server'))) if address else (f"{text} {_('Tell an administrator.')}", None)
+
+
+def over(notices, most=IN_SIGHT):
+    """A page's notices, worst first, and what of them stands behind "3 more" in the same place: all past the first `most`, but
+    never a critical one; the button says the worst tone behind it. Every page's notices go through here."""
+    notices = sorted((each for each in notices if each), key=lambda each: TONES.index(each['tone']))
+    shown = max(most, sum(each['tone'] == 'critical' for each in notices))
+    behind = notices[shown:]
+    return {'notices': notices,
+            'noticesMore': {'after': shown, 'tone': behind[0]['tone'],
+                            'label': ngettext('%(count)s more warning', '%(count)s more warnings', len(behind)) % {'count': len(behind)}}
+            if behind else None}
+
+
+def how(text, title='', figures=True, items=()):
+    """A part of what explains a page (`explained`): how a figure is worked out, or (`figures` False) what the page is for and
+    how it is used; `title` the name of what it explains, `items` what it holds of, a line each."""
+    return {'title': str(title), 'text': str(text), 'items': [str(item) for item in items if item], 'figures': bool(figures)}
+
+
+def hows(parts, figures=True):
+    """[`how`] of (name, words) pairs: an app's explanation as its words module keeps it."""
+    return [how(text, title, figures) for title, text in parts]
+
+
+def explained(columns=(), parts=()):
+    """What explains a table or a plate, behind one button at its foot: its columns' `help` by their names, then `parts`
+    (`how`). None when there is nothing to explain."""
+    said = [*(how(each['help'], each['label']) for each in columns if each.get('help')), *(each for each in parts if each and (each['text'] or each['items']))]
+    if not said:
+        return None
+    return {'label': _('How it is worked out') if any(each['figures'] for each in said) else _('About this page'),
+            'parts': [{key: each[key] for key in ('title', 'text', 'items')} for each in said]}
+
+
+def foot(text, *pairs):
+    """A line under the table: a file of what it lists, where else to look; `pairs` its links (href, label), an empty one left out."""
+    return {'text': str(text), 'links': links(pairs)}
 
 
 def pager(page, pager_query):
@@ -224,10 +273,12 @@ def pager(page, pager_query):
 
 
 def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, page=None, pager_query='', groups=None,
-               tabs=None, lines=(), add=None, keep=(), table_label=None, sections=(), charts=None, cards=None, across=False):
+               tabs=None, lines=(), add=None, keep=(), table_label=None, sections=(), charts=None, cards=None, across=False,
+               how=(), foot=()):
     """The list-page island's props of a page that is not a tab (`list_props` is a tab's): its link tabs (`tabs`), filters
     (a GET form, `filters` as `choice`, `day`, `check`; what else the address holds is sent again, and `keep` (name,
-    value) whatever it says), its Add link (`add`: (href, label)), notices, lines above the table, the table (in `groups`
+    value) whatever it says), its Add link (`add`: (href, label)), notices (`notice`), `lines` above the table (how many, how
+    much: one short line), what explains it (`how`) and the lines under it (`foot`), the table (in `groups`
     when given; `table_label` its accessible name, else `label`), what is said when there is no row (`empty`: a title, or
     the whole {title, text, link, add}), the pager, `sections` (`section`) drawn above the table, `charts`
     (core.chartprops.charts) drawn above the sections, `cards` (`cards`: the rows as cards), and `across`: the table is read
@@ -239,8 +290,10 @@ def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, 
         'toolbar': bar(request, label, filters,
                        keep=[*keep, *((key, value) for key, value in request.GET.items() if key not in shown)],
                        add={'href': add[0], 'label': str(add[1])} if add else None),
-        'notices': list(notices),
+        **over(notices),
         'lines': [str(line) for line in lines if line],
+        'foot': [each for each in foot if each],
+        'how': explained(columns, how),
         'table': {'label': str(table_label or label), 'columns': columns, 'rows': rows, 'actionsLabel': _('Actions'),
                   **({'across': True} if across else {})},
         'groups': groups,
@@ -252,11 +305,11 @@ def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, 
     }
 
 
-def section(key, title, columns, rows, lines=()):
+def section(key, title, columns, rows, lines=(), how=()):
     """A table of its own above a page's list, in a plate of its title with its lines (Sea-lice counts' weekly averages
-    over the counts): `columns` and `rows` as the list's (`column`, `row`)."""
+    over the counts) and what explains it (`how`) at its foot: `columns` and `rows` as the list's (`column`, `row`)."""
     return {'key': key, 'title': str(title), 'lines': [str(line) for line in lines if line], 'columns': columns,
-            'rows': rows}
+            'rows': rows, 'how': explained(columns, how)}
 
 
 def bar(request, label, filters, search=None, keep=(), add=None):
@@ -309,8 +362,10 @@ def list_props(view, objects, context):
         'csrfToken': get_token(request),
         'tabs': table.get('tabs'),
         'toolbar': toolbar(view, context, r.list_filters(view, context)),
-        'notices': table.get('notices', []),
+        **over(table.get('notices', ())),
         'lines': [str(line) for line in table.get('lines', ())],
+        'foot': [each for each in table.get('foot', ()) if each],
+        'how': explained(table['columns'], table.get('how', ())),
         'table': {'label': str(r.title(view.mount)), 'columns': table['columns'], 'rows': table['rows'],
                   'actionsLabel': _('Actions')},
         'timeline': table.get('timeline'),

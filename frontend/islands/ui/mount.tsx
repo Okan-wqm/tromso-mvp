@@ -54,7 +54,11 @@ export function mount<P extends object>(name: string, Component: ComponentType<P
     if (root.dataset.mounted) continue;
     const props = readProps<P>(root);
     root.dataset.mounted = 'true';
-    const react = createRoot(root);
+    // what could not be drawn is said in its place (frontend/stale.ts), never left blank
+    const react = createRoot(root, { onUncaughtError: (error) => {
+      reportError(error);
+      queueMicrotask(() => root.dispatchEvent(new Event('island:failed', { bubbles: true })));
+    } });
     let turn = 0;
     const draw = (given: P, anew: boolean): void => {
       if (anew) turn += 1;

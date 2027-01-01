@@ -778,6 +778,56 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-notice-items { margin: var(--space-1) 0 0; padding-left: 1.2em; }
 .ui-notice > .icon-button { width: 32px; height: 32px; margin: -6px -6px -6px 0; border-color: transparent; color: inherit; }
 
+/* What needs a person today, over a page's work (core.listprops.over; ui/Notices.tsx, templates/ui/_notices.html): worst
+   first, two lines in sight and every critical one; the others behind "3 more warnings", what one is about behind its own
+   "Which (2)". */
+.ui-notices { display: grid; gap: var(--space-1); min-width: 0; }
+.ui-notices .ui-notice { padding: 7px 12px; }
+.ui-notices .ui-notice a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.ui-notices .ui-notice-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
+.ui-notice-which { max-width: 100%; }
+.ui-notice-which[open] { flex: 1 0 100%; }
+.ui-notice-which > p { margin: var(--space-1) 0 0; max-width: 75ch; }
+:is(.ui-notice-which, .ui-notices-more, .ui-how) > summary { width: fit-content; cursor: pointer; font-size: var(--fs-small); font-weight: 600; }
+.ui-notices-more > summary { padding: 2px 12px; color: var(--text-2); }
+.ui-notices-more > summary > .icon { width: var(--icon-inline); height: var(--icon-inline); margin: 0 6px -3px 2px; color: var(--warn); }
+.ui-notices-more[data-tone="critical"] > summary > .icon { color: var(--crit); }
+.ui-notices-more[open] > .ui-notices { margin-top: var(--space-1); }
+
+/* ======================================================================================= How it is worked out ===
+   ui-how: how a figure is worked out, what an abbreviation means, what a page is for: closed at the foot of the table or the
+   plate it explains, never over the work (core.listprops.explained; ui/How.tsx, templates/ui/_how.html). ui-help is the "?"
+   beside a column's name with that column's words; a phone's cards have no head and read them in the ui-how. */
+.ui-how { min-width: 0; color: var(--text-2); font-size: var(--fs-small); }
+.ui-how > summary { color: var(--action); }
+.ui-how > summary > .icon { width: var(--icon-inline); height: var(--icon-inline); margin: 0 6px -3px 2px; }
+.ui-how-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: var(--space-3) var(--space-5); margin: var(--space-2) 0 0; padding: var(--space-3) var(--space-4); background: var(--surface-sunken); }
+.ui-how-parts > div { min-width: 0; max-width: 75ch; }
+.ui-how-parts dt { color: var(--text-1); font-weight: 600; }
+.ui-how-parts dd { margin: 0; white-space: pre-line; text-wrap: pretty; }
+:is(.ui-plate, .ui-plate-body) > .ui-how { padding: var(--space-2) var(--cell-px, var(--space-4)); }
+.ui-list-foot { margin: 0; color: var(--text-2); font-size: var(--fs-small); }
+.ui-help { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0 -4px 2px; padding: 0; border: 0; background: none; color: var(--action); font: inherit; cursor: pointer; vertical-align: baseline; }
+.ui-help > span { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 50%; font-size: var(--fs-caption); font-weight: 600; line-height: 1; }
+.ui-help:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.ui-help-words { max-width: min(26rem, calc(100vw - 24px)); margin: auto; padding: var(--space-3) var(--space-4); border: 1px solid var(--line-control); background: var(--surface-sheet); color: var(--text-1); box-shadow: var(--shadow-overlay); font-size: var(--fs-small); font-weight: 400; line-height: 1.45; letter-spacing: 0; text-align: start; white-space: pre-line; }
+.ui-help-words > strong { display: block; }
+@supports (position-area: block-end) { .ui-help-words { position-area: block-end span-inline-end; position-try-fallbacks: flip-inline, flip-block; margin: 4px 0; } }
+@media (pointer: coarse) { .ui-help { width: 48px; height: 48px; margin: -16px -12px; } }
+@media (max-width: 639px) { table[data-cards] .ui-help { display: none; } }
+/* for a finger: 48 px, over no more than the edge of the notice it stands in or under (.content summary below laps 12 px) */
+@media (pointer: coarse) {
+  .content :is(.ui-notices-more, .ui-how, .ui-notice-which) > summary { padding-block: calc((48px - 1lh) / 2); margin-block: -6px; }
+  .content .ui-notice-which > summary { padding-right: var(--space-3); margin-block: -4px -7px; }
+}
+/* paper has no button: what is behind one is printed */
+@media print {
+  .ui-help { display: none; }
+  :is(.ui-notice-which, .ui-notices-more, .ui-how, .ui-cell-details)::details-content { block-size: auto; content-visibility: visible; }
+  :is(.ui-notice-which, .ui-notices-more) > summary { display: none; }
+  .ui-how { break-inside: avoid; }
+}
+
 /* ============================================================================================== Empty, loading ===
    ui-empty: a dashed box that says what is not there yet and why, with the one action that fills it. ui-loading: what
    is being fetched, in words (never a bare spinner), over skeleton rows that can never read as values. */

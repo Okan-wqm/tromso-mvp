@@ -2,7 +2,9 @@
 //   - a polled part (poll.ts) that is not updated or may no longer be read: `data-poll-note` on the part, which
 //     static/css/components.css prints above it. A part that has words of its own (monitoring, the status strip) keeps them;
 //   - the person is signed out: said over the page, with the way back in;
-//   - the page was opened on another day: said over the page, with the way to load it again.
+//   - the page was opened on another day: said over the page, with the way to load it again;
+//   - a part that its script was to draw and did not (an island: the file did not arrive, or drawing it failed): said where
+//     it was to stand, in place of "Loading…", with the way to load the page again.
 
 const host = document.getElementById('page-old');
 const opened = new Date();
@@ -46,6 +48,26 @@ function overnight(): void {
   if (document.documentElement.dataset.wall !== undefined || document.querySelector('.monitor-grid[data-poll], .followed[data-poll]')) return;
   if (day(new Date()) !== day(opened)) show('day', `${day(opened)} ${clock(opened)}`);
 }
+/** An island that was not drawn: what it is and the one thing to do, in its own place. */
+function failed(root: Element): void {
+  if (!host?.dataset.failed) return;
+  const box = document.createElement('div');
+  box.className = 'ui-empty';
+  box.setAttribute('role', 'alert');
+  const title = document.createElement('p');
+  title.className = 'ui-empty-title';
+  title.textContent = host.dataset.failed;
+  const again = document.createElement('a');
+  again.className = 'ui-btn';
+  again.href = '';
+  again.textContent = host.dataset.again ?? '';
+  box.append(title, again);
+  root.replaceChildren(box);
+}
+// a module's script has run, or failed to, before the page is loaded
+window.addEventListener('load', () => { document.querySelectorAll('[data-island]:not([data-mounted])').forEach(failed); });
+document.addEventListener('island:failed', (event) => { if (event.target instanceof Element) failed(event.target); });
+
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') overnight(); });
 window.addEventListener('pageshow', overnight);
 window.setInterval(overnight, 60000);

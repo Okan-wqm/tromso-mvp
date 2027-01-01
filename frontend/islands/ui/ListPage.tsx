@@ -17,15 +17,15 @@ import { CellLines, Table } from './Table.js';
 import { Whole } from './Whole.js';
 import { Chip, type ChipKind } from './Chip.js';
 import { Gauge, type GaugeProps } from './Gauge.js';
+import { How, type HowProps } from './How.js';
 import { Icon, type IconName } from './Icon.js';
+import { Notices, type ListLink, type NoticesProps, type PageNotice } from './Notices.js';
 import { Pips, type PipsProps } from './Pips.js';
 import { Plate, Plates } from './Plate.js';
 import { Timeline, type TimelineProps } from './Timeline.js';
-import { EmptyState, LoadingState, Notice, type NoticeTone } from './States.js';
+import { EmptyState, LoadingState } from './States.js';
 import type { ChartsProps } from './charts-parts.js';
 import { LinkTabs, type LinkTab } from './Tabs.js';
-
-export interface ListLink { href: string; label: string }
 
 const Charts = lazy(() => import('./Charts.js').then((module) => ({ default: module.Charts })));
 
@@ -83,7 +83,11 @@ export interface ListRow {
   actions: ListAction[];
 }
 
-export interface ListColumn { key: string; label: string; numeric?: boolean }
+/** `help`: what the column's values mean, behind the "?" of its head and in the page's How */
+export interface ListColumn { key: string; label: string; numeric?: boolean; help?: string }
+
+/** A line under the table: a file of what it lists, where else to look. */
+export interface ListFoot { text: string; links: ListLink[] }
 
 /** A group of the table's rows drawn as a plate of its own (Live values: one per device): its title, chips beside it
  *  (each a word), a meta line, and the keys of its rows in `table.rows` (every row in one group; the columns shared). */
@@ -95,24 +99,10 @@ export interface ListGroup {
   rows: string[];
 }
 
-export interface ListNotice {
-  key: string;
-  tone: NoticeTone;
-  text: string;
-  link?: ListLink | null;
-  /** more links after the first, " · " between them */
-  more?: ListLink[];
-  title?: string;
-  /** what the notice is about, a line each ("Atlantic salmon (Any water): Oxygen, pH") */
-  items?: string[];
-  /** a long introduction, cut after its second line on a phone: the words of the button that shows the whole of it */
-  fold?: { more: string; less: string } | null;
-}
-
 /** The rows drawn as cards: the column whose cell is the card's chip, and the columns drawn in its foot. */
 export interface ListCards { chip: string | null; foot: string[] }
 
-export interface ListSection { key: string; title: string; lines: string[]; columns: ListColumn[]; rows: ListRow[] }
+export interface ListSection { key: string; title: string; lines: string[]; columns: ListColumn[]; rows: ListRow[]; how?: HowProps | null }
 
 export interface ListFilterOption { value: string; label: string }
 export interface ListFilter {
@@ -143,11 +133,15 @@ export interface ListPageProps {
     submit: string;
     add: ListLink | null;
   };
-  /** sentences above the table; one may end in links (Systems' "Show them"; Sampling points' "Show all · Add a point to
-   *  it"), have a title and list what it is about (Water limits' fish with no limit) */
-  notices: ListNotice[];
-  /** lines above the table ("Showing 200 of 250 requests.") */
+  /** what needs a person today, worst first, and what of it stands behind "3 more warnings" (Notices.tsx) */
+  notices: PageNotice[];
+  noticesMore?: NoticesProps['more'];
+  /** lines above the table: how many, how much ("Showing 200 of 250 requests."); what explains them is `how` */
   lines: string[];
+  /** lines under the table: a file of what it lists, where else to look */
+  foot?: ListFoot[];
+  /** what explains the table: its columns' `help` by their names, then the rest (How.tsx) */
+  how?: HowProps | null;
   /** `across`: read across (a day's figures against the day before's), so it stays a table on a phone */
   table: { label: string; columns: ListColumn[]; rows: ListRow[]; actionsLabel: string; across?: boolean };
   /** the rows in groups, one plate and table each (optional: without it, one table) */
@@ -278,6 +272,7 @@ function RowsTable({ label, columns, rows, actionsLabel, across, csrfToken }: {
       rowVoided={(row) => Boolean(row.voided)}
       columns={columns.map((column, index) => ({
         key: column.key, label: column.label, numeric: Boolean(column.numeric), rowHeader: index === 0,
+        ...(column.help ? { help: column.help } : {}),
         render: (row: ListRow) => { const cell = row.cells[column.key]; return cell ? <Cell cell={cell} /> : null; },
       }))}
       {...(rows.some((row) => row.actions.length) ? {
@@ -301,33 +296,6 @@ function Groups({ groups, table, csrfToken }: { groups: ListGroup[]; table: List
         </Plate>
       ))}
     </Plates>
-  );
-}
-
-/** A notice of the list: its title, its sentence, its links (" · " between them) and the items it is about. */
-function ListNoticeView({ notice }: { notice: ListNotice }) {
-  const said = (
-    <Notice tone={notice.tone} {...(notice.title ? { title: notice.title } : {})}>
-      {notice.text}
-      {notice.link ? <> <a href={notice.link.href}>{notice.link.label}</a></> : null}
-      {notice.more?.map((link) => <span key={link.href + link.label}> · <a href={link.href}>{link.label}</a></span>)}
-      {notice.items?.length ? (
-        <ul className="ui-notice-items">
-          {notice.items.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      ) : null}
-    </Notice>
-  );
-  if (!notice.fold) return said;
-  return (
-    <>
-      {said}
-      <details className="ui-more">
-        <summary><span className="ui-more-closed">{notice.fold.more}</span><span className="ui-more-open">{notice.fold.less}</span></summary>
-      </details>
-    </>
   );
 }
 
@@ -379,12 +347,12 @@ function RowCards({ label, columns, rows, cards, csrfToken }: {
   );
 }
 
-export function ListPage({ csrfToken, tabs, toolbar, notices, lines, table, groups, cards, sections, charts, timeline, empty, pager }: ListPageProps) {
+export function ListPage({ csrfToken, tabs, toolbar, notices, noticesMore, lines, foot, how, table, groups, cards, sections, charts, timeline, empty, pager }: ListPageProps) {
   return (
     <>
       {tabs ? <LinkTabs label={tabs.label} tabs={tabs.tabs} /> : null}
       <ListToolbar toolbar={toolbar} />
-      {notices.map((notice) => <ListNoticeView key={notice.key} notice={notice} />)}
+      <Notices notices={notices} more={noticesMore} />
       {charts && charts.charts.length ? <Suspense fallback={<LoadingState label={charts.label} />}><Charts {...charts} /></Suspense> : null}
       {sections && sections.length ? (
         <Plates>
@@ -393,6 +361,7 @@ export function ListPage({ csrfToken, tabs, toolbar, notices, lines, table, grou
               {section.lines.length ? <div className="ui-plate-body">{section.lines.map((line) => <p key={line} className="ui-cell-sub">{line}</p>)}</div> : null}
               <RowsTable label={section.title} columns={section.columns} rows={section.rows} actionsLabel={table.actionsLabel}
                 csrfToken={csrfToken} />
+              <How how={section.how} />
             </Plate>
           ))}
         </Plates>
@@ -422,10 +391,17 @@ export function ListPage({ csrfToken, tabs, toolbar, notices, lines, table, grou
         </>
       ) : (
         <EmptyState title={empty.title} action={empty.add
-          ? <LinkButton href={empty.add.href} variant="primary" icon="plus">{empty.add.label}</LinkButton> : undefined}>
-          {empty.text || empty.link ? <>{empty.text}{empty.link ? <> <a href={empty.link.href}>{empty.link.label}</a></> : null}</> : null}
+          ? <LinkButton href={empty.add.href} variant="primary" icon="plus">{empty.add.label}</LinkButton>
+          : empty.link ? <LinkButton href={empty.link.href}>{empty.link.label}</LinkButton> : undefined}>
+          {empty.text}
         </EmptyState>
       )}
+      {foot?.map((line) => (
+        <p key={line.text} className="ui-list-foot">
+          {line.text}{line.links.map((link, at) => <span key={link.href + link.label}>{at ? ' · ' : ' '}<a href={link.href}>{link.label}</a></span>)}
+        </p>
+      ))}
+      <How how={how} />
     </>
   );
 }

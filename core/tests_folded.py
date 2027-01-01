@@ -112,11 +112,6 @@ class FoldTests(SimpleTestCase):
         self.assertIn(f'<p class="panel-help">{long}</p><details class="ui-more">', re.sub(r'\n\s*', '', drawn(long)))
         for whole in (short, f'{long}<a href="/">there</a>'):      # a link out of sight would still take the focus
             self.assertEqual(drawn(whole), f'<p class="panel-help">{whole}</p>')
-        for tone in ('info', 'neutral'):
-            self.assertEqual(L.notice('how', tone, long)['fold'], {'more': 'Read it all', 'less': 'Show less'})
-        for kept in (L.notice('a', 'warning', long), L.notice('b', 'info', short), L.notice('c', 'info', long, link=('/', 'There')),
-                     L.notice('d', 'info', long, whole=True)):
-            self.assertNotIn('fold', kept)
 
 
 class EveryListTests(SimpleTestCase):

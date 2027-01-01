@@ -275,7 +275,7 @@ test('a list page: one GET form for the search and the filters, the table with i
   assert.match(page, /role="status"[^>]*>.*Two people have no department\./);
   assert.doesNotMatch(page, /style=/);
   const empty = html(<ListPage {...LIST_PROPS} table={{ ...LIST_PROPS.table, rows: [] }} />);
-  assert.match(empty, /<div class="ui-empty"><p class="ui-empty-title">No employees match “Zed”<\/p><p class="ui-empty-text">Try another search\. <a href="\/hr\/team\/">Show all employees<\/a><\/p><\/div>/);
+  assert.match(empty, /<div class="ui-empty"><p class="ui-empty-title">No employees match “Zed”<\/p><p class="ui-empty-text">Try another search\.<\/p><a class="ui-btn" href="\/hr\/team\/">Show all employees<\/a><\/div>/);
   assert.doesNotMatch(empty, /ui-table|list-pager|Showing 2 of 3/, 'no table, pager or line over an empty list');
 });
 
@@ -353,15 +353,40 @@ test('a list page with groups draws a plate per group, its head and its own tabl
   assert.equal((html(<ListPage {...LIST_PROPS} table={table} />).match(/<table/g) ?? []).length, 1, 'without groups: one table');
 });
 
-test('a list page notice may end in a link; one without is as before', async () => {
-  const { ListPage } = await import('./index.js');
+test('notices: two lines in sight, the rest behind "n more" with their worst tone; what one is about behind its own button', async () => {
+  const { Notices } = await import('./index.js');
+  const notice = (key: string, tone: 'critical' | 'warning' = 'warning') => ({ key, tone, text: `Said of ${key}.` });
+  const two = html(<Notices notices={[notice('a', 'critical'), notice('b')]} more={null} />);
+  assert.doesNotMatch(two, /<details/, 'nothing is folded while two lines hold it');
+  assert.match(two, /^<div class="ui-notices"><div class="ui-notice" data-notice="a" data-tone="critical" role="alert">/);
+  const more = html(<Notices notices={['a', 'b', 'c', 'd'].map((key) => notice(key))} more={{ after: 2, tone: 'warning', label: '2 more warnings' }} />);
+  const [sight = '', behind = ''] = more.split('<details class="ui-notices-more" data-tone="warning">');
+  assert.match(sight, /Said of a\..*Said of b\./);
+  assert.doesNotMatch(sight, /Said of c/);
+  assert.match(behind, /^<summary><svg[^]*?<\/svg>2 more warnings<\/summary>.*Said of c\..*Said of d\./);
+  assert.doesNotMatch(more, /<details[^>]* open/);
+  const which = html(<Notices notices={[{ key: 'none', tone: 'warning', text: '2 batches have no target.', links: [{ href: '/plans/', label: 'Set target' }],
+    which: { label: 'Which (2)', text: 'Counted over 4 days.', items: [{ text: 'T-01', href: '/t/1/' }, { text: 'T-02', href: null }] } }]} />);
+  assert.match(which, /2 batches have no target\.<span> <a href="\/plans\/">Set target<\/a><\/span><\/span>/);
+  assert.match(which, /<details class="ui-notice-which"><summary>Which \(2\)<\/summary><p>Counted over 4 days\.<\/p><ul class="ui-notice-items"><li><a href="\/t\/1\/">T-01<\/a><\/li><li>T-02<\/li><\/ul><\/details>/);
+  assert.equal(html(<Notices notices={[]} />), '');
+});
+
+test('how it is worked out: closed under what it explains, a column\'s words also behind the "?" of its head, named by it', async () => {
+  const { HeadHelp, How, ListPage } = await import('./index.js');
   const { LIST_PROPS } = await import('../../test/pages/list-props.js');
-  const page = html(<ListPage {...LIST_PROPS} notices={[
-    { key: 'none', tone: 'warning', text: '2 systems are not in any production department.', link: { href: '?production_department=none', label: 'Show them' } },
-    { key: 'plain', tone: 'neutral', text: 'A plain line.' },
-  ]} />);
-  assert.match(page, /2 systems are not in any production department\. <a href="\?production_department=none">Show them<\/a><\/div>/);
-  assert.match(page, /A plain line\.<\/div>/);
+  const how = { label: 'How it is worked out', parts: [{ title: 'Order by', text: 'The day it runs out, less the delivery time.', items: [] },
+    { title: '', text: 'Not counted.', items: ['T-01', 'T-02'] }] };
+  const said = html(<How how={how} />);
+  assert.match(said, /^<details class="ui-how"><summary><svg[^]*?<\/svg>How it is worked out<\/summary><dl class="ui-how-parts">/);
+  assert.match(said, /<dt>Order by<\/dt><dd>The day it runs out, less the delivery time\.<\/dd>/);
+  assert.match(said, /<div><dd>Not counted\.<ul><li>T-01<\/li><li>T-02<\/li><\/ul><\/dd><\/div>/, 'no empty name over a part without one');
+  assert.equal(html(<How how={null} />), '');
+  assert.match(html(<HeadHelp label="Order by" help="The day it runs out." />),
+    /^<button type="button" class="ui-help" popoverTarget="([^"]+)" aria-label="Order by\?">.*<\/button><span id="\1" popover="auto" class="ui-help-words"><strong>Order by<\/strong>The day it runs out\.<\/span>$/i);
+  const page = html(<ListPage {...LIST_PROPS} how={how} />);
+  assert.ok(page.indexOf('ui-how') > page.indexOf('</table>'), 'never over the work');
+  assert.ok(html(<ListPage {...LIST_PROPS} how={how} table={{ ...LIST_PROPS.table, rows: [] }} />).includes('ui-how'), 'an empty page explains itself too');
 });
 
 test('a list cell may be a closed disclosure; a labelled action shows its word beside its icon', async () => {
@@ -486,20 +511,6 @@ test('a blocked delete: the plan\'s reasons are said and its Delete button is of
   assert.match(blocked, /This leave type cannot be deleted yet\..*2 leave requests use it\./);
   const open = html(<ConfirmDelete {...OPEN_PROPS} />);
   assert.doesNotMatch(open, /<button[^>]*disabled/);
-});
-
-test('a list page notice may have a title, more links and the items it is about; a help sentence has the info glyph', async () => {
-  const { ListPage } = await import('./index.js');
-  const { LIST_PROPS } = await import('../../test/pages/list-props.js');
-  const page = html(<ListPage {...LIST_PROPS} notices={[
-    { key: 'points', tone: 'info', text: 'The points of TT-01.', link: { href: '/sampling-points/', label: 'Show all' },
-      more: [{ href: '/sampling-points/new/?unit=1', label: 'Add a point to it' }] },
-    { key: 'missing', tone: 'warning', title: 'Fish with no limit', text: 'Add the limits your vet gives.',
-      items: ['Atlantic salmon (Any water): Oxygen, pH', 'Lumpfish (Sea water): pH'] },
-  ]} />);
-  assert.match(page, /<div class="ui-notice" role="status">[^]*?The points of TT-01\. <a href="\/sampling-points\/">Show all<\/a><span> · <a href="\/sampling-points\/new\/\?unit=1">Add a point to it<\/a><\/span><\/div>/);
-  assert.doesNotMatch(page, /data-tone="info"/, 'a help sentence is drawn as a neutral notice');
-  assert.match(page, /<div class="ui-notice" data-tone="warning" role="status">[^]*?<strong class="ui-notice-title">Fish with no limit<\/strong>Add the limits your vet gives\.<ul class="ui-notice-items"><li>Atlantic salmon \(Any water\): Oxygen, pH<\/li><li>Lumpfish \(Sea water\): pH<\/li><\/ul>/);
 });
 
 test('a list page as cards: a card per row of one grid, its title and chip, its facts with nothing empty, its foot and actions', async () => {

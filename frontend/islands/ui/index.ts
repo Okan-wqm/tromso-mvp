@@ -15,6 +15,8 @@ export {
   type MatrixCell, type LinkRow,
 } from './FormParts.js';
 export { List, ListItem, AuditItem, type ListItemProps, type AuditItemProps } from './List.js';
+export { Notices, type NoticesProps, type PageNotice } from './Notices.js';
+export { How, HeadHelp, type HowProps, type HowPart } from './How.js';
 export { Notice, EmptyState, LoadingState, type NoticeTone } from './States.js';
 export { ChartFrame, type ChartKey } from './ChartFrame.js';
 // SeriesChart (uPlot) is imported from './SeriesChart.js' on its own, so an island without a series does not bundle uPlot.

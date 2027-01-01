@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 
 import { widen } from '../../cards.js';
+import { HeadHelp } from './How.js';
 import { Icon } from './Icon.js';
 import { Whole } from './Whole.js';
 
@@ -14,6 +15,8 @@ export interface Column<Row> {
   key: string;
   label: ReactNode;
   numeric?: boolean;
+  /** what the column's values mean: behind the "?" after its name in the head (How.tsx, HeadHelp) */
+  help?: string;
   /** the cell; without it, row[key] as text */
   render?: (row: Row) => ReactNode;
   /** the first column may head its row (<th scope="row">) */
@@ -52,7 +55,9 @@ export function Table<Row>({ label, columns, rows, rowKey, rowStatus, statusLabe
           <thead>
             <tr>
               {columns.map((column) => (
-                <th key={column.key} scope="col" className={column.numeric ? 'num' : undefined}>{column.label}</th>
+                <th key={column.key} scope="col" className={column.numeric ? 'num' : undefined}>
+                  {column.label}{column.help ? <HeadHelp label={String(column.label)} help={column.help} /> : null}
+                </th>
               ))}
               {actions ? <th scope="col" className="ui-actions"><span className="sr-only">{actionsLabel}</span></th> : null}
             </tr>

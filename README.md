@@ -10007,15 +10007,15 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
 - **Production › Overview** (`config.views.production_home`; `templates/production_home_next.html`, island `production`,
   `frontend/islands/pages/Production.tsx`): the design's layout over the very context the classic page is drawn from
   (`config/production_props.py`): "Today on the farm" as tiles (stock, feed, the water's critical and warning points,
-  tasks, reports due, each with its source and time), Needs attention (each row its status chip, what and where, its
+  tasks, reports due; the records they are read from and when behind "How it is worked out" under them), Needs attention (each row its status chip, what and where, its
   water values in their status's chip with origin and age, a stale one that was critical or a warning said so, a unit
   with fish whose oxygen has no fresh value saying why, a unit with no point of its own placed on its department and
   site, and the way to its page), The farm (structure, systems by status, units by kind), Reports due and "Production team today", the
   HR board's bar (`config.views.team_today`, `core/stack`; the tiles add up to the people planned today) with the muster
   count and the late ones. What the design adds from real sources: the fish card's batch count
   (`farm.stock.views.overview`), the units under a medicine withdrawal today in Needs attention (hold chip, each batch's
-  "harvest from", a link to the unit's drawer) and the team bar. The head (status chips, Record water sample) is the
-  classic page's. **Every figure opens the rows it counted**: the water tiles the points of that status (Water chemistry
+  "harvest from", a link to the unit's drawer) and the team bar. What is abnormal is said by its tile and its row, and not once more by
+  chips in the head. **Every figure opens the rows it counted**: the water tiles the points of that status (Water chemistry
   `?status=critical`, `?status=warning`, by what was measured at the point itself, `PointWater.point_status`, as the page
   counts them), the task tiles `?due=`, a status of the systems the systems with it (`?status=`), a kind its units, the
   sums the list that adds up to them. `farm/tests/test_overview_tiles.py` walks every tile of both looks and counts the
@@ -10614,8 +10614,29 @@ shows the current tab, the charts' text size):
   a trial's replicates, a growth plan) says `data-across` (`across` in `ui/Table.tsx` and `core/listprops.page_props`) and stays a
   table; so do the role matrix, the shift plan, a report's figures and the database viewer's rows. On paper nothing changes.
   `frontend/test/cards.browser.test.ts` holds it.
-- **On a phone a list's filters stand behind one button** (under 640 px, both looks), and a long introduction shows two lines
-  with "Read it all": Tasks' first row stood under seven filters, more than a screen down. The button says how many filters
+- **What a page tells** has four places, and nothing else stands over the work (new look; `core/listprops.py` for the islands,
+  `core/templatetags/readpage.py` for a server template, the same markup in `frontend/islands/ui/Notices.tsx`, `How.tsx` and
+  `templates/ui/_notices.html`, `_how.html`):
+  - **A notice** (`L.notice(key, tone, text, link, more, items, detail)`, `{% notices list %}`) is what needs a person today, critical or
+    warning and no other tone: one sentence and the link that leads to doing something about it. What it is about stands in the
+    notice itself behind "Which (2)", a further sentence behind "Why". `L.over` puts the worst first and leaves two in sight; the
+    others stand behind "3 more warnings" in the same place. **A critical one never goes behind that button.** What only an
+    administrator can do something about goes through `L.at_the_server`: the link to the Server page for who may open it, "Tell an
+    administrator." to anybody else; a command stands on the Server page or here, never on a farm's page.
+  - **How it is worked out** (`L.column(help=)` for what a column means, `L.how(text, title)` for the rest, `L.explained`;
+    `{% how name|titled:words %}`) is one closed `<details>` at the foot of the table, the plate or the tiles it explains, and a "?"
+    beside the column's name on the desk. What explains no figure (`figures=False`) is called "About this page". The browser's
+    own search finds the words and opens them, a screen reader and the keyboard know the button, and paper has all of it.
+  - **The foot** (`L.foot(text, (href, label))`) is the way to a file or another page; **a line** (`lines`) says how many or of which days.
+  - **Nothing here, not loaded, not drawn** each say in one sentence what it is, with the one button that does something about
+    it (`templates/ui/_empty.html`, `listprops.empty`). An island whose script did not arrive or failed says so in its own place
+    (`frontend/stale.ts`), where "Loading…" used to stand for good.
+
+  A tile says its name, its figure and at most one short line; where the figures come from stands once behind "How it is worked
+  out" under them. `core/tests_said.py` holds the shapes, and that no notice of the program is longer than a short sentence or two;
+  `frontend/test/said.browser.test.ts` holds the keyboard, the finger, the search and the paper.
+- **On a phone a list's filters stand behind one button** (under 640 px, both looks), and a long introduction a template still
+  writes (`{% folded_intro %}`) shows two lines with "Read it all": Tasks' first row stood under seven filters, more than a screen down. The button says how many filters
   are in force (`Filters (2)`); it stands open when the address sets one, so a filtered list never looks like the whole list,
   and while it is closed those in force stand beside it in words, a period the page sets by itself among them. The search and
   the Add link stay outside. One rule for both looks, `core/folded.py`: an island's toolbar is made by `core/listprops.bar`,
@@ -10623,9 +10644,7 @@ shows the current tab, the charts' text size):
   form without it fails `core/tests_folded.py`; `templates/crud/list.html` has it around every tab's block `filters`).
   The button is a `<details>` that holds nothing: ds.css hides what follows it while it is closed, so it needs no script, the
   keyboard and a screen reader know it, and from 640 px no box is another than before. An introduction is cut
-  from 240 characters (`info` and `neutral` notices of words alone, a tab's block `notice` or `{% folded_intro %}`); a
-  warning never is, nor what says a state of today (`whole` in `listprops.notice`). `frontend/test/filters.browser.test.ts`
-  holds both.
+  from 240 characters; a warning never is. `frontend/test/filters.browser.test.ts` holds both.
 - **On paper a page says what the screen says** (A4 across, both looks; ds.css, app.css and components.css `@media print`).
   What can only be pressed is not printed (buttons, a row's actions: pinned at the edge, they lay over the row's last
   values), nor the example in an empty box. A status keeps its fill, which its words need to be read. An open panel or

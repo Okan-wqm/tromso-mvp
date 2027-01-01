@@ -1,0 +1,2 @@
+{% load dates i18n %}{% comment %} From when a list that follows by itself is (`at`) and how often it does (`seconds`): Alarms, Live values.
+   frontend/stale.ts reads the clock of `data-as-of` when it stops following. {% endcomment %}<p class="ui-cell-sub" data-as-of="{{ at|site_clock|date:"TIME_FORMAT" }}" data-key="as-of">{% blocktrans trimmed with at=at|site_clock|date:"DATETIME_FORMAT" %}As of {{ at }}, updated every {{ seconds }} seconds.{% endblocktrans %}</p>

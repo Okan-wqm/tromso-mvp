@@ -10,12 +10,15 @@ off a printed page.
 
 `{% notice tone %}` … `{% endnotice %}` is a sentence that must stay in sight: in the new look a `ui-notice` of its tone
 (critical, warning, info) with the tone's glyph, in the classic look the `notice` it was (`as="p"` when it was a
-paragraph). Both say what they hold word for word, so core.pagesays holds the new page to the old one."""
+paragraph). Both say what they hold word for word, so core.pagesays holds the new page to the old one. A page's own warnings over its
+work are `{% notices list %}` and what explains it `{% how text %}`, at its foot (core.listprops, `over` and `explained`)."""
 from itertools import count
 
 from django import template
 from django.template.loader import render_to_string
 from django.utils.html import format_html
+
+from core import listprops
 
 register = template.Library()
 
@@ -114,3 +117,30 @@ def notice(parser, token):
     body = parser.parse(('endnotice',))
     parser.delete_first_token()
     return NoticeNode(tone, options, body)
+
+
+@register.inclusion_tag('ui/_notices.html')
+def notices(said, most=listprops.IN_SIGHT):
+    """`{% notices list %}`: what needs a person today, over the page's work: notices of core.listprops.notice, in any order."""
+    found = listprops.over(said or (), most)
+    more = found['noticesMore']
+    after = more['after'] if more else len(found['notices'])
+    return {'shown': found['notices'][:after], 'behind': found['notices'][after:], 'more': more}
+
+
+@register.filter
+def titled(title, text):
+    """`{% how title|titled:text %}`: a part of the explanation under the name of what it explains."""
+    return title, text
+
+
+@register.inclusion_tag('ui/_how.html')
+def how(*parts, figures=True):
+    """`{% how words %}`: what explains the table or plate it stands under: each part a text, a (title, text), or a part of
+    core.listprops.how; lists of them are taken apart. `figures=False`: what the page is for, not how a figure is worked out."""
+    said = []
+    for part in parts:
+        for each in part if isinstance(part, list) else [part]:
+            title, text = each if isinstance(each, tuple) else ('', each)
+            said.append(each if isinstance(each, dict) else listprops.how(text, title, figures))
+    return {'how': listprops.explained((), said)}

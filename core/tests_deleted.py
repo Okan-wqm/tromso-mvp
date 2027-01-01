@@ -307,6 +307,8 @@ class WayBackTests(DeletedCase):
         self.assertContains(self.client.get(self.url(voided)), 'It does not come back')
         self.assertEqual(self.client.post(self.url(voided)).status_code, 403)
         self.assertEqual(self.rows(back='back'), [])
+        self.assertIn(voided, self.rows(back='again'))
+        self.assertEqual(self.rows(back='again', kind='stock_operations', user=str(self.admin.pk)), [voided])
 
     def test_an_address_that_names_no_deleted_record_is_not_found(self):
         for url in (self.url(self.site), reverse('core:deleted_record', args=['sites', 'x']),

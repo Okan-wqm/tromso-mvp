@@ -96,9 +96,15 @@ def _itself(model, where):
     return rows
 
 
+def _united(each, column):
+    """The values of a column told apart over several kinds of record, in one statement and in no order: Django gives a union its
+    first model's own, whose column is not among the values."""
+    first, *others = [rows.order_by().values_list(column, flat=True).distinct() for rows in each]
+    return first.union(*others).order_by()
+
+
 def _moments(each):
-    first, *others = [rows.order_by().values_list('deleted_at', flat=True).distinct() for rows in each]
-    return first.union(*others)
+    return _united(each, 'deleted_at')
 
 
 def moments(models, where, named=None, back=''):
@@ -119,9 +125,8 @@ def deletions(at, models, named=None, back=''):
     Asked for a kind or a name (`models`, `named`: `moments`), one that went with another is found on the other's line, by its
     name there: a tank that went with its site is looked for among the tanks. `back`: only those with that way back."""
     everything = kinds()
-    each = [_of(model, {'deleted_at__in': at}).order_by().annotate(of_kind=Value(model._meta.label)).values_list('of_kind', flat=True)
-            .distinct() for model in everything]
-    held = set(each[0].union(*each[1:])) if at else set()
+    held = set(_united((_of(model, {'deleted_at__in': at}).annotate(of_kind=Value(model._meta.label)) for model in everything),
+                       'of_kind')) if at else set()
     rows = {(model, record.pk): record for model in everything if model._meta.label in held
             for record in _of(model, {'deleted_at__in': at}).select_related('deleted_by')}
     roots = {}
@@ -212,9 +217,7 @@ def deleted(request):
 
 
 def _people(models):
-    each = [_of(model, {'deleted_by__isnull': False}).order_by().values_list('deleted_by', flat=True).distinct()
-            for model in models]
-    return list(each[0].union(*each[1:]))
+    return list(_united((_of(model, {'deleted_by__isnull': False}) for model in models), 'deleted_by'))
 
 
 def _found(table, pk):

@@ -19,6 +19,7 @@ from core.people import person_name, who_can
 from farm.forms.stock import AcknowledgeInput
 from farm.models import FeedingProtocol, Site, Species, System, Tank
 from farm.models.feeding_protocol import ProtocolStatus
+from farm.models.species import in_reading_order
 from farm.models.stock import closed_site_ids, on_an_open_site
 from farm.stock.dates import site_today
 from farm.stock.services import STOCKABLE_SPECIES
@@ -88,7 +89,7 @@ class ExperimentForm(TabbedForm):
         species = Species.objects.filter(status__in=STOCKABLE_SPECIES)
         if stored.species_id:
             species = Species.objects.filter(Q(status__in=STOCKABLE_SPECIES) | Q(pk=stored.species_id))
-        self.fields['species'].queryset = species.order_by('common_name')
+        self.fields['species'].queryset = in_reading_order(species)
         self.fields['site'].queryset = Site.objects.order_by('name')
         if not stored._state.adding and stored.status != Status.DRAFT:
             for name in FIXED_WHEN_STARTED:

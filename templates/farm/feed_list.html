@@ -17,7 +17,7 @@
   <label class="sr-only" for="species-filter">{% trans "Suitable for" %}</label>
   <select id="species-filter" name="species" data-autosubmit>
     <option value="">{% trans "All species" %}</option>
-    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.common_name }}</option>{% endfor %}
+    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.shown_name }}</option>{% endfor %}
   </select>
   <label class="sr-only" for="status-filter">{% trans "Status" %}</label>
   <select id="status-filter" name="status" data-autosubmit>
@@ -46,7 +46,7 @@
         <td class="nowrap">{% if feed.pellet_size_mm is not None %}{{ feed.pellet_size_mm|floatformat:"-2" }} mm{% else %}–{% endif %}{% if feed.buoyancy %}<span class="row-sub">{{ feed.get_buoyancy_display }}</span>{% endif %}</td>
         <td class="nowrap">{% if feed.protein_pct is not None or feed.fat_pct is not None %}{{ feed.protein_pct|floatformat:"-2"|default:"–" }} / {{ feed.fat_pct|floatformat:"-2"|default:"–" }} %{% else %}–{% endif %}</td>
         <td class="nowrap">{% if feed.gross_energy_mj_kg is not None %}{{ feed.gross_energy_mj_kg|floatformat:"-2" }} MJ/kg{% else %}–{% endif %}{% if feed.digestible_energy_mj_kg is not None %}<span class="row-sub">{% blocktrans trimmed with energy=feed.digestible_energy_mj_kg|floatformat:"-2" %}{{ energy }} MJ/kg digestible{% endblocktrans %}</span>{% endif %}</td>
-        <td>{% for row in feed.suitability.all %}<span class="row-line">{{ row.species.common_name }} · {{ row.get_growth_stage_display }}{% include "farm/_weight_band.html" %}</span>{% empty %}–{% endfor %}</td>
+        <td>{% for row in feed.suitability.all %}<span class="row-line">{{ row.species.shown_name }} · {{ row.get_growth_stage_display }}{% include "farm/_weight_band.html" %}</span>{% empty %}–{% endfor %}</td>
         <td class="nowrap">{% if feed.price_per_kg is not None %}{{ feed.price_per_kg|floatformat:"2g" }} {{ feed.currency }}{% else %}–{% endif %}</td>
         <td><span class="badge badge-{{ feed.status }}">{{ feed.get_status_display }}</span></td>
         <td class="row-actions">

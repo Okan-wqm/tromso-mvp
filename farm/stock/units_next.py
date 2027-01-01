@@ -163,7 +163,7 @@ def batch_cell(row):
     sub = []
     if stock.batches:
         species = stock.batches[0].species
-        sub.append(species.local_name or species.common_name)
+        sub.append(species.shown_name)
     if stock.cleaner:
         sub.append(_('Cleaner fish: %(batches)s · %(fish)s fish') % {
             'fish': fish(stock.cleaner_stock.count), 'batches': join_codes(stock.cleaner_stock.batches)})

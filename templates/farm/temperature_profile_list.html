@@ -9,7 +9,7 @@
   <label class="sr-only" for="species-filter">{{ fw.species_singular }}</label>
   <select id="species-filter" name="species" data-autosubmit>
     <option value="">{{ fw.all_species }}</option>
-    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.common_name }}</option>{% endfor %}
+    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.shown_name }}</option>{% endfor %}
   </select>
   <label class="sr-only" for="status-filter">{{ fw.status }}</label>
   <select id="status-filter" name="status" data-autosubmit>
@@ -31,7 +31,7 @@
       {% for profile in objects %}
       <tr>
         <td>{% if can_change %}<a class="row-title" href="{% url 'farm:temperatureprofile_edit' profile.pk %}">{{ profile.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:temperatureprofile_detail' profile.pk %}">{{ profile.name }}</a>{% endif %}</td>
-        <td>{{ profile.species.common_name }}</td>
+        <td>{{ profile.species.shown_name }}</td>
         <td>{{ profile.get_status_display }}</td>
         <td>{% for point in profile.points.all|dictsort:"weight_g" %}{% if not forloop.first %} · {% endif %}{{ point.weight_g|grams }} {{ point.temperature_c|celsius }}{% empty %}—{% endfor %}</td>
         <td>{{ profile.get_temperature_between_display }}</td>

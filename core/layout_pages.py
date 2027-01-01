@@ -274,7 +274,7 @@ def _wall(language, pane='', cards_only=False):
     hall = ProductionDepartment(name='Hatchery hall A', site=site)
     small = N(pk=builtin.SMALL, shown_name='Small', expanded_id=builtin.DETAILED, measure=builtin.SMALL_MEASURE)
     chosen = resolve.Resolved(small, builtin.SMALL_LAYOUT, resolve.VIEW, flip_to=N(shown_name='Detailed'))
-    species = N(common_name='Atlantic salmon', local_name='')
+    species = N(shown_name='Atlantic salmon')
     cards = []
     with translation.override(language):
         for index, (code, name, oxygen, status, temperature, ph, alkalinity, tan, hours, extra) in enumerate(_WALL):

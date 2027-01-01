@@ -5,6 +5,7 @@ from core.crud import Resource, filter_by, offered
 
 from ..forms.water import WaterLimitForm
 from ..models import Species, WaterLimit
+from ..models.species import in_reading_order
 from ..water import read as water_read
 from ..water.parameters import LIMIT_CHOICES
 
@@ -32,7 +33,7 @@ class WaterLimitResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        species = offered(request, 'species', Species.objects.filter(water_limits__is_deleted=False).distinct().order_by('common_name'))
+        species = offered(request, 'species', in_reading_order(Species.objects.filter(water_limits__is_deleted=False).distinct()))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_parameter = filter_by(request, objects, 'parameter', LIMIT_CHOICES, 'parameter')
         return objects, {
@@ -51,7 +52,7 @@ class WaterLimitResource(Resource):
     def list_filters(cls, view, context):
         return [
             L.choice('species', pgettext('singular', 'Species'), context['chosen_species'],
-                     [('', _('All species')), *((each.pk, each.common_name) for each in context['species_list'])]),
+                     [('', _('All species')), *((each.pk, each.shown_name) for each in context['species_list'])]),
             L.choice('parameter', _('Parameter'), context['chosen_parameter'],
                      [('', _('All parameters')), *context['parameters']]),
         ]
@@ -67,7 +68,7 @@ class WaterLimitResource(Resource):
             notices.append(L.notice('missing', 'warning', _(
                 'These fish are kept today, and no limit judges these values for them: their monitoring cards say “No '
                 'limit” whatever the value is. Add the limits your vet or guideline gives.'), title=_('Fish with no limit'),
-                items=[f"{entry.species.common_name} ({entry.water_type_label})"
+                items=[f"{entry.species.shown_name} ({entry.water_type_label})"
                        + (f" · {_('deleted species')}" if entry.species.is_deleted else '')
                        + ': ' + ', '.join(str(parameter.label) for parameter in entry.parameters)
                        for entry in context['missing']]))

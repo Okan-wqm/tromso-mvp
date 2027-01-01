@@ -9,7 +9,7 @@
   <label class="sr-only" for="species-filter">{{ fw.species_singular }}</label>
   <select id="species-filter" name="species" data-autosubmit>
     <option value="">{{ fw.all_species }}</option>
-    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.common_name }}</option>{% endfor %}
+    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.shown_name }}</option>{% endfor %}
   </select>
   <label class="sr-only" for="status-filter">{{ fw.status }}</label>
   <select id="status-filter" name="status" data-autosubmit>
@@ -31,7 +31,7 @@
       {% for protocol in objects %}{% with bands=protocol.bands.all %}
       <tr>
         <td>{% if can_change %}<a class="row-title" href="{% url 'farm:feedingprotocol_edit' protocol.pk %}" data-modal>{{ protocol.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:feedingprotocol_detail' protocol.pk %}" data-modal>{{ protocol.name }}</a>{% endif %}{% if protocol.notes %}<span class="row-sub">{{ protocol.notes|truncatechars:80 }}</span>{% endif %}</td>
-        <td>{{ protocol.species.common_name }}</td>
+        <td>{{ protocol.species.shown_name }}</td>
         <td><span class="badge badge-{{ protocol.status }}">{{ protocol.get_status_display }}</span></td>
         <td>{% for band in bands %}<span class="row-line">{{ band|weights }} · {{ band.feed.code }}{% if band.feed.pellet_size_mm %} · {% blocktrans trimmed with size=band.feed.pellet_size_mm|floatformat:"-2" %}{{ size }} mm{% endblocktrans %}{% endif %}</span>{% empty %}<span class="muted">{{ fw.no_table_yet }}</span>{% endfor %}</td>
         <td class="nowrap">{% with columns=protocol.columns %}{% if columns %}{{ columns.0|celsius }} – {{ columns|last|celsius }}<span class="row-sub">{% blocktrans trimmed count count=columns|length %}{{ count }} column{% plural %}{{ count }} columns{% endblocktrans %}</span>{% else %}—{% endif %}{% endwith %}</td>

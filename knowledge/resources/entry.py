@@ -10,7 +10,7 @@ from core import audit, formpanels, listprops as L
 from core.dates import company_zone
 from core.crud import Resource, filter_by
 from farm.models import Species
-from farm.models.species import with_linked_species
+from farm.models.species import in_reading_order, with_linked_species
 
 from .. import checking, words
 from ..forms import KnowledgeEntryForm
@@ -85,7 +85,7 @@ class KnowledgeEntryResource(Resource):
             objects = objects.filter(topics__contains=[chosen_topic])
         else:
             chosen_topic = ''
-        species = Species.objects.all()
+        species = in_reading_order(Species.objects)
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species')
         objects, chosen_status = filter_by(request, objects, 'status', KnowledgeEntry.Status.choices, 'status')
         objects, chosen_source = filter_by(request, objects, 'source', SourceKind.choices, 'source_kind')
@@ -101,7 +101,7 @@ class KnowledgeEntryResource(Resource):
         return [
             L.choice('topic', _('Topic'), context['chosen_topic'], [('', _('All topics')), *context['topics']]),
             L.choice('species', pgettext('singular', 'Species'), context['chosen_species'],
-                     [('', _('All species')), *((species.pk, species.common_name) for species in context['species_choices'])]),
+                     [('', _('All species')), *((species.pk, species.shown_name) for species in context['species_choices'])]),
             L.choice('source', _('Source'), context['chosen_source'], [('', _('All sources')), *context['sources']]),
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]

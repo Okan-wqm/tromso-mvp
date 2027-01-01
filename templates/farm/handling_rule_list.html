@@ -13,7 +13,7 @@
   <select id="species-filter" name="species" data-autosubmit>
     <option value="">{% trans "All rules" %}</option>
     <option value="{{ none_value }}"{% if chosen_species == none_value %} selected{% endif %}>{% trans "Every species" %}</option>
-    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.common_name }}</option>{% endfor %}
+    {% for species in species_list %}<option value="{{ species.pk }}"{% if chosen_species == species.pk|stringformat:"s" %} selected{% endif %}>{{ species.shown_name }}</option>{% endfor %}
   </select>
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
@@ -30,7 +30,7 @@
       {% for rule in objects %}
       <tr>
         <td>{% if can_change %}<a class="row-title" href="{% url 'farm:handlingrule_edit' rule.pk %}" data-modal>{{ rule.get_kind_display }}</a>{% else %}<a class="row-title" href="{% url 'farm:handlingrule_detail' rule.pk %}" data-modal>{{ rule.get_kind_display }}</a>{% endif %}</td>
-        <td>{% if rule.species %}{{ rule.species.common_name }}{% else %}{% trans "Every species" %}{% endif %}</td>
+        <td>{% if rule.species %}{{ rule.species.shown_name }}{% else %}{% trans "Every species" %}{% endif %}</td>
         <td>{{ rule|rule_asks }}{% if rule.max_fasting_hours %}<span class="row-sub">{% blocktrans trimmed with hours=rule.max_fasting_hours %}at most {{ hours }} h{% endblocktrans %}</span>{% endif %}</td>
         <td>{{ rule.shown_note|default:"—" }}</td>
         <td class="row-actions">

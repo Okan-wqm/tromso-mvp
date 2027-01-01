@@ -549,7 +549,7 @@ def unit_chart(request, pk):
                         for point in result.points],
         'limit_rows': [(labels[name].label, offer) for name, offer in getattr(result, 'limits', {}).items()],
         # (the fish present are the stock's to tell: a person who may read only water sees the values and the limits)
-        'species': sorted({row.species.common_name for offer in getattr(result, 'limits', {}).values()
+        'species': sorted({row.species.shown_name for offer in getattr(result, 'limits', {}).values()
                            for row in offer.rows}) if request.user.has_perm('farm.view_stockoperation') else [],
     })
 

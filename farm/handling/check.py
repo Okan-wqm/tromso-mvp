@@ -531,7 +531,7 @@ def _fasting(result, batches, fish, at=None):
     if requirement is None:
         return
     result.notes.append(_('The %(kind)s rule for %(species)s asks for %(asked)s.') % {
-        'kind': label, 'species': species.common_name, 'asked': requirement.text()})
+        'kind': label, 'species': species.shown_name, 'asked': requirement.text()})
     counted = accrual_text(done.accrual)
     if counted:
         result.notes.append(counted)

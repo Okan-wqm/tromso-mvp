@@ -99,7 +99,7 @@
               {% if stock %}
               {% if stock.batches %}
               <span class="ui-code batch-codes">{% for batch in stock.batches %}{% if not forloop.first %} + {% endif %}{{ batch.code }}{% endfor %}</span>
-              <span class="ui-sub">{% with species=stock.batches.0.species %}{{ species.local_name|default:species.common_name }}{% endwith %}</span>
+              <span class="ui-sub">{% with species=stock.batches.0.species %}{{ species.shown_name }}{% endwith %}</span>
               {% endif %}
               {% if stock.cleaner %}<span class="ui-sub">{% blocktrans trimmed with fish=stock.cleaner_stock.count|fish batches=stock.cleaner_stock.batches|join_codes %}Cleaner fish: {{ batches }} · {{ fish }} fish{% endblocktrans %}</span>{% endif %}
               {% elif row.sealed %}

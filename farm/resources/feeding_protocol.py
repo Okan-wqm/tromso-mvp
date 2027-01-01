@@ -22,6 +22,7 @@ from ..models import (
     FeedingProtocol, ProtocolAssignment, ProtocolBand, Species,
 )
 from ..models.feeding_protocol import ProtocolStatus
+from ..models.species import in_reading_order
 from ..stock.dates import local_today
 from .assignment_tab import AssignmentTab, DuplicateView
 
@@ -55,7 +56,7 @@ class FeedingProtocolResource(Resource):
         objects = objects.annotate(in_force=sealing.visible_count(
             ProtocolAssignment, 'protocol', Q(valid_until__isnull=True) | Q(valid_until__gte=today),
             valid_from__lte=today))
-        species = offered(request, 'species', Species.objects.filter(feeding_protocols__is_deleted=False).distinct().order_by('common_name'))
+        species = offered(request, 'species', in_reading_order(Species.objects.filter(feeding_protocols__is_deleted=False).distinct()))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', ProtocolStatus.choices, 'status')
         return objects, {'species_list': species, 'chosen_species': chosen_species,

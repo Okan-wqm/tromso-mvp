@@ -5,6 +5,8 @@ from core.crud import TabbedForm, tab_fields
 from core.widgets import DayInput
 from farm.clocks import clocks
 from farm.forms.species import say_deleted_species
+from farm.models import Species
+from farm.models.species import in_reading_order
 
 from ..models import Document, KnowledgeEntry, SourceKind
 from ..models.entry import ALL_SOURCE_FIELDS, SOURCE_FIELDS, TOPICS_MESSAGE
@@ -70,6 +72,7 @@ class KnowledgeEntryForm(TabbedForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         self.fields['source_kind'].choices = SourceKind.choices     # no empty choice: a radio per kind
         # Decided before any field is read: a bound field keeps the initial value it first saw.
         if self.is_bound or self.draft is not None:

@@ -4,8 +4,9 @@ from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.formsets import inlineformset_factory
 
-from ..models import Feed, FeedSuitability, Supplier
+from ..models import Feed, FeedSuitability, Species, Supplier
 from ..models.feed import ENERGIES, PERCENTAGES, SAME_STAGE_MESSAGE
+from ..models.species import in_reading_order
 
 DECIMAL = {'inputmode': 'decimal'}
 NUMBERS = ['pellet_size_mm', *PERCENTAGES, *ENERGIES, 'price_per_kg']
@@ -98,6 +99,7 @@ class FeedSuitabilityForm(BoundedModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         self.fields['species'].empty_label = _('Select a species')
         self.fields['growth_stage'].choices = [('', _('Select a life stage'))] + list(FeedSuitability.GrowthStage.choices)
 

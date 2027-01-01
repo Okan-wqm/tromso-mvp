@@ -19,7 +19,7 @@ PROTOCOL_CHIP = {'active': 'ok', 'draft': 'neutral', 'retired': 'neutral'}
 
 def protocol_filters(view, context):
     return [L.choice('species', str(words.SPECIES_SINGULAR), context['chosen_species'],
-                     [('', str(words.ALL_SPECIES)), *((each.pk, each.common_name) for each in context['species_list'])]),
+                     [('', str(words.ALL_SPECIES)), *((each.pk, each.shown_name) for each in context['species_list'])]),
             L.choice('status', str(words.STATUS), context['chosen_status'], [('', str(words.ALL_STATUSES)), *context['statuses']])]
 
 
@@ -46,7 +46,7 @@ def protocols(view, objects, context):
         rows.append(L.row(protocol.pk, {
             'protocol': L.title(view, context, protocol, protocol.name,
                                 sub=[truncatechars(protocol.notes, 80) if protocol.notes else '']),
-            'species': L.cell(protocol.species.common_name),
+            'species': L.cell(protocol.species.shown_name),
             'status': L.cell(chip=L.chip(PROTOCOL_CHIP.get(protocol.status, 'neutral'), protocol.get_status_display())),
             'bands': L.cell(bands[0], sub=bands[1:]) if bands else L.cell(str(words.NO_TABLE_YET)),
             'temperatures': _temperatures(protocol),
@@ -97,7 +97,7 @@ def assignments(view, objects, context):
         if not row.batch:
             return L.cell(str(words.WHATEVER_IS_IN_IT))
         return L.cell(row.batch.code, chips=[L.chip('neutral', str(words.VOIDED))] if row.batch.is_deleted else (),
-                      sub=[row.batch.species.common_name])
+                      sub=[row.batch.species.shown_name])
 
     def until(row):
         said = [str(words.ENDED)] if row.valid_until and row.valid_until < today else (
@@ -118,7 +118,7 @@ def assignments(view, objects, context):
         subject = row.subject
         fed = context['feeds_now'].get(row.pk)
         rows.append(L.row(row.pk, {
-            kind['subject']: L.title(view, context, row, subject.name, sub=[subject.species.common_name + (
+            kind['subject']: L.title(view, context, row, subject.name, sub=[subject.species.shown_name + (
                 f' · {subject.get_status_display()}' if subject.status != 'active' else '')]),
             'scope': L.cell(row.scope.label),
             'unit': unit_cell(row), 'batch': batch_cell(row),

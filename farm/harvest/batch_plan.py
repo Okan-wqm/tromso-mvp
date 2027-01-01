@@ -337,7 +337,7 @@ def props(request, context):
     total, a card per unit (a phone reads every figure of it), the feed by feed product of the batch (a section), and
     the charts."""
     batch, made, plan = context['batch'], context['parts'], context['plan']
-    choices = [('', str(words.CHOOSE_A_BATCH)), *((each.pk, f'{each.code} · {each.species.common_name}')
+    choices = [('', str(words.CHOOSE_A_BATCH)), *((each.pk, f'{each.code} · {each.species.shown_name}')
                                                   for each in context['batches'])]
     filters = [L.choice('batch', str(words.BATCH), batch.pk if batch else '', choices)]
     columns = [L.column('unit', str(words.UNIT)), L.column('fish', str(words.FISH), numeric=True),

@@ -30,6 +30,7 @@ from ..models import (Equipment, SamplingPoint, Site, Species, System, Tank, Wat
                       WaterLimit, WaterMeasurement)
 from .freshness import AsksLongerFresh
 from ..models.site import ALTITUDE_HIGH, ALTITUDE_LOW, zone_of
+from ..models.species import in_reading_order
 from ..models.water import BOUNDS, PH_SCALE_CHOICES, PhosphateUnit
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, PointKind, owner_type_of, site_of
 from ..templatetags.water import limit_text, source
@@ -522,7 +523,7 @@ class WaterLimitForm(TabbedForm):
         super().__init__(*args, **kwargs)
         self.user = user
         self.fields['effect_shown'] = forms.CharField(widget=ShownInput, required=False)
-        self.fields['species'].queryset = Species.objects.order_by('common_name')
+        self.fields['species'].queryset = in_reading_order(Species.objects)
         self.fields['species'].empty_label = _('Select a species')
         self.fields['parameter'].choices = [('', _('Select a parameter'))] + list(parameters.LIMIT_CHOICES)
         code = self.current('parameter')

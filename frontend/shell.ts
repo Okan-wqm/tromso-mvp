@@ -3,6 +3,7 @@
 import { bindCollapses } from './collapse.js';
 import { label, required } from './dom.js';
 import { bindCards } from './cards.js';
+import { bindMenus } from './menu.js';
 import { bindPanel } from './panel.js';
 import { bindScrolls } from './scrolls.js';
 
@@ -112,6 +113,8 @@ document.addEventListener('keydown', (event) => {
 // The rail's folded parts (Setup): as the person left them.
 bindCollapses(document);
 bindPanel();
+// A row's and a page's further actions.
+bindMenus();
 // A phone's lists: a row's warning and its actions in sight.
 bindCards();
 // What scrolls and holds nothing to press, reached by the keyboard.

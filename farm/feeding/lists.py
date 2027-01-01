@@ -3,7 +3,6 @@ Assignments (farm/resources/feeding_protocol.py: `list_rows`, `list_filters`), w
 (templates/farm/feeding_protocol_list.html, assignment_list.html: the same msgids) from the rows and the context
 the one list view (core.crud.ListView) read for the classic page."""
 from django.template.defaultfilters import floatformat, truncatechars
-from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L
@@ -103,7 +102,7 @@ def assignments(view, objects, context):
     def until(row):
         said = [str(words.ENDED)] if row.valid_until and row.valid_until < today else (
             [str(words.STARTS_LATER)] if row.valid_from > today else [])
-        return L.cell(formats.date_format(row.valid_until, 'DATE_FORMAT') if row.valid_until else str(words.OPEN), sub=said)
+        return L.cell(row.said_until or str(words.OPEN), sub=said)
 
     def actions(row):
         # the classic row's bare Edit and Delete (not "Edit <name>": a row is not named)
@@ -123,7 +122,7 @@ def assignments(view, objects, context):
                 f' · {subject.get_status_display()}' if subject.status != 'active' else '')]),
             'scope': L.cell(row.scope.label),
             'unit': unit_cell(row), 'batch': batch_cell(row),
-            'from': L.cell(formats.date_format(row.valid_from, 'DATE_FORMAT')),
+            'from': L.cell(row.said_from),
             'until': until(row),
             'fish': L.cell(fish(fed) if fed else str(words.NO_FISH)),
         }, actions(row)))

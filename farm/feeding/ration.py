@@ -570,6 +570,11 @@ class Policy:
             self.too_old = self.too_old()
         return self.too_old
 
+    def assigned(self):
+        """Every row it reads: the protocols' and the temperature profiles'."""
+        self._profile_resolver()
+        return [*self.assignments, *self.profile_rows]
+
     def resolve(self, unit_id, batch_id, day):
         """(the protocol's assignment row in force, a unit's row of another species read past)."""
         return self._protocols.resolve(unit_id, batch_id, day)

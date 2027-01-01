@@ -42,7 +42,7 @@ class SealedBatchSurvivalTests(TestCase):
         self.client.force_login(user)
         response = self.client.get(reverse('farm:production_units'), {'unit': self.open_tank.pk, 'ui': 'classic'})
         self.assertEqual(response.status_code, 200)
-        return response.content.decode()
+        return world.page_text(response)
 
     def test_an_outsider_is_never_given_a_batch_figure_made_with_hidden_deaths(self):
         html = self.drawer(self.staff)
@@ -165,7 +165,7 @@ def page(test, user, route, look='', **query):
     client.force_login(user)
     response = client.get(reverse(route), query)
     test.assertEqual(response.status_code, 200)
-    return response.content.decode()
+    return world.page_text(response)
 
 
 def monitoring_card(test, user, unit, look='', beside=()):

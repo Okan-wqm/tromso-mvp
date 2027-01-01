@@ -131,7 +131,7 @@ class Table:
         counted = {'rows': Count('pk')}
         if self.soft_deletable:
             counted['deleted'] = Count('pk', filter=Q(is_deleted=True))
-        counts = sealing.narrow(self.model._base_manager.all()).aggregate(**counted)
+        counts = sealing.narrow(self.model._base_manager.all(), said=True).aggregate(**counted)
         return {'deleted': None, **counts, 'estimated': False}
 
     def structure(self):

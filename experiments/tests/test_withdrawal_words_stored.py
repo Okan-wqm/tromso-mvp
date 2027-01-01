@@ -69,7 +69,7 @@ class StoredWordsWorld(TestCase):
     def activity_log(self, user, look=''):
         response = self.client_of(user, look).get(reverse('core:activity_log'), {'severity': 'critical'})
         self.assertEqual(response.status_code, 200)
-        return response.content.decode()
+        return world.page_text(response)
 
 
 class StockEntryTests(StoredWordsWorld):
@@ -128,7 +128,7 @@ class HistoryTabTests(StoredWordsWorld):
     def history(self, user, look=''):
         response = self.client_of(user, look).get(reverse('farm:medicine_edit', args=[self.medicine.pk]))
         self.assertEqual(response.status_code, 200)
-        return response.content.decode()
+        return world.page_text(response)
 
     def test_the_outsider_reads_the_medicines_history_without_the_course(self):
         self.shortened_by(self.member)

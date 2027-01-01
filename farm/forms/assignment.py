@@ -75,6 +75,10 @@ HELP = {
     'valid_from': _('The first day it feeds by, on the site’s clock.'),
     'valid_until': _('Optional: the last day. Empty: until it is ended.'),
 }
+WITHHELD_HELP = {
+    'valid_from': _('Not shown to you. It stays as it is: the last day can be set.'),
+    'valid_until': _('Not shown to you: the row has ended. Assign another from a later day.'),
+}
 WIDGETS = {'valid_from': DayInput(), 'valid_until': DayInput(), 'notes': forms.Textarea(attrs={'rows': 2})}
 
 
@@ -192,14 +196,26 @@ class AssignmentBase(TabbedForm):
             for name in (subject, 'valid_from'):
                 self.fields[name].disabled = True
                 self.fields[name].help_text = _('Fixed: the row has started. End it and add another to change it.')
+        for name in stored.withheld:
+            # a day that is not for the person (core.sealing.withheld_days) is said in words, here and on the read page, and
+            # is kept as it is
+            self.fields[name] = forms.CharField(label=self.fields[name].label, disabled=True, required=False,
+                                                help_text=WITHHELD_HELP[name])
+            self.initial[name] = stored.said(name)
 
     def clean_valid_until(self):
         until = self.cleaned_data.get('valid_until')
         stored = self.instance.valid_until
+        if 'valid_until' in self.instance.withheld:
+            return stored
         if self.started and until != stored and until is not None and until < self.today - timedelta(days=1):
             raise ValidationError(str(self._meta.model.KEPT))
+        if until != stored and until is not None and assignments.days_withheld([self.instance.unit_id], until, stored):
+            raise ValidationError(assignments.WITHHELD)
         return until
 
     def clean_valid_from(self):
+        if 'valid_from' in self.instance.withheld:
+            return self.instance.valid_from
         return within_window(self.cleaned_data['valid_from'], self.instance.valid_from,
                              assignments.places(self.instance.unit, self.instance.batch))

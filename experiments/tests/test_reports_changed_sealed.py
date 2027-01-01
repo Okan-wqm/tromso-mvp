@@ -41,7 +41,7 @@ class ReportOfASealedTrialTests(TestCase):
         self.client.force_login(user)
         page = self.client.get(reverse('reports:report_detail', args=[self.report.pk]), {'ui': look})
         self.assertEqual(page.status_code, 200)
-        return page.context['changes'], re.search('What changed in its records since it was filed.*', page.content.decode(),
+        return page.context['changes'], re.search('What changed in its records since it was filed.*', world.page_text(page),
                                                   re.S).group()
 
     def test_an_outsider_is_told_a_number_and_the_team_the_record(self):

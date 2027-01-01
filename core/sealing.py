@@ -30,8 +30,10 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Case, Exists, ExpressionWrapper, F, Func, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Cast, Coalesce
-from django.db.models.lookups import IsNull
+from django.db.models.lookups import IsNull, LessThanOrEqual
 from django.db.models.sql.datastructures import BaseTable
+
+from .ranges import DateRange, DaysTogether
 
 
 # The parts of a confidential piece of work a grant can open (experiments: the owner's five).
@@ -634,6 +636,12 @@ class Seal:
       system itself; a many-to-many link such as a treatment's units is allowed);
     - `day`: the path to the row's day (a date or a moment), or two paths (first, last) for a row that spans days; none
       for a master record (a unit, a system), sealed while today is inside a cell;
+    - `standing`: a row of two days that is a standing fact of its unit, not a record of those days (the feeding table
+      assigned to it, its temperature profile): a cell its days meet does not hide it whole (EXP-LATE-1: a trial without
+      a diet took the farm's own open-ended table from the people who feed the tank on every other day). It is hidden
+      while today is inside a cell it meets, as its unit is, and when no day of it is outside the cells (a trial's own
+      diet, booked ahead too); else it is read, and a day of it that has come inside a cell is withheld (`withheld_days`).
+      A day ahead is never withheld nor refused: that would tell a booking, day by day, to whoever tries;
     - `work`: the path to the confidential work's id, for the work's own records (an experiment's factors); '' for the
       work itself;
     - `via`: the links to parent rows the row is sealed with (an escape record with its stock operation): it is hidden
@@ -661,6 +669,7 @@ class Seal:
     # The parts the activity log's entries about a record of the model may hold beyond `part` (an experiment's entries
     # hold its design and its places, review L6): such an entry is shown only to whoever reads every one of them.
     log_parts: tuple = ()
+    standing: bool = False
 
     @property
     def filters(self):
@@ -689,6 +698,9 @@ def declare(model, **options):
     if seal.mode == ROW and not (seal.unit or seal.system or seal.work is not None or seal.via or seal.any_of
                                  or seal.hidden_with):
         raise ValueError(f'{model._meta.label}: a filtering seal names a unit, a system, a work, a parent or children.')
+    if seal.standing and (not isinstance(seal.day, tuple) or not isinstance(seal.unit, str) or not seal.unit
+                          or '__' in seal.unit or seal.system or model._meta.get_field(seal.unit).many_to_many):
+        raise ValueError(f'{model._meta.label}: a standing row has a unit of its own and two days.')
     if seal.mode == ABOUT and seal.rows is None:
         raise ValueError(f'{model._meta.label}: a row about other records says how it is narrowed.')
     if seal.mode == EXEMPT and not seal.reason:
@@ -870,10 +882,30 @@ def _paths(value):
     return (value,) if isinstance(value, str) and value else tuple(value or ())
 
 
-def hidden(seal, part=None, depth=None):
-    """The condition (a Q) that is true for the rows of `seal.model` hidden from whoever is looking when the query runs;
-    None when the seal hides nothing. Nothing here knows the person: who is looking and what they are granted are
-    read inside the statement when it is compiled (Viewing, the provider's subqueries)."""
+def _standing(seal, here, lookup, said=False):
+    """THE rule of a standing row (Seal.standing), as two queries of the cells of its place (`here`, which match its unit by
+    `lookup`): the row is hidden when either finds one. The first finds the cells that hold today and some day of the row;
+    the second, the cells its days meet, when they hold every day of it between them. `said`: for a reader that says the
+    row's values as they are stored (the activity log, the kept versions, the database viewer) the first finds the cells
+    that hold its first or its last day too, once that day has come (`withheld_days`, the same rule in Python)."""
+    first, last = (_day_ref(seal.model, path) for path in seal.day)
+    meets, today = _day_filter(seal.model, seal.day), _today()
+    now = meets & Q(from_on__lte=today, until_on__gte=today)
+    if said:
+        for day in (first, last):
+            now |= Q(from_on__lte=day, until_on__gte=day) & Q(LessThanOrEqual(day, today))
+    whole = (here.filter(meets).order_by().values(lookup)
+             .annotate(_days=DaysTogether(DateRange(F('from_on'), F('until_on'), Value('[]'))))
+             .filter(Q(Func(F('_days'), DateRange(first, last, Value('[]')), template='(%(expressions)s)', arg_joiner=' @> ',
+                            output_field=models.BooleanField()))))
+    return here.filter(now), whole
+
+
+def hidden(seal, part=None, depth=None, said=False):
+    """The condition (a Q) that is true for the rows of `seal.model` hidden from whoever is looking when the query runs
+    (`said`: from a reader that says their values as stored, `_standing`); None when the seal hides nothing. Nothing here
+    knows the person: who is looking and what they are granted are read inside the statement when it is compiled (Viewing,
+    the provider's subqueries)."""
     part = part or seal.part
     conditions = []
     if _provider is not None and (seal.work is not None or seal.unit or seal.system):
@@ -890,8 +922,13 @@ def hidden(seal, part=None, depth=None):
                     # The places the hidden cells lie on, asked for once a statement, before a row's own day is compared with
                     # their days: nearly every row lies on another place, and is not compared (ten years of records).
                     places = cells.filter(**{f'{lookup}__isnull': False}).values(lookup)
-                    conditions.append(Q(**{f'{ref.name}__isnull': False}) & Q(_one_of(ref.name, places))
-                                      & Q(Exists(cells.filter(days, **{lookup: ref}))))
+                    here = cells.filter(**{lookup: ref})
+                    if seal.standing:
+                        now, whole = _standing(seal, here, lookup, said)
+                        met = Q(Exists(now)) | Q(Exists(whole))
+                    else:
+                        met = Q(Exists(here.filter(days)))
+                    conditions.append(Q(**{f'{ref.name}__isnull': False}) & Q(_one_of(ref.name, places)) & met)
     for link in seal.via:
         # Its parent is one of the hidden ones. A row's parent is always there: the database holds its link. A kept version's
         # link is what the row said then, held by nothing (`over_versions`): with its parent gone for good, nobody can say
@@ -1109,6 +1146,7 @@ def works_of(model, pks, depth=None, cells=None):
             keys[str(model._meta.pk.to_python(pk))] = pk
         except (ValueError, TypeError, ValidationError):
             found[pk].add(UNKNOWN)
+    from django.contrib.postgres.aggregates import ArrayAgg
     from django.contrib.postgres.expressions import ArraySubquery
     columns = {}
     if _provider is not None and seal.work is not None:
@@ -1120,8 +1158,13 @@ def works_of(model, pks, depth=None, cells=None):
         for target, paths in (('unit', _paths(seal.unit)), ('system', _paths(seal.system))):
             for path in paths:
                 lookup, ref = _correlated(model, path, target)
-                columns[f'_cells{len(columns)}'] = ArraySubquery(
-                    _provider.cells().filter(days, **{lookup: ref}).values('work'))
+                here = _provider.cells().filter(**{lookup: ref})
+                if seal.standing:
+                    now, whole = _standing(seal, here, lookup, said=True)
+                    columns[f'_cells{len(columns)}'] = ArraySubquery(now.values('work'))
+                    columns[f'_cells{len(columns)}'] = Subquery(whole.annotate(_works=ArrayAgg('work')).values('_works'))
+                else:
+                    columns[f'_cells{len(columns)}'] = ArraySubquery(here.filter(days).values('work'))
     rows = unsealed(model).filter(pk__in=list(keys)).annotate(**columns).values('pk', *columns, *seal.via)
     parents = {link: {} for link in seal.via}
     present = set()
@@ -1181,8 +1224,9 @@ def sealed_with(model):
             (spec for spec in (seal.any_of, seal.hidden_with) if spec) if label == model._meta.label]
 
 
-def narrow(queryset, part=None):
-    """`queryset` without the rows hidden from the viewer of the moment."""
+def narrow(queryset, part=None, said=False):
+    """`queryset` without the rows hidden from the viewer of the moment. `said`: for a reader that says their values as they
+    are stored (the database viewer), the rows with a day withheld from them are left out too (`_standing`)."""
     seal = seal_of(queryset.model)
     if seal is not None and seal.mode == ABOUT:
         return seal.rows(queryset)
@@ -1192,9 +1236,9 @@ def narrow(queryset, part=None):
         return queryset
     if _building.get():
         # Inside HiddenRows's build (a parent's or child's manager): its condition, built now, compiled with the rest.
-        condition = hidden(seal, part)
+        condition = hidden(seal, part, said=said)
         return queryset if condition is None else queryset.exclude(condition)
-    return queryset.exclude(Q(HiddenRows(seal, part)))
+    return queryset.exclude(Q(HiddenRows(seal, part, said=said)))
 
 
 # While HiddenRows builds the seal's condition: the managers it reads (parents, children) add theirs built at once, so
@@ -1232,9 +1276,9 @@ class HiddenRows(models.Expression):
 
     contains_aggregate = False
 
-    def __init__(self, seal, part=None, columns=()):
+    def __init__(self, seal, part=None, columns=(), said=False):
         super().__init__(output_field=models.BooleanField())
-        self.seal, self.part, self.columns = seal, part, columns
+        self.seal, self.part, self.columns, self.said = seal, part, columns, said
 
     def __repr__(self):
         return f'HiddenRows({self.seal.model._meta.label})'
@@ -1258,7 +1302,7 @@ class HiddenRows(models.Expression):
         return []
 
     def as_sql(self, compiler, connection):
-        rows = _hidden_rows(self.seal, self.part)
+        rows = _hidden_rows(self.seal, self.part, self.said)
         if rows is None:
             return 'FALSE', []
         query = rows.values('pk').query
@@ -1285,7 +1329,7 @@ class FoundRow(BaseTable):
         return f'(SELECT {named}) {quote(self.table_alias)}', [each for _sql, params in self.columns for each in params]
 
 
-def _hidden_rows(seal, part=None):
+def _hidden_rows(seal, part=None, said=False):
     """The rows of `seal.model` hidden from whoever is looking (a queryset of the rows as stored, the seal's condition
     built now), or None when the seal hides none of them from them: the system, a person from whom nothing is hidden, a
     holder of Oversee for a farm fact. HiddenRows and `hidden_among` read it."""
@@ -1296,13 +1340,13 @@ def _hidden_rows(seal, part=None):
     if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
         return None
     # Built once for the reads of a request: it knows nothing of the person, and a page asks the same table many times.
-    return memo(('hidden rows', seal.model, part, _of_versions.get(), this_minute()), lambda: _built(seal, part))
+    return memo(('hidden rows', seal.model, part, said, _of_versions.get(), this_minute()), lambda: _built(seal, part, said))
 
 
-def _built(seal, part):
+def _built(seal, part, said=False):
     token = _building.set(True)
     try:
-        condition = hidden(seal, part)
+        condition = hidden(seal, part, said=said)
         return None if condition is None else unsealed(seal.model).filter(condition).order_by()
     finally:
         _building.reset(token)
@@ -1323,9 +1367,10 @@ def hidden_places(model, places, part=None, own=False):
     """THE seal's rule asked of rows not written yet (core-fixes-6 A1, the write paths' primitive): the places among
     `places` on which a row of `model` would be hidden from whoever is looking. A place is (unit id, day) for a model
     dated by a day (a stock line, a feeding, a sea-lice count), or (unit id, (first, last)) for one that spans days (a
-    treatment, an assignment; `last` None: it runs on). It is `hidden_among` of the row the place would hold, before the
-    row exists: a write asks it of its own day before it reads anything of that day (the book, the fast, the
-    withdrawal box), and a message about another record asks it of that record's unit and day before it names them
+    treatment; `last` None: it runs on). A standing row's days are asked of `hidden_cells`. It is `hidden_among` of the
+    row the place would hold, before the row exists: a write asks it of its own day before it reads anything of that day
+    (the book, the fast, the withdrawal box), and a message about another record asks it of that record's unit and day
+    before it names them
     (farm.stock.services.refuse_withheld, `_explain`, step 5's questions). One statement over the provider's cells whose
     work is hidden from the person for the seal's part (HiddenWork, as the seal's own condition reads it), with the
     seal's rule for a farm fact (a holder of Oversee sees it) and its days' rule (`_day_filter`: a day inside a cell's
@@ -1342,7 +1387,7 @@ def hidden_places(model, places, part=None, own=False):
     spans = isinstance(seal.day, tuple)
     days = seal.day if spans else (seal.day,)
     if (not _paths(seal.unit) or seal.system or seal.work is not None or (seal.via and not own) or seal.any_of
-            or seal.hidden_with
+            or seal.hidden_with or seal.standing
             or seal.day is None or any(not isinstance(_field_path(model, path)[-1], models.DateField)
                                        or isinstance(_field_path(model, path)[-1], models.DateTimeField)
                                        for path in days)):
@@ -1372,6 +1417,41 @@ def hidden_places(model, places, part=None, own=False):
         met[str(unit)].append((begins, until))
     return {place for place, (first, last) in days.items()
             if any(until >= first and begins <= last for begins, until in met.get(str(place[0]), ()))}
+
+
+def withheld_days(row):
+    """The names of the day columns of a standing row (Seal.standing) whose day is withheld from whoever is looking: it has
+    come, and lies inside a cell hidden from them. Every page that says such a row says so in words in its place (never the
+    day, never the cell's first or last one), and none of them is written by the person. A day ahead is none of them: it is
+    said and taken as stored, so nothing tells that the unit is booked. Empty for the system, for a person from whom
+    nothing is hidden and for a holder of Oversee. The same rule in SQL: `_standing` with `said`."""
+    seal = seal_of(type(row))
+    if seal is None or not seal.standing:
+        raise ValueError(f'{type(row)._meta.label} is no standing row.')
+    cells = hidden_cells(type(row)).get(str(getattr(row, f'{seal.unit}_id')), ())
+    return frozenset(path for path in seal.day if (day := getattr(row, path)) is not None
+                     and any(first <= day <= min(last, today) for first, last, today in cells))
+
+
+def hidden_cells(model):
+    """{unit id as text: ((first day, last day, today on its site's clock), ...)} of the cells that hide rows of `model`, a
+    standing one, from whoever is looking; empty where `withheld_days` is. Read once a request, and never shown."""
+    seal = seal_of(model)
+    if _provider is None or who() is None:
+        return {}
+    found, fact = _reach_of_person(), seal.cls == FACT
+    if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
+        return {}
+
+    def read():
+        cells = _provider.cells().filter(unit__isnull=False, work__in=HiddenWork(seal.part, _provider.hidden_work(seal.part)))
+        if fact and not hasattr(_provider, 'reach'):
+            cells = cells.filter(~Exists(_provider.oversees()))
+        found = {}
+        for unit, first, last, zone in cells.values_list('unit', 'from_on', 'until_on', 'zone'):
+            found.setdefault(str(unit), []).append((first, last, cell_today(zone)))
+        return found
+    return memo(('hidden cells', model, this_minute()), read)
 
 
 class SealedMixin:

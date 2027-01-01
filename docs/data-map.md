@@ -573,7 +573,7 @@ Since when a kept table's versions are kept (core.versions): the moment of the m
 - **delete**: none, by design: removed only by that migration going back
 - **read**: none, by design: read by the plan from a past start, which says where the rows' history begins (core.versions.kept_since)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › core_kept_tables
-- **tests that mention it**: `core/tests_versions.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py`
+- **tests that mention it**: `core/tests_versions.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py` and 1 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -611,7 +611,7 @@ One version of a kept row (core.versions): the row's values, whole, and the mome
 - **read**: none, by design: read by the plan from a past start, by the rows' ids (core.versions.as_of); the database viewer shows the table with its values masked and without the versions of a row the viewer may not see
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › core_row_versions (never shown: data)
 - **constraints**: chk_core_row_versions_span (check); excl_core_row_versions_span (exclusion: table_name, row_id, valid_from, valid_to)
-- **tests that mention it**: `core/tests_date_inputs.py`, `core/tests_versions.py`, `farm/tests/test_migration_fast_maximum.py` and 1 more
+- **tests that mention it**: `core/tests_date_inputs.py`, `core/tests_versions.py`, `farm/tests/test_migration_fast_maximum.py` and 2 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -966,7 +966,7 @@ A tank booked to a replicate for a range of days, both included, on the site's c
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Research › experiment_replicate_units
 - **forms**: `PlaceRowForm`
 - **constraints**: chk_experiment_placements_period (check); excl_replicate_units_unit (exclusion: unit, from_on, until_on)
-- **tests that mention it**: `farm/tests/random_farm.py`, `inventory/tests/test_feed_plan.py`, `inventory/tests/test_random_stores.py` and 36 more
+- **tests that mention it**: `farm/tests/random_farm.py`, `inventory/tests/test_feed_plan.py`, `inventory/tests/test_random_stores.py` and 37 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1057,7 +1057,7 @@ A trial of one species on one site: its design, its allocation and its dates; al
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Research › experiments
 - **forms**: `ExperimentForm`, `AudienceForm`
 - **constraints**: uq_experiments_code (unique: code); chk_experiments_code (check); chk_experiments_status (check); chk_experiments_audience (check); chk_experiments_approval (check); chk_experiments_endpoint (check); chk_experiments_duration (check); chk_experiments_template (check); chk_experiments_started (check); chk_experiments_allocation (check); chk_experiments_allocation_deal (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 46 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 47 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1415,7 +1415,7 @@ Feed given to one unit on one day: the farm's feeding record.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › feeding_records
 - **forms**: `FeedingForm`, `FeedingRoundForm`, `FeedingRowForm`
 - **constraints**: chk_feeding_records_amount (check); chk_feeding_records_target (check); chk_feeding_records_meals (check); chk_feeding_records_void_reason (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_ready_roles.py` and 56 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_ready_roles.py` and 57 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2048,7 +2048,7 @@ A protocol in force for a unit, a whole batch or a batch in one unit, from a day
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › protocol_assignments
 - **forms**: `AssignmentForm`, `NewAssignmentForm`
 - **constraints**: chk_protocol_assignments_target (check); chk_protocol_assignments_period (check); excl_protocol_assignments_unit (exclusion: unit, valid_from, valid_until); excl_protocol_assignments_batch (exclusion: batch, valid_from, valid_until); excl_protocol_assignments_batch_in_unit (exclusion: unit, batch, valid_from, valid_until)
-- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `core/tests_workspaces.py` and 32 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `core/tests_workspaces.py` and 33 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2061,9 +2061,9 @@ A protocol in force for a unit, a whole batch or a batch in one unit, from a day
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |  |  |
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
-| valid_from | date |  |  | AssignmentForm › Assignment, NewAssignmentForm › Assignment | experiments, farm, farm/models | the read page of protocol assignments, experiments, farm |
+| valid_from | date |  |  | AssignmentForm › Assignment, NewAssignmentForm › Assignment | experiments, farm, farm/feeding, farm/models | the read page of protocol assignments, experiments, farm, farm/feeding |
 | valid_until | date | yes |  | AssignmentForm › Assignment, NewAssignmentForm › Assignment | experiments, farm, farm/feeding, farm/resources | the read page of protocol assignments, experiments, farm, farm/feeding, farm/resources |
-| group_id | uuid |  |  | system: not editable: set by the code | experiments, farm, farm/models | experiments, farm |
+| group_id | uuid |  |  | system: not editable: set by the code | experiments, farm, farm/feeding, farm/models | experiments, farm, farm/feeding |
 | notes | varchar(500) |  |  | AssignmentForm › Assignment, NewAssignmentForm › Assignment | experiments, farm/resources | the read page of protocol assignments, farm/resources |
 | protocol_id | uuid |  | feeding_protocols (PROTECT) | AssignmentForm › Assignment, NewAssignmentForm › Assignment | experiments, farm/feeding, farm/models, farm/resources | the read page of protocol assignments, experiments, farm/feeding, farm/resources |
 | unit_id | uuid | yes | tanks (DO_NOTHING) | AssignmentForm › Assignment | experiments, farm, farm/feeding, farm/resources, reports/compute | the read page of protocol assignments, experiments, farm, farm/feeding, farm/resources, reports/compute |
@@ -2542,7 +2542,7 @@ A temperature profile in force for a unit, a whole batch or a batch in one unit,
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › temperature_profile_assignments
 - **forms**: `NewProfileAssignmentForm`, `ProfileAssignmentForm`
 - **constraints**: chk_temperature_profile_assignments_target (check); chk_temperature_profile_assignments_period (check); excl_temperature_profile_assignments_unit (exclusion: unit, valid_from, valid_until); excl_temperature_profile_assignments_batch (exclusion: batch, valid_from, valid_until); excl_temperature_profile_assignments_batch_in_unit (exclusion: unit, batch, valid_from, valid_until)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/plain_farm.py` and 8 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/plain_farm.py` and 10 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2575,7 +2575,7 @@ A point of a profile: fish of this weight (g) are expected in water of this temp
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › temperature_profile_points
 - **forms**: `TemperatureProfilePointForm`, `TemperaturePointForm`
 - **constraints**: chk_temperature_profile_points_weight (check); chk_temperature_profile_points_temperature (check); uq_temperature_profile_points_weight (unique: profile, weight_g)
-- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `farm/tests/plain_farm.py` and 6 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `farm/tests/plain_farm.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2598,7 +2598,7 @@ The water temperature over the fish's weight for one species: its points (Temper
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › temperature_profiles
 - **forms**: `TemperatureProfileForm`
 - **constraints**: uq_temperature_profiles_name_live (unique: name); chk_temperature_profiles_status (check); chk_temperature_profiles_between (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `core/tests_workspaces.py` and 9 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `core/tests_workspaces.py` and 10 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

@@ -19,6 +19,8 @@ from farm.water import parameters
 from .models import Source
 
 DASH = '—'
+# What the list says of a warning whose people were told of the critical alarm of the same value (read.through_critical).
+THROUGH_CRITICAL = gettext_lazy('Through its critical alarm')
 MOST_PEOPLE = 10            # the people What opens most names above its lines (each line names its own, all of them)
 TUNED = gettext_lazy('How long a value must hold before it is an alarm, and how far back it must come before the alarm clears, '
                      'are set for all of them:')
@@ -40,10 +42,10 @@ def shown(state):
                                                 ('most', _('What opens most'))])
 
 
-def alarm_list_props(request, page, state, label, can_acknowledge):
+def alarm_list_props(request, page, state, label, can_acknowledge, through_critical=()):
     """Alarms: open ones first, each with its severity, what and where, when it opened, when and why it cleared, whether anyone could be
     notified and at which level, and whether it was acknowledged; Acknowledge
-    on the rows in `can_acknowledge` (alarm ids). An open alarm's row carries its severity's edge."""
+    on the rows in `can_acknowledge` (alarm ids); the rows in `through_critical` were notified by their critical alarm. An open alarm's row carries its severity's edge."""
     def what(alarm):
         snoozed = (_('Snoozed until %(until)s') % {'until': moment(alarm.snoozed_until, alarm.site)}
                    if alarm.snoozed_until else '')
@@ -56,6 +58,8 @@ def alarm_list_props(request, page, state, label, can_acknowledge):
         return L.cell(chip=L.chip('neutral', _('Open')))
 
     def notified(alarm):
+        if alarm.pk in through_critical:
+            return L.cell(THROUGH_CRITICAL)
         if not alarm.notifications_count:
             return L.cell(chip=L.chip('critical', _('Nobody to notify')))
         said = ngettext('%(people)s notification', '%(people)s notifications', alarm.notifications_count) % {
@@ -115,10 +119,10 @@ def _record(user, label, name, pk):
     return ''
 
 
-def most_lines(user, rows, limited):
+def most_lines(user, rows, limited, through_critical=()):
     """The lines of What opens most for both looks: each what opened (a link to the newest), its figures, whom it called
     (by name for who may read the alarm recipients) and the way to the rule or the limit it comes from, for who may open that. `limited`: the
-    parameters some water limit judges."""
+    parameters some water limit judges; `through_critical` (alarm ids): the newest alarms that were notified by their critical one."""
     named = user.has_perm('alarms.view_recipientrule')
 
     def what(row):
@@ -157,7 +161,7 @@ def most_lines(user, rows, limited):
         'cleared': formats.localize(row.cleared), 'waiting': formats.localize(row.waiting),
         'notifications': formats.localize(row.notifications),
         'told': ngettext('to %(people)s person', 'to %(people)s people', len(row.told)) % {'people': len(row.told)}
-        if row.told else _('Nobody to notify'),
+        if row.told else THROUGH_CRITICAL if row.newest.pk in through_critical else _('Nobody to notify'),
         'who': [f'{person_name(each.person)}: {formats.localize(each.notifications)}' for each in row.told] if named else [],
         'lead': lead(row)} for row in rows]
 

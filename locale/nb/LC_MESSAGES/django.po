@@ -16408,6 +16408,13 @@ msgstr ""
 "Ingen varslingskanal er tilkoblet: ingen alarm forlater dette systemet. Hver alarm vises bare på "
 "sidene til en transport er tilkoblet."
 
+msgid ""
+"No notification of its own: while the same value has a critical alarm, people are notified of "
+"that one and not of this warning."
+msgstr ""
+"Ingen egne varsler: så lenge samme verdi har en kritisk alarm, varsles det om den og ikke om "
+"denne advarselen."
+
 msgid "No one in the team yet."
 msgstr "Ingen i teamet ennå."
 
@@ -26923,6 +26930,9 @@ msgstr "Trefase"
 
 msgid "Threshold"
 msgstr "Terskel"
+
+msgid "Through its critical alarm"
+msgstr "Gjennom den kritiske alarmen"
 
 msgid "Through the reporting API"
 msgstr "Gjennom rapporterings-API-et"

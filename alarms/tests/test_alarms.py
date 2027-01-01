@@ -5,9 +5,11 @@ step is in the activity log."""
 from datetime import timedelta
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog
@@ -199,6 +201,41 @@ class WarningUnderItsCriticalTests(AlarmsCase):
             self.loop(minutes=minutes)
         self.assertFalse(read.is_open(self.critical()))
         self.assertTrue(Notification.objects.filter(alarm=warning, recipient=self.operator).exists())
+
+
+    def test_the_pages_say_its_people_were_told_of_the_critical(self):
+        """"Nobody to notify" stood on the warning, in red, while the people had been told of the critical one."""
+        self.client.force_login(get_user_model().objects.create_superuser('desk', 'desk@example.com', 'x'))
+        self.rule(min_severity='critical')
+        self.sample(5.5)
+        self.loop()
+        warning = Alarm.objects.get(source='water_limit', severity='warning')
+        alone = services.open_alarm(source='water_limit', point=self.mid1, parameter='temperature_c', severity='warning',
+                                    at=self.now, summary='temperature warning', site=self.bergen)
+        both = [warning, self.critical(), alone]
+        self.assertEqual(read.through_critical(both), {warning.pk}, 'not another quantity, nor the critical itself')
+        for look in ('classic', 'next'):
+            self.client.cookies['ui'] = look
+            for state in ('open', 'most'):
+                with self.subTest(look=look, state=state):
+                    page = self.client.get(reverse('alarms:alarm_list'), {'state': state, 'to': '', 'from': ''})
+                    self.assertContains(page, 'Through its critical alarm', count=1)
+                    self.assertContains(page, 'Nobody to notify', count=1)
+            page = self.client.get(reverse('alarms:alarm_detail', args=[warning.pk]))
+            self.assertContains(page, 'No notification of its own')
+            self.assertNotContains(page, 'Nobody to notify')
+            self.assertContains(self.client.get(reverse('alarms:alarm_detail', args=[alone.pk])), 'Nobody to notify')
+        # Over together: still through the critical. The critical over first, and no rule reaches a warning: nobody, said so.
+        end = self.now + timedelta(minutes=9)
+        with transaction.atomic():
+            for alarm in (warning, self.critical()):
+                services.clear(alarm, end, 'returned')
+            self.assertEqual(read.through_critical([Alarm.objects.get(pk=warning.pk)]), {warning.pk})
+            transaction.set_rollback(True)
+        services.clear(self.critical(), end, 'returned')
+        self.assertEqual(read.through_critical([Alarm.objects.get(pk=warning.pk)]), set())
+        services.clear(warning, end + timedelta(minutes=1), 'returned')
+        self.assertEqual(read.through_critical([Alarm.objects.get(pk=warning.pk)]), set())
 
 
 class ClearedUntoldTests(AlarmsCase):

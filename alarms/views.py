@@ -72,7 +72,9 @@ def _listed(request, is_next, counted=''):
     # Acknowledge on the row of an open alarm nobody has acknowledged yet, for who may (the one rule): one alarm a press.
     can_acknowledge = read.acknowledgeable(request.user, [alarm for alarm in page.object_list if not (
         alarm.is_cleared or alarm.acknowledgements_count)])
+    through_critical = read.through_critical(page.object_list)
     context = _context(page=page, alarms=page.object_list, state=state, pager_query=f'state={state}',
+                       through_critical=through_critical,
                        can_acknowledge=can_acknowledge, floods=floods.open_floods(current_rules()),
                        criticals=read.open_criticals(),
                        worker=watch.state(), timings=settings.ALARM_WORKER, as_of=listed.now)
@@ -80,7 +82,8 @@ def _listed(request, is_next, counted=''):
     if is_next:
         # the shared list page (alarms/pages.py), its safety lines first and the server's (alarms/_list_head_next.html)
         context |= {'follow_head': 'alarms/_list_head_next.html',
-                    'props': pages.alarm_list_props(request, page, state, context['title'], can_acknowledge)}
+                    'props': pages.alarm_list_props(request, page, state, context['title'], can_acknowledge,
+                                                     through_critical)}
     template = 'crud/_list_part_next.html' if is_next else 'alarms/_alarm_list.html'
     return {**context, 'follow': followed.follow(request, 'alarms:alarm_list_part', template, is_next, **shown)}
 
@@ -99,7 +102,8 @@ def opens_most(request, is_next):
     end = min(end, now)
     found = tally.counted(start, end)
     page = paged(found.rows, PAGE_SIZE, request.GET.get('page'))
-    lines = pages.most_lines(request.user, tally.named(page.object_list), limited_codes())
+    rows = tally.named(page.object_list)
+    lines = pages.most_lines(request.user, rows, limited_codes(), read.through_critical([row.newest for row in rows if not row.told]))
     context = _context(page=page, lines=lines, first=first, last=last, state=MOST, columns=pages.most_columns(),
                        clipped=pages.most_clipped(tally.MOST_DAYS) if clipped else '',
                        said=pages.most_said(found.alarms, start, end), tuned=pages.most_tuned(request.user), tuned_words=pages.TUNED,
@@ -154,7 +158,7 @@ def alarm_detail(request, pk):
     now = timezone.now()
     return render_page(request, 'alarms/alarm_detail.html', _context(
         alarm=alarm, events=events, is_open=read.is_open(alarm), level=read.level(alarm),
-        nobody=read.nobody_notified(alarm),
+        nobody=read.nobody_notified(alarm), through_critical=bool(read.through_critical([alarm])),
         can_acknowledge=mine is None and read.may_acknowledge(request.user, alarm),
         mine=mine, note=read.note_of(mine) if mine is not None else None,
         snooze=read.snoozes([alarm.pk], now).get(alarm.pk), can_snooze=request.user.has_perm(read.SHELVE),

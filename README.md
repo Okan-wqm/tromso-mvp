@@ -7937,7 +7937,8 @@ from which device, how late) is logged. The server side is built; the push trans
   own, restored when they answer (defect 3). A clearance says why, on the alarm's page (its state and its history) and under
   its time in the list, in the cause's one name (`ClearCause`; the database keeps no clearance without one). The timers are each subject's row
   (`alarm_subject_state`), so a restart loses none; its open alarm is a unique column set by one compare-and-set
-  statement, so a subject never has two open alarms (defect 6). A warning is not notified while its critical is open.
+  statement, so a subject never has two open alarms (defect 6). A warning is not notified while its critical is open
+  (the list and the alarm say so: "Through its critical alarm", `read.through_critical`, never "Nobody to notify").
   A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.judging.step`,
   `AlarmEvent.clear_since`; audit of 2026-12-26, section D: a flow between 49.9 and 50.1 made 20 alarms in 200 s): one
   alarm for a value on its threshold. Raising never waits, nor does an event whose place, fish, device or rule is gone.

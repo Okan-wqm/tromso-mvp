@@ -310,6 +310,20 @@ def slot_of(code):
     return OXYGEN if code in parameters.SAME_QUANTITY else code
 
 
+def levels_of(alarm):
+    """What an alarm is a level of (a warning and a critical one), or None for one that has no levels: a unit's quantity
+    (cross review F7: the unit, never the point that stood for it), or a device's clock. A water level's unit is its
+    subject's (`water:unit:<unit>:...`), never its point's: a unit read at its system has its levels at the loop point or at
+    none (review 5 of fresh-rule, M1). The alarm keeps that unit when it opens (alarms/place.py reads it from the subject's
+    key: one reading of a key, review 3, S10)."""
+    if alarm.source == Source.WATER_LIMIT:
+        unit = alarm.unit_id or (alarm.point.unit_id if alarm.point_id else None)
+        return ('water', str(unit) if unit else None, slot_of(alarm.parameter))
+    if alarm.parameter == DEVICE_CLOCK:
+        return 'clock', alarm.device_id
+    return None
+
+
 def decided(reading):
     """Whether a reading takes part in the limit levels: it has a value (a refused NH₃ judged on its limits' basis
     alone has one, farm/water/read.py `_ammonia_on_basis`), or another fresh value judged it (`Reading.worse`,

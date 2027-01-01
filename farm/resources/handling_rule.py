@@ -1,7 +1,7 @@
 from django.utils.translation import gettext_lazy as _, pgettext
 
 from core import audit, listprops as L
-from core.crud import NONE, Resource, filter_by
+from core.crud import NONE, Resource, filter_by, offered
 
 from ..forms.handling import HandlingRuleForm
 from ..models import HandlingRule, Species
@@ -38,7 +38,7 @@ class HandlingRuleResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         objects, chosen_kind = filter_by(request, objects, 'kind', HandlingRule.Kind.choices, 'kind')
-        species = Species.objects.filter(handling_rules__is_deleted=False).distinct().order_by('common_name')
+        species = offered(request, 'species', Species.objects.filter(handling_rules__is_deleted=False).distinct().order_by('common_name'))
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species', allow_none=True)
         return objects, {
             'kinds': HandlingRule.Kind.choices, 'chosen_kind': chosen_kind,

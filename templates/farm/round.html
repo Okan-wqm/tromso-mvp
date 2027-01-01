@@ -1,0 +1,48 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} A round (farm/rounds.py): many places recorded on one page, a row a place. The places are a GET form (the round's
+   address, farm.forms.rounds.PlacesForm); the rows post to the same address, and the empty ones are skipped. A round
+   extends this (farm/water_round.html, farm/mortality_round.html) and fills: round_lead (what stands above it),
+   round_scope (what else its address asks) and round_show (its button's words), round_header (its shared fields), round_rows
+   (its table) and round_none (what it says without rows). In the new look its two forms are plates. {% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block content %}
+{% block round_lead %}{% endblock %}
+{% if UI_NEXT %}<div class="ui-plates"><section class="ui-plate" data-span="12"><div class="ui-plate-body">{% endif %}
+<form method="get" class="round-scope">
+  {% if scope.non_field_errors %}<div class="form-error" role="alert">{{ scope.non_field_errors }}</div>{% endif %}
+  <div class="form-grid">
+    {% with field=scope.site %}{% include "registration/_field.html" %}{% endwith %}
+    {% if site %}
+    {% with field=scope.production_department %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=scope.system %}{% include "registration/_field.html" %}{% endwith %}
+    {% endif %}
+  </div>
+  {% block round_scope %}{% endblock %}
+  <div class="form-actions"><button type="submit" class="button button-ghost">{% block round_show %}{% endblock %}</button></div>
+</form>
+{% if UI_NEXT %}</div></section><section class="ui-plate" data-span="12"><div class="ui-plate-body">{% endif %}
+
+{% if rows %}
+<form method="post" action="{{ request.get_full_path }}" class="record-form round-form" novalidate>
+  {% csrf_token %}
+  {% for hidden in header.hidden_fields %}{{ hidden }}{% endfor %}
+  {% if header.non_field_errors %}<div class="form-error" role="alert">{{ header.non_field_errors }}</div>{% endif %}
+  {% include "farm/_withdrawal_change.html" with withdrawal_change=header.withdrawal_change %}
+  {% for field in header.shown_acks %}<div class="notice notice-warning">{% include "registration/_field.html" %}</div>{% endfor %}
+  <div class="form-grid">
+    {% block round_header %}{% endblock %}
+  </div>
+  {% block round_rows %}{% endblock %}
+  <div class="form-actions">
+    <a class="button button-ghost" href="{{ back_url }}">{% trans "Cancel" %}</a>
+    <button type="submit" class="button button-inline">{% trans "Record the round" %}</button>
+  </div>
+</form>
+{% else %}
+{% block round_none %}{% endblock %}
+{% endif %}
+{% if UI_NEXT %}</div></section></div>{% endif %}
+{% endblock %}

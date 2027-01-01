@@ -13,7 +13,7 @@
   {% if water_critical %}<span class="ui-chip" data-status="critical">{% include "icons/_icon.html" with name="octagon" %}{% blocktrans trimmed count count=water_critical %}{{ count }} critical{% plural %}{{ count }} critical{% endblocktrans %}</span>{% endif %}
 </div>
 {% endblock %}
-{% block head_actions %}{% if can_record %}<div class="ui-head-actions"><a class="ui-btn" data-variant="primary" href="{{ new_batch_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{% trans "New batch" %}</a></div>{% endif %}{% endblock %}
+{% block head_actions %}{% if can_record %}<div class="ui-head-actions"><a class="ui-btn" href="{{ round_url }}">{% trans "Mortality round" %}</a><a class="ui-btn" data-variant="primary" href="{{ new_batch_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{% trans "New batch" %}</a></div>{% endif %}{% endblock %}
 {% block content %}
 <div>
   <div class="units-main">

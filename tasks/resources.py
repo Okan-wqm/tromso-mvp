@@ -7,6 +7,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import formats
@@ -16,6 +17,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngett
 from core import formpanels, listprops as L, platform, ui
 from core.crud import Resource, RowList
 from core.dates import read_day
+from core.query import named
 from core.widgets import NONE
 from farm.clocks import clocks
 from farm.models import Tank
@@ -23,7 +25,7 @@ from farm.stock.dates import site_today
 
 from . import places, read, services, words
 from .forms import STARTED, SeriesChecklistLines, TaskChecklistLines, TaskForm, TaskSeriesForm
-from .models import Category, Priority, Status, Task, TaskSeries
+from .models import Category, Priority, Status, Task, TaskAssignee, TaskSeries
 
 PRIORITY_CHIPS = {Priority.URGENT: 'critical', Priority.HIGH: 'warning'}   # the new look's marks of a priority
 FILTERS = ('view', 'q', 'site', 'location', 'assignee', 'priority', 'category', 'due', 'from', 'to')
@@ -156,7 +158,9 @@ class TaskResource(Resource):
         grouped, belongs = places.choices(live)
         if any(value is None for value in belongs.values()):
             site_options.append((NONE, gettext('Without a site')))
-        people = read.readers()
+        # with them one who no longer reads Tasks and is still named on one the person sees (core.query.named)
+        person, people = named(params['assignee'], read.readers(), get_user_model().objects.filter(
+            pk__in=TaskAssignee.objects.values('user')))
 
         objects = objects.with_site()
         if params['site'] == NONE:
@@ -174,8 +178,8 @@ class TaskResource(Resource):
             objects = objects.filter(assignees=request.user)
         elif params['assignee'] == NONE:
             objects = objects.filter(read.to_nobody())
-        elif params['assignee'] in {str(pk) for pk in people.values_list('pk', flat=True)}:
-            objects = objects.filter(assignees=params['assignee'])
+        elif person is not None:
+            objects = objects.filter(assignees=person)
         else:
             params['assignee'] = ''
         for key, choices in (('priority', Priority.values), ('category', Category.values)):

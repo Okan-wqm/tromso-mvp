@@ -31,6 +31,7 @@ from core.ui import is_next
 from core.confirmed import ChangedMeanwhile
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
+from core.query import named
 from core.templatetags.dates import company_clock
 
 from ..feeding import read as feeding_read, views as feeding_views
@@ -43,7 +44,7 @@ from ..forms.stock import (
 from ..harvest import read as harvest_read, views as harvest_views
 from .. import placements, recording, words
 from ..handling import check
-from ..models import Batch, HandlingPlanItem, StockOperation, Tank
+from ..models import Batch, HandlingPlanItem, Site, StockOperation, Tank
 from ..models.feeding import FeedTarget
 from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, grams, number, tonnes, weighed_said
@@ -116,10 +117,10 @@ def _matches(unit, stock, params, sealed=False):
     return True
 
 
-def _clean(params, units):
-    """Drops a filter value that names nothing there is (a stale link shows everything, as the tabs do)."""
+def _clean(params, units, sites):
+    """Drops a filter value that names nothing there is (as the tabs do). `sites`: those offered."""
     valid = {
-        'site': {_site_key(unit) for unit in units},
+        'site': set(sites),
         'kind': set(Tank.Kind.values), 'occupancy': {STOCKED, EMPTY}, 'status': set(Tank.Status.values),
         'unit': {str(unit.pk) for unit in units},
     }
@@ -140,16 +141,21 @@ def production_units(request):
                                  unit.production_department.name, unit.code))
     stock = read.stock_of(units)
     sealed = read.withheld(units)
-    params = _clean(_params(request), units)
-    shown = [unit for unit in units if _matches(unit, stock.get(unit.pk), params, unit.pk in sealed)]
-
     sites = {}
     for unit in units:
         site = unit.production_department.site
         sites[_site_key(unit)] = site.name if site else _('No site')
+    params = _params(request)
+    if params['site'] not in sites:                       # a site without a unit: none of its units is the answer
+        site, _offered = named(params['site'], (), Site.objects)
+        if site is not None:
+            sites[str(site.pk)] = site.name
+    params = _clean(params, units, sites)
+    shown = [unit for unit in units if _matches(unit, stock.get(unit.pk), params, unit.pk in sealed)]
     site_options = sorted(((key, name) for key, name in sites.items() if key != NO_SITE), key=lambda item: item[1])
     if NO_SITE in sites:
         site_options.append((NO_SITE, sites[NO_SITE]))
+    round_site = params['site'] or (next(iter(sites)) if len(sites) == 1 else '')
     kinds_present = {unit.kind for unit in units}
     drawer_unit = next((unit for unit in units if str(unit.pk) == params['unit']), None)
     recent = list(records.with_related(records.of_lines(unit=drawer_unit))[:HISTORY]) if drawer_unit else []
@@ -188,6 +194,8 @@ def production_units(request):
         can_record=request.user.has_perm(RECORD), can_void=request.user.has_perm(VOID),
         can_setup=request.user.has_perm('farm.view_tank'),
         new_batch_url=reverse('farm:stock_input') + _with_query(_query(params, unit='')),
+        # the day's dead on one page (farm/stock/mortality_round.py), of the site filtered by or the only one there is
+        round_url=reverse('farm:mortality_round') + _with_query('' if round_site in ('', NO_SITE) else f'site={round_site}'),
     )
     if drawer_unit is not None:
         context.update(_drawer(request, drawer_unit, stock.get(drawer_unit.pk), feeding.get(drawer_unit.pk),

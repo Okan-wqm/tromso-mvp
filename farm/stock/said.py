@@ -5,6 +5,8 @@ or a count correction's lines with their book kilos (farm.harvest.read.add_book)
 from django.utils import formats
 from django.utils.translation import gettext as _
 
+from core.templatetags.dates import site_clock
+
 from .. import words
 from ..models import StockOperation
 from ..models.stock import MovementKind
@@ -39,6 +41,15 @@ def line_said(line, unit=None):
     return f'{place}{line.batch.code}: ' + ' · '.join(filter(None, [
         _('%(fish)s fish') % {'fish': signed(line.count_delta)},
         grams(line.avg_weight_g) if line.avg_weight_g else '', size, str(line.reason_label()) if line.reason else '', *rest]))
+
+
+def death_said(line, day, site):
+    """A mortality's line where the day's dead are listed beside an entry: "3 fish · Unknown · ola 07:40", with the date when
+    it was entered on another day than the fish died on."""
+    at = site_clock(line.operation.created_at, site)
+    return ' · '.join([_('%(fish)s fish') % {'fish': fish(-line.count_delta)}, str(line.reason_label()),
+                       f'{_name(line.operation.created_by)} '
+                       f'{formats.date_format(at, "TIME_FORMAT" if at.date() == day else "DATETIME_FORMAT")}'])
 
 
 def facts(operation, lines):

@@ -12,7 +12,7 @@
 //   - "not saved" because someone signed in since (X-Not-Saved): said, with the page's forms ready to be sent as the person
 //     signed in now. Nothing is ever sent again by itself: it may be another person;
 //   - refused in any other way: the server's words, above the buttons.
-import { label, required } from './dom.js';
+import { label, required, SAID } from './dom.js';
 
 const SAVE_WAIT = 60_000;       // ms a sending may take before it counts as unanswered
 const UPLOAD_WAIT = 600_000;    // the same with a file, on a slow network
@@ -111,13 +111,15 @@ export function go(url: string, form: HTMLFormElement, stayed: () => void): void
   }
 }
 
-/** The messages of a page the server answered with, in the place of this page's. */
+/** The messages of a page the server answered with, in the place of this page's: after the lines that say the page is old
+ * (stale.ts), which stay as they are and stand where the messages do, over a panel too (panel.ts). */
 export function showMessages(page: Document): void {
-  const main = document.querySelector('main');
-  if (!main) return;
-  const own = (root: ParentNode): Element[] => [...root.querySelectorAll('main > .flash-list')];
+  const own = (root: ParentNode): Element[] => [...root.querySelectorAll(`${SAID}:not(#page-old)`)];
   own(document).forEach((each) => each.remove());
-  main.prepend(...own(page).map((each) => document.importNode(each, true)));
+  const said = own(page).map((each) => document.importNode(each, true));
+  const old = document.getElementById('page-old');
+  if (old) old.after(...said);
+  else document.querySelector('main')?.prepend(...said);
 }
 
 /** The files chosen in a form: no page of the server's brings them back. */

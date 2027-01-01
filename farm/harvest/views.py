@@ -4,12 +4,13 @@ harvest_plan.py); and what Production units shows of harvest and handling (the d
 
 A read page, as Feeding records is: filters in the address, 50 rows a page, voided harvests on request. It opens on the
 last twelve months, said beside the total; dates or "All years" ask for more.
-Recording a harvest stays the stock's dialog (a unit's drawer, or a plan's "Record harvest"); voiding one is
-the stock's void. Who may do what: reading needs view on the harvest records (config/access.py, area
-Harvested); the void link needs the stock's void permission."""
+Recording a harvest stays the stock's dialog (a unit's drawer, or a plan's "Record harvest"); voiding one, and
+entering a voided one again in its place, are the stock's. Who may do what: reading needs view on the harvest records
+(config/access.py, area Harvested); the links need the stock's permissions."""
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import permission_required
+from django.db.models import prefetch_related_objects
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -30,13 +31,13 @@ from ..models.handling import HandlingKind
 from ..models.harvest import NOT_FOR_FOOD
 from ..models.species import in_reading_order
 from ..models.stock import MovementKind
+from ..stock import read as stock_read, records
 from ..stock.at_sea import months_after
 from ..stock.dates import earliest, local_today, shown_date
 from . import forecast, read
 
 VIEW = 'farm.view_harvestrecord'
 PLAN, TARGETS = 'farm.view_handlingplanitem', 'farm.view_productionplan'
-VOID = 'farm.delete_stockoperation'
 FILTERS = ('site', 'department', 'unit', 'batch', 'species', 'facility', 'food', 'from', 'to', 'all', 'voided')
 PAGE_SIZE = 50
 
@@ -108,6 +109,16 @@ def _period(params):
     return since, _('the last twelve months, from %(date)s') % {'date': shown_date(since)}
 
 
+def _links(request, rows):
+    """{operation id: (its void's address, the address that enters a voided one again)}, as the stock's records offer them
+    (farm.stock.records.links): none of a unit whose fish are not the person's to read."""
+    units = {row.operation.pk: row.unit for row in rows}
+    withheld = stock_read.withheld(units.values())
+    prefetch_related_objects([row.operation for row in rows if row.operation.is_deleted], 'movements')
+    return records.links(request.user, [row.operation for row in rows if row.unit.pk not in withheld],
+                         {'next': request.get_full_path()}, first=lambda operation: earliest(units[operation.pk]))
+
+
 @permission_required(VIEW, raise_exception=True)
 def harvests(request):
     """Operations › Harvest › Harvested: one row per harvest, the book against the scale, totals per batch
@@ -121,15 +132,12 @@ def harvests(request):
     page = query.paged(read.with_related(lines), PAGE_SIZE, request.GET.get('page'))
     page.object_list = read.harvests(page.object_list, moved)
     grand = {total.for_food: total for total in read.totals(live, key=lambda row: 'all', label=lambda row: '')}
-    can_void = request.user.has_perm(VOID)
-    here = request.get_full_path()
+    links = _links(request, page.object_list)
     kept = {key: value for key, value in params.items() if value}
     # nothing in the last twelve months, but before them: said so, never "no harvest recorded yet"
     before = since is not None and not page.object_list and every.exists()
     context = _context(
-        rows=[{'harvest': row,
-               'void_url': f'{reverse("farm:stock_void", args=[row.operation.pk])}?{urlencode({"next": here})}'
-               if can_void and not row.operation.is_deleted and row.operation.date >= earliest(row.unit) else ''}
+        rows=[{'harvest': row, **dict(zip(('void_url', 'again_url'), links.get(row.operation.pk, ('', ''))))}
               for row in page.object_list],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d harvest', '%(count)d harvests', len(live)) % {'count': len(live)},

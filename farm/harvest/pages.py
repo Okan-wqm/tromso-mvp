@@ -14,6 +14,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from core import listprops as L
+from core.people import recorder
 from core.templatetags.dates import company_clock
 
 from .. import words
@@ -57,12 +58,14 @@ def _harvest_row(row):
     if operation.is_deleted:
         notes.append(_('voided by %(name)s: %(reason)s') % {
             'reason': operation.void_reason,
-            'name': operation.deleted_by.get_username() if operation.deleted_by else 'system'})
+            'name': recorder(operation.deleted_by)})
     transport = record.transport.name if record and record.transport else DASH
     actions = [L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True)] if row['void_url'] else []
+    if row['again_url']:
+        actions.append(L.link(row['again_url'], _('Enter again'), 'repeat', labelled=True))
     return L.row(operation.pk, {
         'date': L.cell(formats.date_format(operation.date, 'DATE_FORMAT'), sub=[L.named(
-            str(words.RECORDED_BY), operation.created_by.get_username() if operation.created_by else 'system',
+            str(words.RECORDED_BY), recorder(operation.created_by),
             formats.date_format(company_clock(operation.created_at), 'DATETIME_FORMAT'))],
                        chips=[L.chip('neutral', str(words.VOIDED))] if operation.is_deleted else ()),
         'unit': L.cell(unit.code, strong=True, sub=[unit.production_department.name + (

@@ -438,6 +438,24 @@ class HarvestedPageTests(HarvestTestCase):
         empty = self.client.get(self.url, {'facility': self.other.pk, 'to': self.day(3).isoformat()})
         self.assertContains(empty, 'No harvest matches these filters.')
 
+    def test_a_voided_harvest_is_entered_again_from_here_too(self):
+        """As from Stock records and the unit's drawer: this list had its Void and nothing after it."""
+        again = f'{reverse("farm:stock_harvest", args=[self.t2.pk])}?'
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(self.url, {'voided': '1', 'ui': look})
+                offered = [row['again_url'] for row in page.context['rows'] if row['again_url']]
+                self.assertEqual(len(offered), 1)
+                self.assertTrue(offered[0].startswith(again))
+                self.assertIn(f'replaces={self.voided.pk}', offered[0])
+                self.assertContains(page, 'Enter again')
+                self.assertEqual(self.client.get(offered[0]).status_code, 200)
+                self.assertFalse(any(row['again_url'] and row['void_url'] for row in page.context['rows']))
+        self.harvest(count=500, kilos='50', unit=self.t2, batch=self.second,
+                     replaces=StockOperation.all_objects.get(pk=self.voided.pk))
+        rows = self.client.get(self.url, {'voided': '1'}).context['rows']
+        self.assertFalse(any(row['again_url'] for row in rows))                  # entered again already
+
     def test_it_opens_on_the_last_twelve_months_and_says_so(self):
         """The period beside the total; "All years" and the dates still give every harvest."""
         from ..harvest import views as harvest_views

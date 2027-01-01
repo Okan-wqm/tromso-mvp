@@ -7837,9 +7837,10 @@ production people in Production, with the same permission.
 ### HR: checks, the demonstration company, the browser code and the tests
 
 - **`manage.py check_hr`** reads what no database constraint can hold because it looks at several rows and changes with time, and
-  fails with the list: a last day with a placement after it, leave after it, a placement before the person joined, a person placed in
-  no department today, an office department with people but no site (they would be read on the company clock) and an inactive
-  department with people. It changes nothing; a person decides.
+  fails with the list: a placement, pending or approved leave, a planned day or a clock-in before the person joined or after
+  their last day (what the database refuses since `hr/0011`, in rows older than it; a clock-in on the day the employment rule
+  counts it on), a person placed in no department today, an office department with people but no site (they would be read on the
+  company clock) and an inactive department, production or office, with people. It changes nothing; a person decides.
 - **`manage.py seed_hr_demo`** (only with `DEBUG` on, idempotent) makes a small company for a walk-through in a browser: a site on
   Oslo time, two production departments with managers, an office department, nine people placed in them, three shifts, a week of
   plans, a holiday, leave types, a pending leave request, a stretch a lead entered, and four roles made like any role (Demo lead, Demo staff, Demo

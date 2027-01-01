@@ -84,7 +84,7 @@ class ProductionOverviewNextTests(FrozenClock, TestCase):
         self.assertRegex(tiles['stock-fish']['sub'], r'^in \d+ batch')                          # the batch count
         self.assertEqual(tiles['water-critical']['status'], None if tiles['water-critical']['figure'] == '0' else 'critical')
         self.assertEqual(props['team']['title'], 'Production team today')
-        self.assertEqual(props['team']['link']['label'], 'Today & attendance')
+        self.assertEqual(props['team']['link']['label'], 'Production people today')
         self.assertTrue(props['team']['stack']['parts'])                                        # the team's bar
         self.assertEqual(props['farm']['title'], 'The farm')
         # Needs attention: a critical water point first, with its values, never a value's chip OK

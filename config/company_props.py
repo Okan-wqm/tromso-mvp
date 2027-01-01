@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _, ngettext, pgettext
 from core import ui
 from core.dates import company_zone
 from core.formprops import by, when
+from core.navigation import name_of
 from core.text import capfirst
 from farm.templatetags.stock import fish as whole, kilos, number, tonnes
 from farm.words import ESTIMATED_SINCE
@@ -142,7 +143,8 @@ def _tiles(user, found, now):
     # Each figure says where it comes from and when it was read (the design's tile foot): the page it is read from, by the
     # menu's own name, and the moment, on the company's clock. The stock tile already names the ledger.
     time = formats.time_format(timezone.localtime(now, company_zone()), 'TIME_FORMAT')
-    sources = {'sites': str(_('Sites')), 'alarms': f"{_('Alarms')} · {time}", 'on_site': f"{_('Today & attendance')} · {time}",
+    sources = {'sites': str(_('Sites')), 'alarms': f"{_('Alarms')} · {time}",
+               'on_site': ' · '.join(filter(None, [name_of(ui.url_open(user, *ui.TODAY)), time])),
                'reports': f"{_('Regulatory reports')} · {time}", 'messages': f"{_('Messages')} · {time}"}
     for tile in tiles:
         tile.setdefault('source', sources.get(tile['key']))
@@ -241,7 +243,7 @@ def _people(people):
     if people['to_decide'] is not None:
         tiles.append({'key': 'to_decide', 'label': _('Leave to decide'), 'figure': whole(people['to_decide']),
                       'href': reverse('hr:leaverequest_list')})
-    return {'title': _('Office people today'), 'link': {'href': reverse('hr:today'), 'label': _('Today & attendance')},
+    return {'title': _('Office people today'), 'link': {'href': reverse('hr:today'), 'label': name_of(reverse('hr:today'))},
             'tiles': tiles}
 
 

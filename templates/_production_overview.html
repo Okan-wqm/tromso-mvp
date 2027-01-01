@@ -199,7 +199,7 @@
         <div class="ui-sheet tw:overflow-hidden tw:px-4 tw:py-3 tw:grid tw:gap-2">
           {% include "ui/_stack.html" with stack=team_stack %}
           <p class="tw:m-0 tw:text-small tw:text-ink-2">{% trans "On site now" %}: <strong>{{ team.on_site }}</strong>{% if team.late %} · {% blocktrans trimmed count late=team.late %}{{ late }} late{% plural %}{{ late }} late{% endblocktrans %}{% endif %}{% if team.unplanned %} · {% trans "Here, not planned" %}: {{ team.unplanned }}{% endif %}</p>
-          <a class="tw:flex tw:items-center tw:min-h-10 tw:coarse:min-h-12 tw:text-small tw:font-semibold" href="{{ team.url }}">{% trans "Today & attendance" %}</a>
+          <a class="tw:flex tw:items-center tw:min-h-10 tw:coarse:min-h-12 tw:text-small tw:font-semibold" href="{{ team.url }}">{% trans "Production people today" %}</a>
         </div>
       </section>
       {% endif %}

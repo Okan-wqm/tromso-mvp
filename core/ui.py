@@ -132,7 +132,7 @@ def attention_words(attention):
     """An Attention (alarms.read) in words: [(ALARMS or UNITS, text)], every count that needs a look, worst first, none
     hidden behind another ("1 open alarm", "3 units critical", "2 units with no recent data"), in the cards' own words
     for their rungs. ALARMS: the open alarms, listed on the Alarms page; UNITS: the stocked units on a rung of the
-    cards' ladder, listed on Operations › Monitoring. [] when nothing needs a look (`Attention.quiet`): only then may
+    cards' ladder, listed on Operations › Monitoring screen. [] when nothing needs a look (`Attention.quiet`): only then may
     "No open alarms" be said. The one wording of an Attention: the strip's (`alarms_item`), the Alarms page's note and
     the company overview's."""
     counts = (
@@ -188,7 +188,7 @@ def _pieces(attention):
 
 def alarms_item(attention, user=None):
     """The strip's alarms item from alarms.read.attention (`_pieces`), leading to where what it counts is listed: the open
-    alarms to the Alarms page, the units to Operations › Monitoring (which shows every stocked unit by default, the ones that
+    alarms to the Alarms page, the units to Operations › Monitoring screen (which shows every stocked unit by default, the ones that
     need a look in its band first; it has no filter by state). Both present: `parts`, one link each ("1 open alarm" · "1 unit
     critical"), so a red strip never leads to an empty page. The units' words are plain text for a person who may not open
     Monitoring (and with no `user`). "No open alarms" only when nothing needs a look (`Attention.quiet`). `text`: every count

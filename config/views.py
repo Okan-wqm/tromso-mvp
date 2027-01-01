@@ -68,7 +68,7 @@ TEAM_WORDS = {'upcoming': _('Upcoming'), 'here': _('Here now'), 'not_in': _('Not
 
 def team_today(user):
     """The production team today, for the redesigned overview: hr.read.board of the production people the person may
-    reach (realm production), as its tiles say it on Production › Team › Today & attendance. Each person planned today is
+    reach (realm production), as its tiles say it on Production › Team › Production people today. Each person planned today is
     in exactly one tile, so the tiles add up to `planned`:
     - upcoming: the shift has not begun;
     - here: clocked in, late ones included (`late` says how many);

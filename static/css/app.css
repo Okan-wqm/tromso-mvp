@@ -107,7 +107,8 @@
 }
 .rail-link[aria-current="page"] .icon { opacity: 1; }
 
-.rail-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* a long name takes a second line, never cut: two names may begin with the same words */
+.rail-label { min-width: 0; padding: 4px 0; line-height: 1.2; overflow-wrap: anywhere; }
 
 /* A number beside a menu entry (core.navigation.Badge: the unread messages, the pending leave); nothing when it is 0.
    In the collapsed rail it sits on the icon's corner. The panel switcher shows a panel's total. */
@@ -526,15 +527,57 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 [data-nav="collapsed"] .workspace-single { display: none; }
 @media (max-width: 1023px) { [data-nav="collapsed"] .workspace-single { display: flex; } }
 
-/* Setup, folded last (core.navigation.Section collapsed; frontend/collapse.ts keeps it as the person left it) */
+/* The menu's parts fold and stay as the person left them (core/navigation.py rail, frontend/collapse.ts). Folded, a part shows
+   what its lines count together. */
 .rail-collapse > summary { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; list-style: none; border-radius: var(--radius-control); }
 .rail-collapse > summary::-webkit-details-marker { display: none; }
-.rail-collapse > summary::after { content: ""; width: 8px; height: 8px; margin-left: auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.rail-collapse > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .7; transform: rotate(45deg) translateY(-2px); }
 .rail-collapse[open] > summary::after { transform: rotate(225deg) translateY(-2px); }
 .rail-collapse > summary:hover { color: var(--on-rail-strong); }
-[data-nav="collapsed"] .rail-collapse > summary { display: block; cursor: pointer; }
-[data-nav="collapsed"] .rail-collapse > summary::after { display: none; }
-@media (prefers-reduced-motion: reduce) { .rail-collapse > summary::after { transition: none; } }
+.rail-collapse > summary:hover::after { opacity: 1; }
+.rail-collapse > summary:has(.rail-badge)::after { margin-left: 0; }
+.rail-collapse[open] > summary > .rail-badge { display: none; }
+.rail-collapse[open] > summary::after { margin-left: auto; }
+/* a line of its own after a part (Messages after Harvest) is not one of that part's lines */
+.rail-nav > .rail-collapse + .rail-link { margin-top: 17px; }
+.rail-nav > .rail-collapse + .rail-link::after { content: ""; position: absolute; inset: -9px 0 auto; border-top: 1px solid var(--rail-line); }
+/* in the narrow menu a part's heading is its arrow alone, its name in the title */
+[data-nav="collapsed"] .rail-collapse > summary { justify-content: center; height: 24px; margin: var(--space-1) var(--space-2); background: none; border-top: 1px solid var(--rail-line); color: var(--text-on-rail); }
+[data-nav="collapsed"] .rail-collapse > summary > .rail-section-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[data-nav="collapsed"] .rail-collapse > summary::after { margin: 0; }
+
+/* The menu's search (frontend/menufind.ts): a box over the lines; what is found stands in their place, each with where it is. */
+.rail-find { position: relative; flex: none; display: block; padding: 0 var(--space-3) var(--space-2); }
+.rail-find[hidden], .rail-found[hidden], .rail-nav[hidden] { display: none; }
+.rail-find-open { display: none; }
+.rail-find-box { display: flex; align-items: center; gap: var(--space-2); min-height: 38px; padding: 0 var(--space-3); border: 1px solid var(--rail-line); background: var(--rail-hover); color: var(--text-on-rail); }
+.rail-find-box:focus-within { border-color: var(--on-rail-strong); color: var(--on-rail-strong); box-shadow: var(--ring-focus-rail); }
+.rail-find-box > .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); }
+.rail-find-box > input { flex: 1; width: 100%; min-width: 0; height: 36px; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-small); box-shadow: none; outline: 0; }
+.rail-find-box > input::placeholder { color: inherit; opacity: .8; }
+.rail-find-box > input::-webkit-search-cancel-button { filter: invert(1); }
+.rail-find-box > kbd { flex: none; color: inherit; font: inherit; font-size: var(--fs-caption); opacity: .7; white-space: nowrap; }
+.rail .rail-find-box > input:focus-visible { box-shadow: none; }             /* the box round it has the ring */
+.rail-find-box:focus-within > kbd { display: none; }
+.rail-found { flex: 1; overflow-y: auto; padding: 0 var(--space-3) var(--space-5); }
+.rail-found-line { display: block; min-height: 44px; margin-top: 2px; padding: 6px var(--space-3); color: var(--on-rail-strong); font-size: var(--fs-body); line-height: 1.25; text-decoration: none; }
+.rail-found-line > small { display: block; margin-top: 2px; color: var(--text-on-rail); font-size: var(--fs-caption); }
+.rail-found-line:is(:hover, :focus-visible), .rail-found-line:first-child { background: var(--rail-hover); }
+.rail-found-note { margin: var(--space-2) 0 0; padding: 0 var(--space-3); color: var(--text-on-rail); font-size: var(--fs-small); }
+@media (min-width: 1024px) {
+  [data-nav="collapsed"] .rail-find-box { display: none; }
+  [data-nav="collapsed"] .rail-find-open { display: flex; align-items: center; justify-content: center; width: 48px; height: 40px; margin: 0 auto; border: 1px solid var(--rail-line); background: none; color: var(--text-on-rail); cursor: pointer; }
+  [data-nav="collapsed"] .rail-find-open:hover { background: var(--rail-hover); color: var(--on-rail-strong); }
+  /* the narrow menu opened while somebody searches lies over the page, which does not move */
+  [data-nav-finding] .rail { z-index: var(--z-menu); margin-right: calc(var(--rail-w-compact) - var(--rail-w)); box-shadow: var(--shadow-overlay); }
+}
+@media (max-width: 1023px) {
+  .rail-find-box { min-height: 48px; }
+  .rail-find-box > input { height: 46px; font-size: var(--fs-body-coarse); }          /* 16 px: a phone does not zoom into the box */
+  .rail-find-box > kbd { display: none; }
+  .rail-found-line { min-height: 48px; }
+  .rail-collapse > summary { min-height: 48px; }
+}
 
 /* The collapsed rail says a link's name beside it on hover and on focus (README: icons, label on focus). Fixed, so the
    rail's scrolling list does not cut it; with no top of its own it stays level with its link. */
@@ -581,7 +624,7 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 [data-ui="next"] .rail-toggle { width: 36px; height: 36px; border-color: transparent; color: var(--text-on-rail); }
 [data-ui="next"] .ui-panel-switch { min-height: var(--control-h); margin: var(--space-2) var(--space-3); font-family: var(--font-display); font-size: var(--fs-tab); letter-spacing: .02em; }
 [data-ui="next"] .rail-nav { padding: var(--space-1) var(--space-3) var(--space-5); }
-[data-ui="next"] .rail-section { margin: 20px 0 var(--space-1); padding: var(--space-3) var(--space-3) 0; font-family: var(--font-display); font-size: var(--fs-body); font-weight: 600; letter-spacing: .04em; }
+[data-ui="next"] .rail-section { min-height: 36px; margin: var(--space-2) 0 0; padding: var(--space-1) var(--space-3); font-family: var(--font-display); font-size: var(--fs-body); font-weight: 600; letter-spacing: .04em; }
 [data-ui="next"] .rail-group { font-size: var(--fs-head); letter-spacing: .04em; }
 [data-ui="next"] .rail-link { min-height: calc(var(--h) - 2px); margin-top: 1px; font-size: var(--fs-body); font-weight: 400; }
 [data-ui="next"] .rail-link + .rail-link { margin-top: 1px; }
@@ -596,14 +639,13 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 [data-ui="next"] .ui-topbar { min-height: var(--topbar-h); height: auto; padding: 0 var(--edge); gap: var(--space-3); }
 [data-ui="next"] .ui-crumbs { flex: 1 1 0; min-width: 2.5em; }
 [data-ui="next"] .ui-crumbs .eyebrow { color: var(--text-3); font-size: var(--fs-small); }
-/* the way to the page: on one line, the panel and the group cut before the menu line (templates/core/_way.html) */
-.ui-way { display: flex; gap: .35em; min-width: 0; }
-.ui-way > * { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ui-way > .ui-way-sep { flex: none; }
-.ui-way > .ui-way-part { flex-shrink: 1000; }
-.ui-way > .ui-way-here { color: var(--text-2); }
-.ui-way > a.ui-way-here { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
-@media (pointer: coarse) { .ui-way > a.ui-way-here { display: block; margin: -12px 0; padding: 12px 0; } }
+/* the way to the page on one line (templates/core/_way.html). Without room for all of it the menu line takes a line of its own, and
+   only the last line is seen: the panel and the group are whole or not there, never a letter each */
+.ui-way { display: flex; flex-wrap: wrap; align-content: flex-end; gap: 0 .35em; min-width: 0; height: 48px; line-height: 48px; }
+.ui-crumbs > .ui-way { flex: 1; }
+.ui-way-to { display: flex; flex: none; gap: .35em; white-space: nowrap; }
+.ui-way-here { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
+a.ui-way-here { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
 /* The line of state (core/ui.py strip): whether the alarms are checked and sent, what needs a look, who is on site, the clock. One
    line on every width, never two: the trail beside it gives way first, then the clock and the people, then the words of what is
    not critical. One thing is filled red, the worst, which stands first; a second critical one beside it is red on its tint.

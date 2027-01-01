@@ -12,7 +12,7 @@ built and read.
     water_world(admin, parts)         TT-01's water over the week before MOMENT: a probe (temperature, oxygen, pH) on
                                       its middle point with a ten-hour outage and a pH silent for the last two hours,
                                       meter and lab samples, the fish's temperature and pH limits, one water-limit alarm
-                                      (Tank › Water, Sensors › Charts); then, each its own function:
+                                      (Tank › Water, Sensors › Sensor charts); then, each its own function:
       channel_states(channels)        the ingest's memory of the probe's channels as it would have written it: the
                                       temperature and oxygen fresh, the pH not (no recent data)
       harvest_world(admin, tank)      a harvest from TT-01 six days back
@@ -794,7 +794,7 @@ def roster_world(admin, client):
     return [f'roster: {len(made)} planned today']
 
 
-# The cards of Operations › Monitoring in every state a card can be in (monitoring.read STATES), each a unit of its own in
+# The cards of Operations › Monitoring screen in every state a card can be in (monitoring.read STATES), each a unit of its own in
 # Test Hall A: (code, name, fish, protocol, hours back of its sample, the sample's values). The salmon's limits are the
 # company and water worlds' (oxygen, temperature, pH) and this one's (alkalinity); the nitrite has none. The alkalinity
 # draws each card's pH window and calculated CO₂.

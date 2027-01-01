@@ -56,12 +56,19 @@
       <p class="ui-panel-switch workspace-single"><span class="workspace-name">{{ workspace.label }}</span></p>
       {% endif %}
 
-      <nav class="rail-nav ui-rail-nav">
-        {% for section in rail_sections %}
-        {% if section.collapsed %}<details class="rail-collapse" data-collapse="{{ section.key }}"{% if section.current %} open data-current{% endif %}>
-        <summary class="rail-section">{{ section.label }}</summary>
-        {% elif section.label %}<p class="rail-section">{{ section.label }}</p>{% endif %}
-        {% for group in section.groups %}
+      {% comment %} The menu's search (frontend/menufind.ts): every line the person may open, of every panel, by its name, its place and everyday
+         words. Ctrl+K anywhere; the arrows go through what is found, Enter opens the first. The lines are asked for once, when
+         somebody first searches; when they do not come it searches the lines drawn here, and says so. {% endcomment %}<search class="rail-find" data-menu-find="{% url 'core:menu_lines' %}" data-none="{% trans "Nothing in the menu is called that. Try another word for it." %}" data-only-here="{% trans "The server does not answer: only the lines of this panel are searched." %}" data-found-one="{% trans "1 line found" %}" data-found="{% trans "# lines found" %}" hidden>
+        <button type="button" class="rail-find-open" title="{% trans "Search the menu" %}">{% include "icons/_icon.html" with name="search" %}<span class="sr-only">{% trans "Search the menu" %}</span></button>
+        <span class="rail-find-box">{% include "icons/_icon.html" with name="search" %}<input type="search" id="menu-find" aria-label="{% trans "Search the menu" %}" placeholder="{% trans "Search the menu" %}" autocomplete="off" spellcheck="false" aria-keyshortcuts="Control+K Meta+K" aria-controls="menu-found"><kbd aria-hidden="true">Ctrl K</kbd></span>
+        <p class="sr-only" role="status" data-find-said></p>
+      </search>
+      <div class="rail-found" id="menu-found" hidden></div>
+      <nav class="rail-nav ui-rail-nav" aria-label="{{ workspace.label }}">
+        {% for section in rail_sections %}{% for part in section.folds %}
+        {% if part.key %}<details class="rail-collapse" data-collapse="{{ part.key }}"{% if part.open %} open{% endif %}{% if part.current %} data-current{% endif %}>
+        <summary class="rail-section" title="{{ part.label }}"><span class="rail-section-name">{{ part.label }}</span>{% if part.badge.text %}<span class="rail-badge">{{ part.badge.text }}</span>{% endif %}</summary>{% endif %}
+        {% for group in part.groups %}
         {% if group.label %}<p class="rail-group">{{ group.label }}</p>{% endif %}
         {% for entry in group.entries %}
         <a class="rail-link" href="{{ entry.url }}" title="{{ entry.label }}"{% if entry.current %} aria-current="page"{% endif %} data-area="{{ entry.area }}">
@@ -70,8 +77,8 @@
         </a>
         {% endfor %}
         {% endfor %}
-        {% if section.collapsed %}</details>{% endif %}
-        {% endfor %}
+        {% if part.key %}</details>{% endif %}
+        {% endfor %}{% endfor %}
       </nav>
 
       <div class="rail-foot">{% block rail_foot %}{% if rail_foot %}{{ rail_foot }}{% else %}{% trans "Fish farm" %}{% endif %}{% endblock %}</div>
@@ -142,7 +149,7 @@
         <div class="page-head ui-head" data-area="{{ page_area|default:"neutral" }}">
           <div class="page-title">
             {% if page_icon %}<span class="ui-area" aria-hidden="true">{% include "icons/_icon.html" with name=page_icon %}</span>{% endif %}
-            <h1>{% block heading %}{% trans "Overview" %}{% endblock %}</h1>
+            <h1>{% block heading %}{{ page_label }}{% endblock %}</h1>
             {% block head_status %}{% endblock %}
           </div>
           {% block head_actions %}{% if UI_NEXT %}{% include "ui/_head_actions.html" %}{% endif %}{% endblock %}

@@ -468,6 +468,8 @@ SESSION_SAVE_EVERY_REQUEST = False
 
 # The rail menu (core.navigation).
 RAIL_MENU = 'config.navigation.WORKSPACES'
+# The everyday words the menu's search also finds its lines by.
+RAIL_WORDS = 'config.menu_words.WORDS'
 # What the rail's foot says for a person (the company and their site), and the company's name: from the environment until
 # the platform owner's settings hold it.
 RAIL_FOOT = 'hr.read.rail_foot'

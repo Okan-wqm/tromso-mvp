@@ -175,7 +175,7 @@ class RailTests(TestCase):
 
 
 class BottomBarTests(TestCase):
-    """Below 1024 px the rail gives way to a bottom bar (README, Shell): Meals, Water, Units, Storage and More."""
+    """Below 1024 px the rail gives way to a bottom bar (README, Shell): Meals, Water, Units, Storage, Tasks and More."""
 
     def setUp(self):
         self.admin = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
@@ -190,13 +190,14 @@ class BottomBarTests(TestCase):
         bar = self.bar(self.client.get(reverse('farm:meal_board')))
         links = re.findall(r'<a class="ui-bottombar-link" href="([^"]+)"([^>]*)>', bar)
         self.assertEqual([href for href, _ in links], [reverse('farm:meal_board'), reverse('farm:water'),
-                                                      reverse('farm:production_units'), reverse('inventory:storage')])
+                                                      reverse('farm:production_units'), reverse('inventory:storage'),
+                                                      reverse('tasks:task_list')])
         self.assertIn('aria-current="page"', links[0][1])
         self.assertNotIn('aria-current', links[1][1])
         self.assertRegex(bar, r'<button type="button" class="ui-bottombar-link" data-nav-open aria-controls="rail" '
                               r'aria-expanded="false">')
         self.assertEqual(re.findall(r'class="ui-bottombar-label">([^<]+)<', bar),
-                         ['Meals', 'Water', 'Units', 'Storage', 'More'])
+                         ['Meals', 'Water', 'Units', 'Storage', 'Tasks', 'More'])
 
     def test_a_person_sees_only_the_pages_their_role_opens(self):
         user = get_user_model().objects.create_user('ali', 'ali@example.com', 'x')
@@ -245,7 +246,7 @@ class RailOrderTests(TestCase):
     def test_setup_is_folded_away_on_a_days_page_and_open_on_its_own(self):
         closed = self.rail(reverse('farm:meal_board'))
         self.assertRegex(closed, r'<details class="rail-collapse" data-collapse="production-setup">\s*'
-                                 r'<summary class="rail-section">Setup</summary>')
+                                 r'<summary class="rail-section" title="Setup"><span class="rail-section-name">Setup</span></summary>')
         opened = self.rail(reverse('farm:system_list'))
         self.assertRegex(opened, r'<details class="rail-collapse" data-collapse="production-setup" open data-current>')
 

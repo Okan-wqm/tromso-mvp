@@ -91,6 +91,7 @@ class PageTests(DeadManCase):
         told = self.client.get(state)
         self.assertContains(told, 'The alarms are NOT being checked: no alarm worker has run here.')
         self.assertContains(told, 'look at the fish and read the meters yourself')
+        self.assertNotContains(told, '<a class="ui-way-here"')             # no way back to a page that refuses them
         self.row(5)
         told = self.client.get(state)
         self.assertNotContains(told, 'NOT being checked')

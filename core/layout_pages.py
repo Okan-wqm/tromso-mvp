@@ -376,8 +376,9 @@ def _shell_next():
         '{% block heading %}Gallery{% endblock %}{% block content %}'
         '{% island "gallery" props label="Loading the gallery…" %}{% endblock %}')
     entry = {'label': 'Sites', 'url': '/farm/sites/', 'icon': 'building', 'current': True, 'badge': None, 'area': 'farm'}
-    section = {'label': '', 'groups': [{'label': 'Facility', 'entries': [entry]}], 'collapsed': False, 'key': 'company-top',
-               'current': True}
+    groups = [{'label': 'Facility', 'entries': [entry]}]
+    section = {'label': '', 'groups': groups, 'folds': [
+        {'label': 'Facility', 'key': 'company-facility', 'open': True, 'current': True, 'badge': None, 'groups': [{'label': '', 'entries': [entry]}]}]}
     workspace = {'key': 'company', 'label': 'Company', 'sections': [section], 'url': '/', 'badge': None}
     user = N(get_username=lambda: 'test.person', get_full_name=lambda: 'Test Person', email='test.person@example.com',
              is_authenticated=True)

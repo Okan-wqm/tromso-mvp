@@ -1,6 +1,6 @@
 """The limits of a working day and week that were not checked, or stood in the code (HR D2, HR-C14, LAW-17, LAW-18): the
 longest day, the weekly rest, the evening before a holiday, breaks, and working time groups. All of them warn; the figures
-are Scheduling settings' and the groups'."""
+are Shift planning settings' and the groups'."""
 from dataclasses import replace
 from datetime import date, time, timedelta
 
@@ -33,7 +33,7 @@ def days(shift, *numbers):
 
 
 class WeeklyRestTests(SimpleTestCase):
-    """35 hours free in one piece in each week that has work (Working Environment Act § 10-8), as Scheduling settings say."""
+    """35 hours free in one piece in each week that has work (Working Environment Act § 10-8), as Shift planning settings say."""
 
     NONE = [('weekly_rest', WEEK)]
 
@@ -132,13 +132,13 @@ class BreakTests(SettingsTestCase):
 
     def test_no_break_in_a_shift_over_five_and_a_half_hours(self):
         self.assertEqual(self.said(ends_at='12:00', break_minutes='0'),
-                         ['A shift this long needs a break (Scheduling settings, Breaks): Morning has none.'])
+                         ['A shift this long needs a break (Shift planning settings, Breaks): Morning has none.'])
         self.assertEqual(self.said(code='B2', ends_at='11:30', break_minutes='0'), [])
         self.assertEqual(self.said(code='B3', ends_at='12:00', break_minutes='10'), [])
 
     def test_half_an_hour_from_eight_hours_of_work(self):
         self.assertEqual(self.said(ends_at='14:30', break_minutes='20'),
-                         ['A shift with this much work needs a break of at least 30 min (Scheduling settings, Breaks): Morning '
+                         ['A shift with this much work needs a break of at least 30 min (Shift planning settings, Breaks): Morning '
                           'has 20 min.'])
         self.assertEqual(self.said(code='B2', ends_at='14:30', break_minutes='30'), [])
 

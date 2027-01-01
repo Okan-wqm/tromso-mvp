@@ -37,7 +37,7 @@ class PageTests(MonitoringCase):
                      'data-fullscreen', 'T-01', 'T-02', '2 of 3 units shown', 'computed at'):
             self.assertIn(text, html)
         self.assertNotIn('data-wall', html)
-        self.assertEqual(response.context['title'], 'Monitoring')
+        self.assertEqual(response.context['title'], 'Monitoring screen')
         for text in (f'id="flip-{self.t1.pk}"', f'id="w-{self.t1.pk}-w5"'):
             self.assertIn(text, html)                                    # focus can be restored by id after a refresh
 

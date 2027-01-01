@@ -18,7 +18,7 @@ SAID = {
         'Experiments': ('Read also shows the farm figures of an experiment’s own tanks (batches, fish, biomass, survival, '
                         'feed conversion) to a person without Read on the farm areas they come from.'),
         'Regulatory reports': 'Read also shows and exports the farm figures a report is computed from (stock and biomass, feed given, slaughter and harvest plans, smolt, cleaner fish, sea-lice counts and treatments with their medicines, health events with diagnosis and deaths, escapes, sea temperature) to a person without Read on the farm areas they come from, also of the tanks in a confidential experiment.',
-        'Alarm rules': ('Delete also switches off the default “No fresh value” rule of a water quantity (with a reason, '
+        'Sensor alarm rules': ('Delete also switches off the default “No fresh value” rule of a water quantity (with a reason, '
                         'logged as critical): a probe of that quantity that stops sending then raises no alarm of its own '
                         '(for the dissolved oxygen of a unit with fish, the alarm system’s critical alarm still says it, '
                         'as it does when only a warning or delayed rule covers the probe). A default rule is never deleted.'),
@@ -67,7 +67,7 @@ class AreaNoteTests(TestCase):
 
     def test_only_those_areas_carry_such_a_note(self):
         noted = {str(area.label) for area in access.areas() if area.note}
-        self.assertEqual(noted, {'Experiments', 'Regulatory reports', 'Alarm rules', 'Production departments', 'Departments',
+        self.assertEqual(noted, {'Experiments', 'Regulatory reports', 'Sensor alarm rules', 'Production departments', 'Departments',
                                  'Attendance'})
         notes = self.notes('en')
         self.assertEqual(notes['Sites'], '')

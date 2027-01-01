@@ -717,7 +717,7 @@ class Resource:
     list_rows = None
     list_above_next = ''      # a template the server draws above the new look's list (a safety notice the classic list
                               # draws in its `above` block: Alarm recipients' names); '' for none
-    list_template_next = ''   # the new look's page of a tab whose list is not a table (Scheduling settings), drawn by
+    list_template_next = ''   # the new look's page of a tab whose list is not a table (Shift planning settings), drawn by
                               # the server from the same context; '' for none
     list_next_props = None    # its island's props, when the page is an island: (view, objects, context) -> dict
     search_placeholder = ''

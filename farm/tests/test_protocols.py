@@ -908,7 +908,7 @@ class DeletePlanAndAccessTests(ProtocolTestCase):
         rail = self.client.get(reverse('farm:feedingprotocol_list')).context['rail_sections']
         current = [entry['label'] for section in rail for group in section['groups'] for entry in group['entries']
                    if entry['current']]
-        self.assertEqual([str(label) for label in current], ['Protocols'])
+        self.assertEqual([str(label) for label in current], ['Feeding protocols'])
 
     def test_the_database_viewer_shows_the_tables_with_their_constraints(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}

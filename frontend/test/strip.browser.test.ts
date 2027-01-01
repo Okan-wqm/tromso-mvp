@@ -107,7 +107,7 @@ test('the strip in a browser', { skip: skipWithout(BROWSERS) }, async (t) => {
   };
   /** The bar's other parts beside the line, as app_base.html has them: the place, the language, the person. */
   const furnish = (tab: Page) => tab.evaluate(() => {
-    document.querySelector('header')?.insertAdjacentHTML('afterbegin', '<nav class="ui-crumbs"><p class="eyebrow ui-way"><span class="ui-way-part">Produksjon</span><span class="ui-way-sep">›</span><span class="ui-way-part">Fôring</span><span class="ui-way-sep">›</span><span class="ui-way-here">Fôringsregistreringer</span></p></nav>');
+    document.querySelector('header')?.insertAdjacentHTML('afterbegin', '<nav class="ui-crumbs"><p class="eyebrow ui-way"><span class="ui-way-to"><span class="ui-way-part">Produksjon</span><span class="ui-way-sep">›</span><span class="ui-way-part">Fôring</span><span class="ui-way-sep">›</span></span><span class="ui-way-here">Fôringsregistreringer</span></p></nav>');
     document.querySelector('header')?.insertAdjacentHTML('beforeend', '<div class="topbar-language"><div class="segmented"><button type="button">EN</button><button type="button">TR</button><button type="button">NB</button></div></div>'
       + '<div class="menu user-menu"><button type="button" class="user-trigger"><span class="initials ui-avatar">TE</span><span class="user-name">test.admin</span></button></div>');
   });

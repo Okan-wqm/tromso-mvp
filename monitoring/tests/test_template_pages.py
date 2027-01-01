@@ -1,4 +1,4 @@
-"""Reference data › Card templates and Card template rules: every form field a column, create, read, edit, delete and
+"""Reference data › Monitoring card templates and Card template rules: every form field a column, create, read, edit, delete and
 restore against the stored rows and the activity log, a built-in that cannot be changed but copied, the rules' one
 scope, the menu, the role matrix, the database viewer, the languages, and that a template saved moves every wall's
 token."""
@@ -249,8 +249,8 @@ class RulePagesTests(PagesCase):
 
 class PlacesTests(PagesCase):
     def test_the_menu_the_matrix_the_viewer_and_the_languages(self):
-        for perm, label, icon in (('monitoring.view_cardtemplate', 'Card templates', 'layout-dashboard'),
-                                  ('monitoring.view_cardtemplateassignment', 'Card template rules', 'list-checks')):
+        for perm, label, icon in (('monitoring.view_cardtemplate', 'Monitoring card templates', 'layout-dashboard'),
+                                  ('monitoring.view_cardtemplateassignment', 'Monitoring card rules', 'list-checks')):
             place = navigation.place(perm)
             self.assertEqual((str(place.entry.label), str(place.group.label), place.entry.icon),
                              (label, 'Reference data', icon))

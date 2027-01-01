@@ -206,4 +206,8 @@ class PastCellWeightTests(TestCase):
                     page = client.get(reverse('farm:feeding_records'), {'view': 'days', 'unit': self.tank.pk})
                     self.assertEqual([row['day'] for row in page.context['day_rows']], days)
                     if user is self.staff:
-                        self.assertNotIn(world.CANARY, re.sub(r'XQZ-3|XQZ tank XQZ-3', '', page.content.decode()))
+                        # the tank is open today and its fish eat by the table left on it, which is said (EXP-LATE-1: a
+                        # standing row, begun before the cell); of the cell's days nothing
+                        text = page.content.decode()
+                        self.assertIn('XQZ diet: 3.00 %', text)
+                        self.assertNotIn(world.CANARY, re.sub(r'XQZ-3|XQZ tank XQZ-3|XQZ diet: 3.00 %', '', text))

@@ -32,7 +32,7 @@ from farm.models import (
     Treatment, WaterMeasurement,
 )
 from farm.stock.dates import site_today
-from farm.tests.helpers import make_facility, make_species, point_of, stock_fish
+from farm.tests.helpers import make_facility, make_species, point_of, recorded_at, stock_fish
 from farm.tests.test_stock import make_unit
 from sensors.tests import make_channel, make_connection, make_device, make_format
 from tasks.models import Task
@@ -400,6 +400,8 @@ def build_standing(cls):
     with withdrawal_gate.opened('test fixture: a feeding written straight in the database'):
         FeedingRecord.objects.create(unit=cls.standing_tank, date=cls.today - timedelta(days=1), feed=cls.plan_feed,
                                      amount_kg=Decimal('0.2'))
+    # a plan from a past day reads the rows as they were recorded by then
+    recorded_at(timezone.now() - timedelta(days=45))
 
 
 def build_standing_trial(cls, first, last, tank=None, status='running'):

@@ -13,17 +13,17 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.test import TestCase
 from django.urls import reverse
-from django.utils import formats
+from django.utils import formats, timezone
 
 from core import audit, database, sealing
 from core.dates import day_name
 from core.dbgrid import Grid
-from core.models import RowVersion
+from core.models import KeptTable, RowVersion
 from core.testing import CLOCK
 from farm import withdrawal_gate
 from farm.feeding import assignments
 from farm.models import FeedingRecord, ProtocolAssignment, TemperatureProfileAssignment
-from farm.tests.helpers import may_record
+from farm.tests.helpers import may_record, recorded_at
 
 from ..models import Experiment, ReplicateUnit
 from . import world
@@ -170,6 +170,9 @@ class WithheldDayTests(StandingCase):
         cls.began, cls.ended = cls.today - timedelta(days=12), cls.today - timedelta(days=13)
         ProtocolAssignment.objects.filter(pk=cls.standing_row.pk).update(valid_until=cls.ended)
         cls.since = ProtocolAssignment.objects.create(protocol=cls.protocol, unit=cls.standing_tank, valid_from=cls.began)
+        # what a plan from a past day reads (world.build_standing), and since when the page says it is kept
+        recorded_at(timezone.now() - timedelta(days=45))
+        KeptTable.objects.update(kept_since=timezone.now() - timedelta(days=60))
         world.build_standing_trial(cls, cls.today - timedelta(days=20), cls.today - timedelta(days=5))
 
     def assertNoDayOfTheTrial(self, text):
@@ -245,16 +248,18 @@ class WithheldDayTests(StandingCase):
         with withdrawal_gate.opened('test fixture: a feeding written straight in the database'):
             FeedingRecord.objects.create(unit=self.standing_tank, date=self.day(-29), feed=self.plan_feed, amount_kg='0.2')
         url = reverse('farm:production_plan', args=[self.standing_tank.pk, self.standing_batch.pk])
+        start = self.day(-30).isoformat()                           # the day they were stocked on
         for user, shown in ((self.researcher, False), (self.lead, True)):
             self.client.force_login(user)
-            text = world.page_text(self.client.get(url))
-            with self.subTest(user=user.username):
-                self.assertEqual('is not shown to you, so the plan over them is not' in text, not shown)
-                if not shown:
-                    self.assertNoDayOfTheTrial(text)
-                # the file has no words: it holds the start alone
-                lines = self.client.get(url, {'format': 'csv'}).content.decode().strip().splitlines()[1:]
-                self.assertEqual(len(lines) > 1, shown, lines[:3])
+            for query in ({}, {'from': start}):                     # each measured point's own plan beside today's, and alone
+                with self.subTest(user=user.username, **query):
+                    text = world.page_text(self.client.get(url, query))
+                    self.assertEqual('is not shown to you, so the plan over them is not' in text, not shown)
+                    if not shown:
+                        self.assertNoDayOfTheTrial(text)
+            with self.subTest('the file', user=user.username):      # it has no words: the start alone
+                file = self.client.get(url, {'from': start, 'format': 'csv'}).content.decode()
+                self.assertEqual(len(file.strip().splitlines()) > 2, shown, file[:400])
 
 
 class DaysAheadTests(StandingCase):

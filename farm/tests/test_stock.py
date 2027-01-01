@@ -814,7 +814,7 @@ class PageTests(StockTestCase):
         row = response.context['rows'][0]
         self.assertEqual((row['stock'].count, row['stock'].biomass_kg, row['stock'].density, row['stock'].capacity,
                           row['stock'].survival), (1960, 245, Decimal('2.45'), Decimal('4.9'), 98))
-        html = response.content.decode()
+        html = response.content.decode().replace('\xa0', ' ')         # a named line's figure keeps its unit (core.listprops.named)
         for text in ('1,960', '125 g', '245 kg', '2.5 kg/m³', '5 %', '98.0 %', self.batch.code, 'Laks',
                      'Empty — ready to stock', 'Empty · Maintenance', '3 units · 245 kg',
                      '<span class="ui-count">1</span>'):

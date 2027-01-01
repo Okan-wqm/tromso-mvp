@@ -16,6 +16,7 @@
 //     nothing is saved: the form shows what belongs to the earlier choice, and says so;
 //   - a row asked for while a draft is out is added to the new form.
 // Every word is the server's: the texts stand on the page's dialog element (templates/app_base.html), in both looks.
+import { heldLinks } from './link-list.js';
 import { type Answer, type Ended, type Note, send } from './save.js';
 
 /** The marker of a draft (core.crud.DRAFT): the name of the hidden value, and of a button that asks for one (Add factor). */
@@ -465,6 +466,7 @@ export class Redraw {
     const nth = inside && !place ? spots(this.form, inside).indexOf(inside) : -1;
     const scrolled = [...this.form.querySelectorAll('.table-wrap, .ui-table-wrap')].map((each) => each.scrollLeft);
     const caret = place ? caretOf(place.control) : null;
+    const links = heldLinks(this.form);
     this.drawing = true;
     let form: HTMLFormElement | null = null;
     try {
@@ -478,6 +480,7 @@ export class Redraw {
       return;
     }
     this.adopt(form);
+    links(form);
     // every box is found before any is filled: a row is known by what was sent for it
     const drawn = form;
     const found = changes.map((entry) => ({ entry, box: sent.find(entry, drawn) }));

@@ -9289,7 +9289,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   site → location → batch fits itself all the way down), fields that render the form again with what was
   entered (`data-refresh`, sent once per change however many fields it cleared; `redraw.ts`), a form of a page or a
   dialog sent by the page itself (`save.ts`),
-  link lists with one primary mark (`data-links`), a print button (`data-print`), and a link to a field
+  link lists with one primary mark (`data-links`; `link-list.ts`, in both looks: the links of another department are held back,
+  not sent and not cleared, so choosing it and the first one again loses nothing of what is saved), a print button (`data-print`), and a link to a field
   in a hidden tab opens the tab. A dialog opens with the focus on its first field (after a refused save on the wrong one,
   on a touch screen only on that), never on Close, and with something entered in it Esc, Close and the backdrop ask before
   they throw it away; a page with something entered in a form is left only after the browser has asked, except by that
@@ -9302,7 +9303,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   since (`X-Not-Saved`; the page's forms then carry the new `X-CSRFToken`) and any other refusal are said above the
   form's buttons, and nothing is ever sent again by itself: the person presses Save again, and a form with the key of its
   first sending or its record's version is recorded once. A refused form (422) is drawn in the form's place, another
-  form of the page and the chosen files kept. While it is out the form's fields are closed and "Saving…" stands beside
+  form of the page, the chosen files and the links held back (`link-list.ts`) kept. While it is out the form's fields are closed and "Saving…" stands beside
   its buttons. Left to the browser: the frame's forms (theme, language, sign out) and the sign-in pages. The texts stand
   on `dialog#modal` (`app_base.html`), in both looks (`core/tests_stay.py`, `frontend/test/savepage.browser.test.ts`,
   `modal.browser.test.ts`, `recordform.browser.test.ts`);

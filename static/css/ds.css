@@ -458,6 +458,7 @@
 /* a group of boxes */
 .ui-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-1) var(--space-3); }
 .ui-check { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; font-size: var(--fs-small); cursor: pointer; }
+:is(.field, .ui-checks) :is(.check, .ui-check) { overflow-wrap: anywhere; }     /* a name with no place to break, as a heading's (base.css) */
 .ui-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--action); }
 .field .ui-check { display: flex; margin: 0; font-size: var(--fs-small); font-weight: 400; }
 /* the fields of a form, two or more to a row, a wide one across (the drawer's grid) */

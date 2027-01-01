@@ -38,7 +38,7 @@ const COPIED: [string, string[]][] = [
 
 const page = (look: string): string => `<!doctype html><html lang="nb" data-theme="${look === 'next' ? 'industry' : 'dark'}"${look === 'next' ? ' data-ui="next"' : ''}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Words</title>${linksOf('app_base.html')}</head><body><main class="content" id="content">
-<div class="page-head ui-head"><div class="page-title"><h1>${LONG}</h1></div></div><ul class="audit"><li><h2>${LONG}</h2></li><li><h3>${LONG}</h3></li><li><h4>${LONG}</h4></li></ul><section class="card">
+<div class="page-head ui-head"><div class="page-title"><h1>${LONG}</h1></div></div><ul class="audit"><li><h2>${LONG}</h2></li><li><h3>${LONG}</h3></li><li><h4>${LONG}</h4></li></ul><fieldset class="field field-set"><legend>Units</legend><div class="ui-checks"><label class="ui-check"><input type="checkbox"> ${LONG}</label><label class="ui-check"><input type="checkbox"> TT-02</label></div><label class="check"><input type="checkbox"> ${LONG}</label></fieldset><section class="card">
 ${BEFORE.map(([said, before]) => `<div class="pair" data-said="${said}">${before}<p class="panel-help after">${HELP}</p></div><div class="pair" data-said="the button under ${said}">${before}${MORE.replace('ui-more"', 'ui-more after"')}</div>`).join('')}
 </section><div class="ui-tiles" data-fixed>${TILES}</div><div class="ui-tiles">${TILES}</div></main><nav class="ui-bottombar" aria-label="Main">${BAR}</nav></body></html>`;
 
@@ -87,8 +87,11 @@ test('a page\'s words stand clear of what is over them, whole and inside the pag
           }), []);
         });
         await t.test(`${look}, 390 px: a name with no place to break stays inside the page`, async () => {
-          assert.deepEqual(await tab.evaluate(() => Array.from(document.querySelectorAll('h1, h2, h3, h4')).filter((each) => each.getBoundingClientRect().right > window.innerWidth)
-            .map((each) => each.tagName)), []);
+          assert.deepEqual(await tab.evaluate(() => Array.from(document.querySelectorAll('h1, h2, h3, h4, label')).filter((each) => {
+            const words = document.createRange();
+            words.selectNodeContents(each);
+            return words.getBoundingClientRect().right > window.innerWidth;
+          }).map((each) => `${each.tagName} ${each.className}`)), []);
           assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         });
         await tab.close();

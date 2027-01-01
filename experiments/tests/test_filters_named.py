@@ -6,11 +6,13 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core import query
 from farm import withdrawal_gate
@@ -26,7 +28,7 @@ from inventory.models import InventoryItem, StorageLocation
 from tasks.models import Task, TaskAssignee
 
 from . import world
-from .test_confidential import content, in_look, normal
+from .test_confidential import CLOCK, content, in_look, normal
 
 MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 # the lists, what of their address is not a filter, and the filters that name a record: the quiet record of each kind
@@ -140,6 +142,9 @@ class NamedFilterTests(TestCase):
                         self.assertEqual(rows_in(html), 0)
 
     def test_a_hidden_record_is_told_apart_from_none_by_nothing(self):
+        still = mock.patch(CLOCK, return_value=timezone.now())           # the new look shows the company's time, to the minute
+        still.start()
+        self.addCleanup(still.stop)
         hidden = {'unit': self.sealed_tanks[0], 'batch': self.sealed_batch, 'system': self.sealed_system}
         for look, client in self.looks(self.staff):
             for name, kept, params in LISTS:

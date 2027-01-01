@@ -5593,6 +5593,11 @@ wait for its tasks (owner decision 7): they keep the link (`DO_NOTHING`), stay i
 deleted", and show the place again when it is restored; the confirmation counts them. A recurring task goes
 with its place (`CASCADE`), taking its planned tasks nobody touched (`Task.deleted_with`); the others stay.
 
+**A recurring task at a place a confidential trial has booked** is a standing fact of the place, as its feeding table is
+(`tasks/sealing.py`): hidden with the place while today is in the trial's days, or when it lies wholly in them; read and
+changed by everyone who may before them and after. A first or last day inside them is said as "first day not shown" or "last day
+not shown" and stays as it is. Each of its tasks is a record of its own day: those of the trial's days stay the trial's.
+
 **Who may do what**: the areas Tasks and Recurring tasks (Production · Operations), each read, create, edit
 and delete; see Statuses for start, complete, tick and notes.
 

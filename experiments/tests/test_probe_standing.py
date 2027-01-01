@@ -262,10 +262,10 @@ class ReadingTests(ProbeCase):
             self.assertEqual(read.latest([self.probe.channel_no])[self.probe.channel_no].value, None)
 
     def test_a_rule_tried_on_those_days_says_so_and_finds_nothing_of_them(self):
-        rule = AlarmRule(channel=self.probe, kind='rate', threshold=5, severity='warning')
+        rule = AlarmRule(channel=self.probe, kind='high', threshold=15, severity='warning')
         until, spans = self.at(-2), (timedelta(days=13),)
         plain = rehearsal.rehearse(rule, until, timedelta(0), spans=spans)
-        self.assertTrue(plain.played[0].openings)              # the value went up as the trial began, and down after it
+        self.assertTrue(plain.played[0].openings)              # above it from the trial's first hour to its last
         with sealing.as_viewer(self.researcher):
             found = rehearsal.rehearse(rule, until, timedelta(0), spans=spans)
         self.assertEqual((found.played[0].openings, bool(found.played[0].withheld)), ([], True))

@@ -283,8 +283,9 @@ def recorded_at(moment):
     on; the versions it had before it within the test are moved there too, empty."""
     from django.db import connection
     with connection.cursor() as cursor:
-        cursor.execute('UPDATE core_row_versions SET valid_from = %s, '
-                       'valid_to = CASE WHEN valid_to IS NULL THEN NULL ELSE %s END', [moment, moment])
+        # the ended ones first: the database holds each row's spans apart after every row it moves, in an order of its own
+        cursor.execute('UPDATE core_row_versions SET valid_from = %s, valid_to = %s WHERE valid_to IS NOT NULL', [moment, moment])
+        cursor.execute('UPDATE core_row_versions SET valid_from = %s WHERE valid_to IS NULL', [moment])
 
 
 class ReadAnew:

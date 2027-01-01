@@ -125,7 +125,7 @@ class LeftInTheOpenTests(LeftCase):
             stock_services.correct_batch(self.keeper, batch=self.sealed_batch, year_class=2026)
 
     def test_a_planned_harvest_is_not_found_by_the_name_they_are_not_told(self):
-        plan = HandlingPlanItem.objects.create(unit=self.left, batch=self.sealed_batch, kind='harvest',
+        plan = HandlingPlanItem.objects.create(unit=self.left, batch=self.sealed_batch, kind='transport',
                                                date=self.today + timedelta(days=40), planned_count=10)
         for look in LOOKS:
             for query, user, there in (('XQZ batch', self.keeper, False), (self.sealed_batch.code, self.keeper, True),

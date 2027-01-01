@@ -136,34 +136,61 @@ class Holds:
         return max([self.today, *(self.books.now.astimezone(self.rows.zone[unit]).date() for unit in units)])
 
     # ---- the water of a batch --------------------------------------------------------------------------------------------
-    def _measured(self, unit, day):
-        """The lowest daily mean of the unit's own points, with none that day of its system's; None: not measured."""
+    def _read(self, unit, day, began=False):
+        """(the lowest daily mean of the unit's own points, with none that day of the system's it was in: of a day it was moved
+        the lower of the two; None: not measured; whether a part of the day it was where nothing was measured). `began`: of the
+        system it was in as the day began alone."""
         if day > self.today:
-            return None
-        if (unit, day) not in self._means:
-            zone, owners = self.rows.zone[unit], (unit, self.rows.units[unit].system_id)
-            self._means[(unit, day)] = next((mean for owner in owners
-                                             if (mean := self.rows.daily(owner, zone).get(day)) is not None), None)
-        return self._means[(unit, day)]
+            return None, False
+        if (unit, day, began) not in self._means:
+            rows, zone = self.rows, self.rows.zone[unit]
+            found = [rows.daily(unit, zone).get(day)]
+            if found == [None]:
+                systems = rows.systems_on(unit, day)
+                found = [None if system is None else rows.daily(system, zone).get(day) for system in (systems[:1] if began else systems)]
+            measured = [value for value in found if value is not None]
+            self._means[(unit, day, began)] = min(measured, default=None), 0 < len(measured) < len(found)
+        return self._means[(unit, day, began)]
+
+    def _measured(self, unit, day):
+        return self._read(unit, day)[0]
 
     def _water(self, batch, day):
         return min((value for unit in self._units_of(batch, day) if (value := self._measured(unit, day)) is not None), default=None)
 
-    def _cap(self, whose, value, day, floor):
+    def _cap(self, whose, value, day, floor, moves=(), began=None):
         """The coldest of the days measured in the week before the days without a measurement `day` is one of, and of the
-        first day measured after them."""
+        first day measured after them, in the same water: they end at the next of `moves` (the days of a move to another system),
+        of which only what was measured as the day `began` is of theirs. Without `began` nothing after them counts."""
         if (whose, day, floor) not in self._caps:
-            first, last = day, day
+            first, last, moved = day, day, min((each for each in moves if each > day), default=None)
             while first - DAY >= floor and value(first - DAY) is None:
                 first -= DAY
-            while last < self.today and value(last + DAY) is None:
+            while last < self.today and last + DAY != moved and value(last + DAY) is None:
                 last += DAY
             week = self.rows.settings.assumption_cap_days
-            around = [first - back * DAY for back in range(1, week + 1) if first - back * DAY >= floor]
-            if last < self.today:
-                around.append(last + DAY)
-            self._caps[(whose, day, floor)] = min((found for each in around if (found := value(each)) is not None), default=None)
+            around = [value(first - back * DAY) for back in range(1, week + 1) if first - back * DAY >= floor]
+            if last < self.today and began is not None:
+                around.append(began(last + DAY) if last + DAY == moved else value(last + DAY))
+            self._caps[(whose, day, floor)] = min((found for found in around if found is not None), default=None)
         return self._caps[(whose, day, floor)]
+
+    def _cap_of_batch(self, batch, day, floor):
+        """Of the batch: in all the units it was in, and the days one of them was moved while it was there."""
+        ever = {unit for (unit, _day), batches in self.books.came.items() if batch in batches}
+        return self._cap(batch, lambda each: self._water(batch, each), day, floor,
+                         {each for unit in ever for each in self.rows.moves(unit) if unit in self._units_of(batch, each)},
+                         lambda each: min((value for unit in self._units_of(batch, each)
+                                           if (value := self._read(unit, each, began=True)[0]) is not None), default=None))
+
+    def _caps_of_unit(self, unit, day, floor):
+        """Of a unit's own water, and, once it was moved, of the system it is in, measured before the unit came there too."""
+        zone, moves = self.rows.zone[unit], self.rows.moves(unit)
+        yield self._cap(unit, lambda each: self._measured(unit, each), day, floor, moves, lambda each: self._read(unit, each, began=True)[0])
+        if any(each <= day for each in moves):
+            for system in self.rows.systems_on(unit, day):
+                if system is not None:
+                    yield self._cap(system, lambda each, system=system: self.rows.daily(system, zone).get(each), day, floor)
 
     def _unmeasured(self, batch, day, floor, units, beside=None):
         """What a day counts for in units nothing was measured in: the species' assumed temperature, never above what was
@@ -171,8 +198,7 @@ class Holds:
         assumed = self.rows.batches[batch].species.withdrawal_temperature_c
         if assumed is None:
             return ZERO
-        caps = [self._cap(batch, lambda each: self._water(batch, each), day, floor), beside,
-                *(self._cap(unit, lambda each, unit=unit: self._measured(unit, each), day, floor) for unit in units)]
+        caps = [self._cap_of_batch(batch, day, floor), beside, *(cap for unit in units for cap in self._caps_of_unit(unit, day, floor))]
         return min([assumed, *(cap for cap in caps if cap is not None)])
 
     def _counts(self, batch, day, floor):
@@ -180,7 +206,7 @@ class Holds:
         measured, units = self._water(batch, day), self._units_of(batch, day)
         if measured is None:
             return None if day >= self.today else self._unmeasured(batch, day, floor, units)
-        dry = [unit for unit in units if self._measured(unit, day) is None]
+        dry = [unit for unit in units if self._measured(unit, day) is None or self._read(unit, day)[1]]      # or a part of its day
         return min(measured, self._unmeasured(batch, day, floor, dry, measured)) if dry else measured
 
     def _to_come(self, batch, floor):

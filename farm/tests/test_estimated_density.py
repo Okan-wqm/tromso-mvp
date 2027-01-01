@@ -17,10 +17,14 @@ uneaten) on T-01 from that day; the water at 13 °C (1.20 %: a ration of at leas
 the book's 5.0 kg/m³ and 10 %."""
 import json
 from decimal import Decimal
+from unittest import mock
 
+from django.core.cache import cache
+from django.test import override_settings
 from django.urls import reverse
 
 from config.company import overview as company_overview
+from core import sealing
 from core.island_props import props_of
 from core.models import PlatformSettings
 from farm import withdrawal_gate
@@ -72,6 +76,32 @@ class EstimatedDensityTests(ProtocolTestCase):
         self.user = type(self.user).objects.get(pk=self.user.pk)      # its rights read again
         [row] = [row for row in company_overview(self.user)['sites']['rows'] if row['units_stocked']]
         self.assertEqual((row['biomass_kg'], row['estimated']), (590, True))
+
+    def test_the_company_overview_walks_the_feed_once_for_its_count_and_its_sites(self):
+        """What needs a look now (alarms.read.snapshot) and the sites' biomass read the estimate of the same units: one walk a
+        page, where there were two (1.3 s of 5.9 on a farm of ten years), and the sites say the same as on a walk of their own."""
+        self.user.groups.add(role('Overview reader', 'view_site', 'view_alarm'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)
+        cache.clear()                                     # nobody asked the count in the last 15 seconds
+        self.addCleanup(cache.clear)
+        with override_settings(ATTENTION_CACHE_SECONDS=15), sealing.as_viewer(self.user), mock.patch.object(
+                feeding_read, 'project', side_effect=feeding_read.project) as walks:
+            found = company_overview(self.user)
+        [row] = [row for row in found['sites']['rows'] if row['units_stocked']]
+        self.assertEqual(found['alarms']['attention'].units[0][0], self.t1.pk)             # its units were counted
+        self.assertEqual((walks.call_count, row['biomass_kg'], row['estimated']), (1, 590, True))
+
+    def test_a_walk_that_could_not_read_a_unit_is_never_taken_for_the_estimate_of_all(self):
+        """The count reads each unit on its own where the walk of all fails (alarms.read._each), and one may be left out: who
+        asks the estimate of the same units next asks it anew, never the book in silence."""
+        self.stock(self.t2)
+        with sealing.as_viewer(self.user):
+            stock = stock_read.stock_of([self.t1, self.t2])
+            days = feeding_read.rations_today(stock)
+            feeding_read.with_estimates(stock, days={self.t2.pk: days[self.t2.pk]})
+            self.assertIsNone(stock[self.t1.pk].estimate)
+            again = feeding_read.with_estimates(stock_read.stock_of([self.t1, self.t2]))
+        self.assertEqual(again[self.t1.pk].estimate.biomass_kg, 590)
 
     def test_a_total_of_the_books_alone_says_nothing(self):
         with withdrawal_gate.opened('test fixture: the feed never recorded'):

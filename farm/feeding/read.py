@@ -759,15 +759,21 @@ def with_estimates(stock, days=None, now=None, user=None):
     (farm.stock.services._held_estimates). Computed as the system (`estimated`), once a request for the same units
     (core.sealing.memo). `days`: {unit id: projection.UnitDay of the unit's today} a caller's walk already holds (`figures`
     with `ration`: the monitoring cards, the alarms' snapshot; the meal board's), whose weights are the system's whoever
-    looks (`project`). A unit without a day keeps the book. A unit whose fish data is withheld from the person is not in `stock` at all, so it gets no estimate.
+    looks (`project`): kept as the request's own. A unit without a day keeps the book. A unit whose fish data is withheld
+    from the person is not in `stock` at all, so it gets no estimate.
     `user`: the person a page prints the estimate's sentence for (`counts_shown`: the counts of feeding days are said to
     them with the feeding right, where none of the feedings counted is hidden from them; one question for the page);
     without one, the counts are said to the system only (the meal board, a dialog's room and the alarms' snapshot print
     no sentence)."""
     if not stock:
         return stock
+    asked = ('the stock estimate', frozenset(stock))
     if days is None:
-        days = sealing.memo(('the stock estimate', frozenset(stock)), lambda: _estimates_today(stock, now))
+        days = sealing.memo(asked, lambda: _estimates_today(stock, now))
+    elif stock.keys() <= days.keys():
+        # what this page asks of the same units after it (the company overview's sites, after the strip's count) is this walk,
+        # not a second one; never of a walk that could not read one of them, whose book nobody said was the book
+        sealing.memo(asked, lambda: days)
     found = {unit_id: estimate_of(item, days.get(unit_id)) for unit_id, item in stock.items()}
     counting = [unit_id for unit_id, estimate in found.items()
                 if estimate is not None and (estimate.blind_days or estimate.outside_days or estimate.capped_days)]

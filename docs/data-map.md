@@ -171,7 +171,7 @@ The outbox: one alarm for one person through one channel at one level, queued by
 - **read**: alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_notifications
 - **constraints**: uq_alarm_notifications_once (unique: alarm, recipient, channel, level); uq_alarm_notifications_snooze_once (unique: shelve, recipient, channel, kind); uq_alarm_notifications_round_once (unique: alarm, recipient, channel, round); chk_alarm_notifications_kind (check); chk_alarm_notifications_channel (check); chk_alarm_notifications_level (check)
-- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_alarm_handed_over.py`, `experiments/tests/test_review.py` and 20 more
+- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_alarm_handed_over.py`, `experiments/tests/test_review.py` and 21 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -438,7 +438,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 60 more
+- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 61 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -452,7 +452,8 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 | site_id | uuid | yes | sites (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, config, sensors | alarms, config, sensors |
 | production_department_id | uuid | yes | production_departments (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, config, sensors | alarms, config, sensors |
 | opened_at | timestamp with time zone |  |  | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, config, farm/water, sensors | alarms, config, farm/water, sensors |
-| summary | varchar(300) |  |  | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, config, core, core/templatetags, farm/harvest, farm/water, inventory | alarms, config, core, core/templatetags, farm/harvest, farm/water, inventory |
+| summary | varchar(300) |  |  | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, core, core/templatetags, farm/harvest, inventory | alarms, core, core/templatetags, farm/harvest, inventory |
+| words | jsonb | yes |  | system: not editable: set by the code | alarms | alarms |
 | unit_id | uuid | yes | tanks (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, core, sensors | alarms, core, sensors |
 | system_id | uuid | yes | systems (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, sensors | alarms, sensors |
 
@@ -497,7 +498,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 237 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 240 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1241,7 +1242,7 @@ A kind of equipment and the technical specifications it has: a centrifugal pump 
 | name | varchar(100) |  |  | system: reference data from the migrations; the form shows the type's name and its fields | farm/models, farm/resources, inventory | farm/resources |
 | category | varchar(20) |  |  | system: reference data from the migrations; the form shows the type's name and its fields | farm, farm/models, farm/resources | farm, farm/resources |
 | description | varchar(255) |  |  | system: reference data from the migrations; the form shows the type's name and its fields | machine: what the type is, in the catalogue’s own words: the choice shows its name |  |
-| specification_schema | jsonb |  |  | system: reference data from the migrations; the form shows the type's name and its fields | farm/models |  |
+| specification_schema | jsonb |  |  | system: reference data from the migrations; the form shows the type's name and its fields | core, farm/models | core |
 | is_active | boolean |  |  | system: reference data from the migrations; the form shows the type's name and its fields | farm/resources | farm/resources |
 | sort_order | integer |  |  | system: reference data from the migrations; the form shows the type's name and its fields | farm/models |  |
 
@@ -1433,7 +1434,7 @@ Feed given to one unit on one day: the farm's feeding record.
 | date | date |  |  | FeedingForm, FeedingRoundForm | experiments, farm/feeding, farm/handling, farm/health, farm/models, farm/resources, farm/stock, inventory, reports/compute | experiments, farm/feeding, farm/handling, farm/health, farm/resources, inventory, reports/compute |
 | time | time | yes |  | FeedingForm, FeedingRoundForm | farm/feeding, farm/handling | farm/feeding, farm/handling |
 | feed_id | uuid |  | feeds (PROTECT) | FeedingForm, FeedingRowForm | farm/feeding, farm/health, farm/resources, inventory | farm/feeding, farm/health, farm/resources, inventory |
-| target | varchar(12) |  |  | FeedingForm | core, core/database, experiments, farm, farm/calculator, farm/feeding, farm/handling, farm/stock, farm/water, monitoring/widgets, sensors, sensors-ingest/src, sensors/models | core, core/database, experiments, farm, farm/calculator, farm/feeding, farm/handling, farm/stock, farm/water, monitoring/widgets, sensors |
+| target | varchar(12) |  |  | FeedingForm | alarms, core, core/database, experiments, farm, farm/calculator, farm/feeding, farm/handling, farm/stock, farm/water, monitoring/widgets, sensors, sensors-ingest/src, sensors/models | core, core/database, experiments, farm, farm/calculator, farm/feeding, farm/handling, farm/stock, farm/water, monitoring/widgets, sensors |
 | amount_kg | numeric(10, 3) |  |  | FeedingForm, FeedingRowForm | experiments, farm, farm/feeding, farm/models, farm/water, inventory | experiments, farm, farm/feeding, farm/water, inventory |
 | meals | smallint | yes |  | FeedingForm, FeedingRoundForm | experiments, farm, farm/feeding, farm/resources, farm/templatetags, monitoring/widgets, monitoring/widgets/next | experiments, farm, farm/feeding, farm/resources, farm/templatetags, monitoring/widgets, monitoring/widgets/next |
 | feeder_id | uuid | yes | equipment (PROTECT) | FeedingForm | farm/feeding | farm/feeding |
@@ -1823,7 +1824,7 @@ A medicine or vaccine the farm uses.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › medicines
 - **forms**: `MedicineForm`
 - **constraints**: uq_medicines_name_live (unique: name); chk_medicines_kind (check); chk_medicines_administration (check); chk_medicines_status (check); chk_medicines_lice_report_code (check); chk_medicines_strength (check); chk_medicines_strength_positive (check); chk_medicines_strength_unit (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_workspaces.py` and 46 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 47 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2108,7 +2109,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 192 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 193 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2221,7 +2222,7 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › species
 - **forms**: `SpeciesForm`
 - **constraints**: uq_species_code_live (unique: code); uq_species_scientific_name_live (unique: scientific_name); chk_species_scientific_name (check); chk_species_code (check); chk_species_official_code (check); chk_species_category (check); chk_species_status (check); chk_species_cleaner_fish_type (check); chk_species_withdrawal_temperature (check); chk_species_optimum_temperature (check); chk_species_max_weight_ratio (check); chk_species_water (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_words.py` and 50 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 51 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2480,7 +2481,7 @@ A unit fish are held in: a tank, a pond or a cage.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › tanks
 - **forms**: `TankForm`
 - **constraints**: uq_tanks_code_live (unique: code); uq_tanks_regulatory_unit_id_live (unique: production_department, regulatory_unit_id); chk_tanks_kind (check); chk_tanks_status (check); chk_tanks_water_type (check); chk_tanks_water_origin (check); chk_tanks_shape_by_kind (check); chk_tanks_material_by_kind (check); chk_tanks_pond_type_by_kind (check); chk_tanks_liner_type_by_kind (check); chk_tanks_water_source_by_kind (check); chk_tanks_cage_type_by_kind (check); chk_tanks_frame_type_by_kind (check); chk_tanks_net_material_by_kind (check); chk_tanks_tank_required (check); chk_tanks_pond_required (check); chk_tanks_cage_required (check); chk_tanks_diameter_by_shape (check); chk_tanks_length_by_shape (check); chk_tanks_stated_volume_m3_by_shape (check); chk_tanks_width_by_shape (check); chk_tanks_square_sides (check); chk_tanks_long_side_first (check); chk_tanks_water_depth (check); chk_tanks_max_depth (check); chk_tanks_liner_by_pond_type (check); chk_tanks_liner_thickness (check); chk_tanks_submersion (check); chk_tanks_diameter_range (check); chk_tanks_length_range (check); chk_tanks_width_range (check); chk_tanks_stated_volume_m3_range (check); chk_tanks_depth_range (check); chk_tanks_surface_area_m2_range (check); chk_tanks_max_depth_range (check); chk_tanks_mesh_size_mm_range (check); chk_tanks_max_submersion_depth_range (check); chk_tanks_max_density_kg_m3_range (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 154 more
+- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 155 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2650,7 +2651,7 @@ One course given to the fish of one or more units of a site: a bath, a medicated
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › treatments
 - **forms**: `TreatmentForm`, `LastDayForm`
 - **constraints**: chk_treatments_method (check); chk_treatments_reason (check); chk_treatments_before_batch (check); chk_treatments_medicine (check); chk_treatments_dates (check); chk_treatments_end_confirmed (check); chk_treatments_dose (check); chk_treatments_amount (check); chk_treatments_dose_unit (check); chk_treatments_amount_unit (check); chk_treatments_bath_minutes (check); chk_treatments_dose_positive (check); chk_treatments_amount_positive (check); chk_treatments_source (check); chk_treatments_medicated_feed_source (check); chk_treatments_outside_fields (check); chk_treatments_store_amount (check); chk_treatments_void_reason (check)
-- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_date_inputs.py` and 59 more
+- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_date_inputs.py` and 60 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4109,7 +4110,7 @@ A category the authority takes a loss under, from its code list ("tapskategorier
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | kind | varchar(10) |  |  | LossCategoryForm › Category | crud, reports | the read page of loss categories, crud, reports |
 | name | varchar(100) |  |  | LossCategoryForm › Category | crud, reports | the read page of loss categories, crud, reports |
-| words | varchar(500) |  |  | LossCategoryForm › Category | core, crud, experiments, farm, farm/feeding, farm/resources, farm/water, inventory, knowledge, monitoring, monitoring/widgets, reports, sensors, tasks | the read page of loss categories, core, crud, experiments, farm, farm/feeding, farm/resources, farm/water, inventory, knowledge, monitoring, monitoring/widgets, reports, sensors, tasks |
+| words | varchar(500) |  |  | LossCategoryForm › Category | reports | the read page of loss categories, reports |
 | official_code | varchar(50) |  |  | LossCategoryForm › Category | reports, reports/compute | the read page of loss categories, reports, reports/compute |
 
 <a id="reportslossplacement"></a>
@@ -4368,7 +4369,7 @@ A time a rule held for a channel: when it opened and closed and the furthest val
 - **read**: sensors.views.alarm_events (`/sensors/alarm-events/`); sensors.views.home (`/sensors/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_alarm_event
 - **constraints**: uq_sensors_alarm_event_open (unique: rule, channel_no); chk_sensors_alarm_event_period (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 19 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 20 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4393,7 +4394,7 @@ When a channel needs a look: no fresh value, its device offline, above or below 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_alarm_rule
 - **forms**: `AlarmRuleForm`
 - **constraints**: chk_sensors_alarm_rule_scope (check); chk_sensors_alarm_rule_kind (check); chk_sensors_alarm_rule_severity (check); chk_sensors_alarm_rule_quantity (check); chk_sensors_alarm_rule_threshold (check); chk_sensors_alarm_rule_numbers (check); chk_sensors_alarm_rule_default (check); uq_sensors_alarm_rule_default (unique: quantity)
-- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 24 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 25 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4512,7 +4513,7 @@ One value a device sends: what it measures (a quantity of sensors/quantities.py)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_channel
 - **forms**: `ChannelForm`
 - **constraints**: uq_sensors_channel_code_live (unique: device, code); chk_sensors_channel_code (check); chk_sensors_channel_name (check); chk_sensors_channel_quantity (check); chk_sensors_channel_unit_factor (check); chk_sensors_channel_unit_offset (check); chk_sensors_channel_fresh_heartbeats (check); chk_sensors_channel_source (check); chk_sensors_channel_value_path (check); chk_sensors_channel_protocol (check); chk_sensors_channel_address (check); chk_sensors_channel_reduction (check); chk_sensors_channel_deadband (check); chk_sensors_channel_heartbeat (check); chk_sensors_channel_range (check); chk_sensors_channel_state (check); chk_sensors_channel_calibrate_every (check); chk_sensors_channel_ph_scale (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_rev.py` and 32 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 33 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

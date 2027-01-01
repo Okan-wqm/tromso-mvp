@@ -16,7 +16,8 @@
 //     drawn: a chart with values a canvas named by its accessible name, a chart without one its words instead (never
 //     an empty frame), its keys there; a page kept in the classic look (`look: 'classic'`) drawn in the classic frame.
 // The feed plan's table besides, in both looks, in the real shell on an office screen of 1280 px: all of it in sight, what to
-// order and the status too.
+// order and the status too. And the other lists that have more to say than such a screen has room for (`wide-*`, kept by
+// core/tests_wide_tables.py with the columns a person decides on), with the menu open and closed.
 // With SHOTS=<folder> it writes the screenshots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,6 +37,9 @@ const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascr
 const PREFIXES = ['sensors-', 'production-', 'feeding-', 'harvest-', 'health-', 'dialog-', 'setup-', 'read-', 'admin-', 'auth-', 'store-',
   'messaging-', 'reports-'];
 const LANGUAGES = ['en', 'nb', 'tr'];
+/** the lists held on an office screen only (the test below), each in both looks: `sight`, the headers that must stand in sight */
+const WIDE = ['overview', 'meal-board', 'units', 'feedings', 'harvested', 'harvest-plan', 'targets', 'treatments', 'tanks', 'tasks', 'equipment',
+  'systems', 'questions', 'users', 'severity'];
 const everyLanguage = (names: string[], prefix: string) => names.flatMap((name) => LANGUAGES.map((language) => `${prefix}-${name}-${language}`));
 // The keys each Django test keeps, by test: a test that ran keeps all of its keys (a renamed or lost page fails here,
 // never passes silently); a test left out of a labels run keeps none.
@@ -109,7 +113,7 @@ const EXPECTED: Record<string, string[]> = {
 /** an island's page ({island, props}), or a page the server draws in its `look`, the new one by default ({html}: its <main>, scripts left out;
  * `base` the template whose style sheets it is served on, the console's by default: the sign-in frame's and the 500 page's
  * are their own) */
-interface Kept { island?: string; props?: unknown; html?: string; look?: 'classic'; base?: string }
+interface Kept { island?: string; props?: unknown; html?: string; look?: 'classic'; base?: string; sight?: string[] }
 interface Chart { label: string; empty: string; keys: unknown[]; axis: { kind: string }; series: { values: (number | null)[] }[] }
 interface ChartsProps { charts: Chart[] }
 
@@ -122,8 +126,8 @@ function chartsOf(kept: Kept): Chart[] {
 }
 interface Chunk { file: string; css?: string[]; imports?: string[]; name?: string; isEntry?: boolean }
 
-function pages(): string[] {
-  return existsSync(PROPS) ? readdirSync(PROPS).filter((name) => PREFIXES.some((prefix) => name.startsWith(prefix)) && name.endsWith('.json'))
+function pages(prefixes = PREFIXES): string[] {
+  return existsSync(PROPS) ? readdirSync(PROPS).filter((name) => prefixes.some((prefix) => name.startsWith(prefix)) && name.endsWith('.json'))
     .map((name) => name.slice(0, -'.json'.length)).sort() : [];
 }
 
@@ -180,7 +184,7 @@ function serve(): Promise<Server> {
     if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/img/')) file = resolve('static', `.${url.pathname}`);
     else if (url.pathname.startsWith('/islands/')) file = join(ISLANDS, url.pathname.slice('/islands/'.length));
     else if (url.pathname === '/axe.js') file = resolve('node_modules/axe-core/axe.min.js');
-    if (asked && pages().includes(asked)) {
+    if (asked && pages([...PREFIXES, 'wide-']).includes(asked)) {
       response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
       response.end(html(asked));
     } else if (file && existsSync(file)) {
@@ -207,7 +211,7 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
   // the one list of the test modules that keep pages (a run with labels runs them, CI checks it against the modules that
   // kept pages): every test this one reads is in it, for this test
   const producers = JSON.parse(readFileSync(resolve('frontend/test/page-producers.json'), 'utf8')) as { producers: Record<string, string[]> };
-  assert.deepEqual(Object.keys(EXPECTED).filter((source) => !(producers.producers[source] ?? []).includes('prodrest.pages.ts')), [],
+  assert.deepEqual([...Object.keys(EXPECTED), 'core.tests_wide_tables'].filter((source) => !(producers.producers[source] ?? []).includes('prodrest.pages.ts')), [],
     'a test this one reads pages of is not in frontend/test/page-producers.json for prodrest.pages.ts');
   const server = await serve();
   const address = server.address();
@@ -392,4 +396,86 @@ test('the feed plan on an office screen: what to order and the status in sight, 
       assert.ok(each.least + 16 <= each.frame, `${look}: no room to spare: ${said}`);
     }
   });
+});
+
+test('lists with much to say on an office screen: what a person decides on in sight, no header broken inside a word', { skip: skipWithout(BROWSERS) }, async () => {
+  const keys = pages(['wide-']);
+  if (!keys.length) return;                                                          // a labels run without its Django test
+  assert.deepEqual(keys, WIDE.flatMap((name) => LANGUAGES.flatMap((language) => [`wide-${name}-next-${language}`, `wide-${name}-classic-${language}`])).sort(),
+    'core.tests_wide_tables kept only part of its pages');
+  // each page's own part as its look draws it, one under the other in the shell
+  const drawn: Record<'next' | 'classic', string[]> = { next: [], classic: [] };
+  const server = await serve();
+  const address = server.address();
+  const browser = await launch();
+  const sheets = new Set<string>();
+  try {
+    for (const key of keys) {
+      const { island } = kept(key);
+      if (island) entry(island).css.forEach((sheet) => sheets.add(`<link rel="stylesheet" href="/static/islands/${sheet}">`));
+      const tab = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      await tab.goto(`http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/page/${key}`);
+      await tab.waitForSelector(island ? '[data-island][data-mounted] :is(table, .ui-list-cards)' : 'main :is(table, .ui-list-cards)');
+      const part = await tab.locator(island ? '[data-island]' : 'main').first().evaluate((each) => {
+        each.querySelectorAll('script').forEach((script) => script.remove());
+        return each.innerHTML;
+      });
+      drawn[key.includes('-next-') ? 'next' : 'classic'].push(`<section data-page="${key}">${part}</section>`);
+      await tab.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  const wrong: string[] = [];
+  await each((look) => [...(look === 'next' ? sheets : []), ...drawn[look]].join(''), async (look, open) => {
+    const tab = await open(1280);
+    for (const menu of ['expanded', 'collapsed']) {
+      await tab.evaluate((state) => localStorage.setItem('suderra.nav', state), menu);
+      await tab.reload();
+      await tab.evaluate(() => document.fonts.ready);
+      const found = await tab.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-page]')].map((page) => {
+        const words = (cell: Element) => (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
+        const heads: string[] = [];
+        const hidden: string[] = [];
+        const broken: string[] = [];
+        for (const table of page.querySelectorAll<HTMLTableElement>('table')) {
+          const wrap = (table.closest('.ui-table-wrap, .table-wrap') ?? table.parentElement) as HTMLElement;
+          const row = [...(table.tHead?.rows[0]?.cells ?? [])];
+          // a column of actions that stays at the frame's edge covers what is under it
+          const last = row.at(-1);
+          const kept = [...table.querySelectorAll<HTMLElement>('tbody td:last-child')].find((cell) => getComputedStyle(cell).position === 'sticky');
+          const edge = wrap.getBoundingClientRect().left + wrap.clientLeft + wrap.clientWidth - (kept ? kept.offsetWidth : 0);
+          for (const head of row) {
+            heads.push(words(head));
+            if (!(kept && head === last) && head.getBoundingClientRect().right > edge + 1) hidden.push(words(head));
+            const walker = document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+            for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+              for (const word of (text.textContent ?? '').matchAll(/[^\s\-–/]+/g)) {
+                const range = document.createRange();
+                range.setStart(text, word.index);
+                range.setEnd(text, word.index + word[0].length);
+                if (new Set([...range.getClientRects()].filter((box) => box.width > 1).map((box) => Math.round(box.top))).size > 1) broken.push(word[0]);
+              }
+            }
+          }
+        }
+        const cards = page.querySelectorAll('.ui-list-card').length;
+        return { page: page.dataset.page ?? '', heads, hidden, broken, cards, frame: page.clientWidth };
+      }));
+      assert.equal(found.length, WIDE.length * LANGUAGES.length, `${look}: every page is drawn`);
+      for (const { page, heads, hidden, broken, cards, frame } of found) {
+        const said = `${page}, menu ${menu}, ${frame} px`;
+        const sight = kept(page).sight ?? [];
+        if (!sight.length && !(cards >= 2 && !heads.length)) wrong.push(`${said}: not drawn as cards`);
+        const gone = sight.filter((head) => !heads.includes(head));
+        if (gone.length) wrong.push(`${said}: no column ${gone.join(', ')} among ${heads.join(', ')}`);
+        if (hidden.length) wrong.push(`${said}: past the edge: ${hidden.join(', ')}`);
+        if (broken.length) wrong.push(`${said}: a header broken inside: ${broken.join(', ')}`);
+      }
+    }
+    if (process.env.SHOTS) await tab.screenshot({ path: join(process.env.SHOTS, `wide-${look}.png`), fullPage: true });
+    await tab.close();
+  });
+  assert.deepEqual(wrong, []);
 });

@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from config import test_shards
 from core import sealing
+from core.logwords import Undecided
 from core.testing import midnight_between, run_clock
 
 # Third-party code's own warnings that the strict filters below would otherwise turn into errors: reported (once per
@@ -31,11 +32,13 @@ def strict_warnings():
     RemovedInDjango*Warning (RemovedInNextVersionWarning is a DeprecationWarning, RemovedInDjango2028Warning a
     PendingDeprecationWarning), wherever they are raised, so a warning a library attributes to its own frame while our
     call caused it fails too. So does Django's "received a naive datetime" RuntimeWarning: a naive datetime stored with
-    time zone support on is read as the default time zone's, a silent shift. The listed third-party ones stay warnings.
+    time zone support on is read as the default time zone's, a silent shift. So does an entry of the activity log under a
+    label nobody has said who writes (core.logwords). The listed third-party ones stay warnings.
     """
     warnings.simplefilter('error', DeprecationWarning)
     warnings.simplefilter('error', PendingDeprecationWarning)
     warnings.filterwarnings('error', r'.*received a naive datetime', RuntimeWarning)
+    warnings.simplefilter('error', Undecided)
     for category, module, message, _reason in THIRD_PARTY_WARNINGS:
         warnings.filterwarnings('default', message, category, module)
 

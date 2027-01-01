@@ -369,6 +369,8 @@ SYSTEM_CALLS = {
                                        'being stocked): said as "a restricted batch" or "the new batch"',
     'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '
                                    'before: asked of a batch the caller holds, no unit is named',
+    'farm/stock/read.py:_days_with_hidden_lines': 'on which days of a unit a line is hidden from the person: nothing is summed '
+                                                 'over them, and no line, unit or day of it is said',
     'farm/stock/read.py:partly_hidden': 'which units have a line hidden from the person: left out of a number that is said to them',
     'farm/stock/read.py:production_changes': 'when a site held production fish: a day worked out from some of its lines is a '
                                              'wrong day; said only to who may read the fish of all its units '
@@ -474,6 +476,8 @@ RAW_SQL = {
     'core/rev.py:mark_built': 'the revision counters of core_rev',
     'core/rev.py:missing': 'the revision counters of core_rev',
     'core/rev.py:rebuild': 'the revision counters of core_rev',
+    'core/rev.py:rebuild_after_restore': 'the restored dump’s mark taken off core_rev (the table’s comment), no row',
+    'core/rev.py:restored': 'the restored dump’s mark on core_rev (the table’s comment), no row',
     'core/rev.py:rev': 'the revision counters of core_rev',
     'core/rev.py:settle': 'the revision counters of core_rev',
     'core/rev.py:stamp': 'the revision counters of core_rev',

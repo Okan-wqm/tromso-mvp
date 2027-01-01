@@ -284,26 +284,18 @@ def moment_name(at, seconds=False):
     return f'{at:%d.%m.%Y %H:%M:%S}' if seconds else f'{at:%d.%m.%Y %H:%M}'
 
 
-# A date or moment as the activity log stores it: the whole of a value, or one part of a label ("Feeding · T-01 · 2026-10-26 ·
-# 12 kg"), a treatment's first and last day among them ("2026-10-26–2026-10-30"). Never one inside a person's own words ("Old
-# system export 2026-11-01"). In a sentence the product wrote ("lot TL-1 (expires 2026-12-13): counted 475 kg") a date stands
-# anywhere, but for the name of a lot, which may look like one.
-_IN_A_SENTENCE = re.compile(r'(?<![\w.-])(?<!lot )(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d(?::\d\d)?)(?:\.\d+)?([+-]\d\d:\d\d|Z)?)?'
-                            r'()()()(?![\w-])')
-_LOGGED = re.compile(r'(?:(?<= · )|^)(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d(?::\d\d)?)(?:\.\d+)?([+-]\d\d:\d\d|Z)?'
-                     r'|–(\d{4})-(\d\d)-(\d\d))?(?= · |$)')
+_ISO = re.compile(r'(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d(?::\d\d)?)(?:\.\d+)?)? ?([+-]\d\d:\d\d|Z|UTC)?')
 
 
-def logged_dates(text, sentence=False):
-    """A text of the activity log, stored with ISO dates, as a page shows it: dd.mm.yyyy, the moment with the offset it was
-    stored with. `sentence`: the product's own words, a date anywhere in them; else only a date that is the whole of the
-    value or a part of a label."""
-    def shown(found):
-        year, month, day, clock, offset, *last = found.groups()
-        if last[0]:
-            return f'{day}.{month}.{year}–{last[2]}.{last[1]}.{last[0]}'
-        return ' '.join(part for part in (f'{day}.{month}.{year}', clock, offset and offset.replace('Z', '+00:00')) if part)
-    return (_IN_A_SENTENCE if sentence else _LOGGED).sub(shown, text) if isinstance(text, str) else text
+def iso_said(text):
+    """A date or moment as the activity log stores it, ISO, as a page shows it: dd.mm.yyyy, a moment with the offset it was
+    stored with. What is no date, or more than one, is as it was: where a date stands among other words, and who wrote
+    them, is core.logwords' to say."""
+    found = _ISO.fullmatch(text)
+    if found is None:
+        return text
+    year, month, day, clock, offset = found.groups()
+    return ' '.join(part for part in (f'{day}.{month}.{year}', clock, offset and offset.replace('Z', '+00:00')) if part)
 
 
 def weekday_day(day):

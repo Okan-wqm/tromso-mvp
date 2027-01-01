@@ -161,8 +161,8 @@ class EmptiedTests(DeadCase):
 
 class OwnDayTests(DeadCase):
     def test_each_unit_counts_on_its_own_sites_days(self):
-        """At 23:30 UTC the site in Tonga is a day ahead: what died on its today is today's there, and not ahead of time."""
-        east = Site.objects.create(name='Øst', code='OST', timezone='Pacific/Tongatapu')
+        """At 23:30 UTC the site on Kiritimati is a day ahead: what died on its today is today's there, and not ahead of time."""
+        east = Site.objects.create(name='Øst', code='OST', timezone='Pacific/Kiritimati')
         unit = make_unit('O-01', ProductionDepartment.objects.create(site=east, name='Hall', code='OH'))
         moment = datetime.combine(self.today, time(23, 30), tzinfo=timezone.utc)
         with mock.patch(CLOCK, return_value=moment):

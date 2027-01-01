@@ -1746,7 +1746,8 @@
         "alarms/tests/test_snooze.py",
         "alarms/tests/test_tally.py",
         "alarms/tests/test_told_again.py",
-        "alarms/tests/test_told_now.py"
+        "alarms/tests/test_told_now.py",
+        "alarms/tests/test_words.py"
       ]
     },
     {
@@ -4617,21 +4618,36 @@
           "why": "written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once)",
           "read_by": [
             "alarms",
-            "config",
             "core",
             "core/templatetags",
             "farm/harvest",
-            "farm/water",
             "inventory"
           ],
           "shown_at": [
             "alarms",
-            "config",
             "core",
             "core/templatetags",
             "farm/harvest",
-            "farm/water",
             "inventory"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "words",
+          "field": "words",
+          "type": "jsonb",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "alarms"
+          ],
+          "shown_at": [
+            "alarms"
           ],
           "unread": "",
           "unseen": ""
@@ -4828,6 +4844,7 @@
         "alarms/tests/test_tally.py",
         "alarms/tests/test_told_now.py",
         "alarms/tests/test_who_ends_a_level.py",
+        "alarms/tests/test_words.py",
         "alarms/tests/test_worker.py"
       ]
     },
@@ -5534,6 +5551,7 @@
         "core/tests_scope.py",
         "core/tests_sealed_subqueries.py",
         "core/tests_sealing.py",
+        "core/tests_sentences.py",
         "core/tests_service_tab.py",
         "core/tests_shown_mark.py",
         "core/tests_workspaces.py",
@@ -5697,6 +5715,7 @@
         "hr/tests/test_who_names_managers.py",
         "hr/tests/test_working_time.py",
         "experiments/tests/test_access.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_booked_system.py",
         "experiments/tests/test_change_token.py",
@@ -5751,7 +5770,8 @@
         "alarms/tests/test_pages.py",
         "alarms/tests/test_queue_repair.py",
         "alarms/tests/test_reference.py",
-        "alarms/tests/test_snooze.py"
+        "alarms/tests/test_snooze.py",
+        "alarms/tests/test_words.py"
       ]
     },
     {
@@ -15619,9 +15639,12 @@
           "how": "system",
           "why": "reference data from the migrations; the form shows the type's name and its fields",
           "read_by": [
+            "core",
             "farm/models"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "core"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -18215,6 +18238,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "core",
             "core/database",
             "experiments",
@@ -25631,6 +25655,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_log_numbers.py",
         "core/tests_workspaces.py",
         "farm/tests/closed_years.py",
         "farm/tests/random_farm.py",
@@ -30199,6 +30224,7 @@
         "core/tests_folded.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
+        "core/tests_log_numbers.py",
         "core/tests_log_words.py",
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
@@ -31981,6 +32007,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_log_numbers.py",
         "core/tests_log_words.py",
         "core/tests_rev.py",
         "core/tests_scope.py",
@@ -37966,6 +37993,7 @@
         "experiments/tests/test_filters_named.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_health_controls_sealed.py",
+        "experiments/tests/test_moved_out_weight.py",
         "experiments/tests/test_one_clock.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_partial_shares.py",
@@ -40516,6 +40544,7 @@
         "core/tests_data_access.py",
         "core/tests_date_inputs.py",
         "core/tests_entry_key.py",
+        "core/tests_log_numbers.py",
         "core/tests_ready_roles.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
@@ -60885,37 +60914,11 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "core",
-            "crud",
-            "experiments",
-            "farm",
-            "farm/feeding",
-            "farm/resources",
-            "farm/water",
-            "inventory",
-            "knowledge",
-            "monitoring",
-            "monitoring/widgets",
-            "reports",
-            "sensors",
-            "tasks"
+            "reports"
           ],
           "shown_at": [
             "the read page of loss categories",
-            "core",
-            "crud",
-            "experiments",
-            "farm",
-            "farm/feeding",
-            "farm/resources",
-            "farm/water",
-            "inventory",
-            "knowledge",
-            "monitoring",
-            "monitoring/widgets",
-            "reports",
-            "sensors",
-            "tasks"
+            "reports"
           ],
           "unread": "",
           "unseen": ""
@@ -64855,7 +64858,8 @@
         "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_pages.py",
         "alarms/tests/test_queue_repair.py",
-        "alarms/tests/test_tally.py"
+        "alarms/tests/test_tally.py",
+        "alarms/tests/test_words.py"
       ]
     },
     {
@@ -65471,7 +65475,8 @@
         "alarms/tests/test_pages.py",
         "alarms/tests/test_queue_repair.py",
         "alarms/tests/test_said.py",
-        "alarms/tests/test_tally.py"
+        "alarms/tests/test_tally.py",
+        "alarms/tests/test_words.py"
       ]
     },
     {
@@ -67591,6 +67596,7 @@
       "tests": [
         "core/test_datamap.py",
         "core/test_world.py",
+        "core/tests_log_numbers.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",

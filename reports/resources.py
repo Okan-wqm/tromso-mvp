@@ -149,15 +149,15 @@ class OpenQuestionResource(Resource):
                 'and when, and record the answer here.'))],
             'columns': [L.column('number', _('Number')), L.column('question', _('Question')),
                         L.column('authority', _('Asked of')), L.column('affects', _('The report rule it affects')),
-                        L.column('status', _('Status')), L.column('asked', _('Asked')), L.column('answer', _('Answer'))],
+                        L.column('status', _('Status')), L.column('answer', _('Answer'))],
             'rows': [L.row(question.pk, {
                 'number': L.title(view, context, question, question.code),
                 'question': L.cell(question.question),
-                'authority': L.cell(question.authority),
+                'authority': L.cell(question.authority, sub=[
+                    L.named(_('Asked'), day(question.asked_on) if question.asked_on else '—', question.asked_by)]),
                 'affects': L.cell(question.affects),
                 'status': L.cell(chip=L.chip(cls.STATUS_CHIPS.get(question.status, 'neutral'),
                                              question.get_status_display())),
-                'asked': L.cell(day(question.asked_on) if question.asked_on else '—', sub=[question.asked_by]),
                 'answer': L.cell(question.answer or '—',
                                  sub=[day(question.answered_on)] if question.answered_on else []),
             }, L.edit_delete(view, context, question, question.code)) for question in objects]}

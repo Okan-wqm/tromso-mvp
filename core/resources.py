@@ -207,8 +207,8 @@ class UserResource(Resource):
             said_cell, standing = invitation(person)
             rows.append(L.row(person.pk, {
                 'username': L.cell(person.username, href=L.opens(view, context, person),
-                                     strong=True, chips=[L.chip('accent', gettext('Platform admin'))] if person.is_superuser else ()),
-                'name': L.cell(person.get_full_name()),
+                                     strong=True, sub=[person.get_full_name()],
+                                     chips=[L.chip('accent', gettext('Platform admin'))] if person.is_superuser else ()),
                 'email': L.cell(person.email),
                 'roles': L.cell(', '.join(str(group) for group in person.groups.all())),
                 'status': L.cell(chip=L.chip('ok', gettext('Active')) if person.is_active
@@ -217,7 +217,7 @@ class UserResource(Resource):
                 'signed_in': L.cell(when(person.last_login) if person.last_login else gettext('Never')),
             }, actions(person, standing)))
         return {
-            'columns': [L.column('username', _('Username')), L.column('name', _('Name')), L.column('email', _('Email')),
+            'columns': [L.column('username', _('Username')), L.column('email', _('Email')),
                         L.column('roles', _('Roles')), L.column('status', _('Status')),
                         L.column('invitation', _('Invitation')), L.column('signed_in', _('Last sign-in'))],
             'rows': rows,

@@ -46,6 +46,7 @@ class TankWaterPageTests(WaterTestCase):
         props = props_of(html)
         self.assertEqual(props['range'], '24h')
         self.assertEqual([r['key'] for r in props['ranges']], ['24h', '7d', '30d'])
+        self.assertEqual([r['label'] for r in props['ranges']], ['24 h', '7 d', '30 d'])        # in words (FPG-16)
         self.assertTrue(next(r for r in props['ranges'] if r['key'] == '24h')['current'])
         self.assertEqual(props['unit']['code'], 'T-01')
         for word in ('sensor', 'manual', 'lab', 'worked', 'warning', 'critical', 'noValue', 'empty', 'events', 'zoneNote'):

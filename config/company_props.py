@@ -183,12 +183,12 @@ def _site_water(row, now):
 def _sites(user, sites, now):
     return {
         'title': _('Sites'), 'link': {'href': reverse('farm:site_list'), 'label': _('Sites')},
-        'columns': {'site': _('Site'), 'type': _('Type'), 'units': _('Units stocked'), 'biomass': _('Biomass'),
+        'columns': {'site': _('Site'), 'units': _('Units stocked'), 'biomass': _('Biomass'),
                     'water': _('Water'), 'alarms': _('Open alarms'), 'onSite': _('On site now')},
         'rows': [{
-            'key': str(row['site'].pk), 'name': row['site'].name, 'code': row['site'].code,
+            'key': str(row['site'].pk), 'name': row['site'].name,
+            'sub': f"{row['site'].code} · {row['site'].get_type_display()}",
             'href': reverse('farm:site_edit', args=[row['site'].pk]) if user.has_perm('farm.change_site') else None,
-            'type': str(row['site'].get_type_display()),
             'status': 'critical' if (row['water'] or {}).get('critical') or getattr(row['attention'], 'status', '') == 'critical'
                       else 'warning' if (row['water'] or {}).get('warning') or getattr(row['attention'], 'status', '')
                       else None,
@@ -214,7 +214,7 @@ def _alarms(alarms):
             'waits in the outbox on the Alarms page, with its recipient and level, and is sent once it is.'),
         'columns': {'severity': _('Severity'), 'what': _('What')},
         'rows': [{'key': str(alarm.pk), 'severity': str(alarm.get_severity_display()),
-                  'kind': 'critical' if alarm.severity == 'critical' else 'warning', 'what': alarm.summary,
+                  'kind': 'critical' if alarm.severity == 'critical' else 'warning', 'what': alarm.said,
                   'href': reverse('alarms:alarm_detail', args=[alarm.pk]),
                   'where': ' · '.join(filter(None, [str(alarm.point) if alarm.point_id else '',
                                                     alarm.site.name if alarm.site_id else '', when(alarm.opened_at)]))}

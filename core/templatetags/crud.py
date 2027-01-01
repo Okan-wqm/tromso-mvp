@@ -1,5 +1,6 @@
 from django import template
 
+from core import listprops
 from core.crud import mount_of, mounted_name
 
 register = template.Library()
@@ -10,6 +11,13 @@ def mounted(url_name, request):
     """The route `url_name` under the mount the page came by (core.crud.Mount): a link or form on a page served twice stays
     in the place it was opened from. `{% url 'hr:leaverequest_approve'|mounted:request pk %}`."""
     return mounted_name(url_name, mount_of(request))
+
+
+@register.simple_tag
+def named(label, *values):
+    """A value as a small line under its cell, as the new look's lists say it (core.listprops.named):
+    `<span class="row-sub">{% named fw.avg_weight share.avg_weight_g|grams %}</span>`."""
+    return listprops.named(label, *values)
 
 
 @register.simple_tag

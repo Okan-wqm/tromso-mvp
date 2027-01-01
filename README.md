@@ -665,9 +665,10 @@ Every tank, pond and cage of Setup with the fish in it now, and the operations o
 search (unit, batch, species), one row of filters (site, kind, stocked or empty, status),
 the count line ("14 units · 3.2 t") and a table with the source's nine default columns: unit (code,
 production department · site), batch ("B-2026-001 + B-2026-004" and the species, or "Empty — ready to
-stock"), fish, dead fish (ours), average weight, biomass, density · capacity with its bar, biological FCR (bFCR), survival and last
-fed, both from the feeding records (see Feeding records; the source showed 0 and nothing). The survival column is
-**"Survival here"**, the stay's (the fish since they came into the unit), and under it, for a unit of one batch, the
+stock"), dead fish (ours), density · capacity with its bar and last fed. Under the batch stand its fish, average weight, biomass
+and survival, under last fed the biological FCR (bFCR), both from the feeding records (see Feeding records; the source showed 0
+and nothing): so the dead, the water and the last feeding are in sight on an office screen (Design, Tables). The survival is
+**"Survival here"**, the stay's (the fish since they came into the unit), and beside it, for a unit of one batch, the
 batch's own since it was stocked ("batch 98.0 %", 7-G2: after a split the tank the fish went into read 100 % while the
 batch had lost 2 % before the move). Neither is shown to a person who may not read every line it is made of: the batch's
 with "part of the batch is in confidential work", the stay's (and its losses, the dead and culled) with "part of this
@@ -676,7 +677,7 @@ trial tank's fish that stayed after the trial: REVIEW-1 M5; the count of fish th
 any tank out of a cell; `farm.stock.read.LinesSeen`: one grouped statement, only for a person from whom work is hidden,
 and only when such a figure is shown, read as the person the stock was read for).
 
-**"Dead fish"**, beside the fish in both looks (A3), is there to see that the dead are rising: those recorded today with
+**"Dead fish"**, beside the batch in both looks (A3), is there to see that the dead are rising: those recorded today with
 their share of the fish ("2,410 today, 1.67 %"), under it those of the last 7 days ("5,997 in 7 days, 4.05 %") and how many on
 each of them, the oldest first ("day by day: 12 · 15 · — · 480 · 1,250 · 1,830 · 2,410"). `farm.stock.read.deaths_lately` reads
 them for every unit of the page in one grouped statement, and `said.dead_said` words them for both looks.
@@ -690,9 +691,11 @@ them for every unit of the page in one grouped statement, and `said.dead_said` w
 - *The share* is of the fish there at the end of today and those that left in the days counted (a recount's are left out); one too
   small for two decimals is "under 0.01 %".
 - *Cleaner fish* beside production fish have a line of their own, when any are recorded dead.
-- *Confidential work*: a unit in a cell the person may not read says nothing here. When only a part of the 7 days lies in one, they
-  read today's and "7 days: part of these days is in confidential work", the same words whether any died in it or not
-  (a second statement, only for a person from whom work is hidden).
+- *Confidential work*: a unit in a cell the person may not read says nothing here. When something
+  was written there on a part of the 7 days that lies in one, they read today's and "7 days: part of these days is in
+  confidential work", the same words whether fish died or were moved or sampled. A trial that wrote nothing on those days makes
+  no difference to what they read, as in a stay's survival (at most two more statements, only for a person from whom work is
+  hidden).
 - *No colour and no limit*: nothing in the program judges a unit's deaths today (there is no mortality alarm; "Ask about a loss
   or a recount above" of Settings asks about one typed entry), so the column does not either.
 
@@ -718,7 +721,7 @@ button works; a row is one link. Two empty states: no units at all (with a link 
 (with "Clear filters"). The columns are fixed and the units stand by site, production department and code:
 there is no column chooser and no sorting.
 For people who may read the water (see Water chemistry), the table also has **Temp. (°C)** and **O₂ (mg/L)**
-after survival, each the latest value of the unit's middle sampling point coloured by its status, stale ones grey
+before last fed, each the latest value of the unit's middle sampling point coloured by its status, stale ones grey
 (time and age on hover), a status dot by the unit's code (its worst fresh status), and the count line says how many units
 shown are critical ("14 units · 3.2 t · 2 critical"); the production overview has a tile "Sampling points with a
 critical water value", the Water chemistry page's own count (every point it lists, an outlet too), so the two never disagree.
@@ -2261,7 +2264,9 @@ week). It is the pages' estimate wherever every feeding was within its ration. *
 (`ShareDay.capped_start_kg`), the size check (the write's question, the meal board's chip, the units list's and the
 cards' chips) and density, capacity, a unit's room and the capacity question of fish arriving read it (each batch's
 book through one factor, `ShareDay.capped_factor`), from one walk computed as the system (`farm.feeding.read.estimated`),
-so no person's reading differs from another's and no gap between them shows hidden feed. Where it credited less than the
+so no person's reading differs from another's and no gap between them shows hidden feed. A page walks it once: the company
+overview's sites take the estimates of the walk its count of what needs a look was made from (`with_estimates`, kept for the
+request), unless that walk could not read one of the units. Where it credited less than the
 pages' estimate (feed above a stand-in's ration, or the nearest column at a stand-in outside the table) it says so in
 its own words beside density ("Density at the ration-capped estimate: feed above the ration at a stand-in temperature
 not counted on N feeding days", `ShareDay.capped_days`, `capped_said`): "Fed outside the table" counts a measured or a
@@ -2318,8 +2323,8 @@ changes; the drawer shows it next to the weighing in its operations, and Records
 system), a line per batch: fish and estimated biomass, the estimated and the measured average (weighed when, drift
 mark), the temperature with its age and whether it is the unit's or a loop's (Record water sample), the protocol and
 which row applied ("via unit T-01", "via batch B-2026-001", "via B-2026-001 in T-01"), the band, feed and pellet,
-the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg, fed today,
-under the unit's name when its fish were last fed ("last fed today (08:30)", else the day and the hour; "no time recorded" for a
+the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg,
+under the unit's name what it was fed today and when its fish were last fed ("last fed today (08:30)", else the day and the hour; "no time recorded" for a
 feeding entered without one; the unit when it was another: `handling.check.last_fed_said` over the one reader,
 `feeding.read.last_fed_in`), what is left and the
 next meal (the one rule above); a unit without a ration says why in the row. Cleaner fish beside production fish without a feeding table
@@ -3573,9 +3578,17 @@ without values it shows its defaults.
   11.7 % at 1000 and 17.5 % at 3000. At the calculator's example (12 °C, 1 ‰) the NH₃ border is 7.986 (formula 3's
   corrected share alone 8.045) and the CO₂ 19.62 mg/L (corrected 17.12). The chart's CO₂ curve is drawn in the water's own
   constants at the limit over the bicarbonate-range ratio of the basis's CO₂ to its own (K1 10^offset over the basis's, a
-  ratio of the equilibria alone, so a replay page still shares one diagram among frames equal but for pH and alkalinity):
-  the judged CO₂ along it within −0.74 to +0.38 % of the limit (the round-2 review's 165 888 boundary points, S 0 to
-  35 ‰, 2 to 25 °C, unsaid and salt-added); the statuses and borders are exact. The stripping
+  ratio of the equilibria alone, so a replay page still shares one diagram among frames equal but for pH and alkalinity).
+  How far the judged CO₂ along the drawn curve is from the limit depends on the water (recomputed independently over
+  25 698 waters and 80 326 points, 2027-01-01): at most 1.3 % for sea and brackish water from 5 ‰ and for fresh water with salt
+  added from 5 to 28 ‰, 2 % for sea water below 5 ‰ and 2.6 % for salt added below 5 ‰. **Past that is fresh water with more
+  than about 28.4 ‰ of salt added** (above the Davies limit it is worked out as sea water, and borate holds a part of the
+  alkalinity, which one ratio from the bicarbonate range does not follow): at 28.5 to 35 ‰, 6 to 18 °C and up to
+  200 mg/L of alkalinity the curve lies where the judged CO₂ is above the limit by 9 to 10 % at a limit of 5 mg/L, 5 % at
+  10, 4 % at 12, 3 % at 15 and 2.4 % at 20, and by 40 % at the most extreme water tried (40 ‰, 30 °C, 300 mg/L, a limit of
+  2). A water just over its limit can then lie outside the shaded area (22 of the 80 326 points, at most 5.1 % over). It
+  is the picture alone: the statuses, the borders and the safe zone are exact for every water, and with a phosphate the
+  curve is drawn at the judged limit itself. The stripping
   floor (the air's CO₂, a true concentration, Weiss 1974) is held against the water's own CO₂.
 - **The safe zone needs every limit it is bounded by**: without the TAN, the NH₃ limit, the CO₂ limit or
   the alkalinity band, or with a total sulfide but no H₂S limit, it is not drawn and a note says what is
@@ -4262,7 +4275,8 @@ department and site, batch and species, fish, round weight, average weight (roun
 **book** kilos (what the fold took out for the harvest line: the batch's average in the unit, the last fish the
 rest of the book), the **difference** in kg and % of the book, the unaccounted loss of a harvest that emptied
 the unit (its fish and book kilos), facility and approval number, transport and vessel, who recorded it, the
-plan it fulfilled and a badge when a handling warning was acknowledged. Filters in the address: site,
+plan it fulfilled and a badge when a handling warning was acknowledged (the average stands under the round weight, the
+transport under the facility, who recorded it under the date). Filters in the address: site,
 production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, "All years" and "Show
 voided" (struck through with the reason, counted nowhere). The page opens on the **last twelve months** (`_period` in
 `farm/harvest/views.py`: the book kilos of every harvest added up are worked out from its batch's whole ledger, and a farm keeps
@@ -6282,8 +6296,8 @@ date dd.mm.yyyy, a notice's **Found at** on the site's clock as dd.mm.yyyy HH:MM
 the farm's own (a batch's biomass basis, a loss's cause, the harvest's condition, a feed's type, a cleaner fish's provenance and
 the reason it was culled for, a diagnosis: `labels.CODES`) in words, in a report's own table and in a filed report's differences too (HRP-12); a
 code of the authority (a species, a lice treatment's type) as it is typed in its form. The days in a report's title, its problems
-and its warnings are dd.mm.yyyy (`farm.stock.dates.shown_date`, `titled`), while the activity log keeps a record's name with its day
-in ISO. The content keeps the machine form, and so does the **CSV export**: the
+and its warnings are dd.mm.yyyy (`farm.stock.dates.shown_date`; in its name by `core.dates.day_name`, as in every record's). The
+content keeps the machine form, and so does the **CSV export**: the
 authority's field names, dates in ISO and an instant as ISO with its UTC offset (`2026-10-25T06:15:00+00:00`), so the file
 says its zone.
 
@@ -6967,7 +6981,8 @@ What works:
 - **Administration**: Credentials (a publisher's sign-in at the broker; the secret is made on the server, shown once
   when made or replaced, stored only as Mosquitto's `$7$` PBKDF2-SHA512 hash, masked in the database viewer and never in
   the activity log).
-- **Overview**: the ingest alive, down (no heartbeat within 90 s) or not connected to its broker
+- **Overview**: the ingest alive, down (no heartbeat within 90 s: the ingest writes none while readings wait in its
+  memory for more than about a minute without being stored) or not connected to its broker
   ("Not connected to the broker", critical, however fresh the heartbeat), devices online, channels without a fresh value,
   dead letters of the last day, open alarms, devices not placed, probes to calibrate, and the messages lost while only the
   ingest held them, until a person with Connections: Edit acknowledges the total (the tile leads to the page that does it;
@@ -7851,9 +7866,10 @@ production people in Production, with the same permission.
 ### HR: checks, the demonstration company, the browser code and the tests
 
 - **`manage.py check_hr`** reads what no database constraint can hold because it looks at several rows and changes with time, and
-  fails with the list: a last day with a placement after it, leave after it, a placement before the person joined, a person placed in
-  no department today, an office department with people but no site (they would be read on the company clock) and an inactive
-  department with people. It changes nothing; a person decides.
+  fails with the list: a placement, pending or approved leave, a planned day or a clock-in before the person joined or after
+  their last day (what the database refuses since `hr/0011`, in rows older than it; a clock-in on the day the employment rule
+  counts it on), a person placed in no department today, an office department with people but no site (they would be read on the
+  company clock) and an inactive department, production or office, with people. It changes nothing; a person decides.
 - **`manage.py seed_hr_demo`** (only with `DEBUG` on, idempotent) makes a small company for a walk-through in a browser: a site on
   Oslo time, two production departments with managers, an office department, nine people placed in them, three shifts, a week of
   plans, a holiday, leave types, a pending leave request, a stretch a lead entered, and four roles made like any role (Demo lead, Demo staff, Demo
@@ -7890,7 +7906,7 @@ The owner's answer (2026-11-06, F-091): alarms reach everyone's phone as push no
 from which device, how late) is logged. The server side is built; the push transport plugs in with the app.
 
 - **What raises an alarm** is judged where it is judged today (`alarms/sources.py`): the sensor alarm rules (each event of
-  `sensors/alarms.py` is mirrored as an alarm and cleared when it closes, saying the rule, the channel and its place;
+  `sensors/alarms.py` is mirrored as an alarm and cleared when it closes, saying its place, what the rule found and the channel;
   among them the default "No fresh value" rule of every water quantity the limits judge, so a probe that stops sending
   is a warning (critical for the dissolved oxygen) whatever its pH scale: Sensors) and the water limits: one read of every live
   unit's water (`farm/water/read.py` `unit_water`: its middle point, its other own points and its system standing in, the
@@ -7917,7 +7933,7 @@ from which device, how late) is logged. The server side is built; the push trans
   `AlarmEvent.clear_since`; audit of 2026-12-26, section D: a flow between 49.9 and 50.1 made 20 alarms in 200 s): one
   alarm for a value on its threshold. Raising never waits, nor does an event whose place, fish, device or rule is gone.
 - **The rules are the user's reference data** (owner, alarm plan §7c): per severity the on-delay, the off-delay, the
-  escalation time and the delivery attempts (Alarm severity rules, one row each: critical 0 s, 30 s, 5 min, 5; warning 30 s,
+  escalation time and the delivery attempts (Alarm severity rules, one card each: critical 0 s, 30 s, 5 min, 5; warning 30 s,
   30 s, 30 min, 5), how long after its last level was told an alarm nobody acknowledged is told to that level again, and
   again (critical 15 min, at most 240; warning 0, never; `alarms` 0031, `engine._repeat`; not while a word about it still
   waits for that person, nor while it is snoozed), the time between two attempts (critical 30 s, warning 120 s; `alarms` 0016), the longest snooze
@@ -7992,6 +8008,18 @@ from which device, how late) is logged. The server side is built; the push trans
   critical (or warning), its last own value is shown marked stale beside the loop's value with "last own value 0.8924
   critical on dd.mm.yyyy hh:mm, no recent data: measure this unit" (`read.last_own`, `messages.last_own`; nb, tr),
   and a level raised in that state says the same in its summary.
+- **What an alarm says is said in the language of who reads it** (finding LATE-40): an alarm is raised once, by a worker
+  that runs in one language, and read by people of three. So each keeps what its sentence is made of beside it
+  (`Alarm.words`, alarms 0035: the msgids with their values, a sentence inside a sentence as deep as it goes, the activity
+  log's own form of a word, `core/sentences.py`), and `Alarm.said` says it in the language in force: on the alarms' pages,
+  the company overview, a tank's water track and a flood's line, and in every message, in its recipient's language,
+  whatever language the worker runs in (its limit in bytes is counted in the language sent). A figure is written as the
+  language writes one (5,50 in Norwegian and Turkish), a place, a device and a unit as they are. Each says the place
+  first, then what is wrong, then how bad: a message cut short keeps its tank. `Alarm.summary` stays the same sentence in
+  English at rest: for the log's name of it, a search and a person in the database; an alarm of before 0035 has only
+  that, and says it. Nothing a sentence does not say is among its parts, so a value kept back (an alarm handed over
+  from a trial) is kept nowhere. A new producer builds its sentence with `say`, `small`, `joined` or `age`:
+  `alarms/tests/test_words.py` walks every producer and fails on plain words.
 - A system alarm reaches its site's recipient rules; a farm-wide one the
   company-wide rules, and where no rule reaches it by site, every rule its severity reaches: it never reaches nobody (F8).
 - **Who is notified**: the alarm recipient rules (a tab: a site or every site, a production department or every one, the
@@ -9437,7 +9465,13 @@ say the same, and the company's home page too: `farm/tests/test_overview_truth.p
   head as well; its figures stay on one line), and the meal board fits a 1440 px window with at least 24 px to spare (the
   browser layout test checks it on `frontend/test/pages/meal.html` in the product's own typefaces, so Windows and Linux
   Chrome measure alike); a wider table scrolls in its frame, its sticky columns shaded so a column passing under them
-  reads as going on. Dates stay dd.mm.yyyy in every language.
+  reads as going on. **On an office screen** of 1280 px (966 px of table beside the menu) what a person decides on, a row's water,
+  alarms, dead, withdrawal, last feeding and status, is in sight without that scroll, in the three languages and both looks: chips,
+  places and small lines wrap, a row's buttons stand one under the other (`static/css/ds.css`, An office screen), and what a table
+  then still has too much of is a small line under the cell it belongs to, named as its column was ("Avg. weight: 52.0 g";
+  `core/listprops.py` `named`, in a classic template `{% named %}`). A header's word is never broken inside. A list with a new
+  column is measured there: `core/tests_wide_tables.py` keeps the fifteen lists that have the most to say,
+  `frontend/test/prodrest.pages.ts` measures them with the menu open and closed. Dates stay dd.mm.yyyy in every language.
 
 ## Browser code
 
@@ -9546,7 +9580,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
   the activity log stores its labels and values with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`,
-  `core.audit.spoken`).
+  `core.audit.spoken`), where the product wrote them: a person's words are as typed (`core/logwords.py`).
   A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `sign-key.ts` the "±" button of a number box that takes a value below 0 (`input[data-sign]`, `core.numbers.SIGN`), shown on a
   touch screen only (`.ui-sign` in `ds.css`): it changes the sign of what is typed, or puts the minus in an empty box, and keeps
@@ -10369,6 +10403,8 @@ What one tab needed and the next ones will too lives in `core/`:
   asks every page with malformed values of both. `query.starting` is what a link that opens a form filled in gives it
   ("Plan harvest", a roster cell): the numbers and days the address carries as numbers and days, so the form writes them
   the page's way and they save as what they are.
+- `core/sentences.py`: a sentence kept as what it is made of (its msgids and their values) and said again in any language: an
+  alarm's words, and the same sentence in the activity log (`core.audit.message`).
 - `core/numbers.py`: the one reader of a typed number, installed on every form's number field: the language's own way of
   writing it (a thousand is `1.000` in Turkish), or a refusal in words when it can be read two ways (docs/i18n.md,
   Numbers and dates). `SIGN` is the "±" button a box that takes a value below 0 has on a touch screen.
@@ -11295,7 +11331,9 @@ development-only tools and their licences are in [`THIRD_PARTY.md`](THIRD_PARTY.
 
 **Warnings are errors.** In every test run a `DeprecationWarning`, a `PendingDeprecationWarning` (so every Django
 `RemovedInDjango*Warning`) and Django's "received a naive datetime" `RuntimeWarning` fail the test that raised them, in every
-worker (`config.test_runner.strict_warnings`; its tests are `config/tests.py`). They fail wherever they are raised, so a
+worker (`config.test_runner.strict_warnings`; its tests are `config/tests.py`), and so does an entry of the activity log
+under a label nobody has said who writes (`core.logwords.Undecided`: name it in `core/logwords.py`). They fail wherever they
+are raised, so a
 warning a library attributes to its own frame while our call caused it fails too; a library's warning about its own
 internals goes, with its reason, in `THIRD_PARTY_WARNINGS` beside it, where it is reported but does not fail (the list is
 empty: the whole suite raises none). `scripts/test.sh` also runs every command with deprecations as errors from the first

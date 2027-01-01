@@ -5,13 +5,14 @@ The log is language-neutral at rest: labels, record types and enumerated values 
 English msgids whatever language the person who made the change was using, an enumerated value with the
 context of its label, and shown translated (AuditLog.shown_changes); a date is stored ISO and a number with a
 point, and shown the way the reader's language writes them (`spoken`). Build every snapshot inside
-`source_language()` (core.crud does); a person's own text (names, descriptions) is stored as written and
-never translated."""
+`source_language()` (core.crud does); a person's own text (names, descriptions, reasons) is stored as written, and
+neither translated nor turned when it is shown (core.logwords says which words are a person's)."""
 import contextvars
 import functools
 import hashlib
 import hmac
 import re
+import warnings
 from contextlib import contextmanager
 from datetime import timedelta
 
@@ -24,11 +25,11 @@ from django.db.models.signals import m2m_changed, pre_delete, pre_save
 from django.utils import translation
 from django.utils.functional import Promise
 from django.utils.text import capfirst
-from django.utils.translation import gettext, gettext_lazy as _, gettext_noop, pgettext
+from django.utils.translation import gettext, gettext_lazy as _, gettext_noop
 
-from . import numbers, sealing
-from .dates import logged_dates
+from . import logwords, sealing, sentences
 from .models import AuditLog
+from .sentences import Sentence, context_of
 
 
 # Record types whose entries only some people may read in the activity log: {entity type: permission}. An app that
@@ -325,9 +326,11 @@ def _named_works(notes, entries):
 
 def _plain_words(value):
     """The words of a logged value that every reader of the entry is shown; none of a `sealed` one, which is judged by itself
-    for each reader (`said`)."""
+    for each reader (`said`), and the names a kept sentence holds (core.sentences)."""
     if isinstance(value, str):
         return [value]
+    if isinstance(value, dict):
+        return _plain_words([*value.get('with', {}).values()])
     if isinstance(value, (list, tuple)):
         return [words for each in value for words in _plain_words(each)]
     return []
@@ -491,23 +494,17 @@ def source_language():
 
 def english(text):
     with source_language():
-        return str(text)
-
-
-def context_of(text):
-    """What a label says it is a word of (`pgettext_lazy('leave status', 'Approved')`: a leave's status), None for a plain one.
-    Read from the lazy label itself: words already made of it (`str`, `get_status_display()`) no longer know."""
-    if not isinstance(text, Promise):
-        return None
-    made_by, args, named = text.__reduce__()[1][:3]
-    return (args[0] if args else named['context']) if made_by is pgettext else None
+        return str(sentences.again(text.made_of) if isinstance(text, Sentence) else text)
 
 
 def message(text):
     """An enumerated value (a choice, yes/no): stored as its msgid, with its context when the label has one, and shown
     translated (`in_words`). Only these are translated, so a site that happens to be called "Pond" keeps its name in every
     language. Give it the label itself (`Status.CLOSED.label`, or `choice` for a record's field), never the words of
-    `get_…_display()`: they have lost their context, and one English word is two in Norwegian."""
+    `get_…_display()`: they have lost their context, and one English word is two in Norwegian. A sentence of parts
+    (core.sentences) is stored as what it is made of, this same form with its values."""
+    if isinstance(text, Sentence):
+        return text.made_of
     context = context_of(text)
     return {'msgid': english(text), **({'context': context} if context else {})}
 
@@ -515,8 +512,7 @@ def message(text):
 def in_words(value):
     """A stored `message` in the active language: with the context it was stored with, or as the plain word where it has none
     (an entry written before the context was kept). `of` says what it is a value of (`private`)."""
-    msgid, context, what = value['msgid'], value.get('context'), value.get('of')      # names: the extraction reads literals
-    words = pgettext(context, msgid) if context else gettext(msgid)
+    words, what = sentences.again(value), value.get('of')
     return f'{gettext(what)}: {words}' if what else words
 
 
@@ -544,20 +540,25 @@ def _logged_fields():
 _UNIT_OF_A_LABEL = re.compile(r'\(([^()]+)\)$')
 
 
+def _holds(field):
+    """What the values of a field are, for the one who reads them in the log: a 'number' with decimals, a 'day' (or a
+    moment), or 'words' (whatever is shown as it is stored)."""
+    field = getattr(field, 'output_field', field)
+    return ('number' if isinstance(field, (models.DecimalField, models.FloatField)) else
+            'day' if isinstance(field, models.DateField) else 'words')
+
+
 @functools.cache
 def _logged_labels():
-    """({label: {whether a field of that name holds decimal numbers}}, {the units the names of such fields end in}): what the
-    label alone says of a value whose field is gone (renamed or removed since the entry was written)."""
+    """({label: {what the fields of that name hold}}, {the units the names of number fields end in}): what the label alone
+    says of a value whose field is another record's (a harvest's place, written on its operation) or gone (renamed or
+    removed since the entry was written)."""
     kinds, units = {}, set()
     for (_kind, label), (_words, field) in _logged_fields().items():
-        kinds.setdefault(label, set()).add(_is_decimal(field))
-        if _is_decimal(field) and (unit := _UNIT_OF_A_LABEL.search(label)):
+        kinds.setdefault(label, set()).add(_holds(field))
+        if _holds(field) == 'number' and (unit := _UNIT_OF_A_LABEL.search(label)):
             units.add(unit[1])
     return kinds, units
-
-
-def _is_decimal(field):
-    return isinstance(getattr(field, 'output_field', field), (models.DecimalField, models.FloatField))
 
 
 def label_in_words(entity_type, label):
@@ -570,28 +571,52 @@ def label_in_words(entity_type, label):
     return words if words[1:2].isupper() else capfirst(words)         # pH, not PH
 
 
-_PLAIN_NUMBER = re.compile(r'-?[0-9]+(?:\.[0-9]+)?')
+@functools.cache
+def _kind_of(model):
+    return entity_type_of(model)
 
 
 def spoken(entity_type, label, value):
-    """A stored text or number of an entry in the active language. The field behind its label decides: a decimal number is
-    said as the field's pages say it (12.000 is 12 kg: with a point it read as twelve thousand in Turkish),
-    never what only looks like one (a serial number 12.000, a version); where the field is gone its label does (a name that
-    other records' decimal fields alone have, or one that ends in the unit of such a field: "(kg)"). A date or moment that
-    is the whole value, or a part of a record's name, is dd.mm.yyyy; in what no field holds, a sentence the product wrote,
-    each date and each number with its unit."""
+    """A stored value of an entry in the active language. The field behind its label decides: a decimal number is said as the
+    field's pages say it (12.000 is 12 kg: with a point it read as twelve thousand in Turkish), a date or moment
+    dd.mm.yyyy, a record the product names by that name's own rule; a text is as the person typed it, whatever it looks like
+    (a serial number 12.000, a reason "1.250 kg, 2026-11-11"). Without a field, what core.logwords says of the label: the
+    product's own lines are turned where the product wrote a date or a number, a person's words never. A field gone since is
+    judged by its label (a name all other records' fields of which hold a number or a date, or one that ends in a unit of
+    such a number: "(kg)"), and what nobody knows is as it is stored."""
     _words, field = _logged_fields().get((entity_type, label), (None, None))
     kinds, units = _logged_labels()
+    if field is not None and field.many_to_many:        # its list's own lines, or the names of others: no one value of a field
+        field = None
+    if field is not None and field.related_model is not None:
+        return logwords.name(_kind_of(field.related_model), value)
+    if field is None and logwords.is_decided(entity_type, label):
+        return logwords.value(entity_type, label, value)
     if field is not None:
-        decimal = _is_decimal(field)
-    elif label in kinds:
-        decimal = kinds[label] == {True}
+        holds = {_holds(field)}
     else:
-        decimal = (unit := _UNIT_OF_A_LABEL.search(label)) is not None and unit[1] in units
-    if decimal and not isinstance(value, bool) and _PLAIN_NUMBER.fullmatch(str(value)):
-        return numbers.said(str(value), getattr(field, 'said_at', 0))
-    sentence = field is None and label not in kinds
-    return numbers.logged_numbers(logged_dates(value, sentence), sentence) if sentence else logged_dates(value)
+        unit = _UNIT_OF_A_LABEL.search(label)
+        holds = kinds.get(label) or {'number' if unit and unit[1] in units else 'words'}
+    if holds == {'number'}:
+        return logwords.number(value, getattr(field, 'said_at', 0))
+    return logwords.day(value) if holds == {'day'} else value
+
+
+def decided(found):
+    """`found`, an entry about to be written, once it is known who wrote the words in it (core.logwords): a label with no
+    field behind it that no list names, or a name with a date in it of a kind of record nobody said the product names,
+    warns, and fails every test run. So a new label is decided where it is written: it never falls among the product's
+    sentences, or among a person's, by chance."""
+    fields, (kinds, _units) = _logged_fields(), _logged_labels()
+    for label in found.changes:
+        if not ((found.entity_type, label) in fields or len(kinds.get(label, ())) == 1
+                or logwords.is_decided(found.entity_type, label)):
+            warnings.warn(f'The activity log is written under "{label}" ({found.entity_type}) and nobody has said who writes its '
+                          'values: name the label in core/logwords.py.', logwords.Undecided, stacklevel=2)
+    if logwords.is_named_by_nobody(found.entity_type, found.entity_label):
+        warnings.warn(f'The name of a {found.entity_type} in the activity log holds a date or an amount, "{found.entity_label}", and '
+                      'nobody has said where: see NAMES in core/logwords.py.', logwords.Undecided, stacklevel=2)
+    return found
 
 
 def _display(instance, field):
@@ -797,7 +822,7 @@ def created(user, instance, values, **kwargs):
 
 def entry(user, action, instance, changes=None, entity_type=None, label=None, severity=AuditLog.Severity.NORMAL):
     """One entry as `record` writes it, not saved yet."""
-    return AuditLog(
+    return decided(AuditLog(
         user=user if user and user.is_authenticated else None,
         user_name=user.get_username() if user and user.is_authenticated else 'system',
         action=action,
@@ -808,7 +833,7 @@ def entry(user, action, instance, changes=None, entity_type=None, label=None, se
         entity_label=bounded(label or english(instance)),
         changes=changes or {},
         severity=severity,
-    )
+    ))
 
 
 def record_create(user, instance, values, **kwargs):

@@ -30,7 +30,7 @@ export interface SensorChartsProps {
   locale: string;
   places: Group[];
   quantities: Group[];
-  ranges: string[];
+  ranges: { key: string; label: string }[];
   values: Record<'target' | 'quantity' | 'range' | 'start' | 'end' | 'compare' | 'compare_quantity', string>;
   errors: Record<string, string[]>;
   chart: ChartData | null;
@@ -87,8 +87,8 @@ function SensorCharts(props: SensorChartsProps) {
         <label>{words.quantity}<select name="quantity" defaultValue={values.quantity} required><Options groups={props.quantities} /></select></label>
         <input type="hidden" name="range" value={range} />
         <span className="ui-segmented" role="group" aria-label={words.time}>
-          {props.ranges.map((range) => (
-            <button key={range} type="submit" name="range" value={range} className="ui-btn" aria-pressed={values.range === range}>{range}</button>
+          {props.ranges.map(({ key, label }) => (
+            <button key={key} type="submit" name="range" value={key} className="ui-btn" aria-pressed={values.range === key}>{label}</button>
           ))}
         </span>
         <label>{words.from}<input type="text" name="start" defaultValue={values.start} onChange={() => setRange('')}

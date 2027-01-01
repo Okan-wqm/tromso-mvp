@@ -41,10 +41,28 @@ that names the wrong role never writes (the data-layering audit, L-14).
 
 - Compose (repository root): `docker compose --profile sensors up -d` starts `mosquitto`, `sensors-ingest` and the
   `node-red` field simulator. Files it needs under `.sensors/` are listed at the top of docker-compose.yml.
-- Settings (environment, see src/env.rs): `INGEST_DB` (libpq string WITHOUT password), `INGEST_DB_PASSWORD_FILE`,
-  `INGEST_SECRETS_DIR`, `INGEST_MQTT_CA_FILE`, `INGEST_HTTP`, `INGEST_BATCH_MS`, `INGEST_BATCH_MAX`, `INGEST_BATCH_BYTES`, `INGEST_QUEUE`, `INGEST_QUEUE_BYTES`.
-- `GET /healthz` (container health check): 200 when the writer holds the lock, wrote to the database within 60 s and
-  every broker connection is up; the body has the counters (`sessions`: new broker sessions since the start, of
+- Settings (environment; the table with their meaning is in src/env.rs). A value outside its range stops the start, and
+  the log says which setting and which range; a name that begins with `INGEST_` and is none of these is a warning there.
+  A farm sets one of them, the log's level (`INGEST_LOG` in farm.env): the others have the values they were measured with.
+
+  | Setting | Default | Range |
+  |---|---|---|
+  | `INGEST_DB` | none, required | a libpq string WITHOUT password |
+  | `INGEST_DB_PASSWORD_FILE` | `/run/secrets/sensors_ingest_db` | its first line is the password, never empty |
+  | `INGEST_SECRETS_DIR` | `/run/secrets` | a folder |
+  | `INGEST_MQTT_CA_FILE` | the image's CA bundle | a file |
+  | `INGEST_HTTP` | `0.0.0.0:8080` | an address and port |
+  | `INGEST_BATCH_MS` | 250 | 1 to 10000: a reading is on no page before its batch is stored |
+  | `INGEST_BATCH_MAX` | 20000 | 1 to 200000 messages |
+  | `INGEST_BATCH_BYTES` | 32 MiB | 1 MiB to 256 MiB |
+  | `INGEST_QUEUE` | 40000 | 20000 (the broker's `max_inflight_messages`) to 400000 messages |
+  | `INGEST_QUEUE_BYTES` | 64 MiB | 1 MiB to 4294967295 bytes |
+  | `RUST_LOG` | `info` | `error`, `warn`, `info`, `debug`, `trace`; any other word is taken as `info`, and an error in the log says so |
+- `GET /healthz` (container health check): 200 when the writer holds the lock, wrote to the database within 60 s, no
+  reading has waited in memory for longer than its batch time and 60 s, and every broker connection is up. While
+  readings wait longer than that no heartbeat is written either, so the pages and the alarm worker say that the ingest
+  is down instead of taking its heartbeat for stored readings. The body has the counters (`waiting_s`: how long the
+  oldest reading of the current batch has waited; `sessions`: new broker sessions since the start, of
   every reader it ran: a reconnect or a restart of the readers each adds one; `resumed`: those the broker resumed;
   `parked`, `park_full`, `stripped`: kept messages not written yet, `kept_lost`: kept messages lost since the start, `stale_acks`, `qos0_dropped`) and commit percentiles. `POST /decode` with
   `{format, channels, payload, received_at?}` returns what the ingest would decode, for a person at the container: no page asks it.
@@ -63,7 +81,7 @@ that names the wrong role never writes (the data-layering audit, L-14).
 - `simulator/check.sh`: the Node-RED simulator's devices and switches; every run has its own containers, network and
   MQTT client id, so runs at the same time never disturb each other (`simulator/test_isolation.sh`).
 - `simulator/farm-check.sh`: the farm flow on its own database with Django's demo sensors; per parameter code, values
-  sent = samples stored or suppressed, rows stored for all 12 codes, nothing dead-lettered.
+  sent = samples stored or suppressed, rows stored for every code the demo made a channel of, nothing dead-lettered.
 - `bench/run.sh throughput|drain|brokerkill|brokerkill-queued|poison|twoyears`: the S10 numbers in BENCH.md.
 - `bench/multisource.sh [SECONDS] [N]`: N devices (500), each with its own connection, credential and topic, 1 msg/s,
   three payload formats, two brokers and two Connection rows, 50 devices out and back with a backlog; per device and
@@ -94,9 +112,9 @@ list (topics, payload formats, channels) from the view, the Node-RED container r
 (`FARM_DEVICES_FILE`, compose mounts `.sensors/farm`). It behaves like real transmitters: its own MQTT connection and
 credential (`SIM_FARM_USER`, default `demo-simulator`, secret file `sim_farm` from `sensors_demo_setup
 --secret-file`), QoS 1, a persistent session, every device on its own timer with 15 % jitter, 40 messages per second in
-total, each message carrying all the device's water values (7-8). Values come from a model, not a table: the day's
+total, each message carrying all the device's water values (8-9). Values come from a model, not a table: the day's
 temperature curve, oxygen falling after feeding at 08, 12 and 16 and recovering, CO2 and turbidity rising with it, pH
-following CO2, ammonia and nitrite peaks later, nitrate rising through the week and alkalinity used up until the Monday
+following CO2, ammonia and nitrite peaks later, nitrate and phosphate rising through the week and alkalinity used up until the Monday
 water exchange, saturation from oxygen and temperature. Switches: farm on, farm off.
 
 To run it on a database: `manage.py sensors_demo_setup --confirm --secret-file <file>` (Django), copy that secret to

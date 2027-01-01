@@ -110,9 +110,10 @@ class SeverityPolicyResource(Resource):
 
     @classmethod
     def list_rows(cls, view, objects, context):
-        """Each severity's rules, a column a setting (its unusual values and the skew note are the server's, above the
-        list: alarms/_rules_above_next.html)."""
+        """Each severity's rules as a card, a line a setting (two rows of fourteen columns showed nine of them on an office
+        screen; its unusual values and the skew note are the server's, above the list: alarms/_rules_above_next.html)."""
         return {
+            'cards': L.cards(),
             'columns': [L.column('severity', _('Severity')),
                         *(L.column(key, label, numeric=True) for key, label, _field in cls.SETTINGS)],
             'rows': [L.row(policy.pk, {

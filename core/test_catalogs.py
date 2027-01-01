@@ -129,6 +129,25 @@ class CatalogCompletenessTests(SimpleTestCase):
                         with self.subTest(word=word, language=language, msgid=message.id):
                             self.assertRegex(text.replace('İ', 'i').lower(), said)
 
+    def test_what_a_report_says_has_one_word_each(self):
+        """DOC-B3: Turkish "gutted" was "işkembesiz", a butcher's word for cattle without the rumen; a listed disease was
+        "listeli" in one sentence, and a filed report "bildirilmiş" or "gönderilmiş" (told, sent) in fourteen, beside the
+        glossary's "sunulmuş" in fifty: the system sends nothing, so a report must never be said as sent. Norwegian said
+        a correction of one in three words."""
+        rules = {'gutted': {'nb': 'sløyd', 'tr': 'iç temizlenmiş'},
+                 'listed disease': {'nb': 'listeført', 'tr': 'listelenmiş'},
+                 'filed': {'nb': r'(?s)^(?!.*(levert|korreksjon|rettelse))',
+                           'tr': r'(?s)^(?!.*(gönderil|bildirildi\b|bildirilmiş|bildirdiniz|bildirilir|bildirilmeyen))'}}
+        for word, languages in rules.items():
+            for language, said in languages.items():
+                found = [message for message in self.messages(language)
+                         if re.search(rf'\b{word}\b', ' '.join(forms_of(message.id)), re.I)]
+                self.assertGreater(len(found), 1, (word, language))
+                for message in found:
+                    for text in forms_of(message.string):
+                        with self.subTest(word=word, language=language, msgid=message.id):
+                            self.assertRegex(text.replace('İ', 'i').lower(), said)
+
     def test_the_turkish_percent_sign_stands_right_before_its_number(self):
         """FPG-24: "20 % güvenlik payı" in five texts beside "%46,5" in all the others, and "% 7" in nine."""
         seen = 0

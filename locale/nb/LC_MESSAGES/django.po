@@ -851,6 +851,12 @@ msgstr[0] "%(count)d tilbakeholdelsesrad lagret."
 msgstr[1] "%(count)d tilbakeholdelsesrader lagret."
 
 #, python-format
+msgid "%(count)d year"
+msgid_plural "%(count)d years"
+msgstr[0] "%(count)d år"
+msgstr[1] "%(count)d år"
+
+#, python-format
 msgid "%(count)s (voided, not entered again yet)"
 msgstr "%(count)s (annullert, ikke registrert på nytt ennå)"
 
@@ -1464,7 +1470,7 @@ msgstr "%(field)s «%(record)s» er slettet."
 
 #, python-format
 msgid "%(filed)s; a correction is started"
-msgstr "%(filed)s; en rettelse er påbegynt"
+msgstr "%(filed)s; en korrigering er startet"
 
 #, python-format
 msgid "%(first)s and %(second)s"
@@ -1909,7 +1915,7 @@ msgstr "%(label)s: ingen ferske data"
 
 #, python-format
 msgid "%(label)s: no recent data, %(age)s old"
-msgstr "%(label)s: ingen ferske data, %(age)s gammel"
+msgstr "%(label)s: ingen ferske data, siste verdi %(age)s gammel"
 
 #, python-format
 msgid "%(label)s: none in the last year"
@@ -2379,6 +2385,14 @@ msgid "%(place)s: %(what)s, %(severity)s (what was measured during confidential 
 msgstr "%(place)s: %(what)s, %(severity)s (det som ble målt under konfidensielt arbeid, vises ikke)"
 
 #, python-format
+msgid ""
+"%(place)s: the oxygen probe %(probe)s is silent; the oxygen is measured otherwise (by hand or by "
+"another probe)."
+msgstr ""
+"%(place)s: oksygensonden %(probe)s er stille; oksygenet måles på annen måte (for hånd eller med "
+"en annen sonde)."
+
+#, python-format
 msgid "%(planned)s planned"
 msgstr "%(planned)s planlagt"
 
@@ -2397,14 +2411,6 @@ msgstr "%(point)s er slettet."
 #, python-format
 msgid "%(point)s is inactive: it takes no new samples."
 msgstr "%(point)s er inaktivt: det tar ikke nye prøver."
-
-#, python-format
-msgid ""
-"%(probe)s: the oxygen probe is silent; the oxygen is measured otherwise (by hand or by another "
-"probe)."
-msgstr ""
-"%(probe)s: oksygensonden er stille; oksygenet måles på annen måte (for hånd eller med en annen "
-"sonde)."
 
 #, python-format
 msgid "%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed."
@@ -3168,6 +3174,14 @@ msgid "%(unit)s · %(batch)s: %(fish)s fish at %(weight)s on %(date)s (%(start)s
 msgstr "%(unit)s · %(batch)s: %(fish)s fisk på %(weight)s den %(date)s (%(start)s)."
 
 #, python-format
+msgid "%(unit)s, from %(place)s"
+msgstr "%(unit)s, fra %(place)s"
+
+#, python-format
+msgid "%(unit)s, from its system"
+msgstr "%(unit)s, fra systemet"
+
+#, python-format
 msgid "%(unit)s: %(fish)d fish counted on %(date)s, where the regulation asks for %(least)d in this week."
 msgstr "%(unit)s: %(fish)d fisk telt %(date)s, der forskriften krever %(least)d denne uken."
 
@@ -3760,7 +3774,7 @@ msgstr ""
 "hvilke emner."
 
 msgid "A correction cannot have been filed before the report it corrects."
-msgstr "En korreksjon kan ikke være sendt inn før rapporten den korrigerer."
+msgstr "En korrigering kan ikke være sendt inn før rapporten den korrigerer."
 
 msgid "A correction of it has been started: discard that first."
 msgstr "En korrigering av den er startet: forkast den først."
@@ -5258,7 +5272,7 @@ msgid "A warning or a critical value raises an alarm (Company › Alarms)."
 msgstr "En advarsel eller en kritisk verdi utløser en alarm (Selskap › Alarmer)."
 
 msgid "A warning’s device clock limit is below the critical one."
-msgstr "Advarselens grense for enhetsklokke er under den kritiske."
+msgstr "Advarselens grense for apparatklokke er under den kritiske."
 
 msgid ""
 "A water on the Water Quality Management Chart and against the pH, the pH where each limit is "
@@ -8711,7 +8725,7 @@ msgstr "Korrigering"
 
 #, python-format
 msgid "Correction of a report filed on %(day)s"
-msgstr "Korreksjon av en rapport sendt inn %(day)s"
+msgstr "Korrigering av en rapport sendt inn %(day)s"
 
 msgid "Correction started: check it against the records and file it again."
 msgstr "Korrigering startet: kontroller den mot registreringene og send den inn på nytt."
@@ -9442,28 +9456,28 @@ msgid "Device"
 msgstr "Apparat"
 
 msgid "Device clock"
-msgstr "Enhetsklokke"
+msgstr "Apparatklokke"
 
 msgid "Device clock behind for (seconds)"
-msgstr "Enhetsklokke etter i (sekunder)"
+msgstr "Apparatklokke etter i (sekunder)"
 
 msgid "Device clock deadband (seconds)"
-msgstr "Dødbånd for enhetsklokke (sekunder)"
+msgstr "Dødbånd for apparatklokke (sekunder)"
 
 #, python-format
 msgid "Device clock is %(amount)s ahead"
-msgstr "Enhetsklokken går %(amount)s foran"
+msgstr "Apparatklokken går %(amount)s foran"
 
 #, python-format
 msgid "Device clock is %(amount)s behind"
-msgstr "Enhetsklokken går %(amount)s etter"
+msgstr "Apparatklokken går %(amount)s etter"
 
 #, python-format
 msgid "Device clock is more than %(amount)s ahead"
-msgstr "Enhetsklokken går mer enn %(amount)s foran"
+msgstr "Apparatklokken går mer enn %(amount)s foran"
 
 msgid "Device clock off by more than (seconds)"
-msgstr "Enhetsklokke avviker med mer enn (sekunder)"
+msgstr "Apparatklokke avviker med mer enn (sekunder)"
 
 msgid "Device offline"
 msgstr "Apparat frakoblet"
@@ -13803,6 +13817,9 @@ msgstr "Slutten den hadde da"
 msgid "Its feed conversion leaves out %(tanks)s: no weighing at the move."
 msgstr "Fôrfaktoren utelater %(tanks)s: ingen veiing ved flyttingen."
 
+msgid "Its feeding assignment ends with it."
+msgstr "Fôringstildelingen av karet avsluttes samtidig."
+
 msgid "Its first day has not come yet."
 msgstr "Den første dagen har ikke kommet ennå."
 
@@ -15042,7 +15059,7 @@ msgid ""
 "clock is behind, or an old backlog is being replayed"
 msgstr ""
 "Meldinger eldre enn grensen for sen ankomst (%(amount)s) avvises og beholdes som ulagrede "
-"meldinger: enhetsklokken går etter, eller en gammel kø spilles av på nytt"
+"meldinger: apparatklokken går etter, eller en gammel kø spilles av på nytt"
 
 #, python-format
 msgid "Messages refused: %(dead)s"
@@ -16583,9 +16600,9 @@ msgid ""
 " setting or a rule they are computed by changed. Check the figures below before filing a "
 "correction."
 msgstr ""
-"Ingen av registreringene denne rapporten leste er endret siden den ble levert: tallene er "
+"Ingen av registreringene denne rapporten leste er endret siden den ble sendt inn: tallene er "
 "annerledes fordi en innstilling eller en regel de beregnes etter er endret. Kontroller tallene "
-"under før du leverer en korrigering."
+"under før du sender inn en korrigering."
 
 msgid "None on hand here"
 msgstr "Ingenting på lager her"
@@ -22774,12 +22791,10 @@ msgstr "De talte dagene gir"
 
 msgid ""
 "The days it has been in the experiment stay as they are, and what it gave up to its last day "
-"stays in the figures. The replicate keeps its number. Its feeding assignment ends with it, and "
-"the new tank gets the diet of the group for its days."
+"stays in the figures."
 msgstr ""
 "Dagene karet har vært i forsøket blir stående som de er, og det det ga fram til siste dag blir "
-"stående i tallene. Replikatet beholder nummeret sitt. Fôringstildelingen avsluttes med det, og "
-"det nye karet får gruppens fôrregime for sine dager."
+"stående i tallene."
 
 msgid "The days of its tanks have run out."
 msgstr "Dagene for karene er utløpt."
@@ -23457,9 +23472,10 @@ msgid ""
 "by the time it received the value: the values stay right, and a device clock ahead tops out at "
 "the warning “more than %(seconds)d s ahead”. %(levels)s is reached only by a clock behind."
 msgstr ""
-"Mottaket erstatter en enhetstid som ligger mer enn %(seconds)d s fram (kontraktens fremtidsavvik)"
-" med tiden verdien ble mottatt: verdiene forblir riktige, og en enhetsklokke som går foran når "
-"høyst advarselen «mer enn %(seconds)d s foran». %(levels)s nås bare av en klokke som går etter."
+"Mottaket erstatter et apparats tid som ligger mer enn %(seconds)d s fram (kontraktens "
+"fremtidsavvik) med tiden verdien ble mottatt: verdiene forblir riktige, og en apparatklokke som "
+"går foran når høyst advarselen «mer enn %(seconds)d s foran». %(levels)s nås bare av en klokke "
+"som går etter."
 
 #, python-format
 msgid ""
@@ -24520,6 +24536,13 @@ msgid ""
 msgstr ""
 "Referansen til dyreforsøksgodkjenningen (FOTS) forsøket kjøres under. En som har tilsyn med "
 "karene ser den sammen med lederens navn og telefon."
+
+msgid ""
+"The replicate keeps its number. Its feeding assignment ends with it, and the new tank gets the "
+"diet of the group for its days."
+msgstr ""
+"Replikatet beholder nummeret sitt. Fôringstildelingen avsluttes med det, og det nye karet får "
+"gruppens fôrregime for sine dager."
 
 msgid "The report is computed in a newer way than when it was filed."
 msgstr "Rapporten beregnes på en nyere måte enn da den ble sendt inn."
@@ -28041,6 +28064,9 @@ msgstr "Det du skrev inn, er ikke lagret."
 msgid "What you entered was NOT saved — enter it again."
 msgstr "Det du skrev inn, ble IKKE lagret — skriv det inn på nytt."
 
+msgid "What, in parts"
+msgstr "Hva, i deler"
+
 msgid "When"
 msgstr "Når"
 
@@ -29017,6 +29043,13 @@ msgstr ""
 "en pH på %(scale)s tas bare for sjøvann på 5 ‰ eller mer (ikke ferskvann tilsatt salt); sett "
 "kanalens pH-skala til NBS hvis sonden er kalibrert med NBS/NIST-buffere"
 
+msgid ""
+"a pH on the total, the seawater or the free scale is taken for sea water of 5 ‰ or more only: "
+"check the salinity, or give the pH on the NBS scale"
+msgstr ""
+"en pH på totalskalaen, sjøvannsskalaen eller den frie skalaen godtas bare for sjøvann på 5 ‰ "
+"eller mer: kontroller saliniteten, eller oppgi pH på NBS-skalaen"
+
 msgid "a restricted batch"
 msgstr "en begrenset fiskegruppe"
 
@@ -29037,6 +29070,16 @@ msgstr "en behandling"
 
 msgid "a unit or a loop"
 msgstr "en enhet eller en sløyfe"
+
+msgid "a value is missing or is no number: check what was entered"
+msgstr "en verdi mangler eller er ikke et tall: kontroller det som er lagt inn"
+
+msgid ""
+"a value is outside what the formulas hold for: check the temperature, the salinity, the "
+"alkalinity and the conductivity"
+msgstr ""
+"en verdi er utenfor det formlene gjelder for: kontroller temperaturen, saliniteten, alkaliteten "
+"og ledningsevnen"
 
 msgid "a value the chart needs is missing"
 msgstr "en verdi diagrammet trenger, mangler"
@@ -29626,6 +29669,10 @@ msgstr "leveringsregistreringer"
 
 msgid "device"
 msgstr "apparat"
+
+msgctxt "alarm step"
+msgid "device clocks"
+msgstr "apparatklokker"
 
 msgid "device state"
 msgstr "apparatstatus"
@@ -30241,6 +30288,10 @@ msgstr "gruppenivåer"
 msgid "half way"
 msgstr "midt imellom"
 
+msgctxt "alarm step"
+msgid "handed over"
+msgstr "overlevering"
+
 msgid "handling acknowledgement"
 msgstr "håndteringsbekreftelse"
 
@@ -30383,6 +30434,13 @@ msgstr "lageroperasjon"
 msgid "inventory operations"
 msgstr "lageroperasjoner"
 
+msgid ""
+"ionic strength above 0.5, outside what the fresh-water formulas hold for: check the conductivity "
+"and its unit (µS/cm), and give the salinity if it is sea water"
+msgstr ""
+"ionestyrken er over 0,5, utenfor det ferskvannsformlene gjelder for: kontroller ledningsevnen og "
+"enheten (µS/cm), og oppgi saliniteten hvis det er sjøvann"
+
 msgid "it did not meet the rule of the day it was closed"
 msgstr "den oppfylte ikke regelen som gjaldt da den ble lukket"
 
@@ -30441,7 +30499,7 @@ msgstr "siste kjente posisjon, gammelt: %(values)s"
 
 #, python-format
 msgid "last own value %(value)s %(status)s on %(time)s, no recent data: measure this unit"
-msgstr "siste egne verdi %(value)s %(status)s %(time)s, ingen nye data: mål denne enheten"
+msgstr "siste egne verdi %(value)s %(status)s (%(time)s), ingen nye data: mål denne enheten"
 
 msgid "leave outside these days"
 msgstr "permisjon utenfor disse dagene"
@@ -30789,6 +30847,13 @@ msgstr "uten klokkeslett"
 msgid "no value of %(values)s"
 msgstr "ingen verdi for %(values)s"
 
+msgid ""
+"no water has this pH with so little alkalinity: check the pH, the alkalinity and, where it is "
+"given, the phosphate"
+msgstr ""
+"intet vann har denne pH-en med så lav alkalitet: kontroller pH, alkalitet og, der det er oppgitt,"
+" fosfat"
+
 msgid "no withdrawal of these fish any more"
 msgstr "ingen tilbakeholdelsestid for denne fisken lenger"
 
@@ -30849,6 +30914,10 @@ msgstr "nås ikke i diagrammets område (4 til 12,5)"
 
 msgid "nothing"
 msgstr "ingenting"
+
+msgctxt "alarm step"
+msgid "notify"
+msgstr "varsling"
 
 msgid "now"
 msgstr "nå"
@@ -31180,6 +31249,10 @@ msgstr "kvalitetsflagg"
 msgid "quality flags"
 msgstr "kvalitetsflagg"
 
+msgctxt "alarm step"
+msgid "queues"
+msgstr "køer"
+
 msgid "rainbow trout"
 msgstr "regnbueørret"
 
@@ -31311,6 +31384,10 @@ msgstr "sekunder"
 msgid "see the alarm list"
 msgstr "se alarmlisten"
 
+msgctxt "alarm step"
+msgid "send"
+msgstr "utsending"
+
 msgid "sensitivity test"
 msgstr "følsomhetsundersøkelse"
 
@@ -31329,6 +31406,10 @@ msgstr "sensorlegitimasjoner"
 msgid "sensor event to mirror"
 msgstr "sensorhendelse som skal speiles"
 
+msgctxt "alarm step"
+msgid "sensor events"
+msgstr "sensorhendelser"
+
 msgid "sensor events to mirror"
 msgstr "sensorhendelser som skal speiles"
 
@@ -31337,6 +31418,10 @@ msgstr "sensoravlesning"
 
 msgid "sensor readings"
 msgstr "sensoravlesninger"
+
+msgctxt "alarm step"
+msgid "sensor rules"
+msgstr "sensorregler"
 
 msgid "shared a unit"
 msgstr "delte en enhet"
@@ -31655,6 +31740,9 @@ msgstr "enhetens eget vannvolum, fra størrelsen og vanndybden: vannet i systeme
 msgid "the unit’s water volume, from its size and water depth"
 msgstr "enhetens vannvolum, fra størrelsen og vanndybden"
 
+msgid "the values are too large for the chart: check the alkalinity, the pH and the target"
+msgstr "verdiene er for store for diagrammet: kontroller alkaliteten, pH og målet"
+
 msgid "the view chosen on this screen"
 msgstr "visningen valgt på denne skjermen"
 
@@ -31674,6 +31762,13 @@ msgstr "hele lokaliteten"
 
 msgid "the whole year"
 msgstr "hele året"
+
+msgid ""
+"these values give no result together: check the temperature, the salinity, the pH and the "
+"alkalinity"
+msgstr ""
+"disse verdiene gir ikke noe resultat sammen: kontroller temperaturen, saliniteten, pH og "
+"alkaliteten"
 
 msgid "this card’s own scale"
 msgstr "skalaen gjelder dette kortet"
@@ -31878,6 +31973,10 @@ msgstr "advarsel under %(value)s"
 #, python-format
 msgid "warning limit %(bound)s"
 msgstr "varselgrense %(bound)s"
+
+msgctxt "alarm step"
+msgid "water"
+msgstr "vann"
 
 msgid "water freshness"
 msgstr "vannets ferskhet"

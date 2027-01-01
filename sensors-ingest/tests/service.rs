@@ -530,6 +530,45 @@ async fn the_heartbeat_keeps_the_status_fresh_while_idle() {
     h.stop().await;
 }
 
+#[tokio::test]
+async fn no_heartbeat_is_written_while_a_reading_waits_in_memory_past_the_bound() {
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, ch) = plc(&a).await;
+    let mut s = settings(&url);
+    s.batch_ms = 3_600_000; // no setting takes it (env.rs): the writer that forgets its batch
+    assert_eq!(s.wait_bound(), std::time::Duration::from_secs(70));
+    let mut h = start(s, fx.connection);
+    let (generation, _) = h.ready().await;
+    let beat =
+        async || -> Ts { a.query_one("SELECT heartbeat_at FROM sensors_ingest_status", &[]).await.unwrap().get(0) };
+    let rows = async || -> i64 {
+        a.query_one("SELECT count(*) FROM sensors_reading WHERE channel_no = $1", &[&ch]).await.unwrap().get(0)
+    };
+    // inside the bound: the heartbeat goes on
+    let now = Ts::now();
+    h.send(generation, 1, "zz/plc", body(now, 1.0), now).await;
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    let first = beat().await;
+    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    let last = beat().await;
+    assert!(last > first);
+    assert_eq!((rows().await, h.shared.waited_too_long()), (0, None));
+    // past it (as if it came in 71 s ago): nothing says any more that readings are stored
+    h.shared.waiting_since.store(Ts::now().unix_secs() - 71, Ordering::SeqCst);
+    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+    let held = beat().await;
+    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    assert_eq!(beat().await, held);
+    assert!(h.shared.waited_too_long().is_some_and(|waited| waited >= 71));
+    // the stop stores it and waits for nothing any more
+    let shared = h.shared.clone();
+    assert_eq!(h.stop().await.ids(), vec![1]);
+    assert_eq!((rows().await, shared.waited()), (1, 0));
+    assert!(beat().await > held);
+}
+
 impl Harness {
     /// A message kept from a discarded broker session (no acknowledgement: its only copy is this one), of `generation`.
     async fn send_kept(&self, generation: u64, t: Ts) {

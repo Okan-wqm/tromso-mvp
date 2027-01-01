@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from alarms.models import Alarm, Source
 from alarms.read import attention, attention_all
 from config.company import overview
-from config.company_props import overview_props
+from config.company_props import _sites_said, overview_props
 from core.ui import alarms_item, attention_said
 from core.pagesays import unsaid
 from core.testing import one_moment
@@ -73,7 +73,16 @@ class CompanyOverviewTests(CompanyFixture):
     def test_the_sites_are_counted_by_status_with_the_statuses_they_have(self):
         found = overview(self.admin)['sites']
         self.assertEqual(found['count'], 3)
-        self.assertEqual([(str(label), count) for label, count in found['by_status']], [('Active', 2), ('Inactive', 1)])
+        self.assertEqual(found['by_status'], [('active', 2), ('inactive', 1)])
+        with translation.override('en'):
+            sub = {tile['key']: tile for tile in overview_props(self.admin)['today']['tiles']}['sites']['sub']
+        self.assertEqual(sub, '2 active · 1 inactive')
+        for status in Site.Status.values:                        # every status has its counted sentence, each in its two numbers
+            for language, count, said in (('nb', 1, 'aktiv'), ('nb', 2, 'aktive'), ('tr', 2, 'aktif')):
+                with self.subTest(status=status, language=language), translation.override(language):
+                    self.assertTrue(_sites_said(status, count).startswith(f'{count} '))
+                    if status == 'active':
+                        self.assertEqual(_sites_said(status, count), f'{count} {said}')
 
     def test_an_open_alarm_is_counted_on_its_site_and_by_severity(self):
         Alarm.objects.create(source=Source.WATER_LIMIT, point=self.mid1, parameter='oxygen_mg_l',

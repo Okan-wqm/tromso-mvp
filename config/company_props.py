@@ -86,11 +86,22 @@ def _water_chip(water, now):
 
 
 def _tiles(user, found, now):
+def _sites_said(status, count):
+    """How many sites have a status, as one counted sentence: a language bends the status's word to the number ("1 aktiv",
+    "2 aktive")."""
+    return count_of({
+        'active': ngettext('%(count)s active', '%(count)s active', count),
+        'maintenance': ngettext('%(count)s under maintenance', '%(count)s under maintenance', count),
+        'inactive': ngettext('%(count)s inactive', '%(count)s inactive', count),
+        'closed': ngettext('%(count)s closed', '%(count)s closed', count),
+    }[status], count)
+
+
     tiles = []
     sites, alarms, people, reports, messages = (found[key] for key in ('sites', 'alarms', 'people', 'reports', 'messages'))
     if sites is not None:
         tiles.append({'key': 'sites', 'label': _('Sites'), 'figure': whole(sites['count']), 'href': reverse('farm:site_list'),
-                      'sub': ' · '.join(f'{count} {str(label).lower()}' for label, count in sites['by_status']) or None})
+                      'sub': ' · '.join(_sites_said(value, count) for value, count in sites['by_status']) or None})
         stocked = [row for row in sites['rows'] if row['biomass_kg'] is not None]
         if stocked:
             units = sum(row['units_stocked'] for row in stocked)

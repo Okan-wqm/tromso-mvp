@@ -92,8 +92,12 @@ def _rights(bound):
 
 
 def said_of(bound):
-    """The value of one field of a form that is not sent, in words (`value`); None for a box that holds no value."""
+    """The value of one field of a form in words (`value`); None for a box that holds no value. The number of a form that was
+    sent and is right is the one it was read as, not the text that was typed (a printed report says 7,2 for a typed 7.2)."""
     field, widget, stored = bound.field, bound.field.widget, bound.value()
+    sent = getattr(bound.form, 'cleaned_data', {}).get(bound.name) if bound.form.is_bound else None
+    if isinstance(sent, (int, float, Decimal)) and not isinstance(sent, bool):
+        stored = sent
     kind = kind_of(widget)
     if kind in NOT_A_VALUE:
         return None

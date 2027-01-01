@@ -4,7 +4,8 @@ tab saves and a many-to-many link of a tab's form come from the code and need no
 them is not in the code (a column no form has, a form field that is not a column)."""
 from core.datamap import Screen, computed, dynamic, elsewhere, gap, information, machine, no, system
 
-from .feeding import views as feeding
+from .feeding import feeding_round, views as feeding
+from .forms import feeding as feeding_forms
 from .forms import stock as stock_forms
 from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
 from .forms.health import LastDayForm
@@ -189,6 +190,7 @@ SCREENS = {
     'WithdrawalAcknowledgement': Screen(
         create=('farm:treatment_record', 'farm:treatment_last_day', 'farm:treatment_void', 'farm:feeding_record',
                 'farm:feeding_void', 'farm:water_record', 'farm:water_round', 'farm:water_void', 'farm:mortality_round',
+                'farm:feeding_round',
                 'farm:stock_harvest', 'farm:stock_transfer', 'farm:stock_void', 'farm:medicine_withdrawals'),
         edit=no('append-only (a database trigger): what the person went on past stays as it was'),
         delete=no('append-only (a database trigger): voiding the write leaves them as history'),
@@ -268,10 +270,11 @@ SCREENS = {
     # --- feeding ---
     'FeedingRecord': Screen(
         unread={'void_reason': elsewhere('beside the voided record: the feeding records and the unit’s drawer (record.void_reason)')},
-        create=(feeding.record_feeding,),
+        create=(feeding.record_feeding, feeding_round.feeding_round),
         edit=no(LEDGER),
         delete=(feeding.void_feeding,),
         read=(feeding.feeding_records, feeding.meal_board, stock.production_units),
+        forms=(feeding_forms.FeedingForm, feeding_forms.FeedingRoundForm, feeding_forms.FeedingRowForm),
         extra_fields={'token': TOKEN},
         columns={'void_reason': VOIDED, 'unit': system('the unit whose drawer or list row opened the dialog')},
     ),

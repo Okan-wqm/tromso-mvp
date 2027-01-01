@@ -8,7 +8,6 @@ read (farm/feeding/ration.py, projection.py), nothing about them is stored.
 Who may do what: reading the board and Records needs view on the feeding records, recording one add, voiding one
 delete (config/access.py); the buttons a person cannot use are not shown, and the views refuse them too."""
 from datetime import time, timedelta
-from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -51,7 +50,6 @@ DAYS, LIST = 'days', ''
 PAGE_SIZE = 50
 HISTORY = 10    # feedings listed in a unit's drawer
 SPAN = 31       # the days one page of Records by unit and day covers at most
-GRAM = Decimal('0.001')
 
 
 def _context(url_name=RECORDS, **extra):
@@ -330,30 +328,33 @@ def meal_board(request):
                           f'{urlencode({"meal": "next", "next": here})}' if can_record else '',
             'water_url': f'{reverse("farm:water_record")}?{urlencode({"unit": unit.pk})}' if can_sample else ''})
     return _page(request, 'farm/meal_board.html', _context(
-        BOARD, rows=rows, params=params, choices=choices, filtered=any(params.values()), clear_url=reverse(BOARD)),
-        pages.meal_board_props)
+        BOARD, rows=rows, params=params, choices=choices, filtered=any(params.values()), clear_url=reverse(BOARD),
+        round_url=_round_url(chosen, choices['site']) if can_record else ''), pages.meal_board_props)
+
+
+def _round_url(chosen, sites):
+    """The feeding round (farm/feeding/feeding_round.py) of the places the board is filtered by, its site that of the department
+    or the system chosen, or the only one with fish: what was fed in the units the board lists, on one page."""
+    department, system = chosen['department'], chosen['system']
+    site = chosen['site'] or (department and department.site) or (system and system.site) or (sites[0] if len(sites) == 1 else None)
+    places = {'site': site, 'production_department': department, 'system': system} if site else {}
+    query = urlencode({name: str(place.pk) for name, place in places.items() if place})
+    return reverse('farm:feeding_round') + (f'?{query}' if query else '')
 
 
 def next_meal(unit):
-    """What Record meal fills in: the next meal's kilos (at the estimate now), one meal, the band's feed when the
-    unit's batches eat one, and now on the clock of the unit's site; None when there is no next meal. With it, what the
-    dialog says of the meal's temperature (REVIEW-5 P5-1): each batch's source (`said`) and, for a stand-in, its
-    warning (`stand_in`), as the meal board says them."""
+    """What Record meal fills in: the next meal's kilos and feed (`read.meal_of`) of the unit's own fish today, as one meal, now
+    on the clock of the unit's site; None when there is no next meal. With it, what the dialog says of the meal's temperature
+    (`read.meal_notes`)."""
     today = local_today(unit)
     unit_day = read.project([unit.pk], [(unit.pk, today)], measured_from=True).days.get((unit.pk, today))
-    if unit_day is None or unit_day.next_meal_kg is None:
+    lines = read.meal_lines(unit_day, {}, today)
+    own = {share.batch_id for share in unit_day.production} if unit_day is not None else ()
+    meal = read.meal_of([line for line in lines if line['share'].batch_id in own])
+    if meal is None:
         return None
-    feeds = {share.end.band.feed for share in unit_day.production if share.next_meal_kg is not None}
     now = timezone.localtime(timezone.now(), zone_of(unit.production_department.site))
-    lines = [line for line in read.meal_lines(unit_day, {}, today) if line['share'].next_meal_kg is not None]
-    return {'amount_kg': unit_day.next_meal_kg.quantize(GRAM, ROUND_HALF_UP), 'meals': 1,
-            'time': time(now.hour, now.minute),
-            'feed': feeds.pop() if len(feeds) == 1 else None,
-            'stand_in': [f"{line['batch'].code}: {line['share'].end.stand_in_note}" for line in lines
-                         if line['share'].end.stand_in_note],
-            'said': [f"{line['batch'].code}: {line['share'].end.temperature_said}" for line in lines
-                     if not line['share'].end.stand_in_note]
-            + [f"{line['batch'].code}: {line['share'].elsewhere_said}" for line in lines if line['share'].elsewhere_said]}
+    return {**meal, 'meals': 1, 'time': time(now.hour, now.minute), **read.meal_notes(lines)}
 
 
 # ---- the dialogs ---------------------------------------------------------------------------------
@@ -394,6 +395,24 @@ def _fasting(unit, fish):
             'fasting_feeds': stops is not None and elapsed.between(timezone.now(), stops) > timedelta(0)}
 
 
+def noticed(record, unlisted):
+    """What is said after a feeding was recorded, each a notice, not a refusal: that its feed is among "Other active feeds" while
+    some suit these fish (`unlisted`: DaysFish.unlisted_said, '' when not), a fast it broke, and medicated feed without its
+    treatment."""
+    found = [unlisted] if unlisted else []
+    # Fed after a planned fast of these fish began: recorded (a late, real entry must be), and how short it now
+    # is, from their last feeding; a cleaner fish's feeding is not the salmon's (the handling check's rule, D-1)
+    broken = fast_broken(record.unit, record.date, read.fed_moment(record), record.target)
+    if broken is not None:
+        last = read.last_fed_at(record.unit, broken.on, batch=broken.item.batch)
+        found.append(broken.broken_text(None if last.hidden else last.moment))
+    if record.feed.feed_type == Feed.Type.MEDICATED and not health_withdrawal.covered(record):
+        # Medicated feed holds the fish with an unknown withdrawal until its treatment is recorded.
+        found.append(_('No in-feed treatment covers this day: record it under Health › '
+                       'Treatments, or the fish’s withdrawal stays unknown.'))
+    return found
+
+
 @permission_required(RECORD, raise_exception=True)
 def record_feeding(request, pk):
     """Feed given to one unit: in the dialog of its drawer, or of the list's Record feeding."""
@@ -432,20 +451,8 @@ def record_feeding(request, pk):
                         'kilos': amount(record.amount_kg), 'feed': feed_label(record.feed), 'unit': unit.code,
                         'date': shown_date(record.date)},
                     stock_views.state_now(request.user, unit)])))
-                # A feed among "Other active feeds" while some suit these fish: a notice, not a refusal.
-                unlisted = form.unlisted_said(record.feed, record.target)
-                if unlisted:
-                    messages.warning(request, unlisted)
-                # Fed after a planned fast of these fish began: recorded (a late, real entry must be), and how short it now
-                # is, from their last feeding; a cleaner fish's feeding is not the salmon's (the handling check's rule, D-1)
-                broken = fast_broken(unit, record.date, read.fed_moment(record), record.target)
-                if broken is not None:
-                    last = read.last_fed_at(unit, broken.on, batch=broken.item.batch)
-                    messages.warning(request, broken.broken_text(None if last.hidden else last.moment))
-                if record.feed.feed_type == Feed.Type.MEDICATED and not health_withdrawal.covered(record):
-                    # Medicated feed holds the fish with an unknown withdrawal until its treatment is recorded.
-                    messages.warning(request, _('No in-feed treatment covers this day: record it under Health › '
-                                                'Treatments, or the fish’s withdrawal stays unknown.'))
+                for text in noticed(record, form.unlisted_said(record.feed, record.target)):
+                    messages.warning(request, text)
                 return done(request, back)
         # Record meal refused: shown again with what it said of the meal, a stand-in's warning too (REVIEW-6 L-3)
         return shown(form, meal_asked(), refused=True)

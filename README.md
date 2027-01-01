@@ -2330,6 +2330,13 @@ t", voided ones not in the total); per record the date and time, the unit with i
 the batches it fed, the feed with its pellet size, the kilos, meals, feeder, who recorded it and when,
 notes, and **Void** while allowed.
 
+**The feedings as a file** (the owner's suggestions, D7; `farm/feeding/export.py`): every feeding the filters choose, not the
+page alone (`?format=csv`, `excel`), through the one CSV answer (`core/csvfile.py`), a row each with the batches it fed, and
+with "Show voided" the voided ones with who, when and why. The ration is not in it: it is judged on read, by protocols that
+change. The file is read in one snapshot (`core.atomic.snapshot`), so a feeding saved meanwhile is whole in it or not at all.
+It holds at most 366 days, the last ones of those chosen; the page says from which day to which, and that earlier ones
+need their own days.
+
 **The figures**, computed on read from the stock ledger and the live records, nothing stored
 (`farm/feeding/read.py`; the walk is `farm/feeding/fold.py`, one pass over the stock fold):
 
@@ -4029,7 +4036,7 @@ from the Storage overview and from Production plans. Computed on read, once per 
   ConfidentialTests farm) the page took 0.15 s and 50 queries for the work's lead (one reading) and 0.42 s and 75
   queries for the planner outside it (two readings). `test_the_two_readings_stay_within_their_budget` prints both and
   holds the second to at most twice the first's queries and six more. The readings of one answer (the system's, the
-  person's, the store's; and `plain()`'s two) run in one read-only REPEATABLE READ transaction (`feed_plan.snapshot`):
+  person's, the store's; and `plain()`'s two) run in one read-only REPEATABLE READ transaction (`core.atomic.snapshot`):
   every statement sees the database as it stood at the first, so a feeding saved while the answer is read is in all of
   them or in none and never shows as a difference, and nothing the answer reads may write (the database refuses it).
   `SnapshotTests` (a TransactionTestCase, outside a test's own transaction as a request runs) commit a feeding from
@@ -10526,7 +10533,7 @@ runs the server:
 | `/operations/units/void/<id>/` | Voids a stock operation |
 | `/operations/units/<id>/feeding/` | Records a feeding of a unit (`?next=` goes back to the page it came from) |
 | `/operations/feeding/board/` | Operations › Feeding › Meal board |
-| `/operations/feeding/` | Operations › Feeding › Records: the feeding records; `?view=days` by unit and day |
+| `/operations/feeding/` | Operations › Feeding › Records: the feeding records, `?format=csv`, `excel` as a file; `?view=days` by unit and day |
 | `/operations/feeding/new/` | Record feeding from the list: the units with fish |
 | `/operations/units/<id>/feeding/?meal=next` | Record meal from the Meal board: the next meal filled in |
 | `/operations/feeding/protocols/` | Operations › Feeding › Protocols; `<id>/table/` saves a protocol's feeding table, `<id>/duplicate/` copies it |

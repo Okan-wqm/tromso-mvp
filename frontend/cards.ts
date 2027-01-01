@@ -5,6 +5,8 @@
 //
 // A table that is read across, a value against its neighbours (a shift plan's days, a trial's replicates), stays a table: it says so
 // with data-across, or is one of the kinds below. So does one with no heads of its own, or with heads over heads.
+import { keepWhole } from './whole.js';
+
 const LISTS = 'table.data-table, table.ui-table';
 const ACROSS = '[data-across], .roster, .report-figures, .data-grid, .calc-steps, .round-table';
 
@@ -26,7 +28,9 @@ export function widen(cell: HTMLTableCellElement | null): void {
 }
 
 function draw(table: HTMLTableElement): void {
-  if (table.matches(ACROSS) || table.closest('[data-island]')) return;
+  if (table.closest('[data-island]')) return;
+  keepWhole(table);
+  if (table.matches(ACROSS)) return;
   const columns = names(table);
   if (columns === null || columns.length < 3) return;
   for (const body of table.tBodies) {

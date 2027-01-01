@@ -14,6 +14,7 @@ import { tidy } from '../../date-input.js';
 
 import { Button, LinkButton } from './Button.js';
 import { CellLines, Table } from './Table.js';
+import { Whole } from './Whole.js';
 import { Chip, type ChipKind } from './Chip.js';
 import { Gauge, type GaugeProps } from './Gauge.js';
 import { Icon, type IconName } from './Icon.js';
@@ -171,11 +172,11 @@ export interface ListPageProps {
 export function Cell({ cell }: { cell: ListCell }) {
   if (cell.details) return <Disclosure details={cell.details} className="ui-cell-details" />;
   const main = cell.chip ? <Chip kind={cell.chip.kind}>{cell.chip.text}</Chip>
-    : cell.href ? <a href={cell.href}>{cell.text}</a> : cell.figure ? <span className="ui-readout">{cell.text}</span> : cell.text;
+    : cell.href ? <a href={cell.href}><Whole>{cell.text}</Whole></a> : cell.figure ? <span className="ui-readout">{cell.text}</span> : <Whole>{cell.text}</Whole>;
   const chips = cell.chips?.map((each) => <Chip key={each.text} kind={each.kind}>{each.text}</Chip>);
   const sub = cell.sub && cell.sub.length ? cell.sub.join(' · ') : undefined;
   const said = <CellLines strong={Boolean(cell.strong)} main={chips && chips.length ? <>{main} {chips}</> : main} sub={sub} />;
-  const lines = cell.alert ? <>{said}<span className="ui-cell-sub ui-cell-alert" data-tone={cell.alert.kind}>{cell.alert.text}</span></> : said;
+  const lines = cell.alert ? <>{said}<span className="ui-cell-sub ui-cell-alert" data-tone={cell.alert.kind}><Whole>{cell.alert.text}</Whole></span></> : said;
   const more = cell.more ? <Disclosure details={cell.more} className="ui-cell-details ui-cell-more" /> : null;
   if (cell.pips) return <><Pips {...cell.pips} />{lines}{more}</>;
   if (!cell.gauge) return more ? <>{lines}{more}</> : lines;
@@ -350,8 +351,8 @@ function RowCards({ label, columns, rows, cards, csrfToken }: {
           <li key={row.key} className="ui-list-card" data-status={row.status ?? undefined}>
             <div className="ui-list-card-head">
               <h2 className="ui-list-card-title">
-                {title?.href ? <a href={title.href}>{title.text}</a> : title?.text}
-                {title?.sub?.length ? <span className="ui-cell-sub">{title.sub.join(' · ')}</span> : null}
+                {title?.href ? <a href={title.href}><Whole>{title.text}</Whole></a> : <Whole>{title?.text}</Whole>}
+                {title?.sub?.length ? <span className="ui-cell-sub"><Whole>{title.sub.join(' · ')}</Whole></span> : null}
               </h2>
               {says(chip) ? <Cell cell={chip} /> : null}
             </div>

@@ -665,9 +665,9 @@ Every tank, pond and cage of Setup with the fish in it now, and the operations o
 search (unit, batch, species), one row of filters (site, kind, stocked or empty, status),
 the count line ("14 units · 3.2 t") and a table with the source's nine default columns: unit (code,
 production department · site), batch ("B-2026-001 + B-2026-004" and the species, or "Empty — ready to
-stock"), dead fish (ours), density · capacity with its bar and last fed. Under the batch stand its fish, average weight, biomass
-and survival, under last fed the biological FCR (bFCR), both from the feeding records (see Feeding records; the source showed 0
-and nothing): so the dead, the water and the last feeding are in sight on an office screen (Design, Tables). The survival is
+stock"), fish, dead fish (ours), density · capacity with its bar and last fed. Under the count stand the average weight, the
+biomass and the survival, under last fed the biological FCR (bFCR), both from the feeding records (see Feeding records; the source showed 0
+and nothing): so the fish, the dead, the water and the last feeding are in sight on an office screen (Design, Tables). The survival is
 **"Survival here"**, the stay's (the fish since they came into the unit), and beside it, for a unit of one batch, the
 batch's own since it was stocked ("batch 98.0 %", 7-G2: after a split the tank the fish went into read 100 % while the
 batch had lost 2 % before the move). Neither is shown to a person who may not read every line it is made of: the batch's
@@ -9453,8 +9453,9 @@ say the same, and the company's home page too: `farm/tests/test_overview_truth.p
   alarms, dead, withdrawal, last feeding and status, is in sight without that scroll, in the three languages and both looks: chips,
   places and small lines wrap, a row's buttons stand one under the other (`static/css/ds.css`, An office screen), and what a table
   then still has too much of is a small line under the cell it belongs to, named as its column was ("Avg. weight: 52.0 g";
-  `core/listprops.py` `named`, in a classic template `{% named %}`). A header's word is never broken inside. A list with a new
-  column is measured there: `core/tests_wide_tables.py` keeps the fifteen lists that have the most to say,
+  `core/listprops.py` `named`, in a classic template `{% named %}`). A header's word is never broken inside, and no code ("B-2026-001")
+  and no figure from its unit ("12.0 °C"): one rule for every list, where its words are drawn (`frontend/whole.ts`; the server's text
+  stays as it is). A list with a new column is measured there: `core/tests_wide_tables.py` keeps the fifteen lists that have the most to say,
   `frontend/test/prodrest.pages.ts` measures them with the menu open and closed. Dates stay dd.mm.yyyy in every language.
 
 ## Browser code

@@ -398,7 +398,7 @@ test('the feed plan on an office screen: what to order and the status in sight, 
   });
 });
 
-test('lists with much to say on an office screen: what a person decides on in sight, no header broken inside a word', { skip: skipWithout(BROWSERS) }, async () => {
+test('lists with much to say on an office screen: what a person decides on in sight, no header, code or figure broken', { skip: skipWithout(BROWSERS) }, async () => {
   const keys = pages(['wide-']);
   if (!keys.length) return;                                                          // a labels run without its Django test
   assert.deepEqual(keys, WIDE.flatMap((name) => LANGUAGES.flatMap((language) => [`wide-${name}-next-${language}`, `wide-${name}-classic-${language}`])).sort(),
@@ -461,10 +461,39 @@ test('lists with much to say on an office screen: what a person decides on in si
           }
         }
         const cards = page.querySelectorAll('.ui-list-card').length;
-        return { page: page.dataset.page ?? '', heads, hidden, broken, cards, frame: page.clientWidth };
+        // the line boxes of what is read as one: a code (B-2026-001), a figure with its unit (12.0 °C), and a chip's words
+        const lines = (range: Range) => new Set([...range.getClientRects()].filter((box) => box.width > 1).map((box) => Math.round(box.top / 4))).size;
+        const torn: string[] = [];
+        const tall: string[] = [];
+        const ONE = /(?<![\p{L}\d-])[\p{Lu}\d][\p{L}\d]*(?:-[\p{L}\d]*\d[\p{L}\d]*)+|\d[\d.,\u00a0]* (?:%|°C|mg\/L|kg\/m³|m³|kg|g|t|mm|L)(?![\p{L}\d])/gu;
+        for (const part of page.querySelectorAll('tbody, .ui-list-card')) {
+          const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+          for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+            if (!text.parentElement?.checkVisibility() || text.parentElement.closest('.sr-only, title')) continue;
+            for (const one of (text.textContent ?? '').matchAll(ONE)) {
+              const range = document.createRange();
+              range.setStart(text, one.index);
+              range.setEnd(text, one.index + one[0].length);
+              if (lines(range) > 1) torn.push(one[0]);
+            }
+          }
+          for (const chip of part.querySelectorAll('.ui-chip, .badge')) {
+            if (!chip.checkVisibility()) continue;
+            const tops = new Set<number>();                 // of its words, not of its sign
+            const inside = document.createTreeWalker(chip, NodeFilter.SHOW_TEXT);
+            for (let text = inside.nextNode(); text; text = inside.nextNode()) {
+              if (text.parentElement?.closest('svg, .sr-only')) continue;
+              const range = document.createRange();
+              range.selectNodeContents(text);
+              for (const box of range.getClientRects()) if (box.width > 1) tops.add(Math.round(box.top / 4));
+            }
+            if (tops.size > 3) tall.push(`${words(chip)} (${tops.size} lines)`);
+          }
+        }
+        return { page: page.dataset.page ?? '', heads, hidden, broken, torn: [...new Set(torn)], tall: [...new Set(tall)], cards, frame: page.clientWidth };
       }));
       assert.equal(found.length, WIDE.length * LANGUAGES.length, `${look}: every page is drawn`);
-      for (const { page, heads, hidden, broken, cards, frame } of found) {
+      for (const { page, heads, hidden, broken, torn, tall, cards, frame } of found) {
         const said = `${page}, menu ${menu}, ${frame} px`;
         const sight = kept(page).sight ?? [];
         if (!sight.length && !(cards >= 2 && !heads.length)) wrong.push(`${said}: not drawn as cards`);
@@ -472,6 +501,8 @@ test('lists with much to say on an office screen: what a person decides on in si
         if (gone.length) wrong.push(`${said}: no column ${gone.join(', ')} among ${heads.join(', ')}`);
         if (hidden.length) wrong.push(`${said}: past the edge: ${hidden.join(', ')}`);
         if (broken.length) wrong.push(`${said}: a header broken inside: ${broken.join(', ')}`);
+        if (torn.length) wrong.push(`${said}: a code or a figure and its unit on two lines: ${torn.join(', ')}`);
+        if (tall.length) wrong.push(`${said}: a chip of more than three lines: ${tall.join(', ')}`);
       }
     }
     if (process.env.SHOTS) await tab.screenshot({ path: join(process.env.SHOTS, `wide-${look}.png`), fullPage: true });

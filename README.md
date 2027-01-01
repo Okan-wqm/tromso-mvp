@@ -7649,7 +7649,8 @@ how the plan of a coming day will be changed.
 **Who is where is read** (`hr.read.board`, `hr.rules.status`, pure): for each person of the viewer's team the planned shift today on the
 person's own site clock (or the night that began yesterday and is still running), their stretches from the punch window before the start
 (a setting) and their approved leave give one state: *upcoming* (before the start plus the grace), *not in yet* (until the later of the
-grace and the absent-after minutes), *absent*, *present* or *late* (clocked in, past the grace) while in, *done* once out, *on leave*. A
+grace and the absent-after minutes), *absent*, *present* or *late* (clocked in past the grace; the minutes said are those since the
+shift's start, the grace not taken off) while in, *done* once out, *on leave*. A
 record is a fact and the plan an intent: a person who is there but not planned is listed as present, "not planned", and **a clock-in
 beats leave**: whoever clocked in is on the board whatever their plan or leave (the headcount on site, in an emergency), and an open
 clock-in counts whatever the punch window (someone called in hours before their shift is present, not upcoming or absent; only
@@ -7670,7 +7671,8 @@ or none is.
 
 **People on site** (`/hr/today/on-site/`, a button on Today; `hr.read.on_site`) is the list by name for an evacuation, to read out or
 print (on paper with a box to tick before each name). Site by site: who is clocked in and since when, a forgotten clock-out last and
-said as such; then who is planned now and not clocked in, of whom it says that nobody knows. The names and the count of On site
+said as such; then who is planned now and not clocked in, of whom it says that nobody knows (with the
+time they clocked out of that shift, when they did). The names and the count of On site
 now are the same people at the same sites: `muster` counts the rows of the one reader of who is where (`hr.read.DutyRoster`), so
 a night begun at one site stays there after midnight, in the count too. The whole farm is on it from either panel. **Whose names**: the
 people the viewer reaches today, for who has Read on Attendance or on the Shift schedule; the others are counted, never left out

@@ -134,11 +134,13 @@ def button(label, name='', value='', *, primary=False, disabled=False):
             'disabled': bool(disabled)}
 
 
-def grid(formset, columns, cells, *, legend, empty_text, add=None, can_add=True, head=None, label_of=None, caption=False):
+def grid(formset, columns, cells, *, legend, empty_text, add=None, head=None, label_of=None, caption=False):
     """A formset as a table (farm/_band_row.html, experiments/_group_row.html): a heading row (`columns`; the Remove column
     is the last cell's own box), each row's hidden fields and errors and its cells (`cells(row)`: the bound fields of each
     cell, in the columns' order), a row's own heading (`head(row)`: a replicate's name), and, when rows can be added
-    (`add`, its button's words, switched off while `can_add` is false; None: none), the formset's empty row. `label_of(bound)` words a field's label for a screen
+    (`add`, its button's words; None: none), the formset's empty row. The button is never switched off: a browser gives a press
+    on a dead button to nobody, so a box just typed in would not even hear that it was left (the temperature columns, then
+    Add band, and nothing happened). `label_of(bound)` words a field's label for a screen
     reader where its template does (SFR at 8 °C). `caption`: the legend in sight above the rows (a dialog's lines, as the
     classic dialog's legend), else the list's name for a screen reader. Over four columns the rows are cards on a phone
     (RowGrid, ds.css table[data-cards])."""
@@ -161,7 +163,7 @@ def grid(formset, columns, cells, *, legend, empty_text, add=None, can_add=True,
             'management': [{'name': bound.html_name, 'value': _shown(bound)} for bound in formset.management_form],
             'errors': [str(error) for error in formset.non_form_errors()], 'rows': [row_of(row) for row in formset.forms],
             'empty': row_of(formset.empty_form) if add is not None else None,
-            'add': None if add is None else said(add), 'addDisabled': not can_add, 'emptyText': said(empty_text),
+            'add': None if add is None else said(add), 'emptyText': said(empty_text),
             **({'caption': True} if caption else {})}
 
 

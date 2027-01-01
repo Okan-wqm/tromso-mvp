@@ -11,6 +11,7 @@ from core.templatetags.dates import site_clock
 
 from .. import words
 from ..models import StockOperation
+from ..models.harvest import HarvestPurpose
 from ..models.stock import MovementKind
 from ..templatetags.harvest import signed_kilos, signed_percent
 from ..templatetags.stock import DASH, fish, grams, kilos, percent, signed
@@ -92,6 +93,12 @@ def dead_said(dead):
     return today, under
 
 
+def not_for_food(harvest):
+    """Where the fish of a harvest went when not to food, and why: ["Destruction, not for food", "Sick"]; [] for food."""
+    return [] if harvest.purpose == HarvestPurpose.FOOD else [
+        str(part) for part in (harvest.get_purpose_display(), harvest.get_loss_reason_display()) if part]
+
+
 def facts(operation, lines):
     """The facts of its own record, a sentence each."""
     said = []
@@ -109,9 +116,9 @@ def facts(operation, lines):
     if delivery is not None:
         said.append([_('To %(destination)s') % {'destination': delivery.destination}, delivery.destination_site_number])
     if harvest is not None:
-        said.append([*([_('To %(facility)s') % {'facility': harvest.facility}] if harvest.facility else
-                       [words.NO_FACILITY, harvest.get_purpose_display()]),
-                     harvest.transport.name if harvest.transport else '', harvest.vessel])
+        # fish that did not go to food say so and why, wherever they went: "To Fjord Slakteri" alone reads as food
+        said.append([_('To %(facility)s') % {'facility': harvest.facility} if harvest.facility else words.NO_FACILITY,
+                     *not_for_food(harvest), harvest.transport.name if harvest.transport else '', harvest.vessel])
     if operation.listed_disease_ack:                    # LAW-3
         said.append([_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}
                      if operation.mattilsynet_permission else words.NO_PERMISSION_GIVEN])

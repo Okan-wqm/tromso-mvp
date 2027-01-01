@@ -209,6 +209,25 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
       await tab.close();
     });
 
+    await t.test('a row asked for straight after a value the form is drawn again for is there when it has come', async () => {
+      // "8 12" typed and Add band pressed, the box never left before: the press counts (the button used to be dead until then)
+      const name = pageOf('FeedingProtocolResource edit', '"temperatures"');
+      assert.ok(name);
+      const { tab } = await open(name);
+      const sent = await caught(tab);
+      await tab.click('[role="tab"][data-key="table"]');
+      const bands = tab.locator('form:has(input[name="temperatures"]) tbody tr');
+      const before = await bands.count();
+      await tab.locator('input[name="temperatures"]').selectText();
+      await tab.keyboard.type('8 12 16');
+      const at = await tab.locator('button:has-text("Add band")').boundingBox();
+      assert.ok(at);
+      await tab.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      await tab.waitForFunction((rows) => document.querySelectorAll('form:has(input[name="temperatures"]) tbody tr').length === rows, before + 1);
+      assert.deepEqual(sent.map((each) => each.body.getAll('_draft')), [['temperatures']]);
+      await tab.close();
+    });
+
     await t.test('a refused save asks the guard\'s question: the box with its fingerprint, or a second person and no box', async () => {
       const asked = await open('FeedResource refused');
       const box = asked.tab.locator('input[type="checkbox"][name="withdrawal_ack"]');

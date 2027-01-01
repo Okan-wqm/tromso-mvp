@@ -984,6 +984,15 @@ class PageTests(WaterTestCase):
         self.assertEqual(self.client.post(url, data).status_code, 302)      # sent twice: recorded once
         self.assertEqual(WaterMeasurement.objects.count(), 2)
 
+    def test_the_page_opens_the_round_of_the_only_site_there_is(self):
+        """As the mortality round's and the feeding round's buttons do: a farm of one site is not asked which one."""
+        only = Site.objects.get()
+        self.assertEqual(self.client.get(reverse('farm:water')).context['round_url'], f"{reverse('farm:water_round')}?site={only.pk}")
+        other = Site.objects.create(name='Second', code='SEC')
+        self.assertEqual(self.client.get(reverse('farm:water')).context['round_url'], reverse('farm:water_round'))
+        page = self.client.get(reverse('farm:water'), {'site': str(other.pk)})
+        self.assertEqual(page.context['round_url'], f"{reverse('farm:water_round')}?site={other.pk}")
+
     def test_a_round_by_department_or_system_and_without_inactive_units(self):
         Tank.objects.filter(pk=self.t2.pk).update(status=Tank.Status.INACTIVE)
         other = ProductionDepartment.objects.create(site=self.bergen, name='Hall B', code='HB')

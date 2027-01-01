@@ -39,6 +39,8 @@ interface Widget {
     intro?: string; changeLabel?: string } | null;
 }
 export interface Field {
+  /** what a picklist says that must be answered and lists nothing (core.formpayload.none_yet) */
+  noneYet?: string;
   name: string; label: string; help: Said | null; required: boolean; disabled: boolean; fieldset: boolean; errors: string[];
   widget: Widget; initial: { name: string; values: string[] } | null;
 }
@@ -114,7 +116,7 @@ export interface GridRow { head: string | null; hidden: { name: string; value: V
 /** A formset as a table (a feeding table's bands, an experiment's groups): core.formpanels.grid. */
 export interface GridPart {
   kind: 'grid'; prefix: string; legend: string; columns: string[]; management: { name: string; value: Value }[];
-  errors: string[]; rows: GridRow[]; empty: GridRow | null; add: string | null; addDisabled: boolean; emptyText: string;
+  errors: string[]; rows: GridRow[]; empty: GridRow | null; add: string | null; emptyText: string;
   /** the legend in sight above the rows (a dialog's lines, as the classic dialog's legend) */
   caption?: boolean;
 }
@@ -168,6 +170,9 @@ function fitted(fields: Field[], values: Record<string, string>): Record<string,
   return next;
 }
 
+/** A list of choices with no empty one among them: it holds an answer from the start. */
+const alwaysChosen = (widget: Widget): boolean => widget.kind === 'select' && options(widget).length > 0 && options(widget).every((option) => option.value !== '');
+
 /** One field of the payload, drawn by its kind. `source` is the value of the field a dependent select follows. In a row of
  * a list (`inRow`) a field is named by the list's heading row: its label is for a screen reader, without help or mark, as
  * the old row (crud/_row.html) draws it; a box keeps its words beside it (Remove, Primary). */
@@ -175,10 +180,11 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
   source: (name: string) => string | undefined; inRow?: boolean }) {
   const { widget } = field;
   const base = {
-    name: widget.name, label: field.label, help: inRow ? undefined : text(field.help), errors: field.errors,
+    name: widget.name, label: field.label, help: inRow ? field.noneYet : field.noneYet ? <>{text(field.help)} {field.noneYet}</> : text(field.help), errors: field.errors,
     // the control is required as the server drew it (a formset's row is not); the mark says what the field is: a tick box says
-    // none, since one left empty is an answer, and a question asked back is saved only with its box ticked
-    required: Boolean(widget.attrs.required), mark: field.required || inRow || widget.kind === 'checkbox' ? undefined : optional, labelHidden: inRow,
+    // none, since one left empty is an answer, and a question asked back is saved only with its box ticked; nor does a list
+    // that offers nothing empty, since one of its choices is always stored
+    required: Boolean(widget.attrs.required), mark: field.required || inRow || widget.kind === 'checkbox' || alwaysChosen(widget) ? undefined : optional, labelHidden: inRow,
   };
   const initial = field.initial ? field.initial.values.map((value) => <input key={value} type="hidden" name={field.initial?.name} value={value} />) : null;
   const disabledText = (): string => {
@@ -364,7 +370,7 @@ function GridOf({ part, optional }: { part: GridPart; optional: string }) {
     <RowGrid prefix={part.prefix} legend={part.legend} caption={Boolean(part.caption)} columns={part.columns} errors={part.errors} emptyText={part.emptyText}
       management={part.management.map((each) => ({ name: each.name, value: str(each.value) }))}
       removeLabel={part.rows[0]?.cells.at(-1)?.[0]?.label ?? empty?.cells.at(-1)?.[0]?.label}
-      rows={part.rows.map(rowOf)} addLabel={part.add} addDisabled={part.addDisabled}
+      rows={part.rows.map(rowOf)} addLabel={part.add}
       newRow={empty ? (index) => rowOf(JSON.parse(JSON.stringify(empty).replace(/__prefix__/g, String(index))) as GridRow) : null} />
   );
 }

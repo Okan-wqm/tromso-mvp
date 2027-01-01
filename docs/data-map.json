@@ -30200,6 +30200,7 @@
         "core/tests_erasure.py",
         "core/tests_errors.py",
         "core/tests_find.py",
+        "core/tests_first_day.py",
         "core/tests_folded.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",

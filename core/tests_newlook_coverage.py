@@ -289,7 +289,9 @@ def drawn_new(html):
 
 
 @override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
-class NewLookCoverageTests(FrozenClock, TestCase):
+class WholeWorld(FrozenClock, TestCase):
+    """The test world with every part filled, and its admin: what a walk of every page walks on (core/tests_nonsense.py walks it
+    too)."""
     NOW = MOMENT
 
     @classmethod
@@ -321,6 +323,8 @@ class NewLookCoverageTests(FrozenClock, TestCase):
         from monitoring.services import copy_template
         copy_template(cls.admin, CardTemplate.objects.filter(is_builtin=True).order_by('pk').first())
 
+
+class NewLookCoverageTests(WholeWorld):
     def walk(self):
         """{route: [(address, what it was: 'new', 'classic' or the status of what is not a page)]}, walked breadth first
         from the home page and the seeds as the test admin, then signed out from the sign-in page and the signed-out seeds

@@ -9,8 +9,10 @@ carry, a control it would post differently or an error it would not show fails h
 from html.parser import HTMLParser
 from importlib import import_module
 
+from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
 
 from .crud import Resource
@@ -41,6 +43,8 @@ class Drawn(HTMLParser):
         return None
 
     def handle_starttag(self, tag, attrs):
+        if 'help' in (dict(attrs).get('class') or '').split():
+            self.texts['help'].append(' ')              # a help in two paragraphs is two sentences, not one word between them
         attrs = dict(attrs)
         self.stack.append((tag, attrs.get('class') or ''))
         if tag == 'input':
@@ -236,9 +240,10 @@ class FormPayloadTests(TestCase):
         self.assertEqual(normalised(with_initial(field)), normalised(old.controls), bound.html_name)
         label = old.said('legend') if bound.use_fieldset else old.said('label')
         self.assertIn(' '.join(str(field['label']).split()), label, bound.html_name)
-        if field['help']:
-            words = field['help'].get('text') or ''.join(each.get('text') or each.get('label') for each in field['help']['segments'])
-            self.assertEqual(' '.join(words.split()), old.said('help'), bound.html_name)
+        if field['help'] or field.get('noneYet'):
+            words = field['help'] and (field['help'].get('text') or ''.join(each.get('text') or each.get('label')
+                                                                            for each in field['help']['segments']))
+            self.assertEqual(' '.join(f"{words or ''} {field.get('noneYet', '')}".split()), old.said('help'), bound.html_name)
         # one <li> per error, no space between them in the old markup: compared without whitespace
         self.assertEqual(''.join(''.join(field['errors']).split()), ''.join(old.said('error').split()), bound.html_name)
 
@@ -309,6 +314,14 @@ class FormPayloadTests(TestCase):
                     with_errors = any(field['errors'] for fieldset in tab['fieldsets'] for field in fieldset['fields'])
                     if with_errors:
                         self.assertTrue(tab['hasErrors'], tab['key'])
+
+    def test_the_button_of_a_help_drawn_as_a_note_names_its_field(self):
+        """In words: what the button is called is read aloud, and no markup belongs there."""
+        class Noted(forms.Form):
+            ph = forms.DecimalField(label='pH now', help_text='How the meter was calibrated, and on which scale. ' * 6)
+        drawn_as = render_to_string('registration/_field.html', {'field': Noted()['ph'], 'notes': '1'})
+        self.assertRegex(drawn_as, r'data-note-toggle [^>]*aria-label="About pH now">')
+        self.assertEqual(drawn_as.count('<input'), 1)
 
     def test_a_widget_without_a_kind_is_refused_not_guessed(self):
         from django import forms

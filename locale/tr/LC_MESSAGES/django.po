@@ -5343,8 +5343,8 @@ msgid "Abnormal swimming"
 msgstr "Anormal yüzme"
 
 #, python-format
-msgid "About %(field)s"
-msgstr "%(field)s hakkında"
+msgid "About %(box)s"
+msgstr ""
 
 msgid "Above"
 msgstr "Üstünde"
@@ -25873,6 +25873,13 @@ msgstr ""
 
 msgid "There is no time to confirm: the stretch was closed meanwhile."
 msgstr "Onaylanacak saat yok: kayıt bu arada kapatıldı."
+
+msgid "There is none to choose yet."
+msgstr "Henüz seçilecek bir kayıt yok."
+
+#, python-format
+msgid "There is none to choose yet: add it under %(place)s."
+msgstr "Henüz seçilecek bir kayıt yok: önce %(place)s altında ekleyin."
 
 msgid "There is nothing to copy to this week. Choose another week."
 msgstr "Bu haftaya kopyalanacak bir şey yok. Başka bir hafta seçin."

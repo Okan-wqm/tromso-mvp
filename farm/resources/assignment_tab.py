@@ -3,12 +3,16 @@ same targets, the same rules, one page format). Each is a Resource of core.crud 
 model (farm.models.assignment.TargetedAssignment), the table it assigns and that table's words (`kind`). The list, the
 dialog that writes a row per unit chosen, the rows' write path (farm/feeding/assignments.py) and the count of the fish
 each row applies to today (the one resolver, farm/feeding/resolve.py) are written once, here."""
+from functools import reduce
+from operator import or_
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Case, F, Q, When
 from django.urls import reverse
 from django.utils.translation import gettext as _, ngettext
 
+from core import sealing
 from core.crud import CreateView, done, filter_by, offered
 
 from ..feeding import assignments
@@ -83,10 +87,16 @@ class AssignmentTab:
 
     @classmethod
     def queryset(cls):
+        """The newest first; a row whose first day is withheld from the person (core.sealing.withheld_days) before them all:
+        its place among the others would tell the day."""
         subject = cls.model.SUBJECT
+        withheld = [Q(unit_id=unit, valid_from__gte=first, valid_from__lte=min(last, today))
+                    for unit, cells in sealing.hidden_cells(cls.model).items() for first, last, today in cells]
+        newest = (Case(When(reduce(or_, withheld), then=None), default=F('valid_from')).desc(nulls_first=True)
+                  if withheld else '-valid_from')
         return (super().queryset().select_related(f'{subject}__species', 'unit__production_department__site',
                                                   'batch__species')
-                .order_by('-valid_from', 'group_id', 'unit__code'))
+                .order_by(newest, 'group_id', 'unit__code'))
 
     @classmethod
     def filter_list(cls, request, objects):

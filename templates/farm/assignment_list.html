@@ -55,8 +55,8 @@
         <td>{{ row.scope.label }}</td>
         <td>{% if row.unit %}{{ row.unit.code }}{% if row.unit.is_deleted %} <span class="badge badge-voided">{{ fw.deleted }}</span>{% endif %}<span class="row-sub">{{ row.unit.production_department.name }}{% if row.unit.production_department.site %} · {{ row.unit.production_department.site.name }}{% endif %}</span>{% else %}<span class="muted">{{ fw.wherever_it_is }}</span>{% endif %}</td>
         <td>{% if row.batch %}{{ row.batch.code }}{% if row.batch.is_deleted %} <span class="badge badge-voided">{{ fw.voided }}</span>{% endif %}<span class="row-sub">{{ row.batch.species.common_name }}</span>{% else %}<span class="muted">{{ fw.whatever_is_in_it }}</span>{% endif %}</td>
-        <td class="nowrap">{{ row.valid_from|date:"DATE_FORMAT" }}</td>
-        <td class="nowrap">{% if row.valid_until %}{{ row.valid_until|date:"DATE_FORMAT" }}{% else %}<span class="muted">{{ fw.open }}</span>{% endif %}{% if row.valid_until and row.valid_until < today %}<span class="row-sub">{{ fw.ended }}</span>{% elif row.valid_from > today %}<span class="row-sub">{{ fw.starts_later }}</span>{% endif %}</td>
+        <td class="nowrap">{{ row.said_from }}</td>
+        <td class="nowrap">{% if row.valid_until %}{{ row.said_until }}{% else %}<span class="muted">{{ fw.open }}</span>{% endif %}{% if row.valid_until and row.valid_until < today %}<span class="row-sub">{{ fw.ended }}</span>{% elif row.valid_from > today %}<span class="row-sub">{{ fw.starts_later }}</span>{% endif %}</td>
         <td class="num">{% with fish=feeds_now|lookup:row.pk %}{% if fish %}{{ fish|fish }}{% else %}<span class="muted">{{ fw.no_fish }}</span>{% endif %}{% endwith %}</td>
         <td class="row-actions">
           {% if can_change %}<a class="icon-button" href="{% url edit_name row.pk %}" data-modal title="{{ fw.edit }}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{{ fw.edit }}</span></a>{% endif %}

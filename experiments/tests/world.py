@@ -381,6 +381,44 @@ def build_booked_ahead(cls):
     cls.ahead_experiment = experiment
 
 
+def build_standing(cls):
+    """A tank in Bergen's hall, T-07, as any farm tank is fed (EXP-LATE-1): 400 salmon stocked 30 days back, the open
+    protocol assigned to it from then on with no last day, a temperature profile likewise, fed yesterday. The same farm
+    is then read with and without a trial without a diet of its own on it (build_standing_trial)."""
+    from farm.models import (
+        ProtocolAssignment, TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint,
+    )
+    cls.standing_tank = make_unit('T-07', cls.hall)
+    cls.standing_batch = stock_fish(cls.boss, cls.standing_tank, 400, '60', days_ago=30, species=cls.salmon)
+    cls.profile = TemperatureProfile.objects.create(name='Hall profile', species=cls.salmon, status='active')
+    for weight, temperature in ((0, '11'), (5000, '11')):
+        TemperatureProfilePoint.objects.create(profile=cls.profile, weight_g=Decimal(weight), temperature_c=Decimal(temperature))
+    began = cls.today - timedelta(days=45)
+    cls.standing_row = ProtocolAssignment.objects.create(protocol=cls.protocol, unit=cls.standing_tank, valid_from=began)
+    cls.standing_profile_row = TemperatureProfileAssignment.objects.create(profile=cls.profile, unit=cls.standing_tank,
+                                                                           valid_from=began)
+    with withdrawal_gate.opened('test fixture: a feeding written straight in the database'):
+        FeedingRecord.objects.create(unit=cls.standing_tank, date=cls.today - timedelta(days=1), feed=cls.plan_feed,
+                                     amount_kg=Decimal('0.2'))
+
+
+def build_standing_trial(cls, first, last, tank=None, status='running'):
+    """A confidential trial without a diet of its own (Z: its factor is not the feed) that holds `tank` (build_standing's)
+    from `first` to `last`: its fish eat by the farm's own table, whose row no one touches. Its texts carry the canary."""
+    experiment = Experiment.objects.create(
+        code=next_code(Experiment, f'E-{cls.today.year}-'), name='XQZ density trial SQZ', site=cls.site, species=cls.salmon,
+        duration_days=(last - first).days, starts_on=first, hypothesis='XQZ density SQZ DQZ', primary_endpoint='bfcr',
+        notes='XQZ density')
+    group = ExperimentGroup.objects.create(experiment=experiment, name='XQZ dense group SQZ DQZ')
+    ReplicateUnit.objects.create(replicate=Replicate.objects.create(group=group, number=1), unit=tank or cls.standing_tank,
+                                 from_on=first, until_on=last)
+    # started past the service, as build_sealed
+    Experiment.objects.filter(pk=experiment.pk).update(status=status, allocation_method='manual',
+                                                       allocation_note='XQZ by hand SQZ')
+    Member.objects.create(experiment=experiment, user=cls.lead, role='lead')
+    return experiment
+
+
 def sealed_ids(cls):
     """{model label: [pk]} of every record of X and on its cells: what a route is tried with in place of its argument."""
     rows = [cls.experiment, cls.factor, cls.level, cls.group, *cls.replicates, *cls.placements, cls.booking,

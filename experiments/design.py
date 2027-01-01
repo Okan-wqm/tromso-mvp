@@ -298,11 +298,12 @@ def check_places(design):
                 'system': system.name, 'groups': ', '.join(sorted(names))}, system.name)
 
 
-def _period(first, last):
-    if last is None:
-        return _('from %(first)s, with no last day') % {'first': date_format(first, 'DATE_FORMAT')}
-    return _('%(first)s to %(last)s') % {'first': date_format(first, 'DATE_FORMAT'),
-                                          'last': date_format(last, 'DATE_FORMAT')}
+def _period(assignment):
+    """The days of an assignment as the person who reads the finding may read them (TargetedAssignment.said)."""
+    days = {'first': assignment.said_from, 'last': assignment.said_until}
+    if 'valid_from' in assignment.withheld:
+        return (_('%(first)s, until %(last)s') if days['last'] else _('%(first)s, with no last day')) % days
+    return (_('%(first)s to %(last)s') if days['last'] else _('from %(first)s, with no last day')) % days
 
 
 def feeding_conflicts(entries):
@@ -321,7 +322,7 @@ def feeding_conflicts(entries):
             if assignment.valid_from > last or (assignment.valid_until or first) < first:
                 continue
             values = {'tank': unit.code, 'protocol': assignment.protocol.name,
-                      'period': _period(assignment.valid_from, assignment.valid_until), 'group': group}
+                      'period': _period(assignment), 'group': group}
             if assignment.batch_id:
                 values['batch'] = assignment.batch.code
                 yield Finding(ERROR, 'batch_assignment', _('%(tank)s feeds batch %(batch)s by %(protocol)s (%(period)s): a '

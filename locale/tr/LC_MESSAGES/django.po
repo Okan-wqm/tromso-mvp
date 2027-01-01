@@ -1930,7 +1930,7 @@ msgstr "%(label)s: güncel veri yok"
 
 #, python-format
 msgid "%(label)s: no recent data, %(age)s old"
-msgstr "%(label)s: güncel veri yok, %(age)s önceki"
+msgstr "%(label)s: güncel veri yok, son değer %(age)s önce"
 
 #, python-format
 msgid "%(label)s: none in the last year"
@@ -2399,6 +2399,14 @@ msgid "%(place)s: %(what)s, %(severity)s (what was measured during confidential 
 msgstr "%(place)s: %(what)s, %(severity)s (gizli çalışma sırasında ölçülenler gösterilmiyor)"
 
 #, python-format
+msgid ""
+"%(place)s: the oxygen probe %(probe)s is silent; the oxygen is measured otherwise (by hand or by "
+"another probe)."
+msgstr ""
+"%(place)s: oksijen sondası %(probe)s veri göndermiyor; oksijen başka yolla ölçülüyor (elle ya da "
+"başka bir sondayla)."
+
+#, python-format
 msgid "%(planned)s planned"
 msgstr "%(planned)s planlandı"
 
@@ -2421,14 +2429,6 @@ msgid "%(point)s is inactive: it takes no new samples."
 msgstr "%(point)s pasif: yeni numune almaz."
 
 #, python-format
-msgid ""
-"%(probe)s: the oxygen probe is silent; the oxygen is measured otherwise (by hand or by another "
-"probe)."
-msgstr ""
-"%(probe)s: oksijen sondası veri göndermiyor; oksijen başka yolla ölçülüyor (elle ya da başka bir "
-"sondayla)."
-
-#, python-format
 msgid "%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed."
 msgstr "%(probes)s. Her birini kalibre edin ve kanalına kaydedin; hiçbir şeyi değiştirmek gerekmese de."
 
@@ -2448,11 +2448,11 @@ msgstr[1] "%(protocol)s: %(sfr)s %(said)s, %(meals)s öğün"
 
 #, python-format
 msgid "%(quantity)s: %(value)s, above %(threshold)s"
-msgstr "%(quantity)s: %(value)s, %(threshold)s üstünde"
+msgstr "%(quantity)s: %(value)s, eşiğin üstünde (%(threshold)s)"
 
 #, python-format
 msgid "%(quantity)s: %(value)s, below %(threshold)s"
-msgstr "%(quantity)s: %(value)s, %(threshold)s altında"
+msgstr "%(quantity)s: %(value)s, eşiğin altında (%(threshold)s)"
 
 #, python-format
 msgid "%(quantity)s: %(value)s, changed by more than %(threshold)s in %(seconds)d s"
@@ -3192,6 +3192,14 @@ msgstr ""
 #, python-format
 msgid "%(unit)s · %(batch)s: %(fish)s fish at %(weight)s on %(date)s (%(start)s)."
 msgstr "%(unit)s · %(batch)s: %(date)s tarihinde %(weight)s ağırlığında %(fish)s balık (%(start)s)."
+
+#, python-format
+msgid "%(unit)s, from %(place)s"
+msgstr "%(unit)s, %(place)s noktasından"
+
+#, python-format
+msgid "%(unit)s, from its system"
+msgstr "%(unit)s, sisteminden"
 
 #, python-format
 msgid "%(unit)s: %(fish)d fish counted on %(date)s, where the regulation asks for %(least)d in this week."
@@ -28132,6 +28140,9 @@ msgstr "Girdikleriniz kaydedilmedi."
 msgid "What you entered was NOT saved — enter it again."
 msgstr "Girdikleriniz KAYDEDİLMEDİ — yeniden girin."
 
+msgid "What, in parts"
+msgstr "Ne, parçalar halinde"
+
 msgid "When"
 msgstr "Ne zaman"
 
@@ -29105,6 +29116,13 @@ msgstr ""
 "%(scale)s ölçülen bir pH yalnızca 5 ‰ ve üzeri deniz suyu için alınır (tuz eklenmiş tatlı su için"
 " değil); prob NBS/NIST tamponlarıyla kalibre edildiyse kanalın pH ölçeğini NBS yapın"
 
+msgid ""
+"a pH on the total, the seawater or the free scale is taken for sea water of 5 ‰ or more only: "
+"check the salinity, or give the pH on the NBS scale"
+msgstr ""
+"toplam, deniz suyu veya serbest ölçekteki bir pH yalnızca 5 ‰ ve üzeri deniz suyu için kabul "
+"edilir: tuzluluğu kontrol edin veya pH’yi NBS ölçeğinde girin"
+
 msgid "a restricted batch"
 msgstr "kısıtlı bir parti"
 
@@ -29125,6 +29143,16 @@ msgstr "bir tedavi"
 
 msgid "a unit or a loop"
 msgstr "bir birim veya döngü"
+
+msgid "a value is missing or is no number: check what was entered"
+msgstr "bir değer eksik veya sayı değil: girilenleri kontrol edin"
+
+msgid ""
+"a value is outside what the formulas hold for: check the temperature, the salinity, the "
+"alkalinity and the conductivity"
+msgstr ""
+"bir değer formüllerin geçerli olduğu aralığın dışında: sıcaklığı, tuzluluğu, alkaliniteyi ve "
+"iletkenliği kontrol edin"
 
 msgid "a value the chart needs is missing"
 msgstr "grafiğin gerektirdiği bir değer eksik"
@@ -29714,6 +29742,10 @@ msgstr "teslimat kayıtları"
 
 msgid "device"
 msgstr "cihaz"
+
+msgctxt "alarm step"
+msgid "device clocks"
+msgstr "cihaz saatleri"
 
 msgid "device state"
 msgstr "cihaz durumu"
@@ -30329,6 +30361,10 @@ msgstr "grup düzeyleri"
 msgid "half way"
 msgstr "orta nokta"
 
+msgctxt "alarm step"
+msgid "handed over"
+msgstr "devir"
+
 msgid "handling acknowledgement"
 msgstr "elleçleme onayı"
 
@@ -30470,6 +30506,13 @@ msgstr "depo işlemi"
 
 msgid "inventory operations"
 msgstr "depo işlemleri"
+
+msgid ""
+"ionic strength above 0.5, outside what the fresh-water formulas hold for: check the conductivity "
+"and its unit (µS/cm), and give the salinity if it is sea water"
+msgstr ""
+"iyonik şiddet 0,5’in üzerinde, tatlı su formüllerinin geçerli olduğu aralığın dışında: "
+"iletkenliği ve birimini (µS/cm) kontrol edin; su deniz suyuysa tuzluluğu girin"
 
 msgid "it did not meet the rule of the day it was closed"
 msgstr "kapatıldığı gün geçerli olan kuralı karşılamadı"
@@ -30878,6 +30921,13 @@ msgstr "saat kaydedilmemiş"
 msgid "no value of %(values)s"
 msgstr "şu değerler yok: %(values)s"
 
+msgid ""
+"no water has this pH with so little alkalinity: check the pH, the alkalinity and, where it is "
+"given, the phosphate"
+msgstr ""
+"hiçbir su bu kadar düşük alkaliniteyle bu pH’ye sahip olamaz: pH’yi, alkaliniteyi ve girildiyse "
+"fosfatı kontrol edin"
+
 msgid "no withdrawal of these fish any more"
 msgstr "bu balıklar için artık arınma süresi yok"
 
@@ -30938,6 +30988,10 @@ msgstr "çizelgenin aralığında ulaşılmaz (4 ile 12,5)"
 
 msgid "nothing"
 msgstr "hiçbir şey"
+
+msgctxt "alarm step"
+msgid "notify"
+msgstr "bildirim"
 
 msgid "now"
 msgstr "şimdi"
@@ -31269,6 +31323,10 @@ msgstr "kalite bayrağı"
 msgid "quality flags"
 msgstr "kalite bayrakları"
 
+msgctxt "alarm step"
+msgid "queues"
+msgstr "kuyruklar"
+
 msgid "rainbow trout"
 msgstr "gökkuşağı alabalığı"
 
@@ -31400,6 +31458,10 @@ msgstr "saniye"
 msgid "see the alarm list"
 msgstr "alarm listesine bakın"
 
+msgctxt "alarm step"
+msgid "send"
+msgstr "gönderme"
+
 msgid "sensitivity test"
 msgstr "duyarlılık testi"
 
@@ -31418,6 +31480,10 @@ msgstr "sensör kimlik bilgileri"
 msgid "sensor event to mirror"
 msgstr "yansıtılacak sensör olayı"
 
+msgctxt "alarm step"
+msgid "sensor events"
+msgstr "sensör olayları"
+
 msgid "sensor events to mirror"
 msgstr "yansıtılacak sensör olayları"
 
@@ -31426,6 +31492,10 @@ msgstr "sensör okuması"
 
 msgid "sensor readings"
 msgstr "sensör okumaları"
+
+msgctxt "alarm step"
+msgid "sensor rules"
+msgstr "sensör kuralları"
 
 msgid "shared a unit"
 msgstr "bir birimi paylaştı"
@@ -31742,6 +31812,9 @@ msgstr "birimin kendi su hacmi, ölçülerinden ve su derinliğinden: sisteminin
 msgid "the unit’s water volume, from its size and water depth"
 msgstr "birimin su hacmi, ölçülerinden ve su derinliğinden"
 
+msgid "the values are too large for the chart: check the alkalinity, the pH and the target"
+msgstr "değerler grafik için çok büyük: alkaliniteyi, pH’yi ve hedefi kontrol edin"
+
 msgid "the view chosen on this screen"
 msgstr "bu ekranda seçilen görünüm"
 
@@ -31761,6 +31834,11 @@ msgstr "tüm saha"
 
 msgid "the whole year"
 msgstr "tüm yıl"
+
+msgid ""
+"these values give no result together: check the temperature, the salinity, the pH and the "
+"alkalinity"
+msgstr "bu değerler birlikte bir sonuç vermiyor: sıcaklığı, tuzluluğu, pH’yi ve alkaliniteyi kontrol edin"
 
 msgid "this card’s own scale"
 msgstr "ölçek bu karta özgü"
@@ -31965,6 +32043,10 @@ msgstr "%(value)s altı uyarı"
 #, python-format
 msgid "warning limit %(bound)s"
 msgstr "uyarı sınırı %(bound)s"
+
+msgctxt "alarm step"
+msgid "water"
+msgstr "su"
 
 msgid "water freshness"
 msgstr "su tazeliği"

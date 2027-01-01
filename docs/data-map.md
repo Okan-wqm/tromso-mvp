@@ -171,7 +171,7 @@ The outbox: one alarm for one person through one channel at one level, queued by
 - **read**: alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_notifications
 - **constraints**: uq_alarm_notifications_once (unique: alarm, recipient, channel, level); uq_alarm_notifications_snooze_once (unique: shelve, recipient, channel, kind); uq_alarm_notifications_round_once (unique: alarm, recipient, channel, round); chk_alarm_notifications_kind (check); chk_alarm_notifications_channel (check); chk_alarm_notifications_level (check)
-- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_alarm_handed_over.py`, `experiments/tests/test_review.py` and 20 more
+- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_alarm_handed_over.py`, `experiments/tests/test_review.py` and 21 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -438,7 +438,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 60 more
+- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 61 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -452,7 +452,8 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 | site_id | uuid | yes | sites (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, config, sensors | alarms, config, sensors |
 | production_department_id | uuid | yes | production_departments (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, config, sensors | alarms, config, sensors |
 | opened_at | timestamp with time zone |  |  | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, config, farm/water, sensors | alarms, config, farm/water, sensors |
-| summary | varchar(300) |  |  | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, config, core, core/templatetags, farm/harvest, farm/water, inventory | alarms, config, core, core/templatetags, farm/harvest, farm/water, inventory |
+| summary | varchar(300) |  |  | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, core, core/templatetags, farm/harvest, inventory | alarms, core, core/templatetags, farm/harvest, inventory |
+| words | jsonb | yes |  | system: not editable: set by the code | alarms | alarms |
 | unit_id | uuid | yes | tanks (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, core, sensors | alarms, core, sensors |
 | system_id | uuid | yes | systems (PROTECT) | system: written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once) | alarms, sensors | alarms, sensors |
 
@@ -497,7 +498,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 237 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 240 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1433,7 +1434,7 @@ Feed given to one unit on one day: the farm's feeding record.
 | date | date |  |  | FeedingForm, FeedingRoundForm | experiments, farm/feeding, farm/handling, farm/health, farm/models, farm/resources, farm/stock, inventory, reports/compute | experiments, farm/feeding, farm/handling, farm/health, farm/resources, inventory, reports/compute |
 | time | time | yes |  | FeedingForm, FeedingRoundForm | farm/feeding, farm/handling | farm/feeding, farm/handling |
 | feed_id | uuid |  | feeds (PROTECT) | FeedingForm, FeedingRowForm | farm/feeding, farm/health, farm/resources, inventory | farm/feeding, farm/health, farm/resources, inventory |
-| target | varchar(12) |  |  | FeedingForm | core, core/database, experiments, farm, farm/calculator, farm/feeding, farm/handling, farm/stock, farm/water, monitoring/widgets, sensors, sensors-ingest/src, sensors/models | core, core/database, experiments, farm, farm/calculator, farm/feeding, farm/handling, farm/stock, farm/water, monitoring/widgets, sensors |
+| target | varchar(12) |  |  | FeedingForm | alarms, core, core/database, experiments, farm, farm/calculator, farm/feeding, farm/handling, farm/stock, farm/water, monitoring/widgets, sensors, sensors-ingest/src, sensors/models | core, core/database, experiments, farm, farm/calculator, farm/feeding, farm/handling, farm/stock, farm/water, monitoring/widgets, sensors |
 | amount_kg | numeric(10, 3) |  |  | FeedingForm, FeedingRowForm | experiments, farm, farm/feeding, farm/models, farm/water, inventory | experiments, farm, farm/feeding, farm/water, inventory |
 | meals | smallint | yes |  | FeedingForm, FeedingRoundForm | experiments, farm, farm/feeding, farm/resources, farm/templatetags, monitoring/widgets, monitoring/widgets/next | experiments, farm, farm/feeding, farm/resources, farm/templatetags, monitoring/widgets, monitoring/widgets/next |
 | feeder_id | uuid | yes | equipment (PROTECT) | FeedingForm | farm/feeding | farm/feeding |
@@ -4109,7 +4110,7 @@ A category the authority takes a loss under, from its code list ("tapskategorier
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | kind | varchar(10) |  |  | LossCategoryForm › Category | crud, reports | the read page of loss categories, crud, reports |
 | name | varchar(100) |  |  | LossCategoryForm › Category | crud, reports | the read page of loss categories, crud, reports |
-| words | varchar(500) |  |  | LossCategoryForm › Category | core, crud, experiments, farm, farm/feeding, farm/resources, farm/water, inventory, knowledge, monitoring, monitoring/widgets, reports, sensors, tasks | the read page of loss categories, core, crud, experiments, farm, farm/feeding, farm/resources, farm/water, inventory, knowledge, monitoring, monitoring/widgets, reports, sensors, tasks |
+| words | varchar(500) |  |  | LossCategoryForm › Category | reports | the read page of loss categories, reports |
 | official_code | varchar(50) |  |  | LossCategoryForm › Category | reports, reports/compute | the read page of loss categories, reports, reports/compute |
 
 <a id="reportslossplacement"></a>
@@ -4368,7 +4369,7 @@ A time a rule held for a channel: when it opened and closed and the furthest val
 - **read**: sensors.views.alarm_events (`/sensors/alarm-events/`); sensors.views.home (`/sensors/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_alarm_event
 - **constraints**: uq_sensors_alarm_event_open (unique: rule, channel_no); chk_sensors_alarm_event_period (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 19 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 20 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4393,7 +4394,7 @@ When a channel needs a look: no fresh value, its device offline, above or below 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_alarm_rule
 - **forms**: `AlarmRuleForm`
 - **constraints**: chk_sensors_alarm_rule_scope (check); chk_sensors_alarm_rule_kind (check); chk_sensors_alarm_rule_severity (check); chk_sensors_alarm_rule_quantity (check); chk_sensors_alarm_rule_threshold (check); chk_sensors_alarm_rule_numbers (check); chk_sensors_alarm_rule_default (check); uq_sensors_alarm_rule_default (unique: quantity)
-- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 24 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 25 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

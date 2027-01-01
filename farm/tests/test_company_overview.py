@@ -29,6 +29,11 @@ from .test_stock import make_unit
 from .test_water import WaterTestCase
 
 
+def code_of(row):
+    """A row of the Sites plate says its site's code first under the name."""
+    return row['sub'].split(' · ')[0]
+
+
 class CompanyFixture(WaterTestCase):
     """Bergen (two stocked units, a critical and a warning oxygen), Tromsø (one stocked cage), Alta (inactive, empty)."""
 
@@ -145,7 +150,7 @@ class CompanyOverviewTests(CompanyFixture):
         when the water chip says a point's value or "Not measured"."""
         moment = timezone.now()
         found = {row['site'].code: row['attention'] for row in overview(self.admin, moment)['sites']['rows']}
-        rows = {row['code']: row for row in overview_props(self.admin, moment)['sites']['rows']}
+        rows = {code_of(row): row for row in overview_props(self.admin, moment)['sites']['rows']}
         for code, row in rows.items():
             said = attention_said(found[code], alarms=False)
             if said:
@@ -182,7 +187,7 @@ class CompanyOverviewTests(CompanyFixture):
         Alarm.objects.create(source=Source.SYSTEM, parameter='sensors_failed', severity=Severity.CRITICAL, site=None,
                              opened_at=timezone.now(), summary='The live water values (the sensors) cannot be read.')
         moment = timezone.now()
-        rows = {row['code']: row for row in overview_props(self.admin, moment)['sites']['rows']}
+        rows = {code_of(row): row for row in overview_props(self.admin, moment)['sites']['rows']}
         for code in ('AL', 'BG', 'TR'):
             self.assertEqual(rows[code]['alarms']['figure'], '1', code)
             self.assertIn('1 of them for the whole farm', rows[code]['alarms']['sub'], code)
@@ -250,7 +255,7 @@ class CompanyOverviewPageTests(CompanyFixture):
                 self.assertEqual(re.findall(r'data-block="(\w+)"', classic.content.decode()),
                                  ['today', 'sites', 'alarms', 'people', 'upcoming', 'feed', 'messages', 'activity', 'knowledge'])
                 said = [tile.get(key) for block in ('today', 'people') for tile in board[block]['tiles'] for key in ('label', 'figure', 'sub', 'sub2', 'source')]
-                said += [row[key] for row in board['sites']['rows'] for key in ('name', 'code', 'type', 'units', 'biomass', 'onSite')]
+                said += [row[key] for row in board['sites']['rows'] for key in ('name', 'sub', 'units', 'biomass', 'onSite')]
                 said += [row['water']['text'] for row in board['sites']['rows'] if row['water']]
                 said += [row['alarms'][key] for row in board['sites']['rows'] for key in ('figure', 'sub')]
                 said += [item['text'] for item in board['upcoming']['items']] + [board['upcoming']['notSetUp']]
@@ -278,7 +283,7 @@ class CompanyOverviewPageTests(CompanyFixture):
         props = props_of(self.client.get(reverse('home'), {'ui': 'next'}).content.decode(), 'company')
         for name in ('sites', 'alarms', 'people', 'upcoming', 'feed', 'messages', 'activity', 'knowledge'):
             self.assertIsNotNone(props[name], name)
-        rows = {row['code']: row for row in props['sites']['rows']}
+        rows = {code_of(row): row for row in props['sites']['rows']}
         self.assertEqual((rows['BG']['units'], rows['BG']['water']['kind'], rows['AL']['units']), ('2', 'critical', '0'))
         person = get_user_model().objects.create_user('sites-only-page', 'sop@example.com')
         person.groups.add(role('Sites only page', 'view_site'))
@@ -296,7 +301,7 @@ class WaterChipTests(CompanyFixture):
         from config.company_props import overview_props
         from farm.water import parameters
         props = overview_props(self.admin)
-        chips = {row['code']: row['water'] for row in props['sites']['rows']}
+        chips = {code_of(row): row['water'] for row in props['sites']['rows']}
         short = str(parameters.get('oxygen_mg_l').short)
         self.assertEqual(chips['BG']['kind'], 'critical')
         self.assertTrue(chips['BG']['text'].startswith(short), chips['BG'])
@@ -304,7 +309,7 @@ class WaterChipTests(CompanyFixture):
         self.assertEqual(chips['AL'], {'kind': 'nodata', 'text': 'Not measured'})
 
     def chips_for(self, person):
-        return {row['code']: row['water'] for row in overview_props(person)['sites']['rows']}
+        return {code_of(row): row['water'] for row in overview_props(person)['sites']['rows']}
 
     def reader_without_alarms(self):
         """A person who may read the sites, the stock and the water, but not the alarms (no backstop from the cards'

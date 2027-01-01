@@ -177,7 +177,7 @@ class CleanerFishMealsTests(CleanerFishTestCase):
         classic = self.client.get(reverse('farm:meal_board'), {'site': self.fjord.pk, 'ui': 'classic'}).content.decode()
         found = {'classic': {}}
         for row in classic.split('<tr')[1:]:
-            code = re.search(r'<td><span class="ui-code">([^<]+)</span>', row)
+            code = re.search(r'<td class="board-fish"><span class="ui-code">([^<]+)</span>', row)
             said = re.search(r'class="ui-pips" role="img" aria-label="([^"]+)"', row)
             if code:
                 found['classic'][code.group(1)] = said.group(1) if said else None

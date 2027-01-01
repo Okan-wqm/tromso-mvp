@@ -870,6 +870,7 @@ SEALED_JOINS = {
     **_joins('alarms/read.py:ended', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('alarms/read.py:history', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('alarms/read.py:listing', ('clearance',), f'an alarm\'s clearance: {SAME_SEAL}'),
+    **_joins('alarms/read.py:through_critical', ('clearance', 'clearance__cleared_at__gte'), f'an alarm\'s clearance: {SAME_SEAL}'),
     **_joins('alarms/services.py:drop_delivered', ('notification__attempts__outcome__in',),
              f'a notification\'s attempts: {SAME_SEAL}'),
     **_joins('alarms/services.py:shelve', ('end',), f'a snooze\'s end: {SAME_SEAL}'),

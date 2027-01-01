@@ -571,7 +571,8 @@
             "unit_removed",
             "merged",
             "device_removed",
-            "water_origin_set"
+            "water_origin_set",
+            "handed_over"
           ],
           "link": null,
           "on_form": [],
@@ -653,6 +654,7 @@
       },
       "tests": [
         "core/tests_data_access.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_review.py",
         "sensors/tests/test_fresh_rule.py",
         "alarms/tests/test_alarms.py",
@@ -1723,6 +1725,7 @@
       },
       "tests": [
         "core/tests_data_access.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_review.py",
         "experiments/tests/world.py",
         "alarms/tests/test_alarms.py",
@@ -2539,6 +2542,7 @@
         "core/tests_newlook_lists.py",
         "core/tests_read_page.py",
         "core/tests_workspaces.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_viewer_without_id.py",
         "alarms/tests/__init__.py",
@@ -4777,6 +4781,7 @@
         "farm/tests/test_site_structure.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water_history_page.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_followed_sealed.py",
         "experiments/tests/test_review.py",
@@ -5773,9 +5778,12 @@
           "how": "system",
           "why": "written by core.sealing.log_access when the record is read",
           "read_by": [
-            "core"
+            "core",
+            "experiments"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "experiments"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -41729,6 +41737,7 @@
         "farm/tests/test_water.py",
         "farm/tests/test_water_crossed.py",
         "farm/tests/test_water_limit_effect.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_water_limit_effect_sealed.py",
         "monitoring/tests/__init__.py",
         "monitoring/tests/test_big.py",
@@ -43006,6 +43015,7 @@
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_minimum.py",
         "reports/tests/test_compute.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_guard_inputs_sealed.py",
@@ -64812,6 +64822,7 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_workspaces.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_review.py",
         "monitoring/tests/test_silent_oxygen.py",
@@ -65422,6 +65433,7 @@
         "core/test_world.py",
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_review.py",
         "monitoring/tests/test_silent_oxygen.py",
@@ -66187,6 +66199,7 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/test_degree_days_sources.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_moved_out.py",
         "experiments/tests/test_review.py",
@@ -67923,6 +67936,7 @@
       "tests": [
         "core/test_world.py",
         "farm/tests/test_unit_without_point.py",
+        "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_heard_sealed.py",
         "monitoring/tests/test_stopped_probe.py",
         "sensors/tests/reduced.py",

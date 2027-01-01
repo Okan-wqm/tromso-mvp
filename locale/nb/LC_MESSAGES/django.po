@@ -1281,6 +1281,10 @@ msgstr[0] "%(days)s fôringsdag uten forventet FCR"
 msgstr[1] "%(days)s fôringsdager uten forventet FCR"
 
 #, python-format
+msgid "%(days)s left"
+msgstr "%(days)s igjen"
+
+#, python-format
 msgid "%(days)s without expiring lots"
 msgstr "%(days)s uten partier som går ut på dato"
 
@@ -1820,6 +1824,10 @@ msgid "%(label)s + %(margin)s %% safety margin = %(used)s"
 msgstr "%(label)s + %(margin)s %% sikkerhetsmargin = %(used)s"
 
 #, python-format
+msgid "%(label)s cannot be evaluated"
+msgstr "%(label)s kan ikke vurderes"
+
+#, python-format
 msgid "%(label)s cannot be evaluated: %(why)s."
 msgstr "%(label)s kan ikke vurderes: %(why)s."
 
@@ -2327,6 +2335,10 @@ msgstr "%(place)s, %(low)s til %(high)s"
 #, python-format
 msgid "%(place)s: %(first)s to %(last)s (%(count)d days)"
 msgstr "%(place)s: %(first)s til %(last)s (%(count)d dager)"
+
+#, python-format
+msgid "%(place)s: %(what)s, %(severity)s (what was measured during confidential work is not shown)"
+msgstr "%(place)s: %(what)s, %(severity)s (det som ble målt under konfidensielt arbeid, vises ikke)"
 
 #, python-format
 msgid "%(planned)s planned"
@@ -8417,6 +8429,9 @@ msgstr "Ledningsevne ved 25 °C (µS/cm, temperaturkompensert)"
 msgid "Conductivity at the water’s temperature (µS/cm, not compensated)"
 msgstr "Ledningsevne ved vannets temperatur (µS/cm, ikke kompensert)"
 
+msgid "Confidential work began or ended there: raised anew for whoever keeps it now"
+msgstr "Konfidensielt arbeid begynte eller sluttet der: utløst på nytt for dem som har ansvaret nå"
+
 #, python-format
 msgid ""
 "Confidential work is done at this place, and these people do not see it: %(names)s. They will not"
@@ -9017,9 +9032,6 @@ msgstr "Dager telt: %(parts)s."
 msgid "Days from the baseline weighing to the final weighing."
 msgstr "Dager fra grunnveiingen til sluttveiingen."
 
-msgid "Days left"
-msgstr "Dager igjen"
-
 msgid "Days of cover"
 msgstr "Dager dekning"
 
@@ -9270,11 +9282,15 @@ msgstr[1] "Varemottak fra %(supplier)s registrert: %(count)d linjer."
 msgid "Delivery recorded: %(count)s fish of %(batch)s from %(unit)s to %(destination)s."
 msgstr "Levering registrert: %(count)s fisk av %(batch)s fra %(unit)s til %(destination)s."
 
-msgid "Delivery time"
-msgstr "Leveringstid"
-
 msgid "Delivery time (days)"
 msgstr "Leveringstid (dager)"
+
+#, python-format
+msgid "Delivery time: %(days)s, %(source)s"
+msgstr "Leveringstid: %(days)s, %(source)s"
+
+msgid "Delivery time: not set"
+msgstr "Leveringstid: ikke satt"
 
 #, python-format
 msgid "Delivery to %(person)s: %(outcome)s"
@@ -15566,8 +15582,9 @@ msgstr ""
 msgid "No amount: difference from confidential work."
 msgstr "Ingen mengde: forskjell fra konfidensielt arbeid."
 
-msgid "No amount: the feed has no delivery time."
-msgstr "Ingen mengde: fôret har ingen leveringstid."
+#, python-format
+msgid "No amount: the feed has no delivery time. It is entered on the feed’s page, %(tab)s › %(field)s."
+msgstr "Ingen mengde: fôret har ingen leveringstid. Den legges inn på fôrets side, %(tab)s › %(field)s."
 
 msgid "No annual duty outside this system this year."
 msgstr "Ingen årlig plikt utenfor dette systemet dette året."
@@ -16492,9 +16509,6 @@ msgstr "Ingenting på lager her"
 msgid "None overdue"
 msgstr "Ingen forfalt"
 
-msgid "None set"
-msgstr "Ikke satt"
-
 msgid "None."
 msgstr "Ingen."
 
@@ -17035,9 +17049,6 @@ msgstr "Ingenting å sammenligne"
 
 msgid "Nothing to draw: no need ahead."
 msgstr "Ingenting å tegne: ikke noe behov framover."
-
-msgid "Nothing to order"
-msgstr "Ingenting å bestille"
 
 msgid "Nothing to plan at this site."
 msgstr "Ingenting å planlegge på denne lokaliteten."
@@ -20687,6 +20698,9 @@ msgstr "Sett mål"
 
 msgid "Set targets on Production plans"
 msgstr "Sett mål under Produksjonsplaner"
+
+msgid "Set the delivery time"
+msgstr "Sett leveringstid"
 
 msgid "Set the status to Closed; the site stays open until that day."
 msgstr "Sett statusen til Stengt; lokaliteten er åpen fram til den dagen."
@@ -29053,6 +29067,10 @@ msgid "and %(kilos)s to the cleaner fish"
 msgstr "og %(kilos)s til rensefisken"
 
 #, python-format
+msgid "and %(level)s on hand after it"
+msgstr "og %(level)s på lager etterpå"
+
+#, python-format
 msgid "and %(more)s more"
 msgstr "og %(more)s til"
 
@@ -29061,9 +29079,6 @@ msgid "and %(more)s more person"
 msgid_plural "and %(more)s more people"
 msgstr[0] "og %(more)s person til"
 msgstr[1] "og %(more)s personer til"
-
-msgid "and back to the reorder level"
-msgstr "og tilbake til bestillingspunktet"
 
 msgid "another text"
 msgstr "en annen tekst"
@@ -31539,7 +31554,6 @@ msgstr[1] "til %(people)s personer"
 msgid "to %(unit)s"
 msgstr "til %(unit)s"
 
-#. Translators: kept on one line, which sets its column's width: short, and the date last.
 #, python-format
 msgid "to cover until %(date)s"
 msgstr "dekker til %(date)s"

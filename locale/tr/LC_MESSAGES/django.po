@@ -1289,6 +1289,10 @@ msgstr[0] "beklenen FCR’si olmayan %(days)s yemleme günü"
 msgstr[1] "beklenen FCR’si olmayan %(days)s yemleme günü"
 
 #, python-format
+msgid "%(days)s left"
+msgstr "%(days)s kaldı"
+
+#, python-format
 msgid "%(days)s without expiring lots"
 msgstr "son kullanma tarihi geçen lotlar olmadan %(days)s"
 
@@ -1835,6 +1839,10 @@ msgid "%(label)s + %(margin)s %% safety margin = %(used)s"
 msgstr "%(label)s + %(margin)s %% güvenlik payı = %(used)s"
 
 #, python-format
+msgid "%(label)s cannot be evaluated"
+msgstr "%(label)s değerlendirilemiyor"
+
+#, python-format
 msgid "%(label)s cannot be evaluated: %(why)s."
 msgstr "%(label)s değerlendirilemiyor: %(why)s."
 
@@ -2341,6 +2349,10 @@ msgstr "%(place)s, %(low)s ile %(high)s arası"
 #, python-format
 msgid "%(place)s: %(first)s to %(last)s (%(count)d days)"
 msgstr "%(place)s: %(first)s - %(last)s (%(count)d gün)"
+
+#, python-format
+msgid "%(place)s: %(what)s, %(severity)s (what was measured during confidential work is not shown)"
+msgstr "%(place)s: %(what)s, %(severity)s (gizli çalışma sırasında ölçülenler gösterilmiyor)"
 
 #, python-format
 msgid "%(planned)s planned"
@@ -8451,6 +8463,9 @@ msgstr "25 °C'de iletkenlik (µS/cm, sıcaklık telafili)"
 msgid "Conductivity at the water’s temperature (µS/cm, not compensated)"
 msgstr "Suyun kendi sıcaklığında iletkenlik (µS/cm, telafisiz)"
 
+msgid "Confidential work began or ended there: raised anew for whoever keeps it now"
+msgstr "Orada gizli çalışma başladı ya da bitti: şimdi sorumlu olanlar için yeniden açıldı"
+
 #, python-format
 msgid ""
 "Confidential work is done at this place, and these people do not see it: %(names)s. They will not"
@@ -9053,9 +9068,6 @@ msgstr "Sayılan günler: %(parts)s."
 msgid "Days from the baseline weighing to the final weighing."
 msgstr "Başlangıç tartımından son tartıma kadar geçen gün sayısı."
 
-msgid "Days left"
-msgstr "Kalan gün"
-
 msgid "Days of cover"
 msgstr "Yeterlilik (gün)"
 
@@ -9311,11 +9323,15 @@ msgstr ""
 "Teslimat kaydedildi: %(unit)s biriminden %(batch)s partisinden %(count)s balık; alıcı: "
 "%(destination)s."
 
-msgid "Delivery time"
-msgstr "Teslim süresi"
-
 msgid "Delivery time (days)"
 msgstr "Teslim süresi (gün)"
+
+#, python-format
+msgid "Delivery time: %(days)s, %(source)s"
+msgstr "Teslim süresi: %(days)s, %(source)s"
+
+msgid "Delivery time: not set"
+msgstr "Teslim süresi: girilmemiş"
 
 #, python-format
 msgid "Delivery to %(person)s: %(outcome)s"
@@ -15631,8 +15647,9 @@ msgstr ""
 msgid "No amount: difference from confidential work."
 msgstr "Miktar yok: gizli çalışmadan gelen fark."
 
-msgid "No amount: the feed has no delivery time."
-msgstr "Miktar yok: yemin teslim süresi yok."
+#, python-format
+msgid "No amount: the feed has no delivery time. It is entered on the feed’s page, %(tab)s › %(field)s."
+msgstr "Miktar yok: yemin teslim süresi yok. Yemin sayfasında girilir: %(tab)s › %(field)s."
 
 msgid "No annual duty outside this system this year."
 msgstr "Bu yıl bu sistemin dışında yıllık bir yükümlülük yok."
@@ -16555,9 +16572,6 @@ msgstr "Burada stok yok"
 msgid "None overdue"
 msgstr "Geciken yok"
 
-msgid "None set"
-msgstr "Girilmedi"
-
 msgid "None."
 msgstr "Yok."
 
@@ -17091,9 +17105,6 @@ msgstr "Karşılaştırılacak bir şey yok"
 
 msgid "Nothing to draw: no need ahead."
 msgstr "Çizilecek bir şey yok: önümüzdeki günlerde ihtiyaç yok."
-
-msgid "Nothing to order"
-msgstr "Sipariş gerekmiyor"
 
 msgid "Nothing to plan at this site."
 msgstr "Bu sahada planlanacak bir şey yok."
@@ -20744,6 +20755,9 @@ msgstr "Hedef belirle"
 
 msgid "Set targets on Production plans"
 msgstr "Hedefleri Üretim planlarında belirleyin"
+
+msgid "Set the delivery time"
+msgstr "Teslim süresini girin"
 
 msgid "Set the status to Closed; the site stays open until that day."
 msgstr "Durumu Kapalı yapın; saha o güne kadar açık kalır."
@@ -29130,6 +29144,10 @@ msgid "and %(kilos)s to the cleaner fish"
 msgstr "ve temizleyici balığa %(kilos)s"
 
 #, python-format
+msgid "and %(level)s on hand after it"
+msgstr "ve sonrasında elde %(level)s"
+
+#, python-format
 msgid "and %(more)s more"
 msgstr "ve %(more)s tane daha"
 
@@ -29138,9 +29156,6 @@ msgid "and %(more)s more person"
 msgid_plural "and %(more)s more people"
 msgstr[0] "ve %(more)s kişi daha"
 msgstr[1] "ve %(more)s kişi daha"
-
-msgid "and back to the reorder level"
-msgstr "ve yeniden sipariş seviyesine döner"
 
 msgid "another text"
 msgstr "başka bir metin"
@@ -31619,7 +31634,6 @@ msgstr[1] "%(people)s kişiye"
 msgid "to %(unit)s"
 msgstr "%(unit)s birimine"
 
-#. Translators: kept on one line, which sets its column's width: short, and the date last.
 #, python-format
 msgid "to cover until %(date)s"
 msgstr "yeteceği son gün: %(date)s"

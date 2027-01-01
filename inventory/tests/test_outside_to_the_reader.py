@@ -27,7 +27,7 @@ from .test_feed_plan import MANIFEST, READER, ConfidentialWorld, FeedPlanWorld, 
 D = Decimal
 COUNTED = 'Fed outside the table on 1 feeding day'
 NOT_COUNTED = 'Estimate partly at the feeding table’s nearest temperature'
-NOTICE = 'planned from an estimate that counted feed given outside the feeding table'
+NOTICE = 'fed at a temperature outside its feeding table'
 
 
 def fed_outside(test, unit, user=None):
@@ -73,7 +73,7 @@ class OutsideToTheReaderTests(FeedPlanWorld, TestCase):
 
     def test_the_notice_names_only_the_batch_fed_outside_the_table(self):
         said = self.said(self.feeder, reverse('inventory:feed_plan'), 'next')
-        self.assertIn(f'1 batch in a unit is {NOTICE}:', said)
+        self.assertIn(f'1 batch was {NOTICE}: its estimated weight is less certain.', said)
         self.assertNotIn(f'T-02 · {self.a.code}: {COUNTED}', said)
 
     def test_the_harvest_pages_say_the_count_to_the_feeding_right_alone(self):

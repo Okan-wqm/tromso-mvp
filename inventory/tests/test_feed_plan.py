@@ -299,7 +299,7 @@ class TodayTests(FeedPlanWorld, TestCase):
                 for look in ('classic', 'next'):
                     html = self.client.get(url, {'ui': look}).content.decode()
                     said = html if look == 'classic' else str(props_of(html, 'list-page'))
-                    self.assertIn('1 batch in a unit is planned at a temperature not measured now:', said, (url, look))
+                    self.assertIn('1 batch is planned at a water temperature not measured now.', said, (url, look))
                     self.assertIn(f'T-05 · {batch.code}: {note}', said, (url, look))
             # beside the batch among those that eat the feed, a warning line of its own
             props = props_of(self.client.get(drill, {'ui': 'next'}).content.decode(), 'list-page')
@@ -316,13 +316,13 @@ class TodayTests(FeedPlanWorld, TestCase):
         self.assertIn('10.0 °C, measured, held', t1['cells']['unit']['sub'])
         self.assertNotIn('alert', t1['cells']['unit'])
 
-    def test_the_rules_line_says_one_day_and_many_days(self):
+    def test_how_it_is_worked_out_says_one_day_and_many_days(self):
         PlatformSettings.objects.update(feed_plan_margin_days=1, feed_plan_default_days=1)
         with override_settings(ISLANDS_MANIFEST=MANIFEST):
             html = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'}).content.decode()
-        self.assertIn('reached and 1 day more; a batch without a target over 1 day, today the first. A delivery is to '
-                      'arrive 1 day before the stock runs out, and a warning comes 7 days before', html)
-        self.assertIn('counted over 1 day, today the first.', html)
+        self.assertIn('reaches its target weight, and 1 day more. A batch without a target over 1 day, today the first.', html)
+        self.assertIn('less the feed’s delivery time and 1 day more. A warning comes 7 days before.', html)
+        self.assertIn('has no target weight: its feed is counted over 1 day.', html)
 
     def test_the_default_days_are_today_and_the_days_after_it(self):
         PlatformSettings.objects.update(feed_plan_default_days=5)
@@ -402,7 +402,7 @@ class PlanTests(FeedPlanWorld, TestCase):
         self.assertEqual(stopped.why, f'Counted to {shown(self.today)} only: No protocol is assigned to these fish.')
         tf2 = self.line(plan, self.tromso, self.f2)
         self.assertEqual((tf2.need_kg, tf2.incomplete, tf2.status, tf2.why),
-                         (D('56.1561'), (stopped,), 'warning', 'Incomplete: a batch here is not counted to its horizon.'))
+                         (D('56.1561'), (stopped,), 'warning', 'Incomplete: the feed of a batch here is not fully counted.'))
         self.assertEqual(self.line(plan, self.bergen, self.f2).incomplete, ())
 
     def test_a_stop_inside_the_safety_margin_is_no_gap(self):
@@ -464,17 +464,17 @@ class PageTests(FeedPlanWorld, TestCase):
             said = html if look == 'classic' else str(props_of(html, 'list-page'))
             # a notice's lines, never its dict's own items (the template reads them by key)
             self.assertNotIn('(&#x27;tone&#x27;', html)
-            self.assertIn(f'<li>T-03 · {self.b.code}</li>' if look == 'classic' else f'T-03 · {self.b.code}', said)
+            self.assertIn(f'<li>T-03 · {self.b.code}</li>' if look == 'classic' else f"'text': 'T-03 · {self.b.code}'", said)
             # the feed's name on one line: its space unbreaking (a dict's text says it as \xa0)
             self.assertIn('Start\xa02' if look == 'classic' else 'Start\\xa02', said)
             for text in ('Order now: the delivery time is longer than the stock lasts.', '31.5 kg',
                          shown(self.ahead(1)), shown(self.ahead(-5)), '5 days', 'this feed', 'supplier',
                          'Never delivered to the store', 'Order within 1 day.',
-                         f'Below the reorder level on {shown(self.ahead(2))}', 'Beyond the horizon', 'Not needed',
-                         'Orders not delivered yet are not counted',
-                         'has no target weight: counted over 4 days, today the first.',
-                         f'T-03 · {self.b.code}', 'and 2 days more; a batch without a target over 4 days',
-                         'Set targets on Production plans', drill):
+                         f'Below the reorder level on {shown(self.ahead(2))}', 'Enough for the days planned', 'Not needed',
+                         'Not counted', 'Orders not delivered yet: the store knows them when they are received.',
+                         'has no target weight: its feed is counted over 4 days.',
+                         f'T-03 · {self.b.code}', 'and 2 days more. A batch without a target over 4 days',
+                         'Set target', drill):
                 self.assertIn(text, said, (look, text))
             # the charts: the shared charts island (core/chartprops.py), after the list, a chart per row with a need
             # (Tromso's Start 2 has none), its projected stock a day at a time on a time axis of whole days
@@ -562,7 +562,7 @@ class PageTests(FeedPlanWorld, TestCase):
             self.assertContains(self.client.get(page, {'ui': look}), f'href="{self.url}"')
         props = props_of(self.client.get(reverse('farm:productionplan_list'), {'ui': 'next'}).content.decode(),
                          'list-page')
-        self.assertIn(self.url, str(props['notices']))
+        self.assertIn(self.url, str(props['foot']))
         menu = self.client.get(reverse('inventory:storage')).content.decode()
         self.assertIn(f'href="{self.url}"', menu)
 
@@ -583,7 +583,7 @@ class PageTests(FeedPlanWorld, TestCase):
     def test_cleaner_fish_beside_production_fish_are_said_not_counted(self):
         for look in ('classic', 'next'):
             html = self.client.get(self.url, {'ui': look}).content.decode()
-            self.assertIn('The feed of cleaner fish kept beside production fish is not counted yet.',
+            self.assertIn('Nor the feed of cleaner fish kept beside production fish.',
                           html if look == 'classic' else str(props_of(html, 'list-page')))
 
     def test_cleaner_fish_alone_in_a_tank_are_its_fish_and_their_feed_is_planned(self):
@@ -905,15 +905,15 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
         self.assertEqual(self.pages(*urls), before)
         rows = {row['key']: row for row in before[(urls[0], 'next')][0]['table']['rows']}
         self.assertIsNone(rows[f'{self.tromso.pk}-{self.f1.pk}']['status'])                  # OK
-        # the work's team reads it: every Tromso row is not counted to its horizon, and the notice names the batch
+        # the work's team reads it: every Tromso row says its feed is not fully counted, and the notice names the batch
         self.client.force_login(self.lead)
         props = self.client.get(urls[0], {'ui': 'next'}).context['props']
         rows = {row['key']: row for row in props['table']['rows']}
         self.assertEqual(rows[f'{self.tromso.pk}-{self.f1.pk}']['status'], feed_plan.WARNING)
         self.assertEqual(rows[f'{self.tromso.pk}-{self.f1.pk}']['cells']['status']['sub'],
-                         ['Incomplete: a batch here is not counted to its horizon.'])
+                         ['Incomplete: the feed of a batch here is not fully counted.'])
         incomplete = next(notice for notice in props['notices'] if notice['key'] == 'incomplete')
-        self.assertIn(f'T-07 · {batch.code}', ' '.join(incomplete['items']))
+        self.assertIn(f'T-07 · {batch.code}', ' '.join(item['text'] for item in incomplete['which']['items']))
 
     def test_an_outsider_is_not_warned_of_a_sealed_batch_at_a_stand_in_temperature(self):
         # Review REVIEW-3 F3-3: T-06, the work's, eats Grower 4 at a stand-in temperature (nothing measured there). A
@@ -938,7 +938,7 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
         for look in ('classic', 'next'):
             props = self.client.get(self.drill, {'ui': look}).context['props']
             standing = next(notice for notice in props['notices'] if notice['key'] == 'stand-in')
-            self.assertEqual([item.partition(':')[0] for item in standing['items']], [f'T-06 · {batch.code}'])
+            self.assertEqual([item['text'].partition(':')[0] for item in standing['which']['items']], [f'T-06 · {batch.code}'])
             eaters = next(section for section in props['sections'] if section['key'] == 'eaters')
             rows = {row['key']: row for row in eaters['rows']}
             self.assertNotIn('confidential', rows)
@@ -964,7 +964,7 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
                     row['cells']['status'], days)
 
         before = judged(self.user)
-        self.assertEqual(before[:3], ('Beyond the horizon', '–', None))
+        self.assertEqual(before[:3], ('Enough for the days planned', '–', None))
         self.stock_the_work(self.t6)
         planner = judged(self.user)
         self.assertEqual(planner[:3], (shown(self.ahead(3)), shown(self.ahead(0)), feed_plan.CRITICAL))

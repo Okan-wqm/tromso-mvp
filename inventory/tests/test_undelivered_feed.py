@@ -42,9 +42,10 @@ class UndeliveredFeedTests(StoreTestCase):
         self.fed('20', 2)
         self.assertEqual(self.undelivered(), [(self.bergen, self.feed, D(32), self.day(3))])
         page = self.client.get(reverse('inventory:storage'))
-        self.assertContains(page, f'{quantity(D(32))} of {self.feed} fed at Bergen since {shown_date(self.day(3))}, and '
-                                  f'none of it was ever delivered to the store: the store is {quantity(D(32))} short '
-                                  'of it. Record its delivery, dated on or before that day.')
+        for said in ('1 feed was fed that was never delivered to the store: record its delivery.',
+                     f'{quantity(D(32))} of {self.feed} at Bergen since {shown_date(self.day(3))}',
+                     'Date the delivery on or before that day. Until then the store is short of it.'):
+            self.assertContains(page, said)
         # its feedings are linked only for who may read them (COR-7)
         link = f'{reverse("farm:feeding_records")}?feed={self.feed.pk}'
         self.assertNotContains(page, link)
@@ -66,7 +67,7 @@ class UndeliveredFeedTests(StoreTestCase):
         self.assertEqual(self.undelivered(summary), [])
         [record] = summary.site_items
         self.assertEqual((record.item.feed, record.uncovered, record.uncovered_since), (self.feed, D(12), self.day(3)))
-        self.assertContains(self.client.get(reverse('inventory:storage')), 'beyond the recorded stock since')
+        self.assertContains(self.client.get(reverse('inventory:storage')), '1 item was fed beyond what the store had: record the missing delivery.')
 
     def test_a_delivery_dated_before_the_feeding_covers_it(self):
         self.receive('3000', days_ago=10)

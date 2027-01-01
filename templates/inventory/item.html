@@ -14,7 +14,7 @@
 </nav>
 {% endif %}
 {% if not days %}
-{% if UI_NEXT %}<div class="ui-empty"><p class="ui-empty-title">{% trans "Nothing recorded for this item yet" %}</p></div>
+{% if UI_NEXT %}{% trans "Nothing recorded for this item yet" as title %}{% trans "A delivery puts stock into a location." as text %}{% include "ui/_empty.html" %}
 {% else %}<div class="empty">{% include "icons/_icon.html" with name="package" %}<h2>{% trans "Nothing recorded for this item yet" %}</h2></div>{% endif %}
 {% else %}
 {% if UI_NEXT %}<div class="ui-plates">{% plate span=12 %}{% include "inventory/_item_days.html" %}{% endplate %}</div>

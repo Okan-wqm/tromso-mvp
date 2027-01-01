@@ -39,6 +39,7 @@ from farm.stock.views import _is_uuid, _refused
 from farm.templatetags.feeding import amount
 
 from . import feed_plan as feed_plan_read, feed_plan_page, read, services
+from .storage_page import overview_notices
 from .forms import (
     CountForm, CountLineFormSet, FoundLotFormSet, IssueForm, ReceiptForm, ReceiptLineFormSet, ReturnForm, TakeForm,
     TransferForm, WriteOffForm, kept_rows, units_of,
@@ -107,7 +108,7 @@ def _overview(request, context):
     emptied = [{'location': location, 'item': item, 'day': day,
                 'url': f'{reverse("inventory:count")}?{urlencode({"location": location.pk, "next": here})}'
                 if context['can_record'] and not location.is_deleted else ''} for location, item, day in found.emptied]
-    return {'summary': found, 'feeding_url': ui.url_open(request.user, FEEDINGS), 'waiting': _waiting(request),
+    return {'summary': found, 'notices_over': overview_notices(found, ui.url_open(request.user, FEEDINGS)), 'waiting': _waiting(request),
             'leftover': left, 'emptied': emptied}
 
 

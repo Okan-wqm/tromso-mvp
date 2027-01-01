@@ -24,8 +24,9 @@ from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import chartprops as C, csvfile, listprops as L, navigation, ui
+from farm.models import Feed
 from farm.models.site import zone_of
-from farm import words
+from farm import recording, words
 from farm.harvest import forecast as forecast_module
 from farm.templatetags.feeding import celsius
 from farm.templatetags.stock import DASH, fish, grams, number
@@ -106,11 +107,26 @@ def growth_url(stay):
 
 
 # ---- the page's words -------------------------------------------------------------------------------------------
-def columns():
-    return [L.column('feed', _('Feed')), L.column('on_hand', _('On hand'), numeric=True),
-            L.column('today', _('Need today'), numeric=True), L.column('need', _('Need to the horizon'), numeric=True),
-            L.column('runs_out', _('Runs out on')), L.column('order_by', _('Order by')),
-            L.column('order', _('To order'), numeric=True), L.column('status', _('Status'))]
+def columns(need):
+    """The plan's columns, each with how its figures are worked out (`need`: the plan's, with the days it was set to count over)."""
+    return [
+        L.column('feed', _('Feed')),
+        L.column('on_hand', _('On hand'), numeric=True, help=_('In the store now. Lots past their expiry date are counted, and named.')),
+        L.column('today', _('Need today'), numeric=True, help=_('What is left of today’s ration: the ration less the feed recorded today.')),
+        L.column('need', _('Need ahead'), numeric=True, help=_(
+            'Every batch’s ration, day by day, of the feed its protocol gives at the weight planned for that day. A fasting day needs none, '
+            'and expected deaths make the need smaller.')),
+        L.column('runs_out', _('Runs out on'), help=_('The day what is on hand at the end of today no longer covers the need.')),
+        L.column('order_by', _('Order by'), help=_(
+            'The day it runs out, less the feed’s delivery time and %(margin)s more. A warning comes %(warning)s before. The delivery time is '
+            'entered on the feed’s page, %(tab)s › %(field)s.') % {
+                'margin': days_text(need.order_margin_days), 'warning': days_text(need.warning_days), 'tab': _('Price and notes'),
+                'field': Feed._meta.get_field('lead_time_days').verbose_name}),
+        L.column('order', _('To order'), numeric=True, help=_(
+            'What the fish here eat over %(days)s from the day an order placed today would arrive. What is missing to the reorder level is '
+            'added, what is on hand is taken off. In whole kilos, rounded up. Lots are eaten first expiring first, and none counts after its expiry. An '
+            'order already under way is not known here: take it off.') % {'days': days_text(need.cover_days)}),
+        L.column('status', _('Status'))]
 
 
 def runs_out_cell(line):
@@ -122,7 +138,7 @@ def runs_out_cell(line):
             said.append(_('%(days)s without expiring lots') % {'days': days_left_text(line, line.usable_days_left)})
     if line.below_reorder is not None:
         said.append(_('Below the reorder level on %(date)s') % {'date': _day(line.below_reorder)})
-    return L.cell(_day(line.runs_out) if line.runs_out else _('Beyond the horizon') if line.needed else _('Not needed'), sub=said)
+    return L.cell(_day(line.runs_out) if line.runs_out else _('Enough for the days planned') if line.needed else _('Not needed'), sub=said)
 
 
 def order_by_cell(line, user):
@@ -143,9 +159,7 @@ def order_cell(line):
     not known here; or a dash and why there is no amount."""
     order = line.to_order
     if order.kg is None:
-        why = {feed_plan.NO_DELIVERY_TIME: _('No amount: the feed has no delivery time. It is entered on the feed’s page, '
-                                             '%(tab)s › %(field)s.') % {
-                   'tab': _('Price and notes'), 'field': line.feed._meta.get_field('lead_time_days').verbose_name},
+        why = {feed_plan.NO_DELIVERY_TIME: _('No amount without a delivery time'),
                feed_plan.NOT_COUNTED: _('No amount: an order is to cover until %(until)s, and a batch here is counted to '
                                         '%(counted)s only.') % {'until': _day(order.until), 'counted': _day(line.counted_to)},
                feed_plan.CONFIDENTIAL: _('No amount: difference from confidential work.')}.get(order.why)
@@ -194,32 +208,26 @@ def days_text(count):
     return ngettext('%(days)d day', '%(days)d days', count) % {'days': count}
 
 
-def rules_line(found):
-    return _('A batch in stock is counted until the day its target weight is reached and %(margin)s more; a batch '
-             'without a target over %(default)s, today the first. A delivery is to arrive %(order)s before the stock '
-             'runs out, and a warning comes %(warning)s before the order-by day. These are set in %(where)s.') % {
-        'margin': days_text(found.margin_days), 'default': days_text(found.default_days),
-        'order': days_text(found.order_margin_days), 'warning': days_text(found.warning_days), 'where': settings_trail()}
-
-
-def order_line(found):
-    return _('To order = what the fish here are to eat over %(days)s from the day an order placed today would arrive, and '
-             'the feed missing to the reorder level after them, less what is on hand; in whole kilos, rounded up. Lots are '
-             'eaten first expiring first, and none counts here after its expiry. An order already under way is not known '
-             'here: take it off. The number of days is set in %(where)s.') % {
-        'days': days_text(found.cover_days), 'where': settings_trail()}
-
-
 def settings_trail():
     return navigation.trail('core.view_platformsettings', _('Platform settings'))
 
 
-def how_line():
-    return _('Projected stock = on hand at the end of today − the need to that day. The need of a day is every batch’s '
-             'ration that day, of the feed its protocol’s band names at the weight the production plan projects for '
-             'it (fasting days give none; the expected mortality lowers the fish). Today counts what is left of '
-             'today’s ration: the ration less the feed recorded today. Order by = the day it runs out − the feed’s '
-             'delivery time − the order margin. Expired lots are counted in the stock, and said.')
+def how(plan, stays):
+    """What explains the plan besides its columns (core.listprops.how): how far ahead it counts, what it leaves out, and, of the person's
+    own reading (`stays`), the fish planned to leave and the margins cut short."""
+    need = plan.need
+    leaving = [f'{stay.label}: {each.said}' for stay in stays if stay.planned is not None for each in stay.planned.departures]
+    short = [f'{stay.label}: {stay.margin_why}' for stay in stays if stay.margin_why]
+    return [
+        L.how(_('Each batch until the day it reaches its target weight, and %(margin)s more. A batch without a target over %(default)s, '
+                'today the first.') % {'margin': days_text(need.margin_days), 'default': days_text(need.default_days)},
+              _('How far ahead')),
+        L.how(_('Orders not delivered yet: the store knows them when they are received. Nor the feed of cleaner fish kept beside '
+                'production fish.'), _('Not counted')),
+        *([L.how(_('Counted to that day, and a transport’s fish where they go.'), _('Fish planned to leave'), items=leaving)]
+          if leaving else []),
+        *([L.how('', _('Batches with fewer days of margin'), items=short)] if short else []),
+        L.how(_('An administrator sets the days in %(where)s.') % {'where': settings_trail()}, _('The numbers of days'))]
 
 
 def doubts(stays):
@@ -236,41 +244,36 @@ def doubts(stays):
         'plans-not-counted': [stay for stay in stays if stay.planned is not None and stay.planned.not_counted]}
 
 
-def notices(request, plan, site_id=None):
-    """What the plan does not count, the batches counted without a target and those whose need stops early: of the
-    person's own reading (`plan.seen`, through the sealed managers), so a batch, a protocol or a temperature the seal
-    hides from them is never named, nor a reason that names it (review REVIEW-5)."""
-    stays = [stay for stay in plan.seen.stays
-             if site_id is None or (stay.site is not None and stay.site.pk == site_id)]
-    said = [L.notice('orders', 'info', _('Orders not delivered yet are not counted: the store has no record of them '
-                                         'until they are received.')),
-            L.notice('cleaner-fish', 'info', _('The feed of cleaner fish kept beside production fish is not counted '
-                                               'yet.'))]
-    found = doubts(stays)
+def own(plan, site_id=None):
+    """The batches of the plan as the person may read them (`plan.seen`, through the sealed managers), at a site when one is given."""
+    return [stay for stay in plan.seen.stays if site_id is None or (stay.site is not None and stay.site.pk == site_id)]
+
+
+def notices(request, plan, stays):
+    """What the plan does not count whole, or counts with a doubt, of the person's own reading (`stays`, `own`), so a batch, a protocol
+    or a temperature the seal hides from them is never named, nor a reason that names it (review REVIEW-5)."""
+    user, found, said = request.user, doubts(stays), []
+    page = lambda label, *names, right=None: (   # noqa: E731
+        (ui.url_open(user, *names), label) if right is None or user.has_perm(right) else None)
     gaps = found['incomplete']
     if gaps:
         said.append(L.notice('incomplete', 'critical', ngettext(
-            'The need of %(count)d batch in a unit is not counted to its horizon:',
-            'The need of %(count)d batches in units is not counted to their horizon:', len(gaps)) % {'count': len(gaps)},
+            'The feed of %(count)d batch is not fully counted.', 'The feed of %(count)d batches is not fully counted.', len(gaps))
+            % {'count': len(gaps)}, link=page(_('Feeding protocols'), 'farm:feedingprotocol_list'),
             items=[f'{stay.label}: {stay.why}' for stay in gaps]))
     untargeted = found['no-target']
     if untargeted:
-        link, plans = None, ui.url_open(request.user, 'farm:productionplan_list')
-        if plans and request.user.has_perm(SET_TARGET):
-            link = (plans, _('Set targets on Production plans'))
         said.append(L.notice('no-target', 'warning', ngettext(
-            '%(count)d batch in a unit has no target weight: counted over %(days)s, today the first.',
-            '%(count)d batches in units have no target weight: each counted over %(days)s, today the first.',
-            len(untargeted))
+            '%(count)d batch has no target weight: its feed is counted over %(days)s.',
+            '%(count)d batches have no target weight: their feed is counted over %(days)s.', len(untargeted))
             % {'count': len(untargeted), 'days': days_text(plan.need.default_days)},
-            link=link, items=[stay.label for stay in untargeted]))
+            link=page(_('Set target'), 'farm:productionplan_list', right=SET_TARGET), items=[stay.label for stay in untargeted]))
     short = found['short']
     if short:
         said.append(L.notice('short', 'warning', ngettext(
-            '%(count)d batch in a unit does not reach its target within the production plans’ horizon: counted to '
-            'its end.', '%(count)d batches in units do not reach their target within the production plans’ horizon: '
-            'counted to its end.', len(short)) % {'count': len(short)},
-            items=[stay.label for stay in short]))
+            '%(count)d batch does not reach its target in the days planned: its feed is counted to the last of them.',
+            '%(count)d batches do not reach their target in the days planned: their feed is counted to the last of them.', len(short))
+            % {'count': len(short)}, link=page(_('Production plans'), 'farm:productionplan_list'), items=[stay.label for stay in short]))
     # a plan read at a stand-in temperature, or at a measured one held that is not fresh, is said wherever its feed is
     # planned (the owner's rule, 2026-12-01). Of the person's own reading only, at the temperature they may read: of
     # confidential work they are not in, nothing but its kilos is shown (the owner, 2026-12-03), no count and no notice
@@ -278,33 +281,22 @@ def notices(request, plan, site_id=None):
     standing = found['stand-in']
     if standing:
         said.append(L.notice('stand-in', 'warning', ngettext(
-            '%(count)d batch in a unit is planned at a temperature not measured now:',
-            '%(count)d batches in units are planned at a temperature not measured now:', len(standing))
-            % {'count': len(standing)},
-            items=[f'{stay.label}: {temperature_note(stay)}' for stay in standing]))
+            '%(count)d batch is planned at a water temperature not measured now.',
+            '%(count)d batches are planned at a water temperature not measured now.', len(standing)) % {'count': len(standing)},
+            link=recording.KINDS['water'].offered(user), items=[f'{stay.label}: {temperature_note(stay)}' for stay in standing]))
     # an estimate that counted feed given outside the feeding table at its nearest column is said wherever it is read
     # (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans say it: of the person's own reading, as above
     outside = found['outside-table']
     if outside:
         said.append(L.notice('outside-table', 'warning', ngettext(
-            '%(count)d batch in a unit is planned from an estimate that counted feed given outside the feeding table:',
-            '%(count)d batches in units are planned from an estimate that counted feed given outside the feeding '
-            'table:', len(outside)) % {'count': len(outside)},
-            items=[f'{stay.label}: {note}' for stay, note in zip(outside, outside_notes(request.user, outside))]))
-    for key, kind, title, of in (
-            ('departures', 'info', _('Fish planned to leave are counted to that day, and a transport’s fish where they go:'),
-             lambda planned: [each.said for each in planned.departures]),
-            ('plans-not-counted', 'warning', _('Planned harvests and transports this plan cannot count:'),
-             lambda planned: planned.not_counted)):
-        items = [f'{stay.label}: {text}' for stay in stays if stay.planned is not None for text in of(stay.planned)]
-        if items:
-            said.append(L.notice(key, kind, title, items=items))
-    margin = [stay for stay in stays if stay.margin_why]
-    if margin:
-        said.append(L.notice('margin', 'info', ngettext(
-            'The safety margin of %(count)d batch in a unit is cut short:',
-            'The safety margin of %(count)d batches in units is cut short:', len(margin)) % {'count': len(margin)},
-            items=[f'{stay.label}: {stay.margin_why}' for stay in margin]))
+            '%(count)d batch was fed at a temperature outside its feeding table: its estimated weight is less certain.',
+            '%(count)d batches were fed at a temperature outside their feeding table: their estimated weight is less certain.', len(outside))
+            % {'count': len(outside)}, link=page(_('Feeding protocols'), 'farm:feedingprotocol_list'),
+            items=[f'{stay.label}: {note}' for stay, note in zip(outside, outside_notes(user, outside))]))
+    left_out = [f'{stay.label}: {text}' for stay in found['plans-not-counted'] for text in stay.planned.not_counted]
+    if left_out:
+        said.append(L.notice('plans-not-counted', 'warning', _('Some planned harvests and transports could not be counted here.'),
+                             link=page(_('Harvest plan'), 'farm:handlingplanitem_list'), items=left_out))
     return said
 
 
@@ -333,8 +325,8 @@ def chart(line, span=6):
                                                       for each in line.days])],
         keys=[C.key(stock, 1)], guides=guides, markers=markers, span=span,
         x_range=(C.moment(line.today, zone), C.moment(last, zone)),
-        said=[(_('On hand'), quantity(line.on_hand)), (_('Need to the horizon'), quantity(line.need_kg)),
-              (_('Runs out on'), _day(line.runs_out) if line.runs_out else _('Beyond the horizon')),
+        said=[(_('On hand'), quantity(line.on_hand)), (_('Need ahead'), quantity(line.need_kg)),
+              (_('Runs out on'), _day(line.runs_out) if line.runs_out else _('Enough for the days planned')),
               (_('Order by'), _day(line.order_by) if line.order_by else DASH), (_('Status'), status_label(line.status))],
         caption=_('From today to %(date)s; orders not delivered yet are not counted.') % {'date': _day(line.horizon)},
         empty=_('Nothing to draw: no need ahead.'))
@@ -363,15 +355,14 @@ def page_props(request, plan, lines, sites, chosen, files):
     """The feed plan's props: the site filter, the notices, the lines, a row per site and feed (`lines`, of `plan`)."""
     filters = [L.choice('site', _('Site'), chosen, [('', _('All sites'))] + [(site.pk, site.name) for site in sites])]
     site_id = next((site.pk for site in sites if str(site.pk) == chosen), None)
-    said = notices(request, plan, site_id)
-    said.insert(0, L.notice('file', 'neutral', _('Every day of every row is in the file.'),
-                            link=(files['csv'], _('Download every day (CSV)')),
-                            more=[(files['excel'], str(words.FOR_EXCEL)), *((url, label) for url, label in (
-                                (reverse('inventory:storage'), _('Storage')),
-                                (ui.url_open(request.user, 'farm:productionplan_list'), _('Production plans'))) if url)]))
+    stays = own(plan, site_id)
     return L.page_props(
-        request, label=_('Feed plan'), columns=columns(), rows=[row(line, request.user) for line in lines], filters=filters,
-        notices=said, lines=[how_line(), order_line(plan.need), rules_line(plan.need)],
+        request, label=_('Feed plan'), columns=columns(plan.need), rows=[row(line, request.user) for line in lines], filters=filters,
+        notices=notices(request, plan, stays), how=how(plan, stays),
+        foot=[L.foot(_('Every day of every row is in the file:'), (files['csv'], _('Download every day (CSV)')),
+                     (files['excel'], words.FOR_EXCEL)),
+              L.foot(_('See also:'), (reverse('inventory:storage'), _('Storage')),
+                     (ui.url_open(request.user, 'farm:productionplan_list'), _('Production plans')))],
         empty={'title': _('Nothing to plan at this site.'), 'text': None, 'add': None,
                'link': {'href': reverse('inventory:feed_plan'), 'label': _('Clear filters')}} if chosen else {
             'title': _('Nothing to plan yet'), 'text': _('No feed is needed by a batch in stock, and none is on hand '
@@ -417,7 +408,7 @@ def eaters_section(request, line):
     columns += [L.column('until', _('Counted to')), L.column('eats', _('Eats it')),
                 L.column('kg', _('Need of it'), numeric=True)]
     return L.section('eaters', _('Batches in units that eat it'), columns, rows,
-                     lines=[] if rows else [_('No batch in stock here eats it within the horizon.')])
+                     lines=[] if rows else [_('No batch here eats it in the days planned.')])
 
 
 def days_rows(line):
@@ -430,16 +421,15 @@ def days_rows(line):
 
 def line_props(request, plan, line, title, files):
     """A feed at a site: its row, the batches in units that eat it, every day's need and projected stock."""
-    said = [L.notice('file', 'neutral', _('Every day is in the file.'), link=(files['csv'], _('Download every day (CSV)')),
-                     more=[(files['excel'], str(words.FOR_EXCEL)),
-                           (f"{reverse('inventory:feed_plan')}?{urlencode({'site': line.site.pk})}",
-                            _('Back to the feed plan'))])]
-    said += notices(request, plan, line.site.pk)
-    summary = L.section('summary', _('Feed plan'), columns(), [row(line, request.user, href=False)])
+    stays = own(plan, line.site.pk)
+    summary = L.section('summary', _('Feed plan'), columns(plan.need), [row(line, request.user, href=False)], how=how(plan, stays))
     return L.page_props(
         request, label=title, columns=[L.column('date', _('Date')), L.column('need', _('Need'), numeric=True),
                                        L.column('stock', _('Projected stock'), numeric=True)],
-        rows=days_rows(line), notices=said, lines=[how_line(), order_line(plan.need)], empty=_('No day is planned.'),
+        rows=days_rows(line), notices=notices(request, plan, stays),
+        foot=[L.foot(_('Every day is in the file:'), (files['csv'], _('Download every day (CSV)')), (files['excel'], words.FOR_EXCEL)),
+              L.foot('', (f"{reverse('inventory:feed_plan')}?{urlencode({'site': line.site.pk})}", _('The feed plan of this site')))],
+        empty=_('No day is planned.'),
         sections=[summary, eaters_section(request, line)], table_label=_('Day by day'))
 
 

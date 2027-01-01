@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load folded i18n stock harvest dates farm_words %}
+{% load crud folded i18n stock harvest dates farm_words %}
 {% comment %} Operations › Harvest › Harvested (farm.harvest.views.harvests): one row per harvest, newest first, with
    the round kilos weighed against the kilos the book took out, where the fish went and the plan it fulfilled;
    filters in the address, the last twelve months unless asked otherwise; totals per batch and per site of the harvests the filters choose. Voided harvests,
@@ -80,13 +80,10 @@
         <th scope="col">{{ fw.batch }}</th>
         <th scope="col" class="num">{{ fw.fish }}</th>
         <th scope="col" class="num"><abbr title="{% trans "The live weight as weighed at the harvest, before bleeding and gutting" %}">{{ fw.round_weight }}</abbr></th>
-        <th scope="col" class="num">{{ fw.avg_weight }}</th>
         <th scope="col" class="num"><abbr title="{% trans "What the stock book took out for these fish: their batch’s average in the unit, the last fish the rest of the book" %}">{{ fw.book }}</abbr></th>
         <th scope="col" class="num">{{ fw.difference }}</th>
         <th scope="col" class="num">{{ fw.unaccounted_loss }}</th>
         <th scope="col">{{ fw.slaughter_facility }}</th>
-        <th scope="col">{{ fw.transport }}</th>
-        <th scope="col">{{ fw.recorded_by }}</th>
         <th scope="col">{{ fw.notes }}</th>
         <th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th>
       </tr>
@@ -94,18 +91,15 @@
     <tbody>
       {% for row in rows %}{% with harvest=row.harvest %}{% with operation=harvest.operation book=harvest.book %}
       <tr{% if operation.is_deleted %} class="is-voided"{% endif %}>
-        <td class="nowrap"><time datetime="{{ operation.date|date:'Y-m-d' }}">{{ operation.date|date:"DATE_FORMAT" }}</time></td>
+        <td class="nowrap"><time datetime="{{ operation.date|date:'Y-m-d' }}">{{ operation.date|date:"DATE_FORMAT" }}</time><span class="row-sub">{% named fw.recorded_by operation.created_by.get_username|default:"system" operation.created_at|company_clock|date:"DATETIME_FORMAT" %}</span></td>
         <td><span class="row-title">{{ harvest.unit.code }}</span><span class="row-sub nowrap">{{ harvest.unit.production_department.name }}{% if harvest.site %} · {{ harvest.site.name }}{% endif %}</span></td>
         <td class="nowrap">{{ harvest.batch.code }}<span class="row-sub">{{ harvest.batch.species.common_name }}</span></td>
         <td class="num">{{ harvest.fish|fish }}</td>
-        <td class="num">{{ harvest.weighed_kg|kilos }}</td>
-        <td class="num">{{ harvest.avg_weight_g|grams }}</td>
+        <td class="num">{{ harvest.weighed_kg|kilos }}<span class="row-sub">{% named fw.avg_weight harvest.avg_weight_g|grams %}</span></td>
         <td class="num">{{ book.kg|kilos }}</td>
         <td class="num nowrap">{% if book %}{{ book.difference_kg|signed_kilos }}<span class="row-sub">{{ book.difference_pct|signed_percent }}</span>{% else %}—{% endif %}</td>
         <td class="num">{% if harvest.loss %}{% blocktrans trimmed with fish=harvest.loss.count_delta|signed %}{{ fish }} fish{% endblocktrans %}<span class="row-sub">{{ harvest.loss_book.kg|kilos }}</span>{% else %}—{% endif %}</td>
-        <td>{% if harvest.record %}{% if harvest.record.facility %}{{ harvest.record.facility.name }}<span class="row-sub">{{ harvest.record.facility.approval_number }}</span>{% else %}{{ fw.no_facility }}{% endif %}{% if harvest.record.purpose != 'food' %}<span class="row-sub warn-text">{{ harvest.record.get_purpose_display }}</span>{% if harvest.record.loss_reason %}<span class="row-sub">{{ harvest.record.get_loss_reason_display }}</span>{% endif %}{% endif %}{% else %}—{% endif %}</td>
-        <td>{% if harvest.record.transport %}{{ harvest.record.transport.name }}{% else %}—{% endif %}{% if harvest.record.vessel %}<span class="row-sub">{{ harvest.record.vessel }}</span>{% endif %}</td>
-        <td>{{ operation.created_by.get_username|default:"system" }}<span class="row-sub">{{ operation.created_at|company_clock|date:"DATETIME_FORMAT" }}</span></td>
+        <td>{% if harvest.record %}{% if harvest.record.facility %}{{ harvest.record.facility.name }}<span class="row-sub">{{ harvest.record.facility.approval_number }}</span>{% else %}{{ fw.no_facility }}{% endif %}{% if harvest.record.purpose != 'food' %}<span class="row-sub warn-text">{{ harvest.record.get_purpose_display }}</span>{% if harvest.record.loss_reason %}<span class="row-sub">{{ harvest.record.get_loss_reason_display }}</span>{% endif %}{% endif %}<span class="row-sub">{% named fw.transport harvest.record.transport.name|default:"—" harvest.record.vessel %}</span>{% else %}—{% endif %}</td>
         <td>{{ operation.notes }}{% if harvest.plan %}<span class="row-sub">{% blocktrans trimmed with date=harvest.plan.date|date:"DATE_FORMAT" %}Planned for {{ date }}{% endblocktrans %}</span>{% endif %}{% if harvest.acknowledged %}<span class="row-sub"><span class="badge badge-critical">{{ fw.handling_warning_acknowledged }}</span></span>{% for line in harvest.past %}<span class="row-sub">{{ line }}</span>{% endfor %}{% endif %}{% if operation.listed_disease_ack %}<span class="row-sub">{% include "farm/_listed_disease.html" %}</span>{% endif %}{% if operation.is_deleted %}<span class="row-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
         <td>{% if row.void_url %}<a class="op-void" href="{{ row.void_url }}" data-modal>{{ fw.void }}</a>{% elif operation.is_deleted %}<span class="badge badge-voided">{{ fw.voided }}</span>{% endif %}</td>
       </tr>

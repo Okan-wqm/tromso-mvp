@@ -665,9 +665,10 @@ Every tank, pond and cage of Setup with the fish in it now, and the operations o
 search (unit, batch, species), one row of filters (site, kind, stocked or empty, status),
 the count line ("14 units · 3.2 t") and a table with the source's nine default columns: unit (code,
 production department · site), batch ("B-2026-001 + B-2026-004" and the species, or "Empty — ready to
-stock"), fish, dead fish (ours), average weight, biomass, density · capacity with its bar, biological FCR (bFCR), survival and last
-fed, both from the feeding records (see Feeding records; the source showed 0 and nothing). The survival column is
-**"Survival here"**, the stay's (the fish since they came into the unit), and under it, for a unit of one batch, the
+stock"), dead fish (ours), density · capacity with its bar and last fed. Under the batch stand its fish, average weight, biomass
+and survival, under last fed the biological FCR (bFCR), both from the feeding records (see Feeding records; the source showed 0
+and nothing): so the dead, the water and the last feeding are in sight on an office screen (Design, Tables). The survival is
+**"Survival here"**, the stay's (the fish since they came into the unit), and beside it, for a unit of one batch, the
 batch's own since it was stocked ("batch 98.0 %", 7-G2: after a split the tank the fish went into read 100 % while the
 batch had lost 2 % before the move). Neither is shown to a person who may not read every line it is made of: the batch's
 with "part of the batch is in confidential work", the stay's (and its losses, the dead and culled) with "part of this
@@ -676,7 +677,7 @@ trial tank's fish that stayed after the trial: REVIEW-1 M5; the count of fish th
 any tank out of a cell; `farm.stock.read.LinesSeen`: one grouped statement, only for a person from whom work is hidden,
 and only when such a figure is shown, read as the person the stock was read for).
 
-**"Dead fish"**, beside the fish in both looks (A3), is there to see that the dead are rising: those recorded today with
+**"Dead fish"**, beside the batch in both looks (A3), is there to see that the dead are rising: those recorded today with
 their share of the fish ("2,410 today, 1.67 %"), under it those of the last 7 days ("5,997 in 7 days, 4.05 %") and how many on
 each of them, the oldest first ("day by day: 12 · 15 · — · 480 · 1,250 · 1,830 · 2,410"). `farm.stock.read.deaths_lately` reads
 them for every unit of the page in one grouped statement, and `said.dead_said` words them for both looks.
@@ -715,7 +716,7 @@ button works; a row is one link. Two empty states: no units at all (with a link 
 (with "Clear filters"). The columns are fixed and the units stand by site, production department and code:
 there is no column chooser and no sorting.
 For people who may read the water (see Water chemistry), the table also has **Temp. (°C)** and **O₂ (mg/L)**
-after survival, each the latest value of the unit's middle sampling point coloured by its status, stale ones grey
+before last fed, each the latest value of the unit's middle sampling point coloured by its status, stale ones grey
 (time and age on hover), a status dot by the unit's code (its worst fresh status), and the count line says how many units
 shown are critical ("14 units · 3.2 t · 2 critical"); the production overview has a tile "Sampling points with a
 critical water value", the Water chemistry page's own count (every point it lists, an outlet too), so the two never disagree.
@@ -2317,8 +2318,8 @@ changes; the drawer shows it next to the weighing in its operations, and Records
 system), a line per batch: fish and estimated biomass, the estimated and the measured average (weighed when, drift
 mark), the temperature with its age and whether it is the unit's or a loop's (Record water sample), the protocol and
 which row applied ("via unit T-01", "via batch B-2026-001", "via B-2026-001 in T-01"), the band, feed and pellet,
-the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg, fed today,
-under the unit's name when its fish were last fed ("last fed today (08:30)", else the day and the hour; "no time recorded" for a
+the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg,
+under the unit's name what it was fed today and when its fish were last fed ("last fed today (08:30)", else the day and the hour; "no time recorded" for a
 feeding entered without one; the unit when it was another: `handling.check.last_fed_said` over the one reader,
 `feeding.read.last_fed_in`), what is left and the
 next meal (the one rule above); a unit without a ration says why in the row. Cleaner fish beside production fish without a feeding table
@@ -4269,7 +4270,8 @@ department and site, batch and species, fish, round weight, average weight (roun
 **book** kilos (what the fold took out for the harvest line: the batch's average in the unit, the last fish the
 rest of the book), the **difference** in kg and % of the book, the unaccounted loss of a harvest that emptied
 the unit (its fish and book kilos), facility and approval number, transport and vessel, who recorded it, the
-plan it fulfilled and a badge when a handling warning was acknowledged. Filters in the address: site,
+plan it fulfilled and a badge when a handling warning was acknowledged (the average stands under the round weight, the
+transport under the facility, who recorded it under the date). Filters in the address: site,
 production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, "All years" and "Show
 voided" (struck through with the reason, counted nowhere). The page opens on the **last twelve months** (`_period` in
 `farm/harvest/views.py`: the book kilos of every harvest added up are worked out from its batch's whole ledger, and a farm keeps
@@ -7915,7 +7917,7 @@ from which device, how late) is logged. The server side is built; the push trans
   `AlarmEvent.clear_since`; audit of 2026-12-26, section D: a flow between 49.9 and 50.1 made 20 alarms in 200 s): one
   alarm for a value on its threshold. Raising never waits, nor does an event whose place, fish, device or rule is gone.
 - **The rules are the user's reference data** (owner, alarm plan §7c): per severity the on-delay, the off-delay, the
-  escalation time and the delivery attempts (Alarm severity rules, one row each: critical 0 s, 30 s, 5 min, 5; warning 30 s,
+  escalation time and the delivery attempts (Alarm severity rules, one card each: critical 0 s, 30 s, 5 min, 5; warning 30 s,
   30 s, 30 min, 5), how long after its last level was told an alarm nobody acknowledged is told to that level again, and
   again (critical 15 min, at most 240; warning 0, never; `alarms` 0031, `engine._repeat`; not while a word about it still
   waits for that person, nor while it is snoozed), the time between two attempts (critical 30 s, warning 120 s; `alarms` 0016), the longest snooze
@@ -9447,7 +9449,13 @@ say the same, and the company's home page too: `farm/tests/test_overview_truth.p
   head as well; its figures stay on one line), and the meal board fits a 1440 px window with at least 24 px to spare (the
   browser layout test checks it on `frontend/test/pages/meal.html` in the product's own typefaces, so Windows and Linux
   Chrome measure alike); a wider table scrolls in its frame, its sticky columns shaded so a column passing under them
-  reads as going on. Dates stay dd.mm.yyyy in every language.
+  reads as going on. **On an office screen** of 1280 px (966 px of table beside the menu) what a person decides on, a row's water,
+  alarms, dead, withdrawal, last feeding and status, is in sight without that scroll, in the three languages and both looks: chips,
+  places and small lines wrap, a row's buttons stand one under the other (`static/css/ds.css`, An office screen), and what a table
+  then still has too much of is a small line under the cell it belongs to, named as its column was ("Avg. weight: 52.0 g";
+  `core/listprops.py` `named`, in a classic template `{% named %}`). A header's word is never broken inside. A list with a new
+  column is measured there: `core/tests_wide_tables.py` keeps the fifteen lists that have the most to say,
+  `frontend/test/prodrest.pages.ts` measures them with the menu open and closed. Dates stay dd.mm.yyyy in every language.
 
 ## Browser code
 

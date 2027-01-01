@@ -11,7 +11,7 @@ interface TileData {
   href?: string | null; status?: 'critical' | 'warning' | null; statusLabel?: string | null;
 }
 interface SiteRow {
-  key: string; name: string; code: string; href: string | null; type: string; status: 'critical' | 'warning' | null;
+  key: string; name: string; sub: string; href: string | null; status: 'critical' | 'warning' | null;
   units: string | null; biomass: string | null; water: { kind: ChipKind; text: string } | null;
   /** the site's open alarms (a figure) and, under it, its units' water now (alarms.read.attention, counted in units) */
   alarms: { figure: string; sub: string | null } | null;
@@ -71,8 +71,7 @@ export function Company({ empty, today, sites, alarms, people, upcoming, feed, m
               rowStatus={(row) => row.status ?? undefined}
               columns={[
                 { key: 'site', label: sites.columns.site, rowHeader: true, render: (row) => (
-                  <CellLines strong sub={row.code} main={row.href ? <a href={row.href}>{row.name}</a> : row.name} />) },
-                { key: 'type', label: sites.columns.type },
+                  <CellLines strong sub={row.sub} main={row.href ? <a href={row.href}>{row.name}</a> : row.name} />) },
                 { key: 'units', label: sites.columns.units, numeric: true, render: (row) => row.units ?? sites.none },
                 { key: 'biomass', label: sites.columns.biomass, numeric: true, render: (row) => row.biomass ?? sites.none },
                 { key: 'water', label: sites.columns.water, render: (row) => (row.water

@@ -38,7 +38,7 @@ class ConnectionResource(Resource):
     # The new look's list (sensors/lists.py, core/listprops.py): the classic template's words.
     list_rows = staticmethod(lists.connections)
     search_placeholder = _('Search by name, host or client id')
-    empty_text = _('A connection is an MQTT broker the ingest service listens to. Its devices say which topics.')
+    empty_text = _('A connection is a message server the sensor service listens to. Its devices say which topics.')
 
     @classmethod
     def queryset(cls):
@@ -327,8 +327,8 @@ class CredentialResource(Resource):
     # The new look's list (sensors/lists.py, core/listprops.py): the classic template's words.
     list_rows = staticmethod(lists.credentials)
     search_placeholder = _('Search by user name')
-    empty_text = _('A credential is the name and secret a device or gateway signs in to the broker with. The secret is '
-                   'shown once, when it is made.')
+    empty_text = _('A credential is the name and secret a device or gateway signs in to the message server with. The secret '
+                   'is shown once, when it is made.')
 
     @classmethod
     def next_panels(cls, view, form, credential, extra):

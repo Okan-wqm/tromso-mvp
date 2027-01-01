@@ -1,2 +1,2 @@
 {% load dates i18n %}{% comment %} The head of Live values in the new look (crud/_list_part_next.html): from when the values are. {% endcomment %}
-<p class="panel-help" data-as-of="{{ now|site_clock|date:"TIME_FORMAT" }}" data-key="as-of">{% blocktrans trimmed with at=now|site_clock|date:"DATETIME_FORMAT" seconds=follow.seconds %}The values as they were at {{ at }}. The page follows by itself, every {{ seconds }} seconds.{% endblocktrans %}</p>
+{% include "ui/_as_of.html" with at=now seconds=follow.seconds only %}

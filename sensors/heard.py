@@ -95,16 +95,16 @@ def _why(device, status, channels, may_letters, now):
 def _stopped(device, now):
     """What keeps every message of the device from being read now, or ''."""
     if not device.is_active:
-        return _('This device is switched off (Active, on General): the ingest takes no message from it.')
+        return _('This device is switched off (Active, on General): the sensor service takes no message from it.')
     named = {'connection': device.connection.name}
     if not device.connection.is_active:
-        return _('Its connection %(connection)s is switched off: the ingest takes no message from it.') % named
+        return _('Its connection %(connection)s is switched off: the sensor service takes no message from it.') % named
     reason = read.ingest_state(now).of(device.connection_id)
     if reason == read.CUT:
-        return _('The ingest is not connected to the broker of %(connection)s: nothing that is sent there comes in now, '
-                 'from any device. See Connections.') % named
+        return _('The sensor service is not connected to %(connection)s: nothing that is sent there comes in now, from any '
+                 'device. See Connections.') % named
     if reason:
-        return _('The ingest service does not answer: no message of %(connection)s comes in now, from any device. See '
+        return _('The sensor service does not answer: no message of %(connection)s comes in now, from any device. See '
                  'Connections.') % named
     return ''
 
@@ -112,21 +112,20 @@ def _stopped(device, now):
 def _unheard(device, status, channels):
     """Why nothing of the device itself has come in time: what is set wrong here, else what to look at out there."""
     if all(channel.state == ChannelStatus.RETIRED for channel in channels):
-        return [_('It has no channel in use: the ingest takes no message from it until it has one.')]
+        return [_('It has no channel in use: the sensor service takes no message from it until it has one.')]
     found = []
     credential = device.credential
     if credential is None:
-        found.append(_('It has no credential: the farm’s own broker refuses what it sends.'))
+        found.append(_('It has no credential: the farm’s own message server refuses what it sends.'))
     elif not credential.is_enabled or not credential.password_hash:
-        found.append(_('Its credential %(name)s is switched off or has no secret: the farm’s own broker refuses what it '
-                       'sends.') % {'name': credential.username})
+        found.append(_('Its credential %(name)s is switched off or has no secret: the farm’s own message server refuses '
+                       'what it sends.') % {'name': credential.username})
     for code, topic in taken_first(device):
         found.append(_('A message on the topic %(topic)s is taken as one of %(code)s, not of this device.') % {
             'topic': topic, 'code': code})
     if status.last_message_at is None:
         found.append(_('Nothing has arrived on its topic yet: %(topic)s. Look at its power and its network, and that it sends '
-                       'on exactly this topic, capital letters too: the broker drops a message on another one without a '
-                       'word.') % {'topic': device.topic})
+                       'on exactly this topic, capital letters too: a message on another one is dropped without a word.') % {'topic': device.topic})
     else:
         found.append(_('It sends every %(seconds)s seconds, and nothing has arrived since its last message. Look at its '
                        'power and its network, and whether its topic or its sign-in was changed.') % {

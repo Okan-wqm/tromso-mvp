@@ -71,15 +71,15 @@ class WhyTests(HeardCase):
         for undo, start in (
                 (None, 'This device is switched off'),
                 (lambda: Device.objects.filter(pk=self.device.pk).update(is_active=True), 'Its connection Hall broker is'),
-                (lambda: Connection.objects.filter(pk=self.connection.pk).update(is_active=True), 'The ingest service does'),
-                (lambda: self.beat(connected=False), 'The ingest is not connected to the broker of Hall broker')):
+                (lambda: Connection.objects.filter(pk=self.connection.pk).update(is_active=True), 'The sensor service does'),
+                (lambda: self.beat(connected=False), 'The sensor service is not connected to Hall broker')):
             if undo:
                 undo()
             found = self.why()
             expected.append((len(found), found[0].startswith(start), found[0]))
         self.assertEqual([each[:2] for each in expected], [(1, True)] * 4, expected)
         IngestStatus.objects.all().delete()
-        self.assertEqual([each[:23] for each in self.why()], ['The ingest service does'])
+        self.assertEqual([each[:23] for each in self.why()], ['The sensor service does'])
         self.beat()
         self.assertEqual([each[:20] for each in self.why()], ['It has no credential', 'Nothing has arrived '])
 

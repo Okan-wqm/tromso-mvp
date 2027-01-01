@@ -1,6 +1,6 @@
 {% load i18n sensors water dates %}{% comment %} The values of sensors/live.html, which ask for themselves again (crud/_followed.html): drawn on the page and,
    alone, by sensors.views.live_part; each row carries its channel's key. {% endcomment %}
-<p class="panel-help" data-as-of="{{ now|site_clock|date:"TIME_FORMAT" }}" data-key="as-of">{% blocktrans trimmed with at=now|site_clock|date:"DATETIME_FORMAT" seconds=follow.seconds %}The values as they were at {{ at }}. The page follows by itself, every {{ seconds }} seconds.{% endblocktrans %}</p>
+{% include "ui/_as_of.html" with at=now seconds=follow.seconds only %}
 {% if rows %}
 <div class="table-wrap" data-key="list">
   <table class="data-table">

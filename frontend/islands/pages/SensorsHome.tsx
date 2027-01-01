@@ -2,7 +2,7 @@
 // state (alive or down, devices online, channels without a fresh value, open alarm events, dead letters, what the ingest
 // could not keep) and the configuration counted, each tile a link to its page. The server reads and words every figure
 // (sensors/pages.py `home_props`, from the classic page's own reads); this component only draws them.
-import { EmptyState, Plate, Plates, Tile, Tiles } from '../ui/index.js';
+import { EmptyState, How, type HowProps, Plate, Plates, Tile, Tiles } from '../ui/index.js';
 
 interface TileData {
   key: string; label: string; figure: string; href: string; sub: string | null;
@@ -17,15 +17,16 @@ function TileOf({ tile }: { tile: TileData }) {
 }
 interface Block { title: string; meta?: string; tiles: TileData[] }
 
-export interface SensorsHomeProps { state: Block | null; setup: Block | null; empty: string | null }
+export interface SensorsHomeProps { state: Block | null; setup: Block | null; empty: string | null; how: HowProps | null }
 
-export function SensorsHome({ state, setup, empty }: SensorsHomeProps) {
+export function SensorsHome({ state, setup, empty, how }: SensorsHomeProps) {
   if (empty) return <EmptyState title={empty} />;
   return (
     <Plates>
       {state ? (
         <Plate title={state.title} meta={state.meta} span={12}>
           <Tiles label={state.title}>{state.tiles.map((tile) => <TileOf key={tile.key} tile={tile} />)}</Tiles>
+          <How how={how} />
         </Plate>
       ) : null}
       {setup ? (

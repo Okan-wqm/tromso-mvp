@@ -33,7 +33,7 @@ class LiveFollowedTests(ReadCase):
             with self.subTest(look=look):
                 self.say(9.5, 20)
                 page = self.client.get(reverse('sensors:live'), {'ui': look})
-                self.assertContains(page, 'The values as they were at ')
+                self.assertContains(page, 'As of ')
                 url = address(page, 'sensors:live_part')
                 self.assertIn(f'look={look}', url)
                 self.say(17.3, 3 * 3600)
@@ -42,7 +42,7 @@ class LiveFollowedTests(ReadCase):
                 self.assertIn('17.3', html)
                 self.assertNotIn('9.5', html)
                 self.assertIn('Stale', html)
-                self.assertRegex(html, r'data-as-of="\d\d:\d\d" data-key="as-of">The values as they were at \d\d\.\d\d\.\d{4} \d\d:\d\d')
+                self.assertRegex(html, r'data-as-of="\d\d:\d\d" data-key="as-of">As of \d\d\.\d\d\.\d{4} \d\d:\d\d')
                 whole = page.content.decode()
                 drawn = followed(parse_html(whole[whole.index('<main'):whole.index('</main>') + 7]))
                 self.assertEqual([key for key in keys(parse_html(f'<div>{html}</div>')) if key != 'props'], keys(drawn))

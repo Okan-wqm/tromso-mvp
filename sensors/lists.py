@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _, ngettext
 
-from core import listprops as L
+from core import listprops as L, ui
 from core.templatetags.dates import company_clock, site_clock, zone_for
 
 from . import withheld
@@ -38,7 +38,7 @@ def connections(view, objects, context):
     def state(row):
         kind, words, lines = ingest.get(row.pk, (None, '', ()))
         return L.cell(chip=active(row.is_active), chips=[L.chip(kind, words)] if kind else (), sub=lines)
-    return {'columns': [L.column('connection', _('Connection')), L.column('broker', _('Broker')),
+    return {'columns': [L.column('connection', _('Connection')), L.column('broker', _('Message server')),
                         L.column('client', _('Client id')), L.column('devices', _('Devices'), numeric=True),
                         L.column('state', _('State'))],
             'rows': [L.row(row.pk, {
@@ -177,8 +177,7 @@ def bindings(view, objects, context):
     if place is not None:
         table['tabs'] = L.tabs(_('Bindings'), [(listed, _('Show every binding'), None, False),
                                                (view.request.get_full_path(), str(place), None, True)])
-        table['notices'] = [L.notice('place', 'neutral', _(
-            'The sensors at %(place)s: those there now first, then those there before.') % {'place': place})]
+        table['lines'] = [_('The sensors at %(place)s: those there now first, then those there before.') % {'place': place}]
     return table
 
 
@@ -251,17 +250,14 @@ def alarm_rules(view, objects, context):
     """A default rule (the "No fresh value" of a quantity the water limits judge) is marked Default, its time is the
     channel's freshness, it has no Delete (AlarmRuleResource.allowed) and says why it is switched off; the channels no
     active "No fresh value" rule covers (`uncovered`, AlarmRuleResource.filter_list) are a warning above the list."""
-    notices = [L.notice('sent', 'neutral', _('Each time a rule holds it is an alarm of Company › Alarms: its recipient '
-                                             'rules say who is notified.'))]
     uncovered = context.get('uncovered') or []
-    if uncovered:
-        count = len(uncovered)
-        said = ngettext('One channel of a water quantity the limits judge has no active “No fresh value” rule: if its '
-                        'probe stops sending, nothing raises an alarm.',
-                        '%(counter)s channels of a water quantity the limits judge have no active “No fresh value” rule: '
-                        'if their probes stop sending, nothing raises an alarm.', count) % {'counter': count}
-        named = ', '.join(f'{channel} ({channel.get_quantity_display()})' for channel in uncovered)
-        notices.append(L.notice('uncovered', 'warning', f'{said} {named}'))
+    count = len(uncovered)
+    notices = [L.notice('uncovered', 'warning', ngettext(
+        '%(count)s channel whose silence raises no alarm', '%(count)s channels whose silence raises no alarm', count) % {'count': count} + '.',
+        link=(context['create_url'], _('Add a rule')) if context.get('can_add') else None,
+        detail=_('They measure water the limits judge, but no active rule “No fresh value” watches them: if a probe stops sending, nobody '
+                 'is told.'),
+        items=[f'{channel} ({channel.get_quantity_display()})' for channel in uncovered])] if uncovered else []
 
     def rule(row):
         cell = L.title(view, context, row, str(row))
@@ -273,6 +269,8 @@ def alarm_rules(view, objects, context):
                         L.column('for', _('For (seconds)'), numeric=True), L.column('severity', _('Severity')),
                         L.column('state', _('State'))],
             'notices': notices,
+            'foot': [L.foot(_('Each time a rule holds, it is an alarm. Who is notified is set by the recipient rules:'),
+                            (ui.url_open(view.request.user, 'alarms:recipientrule_list'), _('Alarm recipients')))],
             'rows': [L.row(row.pk, {
                 'rule': rule(row),
                 'threshold': L.cell(measured(row.threshold, row.quantity_code)),

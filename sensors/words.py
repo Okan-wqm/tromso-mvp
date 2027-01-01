@@ -25,8 +25,7 @@ FROM = _('From')
 UNTIL = _('Until')
 NOW = _('now')
 NEVER_PLACED_YET = _('Never placed yet.')
-REPLACING_THE_SECRET_MAKES_A_NEW = _('Replacing the secret makes a new one, shown once. The old one stops working once the broker’s '
-      'files are written again.')
+REPLACING_THE_SECRET_MAKES_A_NEW = _('A new secret is made and shown once. The old one stops working normally within a minute.')
 REPLACE_THE_SECRET = _('Replace the secret')
 
 # For a template: {name in lower case: the words}, said as the template's trans tag said them (a msgid's per cent signs are
@@ -92,8 +91,8 @@ def ingest_said(connections, now=None):
     from . import read
     from .lists import moment
     found = read.ingest_state(now or timezone.now())
-    chips = {'': ('ok', gettext('Connected')), read.CUT: ('critical', gettext('Not connected to the broker')),
-             read.DOWN: ('critical', gettext('No heartbeat')), read.NEVER: ('critical', gettext('No heartbeat yet'))}
+    chips = {'': ('ok', gettext('Connected')), read.CUT: ('critical', gettext('Not connected to the message server')),
+             read.DOWN: ('critical', gettext('Not heard from')), read.NEVER: ('critical', gettext('Not heard yet'))}
     said = {}
     for connection in connections:
         reason, row, lines = found.of(connection.pk), found.rows.get(connection.pk), []
@@ -103,10 +102,10 @@ def ingest_said(connections, now=None):
             lines.append(gettext('Last message stored %(when)s') % {'when': moment(row.last_commit_at)}
                          if row.last_commit_at else gettext('No message stored yet'))
         if row is not None:
-            beat = gettext('Last heartbeat %(when)s') % {'when': moment(row.heartbeat_at)}
+            beat = gettext('Last heard %(when)s') % {'when': moment(row.heartbeat_at)}
             lines.append(beat + (f" · {gettext('version %(version)s') % {'version': row.version}}" if row.version else ''))
         if reason in ('', read.CUT):
-            lines.append(gettext('Messages waiting in the ingest: %(count)s') % {'count': row.queue_depth})
+            lines.append(gettext('Messages waiting in the sensor service: %(count)s') % {'count': row.queue_depth})
         said[connection.pk] = (*chips[reason], lines)
     return said
 

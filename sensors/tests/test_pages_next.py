@@ -212,14 +212,17 @@ class SensorsPagesNextTests(FrozenClock, TestCase):
     def test_the_overview_says_the_ingest_is_alive_and_counts_the_setup(self):
         props = props_of(self.pages('sensors:home', {}, 'en')[1], 'sensors-home')
         figures = {tile['label']: tile['figure'] for tile in props['state']['tiles']}
-        self.assertEqual(figures['Ingest'], 'Alive')
+        self.assertEqual(figures['Sensor service'], 'Alive')
         self.assertEqual(figures['Open alarms'], '1')
         statuses = {tile['key']: tile['status'] for tile in props['state']['tiles']}
         self.assertEqual((statuses['ingest'], statuses['alarms']), (None, 'critical'))     # alive; an open alarm
         self.assertEqual(statuses['stale'], 'warning')                                     # the silent pH
-        self.assertEqual(props['state']['tiles'][0]['sub'], 'Heartbeat 4 s ago')
+        self.assertEqual(props['state']['tiles'][0]['sub'], 'Last heard 4 s ago')
         self.assertEqual([tile['key'] for tile in props['state']['tiles']][:3], ['ingest', 'online', 'stale'])
         self.assertTrue(props['setup']['tiles'])
+        # each name a first reader does not know is explained once, behind the button under the tiles
+        said = {part['title'] for part in props['how']['parts']}
+        self.assertLessEqual({'Sensor service', 'Messages lost before they were stored'}, said & set(figures))
         # the open-alarms tile is the classic count of open SENSOR alarm events, and says so (not the strip's figure)
         alarms = next(tile for tile in props['state']['tiles'] if tile['key'] == 'alarms')
         self.assertEqual(alarms['sub'], 'Sensor alarm events')
@@ -248,7 +251,7 @@ class SensorsPagesNextTests(FrozenClock, TestCase):
         props = props_of(self.pages('sensors:home', {}, 'en')[1], 'sensors-home')
         ingest = props['state']['tiles'][0]
         self.assertEqual((ingest['figure'], ingest['status']), ('Down', 'critical'))
-        self.assertRegex(ingest['sub'], r'^Heartbeat 5\s?min')            # the quiet broker's, not the 4 s one
+        self.assertRegex(ingest['sub'], r'^Last heard 5\s?min')            # the quiet broker's, not the 4 s one
 
     def test_the_setup_tiles_count_what_their_lists_show(self):
         from sensors.models import Binding

@@ -464,7 +464,7 @@ def kept_loss(request):
         'kept_lost_at', flat=True).first()
     template = 'sensors/kept_loss_next.html' if ui.is_next(request) else 'sensors/kept_loss.html'
     return render_page(request, template, {
-        'title': _('Messages lost while only the ingest held them'), 'eyebrow': _('Sensors'),
+        'title': _('Messages lost before they were stored'), 'eyebrow': _('Sensors'),
         'lost': lost, 'unacknowledged': lost - acknowledged, 'last': last, 'lost_at': lost_at,
         'can_acknowledge': request.user.has_perm(services.ACK_KEPT_LOSS) and lost > acknowledged})
 
@@ -480,8 +480,7 @@ def kept_loss_ack(request):
         messages.error(request, _('Nothing was acknowledged: the total shown is no longer the one to acknowledge. Look '
                                   'at the figures again.'))
     else:
-        messages.success(request, _('The loss is acknowledged: the heartbeat and the overview are quiet until the '
-                                    'ingest loses more.'))
+        messages.success(request, _('The loss is acknowledged: nothing more is said of it until more is lost.'))
     return redirect(reverse('sensors:kept_loss'))
 
 
@@ -497,16 +496,16 @@ def state_tiles(user, now):
     if user.has_perm('sensors.view_connection'):
         ingest = read.ingest_state(now)
         statuses = list(ingest.rows.values())
-        text = {read.NO_CONNECTION: _('No heartbeat yet'), read.NEVER: _('No heartbeat yet'), read.DOWN: _('Down'),
-                read.CUT: _('Not connected to the broker')}.get(ingest.reason, _('Alive'))
-        tiles.append({'key': 'ingest', 'label': _('Ingest'), 'text': text, 'count': text,
+        text = {read.NO_CONNECTION: _('Not heard yet'), read.NEVER: _('Not heard yet'), read.DOWN: _('Down'),
+                read.CUT: _('Not connected to the message server')}.get(ingest.reason, _('Alive'))
+        tiles.append({'key': 'ingest', 'label': _('Sensor service'), 'text': text, 'count': text,
                       # the oldest heartbeat: the one that decides Down, so the line never says fresh over a Down
                       'heartbeat': min((status.heartbeat_at for status in statuses), default=None),
                       'url': reverse('sensors:connection_list')})
         # What the ingest could not keep: QoS 0 messages it dropped on a full queue, messages the database refused (they
         # are dead letters too). Counted since the service started. Every status row carries the one ingest-wide
         # figure, so it is read once, never summed over the connections (REVIEW-followups-2 F2-5).
-        tiles.append({'key': 'qos0', 'label': _('QoS 0 messages dropped on a full queue'),
+        tiles.append({'key': 'qos0', 'label': _('Messages lost when too many came at once'),
                       'url': reverse('sensors:connection_list'),
                       'count': max((status.qos0_dropped for status in statuses), default=0)})
         tiles.append({'key': 'refused', 'label': _('Messages the database refused'),
@@ -517,7 +516,7 @@ def state_tiles(user, now):
         # ingest's restarts (REVIEW-followups-1 F1-1); critical until a person acknowledges the total on the page the
         # tile leads to (REVIEW-followups-2 F2-1).
         lost, acknowledged, _last = services.kept_loss()
-        tiles.append({'key': 'kept_lost', 'label': _('Messages lost while only the ingest held them'),
+        tiles.append({'key': 'kept_lost', 'label': _('Messages lost before they were stored'),
                       'url': reverse('sensors:kept_loss'), 'count': lost, 'unacknowledged': lost - acknowledged})
     if user.has_perm('sensors.view_device'):
         devices = list(Device.objects.filter(is_active=True))

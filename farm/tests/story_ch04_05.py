@@ -85,7 +85,7 @@ class StoreStory(FarmStory):
                                               'status': 'blocked'}))
         stale = admin.post(vet_edit, {**opened, 'rating': '5'}, follow=True)
         t.assertIn('Someone else changed this supplier while you were editing it. The form now shows their version; make '
-                   'your changes again.', flashed(stale))
+                   'your changes again.', ' '.join(flashed(stale)))
         vet.refresh_from_db()
         t.assertEqual((vet.status, vet.rating, vet.version), ('blocked', None, 2))
         # the same name in other letters, the same code, the same number written with spaces: refused, each on its field

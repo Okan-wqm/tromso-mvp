@@ -134,6 +134,12 @@ class AuditedModel(models.Model):
         the model's own rules (clean): none by default (a unit's loop asks the medicine withdrawals)."""
         return []
 
+    def restore_refusals(self):
+        """Why this record cannot come back among the live ones, in words, beyond its fields' rules, its constraints and
+        `clean`: none by default. For a rule across tables that a trigger of the database holds (a sensor's place taken by
+        another one meanwhile, sensors.models.Binding): asked before the record is written."""
+        return []
+
     def withheld_on_restore(self, user):
         """The links of this record that do not come back with it when `user` restores it, as {field name: why, a
         sentence}: none by default. For a link that gives a person a right its editor's form would not let `user` give (the
@@ -153,6 +159,20 @@ def violated_constraint(model, error):
     constraints (a fault, not a clash). A form shows its message on the field (core.crud), a restore as its reason."""
     name = getattr(getattr(error.__cause__, 'diag', None), 'constraint_name', None)
     return next((item for item in model._meta.constraints if item.name == name), None)
+
+
+def refusal_text(error):
+    """What the database said when it refused a write (an IntegrityError): its own message."""
+    return str(getattr(getattr(error.__cause__, 'diag', None), 'message_primary', '') or error)
+
+
+def trigger_said(error):
+    """What a constraint trigger said when it refused a write (a check violation whose constraint is a trigger, `trg_...`: a
+    rule across tables, e.g. a unit not moved to another site while a sensor is placed in it), the database's own message;
+    '' for any other error. A form shows it above its fields (core.crud), a restore as its reason."""
+    diag = getattr(error.__cause__, 'diag', None)
+    held = getattr(diag, 'sqlstate', '') == '23514' and (getattr(diag, 'constraint_name', '') or '').startswith('trg_')
+    return refusal_text(error) if held else ''
 
 
 # A code as lists and reports show it: capital letters, digits, hyphens and underscores. A model that checks

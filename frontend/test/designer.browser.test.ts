@@ -262,6 +262,23 @@ test('the designer in a browser', { skip: skipWithout(BROWSERS) }, async (t) => 
       assert.deepEqual((await drawnAndSaved())[1], first);
     });
 
+    await t.test('a card changed by presses alone is not left without a question, one only looked at is', async () => {
+      const left = async (change: boolean): Promise<string[]> => {
+        const other = await browser.newPage();
+        const asked: string[] = [];
+        other.on('dialog', (dialog) => { asked.push(dialog.type()); void dialog.accept(); });
+        await other.goto(`${origin}/`);
+        await other.click('#designer-w1');
+        if (change) await other.click('[data-designer-palette] [data-type="feeding"]');
+        await other.evaluate(() => { window.location.assign('/?again'); });
+        await other.waitForTimeout(500);
+        await other.close();
+        return asked;
+      };
+      assert.deepEqual(await left(false), []);
+      assert.deepEqual(await left(true), ['beforeunload']);
+    });
+
     await t.test('no serious accessibility violation', async () => {
       await tab.addScriptTag({ path: resolve('node_modules/axe-core/axe.min.js') });
       const found = await tab.evaluate(async () => {

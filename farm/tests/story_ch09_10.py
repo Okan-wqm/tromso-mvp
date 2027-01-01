@@ -202,7 +202,7 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual((observed.recommendations, observed.version), ('Test: count them', 2))
         stale = admin.post(edit, {**opened, 'outcome': 'Test: none'}, follow=True)
         t.assertIn('Someone else changed this health event while you were editing it. The form now shows their version; '
-                   'make your changes again.', flashed(stale))
+                   'make your changes again.', ' '.join(flashed(stale)))
         observed.refresh_from_db()
         t.assertEqual((observed.recommendations, observed.outcome), ('Test: count them', ''))
 

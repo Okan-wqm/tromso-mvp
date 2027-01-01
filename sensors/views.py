@@ -21,8 +21,9 @@ from django.views.decorators.http import require_POST
 
 from alarms import read as alarms_read, services as alarm_services, sources as alarm_sources
 from core import dialogs, followed, navigation, ui
-from core.crud import DRAFT, Crossed, done, refusal_text, render_page
+from core.crud import DRAFT, Crossed, done, render_page
 from core.durations import window_said, window_said_lazy
+from core.models import refusal_text
 from farm.models import Equipment
 from farm.models.site import zone_of
 from farm.water import unshown

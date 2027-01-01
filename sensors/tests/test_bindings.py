@@ -10,6 +10,7 @@ import random
 import threading
 import uuid
 from datetime import timedelta
+from unittest import mock
 
 import psycopg
 from django.contrib.auth import get_user_model
@@ -21,7 +22,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog
-from core.softdelete import restore
+from core.softdelete import execute, plan_delete, restore
 from farm.models import ProductionDepartment, Site, System
 from farm.tests.helpers import point_of, role
 from farm.tests.test_stock import make_unit
@@ -194,6 +195,42 @@ class WaterReadTests(BindingCase):
         restore(type(self.t1).all_objects.get(pk=self.t1.pk), self.user)
         self.assertEqual(Binding.objects.visible().count(), 1)
         self.assertIsNotNone(read.latest([self.mid1])[self.mid1.pk].get('ph'))
+
+    def refused_restore(self, channel):
+        """What the admin's Restore answers about a channel it does not bring back."""
+        self.client.force_login(get_user_model().objects.create_superuser(f'admin-{uuid.uuid4().hex[:8]}'))
+        page = self.client.post(reverse('admin:sensors_channel_changelist'), {
+            'action': 'restore', '_selected_action': [str(channel.pk)]}, follow=True)
+        self.assertEqual(page.status_code, 200)
+        self.assertTrue(Channel.all_objects.get(pk=channel.pk).is_deleted)
+        return ' '.join(str(message) for message in page.context['messages'])
+
+    def test_restoring_a_channel_whose_place_is_taken_is_refused_in_words(self):
+        """MON-12: another probe was put where the deleted one stood. The database refuses a second one there; the person is
+        told which one stands there, never a server error, and nothing comes back."""
+        bindings.move(self.user, self.ph, point=self.mid1, at=self.start)
+        execute(plan_delete(self.ph), self.user)                     # with its binding, as its page deletes it
+        other = make_channel(make_device(self.connection, self.format, self.site, 'SP-02'), 'ph')
+        bindings.move(self.user, other, point=self.mid1, at=self.start)
+        said = self.refused_restore(self.ph)
+        self.assertIn('was not restored: T-01 › Middle already has a primary pH', said)
+        self.assertIn(str(other), said)
+        with mock.patch.object(Binding, 'restore_refusals', return_value=[]):      # one the words did not see
+            self.assertIn('was not restored: This target already has a primary ph channel', self.refused_restore(self.ph))
+        bindings.unbind(self.user, other, at=self.start + timedelta(hours=1))
+        self.assertIn('was not restored', self.refused_restore(self.ph))           # an hour of it is still the other's
+        Binding.objects.filter(channel=other).update(is_deleted=True)
+        restore(Channel.all_objects.get(pk=self.ph.pk), self.user)
+        self.assertEqual(Binding.objects.visible().get(channel=self.ph).point, self.mid1)
+
+    def test_restoring_a_channel_whose_device_went_to_another_site_is_refused_in_words(self):
+        bindings.move(self.user, self.ph, point=self.mid1, at=self.start)
+        execute(plan_delete(self.ph), self.user)
+        elsewhere = Site.objects.create(name='Askøy', code='AS', timezone='UTC')
+        type(self.device).objects.filter(pk=self.device.pk).update(site=elsewhere)
+        said = self.refused_restore(self.ph)
+        self.assertIn('was not restored', said)
+        self.assertIn('a channel goes to another site with its whole device (Move device).', said)
 
     def test_a_moved_sensors_history_stays_with_the_unit_it_was_in(self):
         moved_at = timezone.now() - timedelta(days=2)

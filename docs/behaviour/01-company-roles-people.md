@@ -196,7 +196,7 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
 
 **Versions and conflicts**: every HR record is an `AuditedModel` with a `version` (core/models.py:38-57); an edit from a
 form opened at an older version is refused ("Someone else changed this … while you were editing it. The form now shows
-their version; make your changes again.", core/confirmed.py:27-37, core/crud.py:1079-1094), and so is a delete of a
+their version; make your changes again. What you had entered is not saved: …", core/confirmed.py, core/crud.py), and so is a delete of a
 record changed since its confirmation (core/crud.py:1199-1268). Walked: the platform settings and Test Office.
 The HR services' records (people, placements, plans, leave, attendance) are restored nowhere: entered again on their page
 (hr/screens.py:8-9, core/softdelete.py:386-392; core/admin.py:58-67: no Restore action for them).

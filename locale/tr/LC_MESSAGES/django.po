@@ -28575,6 +28575,10 @@ msgstr "Girdikleriniz kaydedilmedi."
 msgid "What you entered was NOT saved — enter it again."
 msgstr "Girdikleriniz KAYDEDİLMEDİ — yeniden girin."
 
+#, python-format
+msgid "What you had entered is not saved: %(entered)s"
+msgstr "Girdikleriniz kaydedilmedi: %(entered)s"
+
 msgid "What, in parts"
 msgstr "Ne, parçalar halinde"
 

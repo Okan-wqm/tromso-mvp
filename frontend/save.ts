@@ -93,8 +93,16 @@ export function noteOf(ended: Ended, form: HTMLFormElement): Note {
   return { key: form.querySelector('input[name="entry_key"], input[name="token"], input[name="version"]') ? 'resend' : 'unsaved' };
 }
 
-// Forms with something entered that is not saved carry data-typed (components.ts, `initLeaving`).
+// Forms with something entered that is not saved carry data-typed: leaving the page is asked about first, by the browser.
 export const TYPED = 'form[data-typed]';
+const ask = (event: BeforeUnloadEvent): void => { if (document.querySelector(TYPED)) event.preventDefault(); };
+
+/** Something was entered in `form`, by typing (components.ts, `initLeaving`) or by a press that changes what it holds (the card
+ * designer's add, move, undo). */
+export function entered(form: HTMLFormElement): void {
+  form.dataset.typed = '';
+  window.addEventListener('beforeunload', ask);     // only now: a page with it is not kept for Back by every browser
+}
 
 /** Leaves for the page the server named. What was entered in another form of this page is asked about first by the browser:
  * the person may stay, and the form is open again (`stayed`). */

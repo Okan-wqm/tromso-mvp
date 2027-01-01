@@ -131,6 +131,24 @@ def end_refusal(binding, end):
     return _clash(binding.target, binding.role, binding.channel, binding.valid_from, end)
 
 
+def _astray(channel, place):
+    """'' or why `channel` cannot go to `place` without its device: that is another site's."""
+    site = site_of(place)
+    if site is None or site.pk == channel.device.site_id:
+        return ''
+    return _('%(device)s is at %(site)s: a channel goes to another site with its whole device (Move device).') % {
+        'device': channel.device, 'site': channel.device.site}
+
+
+def return_refusals(binding):
+    """[why]: what keeps a deleted binding from coming back with its channel (Binding.restore_refusals): another channel holds
+    its place since, or, still open, its device went to another site meanwhile (the database refuses both:
+    trg_sensors_binding_rules, trg_sensors_binding_site)."""
+    open_astray = _astray(binding.channel, binding.target) if binding.valid_to is None else ''
+    return [why for why in (_clash(binding.target, binding.role, binding.channel, binding.valid_from, binding.valid_to),
+                            open_astray) if why]
+
+
 def refusals(channel, place, role, at, moving=(), alone=True):
     """[(field, message)]: why `channel` cannot be bound to `place` (a sampling point, a system or a piece of equipment)
     as `role` from `at`. `moving`: the channels moved with it, whose bindings end then; `alone`: the channel moves without
@@ -141,10 +159,9 @@ def refusals(channel, place, role, at, moving=(), alone=True):
     if not channel.is_water and kind == 'point':
         return [('target', PROCESS_PLACES)]
     found = []
-    site = site_of(place)
-    if alone and site is not None and site.pk != channel.device.site_id:
-        found.append(('target', _('%(device)s is at %(site)s: a channel goes to another site with its whole device '
-                                  '(Move device).') % {'device': channel.device, 'site': channel.device.site}))
+    astray = _astray(channel, place) if alone else ''
+    if astray:
+        found.append(('target', astray))
     # Its open binding ends at `at` (`_moment_refusal`); one that ended later than that holds the time the move would take.
     past = (Binding.objects.filter(channel=channel, valid_to__gt=at).order_by('-valid_to')
             .select_related('channel__device__site').first())

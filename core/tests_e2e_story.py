@@ -494,7 +494,7 @@ class Story:
         # the owner's save from a form opened before the deputy's change (version 1) is refused: nothing is overwritten
         stale = admin.post(edit, platform_settings_data(correction_window_days=7, version=1), follow=True)
         t.assertIn('Someone else changed this platform settings while you were editing it. The form now shows their '
-                   'version; make your changes again.', flashed(stale))
+                   'version; make your changes again.', ' '.join(flashed(stale)))
         settings_row.refresh_from_db()
         t.assertEqual((settings_row.correction_window_days, settings_row.version), (45, 2))
         # the settings are the platform owner's: the team lead may not open them
@@ -564,7 +564,7 @@ class Story:
         t.assertEqual((office.description, office.version), ('The test office.', 2))
         crossed = admin.post(office_edit, {**owners_form, 'name': 'Test Office renamed'}, follow=True)
         t.assertIn('Someone else changed this office department while you were editing it. The form now shows their '
-                   'version; make your changes again.', flashed(crossed))
+                   'version; make your changes again.', ' '.join(flashed(crossed)))
         office.refresh_from_db()
         t.assertEqual((office.name, office.version), ('Test Office', 2))
         # a department with a department under it is not deleted from under it

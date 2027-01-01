@@ -136,6 +136,19 @@ def said_of(bound):
     return value(text)
 
 
+def entered(form, names, worded=()):
+    """["Label: value", …] of what a person entered in `names` of a sent form, for the page that could not save it; of a field
+    whose value is no words of one line (`worded`: a card template's layout) its label alone. Secrets and a page's own
+    questions are left out."""
+    said = []
+    for name in names:
+        bound, shown = form[name], said_of(form[name])
+        if shown is not None:
+            text = ', '.join(shown['items']) if shown['items'] else shown['text'] or EMPTY
+            said.append(str(bound.label) if name in worded else f'{bound.label}: {text}')
+    return said
+
+
 def telephone(text):
     """The address that calls a number typed for people to read ("+47 900 00 000"): its digits and its leading plus; None
     for what is no number (words, an extension beside it: calling a wrong number is worse than typing it)."""

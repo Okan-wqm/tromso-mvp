@@ -429,6 +429,31 @@ class SiteEditTests(SiteTestCase):
         site.refresh_from_db()
         self.assertEqual(site.name, 'Changed elsewhere')
 
+    def test_what_was_entered_over_someone_elses_change_is_said_not_lost(self):
+        """The form comes back as it is stored now; what the person had typed stands in the message, in their words, and of it
+        only what is not stored: of the record's form, and of a list of it (a row typed anew, one changed, one removed)."""
+        site = self.make_site()
+        SiteContact.objects.create(site=site, name='Kari Test', phone='111')
+        SiteContact.objects.create(site=site, name='Ola Test', phone='222')
+        Site.objects.filter(pk=site.pk).update(version=2, name='Changed elsewhere')
+        url = reverse('farm:site_edit', args=[site.pk])
+        page = self.client.post(url, site_data(name='Mine', code='SA', version='1', notes='Gate <4> sticks'), follow=True)
+        self.assertEqual([str(each) for each in page.context['messages']], [
+            'Someone else changed this site while you were editing it. The form now shows their version; make your changes '
+            'again. What you had entered is not saved: Site name: Mine; Notes: Gate <4> sticks; Country: Norway; '
+            'Region: Vestland'])
+        self.assertContains(page, 'Gate &lt;4&gt; sticks')
+        kari, ola = SiteContact.objects.order_by('name')
+        sent = {'version': '1', 'contacts-TOTAL_FORMS': '3', 'contacts-INITIAL_FORMS': '2',
+                'contacts-0-id': str(kari.pk), 'contacts-0-name': 'Kari Test', 'contacts-0-phone': '333',
+                'contacts-1-id': str(ola.pk), 'contacts-1-name': 'Ola Test', 'contacts-1-phone': '222', 'contacts-1-DELETE': 'on',
+                'contacts-2-name': 'Per Test', 'contacts-2-phone': '444'}
+        page = self.client.post(reverse('farm:site_contacts', args=[site.pk]), sent, follow=True)
+        [said] = [str(each) for each in page.context['messages']]
+        self.assertTrue(said.startswith('Someone else changed this site while you were editing it.'), said)
+        self.assertTrue(said.endswith('What you had entered is not saved: Phone: 333; Remove: Ola Test; Name: Per Test; Phone: 444'), said)
+        self.assertEqual(sorted(site.contacts.values_list('phone', flat=True)), ['111', '222'])
+
     def test_a_closing_day_is_never_dropped_without_a_word(self):
         """FAC-2: "Closed from" on an active site was saved as nothing, and one emptied on a closed site stayed, both with
         "saved". Each is refused with what to do; a site reopened posts its old day, and is saved without one."""

@@ -63,7 +63,8 @@ delete is a soft delete. Differences from the source:
 - Code, name (whatever its case) and lokalitetsnummer are unique among live sites and at most one contact is primary,
   as database constraints; the source enforced most of this only in service code.
 - Column lengths win where the source's form allowed longer values (name 150, code 20, email 150).
-- Editing is guarded by the `version` column: a save based on an old version is refused.
+- Editing is guarded by the `version` column: a save based on an old version is refused, and what the person had entered is
+  said beside it, as far as it is not what is stored (`core.readable.entered`; a record's form and its lists alike).
 - A site with live units is not deleted (the confirmation says how many hold it): their fish and feed are counted
   for a site only through it (F-212). Without units, its production departments, systems and equipment are deleted
   with it and come back with it when it is restored (see the delete plan). Its health events stay with it, out of sight, and come back with it.
@@ -9512,7 +9513,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   in a hidden tab opens the tab. A dialog opens with the focus on its first field (after a refused save on the wrong one,
   on a touch screen only on that), never on Close, and with something entered in it Esc, Close and the backdrop ask before
   they throw it away; a page with something entered in a form is left only after the browser has asked, except by that
-  form's own Cancel;
+  form's own Cancel. Enter in a box presses the form's last button (Save, Draw), never one that stands before it
+  (Randomise, Add factor, a chart's 6 h);
 - `save.ts` how a form is sent, in the dialog, on a page and in an island (`ServerForm`): the page sends it itself with the
   header `X-Stay` and stays until the answer has come, so a network that breaks off before, during or after Save leaves
   everything typed where it was. `core.middleware.StayMiddleware` answers such a form with the address to go to
@@ -9619,7 +9621,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   entry per gesture; the arrow keys move, Shift and the arrow keys resize, Delete removes and selects the next, on the
   focused widget: `grid/keyboard.ts`), an inspector (column, row, width, height counted from 1, the water value and point,
   the widget's options from its descriptors), the reading order as links, undo, redo and revert (Ctrl+Z, Ctrl+Y), the
-  problems the server's validator finds (each links its widget, a refused widget is marked), and the preview: the server's
+  problems the server's validator finds (each links its widget, a refused widget is marked), a question before a card changed
+  by presses alone is left unsaved (`save.ts`, `entered`), and the preview: the server's
   card for a unit chosen from the live units, optionally shown in a forced state, refreshed 400 ms after a change (a newer
   request aborts the older); it replaces only the preview pane, so the focus on the canvas stays. A change is announced in a
   polite live region from the `data-announce-*` sentences. Its browser test (`frontend/test/designer.browser.test.ts`)
@@ -10362,7 +10365,8 @@ is, and `restore` returns why, in the reader's language, which the admin's actio
 those records as the system (its own bookkeeping), and one would change a record the person may not see is refused to
 them with the delete's sentence (`reaches_hidden`, never which, never how many), the link kept. The
 record is locked, so two restores take turns, and a code taken by a record committed meanwhile is refused with its
-reason, not a server error (F-003). The records a delete takes along were read for the plan, not locked, so it
+reason, not a server error (F-003); so is what a trigger of the database refuses, in the model's own words where it has
+them (`restore_refusals`: a probe whose place another one has taken, or whose device went to another site). The records a delete takes along were read for the plan, not locked, so it
 writes only their deletion's columns, counting the version up in the database (`AuditedModel.mark_deleted`,
 `detach`): an edit saved meanwhile is kept and its editor's outdated version refused (F-065, F-079, F-190). The delete
 locks the records it takes along and takes each only as it still is: one moved to another parent meanwhile stays

@@ -48,10 +48,10 @@ from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext as _, gettext_lazy
 
 from . import audit, formpanels, formpayload, formprops, listprops, navigation, query as address, readable, seeded, softdelete
-from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, own_save_crossed,
+from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, not_saved, own_save_crossed,
                         unchanged)
 from .find import matching
-from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
+from .models import AuditedModel, AuditLog, EntryKey, trigger_said, violated_constraint
 from .numbers import takes_negative
 from .people import SAME_NAME
 from .softdelete import plan_delete
@@ -451,20 +451,13 @@ def constraint_error(form, error):
     return True
 
 
-def refusal_text(error):
-    """What the database said when it refused a write (an IntegrityError): its own message."""
-    return str(getattr(getattr(error.__cause__, 'diag', None), 'message_primary', '') or error)
-
-
 def trigger_refusal(form, error):
-    """Puts a constraint trigger's refusal (a check violation whose constraint is a trigger, `trg_...`: a rule across
-    tables, e.g. a unit not moved to another site while a sensor is placed in it) on the form, with the database's
-    message. False for any other error."""
-    diag = getattr(error.__cause__, 'diag', None)
-    if getattr(diag, 'sqlstate', '') != '23514' or not (getattr(diag, 'constraint_name', '') or '').startswith('trg_'):
-        return False
-    form.add_error(None, refusal_text(error))
-    return True
+    """Puts a constraint trigger's refusal (core.models.trigger_said) on the form, with the database's message. False for any
+    other error."""
+    said = trigger_said(error)
+    if said:
+        form.add_error(None, said)
+    return bool(said)
 
 
 def constrained_fields(constraint):
@@ -1354,21 +1347,24 @@ class UpdateView(FormView):
         obj = self.get_object(pk)
         return self.page(self.resource.form(request, instance=obj), obj)
 
-    def crossed(self, request, pk):
+    def crossed(self, request, pk, form):
         """An edit whose record changed since its form was opened. When every change since was the person's own
         (`own_changes_since`), it is most likely their own earlier save of this form, one they stopped (Esc) after it had
         reached the server (review D5-5): what they send now is what is stored (`resent_unchanged`), "already saved",
         and back to the list as a save is; or it differs, or cannot be told, and the form shows their stored version to
-        make the change again. A change by anyone else in between is said as before: someone else changed it."""
+        make the change again. A change by anyone else in between is said as before: someone else changed it. Either way
+        what they had entered (`form`, as sent) is said beside it, as far as it is not what is stored: nobody has to
+        remember it."""
         r = self.resource
         current = self.get_object(pk)
         if own_changes_since(request, current, request.POST.get('version')):
             if resent_unchanged(r, request, self.get_object(pk)):
                 messages.info(request, _('Already saved; nothing more was saved.'))
                 return done(request, self.url('list'))
-            messages.warning(request, own_save_crossed(r.name))
-            return done(request, self.url('edit', pk))
-        messages.error(request, changed_meanwhile(r.name))
+            say, sentence = messages.warning, own_save_crossed(r.name)
+        else:
+            say, sentence = messages.error, changed_meanwhile(r.name)
+        say(request, not_saved(sentence, readable.entered(form, differing(r, request, form, current), r.read_words(current))))
         return done(request, self.url('edit', pk))
 
     def post(self, request, pk):
@@ -1436,7 +1432,7 @@ class UpdateView(FormView):
         except Clashed:
             return self.page(form, self.get_object(pk))
         except Crossed:
-            return self.crossed(request, pk)
+            return self.crossed(request, pk, form)
         except ValidationError as error:
             # The save asked something first (Resource.edited), or the service refused it: the form again with the
             # question or the reason, nothing saved.
@@ -1572,6 +1568,18 @@ class RowListView(ResourceView):
     def get(self, request, pk):
         return redirect(self.url('edit', pk))
 
+    def crossed(self, request, pk, formset):
+        """A list sent after its record changed: someone else's change is said, and the rows as the person had them, as far
+        as they are not what is stored, a row marked for removal by its name."""
+        entered = []
+        for form in formset.forms:
+            if 'DELETE' in form.changed_data:
+                entered += [f"{_('Remove')}: {form.instance}"] if form.instance.pk else []
+            else:
+                entered += readable.entered(form, form.changed_data)
+        messages.error(request, not_saved(changed_meanwhile(self.resource.name), entered))
+        return done(request, self.url('edit', pk), stay=True)
+
     def post(self, request, pk):
         r, rows = self.resource, self.rows
         obj = self.get_object(pk)
@@ -1579,11 +1587,10 @@ class RowListView(ResourceView):
             raise Http404
         if not rows.allowed(request, obj):
             raise PermissionDenied
+        formset = rows.editor(obj, request.POST)
         if rows.recent and not unchanged(request.POST.get('version'), obj):
             # a history's newest rows are others by now: said so, not that a row sent is none of them
-            messages.error(request, changed_meanwhile(r.name))
-            return done(request, self.url('edit', pk), stay=True)
-        formset = rows.editor(obj, request.POST)
+            return self.crossed(request, pk, formset)
         if not formset.is_valid():
             page = UpdateView.as_page(r, request)
             return page.page(r.form(request, instance=obj), obj, **{rows.key: formset, 'open_tab': rows.tab})
@@ -1594,8 +1601,7 @@ class RowListView(ResourceView):
             # the list: a report filed meanwhile has no answers to change any more.
             current = self.locked_object(pk)
             if not unchanged(request.POST.get('version'), current):
-                messages.error(request, changed_meanwhile(r.name))
-                return done(request, self.url('edit', pk), stay=True)
+                return self.crossed(request, pk, formset)
             if not rows.applies_to(current):
                 raise Http404
             try:

@@ -149,6 +149,11 @@ class Binding(StandingRow, AuditedModel):
         the alarms read a channel's state by."""
         return moment is not None and self.valid_from <= moment and (self.valid_to is None or moment < self.valid_to)
 
+    def restore_refusals(self):
+        """Its place was given to another channel meanwhile, or its device went to another site (sensors.bindings)."""
+        from ..bindings import return_refusals
+        return return_refusals(self)
+
     @property
     def target_kind(self):
         return next((name for name in TARGETS if getattr(self, f'{name}_id')), '')

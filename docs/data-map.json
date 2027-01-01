@@ -53215,12 +53215,14 @@
           "how": "system",
           "why": "not editable: set by the code",
           "read_by": [
+            "core",
             "farm",
             "farm/health",
             "farm/water",
             "inventory"
           ],
           "shown_at": [
+            "core",
             "farm",
             "farm/health",
             "farm/water",

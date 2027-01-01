@@ -27,7 +27,7 @@ import { offerLinks, watchLinks } from './link-list.js';
 import { bindPaper } from './paper.js';
 import { required, SAID } from './dom.js';
 import { Redraw, redrawOf } from './redraw.js';
-import { type Answer, go, type Note, noteOf, send, showMessages, shut, TYPED, unsentOf, word } from './save.js';
+import { type Answer, entered, go, type Note, noteOf, send, showMessages, shut, unsentOf, word } from './save.js';
 import { initSignKeys } from './sign-key.js';
 
 // ---- inner tabs ----------------------------------------------------------------------------
@@ -368,16 +368,31 @@ function initPresses(): void {
   });
 }
 
+/** Enter in a box presses the form's own button, its last one (Save, Draw). Left alone, a browser presses the first it finds in
+ * the form: of an experiment's places that is Randomise, which dealt the tanks anew over the ones placed by hand, and of a
+ * chart's head "6 h", which dropped the days just typed. In the bubble, so a box with a use for Enter of its own (an open list
+ * of choices) has had it. */
+function initEnter(): void {
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented || !(event.target instanceof HTMLInputElement)) return;
+    const box = event.target;
+    if (!box.form || ['submit', 'button', 'image', 'reset', 'file', 'color'].includes(box.type)) return;
+    const buttons = [...box.form.elements].filter((each): each is HTMLButtonElement => each instanceof HTMLButtonElement && each.type === 'submit');
+    const own = buttons.at(-1);
+    if (!own || own === buttons[0]) return;      // the browser presses it itself
+    event.preventDefault();
+    if (!event.repeat) own.click();
+  });
+}
+
 /** Leaving a page with something entered in one of its forms that is not saved is asked first, by the browser (UI-C2: on a
  * phone the menu stands right under Save). Not on the form's own way out (Cancel), and not for a filter's form (GET). */
 function initLeaving(): void {
-  const ask = (event: BeforeUnloadEvent): void => { if (document.querySelector(TYPED)) event.preventDefault(); };
   for (const kind of ['input', 'change']) {
     document.addEventListener(kind, (event) => {
       const form = event.target instanceof Element ? event.target.closest('form') : null;
       if (!event.isTrusted || !form?.closest('main') || form.getAttribute('method')?.toLowerCase() !== 'post') return;
-      form.dataset.typed = '';
-      window.addEventListener('beforeunload', ask);     // only now: a page with it is not kept for Back by every browser
+      entered(form);
     });
   }
   document.addEventListener('click', (event) => {
@@ -633,6 +648,7 @@ const dialog = document.documentElement.dataset.ui === 'next' ? null : document.
 const modal = dialog ? new Modal(dialog) : null;
 initTabLinks();
 initPresses();
+initEnter();
 initLeaving();
 init(document);
 initRedraws(document);

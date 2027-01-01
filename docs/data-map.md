@@ -3520,7 +3520,7 @@ One thing a person did in the store, the unit of void and of the activity log: a
 | time_given | boolean |  |  | system: not editable: set by the code | inventory | inventory |
 | legacy | boolean |  |  | system: not editable: set by the code | inventory | inventory |
 | placed_by | timestamp with time zone | yes |  | system: not editable: set by the code | inventory | inventory |
-| entered | bigint |  |  | system: not editable: set by the code | farm, farm/health, farm/water, inventory | farm, farm/health, farm/water, inventory |
+| entered | bigint |  |  | system: not editable: set by the code | core, farm, farm/health, farm/water, inventory | core, farm, farm/health, farm/water, inventory |
 | replaces_id | uuid | yes | inventory_operations (PROTECT) | system: not editable: set by the code | farm/stock, inventory | inventory |
 | supplier_ack | boolean |  |  | ReceiptForm | inventory | elsewhere: the movement says what was accepted (InventoryOperation.accepted) |
 | expired_ack | boolean |  |  | ReceiptForm | inventory | elsewhere: the movement says what was accepted (InventoryOperation.accepted) |

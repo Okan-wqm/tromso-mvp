@@ -53,6 +53,14 @@ def changed_meanwhile(name, deleting=False):
              'your changes again.') % {'name': name}
 
 
+def not_saved(sentence, entered):
+    """Either sentence of an edit that was not saved with what the person had entered (core.readable.entered; [] for nothing)
+    after it, to make the change again from: the form they come back to shows the record as it is stored."""
+    if not entered:
+        return sentence
+    return f"{sentence} {_('What you had entered is not saved: %(entered)s') % {'entered': '; '.join(entered)}}"
+
+
 def own_save_crossed(name):
     """The sentence of an edit crossed by the person's own earlier save of the record (a save they stopped that had
     reached the server, review D5-5), when what they send now differs from it."""

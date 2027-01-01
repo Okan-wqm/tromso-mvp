@@ -7,7 +7,8 @@
 //     form open again; pressed twice it is sent once;
 //   - a refused form is drawn in place with the server's words, the wrong field has the focus, another form of the page and
 //     a chosen file are kept;
-//   - a field named "action" or "method" does not lead the form astray (UI-9). Test code only.
+//   - a field named "action" or "method" does not lead the form astray (UI-9);
+//   - Enter in a box presses the form's own button, its last, never one that stands before it. Test code only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -107,6 +108,32 @@ test('a form on a page of its own over a slow, broken or missing connection', { 
       await tab.waitForSelector('#saved', { timeout: 5000 });
       assert.deepEqual(posts.map(({ path, stays, fields }) => [path, stays, fields.get('text'), fields.get('method'), fields.get('action')]),
         [['/note/', true, 'O2 low', 'hand', 'keep']]);
+    });
+    // an experiment's places: Randomise stands over the rows placed by hand, Save under them; a chart's head: 6 h before Draw
+    const places = page(`<form method="post" action="/places/" novalidate><input name="seed" id="seed"><button type="submit" name="action" value="randomise">Randomise</button>
+      <input name="reason" id="reason"><input type="checkbox" name="whole" id="whole"><div class="form-actions"><button type="submit" name="action" value="save" id="save">Save places</button></div></form>
+      <form method="get" action="/chart/"><button type="submit" name="range" value="6h">6 h</button><input name="start" id="start"><button type="submit">Draw</button></form>`);
+    for (const box of ['seed', 'reason', 'whole']) {
+      await check(`Enter in a box presses the form's last button, not the one that stands before it (${box})`, async (tab) => {
+        await tab.route(`${origin}/`, (route) => route.fulfill({ contentType: 'text/html', body: places }));
+        await tab.reload();
+        await tab.fill('#reason', 'nearest the wall');
+        await tab.press(`#${box}`, 'Enter');
+        await tab.waitForSelector('#saved', { timeout: 5000 });
+        assert.deepEqual(posts.map(({ path, fields }) => [path, fields.getAll('action'), fields.get('reason')]), [['/places/', ['save'], 'nearest the wall']]);
+      });
+    }
+    await check('Enter in a box of a form the browser sends does the same, and a box that uses Enter itself keeps it', async (tab) => {
+      await tab.route(`${origin}/`, (route) => route.fulfill({ contentType: 'text/html', body: places }));
+      await tab.reload();
+      await tab.evaluate(() => document.querySelector('#reason')?.addEventListener('keydown', (event) => event.preventDefault()));
+      await tab.press('#reason', 'Enter');
+      await tab.waitForTimeout(300);
+      assert.equal(posts.length, 0);
+      await tab.fill('#start', '01.01.2027');
+      await tab.press('#start', 'Enter');
+      await tab.waitForURL('**/chart/**', { timeout: 5000 });
+      assert.equal(new URL(tab.url()).search, '?start=01.01.2027');
     });
     await check('sent to a place of the same page, the page is loaded again and what was sent is not left in it', async (tab) => {
       await tab.fill('#text', 'O2 low');

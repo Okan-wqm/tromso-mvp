@@ -40,7 +40,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _, ngettext
 
 from . import atomic, audit, sealing
-from .models import AuditedModel, AuditLog, DetachedLink, violated_constraint
+from .models import AuditedModel, AuditLog, DetachedLink, trigger_said, violated_constraint
 
 # LOCK ORDER. The one order every write takes its locks on the farm's structure in: the fish first (batches, then
 # units: the stock operations, the withdrawal guard's lock_fish), then the place going up (production departments, then
@@ -508,15 +508,19 @@ def restore(record, user):
             # together cannot clash with one another, they were live together.
             item.validate_unique()
             item.validate_constraints()
+            reasons = item.restore_refusals()
+            if reasons:
+                raise ValidationError(reasons)
         for item in records:
             try:
                 with transaction.atomic():
                     item.save()
             except IntegrityError as error:    # taken by a record committed after the check
                 constraint = violated_constraint(type(item), error)
-                if constraint is None:
+                said = trigger_said(error) if constraint is None else str(constraint.get_violation_error_message())
+                if not said:
                     raise
-                raise ValidationError(str(constraint.get_violation_error_message())) from None
+                raise ValidationError(said) from None
         for item in records:
             item.clean_fields()
             item.clean()       # the model's own rules, with everything that comes back live again

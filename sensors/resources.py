@@ -13,8 +13,8 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core import audit, formpanels, listprops, readable, sealing
-from core.crud import CreateView, Resource, RowHistory, done, filter_by, offered, refusal_text, render_page
-from core.models import AuditLog
+from core.crud import CreateView, Resource, RowHistory, done, filter_by, offered, render_page
+from core.models import AuditLog, refusal_text
 from farm.forms.freshness import longer_fresh
 from farm.models import Equipment, Site, System, Tank
 from farm.models.site import zone_of

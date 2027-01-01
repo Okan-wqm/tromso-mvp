@@ -11,6 +11,7 @@ import { canRedo, canUndo, commit, redo, start, undo, type History } from './gri
 import { applyKey } from './grid/keyboard.js';
 import { add, catalogueOf, cellFromPoint, changes, move, parse, readingOrder, resize, serialize } from './grid/layout.js';
 import type { Catalogue, Change, Item, Layout } from './grid/types.js';
+import { entered } from './save.js';
 
 interface Descriptor {
   name: string;
@@ -280,11 +281,19 @@ class Designer {
     this.canvas.querySelector<HTMLElement>(`#designer-${id}`)?.focus();
   }
 
+  /** The layout as it is now goes into the form's own field; changed, leaving without saving is asked about, as of a typed
+   * one (a widget only picked comes here too: a press is a drag that goes nowhere). */
+  private keep(before: Layout): void {
+    const said = (layout: Layout): string => JSON.stringify(serialize(layout, this.cat.schema));
+    this.textarea.value = said(this.history.present);
+    if (this.textarea.form && said(before) !== this.textarea.value) entered(this.textarea.form);
+  }
+
   private record(next: Layout): void {
     const before = this.history.present;
     this.history = commit(this.history, next);
     this.shown = this.history.present;
-    this.textarea.value = JSON.stringify(serialize(this.history.present, this.cat.schema));
+    this.keep(before);
     this.announce(changes(before, this.history.present), before);
     this.render();
     this.schedulePreview();
@@ -398,7 +407,7 @@ class Designer {
     const before = this.history.present;
     this.history = move_(this.history);
     this.shown = this.history.present;
-    this.textarea.value = JSON.stringify(serialize(this.history.present, this.cat.schema));
+    this.keep(before);
     this.announce(changes(before, this.history.present), before);
     this.render();
     this.keepFocus();

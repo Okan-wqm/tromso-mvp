@@ -28497,6 +28497,10 @@ msgstr "Det du skrev inn, er ikke lagret."
 msgid "What you entered was NOT saved — enter it again."
 msgstr "Det du skrev inn, ble IKKE lagret — skriv det inn på nytt."
 
+#, python-format
+msgid "What you had entered is not saved: %(entered)s"
+msgstr "Det du hadde skrevet inn, er ikke lagret: %(entered)s"
+
 msgid "What, in parts"
 msgstr "Hva, i deler"
 

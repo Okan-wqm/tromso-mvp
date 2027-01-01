@@ -452,7 +452,8 @@ class OwnSaveCrossedTests(TestCase):
         self.assertEqual((again.status_code, again['Location']), (302, self.url))
         self.assertEqual(self.said(again), [('warning', 'Your earlier save of this site was recorded (a save you stopped may '
                                                         'still have reached the server), so this one was not. The form now '
-                                                        'shows what is saved; make your changes again.')])
+                                                        'shows what is saved; make your changes again. What you had '
+                                                        'entered is not saved: Site name: Renamed again')])
         self.assertEqual(Site.objects.get(pk=self.site.pk).name, 'Renamed')
 
     def test_someone_elses_save_through_their_own_page_is_someone_elses(self):

@@ -29,8 +29,8 @@ of the first round, REVIEW-1: never an earlier end without a question).
   (`Species.withdrawal_temperature_c`, Setup › Reference data › Species), **but never above the cap**: the coldest
   daily mean measured in the `assumption_cap_days` (7) days before the gap of unmeasured days began (the cap does not
   run out inside a gap: it lifts only when a measurement says so), and not above the first day measured after the
-  gap when there is one, in the same water: once the unit was moved to another system, what is measured there says
-  nothing of the days before (so a move holds no fish a past day had freed). The days after a move are capped by the
+  gap when there is one, in the same water: once the unit was moved to another system with the fish in it, what is measured
+  there says nothing of the days before (so a move holds no fish a past day had freed). The days after a move are capped by the
   water the unit left and by the coldest of the last days measured in the system it came into, before it came too
   (`system_cap`): a colder loop nobody measured since never counts as warm as the one before it. The gap is followed back
   however long before the walk it began, within CAP_HORIZON_DAYS of the walk's first day (a bound of the walk, never of
@@ -619,9 +619,11 @@ class BatchWater:
         units: the coldest daily mean measured of the batch around the gap of days with nothing measured in any of
         them (`_cap`)."""
         def moved_after(each):
-            moves = [(self.temperatures.moved_after(unit_id, each), unit_id) for unit_id in self.presence.units.get(batch_id, ())]
-            return min((move for move, unit_id in moves
-                        if move is not None and unit_id in self.presence.units_of(batch_id, move)), default=None)
+            """The first day after `each` a unit was moved on with the batch in it: of each unit every move is looked at, for
+            its next one may have been before the fish came there, or after they left."""
+            return min((move for unit_id in self.presence.units.get(batch_id, ())
+                        for move in self.temperatures.moves.get(unit_id, ())
+                        if move > each and self.presence.present(unit_id, batch_id, move)), default=None)
 
         def as_left(each):
             return _lowest(self.temperatures.as_left(unit_id, each)

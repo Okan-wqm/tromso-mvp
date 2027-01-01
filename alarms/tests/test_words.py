@@ -224,8 +224,8 @@ class SpokenCase(AlarmsCase):
         text = unescape(page.content.decode())
         return re.sub(r'\\u([0-9a-fA-F]{4})', lambda found: chr(int(found[1], 16)), text)
 
-    def assertSaidEverywhere(self, url, **query):
-        for look in ('classic', 'next'):
+    def assertSaidEverywhere(self, url, looks=('classic', 'next'), **query):
+        for look in looks:
             for language in LANGUAGES:
                 with self.subTest(url=url, look=look, language=language):
                     page = self.reads(language, url, look, **query)
@@ -258,8 +258,9 @@ class PagesTests(SpokenCase):
                     self.assertTrue(beside and all(self.SAID[language] in each for each in beside), beside)
 
     def test_the_mark_on_the_tanks_water_track(self):
+        """On Tank › Water, a page of the new look alone."""
         self.raised()
-        self.assertSaidEverywhere(reverse('farm:water_unit_chart', args=[self.t1.pk]), view='history')
+        self.assertSaidEverywhere(reverse('farm:tank_water', args=[self.t1.pk]), looks=('next',))
 
     def test_a_floods_line_says_its_first(self):
         for alarm, said_in in ((self.raised(), self.SAID), (Alarm.objects.get(pk=services.open_alarm(

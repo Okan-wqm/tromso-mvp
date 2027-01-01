@@ -10622,9 +10622,11 @@ release step (`deploy/web/release.sh`, as the database's owner role) runs, stopp
 
 ```
 python manage.py check --deploy --fail-level WARNING   # an unsafe or missing production setting, the chemistry core, the mail
+python manage.py check_pending_constraints             # the unapplied migrations' CHECKs against the rows there are
 python manage.py migrate
 python manage.py core_rev_rebuild --after-restore      # after a restore only: every stored figure is built again
 <deploy/db/sql/grants.sql>                             # the app role's rights on what the migrations made
+<chmod under /srv/media>                               # the uploaded files readable for the proxy; one that is not is named
 cp -R /app/staticfiles/. /srv/static/                  # the hashed static files to the proxy's volume
 ```
 
@@ -11526,8 +11528,9 @@ feature releases (6.1 to 6.2) never come in the group, and a new Python or Rust 
 planned moves. Nor is a new nginx minor: the proxy runs nginx's stable branch (even minor, 1.30), whose patches come in the
 group; an odd minor is its mainline (Dependabot once proposed 1.31.0, older than the stable patches it would have
 replaced), and the next stable branch is a planned move. Nor is a new major of `@types/node`: it follows the Node that runs the tests and CI (22, `NODE_VERSION`),
-and the two move together. The TimescaleDB image is pinned by hand in `docker-compose.yml`, `scripts/test.sh`, the workflow and
-`sensors-ingest/tests/run.sh`, and moves in all four together. Dependabot's security updates are a repository setting
+and the two move together. The TimescaleDB image is pinned by hand wherever one is started
+(`docker-compose.yml`, `deploy/db/Dockerfile`, `scripts/test.sh`, `scripts/record_test_world.sh`, the workflow, `sensors-ingest`'s
+scripts) and moves in all of them together: `sensors/tests/test_timescale.py` names one that differs. Dependabot's security updates are a repository setting
 (Settings, Code security), to be switched on by the owner. Dependabot does not regenerate `docker/requirements.lock`: a
 pull request that moves a pin of `requirements.txt` fails the chemcore job (the lock must name the same pins) until the lock
 is regenerated on its branch (README, chemcore, Upgrading).

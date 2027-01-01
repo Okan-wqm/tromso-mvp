@@ -11,7 +11,7 @@ import os
 import random
 from collections import defaultdict
 from contextlib import nullcontext
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Context, Decimal
 from time import perf_counter
 
@@ -544,6 +544,7 @@ class RandomFarms:
 
         def lots(found):
             return {(codes[unit], said(batch)): until for (unit, batch), until in found.items()}
+        self.locked_what_it_changed(before, after, step, found)
         want = asked(before, after, step.own, step.stock)
         change = step.changed[-1] if step.changed else None
         found.table('the harvests it brings inside a withdrawal', named({
@@ -559,6 +560,21 @@ class RandomFarms:
             holds = farm.holds(before.books, farm.today(unit)).of_unit(unit.pk, step.day)
             found.same('whether it is refused for food', 'purpose' in step.asked, any(
                 batch not in rows.cleaner or line.batch in rows.cleaner for _source, batch in holds))
+
+    @staticmethod
+    def locked_what_it_changed(before, after, step, found):
+        """Whether every batch with fish on the farm whose withdrawals the write changed was locked by it, wherever its fish are: a
+        harvest of them at the same moment waits for it, and one of the two is asked about."""
+        def held(holds):
+            ends = defaultdict(set)
+            for lot in holds.lots:
+                ends[lot.batch].add((lot.cause.source, lot.cause.batch, lot.cause.until))
+            return ends
+        was, now = held(before), held(after)
+        there = {batch for holds in (before, after) for _unit, batch in holds.books.at_end(date.max - DAY)} & set(before.rows.batches)
+        codes = {batch.pk: batch.code for batch in before.rows.batches.values()}
+        found.same('whose withdrawals it changed and did not lock', {codes[batch]: sorted(map(str, was[batch] ^ now[batch])) for batch in there
+                                                                     if was[batch] != now[batch] and batch not in step.locked}, {})
 
     def floors_carried(self, farm, step, found):
         """The live floors of a treatment entered again in its place go with it, for the batches the new one reaches."""

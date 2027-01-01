@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
 from core import softdelete
 from core.models import PlatformSettings
@@ -64,6 +65,7 @@ class Step:
     units: tuple = ()                                # where it was done
     record: object = None                            # the feeding, or the operation voided
     before: object = None                            # the withdrawals read plainly before it (Holds), when it can change one
+    locked: frozenset = frozenset()                  # the batches the write that stood took the locks of
     floors: object = None                            # a treatment entered again: the floors of the one before, {(batch, day)}
 
 
@@ -71,7 +73,7 @@ class RandomFarm:
     """`steps` of a farm that begins on `begins` and goes on for about `days` days."""
     # what a step does, and how often of a hundred
     DOES = {'stocking': 7, 'operation': 15, 'tour': 9, 'void': 9, 'again': 5, 'feedings': 18, 'water': 10, 'assignment': 4,
-            'treatment': 9, 'corrected': 3, 'floor': 2, 'reference': 2.5, 'rule': 3.5, 'gone_or_back': 3}
+            'treatment': 9, 'corrected': 3, 'floor': 2, 'reference': 2.5, 'rule': 3.5, 'gone_or_back': 3, 'first_cold': 4}
     MEDICATED = .07                                   # the share of the runs of feedings that are of medicated feed
 
     def __init__(self, seed, steps=60, days=700, begins=date(2024, 9, 16)):
@@ -81,15 +83,23 @@ class RandomFarm:
         self.trial = None                             # (the unit, the first day) of a running confidential trial
         self.number = 0
         self.busy = []                               # (unit, day) of what was done
+        self.locks = set()                            # the batches locked since the last call began
         self.out = {}                                 # the units deleted now: {id: the unit}
         self.gone, self.ended = [], []                # voided and not entered again yet: (what enters it again, its record)
 
     @contextmanager
     def running(self):
-        """The farm's clock, and its ids."""
-        ids = random.Random(f'ids {self.seed}')
+        """The farm's clock, its ids, and what its writes lock."""
+        ids, real = random.Random(f'ids {self.seed}'), services.locked
+
+        def locked(model, pks, **given):
+            pks = set(pks)
+            if model is Batch:
+                self.locks |= pks
+            return real(model, pks, **given)
         with mock.patch(CLOCK, side_effect=lambda: self.now), mock.patch(
-                'uuid.uuid4', side_effect=lambda: uuid.UUID(int=ids.getrandbits(128), version=4)):
+                'uuid.uuid4', side_effect=lambda: uuid.UUID(int=ids.getrandbits(128), version=4)), mock.patch.object(
+                services, 'locked', locked):
             yield self
 
     # ---- the farm --------------------------------------------------------------------------------------------------------
@@ -121,7 +131,7 @@ class RandomFarm:
                       for n in (1, 2)]
         self.medicated = Feed.objects.create(name='Medicated', code='P-M', feed_type='medicated', pellet_size_mm=D(3))
         self.medicines = [self._medicine('Days', days=9), self._medicine('Long', days=70, margin='15.0'),
-                          self._medicine('Degrees', degree_days=D(150), margin='20.0'),
+                          self._medicine('Degrees', degree_days=D(150), margin='20.0'), self._medicine('Few degrees', degree_days=D(40)),
                           self._medicine('Both', days=20, degree_days=D(90), administration='in_feed'), self._medicine('Vet', days=5, basis='vet'),
                           self._medicine('Unknown'), self._medicine('Salmon only', days=25, species=self.salmon),
                           self._medicine('One of its own', days=6, more=[{'species': self.lump, 'degree_days': D(120)}])]
@@ -247,6 +257,7 @@ class RandomFarm:
             step.refusal = 'maybe'                              # a unit deleted meanwhile: what is refused then is not ruled here
         step.before = self.holds(self.books(growth=False), min(self.today(unit) for unit in step.units)) if step.units else None
         for _round in range(12):
+            self.locks.clear()
             try:
                 with transaction.atomic():
                     step.done = call(**given) or True
@@ -269,7 +280,7 @@ class RandomFarm:
         else:
             raise AssertionError(f'{step.said}: asked without end: {step.error}')
         if step.done is not None:
-            step.error = None
+            step.error, step.locked = None, frozenset(self.locks)
             self.busy += [(unit.pk, step.day) for unit in step.units if step.day is not None]
         self.now += timedelta(milliseconds=1)                   # no two records are entered at the same moment
         self.tally[f'{step.said.split(" ")[0]} {"done" if step.done is not None else "refused"}'] += 1
@@ -539,17 +550,57 @@ class RandomFarm:
         medicine, start = rng.choice(self.medicines), min(self.back(each) for each in chosen)
         if rng.random() < .3 and (left := self.left()):          # on the very day a batch left, the fish that went among those treated
             chosen, start = rng.choice(left)
-        end, method = start + DAY * rng.choice([0, 0, rng.randint(1, 8)]), medicine.administration
+        end = start + DAY * rng.choice([0, 0, rng.randint(1, 8)])
         if end > min(self.today(each) for each in chosen):
             end = max(start, min(self.today(each) for each in chosen))
-        refusal = self.refusal(course=([each.pk for each in chosen], start))
+        return [self._course(chosen, medicine, start, end)]
+
+    def _course(self, chosen, medicine, start, end):
+        """A treatment of these units, told to the rules first."""
+        method, refusal = medicine.administration, self.refusal(course=([each.pk for each in chosen], start))
         if any((self.today(each) - start).days > WINDOW for each in chosen):
             refusal = 'too old'
         step = Step(f'treatment {[each.code for each in chosen]} {medicine.name} {method} {start:%d.%m.%Y}-{end:%d.%m.%Y}',
                     refusal, day=start, units=tuple(chosen))
-        return [self.go(step, lambda **more: health_services.record_treatment(
+        return self.go(step, lambda **more: health_services.record_treatment(
             self.user, units=chosen, method=method, reason='sea_lice', medicine=medicine, start_date=start, end_date=end, **more),
-            lambda: health_services.handling(chosen, start, method, medicine, 'sea_lice', last_day=end).fingerprint)]
+            lambda: health_services.handling(chosen, start, method, medicine, 'sea_lice', last_day=end).fingerprint)
+
+    def first_cold(self):
+        """A course in degree-days in a unit nobody has measured since; days later some of its fish are harvested and some or all go to
+        another unit; then the first sample there, cold: fish that left before it counted their days there as warm as was assumed."""
+        rng, books, short = self.rng, self.books(growth=False), next(each for each in self.medicines if each.name == 'Few degrees')
+        for (unit_id, batch_id), _have in rng.sample(self.stocked, len(self.stocked)):
+            unit = next(unit for unit in self.units if unit.pk == unit_id)
+            today = self.today(unit)
+            start = today - DAY * rng.randint(14, WINDOW - 2)
+            sampled = WaterMeasurement.objects.filter(Q(point__unit=unit) | Q(point__system=unit.system_id, point__unit=None), is_deleted=False,
+                                                      temperature_c__isnull=False, measured_at__gte=midnight(start, self.zone[unit.pk]))
+            if unit.pk in self.out or (unit_id, batch_id) not in books.at_end(start - DAY) or sampled.exists():
+                continue
+            batch = Batch.all_objects.select_related('species').get(pk=batch_id)
+            yield self._course([unit], short, start, start)
+            day = start + DAY * rng.randint(8, 12)
+            have = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
+            if have > 1 and not batch.species.is_cleaner_fish:
+                some = rng.randint(1, have - 1)
+                place = {'unit': unit, 'batch': batch, 'day': day}
+                yield self._operation(
+                    f'harvest {unit.code} {batch.code} {some}', 'harvest', day, [(unit, batch, 'harvest', -some, None, None, '')],
+                    lambda **more: services.record_harvest(self.user, count=some, measured_weight_kg=D(rng.randint(100, 9000)) / 10,
+                                                           facility=self.facility, **place, **more),
+                    lambda: check.assess(KIND_OF_OPERATION['harvest'], unit, day, batch, with_earliest=False, operation='harvest').fingerprint)
+            day = min(today - DAY, day + DAY * rng.randint(0, 3))
+            have = self.books(growth=False).at_end(day).get((unit_id, batch_id), (0,))[0]
+            if have and self.near(unit):
+                target = rng.choice(self.near(unit))
+                yield self.transfer(unit, batch, day, [(target, have if rng.random() < .75 else rng.randint(1, have))], lambda: check.assess(
+                    KIND_OF_OPERATION['transfer'], unit, day, batch, with_earliest=False, operation='transfer').fingerprint)
+            at, degrees = datetime.combine(day + DAY * rng.randint(1, (today - day).days), time(0, 5), tzinfo=self.zone[unit.pk]), D(rng.randint(2, 25)) / 10
+            step = Step(f'water {unit.code} {at:%d.%m.%Y %H:%M} {degrees}, the first', day=at.date(), units=(unit,))
+            yield self.go(step, lambda **more: water_services.record(
+                self.user, point=point_of(unit), measured_at=at, source='manual', values={'temperature_c': degrees}, **more))
+            return
 
     def left(self):
         """[([unit], day)]: the days of the correction window the last fish of a batch left a unit on."""

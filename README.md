@@ -11192,7 +11192,9 @@ reader may get wrong is a case nobody thought of, so two tests make farms nobody
   refused is refused, and asserted to be. `random_farm.py` makes the farm; `plain_farm.py` and `plain_holds.py` read it plainly, everything from the first
   day by the shortest path, written from the rules and using none of the product's folds. Compared to the last digit: the stock,
   presence, estimates, rations, the last meal, the feed conversion (to twenty digits), who is held until when and
-  why, and what a write asks before it is saved.
+  why, and what a write asks before it is saved. Every batch whose withdrawal a write changed was locked by it, wherever its fish
+  are by then, and a harvest already recorded that it brings inside one was asked about: the first cold sample of a tank, after the
+  fish of a course in degree-days have left it, is drawn on purpose.
 - `inventory/tests/test_random_stores.py` with `plain_store.py`: three silos counted together, one by one, in part or never, emptied,
   deleted and made again with the same code, and a site of one store on another clock; a medicine cabinet, and what is taken from it
   for the treatments of a confidential trial's tank. The book is asked from any day on, another at each site, of every item or of

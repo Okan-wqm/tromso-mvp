@@ -162,7 +162,8 @@ def lock_fish(unit_ids, first=None, also=()):
     stock operation locks them (batches, in one statement in primary-key order, then units), and returns ({unit id:
     unit}, the ids of the batches in the units): the fish the withdrawal guard works the withdrawals of (fish that
     were in a unit at any moment of a day, as the withdrawal asks: Presence.during_between, review F-03). `also`:
-    batches locked with them whether or not they are found there (an operation's own).
+    batches locked with them whether or not they are found there (an operation's own); a function that says them is asked
+    again under the units' locks, as where the fish are is.
 
     **What is locked is every batch whose medicine withdrawal the write can change** (flow fault S-03; `_reach`): a
     withdrawal holds the fish that shared a unit with held fish wherever they went, so a move of held fish into T-02
@@ -186,11 +187,12 @@ def lock_fish(unit_ids, first=None, also=()):
                 if first is None or presence.during_between(unit_id, batch_id, first, date.max)}
 
     read.read_anew()
-    here = present() | set(also)
+    others = also if callable(also) else lambda: also
+    here = present() | set(others())
     batch_ids = _reach(unit_ids, here, first)
     locked(Batch, batch_ids)
     units = locked(Tank, set(unit_ids))
-    again = present() | set(also)
+    again = present() | set(others())
     arrived = _reach(unit_ids, again, first) - batch_ids
     if arrived:
         locked(Batch, arrived)

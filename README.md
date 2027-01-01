@@ -5059,6 +5059,9 @@ shared a tank with its batch, wherever they are now; no number of days bounds it
 (`withdrawal.held_with`; what is said of a withdrawal that is over does not change). A write of reference data (a feed's type, a species' assumed temperature, a sampling point, the ceiling) is
 not a dated record: its guard reads from the day it reaches the fish, however long ago, so every recorded harvest it
 puts inside a withdrawal is asked about; a dated record's guard reads from the first day of the correction window.
+**A temperature reaches back.** The days nobody measured before it count no more than it does, for the fish that were in
+the tank on them, there still or not: a sample, its void and a probe day backfilled or corrected are asked about, and lock,
+those that have left since the last day measured at the place too (`farm.water.services.were_there`).
 **What blocks a delete** (`held_reached`): a unit, a loop or a species waits while a lot held today would be moved
 by it: the unit holds such a lot; the withdrawal's batch was exposed in it (without the unit the course reached
 nobody); or, for a degree-day withdrawal, its batch was in the unit since the course's last day (its water counts for

@@ -919,7 +919,7 @@ SEALED_JOINS = {
              'a treatment’s takings, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/read.py:seen_lines', ('lines',),
              '`lines` here is the count just annotated (a number), not the store’s lines: a shared name'),
-    **_joins('farm/water/degree_days.py:Temperatures._newest_of_places', ('counts',),
+    **_joins('farm/water/degree_days.py:newest_of', ('counts',),
              '`counts` here is a probe day’s own flag, not a location’s counts: a shared name'),
     **_joins('sensors/bindings.py:closed_days_left', ('counts',),
              '`counts` here is a probe day’s own flag, not a location’s counts: a shared name'),

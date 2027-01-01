@@ -25,7 +25,7 @@ from .. import withdrawal_gate
 from ..health import services as health_services, withdrawal
 from ..health.withdrawal import WithdrawalChanged
 from ..models import (
-    HandlingAcknowledgement, Medicine, MedicineWithdrawal, ProductionDepartment, Site, StockMovement,
+    HandlingAcknowledgement, Medicine, MedicineWithdrawal, ProbeDay, ProductionDepartment, Site, StockMovement, System,
 )
 from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
@@ -358,18 +358,18 @@ class OverAndHeldAgainTests(TwoWritesAtOnce):
     def test_the_harvest_for_food_waits_for_the_sample_and_is_then_refused(self):
         seen = self.question_of(self.sample)           # the lumpfish's withdrawal gets an end by it: asked
         done = self.one_after_the_other(lambda: self.sample(withdrawal_ack=seen), self.harvest)
+        self.assertTrue(done['waited'], 'the harvest did not wait for the sample: no lock in common')
         self.assertEqual(done['first'].temperature_c, Decimal('0.4'))
         self.assertIsInstance(done['second'], ValidationError, outcome(done['second']))
-        self.assertTrue(done['waited'], 'the harvest did not wait for the sample: no lock in common')
         self.assertFalse(StockMovement.objects.filter(kind='harvest').exists())
         self.assertEqual(len(self.holding(self.a, self.t3)), 1)
 
     def test_the_sample_waits_for_the_harvest_and_is_then_asked_about_it(self):
         done = self.one_after_the_other(self.harvest, self.sample)
+        self.assertTrue(done['waited'], 'the sample did not wait for the harvest: no lock in common')
         self.assertEqual(outcome(done['first']), 'harvest')
         self.assertIsInstance(done['second'], WithdrawalChanged)
         self.assertEqual([found.operation_id for found in done['second'].change.harvested], [done['first'].pk])
-        self.assertTrue(done['waited'], 'the sample did not wait for the harvest: no lock in common')
 
 
 class OverAndHeldAgainWithoutLumpfishTests(OverAndHeldAgainTests):
@@ -461,3 +461,87 @@ class WhatAWriteLocksTests(TestCase):
                         self.assertEqual(found, locked(unit, day))
                     seen.add(str(found))
         self.assertGreater(len(seen), 3, seen)                       # they do differ from day to day
+
+
+class GoneTestCase(TestCase):
+    """A, bathed in T-01 25 days ago, 132 degree-days, and moved to T-02 20 days ago; nobody measured the water, so its days
+    count at the 6 °C assumed for salmon and its withdrawal was over two days ago."""
+    day = TwoWritesAtOnce.day
+    first_batch_lock = WhatAWriteLocksTests.first_batch_lock
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.site = Site.objects.create(name='Bergen', code='BG', timezone='UTC')
+        hall = ProductionDepartment.objects.create(site=self.site, name='Hall', code='HA')
+        self.t1, self.t2 = make_unit('T-01', hall), make_unit('T-02', hall)
+        self.today = local_today(self.t1)
+        self.a = stock_fish(self.user, self.t1, 2000, '125', 30, species=make_species(withdrawal_temperature_c=Decimal('6')))
+        bath_of(self.user, self.t1, self.day(25), degree_days=132)
+        stock_services.record_transfer(self.user, source=self.t1, batch=self.a, day=self.day(20),
+                                       legs=[(self.t2, 2000)], reason='density')
+        self.assertEqual(self.holding(), [])
+
+    def holding(self):
+        return withdrawal.of_units([self.t2]).get(self.t2.pk, [])
+
+    def sample(self, value='0.4', days_ago=0, **fields):
+        at = timezone.now() - timedelta(days=days_ago)
+        return water_services.record(self.user, point=point_of(self.t1), source='manual', measured_at=at,
+                                     values={'temperature_c': Decimal(value)}, **fields)
+
+    def harvest(self):
+        return stock_services.record_harvest(self.user, unit=self.t2, batch=self.a, day=self.today, count=100,
+                                             measured_weight_kg=Decimal('13'), facility=make_facility())
+
+
+class GoneBeforeTheSampleTests(GoneTestCase):
+    """A first cold sample in T-01 today, a tank A has left, counts for A's days there too (no day before it counts for
+    more: farm/water/degree_days.py `unit_cap`), and A is held again. The guard was not told of fish that had left, and a
+    harvest of A came inside the withdrawal with nobody asked (found 1.1.2027)."""
+    def test_the_sample_asks_about_the_harvest_of_the_fish_that_left_the_tank(self):
+        harvest = self.harvest()
+        with self.assertRaises(WithdrawalChanged) as asked:
+            self.sample()
+        self.assertEqual([found.operation_id for found in asked.exception.change.harvested], [harvest.pk])
+
+    def test_the_sample_locks_them(self):
+        statement, first = self.first_batch_lock(self.sample)
+        self.assertIn(self.a.pk.hex, statement)
+        self.assertTrue(first)
+
+    def test_its_void_asks_about_the_fish_it_held(self):
+        cold = self.sample()
+        self.assertEqual(len(self.holding()), 1)
+        with self.assertRaises(WithdrawalChanged) as asked:
+            water_services.void(self.user, cold, 'the wrong tank')
+        self.assertEqual([found.withdrawal.batch_id for found in asked.exception.change.released], [self.a.pk])
+
+    def test_fish_are_reached_back_to_the_last_day_measured_there(self):
+        point = point_of(self.t1)
+        self.assertEqual(water_services.were_there([(point, None)], self.today), {self.a.pk})
+        self.sample('6', days_ago=10)                                 # A had left: what comes after it is not A's
+        self.assertEqual(water_services.were_there([(point, None)], self.today), set())
+        self.assertEqual(water_services.were_there([(point, None)], self.day(10)), {self.a.pk})
+        self.harvest()
+        self.sample()
+        self.assertEqual(self.holding(), [])
+
+    def test_a_loops_sensors_reach_the_fish_of_its_units(self):
+        loop = System.objects.create(name='RAS 1', code='R1', site=self.site, production_department=self.t1.production_department)
+        with withdrawal_gate.opened('test fixture: a unit put in a loop'):
+            self.t1.system = loop
+            self.t1.save()
+        self.assertEqual(water_services.were_there([(None, loop)], self.today), {self.a.pk})
+
+    def test_a_probe_day_backfilled_or_corrected_asks_about_them_too(self):
+        def told(write, *args, **fields):
+            with mock.patch.object(withdrawal, 'guarded_units') as guarded:
+                write(self.user, *args, **fields)
+            return guarded.call_args.kwargs['also']()
+        with withdrawal_gate.opened('test fixture: a probe day straight in the database'):
+            row = ProbeDay.objects.create(point=point_of(self.t1), day=self.day(3), channel_no=1, mean_c=Decimal(4),
+                                          covered_seconds=86400, hours=24, readings=24, ranged=True, hours_needed=20,
+                                          hold_seconds=3600, counts=True, how='closed')
+        self.assertEqual(told(water_services.correct_probe_day, row, 'the late readings'), {self.a.pk})
+        self.assertEqual(told(water_services.backfill_probe_days, units=[self.t1], first=self.day(5), last=self.day(4),
+                              reason='history'), {self.a.pk})

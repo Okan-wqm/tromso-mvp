@@ -3909,6 +3909,16 @@ msgstr ""
 msgid "A feeding table has at least one band."
 msgstr "Bir yemleme tablosunda en az bir ağırlık aralığı olmalı."
 
+#, python-format
+msgid "A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs."
+msgid_plural "A file holds at most %(days)d days: choose the days of earlier feedings for a file of theirs."
+msgstr[0] ""
+"Bir dosya en çok %(days)d gün içerir: daha önceki yemlemelerin dosyası için onların günlerini "
+"seçin."
+msgstr[1] ""
+"Bir dosya en çok %(days)d gün içerir: daha önceki yemlemelerin dosyası için onların günlerini "
+"seçin."
+
 msgid "A file name that begins with mqtt_, of letters, digits, dot, hyphen and underscore."
 msgstr "mqtt_ ile başlayan, harf, rakam, nokta, tire ve alt çizgiden oluşan bir dosya adı."
 
@@ -9473,6 +9483,9 @@ msgstr "Her günü indir (CSV)"
 
 msgid "Download the drawn values (CSV)"
 msgstr "Çizilen değerleri indir (CSV)"
+
+msgid "Download the feedings (CSV)"
+msgstr "Yemlemeleri indir (CSV)"
 
 msgid "Download the raw data (CSV)"
 msgstr "Ham verileri indir (CSV)"
@@ -22734,6 +22747,10 @@ msgid ""
 msgstr ""
 "Çiftliğin yemlemede uyduğu yemleme tabloları: ağırlık aralığına ve su sıcaklığına göre yem ve "
 "günde verilen yemin vücut ağırlığına oranı."
+
+#, python-format
+msgid "The feedings chosen from %(start)s to %(end)s are in the file."
+msgstr "%(start)s ile %(end)s arasında seçilen yemlemeler dosyadadır."
 
 msgid ""
 "The feeds that suit the species and average weight of these fish (Reference data › Feeds) come "

@@ -1415,7 +1415,7 @@ Feed given to one unit on one day: the farm's feeding record.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › feeding_records
 - **forms**: `FeedingForm`
 - **constraints**: chk_feeding_records_amount (check); chk_feeding_records_target (check); chk_feeding_records_meals (check); chk_feeding_records_void_reason (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_ready_roles.py` and 42 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_ready_roles.py` and 43 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1516,7 +1516,7 @@ One warning a person went on past when recording a handling (a harvest, a transf
 | withdrawal_approximate | boolean |  |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
 | withdrawal_reason | varchar(500) |  |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | config, farm, farm/handling, farm/models | config, farm, farm/handling |
 | last_fed_at | timestamp with time zone | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/feeding, farm/handling, farm/models | farm/feeding, farm/handling |
-| feeding_id | uuid | yes | feeding_records (PROTECT) | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | config, experiments, farm, farm/handling, farm/health, farm/stock, inventory, monitoring, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates | config, experiments, farm, farm/handling, farm/health, inventory, monitoring, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates |
+| feeding_id | uuid | yes | feeding_records (PROTECT) | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | config, experiments, farm, farm/feeding, farm/handling, farm/health, farm/stock, inventory, monitoring, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates | config, experiments, farm, farm/feeding, farm/handling, farm/health, inventory, monitoring, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates |
 | fasted_hours | numeric(6, 1) | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
 | required_hours | smallint | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
 | fasted_degree_days | numeric(6, 1) | yes |  | computed: what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it | farm/handling, farm/models | farm/handling |
@@ -1969,7 +1969,7 @@ One CLOSED day of one temperature probe at one place: a stored fact, like a wate
 | how | varchar(12) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/management/commands, farm/stock, farm/water, reports, reports/compute, sensors-ingest/src, tasks | farm, farm/stock, farm/water, reports, reports/compute, tasks |
 | note | varchar(500) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 | voided_at | timestamp with time zone | yes |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/management/commands, farm/water, sensors | farm, farm/water, sensors |
-| voided_by_id | integer | yes | auth_user (PROTECT) | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/stock, farm/water | farm, farm/stock, farm/water |
+| voided_by_id | integer | yes | auth_user (PROTECT) | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/feeding, farm/stock, farm/water | farm, farm/feeding, farm/stock, farm/water |
 | void_reason | varchar(500) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 
 <a id="farmproductiondepartment"></a>
@@ -4078,7 +4078,7 @@ A person's record that an annual duty outside this system was done for a site an
 | year | smallint |  |  | system: the year the link names | reports | reports |
 | done_on | date |  |  | DutyDoneForm | reports | reports |
 | reference | varchar(200) |  |  | DutyDoneForm | reports | reports |
-| recorded_by_id | integer | yes | auth_user (SET_NULL) | system: the person who recorded it | farm, farm/stock, farm/water, reports | farm, farm/stock, farm/water, reports |
+| recorded_by_id | integer | yes | auth_user (SET_NULL) | system: the person who recorded it | farm, farm/feeding, farm/stock, farm/water, reports | farm, farm/feeding, farm/stock, farm/water, reports |
 | recorded_at | timestamp with time zone |  |  | system: set when saved | machine: when it was recorded: the activity log says it with who |  |
 
 <a id="reportslosscategory"></a>

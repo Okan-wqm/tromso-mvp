@@ -3884,6 +3884,12 @@ msgstr ""
 msgid "A feeding table has at least one band."
 msgstr "En fôringstabell har minst én vektklasse."
 
+#, python-format
+msgid "A file holds at most %(days)d day: choose the days of earlier feedings for a file of theirs."
+msgid_plural "A file holds at most %(days)d days: choose the days of earlier feedings for a file of theirs."
+msgstr[0] "En fil har høyst %(days)d dag: velg dagene for tidligere fôringer for å få dem i en egen fil."
+msgstr[1] "En fil har høyst %(days)d dager: velg dagene for tidligere fôringer for å få dem i en egen fil."
+
 msgid "A file name that begins with mqtt_, of letters, digits, dot, hyphen and underscore."
 msgstr "Et filnavn som begynner med mqtt_, med bokstaver, tall, punktum, bindestrek og understrek."
 
@@ -9434,6 +9440,9 @@ msgstr "Last ned hver dag (CSV)"
 
 msgid "Download the drawn values (CSV)"
 msgstr "Last ned de tegnede verdiene (CSV)"
+
+msgid "Download the feedings (CSV)"
+msgstr "Last ned fôringene (CSV)"
 
 msgid "Download the raw data (CSV)"
 msgstr "Last ned rådataene (CSV)"
@@ -22662,6 +22671,10 @@ msgid ""
 msgstr ""
 "Fôringstabellene anlegget fôrer etter: per vektklasse og vanntemperatur, fôret og andelen av "
 "kroppsvekten som gis per dag."
+
+#, python-format
+msgid "The feedings chosen from %(start)s to %(end)s are in the file."
+msgstr "Fôringene som er valgt fra %(start)s til %(end)s, er i filen."
 
 msgid ""
 "The feeds that suit the species and average weight of these fish (Reference data › Feeds) come "

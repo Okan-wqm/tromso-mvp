@@ -18507,6 +18507,7 @@
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_export.py",
         "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_gone_past.py",
         "farm/tests/test_midnight_edges.py",
@@ -19861,6 +19862,7 @@
             "config",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/handling",
             "farm/health",
             "farm/stock",
@@ -19875,6 +19877,7 @@
             "config",
             "experiments",
             "farm",
+            "farm/feeding",
             "farm/handling",
             "farm/health",
             "inventory",
@@ -26653,11 +26656,13 @@
           "why": "what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with",
           "read_by": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water"
           ],
           "shown_at": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water"
           ],
@@ -60103,12 +60108,14 @@
           "why": "the person who recorded it",
           "read_by": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water",
             "reports"
           ],
           "shown_at": [
             "farm",
+            "farm/feeding",
             "farm/stock",
             "farm/water",
             "reports"

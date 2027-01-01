@@ -2,7 +2,7 @@
 write them through the stock, feeding, water and health services, and the pages that show them. A tab, a row list a
 tab saves and a many-to-many link of a tab's form come from the code and need nothing here, unless something about
 them is not in the code (a column no form has, a form field that is not a column)."""
-from core.datamap import Screen, computed, dynamic, elsewhere, gap, information, machine, no, system
+from core.datamap import Screen, computed, dynamic, elsewhere, information, machine, no, system
 
 from . import equipment_types_page
 from .feeding import feeding_round, views as feeding

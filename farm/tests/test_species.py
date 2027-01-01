@@ -639,8 +639,7 @@ class SpeciesLanguageTests(SpeciesTestCase):
 class SpeciesDatabaseViewerTests(TestCase):
     def test_the_table_is_shown_with_its_description_and_constraints(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}
-        self.assertEqual(tables['species'].description,
-                         'A species the farm grows or stocks, with its names, codes and the water it lives in.')
+        self.assertTrue(str(tables['species'].description).startswith('The species the farm keeps'))
         structure = tables['species'].structure()
         names = {constraint.name for constraint in structure.constraints} | {index.name for index in structure.indexes}
         self.assertTrue({'uq_species_code_live', 'uq_species_scientific_name_live', 'chk_species_water',

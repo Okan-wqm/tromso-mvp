@@ -32,6 +32,7 @@ from ..forms.water import DayAgainForm
 from ..models import ProbeDay, ProbeDayClosing, System, Tank
 from ..models.site import zone_of
 from ..stock.dates import shown_date
+from ..templatetags.stock import number
 from . import degree_days, parameters, services, unshown
 from .views import PAGE_SIZE, VIEW, VOID, _context, _next, history_url
 
@@ -206,7 +207,7 @@ def _said(row, made):
     if made is None:
         return _('%(day)s at %(place)s was voided: the sensor has no reading there on that day now. The day counts by what else '
                  'was measured there, or by the species’ assumed temperature.') % where
-    where['mean'] = formats.number_format(made.mean_c, 2)
+    where['mean'] = number(made.mean_c, 2)
     if made.counts:
         return _('%(day)s at %(place)s was worked out again: %(mean)s °C. It counts for the withdrawal.') % where
     return _('%(day)s at %(place)s was worked out again: %(mean)s °C. It does not count for the withdrawal: %(why)s.') % {

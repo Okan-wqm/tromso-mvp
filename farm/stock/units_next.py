@@ -245,7 +245,7 @@ def units_props(request, context):
             readings = water.readings if water else {}
             cells['temperature'] = value_cell(readings.get('temperature_c'))
             cells['oxygen'] = value_cell(readings.get('oxygen_mg_l'))
-        actions = [L.link(row['href'], _('Open %(unit)s') % {'unit': unit.code}, 'search', word=_('Open'))]
+        actions = [L.link(row['href'], _('Open %(unit)s') % {'unit': unit.code}, 'search', word=_('Show'))]
         if can_edit:
             actions.append(L.link(reverse('farm:tank_edit', args=[unit.pk]), _('Edit %(name)s') % {'name': unit.code},
                                   'pencil', word=_('Edit')))

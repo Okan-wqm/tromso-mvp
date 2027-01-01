@@ -169,8 +169,8 @@ def meal_board_props(request, context):
     the unit's own cells (its code with what it was fed today, the water, Record meal) on its first line."""
     params, choices = context['params'], context['choices']
     columns = [L.column('unit', str(words.UNIT)), L.column('next', str(words.NEXT_MEAL)), L.column('today', str(words.TODAY)),
-               L.column('ration', str(words.RATION), numeric=True, folded=True), L.column('batch', str(words.BATCH)),
-               L.column('water', str(words.WATER)), L.column('protocol', str(words.PROTOCOL), folded=True)]
+               L.column('ration', str(words.RATION), numeric=True, folded=True), L.column('batch', str(words.BATCH), wide='long'),
+               L.column('water', str(words.WATER), wide=False), L.column('protocol', str(words.PROTOCOL), folded=True)]
     rows = []
     for row in context['rows']:
         unit, day = row['unit'], row['day']

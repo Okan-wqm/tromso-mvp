@@ -701,6 +701,7 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   .ui-table[data-folds] > :is(thead, tbody) > tr:not(.ui-row-fold) > :first-child { padding-left: 38px; }
   .ui-table[data-folds] > tbody > tr:not(.ui-row-fold) > :first-child { position: relative; }
   .ui-row-open { position: absolute; top: calc(var(--cell-py, 10px) - 5px); left: 6px; width: 30px; height: 30px; }
+  .ui-table[data-folds] > tbody > tr > th[scope="row"] { min-width: 9.75rem; }        /* the arrow, the status and a date stand on one line */
   .ui-table .ui-row-fold.ui-row-fold > td { padding-left: 38px; }
   tr[data-open]:has(+ .ui-row-fold) > *, .ui-table .ui-row-fold:hover > * { background: var(--surface-sunken); }
   .ui-row-fold > td { background: var(--surface-sunken); }

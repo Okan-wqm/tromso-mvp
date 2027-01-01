@@ -6,8 +6,8 @@ export function label(element: HTMLElement, key: string): string {
   return text;
 }
 
-/** What the page says of itself (saved, not saved, signed out): under its head, or at the top of a panel that lies over the
- *  page (panel.ts moves it there). */
+/** What the page says of itself (saved, not saved, signed out): under its head, or under the head of a panel that lies over
+ *  the page (panel.ts moves it there). */
 export const SAID = ':is(main, aside[data-panel]) > .flash-list';
 
 /** The element matching `selector` inside `scope`; a missing element is a template bug, so fail loudly. */

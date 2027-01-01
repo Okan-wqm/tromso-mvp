@@ -52,7 +52,9 @@ function panel(look: Look, key: string, unit: boolean): string {
   const open = /<aside [^>]*>/.exec(source)?.[0].replace(/\{\{ (task|unit)\.pk \}\}/, key);
   const close = /<a class="icon-button"[^>]*href="\{\{ close_url \}\}"/.exec(source)?.[0].replace('{{ close_url }}', '/?view=open');
   assert.ok(open && close, 'the drawer template has its panel and its Close link');
-  return `${open}<h2 id="drawer-title">Check the net</h2>${close}>Close</a>
+  const head = `<h2 id="drawer-title">Check the net</h2>${close}>Close</a>`;
+  const own = /<div class="drawer-head">/.exec(source)?.[0];          // the head of a panel that lies over the page
+  return `${open}${own ? `${own}${head}</div>` : head}
 <input type="text" id="note" value=""><input type="checkbox" id="tick"><button type="button" id="done">Done</button></aside>`;
 }
 
@@ -233,16 +235,19 @@ test('every word the page says of a save, or of being signed out, is seen while 
     const tab = await browser.newPage();
     for (const width of [390, 481, 640, 768, 1024, 1280, 1440, 1600]) {
       await tab.setViewportSize({ width, height: 900 });
-      for (const query of ['task=22&unit&said', 'task=22&said', 'said']) {        // over the page in both looks; a task's own panel; none
+      const closes: number[] = [];
+      for (const query of ['task=22&unit', 'task=22&unit&said', 'task=22&said', 'said']) {        // over the page in both looks; a task's own panel; none
         const said = `${look} ${width} ?${query}`;
         await tab.goto(`${origin}/?${query}`);
-        if (query !== 'said') await tab.waitForFunction(() => document.activeElement?.hasAttribute('data-panel'), undefined, { timeout: 5000 });
+        if (query.startsWith('task')) await tab.waitForFunction(() => document.activeElement?.hasAttribute('data-panel'), undefined, { timeout: 5000 });
         await tab.evaluate(() => {                          // as frontend/stale.ts shows it
           for (const line of document.querySelectorAll<HTMLElement>('#page-old, #page-old [data-old="signedout"]')) line.hidden = false;
         });
-        assert.equal(await tab.locator('.flash:visible').count(), 3, said);
+        assert.equal(await tab.locator('.flash:visible').count(), query.includes('said') ? 3 : 1, said);
         assert.deepEqual(await hiddenWords(tab), [], `${said}: words the panel lies over`);
+        if (query.includes('unit')) closes.push(await tab.evaluate(() => document.querySelector('[data-panel-close]')?.getBoundingClientRect().top ?? -1));
       }
+      assert.equal(closes[1], closes[0], `${look} ${width}: what a save says moves the panel's Close`);
     }
     await tab.close();
   });

@@ -844,6 +844,23 @@ class NextPagesTests(FrozenClock, TestCase):
         card = self.flowing('simple', 'TW-01')
         self.assertIn('<svg class="capacity-bar capacity-bar-large is-high"', card)
 
+    def test_where_a_unit_is_nearly_full_is_the_platform_owners(self):
+        """FPG-22: the 80 % was written in the template. The tick and the amber follow the setting, 1 to 100."""
+        from django.db import IntegrityError, transaction
+        from core.models import PlatformSettings
+        unit = self.units['TW-01']
+        type(unit).objects.filter(pk=unit.pk).update(max_density_kg_m3=Decimal('0.6'))       # 60 kg: 50 kg is 83.3 %
+        self.assertIn('x1="80" x2="80"', self.flowing('simple', 'TW-01'))
+        for mark, high in ((83, True), (84, False)):
+            PlatformSettings.objects.update(capacity_high_percent=mark)
+            card = self.flowing('simple', 'TW-01')
+            with self.subTest(mark=mark):
+                self.assertIn(f'x1="{mark}" x2="{mark}"', card)
+                self.assertEqual('is-high' in re.search(r'<svg class="capacity-bar[^"]*"', card).group(0), high)
+        for refused in (0, 101):
+            with self.subTest(refused=refused), self.assertRaises(IntegrityError), transaction.atomic():
+                PlatformSettings.objects.update(capacity_high_percent=refused)
+
     def test_the_meals_words_in_each_language(self):
         """REVIEW-3 R3-L7: the meal's words in Norwegian and Turkish on TW-01's card, each clause kept whole."""
         for language, done, planned in (('nb', '0 måltider gitt', '4 planlagt'),

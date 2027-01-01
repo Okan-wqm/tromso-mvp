@@ -478,6 +478,8 @@ FEED_PLAN_COVER_DAYS = (1, 365)
 # Feeding: above which share (%) of the fish's estimated biomass a day's feed is asked again (farm/feeding/services.py), and
 # after how many days since the last measured weight the pages say "weigh soon" and "weigh now" (farm/feeding/read.py).
 FEEDING_ACK_PERCENT = (1, 100)
+# A unit's capacity bar on a card: from which share (%) of its greatest biomass it is marked (farm/stock/read.py nearly_full).
+CAPACITY_HIGH_PERCENT = (1, 100)
 WEIGH_DAYS = (1, 365)
 # The store (inventory/read.py): how many days before a lot's expiry the overview lists it as expiring; a year at most.
 EXPIRY_WARNING_DAYS = (1, 366)
@@ -630,6 +632,9 @@ class PlatformSettings(AuditedModel):
     feeding_ack_percent = models.PositiveSmallIntegerField(
         _('Feeding: a day’s feed above this much of the biomass is asked again (%)'), default=10,
         validators=[MinValueValidator(FEEDING_ACK_PERCENT[0]), MaxValueValidator(FEEDING_ACK_PERCENT[1])])
+    capacity_high_percent = models.PositiveSmallIntegerField(
+        _('A unit is nearly full above this much of its capacity (%)'), default=80,
+        validators=[MinValueValidator(CAPACITY_HIGH_PERCENT[0]), MaxValueValidator(CAPACITY_HIGH_PERCENT[1])])
     weigh_soon_days = models.PositiveSmallIntegerField(
         _('Feeding: “Weigh soon” after this many days without a measured weight'), default=14,
         validators=[MinValueValidator(WEIGH_DAYS[0]), MaxValueValidator(WEIGH_DAYS[1])])
@@ -766,6 +771,7 @@ class PlatformSettings(AuditedModel):
                                         ('feed_plan_order_margin_days', FEED_PLAN_ORDER_MARGIN_DAYS),
                                         ('feed_plan_cover_days', FEED_PLAN_COVER_DAYS),
                                         ('feeding_ack_percent', FEEDING_ACK_PERCENT), ('weigh_soon_days', WEIGH_DAYS),
+                                        ('capacity_high_percent', CAPACITY_HIGH_PERCENT),
                                         ('weigh_now_days', WEIGH_DAYS),
                                         ('expiry_warning_days', EXPIRY_WARNING_DAYS), ('signin_tries', SIGNIN_TRIES),
                                         ('signin_wait_seconds', SIGNIN_WAIT_SECONDS),

@@ -1314,7 +1314,8 @@ large and the state as the design's chip (filled for critical, tinted with no bo
 tint for no recent data), the withdrawal a chip with an hourglass, each reason the state's glyph in the state's tone
 and the value against the bound it is past (the band's brief, `read.Reason.brief`: "O₂ (mg/L) 6.50 · warning limit
 7.00", the whole sentence for a screen reader: REVIEW-3 R3-M1), the figures in hairline boxes of three (the fish's
-sized by their cell as the design's, each on one line), the density bar the design's (grey, a tick at 80 %, amber
+sized by their cell as the design's, each on one line), the density bar the design's (grey, a tick where the unit
+is nearly full, 80 % of its capacity until the platform owner sets another, `core.platform.capacity_high_percent`, and amber
 above it), the water a row a
 value (its figure in its status's tone with its glyph: octagon, triangle, clock; its name never broken inside a word,
 and on a card narrower than Simple's least width, a board's compact one, where it came from on a line under it), each
@@ -8305,6 +8306,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   § 47a, § 25 and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
 - **Chitin synthesis inhibitors** (LAW-11): the months between two courses in the feed on one site (6 to 36, 6, which is the
   law's least; `chitin_months`, `farm/health/chitin.py`; Operations › Health).
+  - **Production units**: above which share of its capacity a unit is nearly full, the tick on its bar on the monitoring
+    cards and the bar amber above it (1 to 100 %, 80; `capacity_high_percent`, `farm/stock/read.py` `nearly_full`).
 - **Limits the code held until 2026-12**, each with the value it had, its one reader in `core.platform`:
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a

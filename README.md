@@ -273,8 +273,13 @@ feed size, the feed one shot dispenses and the silo capacity, at most 50 rows, s
 like a site's contacts and logged on the equipment.
 
 The type catalogue (29 types) is reference data: `farm/equipment_types.py` holds it and a migration
-writes it; it has no screen (the source has none either), the admin and the database viewer show it,
-and a test fails when the database and the file differ.
+writes it, and a test fails when the database and the file differ. **Setup › Reference data › Equipment types**
+(`/equipment-types/`, `farm/equipment_types_page.py`; Equipment types: Read) lists it, read only: each type with its
+category, whether it is active, its technical fields by group with their units, and how many pieces of equipment are of
+it, linked to the Equipment list filtered by the type (counted as that list shows it to the same person, and left out
+for who may not read equipment). Nobody adds or changes a type on a page, on purpose: a type is its fields, which the
+stored specifications of its equipment are checked against on every save, and its words in every language. The page says
+what to do when one is missing: choose "Other equipment" and tell the platform admin.
 
 Differences from the source:
 
@@ -11040,6 +11045,7 @@ runs the server:
 | `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file, `?format=excel` for a spreadsheet |
 | `/operations/production-plans/batch/` | A batch's plan over every unit it is in (`?batch=<id>`): growth, target day, feed to the target by feed product |
 | `/weight-sources/` | Setup › Reference data › Weight sources: how an average weight was measured |
+| `/equipment-types/` | Setup › Reference data › Equipment types: the kinds of equipment and their technical fields, read only |
 | `/operations/feeding/temperature-profiles/` | Operations › Feeding › Temperature profiles: the water temperature over the fish's weight, per species |
 | `/operations/feeding/profile-assignments/` | Operations › Feeding › Profile assignments: which profile applies to which fish from which day |
 | `/operations/units/<id>/harvest/?plan=<id>` | A harvest (or `transfer/`, a transfer) recorded from its plan; `next=` goes back to the plan |
@@ -11125,6 +11131,7 @@ runs the server:
 | `core/codes.py` | The next generated code of a kind of record (a batch's, an experiment's), under an advisory lock |
 | `core/schema.py` | Fields described by a schema (a type's specifications): the form fields and the check of stored values |
 | `farm/equipment_types.py` | The equipment type catalogue, written into the database by migrations |
+| `farm/equipment_types_page.py` | Setup › Reference data › Equipment types: the catalogue as a read page |
 | `alarms/` | Alarms: the append-only rows (`models.py`), what raises them (`sources.py`), who is notified (`routing.py`), the write path (`services.py`), the pass (`engine.py`), the worker (`worker.py`, `manage.py run_alarm_worker`) with its look at what changed (`changes.py`), the outbox's delivery (`outbox.py`) and floods (`floods.py`), whether the alarms are checked (`watch.py`, `{% alarm_watch %}`), the transports (`transports.py`), the pages (`views.py`) |
 | `core/platform.py` | The platform owner's settings as the code reads them, one reader for each (Platform settings) |
 | `farm/models/stock.py`, `farm/stock/` | The stock ledger: batches, operations and their lines; the fold (`fold.py`), reading it (`read.py`), the one write path (`services.py`), the integrity check (`integrity.py`, `manage.py check_stock`), the Production units page and dialogs (`views.py`, `farm/forms/stock.py`, `farm/templatetags/stock.py`) |

@@ -2,6 +2,7 @@ from django.urls import path
 
 from core.crud import Resource
 
+from . import equipment_types_page
 from .feeding import feeding_round, views as feeding
 from .health import views as health
 from .handling import gone_past
@@ -27,6 +28,8 @@ urlpatterns += [
       for kind in stock.OPERATIONS),
     path('operations/units/void/<uuid:pk>/', stock.void_operation, name='stock_void'),
     path('operations/units/batch/<uuid:pk>/', stock.batch_details, name='stock_batch'),
+    # Setup › Reference data › Equipment types: a catalogue the migrations write, so a read page and no tab.
+    path('equipment-types/', equipment_types_page.equipment_types, name='equipment_types'),
     # Company › Administration › Opening balances: the fish the farm had when it started (the platform owner's).
     path('administration/opening-balances/', opening.opening_balances, name='opening_balances'),
     path('administration/opening-balances/new/', opening.opening_balance_create, name='opening_balance_create'),

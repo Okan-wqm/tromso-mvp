@@ -4,6 +4,7 @@ tab saves and a many-to-many link of a tab's form come from the code and need no
 them is not in the code (a column no form has, a form field that is not a column)."""
 from core.datamap import Screen, computed, dynamic, elsewhere, gap, information, machine, no, system
 
+from . import equipment_types_page
 from .feeding import feeding_round, views as feeding
 from .forms import feeding as feeding_forms
 from .forms import stock as stock_forms
@@ -99,14 +100,13 @@ SCREENS = {
 
     # --- reference data ---
     'EquipmentType': Screen(
-        unread={'description': machine('what the type is, in the catalogue’s own words: the choice shows its name')},
-        create=no('reference data: written by migrations from farm/equipment_types.py, as the source has no screen '
-                  'for it'),
-        edit=no('reference data written by migrations'),
-        delete=no('reference data written by migrations; a type no longer offered is made inactive'),
-        read=gap('no page lists the equipment catalogue: a type only shows as the choice on the Equipment form'),
+        create=no('a type is its technical fields, which the stored specifications are checked against, and its words '
+                  'in every language: written by migrations from farm/equipment_types.py'),
+        edit=no('written by migrations: a changed field would leave the specifications stored under it unchecked'),
+        delete=no('written by migrations; a type no longer offered is made inactive and its equipment keeps it'),
+        read=(equipment_types_page.equipment_types,),
         note="The Equipment form offers the active types and shows the chosen type's specification fields.",
-        columns={'*': system("reference data from the migrations; the form shows the type's name and its fields")},
+        columns={'*': system('reference data from the migrations, listed on Setup › Reference data › Equipment types')},
     ),
 
     # --- the stock: one write path (farm/stock/services.py), shown on Production units ---

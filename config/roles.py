@@ -12,7 +12,7 @@ def rights(actions, models):
 
 
 # Where the fish are and what is read beside them on every farm page. Read alone.
-PLACES = 'farm.site farm.productiondepartment farm.system farm.equipment farm.tank'
+PLACES = 'farm.site farm.productiondepartment farm.system farm.equipment farm.equipmenttype farm.tank'
 # What the figures are judged by. Read alone: a limit, a medicine or a rule is changed by the platform admin, or by the
 # person the platform admin gives that right to.
 LIMITS = ('farm.species farm.waterlimit farm.waterfreshness farm.medicine farm.handlingrule farm.licerule '

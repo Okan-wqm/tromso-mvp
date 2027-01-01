@@ -103,7 +103,7 @@ class CompanyTests(TestCase):
             'moved out': [(p, ('T-30',), True, False), (r, ('T-30',), True, True)],     # the fish left in the trial's tank are not there
             'stayed': [(q, (), False, False)],                                          # as fish that are nowhere any more
             'open': [(p, ('T-30',), True, True), (r, ('T-30',), True, False)],
-            'left': [('a restricted batch', (self.left.code,), True, False)],
+            'left': [(self.second_batch.code, (self.left.code,), True, False)],        # whoever keeps the tank keeps its fish
             'no medicine': [(q, (), False, False)],
             'voided': [(q, (), False, False)],
         }.items():
@@ -125,7 +125,7 @@ class CompanyTests(TestCase):
             with sealing.as_viewer(user):
                 return {(batch.code, held.source.pk) for batch, held in withdrawal.without_a_rule(self.today)}
         theirs, left = (self.p.code, self.courses['no withdrawal'].pk), (self.second_batch.code, self.courses['left, no withdrawal'].pk)
-        self.assertEqual(listed(self.outsider), {theirs})
+        self.assertEqual(listed(self.outsider), {theirs, left})
         self.assertLessEqual({theirs, left}, listed(self.overseer))
         self.assertNotIn((self.q.code, self.fed.pk), listed(self.overseer))
 
@@ -140,5 +140,5 @@ class CompanyTests(TestCase):
                     page = client.get(reverse('farm:treatments'), {**query, 'ui': look})
                     self.assertContains(page, self.p.code)
                     self.assertIn(course.pk, [row['treatment'].pk for row in page.context['rows']])
-                    for hidden in ('CX-1', 'CX-2', self.second_batch.code):
+                    for hidden in ('CX-1', 'CX-2', self.sealed_batch.code):
                         self.assertNotContains(page, hidden)

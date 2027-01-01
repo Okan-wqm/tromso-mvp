@@ -684,6 +684,6 @@ class CardHasItsAlarmTests(SilentOxygenCase):
         self.assertIn(unit.pk, {row['owner'].pk for row in self.overview()['alerts']})
         from django.contrib.auth import get_user_model
         boss = get_user_model().objects.create_superuser('test.boss', 'test.boss@example.com', 'x')
-        chips = {row['code']: row['water'] for row in overview_props(boss)['sites']['rows']}
-        self.assertEqual(chips[self.bergen.code]['kind'], 'critical')
+        chips = {row['key']: row['water'] for row in overview_props(boss)['sites']['rows']}
+        self.assertEqual(chips[str(self.bergen.pk)]['kind'], 'critical')
         self.assertEqual([found[:2] for found in self.alarms()], [('sensor_rule', 'critical')])

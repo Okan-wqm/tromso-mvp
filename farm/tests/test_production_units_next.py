@@ -50,10 +50,12 @@ def was_unsaid(old, props):
 def said_another_way(old, language='en'):
     """The classic page's filter buttons' addresses and its water values' titles (one of a value that was critical or a
     warning only once `was_unsaid` found each of its words) and densities (see the module's docstring), and the kind and
-    fish buttons' bare "All" in `language`: the selects' first options say "All kinds" and "Stocked and empty"."""
+    fish buttons' bare "All" in `language`: the selects' first options say "All kinds" and "Stocked and empty", and so does the
+    line of what the list covers, which stands on paper in the filters' place (the island draws its own from the selects)."""
     with translation.override(language):
         everything = gettext('All')
-    return {htmllib.unescape(each) for each in BUTTON.findall(old)} | \
+    covered = {line.strip() for line in re.findall(r'<p class="ui-filters-covered">([^<]*)</p>', old)}
+    return {htmllib.unescape(each) for each in BUTTON.findall(old)} | covered | \
         {' '.join(htmllib.unescape(each).split()) for each in VALUE_TITLE.findall(old)} | \
         {' '.join(htmllib.unescape(each).split()) for each in WAS_TITLE.findall(old)} | \
         {' '.join(htmllib.unescape(each).split()) for each in DENSITY.findall(old)} | {everything}

@@ -190,7 +190,7 @@ class LeavingTests(NoMidnightInside, TestCase):
                     page = self.dialog(route, self.placements[0].pk, look=look)
                     text = world.page_text(page)
                     self.assertIn(f'XQZ-1: 500 fish of {self.sealed_batch.code}', text)
-                    self.assertIn('cannot record a death in it', text)
+                    self.assertIn('everyone who may read the tank reads these fish', text)
                     self.assertIn('Tasks: 1 (XQZ weigh the trial tank)', text)                       # due today
                     sampled = sealing.day_on(self.sample.measured_at, zone_of(self.site)) == self.today
                     self.assertEqual('Water samples: 1' in text, sampled)                     # three hours ago

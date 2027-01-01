@@ -393,7 +393,7 @@ class TabbedForm(BoundedModelForm):
         found = []
         for constraint in self._meta.model._meta.constraints if refused else ():
             if isinstance(constraint, models.CheckConstraint) and str(constraint.get_violation_error_message()) in refused:
-                found += [name for name in shown if name in constraint.condition.referenced_base_fields][-1:]
+                found += [name for name in shown if name in checked_fields(constraint)][-1:]
         return found
 
     def tab_of(self, name):
@@ -476,6 +476,12 @@ def constrained_fields(constraint):
     nodes = [node for expression in expressions
              for node in ([expression] if isinstance(expression, F) else expression.flatten())]
     return list(dict.fromkeys(node.name for node in nodes if isinstance(node, F)))
+
+
+def checked_fields(constraint):
+    """The fields a check constraint reads. Its condition is a Q or, where one is written as an expression (a comparison of a
+    Coalesce), a lookup, which Django gives no such list of its own."""
+    return models.Q(constraint.condition).referenced_base_fields
 
 
 class RowFormSet(forms.BaseInlineFormSet):

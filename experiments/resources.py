@@ -529,12 +529,11 @@ class ExperimentDesignView(ResourceView):
 
 def say_tasks_out_of_sight(request, experiment):
     """After an experiment starts, a tank of it is replaced or released, or who may read it changes: the tasks at the places
-    it seals that are for people who do not see them (tasks.read.out_of_sight_at). Such a routine vanishes from their list
-    while it goes on being planned for them, and an oxygen round nobody does is a danger to the fish (12b-G7). Said and
-    logged on each task, never blocked. Who may not read tasks is told that there are some, not which. An experiment that
-    seals nothing (a draft, or one open to everyone) takes no task out of anybody's sight: it has no cells."""
-    cells = sealing.cells().filter(work=experiment.pk)
-    found = tasks_read.out_of_sight_at(cells.values('unit'), cells.values('system'))
+    it seals that are for people who do not see them, today or from a day to come (`kept_from`). Such a routine vanishes from
+    their list while it goes on being planned for them, and an oxygen round nobody does is a danger to the fish (12b-G7).
+    Said and logged on each task, never blocked. Who may not read tasks is told that there are some, not which. An experiment
+    that seals nothing (a draft, or one open to everyone) takes no task out of anybody's sight: it has no cells."""
+    found = kept_from(experiment) if sealing.cells().filter(work=experiment.pk).exists() else []
     if not found:
         return
     for record, people in found:
@@ -556,10 +555,10 @@ def named(found):
     return shown
 
 
-def tasks_to_go_out_of_sight(request, experiment):
-    """What the Start dialog says ahead of the tasks that `say_tasks_out_of_sight` names once a draft has started, '' when
-    there are none: starting cannot be taken back, and the oxygen round can be given to someone else first. Only said; the
-    log is written with the start."""
+def kept_from(experiment):
+    """[(record, the people it is for who do not see it)]: the tasks on the days an experiment has booked their place, whether
+    it has started or not: what the Start dialog says ahead is what is said once it has. It is asked of the days, not of what is
+    hidden at this moment: a trial that starts next week takes the oxygen round away then, and nobody would be told."""
     placed = ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
     booked = ReplicateSystem.objects.filter(replicate__group__experiment=experiment)
     records = tasks_read.lying_on(placed, booked, sealing.today(experiment.site))
@@ -567,7 +566,14 @@ def tasks_to_go_out_of_sight(request, experiment):
     able = set(tasks_read.readers().filter(pk__in=[person.pk for person in given]))
     out = set(sealing.kept_out(experiment, Task, able))
     found = [(record, [person for person in record.assignees.all() if person in out]) for record in records]
-    found = [(record, people) for record, people in found if people]
+    return [(record, people) for record, people in found if people]
+
+
+def tasks_to_go_out_of_sight(request, experiment):
+    """What the Start dialog says ahead of the tasks that `say_tasks_out_of_sight` names once a draft has started, '' when
+    there are none: starting cannot be taken back, and the oxygen round can be given to someone else first. Only said; the
+    log is written with the start."""
+    found = kept_from(experiment)
     if not found:
         return ''
     if not request.user.has_perms(READS_TASKS):
@@ -964,7 +970,7 @@ class ExperimentSharingView(ResourceView):
         form = AudienceForm(request.POST)
         if form.is_valid():
             try:
-                services.set_audience(request.user, experiment, form.cleaned_data['audience'])
+                experiment = services.set_audience(request.user, experiment, form.cleaned_data['audience'])
             except ValidationError as error:
                 for message in error.messages:
                     form.add_error(None, message)

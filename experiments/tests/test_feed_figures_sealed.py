@@ -109,7 +109,7 @@ class ConversionTests(PastCell):
         for look in ('', 'next'):
             for user in (*self.outsiders, *self.insiders):
                 told = user in self.insiders
-                places = {'the row': self.cell(user, look, 'fcr'), 'the drawer': self.drawer(user, look),
+                places = {'the row': self.cell(user, look, 'fed'), 'the drawer': self.drawer(user, look),
                           'the card': monitoring_card(self, user, self.tank, look)}
                 for name, html in places.items():
                     with self.subTest(place=name, look=look or 'classic', user=user.username):
@@ -117,7 +117,7 @@ class ConversionTests(PastCell):
                         self.assertEqual('1.40' in html, told)
                         for figure in wrong:
                             self.assertNotIn(f'>{figure}<', html)
-                            self.assertNotEqual(html.split(' ')[0], figure)
+                            self.assertNotIn(f'bFCR: {figure}', html)
                 with self.subTest(place='the feed of the drawer', look=look or 'classic', user=user.username):
                     html = places['the drawer']
                     self.assertEqual(f'{kilos(D("5.6"))} fed' in html, told)

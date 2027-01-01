@@ -207,6 +207,8 @@ PRESENT_ALLOWED = {
     'farm/stock/integrity.py': 'every (unit, batch) sum, zero and negative ones too, set against the fold: a check of '
                                'the ledger, not a count of fish now',
     'farm/health/read.py': 'the fish a health event recorded, per event: what was handled, not what is there',
+    'farm/sealing.py': "whether a batch has fish in a unit nobody is kept from, as stored: the seal's own question, below "
+                       'every reader (farm.stock.read reads through that seal)',
 }
 
 # ---- rule S ------------------------------------------------------------------------------------------------------------

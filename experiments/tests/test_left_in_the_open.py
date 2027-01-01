@@ -71,7 +71,7 @@ class LeftCase(TestCase):
     def text(self, address, user=None, look='', **query):
         response = self.page(address, user, look, **query)
         self.assertEqual(response.status_code, 200, address)
-        return read_out(response.content.decode())
+        return read_out(world.page_text(response))
 
 
 class LeftInTheOpenTests(LeftCase):
@@ -131,7 +131,7 @@ class LeftInTheOpenTests(LeftCase):
             for query, user, there in (('XQZ batch', self.keeper, False), (self.sealed_batch.code, self.keeper, True),
                                        ('XQZ batch', self.lead, True)):
                 with self.subTest(look=look, query=query, user=user):
-                    page = self.page(reverse('farm:handlingplanitem_list'), user, look, q=query).content.decode()
+                    page = world.page_text(self.page(reverse('farm:handlingplanitem_list'), user, look, q=query))
                     self.assertEqual(str(plan.pk) in page, there)
 
     def test_their_dead_are_counted_by_who_keeps_the_tank_and_a_weighing_of_theirs_is_said_with_its_day(self):

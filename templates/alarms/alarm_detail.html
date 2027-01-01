@@ -20,7 +20,8 @@
     {% if water_url %}<div><dt>{% trans "Water" %}</dt><dd><a href="{{ water_url }}">{% trans "The water 12 hours each side of the alarm" %}</a></dd></div>{% endif %}
     <div><dt>{% trans "State" %}</dt><dd>{% if is_open %}{% trans "Open" %}{% else %}{% trans "Cleared" %}: {{ alarm.clearance.get_cause_display }}{% endif %} · {% blocktrans trimmed with level=level %}level {{ level }}{% endblocktrans %}</dd></div>
   </dl>
-  {% if through_critical %}{% notice "info" as="p" %}{% trans "No notification of its own: while the same value has a critical alarm, people are notified of that one and not of this warning." %}{% endnotice %}
+  {% if alarm.untold == "critical" %}{% notice "info" as="p" %}{% trans "No notification of its own: while the same value has a critical alarm, people are notified of that one and not of this warning." %}{% endnotice %}
+  {% elif alarm.untold == "next" %}{% notice "info" as="p" %}{% trans "Whom to notify is being worked out" %}{% endnotice %}
   {% elif nobody %}{% notice "warning" as="p" %}{% trans "Nobody to notify: no alarm recipient rule reaches this alarm. Add one under Alarm recipients." %}{% endnotice %}{% endif %}
   {% if can_acknowledge %}
   <form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}" class="filters ui-screen-only">{% csrf_token %}

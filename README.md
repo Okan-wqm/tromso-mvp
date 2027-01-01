@@ -5173,8 +5173,8 @@ a move of fish that were never held asks nothing.
 
 What the Treatments list says of a course **never depends on the other courses of the page**, and it is the person's: a course
 given in a tank that is in a confidential trial today says the fish of it that stand under its withdrawal where the person may see them, a
-batch whose fish are all in the trial's tanks as one whose fish are nowhere any more, and fish a trial left in a tank as "a restricted
-batch" (`experiments/tests/test_treatments_company_sealed.py`).
+batch whose fish are all in the trial's tanks as one whose fish are nowhere any more, and fish a trial left in a tank by their batch,
+as whoever keeps the tank keeps them (`experiments/tests/test_treatments_company_sealed.py`).
 
 **The spread is said at the move** (the owner's decisions 7 and 8 of 16.11.2026: fish moved into a tank that holds
 fish are one group with them, whoever is combined waits for the others' withdrawal, wherever those fish go; it is
@@ -7938,7 +7938,7 @@ from which device, how late) is logged. The server side is built; the push trans
   its time in the list, in the cause's one name (`ClearCause`; the database keeps no clearance without one). The timers are each subject's row
   (`alarm_subject_state`), so a restart loses none; its open alarm is a unique column set by one compare-and-set
   statement, so a subject never has two open alarms (defect 6). A warning is not notified while its critical is open
-  (the list and the alarm say so: "Through its critical alarm", `read.through_critical`, never "Nobody to notify").
+  (the list and the alarm say so: "Through its critical alarm", `read.mark_untold`, never "Nobody to notify").
   A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.judging.step`,
   `AlarmEvent.clear_since`; audit of 2026-12-26, section D: a flow between 49.9 and 50.1 made 20 alarms in 200 s): one
   alarm for a value on its threshold. Raising never waits, nor does an event whose place, fish, device or rule is gone.

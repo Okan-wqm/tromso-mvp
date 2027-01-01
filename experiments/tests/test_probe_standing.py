@@ -125,7 +125,9 @@ class BindingTests(ProbeCase):
             self.assertFalse(AlarmRule.objects.filter(channel=own).exists())
         for look in ('classic', 'next'):
             for name in ('sensors:channel_list', 'sensors:binding_list', 'sensors:live'):
-                self.assertNotContains(self.get(name, {'ui': look}), 'XQZ')
+                response = self.get(name, {'ui': look})
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn('XQZ', world.page_text(response))
 
     def test_a_probe_lent_to_the_trial_keeps_its_other_days(self):
         """Two days of the trial's in a tank it was brought to, then back: a start and an end inside are said in words."""
@@ -182,7 +184,7 @@ class ReadingTests(ProbeCase):
         answer = self.get('sensors:charts', self.window(ui='next'))
         self.assertEqual(answer.status_code, 200)
         drawn = answer.context['props']['chart']
-        self.hides(answer.content.decode())
+        self.hides(world.page_text(answer))
         self.assertEqual(drawn['withheld'], [[int(self.begins.timestamp()), int(self.ends.timestamp())]])
         self.assertEqual(drawn['withheld_text'], WORDS)
         self.assertTrue(all(end <= self.begins.timestamp() or start >= self.ends.timestamp() for start, end in drawn['gaps']))
@@ -194,7 +196,7 @@ class ReadingTests(ProbeCase):
         self.assertEqual(drawn['buckets']['max'][after], FARMS)
         for look in ('classic', 'next'):
             with self.subTest(look):
-                page = self.get('sensors:charts', self.window(ui=look)).content.decode()
+                page = world.page_text(self.get('sensors:charts', self.window(ui=look)))
                 self.hides(page)
                 self.assertIn(WORDS, page)
         seen = self.get('sensors:charts', self.window(ui='next'), user=self.lead).context['props']['chart']
@@ -212,18 +214,18 @@ class ReadingTests(ProbeCase):
         self.assertEqual(drawn(bucket for bucket in found.buckets if bucket.start != self.ends), drawn(outside))
 
     def test_the_file_says_it_too(self):
-        text = self.get('sensors:chart_csv', self.window()).content.decode()
+        text = world.page_text(self.get('sensors:chart_csv', self.window()))
         self.hides(text)
         rows = list(csv.reader(io.StringIO(text)))
         said = [row for row in rows if WORDS in row]
         self.assertEqual([tuple(datetime.fromisoformat(cell) for cell in row[:2]) for row in said], [(self.begins, self.ends)])
-        self.assertIn('17.77', self.get('sensors:chart_csv', self.window(), user=self.lead).content.decode())
+        self.assertIn('17.77', world.page_text(self.get('sensors:chart_csv', self.window(), user=self.lead)))
 
     def test_the_tanks_water_history_says_it_over_its_charts(self):
         query = {'ui': 'next', 'start': self.window()['start'], 'end': self.window()['end']}
         answer = self.get('farm:tank_water', query, args=[self.standing_tank.pk])
         self.assertEqual(answer.status_code, 200)
-        self.hides(answer.content.decode())
+        self.hides(world.page_text(answer))
         (place,) = answer.context['props']['places']
         self.assertTrue(place['withheld'].startswith(WORDS))
         self.assertTrue(place['charts'][0]['withheld'])
@@ -253,7 +255,7 @@ class ReadingTests(ProbeCase):
         for look in ('classic', 'next'):
             for name, args in (('sensors:live', ()), ('sensors:device_edit', (self.device.pk,))):
                 with self.subTest(name, look=look):
-                    page = self.get(name, {'ui': look}, args=args).content.decode()
+                    page = world.page_text(self.get(name, {'ui': look}, args=args))
                     self.hides(page)
                     self.assertIn(WORDS, page)
         with sealing.as_viewer(self.researcher):
@@ -280,18 +282,18 @@ class ReadingTests(ProbeCase):
         self.assertEqual(sealing.works_of(Calibration, [inside.pk])[str(inside.pk)] != set(), True)
         for look in ('classic', 'next'):
             with self.subTest(look):
-                page = self.get('sensors:channel_edit', {'ui': look}, args=[self.probe.pk]).content.decode()
+                page = world.page_text(self.get('sensors:channel_edit', {'ui': look}, args=[self.probe.pk]))
                 self.assertNotIn('1.777', page)
                 self.assertIn(WORDS, page)
-                self.assertIn('1.777', self.get('sensors:channel_edit', {'ui': look}, args=[self.probe.pk], user=self.lead)
-                              .content.decode())
+                self.assertIn('1.777', world.page_text(
+                    self.get('sensors:channel_edit', {'ui': look}, args=[self.probe.pk], user=self.lead)))
 
     def test_a_refused_message_of_then_is_kept_from_them(self):
         letter = DeadLetter.objects.create(
             connection_id=self.device.connection_id, device_id=self.device.pk, topic=self.device.topic, reason='not_json',
             payload_sha256='a' * 64, payload=b'{"temperature_c": 17.77', payload_len=23, first_at=self.at(-6), last_at=self.at(-6))
         for look in ('classic', 'next'):
-            page = self.get('sensors:dead_letters', {'ui': look}).content.decode()
+            page = world.page_text(self.get('sensors:dead_letters', {'ui': look}))
             self.hides(page)
             self.assertIn(WORDS, page)
         self.assertEqual(self.get('sensors:dead_letter_payload', args=[letter.pk]).status_code, 404)
@@ -305,13 +307,13 @@ class ReadingTests(ProbeCase):
         query = {'view': 'history', 'unit': str(self.standing_tank.pk), 'from': str(self.today - timedelta(days=15))}
         for look in ('classic', 'next'):
             with self.subTest(look):
-                page = self.get('farm:water', {**query, 'ui': look}).content.decode()
+                page = world.page_text(self.get('farm:water', {**query, 'ui': look}))
                 self.hides(page)
                 self.assertIn(WORDS, page)
-        text = self.get('farm:water', {**query, 'format': 'csv'}).content.decode()
+        text = world.page_text(self.get('farm:water', {**query, 'format': 'csv'}))
         self.hides(text)
         self.assertIn(WORDS, text)
-        self.assertNotIn(WORDS, self.get('farm:water', {**query, 'format': 'csv'}, user=self.lead).content.decode())
+        self.assertNotIn(WORDS, world.page_text(self.get('farm:water', {**query, 'format': 'csv'}, user=self.lead)))
 
 
 class WriteTests(ProbeCase):

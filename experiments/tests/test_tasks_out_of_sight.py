@@ -195,13 +195,15 @@ class BookedUnderARoutineTests(BookedTestCase):
         self.assertNotIn('people who do not see them', self.book() + self.start())
 
     def test_a_trial_that_starts_before_its_first_day_is_said_too(self):
-        """A routine without an end meets the days to come: it goes out of sight with the start, not on day 0."""
+        """A routine without an end meets the days to come: its tasks of those days go out of sight with the start and the routine
+        itself on day 0, and then nobody is there to say it. Until then it is the staff's to read (tasks/sealing.py)."""
         _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
         Experiment.objects.filter(pk=self.trial.pk).update(starts_on=self.today + timedelta(days=30))
         self.book()
         self.assertIn('are for people who do not see them: Oxygen round (staff).', self.start())
+        self.assertEqual(self.logged(series), [[None, 'staff']])
         self.client.force_login(self.staff)
-        self.assertNotIn('Oxygen round', self.said(self.client.get(LIST)))
+        self.assertIn('Oxygen round', self.said(self.client.get(LIST)))
 
     AHEAD = 'go out of sight of the people they are for: {}. First give them to someone who will see them.'
 

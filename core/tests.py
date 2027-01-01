@@ -13,7 +13,7 @@ from django.core.paginator import UnorderedObjectListWarning
 from django.conf import settings
 from django.core import mail
 from django.core.management import call_command
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, connection, models, transaction
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -23,7 +23,7 @@ from farm.models import Site
 from farm.tests.helpers import site_data
 
 from . import access, audit, navigation
-from .crud import Resource
+from .crud import Resource, checked_fields
 from .audit import message
 from .dates import company_zone
 from .models import AuditedModel, AuditLog
@@ -682,6 +682,18 @@ class TabRulesTests(TestCase):
         menu = {entry.perm for entry in navigation.entries()}
         for tab in self.tabs:
             self.assertIn(tab.perm('view'), menu, f'{tab.__name__}: add it to config/navigation.py')
+
+    def test_the_fields_of_every_check_are_known_to_its_form(self):
+        """A form opens on the tab of the field a refused check is about. One written as a comparison, not as a Q, was a server
+        error in the place of its refusal (a card template rule, found by the whole suite)."""
+        checks = [(tab.model, constraint) for tab in self.tabs for constraint in tab.model._meta.constraints
+                  if isinstance(constraint, models.CheckConstraint)]
+        self.assertTrue([1 for _model, constraint in checks if not isinstance(constraint.condition, models.Q)])
+        for model, constraint in checks:
+            with self.subTest(constraint=constraint.name):
+                fields = checked_fields(constraint)
+                self.assertTrue(fields)
+                self.assertLessEqual(fields, {'pk', *(name for field in model._meta.fields for name in (field.name, field.attname))})
 
     def test_the_activity_log_names_a_tabs_records_as_the_delete_plan_does(self):
         # The delete plan logs the records it touches by their model's name; a tab searches the history

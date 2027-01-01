@@ -37,7 +37,7 @@ from django.utils import timezone
 from core import sealing
 from core.crud import Resource
 from core.models import AuditLog
-from core.testing import CLOCK
+from core.testing import CLOCK, one_moment
 from farm.models import Site
 
 from . import world
@@ -232,11 +232,12 @@ class WalkCase(TestCase):
             randoms = [self.random(converter) for _arg, converter in route.converters]
             if not any(pools):
                 continue
-            unknown = {method: self.answer(client, method, route.path(randoms)) for method in ('get', 'post')}
-            for values in product(*[pool or [randoms[index]] for index, pool in enumerate(pools)]):
-                for method in ('get', 'post'):
-                    response = self.answer(client, method, route.path(values))
-                    findings += self.check(route, method.upper(), response, unknown[method], values, randoms)
+            with one_moment():      # every page says when it was drawn (core.templatetags.paper): two are compared at one moment
+                unknown = {method: self.answer(client, method, route.path(randoms)) for method in ('get', 'post')}
+                for values in product(*[pool or [randoms[index]] for index, pool in enumerate(pools)]):
+                    for method in ('get', 'post'):
+                        response = self.answer(client, method, route.path(values))
+                        findings += self.check(route, method.upper(), response, unknown[method], values, randoms)
         if AuditLog.objects.count() != logged:
             findings.append(f'{user}: {AuditLog.objects.count() - logged} log rows written by the walk')
         return findings
@@ -762,10 +763,16 @@ class NonInterferenceTests(TestCase):
         for when, first, last in (('booked ahead', 3, 30), ('ended', -20, -5)):
             with self.subTest(when), transaction.atomic():
                 world.build_standing_trial(self, self.today + timedelta(days=first), self.today + timedelta(days=last))
-                with_z = self.standing_answers()
+                with_z = told = self.standing_answers()
+                if when == 'ended':
+                    # The water of its days is not theirs: the pages that read back over them say so (farm/water/unshown.py), or
+                    # the hours would pass for a dead probe. Beside those words they read the same.
+                    self.assertIn(b'Not shown: confidential work', with_z[':farm:water'][1])
+                    with mock.patch('farm.water.unshown.times', return_value=[]):
+                        with_z = self.standing_answers()
                 found = self.differences(without, with_z)
                 self.assertFalse(found, f'{len(found)} differences with a trial {when}:\n' + '\n'.join(found))
-                met = [name for name, answer in sorted(with_z.items())
+                met = [name for name, answer in sorted(told.items())
                        if world.CANARY.encode() in (answer.data if isinstance(answer, Drawn) else answer[1])]
                 self.assertFalse(met, 'the canary')
                 transaction.set_rollback(True)

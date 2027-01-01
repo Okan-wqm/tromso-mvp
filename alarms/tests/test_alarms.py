@@ -19,7 +19,7 @@ from sensors.models import AlarmEvent, AlarmRule
 from sensors.tests import make_channel, make_connection, make_device, make_format
 
 from .. import read, routing, services
-from ..models import (APPEND_ONLY, Acknowledgement, Alarm, AlarmClearance, DeliveryAttempt, Escalation, Notification,
+from ..models import (APPEND_ONLY, Acknowledgement, Alarm, AlarmClearance, AlarmWorkerStatus, DeliveryAttempt, Escalation, Notification,
                       RecipientRule, SeverityPolicy)
 from . import NOTHING_CONNECTED, AlarmsCase, farm_alarms
 from .doubles import FailingTransport, RecordingTransport
@@ -203,6 +203,15 @@ class WarningUnderItsCriticalTests(AlarmsCase):
         self.assertTrue(Notification.objects.filter(alarm=warning, recipient=self.operator).exists())
 
 
+    def told(self, *people):
+        """A warning with a notification of its own for each of `people`, and its critical, with theirs."""
+        made = [services.open_alarm(source='water_limit', point=self.mid1, parameter='salinity_ppt', severity=severity,
+                                    at=self.now, summary=f'salinity {severity}', site=self.bergen)
+                for severity in ('warning', 'critical')]
+        services.queue_many([Notification(alarm=alarm, recipient=person, channel='push', level=0, queued_at=self.now)
+                             for alarm in made for person in people])
+        return made[0]
+
     def test_the_pages_say_its_people_were_told_of_the_critical(self):
         """"Nobody to notify" stood on the warning, in red, while the people had been told of the critical one."""
         self.client.force_login(get_user_model().objects.create_superuser('desk', 'desk@example.com', 'x'))
@@ -212,7 +221,8 @@ class WarningUnderItsCriticalTests(AlarmsCase):
         warning = Alarm.objects.get(source='water_limit', severity='warning')
         alone = services.open_alarm(source='water_limit', point=self.mid1, parameter='temperature_c', severity='warning',
                                     at=self.now, summary='temperature warning', site=self.bergen)
-        both = [warning, self.critical(), alone]
+        critical = self.critical()
+        both = [warning, critical, alone, self.told(self.operator, self.manager)]
         self.assertEqual(read.through_critical(both), {warning.pk}, 'not another quantity, nor the critical itself')
         for look in ('classic', 'next'):
             self.client.cookies['ui'] = look
@@ -228,14 +238,27 @@ class WarningUnderItsCriticalTests(AlarmsCase):
         # Over together: still through the critical. The critical over first, and no rule reaches a warning: nobody, said so.
         end = self.now + timedelta(minutes=9)
         with transaction.atomic():
-            for alarm in (warning, self.critical()):
+            for alarm in (warning, critical):
                 services.clear(alarm, end, 'returned')
             self.assertEqual(read.through_critical([Alarm.objects.get(pk=warning.pk)]), {warning.pk})
             transaction.set_rollback(True)
-        services.clear(self.critical(), end, 'returned')
+        services.clear(critical, end, 'returned')
         self.assertEqual(read.through_critical([Alarm.objects.get(pk=warning.pk)]), set())
         services.clear(warning, end + timedelta(minutes=1), 'returned')
         self.assertEqual(read.through_critical([Alarm.objects.get(pk=warning.pk)]), set())
+
+
+    def test_one_no_pass_has_told_of_yet_is_being_notified(self):
+        """The alarm system's own are raised after the step that tells people: for a moment nobody was written."""
+        alarm = services.open_alarm(source='system', farm_wide=True, parameter='step_failed', severity='critical', at=self.now,
+                                    summary='The alarm step failed')
+        row = AlarmWorkerStatus.objects.create(name='alarms', state='running', started_at=self.now, heartbeat_at=self.now,
+                                               last_pass_at=self.now + timedelta(seconds=3), last_pass_ms=2900,
+                                               stale_after_seconds=45)
+        self.assertEqual(read.mark_untold([alarm])[0].untold, 'next')
+        row.last_pass_at = self.now + timedelta(seconds=6)
+        row.save()
+        self.assertEqual(read.mark_untold([alarm])[0].untold, '', 'the next pass wrote none: nobody')
 
 
 class ClearedUntoldTests(AlarmsCase):

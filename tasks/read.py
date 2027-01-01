@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import (
     BooleanField, Case, Count, Exists, ExpressionWrapper, F, IntegerField, OuterRef, Q, Value, When,
 )
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -299,30 +299,18 @@ def reaching(records):
     return found
 
 
-def out_of_sight_at(units, systems=()):
-    """[(record, the people it is for who do not see it)]: the active recurring tasks and the open tasks made by hand at
-    these units and systems, as whoever is looking sees them (the pages that start a trial there, or change it, say it)."""
-    here = Q(unit__in=units) | Q(system__in=systems)
-    found = []
-    for records in (TaskSeries.objects.filter(here, is_active=True),
-                    Task.objects.filter(here, status__in=OPEN_STATUSES, series__isnull=True)):
-        records = list(records.prefetch_related('assignees').order_by('title', 'pk'))
-        reached = reaching(records)
-        found += [(record, reached[record.pk].blind) for record in records if reached[record.pk].blind]
-    return found
-
-
 def lying_on(placed, booked, today):
     """[record]: the active recurring tasks and the open tasks made by hand that lie on these bookings, on their days
     (querysets of rows with a `unit` or a `system`, `from_on` and `until_on`), as whoever is looking sees them. It is what
-    the bookings' cells will seal once they are cells (tasks/sealing.py: a recurring task by its days, a task by its due
-    date, one without a date today)."""
+    the bookings' cells seal, now or on a day to come (tasks/sealing.py): a recurring task while its days and the booking's
+    meet, from today on, for one that is over hides nothing of it any more; a task by its due date, one without a date
+    today."""
     def meets(first, last):
         days = {'from_on__lte': last, 'until_on__gte': first}
         return Exists(placed.filter(unit=OuterRef('unit'), **days)) | Exists(booked.filter(system=OuterRef('system'), **days))
     due = Coalesce(OuterRef('due_date'), Value(today))
     return [record for records in (
-        TaskSeries.objects.filter(meets(OuterRef('starts_on'), Coalesce(OuterRef('ends_on'), Value(date.max))), is_active=True),
+        TaskSeries.objects.filter(meets(Greatest(OuterRef('starts_on'), Value(today)), Coalesce(OuterRef('ends_on'), Value(date.max))), is_active=True),
         Task.objects.filter(meets(due, due), status__in=OPEN_STATUSES, series__isnull=True))
         for record in records.prefetch_related('assignees').order_by('title', 'pk')]
 

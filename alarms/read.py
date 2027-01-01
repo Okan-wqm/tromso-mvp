@@ -3,6 +3,7 @@ notification's state, whether a transport is connected, who may acknowledge, and
 state is read from the append-only rows, never stored. `attention`: what needs a look now, alarms and water together."""
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
@@ -13,7 +14,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import elapsed, sealing
 from core.templatetags.dates import site_clock
 
-from .models import (OPEN, RANK, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
+from .models import (OPEN, RANK, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, AlarmWorkerStatus, Channel,
                      DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule,
                      Source)
 from .rules import current as current_rules
@@ -53,8 +54,8 @@ def through_critical(alarms):
 
     warnings = {alarm.pk: levels for alarm in alarms if alarm.severity == 'warning' and (levels := sources.levels_of(alarm))}
     if warnings:
-        for pk in Notification.objects.filter(alarm__in=warnings).values_list('alarm_id', flat=True).distinct():
-            del warnings[pk]
+        told = set(Notification.objects.filter(alarm__in=warnings).values_list('alarm_id', flat=True))
+        warnings = {pk: levels for pk, levels in warnings.items() if pk not in told}
     if not warnings:
         return set()
     ends = {alarm.pk: _until(alarm) for alarm in alarms if alarm.pk in warnings}
@@ -73,6 +74,22 @@ def through_critical(alarms):
         return any(until is None and (end is None or opened <= end) or None not in (until, end) and opened <= end <= until
                    for opened, until in criticals.get(warnings[pk], ()))
     return {pk for pk in warnings if covered(pk)}
+
+
+def mark_untold(alarms):
+    """Sets on each alarm `untold`: why no notification of it is written though that is no "Nobody to notify": 'critical',
+    its people were told of the critical alarm of the same value (`through_critical`); 'next', no pass has asked yet whom it
+    goes to: the one that opened it still runs, or, for the alarm system's own, the next one will (they are raised after
+    the step that tells people, engine.run_once); '' for any other. Returns the alarms."""
+    alarms = list(alarms)
+    through = through_critical(alarms)
+    worker = AlarmWorkerStatus.objects.order_by('-started_at').first()
+    ended = worker and worker.last_pass_at                        # written when the pass is over, its length beside it
+    began = ended and ended - timedelta(milliseconds=worker.last_pass_ms or 0) - timedelta(seconds=1)     # and its writing
+    for alarm in alarms:
+        early = bool(ended) and alarm.opened_at >= (began if alarm.source == Source.SYSTEM else ended)
+        alarm.untold = 'critical' if alarm.pk in through else 'next' if early and nobody_notified(alarm) else ''
+    return alarms
 
 
 def _until(alarm):

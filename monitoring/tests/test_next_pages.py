@@ -889,7 +889,7 @@ class NextPagesTests(FrozenClock, TestCase):
         classic = self.ask(reverse('farm:meal_board'), look='').content.decode()
         said = {}
         for row in classic.split('<tr')[1:]:
-            code = re.search(r'<td><span class="ui-code">([^<]+)</span>', row)
+            code = re.search(r'<td class="board-fish"><span class="ui-code">([^<]+)</span>', row)
             words = re.search(r'class="ui-pips" role="img" aria-label="([^"]+)"', row)
             if code and code.group(1) in codes:
                 said[code.group(1)] = words.group(1) if words else None

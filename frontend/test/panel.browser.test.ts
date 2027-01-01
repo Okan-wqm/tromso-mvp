@@ -74,7 +74,11 @@ const hiddenWords = (tab: Page): Promise<string[]> => tab.evaluate(() => [...doc
     }).map((x) => `${each.className} at ${Math.round(x)},${Math.round(line.top)}`));
   }));
 
+/** A form with tabs that is a page of its own, as templates/crud/form.html writes it: its tabs' sections carry data-panel. */
+const TABBED = `<h1>New feed</h1>${'<p>What the page says first.</p>'.repeat(60)}<form>${['general', 'stock'].map((key) => `<section class="tab-panel" role="tabpanel" data-panel="${key}"><h3 class="panel-title">${key}</h3><input type="text" name="${key}"></section>`).join('')}</form>`;
+
 function content(look: Look, url: URL): string {
+  if (url.searchParams.has('tabbed')) return TABBED;
   const picked = url.searchParams.get('task');
   const rows = Array.from({ length: 40 }, (_, index) => String((index + 1) * 11)).map((key) => `<tr><th scope="row"><span class="ui-cell-strong"><a id="row-${key}" href="/?view=open&amp;task=${key}">Task ${key}</a></span></th><td><a class="op-void" href="/void/${key}/">Void</a></td></tr>`).join('');
   const list = `<table class="data-table"><tbody>${rows}</tbody></table>
@@ -190,6 +194,17 @@ test('a menu over the panel takes Escape first, and a page that says something i
     await tab.goto(`${origin}/?task=11&said`);
     await tab.waitForFunction(() => document.activeElement !== document.body, undefined, { timeout: 5000 });
     assert.equal(await tab.evaluate(() => (document.querySelector('.flash-success')?.getBoundingClientRect().top ?? -1) >= 0), true, `${look}: what the save said is on the screen`);
+    await tab.close();
+  });
+});
+
+test('a form\'s tabs are no side panel: its page opens at its top, with the focus nowhere', { skip: skipWithout(BROWSERS) }, async () => {
+  await each(async (look, origin, browser) => {
+    const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await tab.goto(`${origin}/?tabbed`);
+    await tab.waitForLoadState('networkidle');
+    await tab.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.deepEqual(await tab.evaluate(() => [window.scrollY, document.activeElement === document.body]), [0, true], look);
     await tab.close();
   });
 });

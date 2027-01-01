@@ -205,13 +205,22 @@ class BottomBarTests(TestCase):
         bar = self.bar(self.client.get(reverse('farm:water')))
         self.assertEqual(re.findall(r'class="ui-bottombar-label">([^<]+)<', bar), ['Water', 'More'])
 
-    def test_the_company_panel_takes_its_first_pages(self):
+    def links(self, page):
+        return re.findall(r'<a class="ui-bottombar-link" href="([^"]+)"', self.bar(self.client.get(reverse(page))))
+
+    def test_the_other_panels_put_the_alarms_in_it(self):
         self.client.force_login(self.admin)
-        response = self.client.get(reverse('home'))
-        bar = self.bar(response)
-        first = [entry['url'] for section in response.context['rail_sections'] for group in section['groups']
-                 for entry in group['entries']][:4]
-        self.assertEqual(re.findall(r'<a class="ui-bottombar-link" href="([^"]+)"', bar), first)
+        self.assertEqual(self.links('home'), [reverse(name) for name in (
+            'home', 'alarms:alarm_list', 'farm:site_list', 'knowledge:document_list')])
+        self.assertEqual(self.links('sensors:home'), [reverse(name) for name in (
+            'sensors:home', 'sensors:live', 'sensors:charts', 'sensors:alarm_events')])
+
+    def test_what_a_role_does_not_open_gives_its_place_to_the_panels_next_page(self):
+        user = get_user_model().objects.create_user('ola', 'ola@example.com', 'x')
+        user.groups.add(role('Company', 'view_site', 'view_storagelocation', 'view_knowledgeentry'))
+        self.client.force_login(user)
+        self.assertEqual(self.links('home'), [reverse(name) for name in (
+            'home', 'farm:site_list', 'inventory:storagelocation_list', 'knowledge:knowledgeentry_list')])
 
 
 class RailOrderTests(TestCase):

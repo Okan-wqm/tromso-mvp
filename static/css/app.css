@@ -469,8 +469,19 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
     cursor: pointer;
   }
   .ui-bottombar-link .icon { width: 22px; height: 22px; }
-  /* the whole name, on two lines when it is long: a touch has no title to read the rest in */
-  .ui-bottombar-label { max-width: 100%; line-height: 1.15; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+  /* the whole name, on two lines when it is long: a touch has no title to read the rest in. A name of three lines stood over
+     the bar's edges: the bar's own pages have names that fit (core.navigation.FIRST_PAGES), any other ends at the second */
+  .ui-bottombar-label {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .ui-bottombar-link:hover { background: var(--surface-sunken); color: var(--text-1); }
   .ui-bottombar-link[aria-current="page"] { color: var(--action); }
   .ui-bottombar-link[aria-current="page"]::before {
@@ -644,7 +655,7 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 [data-ui="next"] .ui-area { width: var(--control-h); height: var(--control-h); border: 1px solid var(--line-hair); background: none; color: var(--text-2); }
 [data-ui="next"] .ui-area .icon { width: 22px; height: 22px; stroke-width: 1.5; }
 [data-ui="next"] .flash-list { max-width: none; margin: 0; }
-[data-panel] > .flash-list { margin: var(--space-3); }                 /* a panel that lies over the page says them itself (frontend/panel.ts) */
+aside[data-panel] > .flash-list { margin: var(--space-3); }                 /* a panel that lies over the page says them itself (frontend/panel.ts) */
 [data-ui="next"] .flash { border: 0; border-radius: 0; background: var(--ok-tint); color: var(--ok-text); box-shadow: inset 4px 0 0 var(--ok); font-weight: 600; }
 [data-ui="next"] .flash-error { background: var(--crit-tint); color: var(--crit-text); box-shadow: inset 4px 0 0 var(--crit); }
 [data-ui="next"] .flash-warning { background: var(--warn-tint); color: var(--warn-text); box-shadow: inset 4px 0 0 var(--warn); }

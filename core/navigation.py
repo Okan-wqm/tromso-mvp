@@ -306,9 +306,12 @@ def section_key(workspace, section):
 
 
 # The bottom bar below 1024 px (docs/design/system/README.md, Shell): the daily pages under a short name, then More (the
-# whole menu as a sheet). A panel without them (Company) shows its first pages under their own names.
+# whole menu as a sheet). A panel without them (Company, Sensors) shows the pages opened in a hurry or every day, the alarms
+# among them, and after them its first ones, under their own names.
 BOTTOM_BAR = (('farm:meal_board', _('Meals')), ('farm:water', _('Water')), ('farm:production_units', _('Units')),
               ('inventory:storage', _('Storage')))
+FIRST_PAGES = ('home', 'alarms:alarm_list', 'farm:site_list', 'knowledge:document_list',
+               'sensors:home', 'sensors:live', 'sensors:charts', 'sensors:alarm_events')
 BOTTOM_BAR_SIZE = 4
 
 
@@ -319,7 +322,8 @@ def bottom_bar(sections):
     daily = [{**by_url[reverse(name)], 'label': label} for name, label in BOTTOM_BAR if reverse(name) in by_url]
     if daily:
         return daily
-    return shown[:BOTTOM_BAR_SIZE]
+    first = [by_url[reverse(name)] for name in FIRST_PAGES if reverse(name) in by_url]
+    return (first + [entry for entry in shown if entry not in first])[:BOTTOM_BAR_SIZE]
 
 
 def page_base(request):

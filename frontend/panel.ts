@@ -1,6 +1,6 @@
 // The side panel of a list (Tasks, Production units): the row picked is in the address (?task=, ?unit=), so the panel comes
 // with a page of its own, and the focus was at the top of that page, before the whole menu (UI-C11). One rule for every
-// panel, [data-panel="<the record's key>"] with its Close link [data-panel-close]:
+// panel, aside[data-panel="<the record's key>"] with its Close link [data-panel-close]:
 //   - the panel has the focus when its page comes, so the next Tab is its first button and a screen reader says its title;
 //   - Escape closes it, as its Close link does, unless something over it or inside it takes the key first (a dialog, a menu,
 //     a note, a box that is typed in);
@@ -10,7 +10,7 @@
 //   - what the page says of itself (saved, not saved, signed out) stands in such a panel, at every width, right under its
 //     head, so that Close keeps its place: behind it, the end of the sentence was hidden, and with it what the unit holds
 //     now after a save.
-import { SAID } from './dom.js';
+import { SAID, SIDE_PANEL } from './dom.js';
 
 const KEY = 'suderra.panel';
 
@@ -89,7 +89,7 @@ function overlay(panel: HTMLElement): void {
 
 export function bindPanel(): void {
   const before = remembered();
-  const panel = document.querySelector<HTMLElement>('[data-panel]');
+  const panel = document.querySelector<HTMLElement>(SIDE_PANEL);
   if (!panel) {
     if (before) backTo(before);
     return;

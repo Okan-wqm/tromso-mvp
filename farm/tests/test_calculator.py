@@ -518,6 +518,21 @@ class CalculatorPageTests(TestCase):
     def query(self, **changes):
         return {**self.values, **changes}
 
+    def test_a_change_of_look_alone_is_no_form_filled_in(self):
+        """The look's own `?ui=` stood for values: the page answered a change of look with four refusals of empty boxes."""
+        opened = self.client.get(self.url)
+        self.assertFalse(opened.context['form'].is_bound)
+        for url in (self.url, self.results_url, self.report_url):
+            for look in ('next', 'classic'):
+                with self.subTest(url=url, look=look):
+                    page = self.client.get(url, {'ui': look})
+                    self.assertFalse(page.context['form'].is_bound)
+                    self.assertIsNotNone(page.context['result'])
+                    self.assertNotContains(page, 'class="errorlist"')
+        filled = self.client.get(self.url, self.query(ui='next'))
+        self.assertTrue(filled.context['form'].is_bound)                    # the values beside it are still read
+        self.assertNotIn('ui=', filled.context['query'])                    # and the look is no part of what the page links to
+
     def test_the_page_is_laid_out_as_the_sources(self):
         html = self.client.get(self.url).content.decode()
         # Where the values come from, the input bar's tabs, then the parts in the source's order.

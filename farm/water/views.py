@@ -472,7 +472,7 @@ def calculator(request):
     same view; without values it shows its defaults. Choosing a unit or a loop puts its latest values in and
     sends the address with them (a link then keeps them). Nothing is stored. The page's results are its live
     parts (`calculator_results`), which the browser asks for again as the form changes (frontend/poll.ts)."""
-    data, filled = _calculator_data(request.GET)
+    data, filled = _calculator_data(ui.page_query(request))
     if filled:
         return redirect(f"{reverse('farm:water_calculator')}?{data.urlencode()}")
     return render_page(request, 'farm/water_calculator.html', _calculator_context(request, data))
@@ -483,7 +483,7 @@ def calculator_results(request):
     """The calculator's live parts for the values in the address, each a [data-live-part] that replaces the
     page's own: what the browser asks for while the form is filled in. The same view as the page's, nothing
     stored."""
-    data, _filled = _calculator_data(request.GET)
+    data, _filled = _calculator_data(ui.page_query(request))
     return render(request, 'farm/calculator/_parts.html', _calculator_context(request, data))
 
 
@@ -492,7 +492,7 @@ def calculator_report(request):
     """The calculator's printed report for the values in the address: the values entered, the values worked
     out, every chart with every layer drawn (as the source's report forces its safety overlays), the recipes
     and the simulator's steps; on a page of its own, to print."""
-    data, _filled = _calculator_data(request.GET)
+    data, _filled = _calculator_data(ui.page_query(request))
     context = _calculator_context(request, data, all_layers=True)
     context['generated_at'] = timezone.now()
     # the values entered, each as its box says it: a choice by its words, a number in the language of the page

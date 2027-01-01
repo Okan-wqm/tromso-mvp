@@ -35,6 +35,15 @@ def is_next(request):
     return request.COOKIES.get(COOKIE) == NEXT
 
 
+def page_query(request):
+    """What the address asks of its page: its query without the look's own `ui`, which is the frame's. A GET form is filled
+    in only when this holds something: bound by `?ui=next` alone, the calculator answered a change of look with four refusals
+    of a form nobody had filled in."""
+    query = request.GET.copy()
+    query.pop(PARAM, None)
+    return query
+
+
 def switch_url(request, look, query=None):
     """The address of this page in `look` (NEXT or CLASSIC): the same path with the same query, its `ui` replaced by `look`
     and put last (`/operations/monitoring/?mode=big` gives `?mode=big&ui=next`), so a switch of look keeps the page as it

@@ -123,7 +123,7 @@ class ChartForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['target'].choices = [('', '---------'), *place_choices()]
+        self.fields['target'].choices = [('', _('Select a place')), *place_choices()]
 
     def clean(self):
         cleaned = super().clean()
@@ -184,7 +184,7 @@ def _charts_props(request, form):
         'compare': payload.get('compare'), 'csv': payload.get('csv', ''),
         'words': {
             'place': str(_('Place')), 'quantity': str(_('Quantity')), 'time': str(_('Time')), 'from': str(_('From')),
-            'to': str(_('To')), 'draw': str(_('Draw')), 'choose': '---------',
+            'to': str(_('To')), 'draw': str(_('Draw')), 'choose': str(_('Select a place')),
             'compare': str(_('Compare with')), 'compareQuantity': str(_('Quantity to compare')),
             'noCompare': str(_('Nothing to compare')), 'sameQuantity': str(_('The same quantity')),
             'csv': str(_('Download the drawn values (CSV)')), 'now': str(_('now')), 'stale': str(_('no recent data')),
@@ -200,11 +200,8 @@ def _charts_props(request, form):
 
 @permission_required(READ, raise_exception=True)
 def charts(request):
-    """Sensors › Operations › Charts: one place's quantity over a time, the CSV of what is drawn beside it. The look's
-    own `ui` (core/ui.py) is no part of the query."""
-    query = request.GET.copy()
-    query.pop(ui.PARAM, None)
-    form = ChartForm(query or None)
+    """Sensors › Operations › Charts: one place's quantity over a time, the CSV of what is drawn beside it."""
+    form = ChartForm(ui.page_query(request) or None)
     if ui.is_next(request):
         return render_page(request, 'sensors/charts_next.html', {**_context('sensors:charts'),
                                                                  'props': _charts_props(request, form)})
@@ -218,7 +215,7 @@ def charts(request):
 @permission_required(READ, raise_exception=True)
 def chart_csv(request):
     """The buckets the chart draws, as CSV (the same query as the page)."""
-    form = ChartForm(request.GET or None)
+    form = ChartForm(ui.page_query(request) or None)
     if not form.is_valid():
         return HttpResponse(status=400)
     found = _chart_of(form)

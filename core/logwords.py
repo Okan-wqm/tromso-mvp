@@ -58,7 +58,7 @@ AS_SAID_STARTS = ('Bound to (',)
 
 # ---- one date or moment ------------------------------------------------------------------------------------------------
 DAYS = {'Measured at', 'Opened at', 'Cleared at', 'Snoozed until', 'Ended at', 'Listened to until', 'Not before', 'Day',
-        'First day', 'Last day', 'Stocked on', 'Done on', 'Period'}
+        'First day', 'Last day', 'Stocked on', 'Done on', 'Period', 'The days counted give'}
 
 # ---- one number -------------------------------------------------------------------------------------------------------
 NUMBERS = {'Mean (°C)'}

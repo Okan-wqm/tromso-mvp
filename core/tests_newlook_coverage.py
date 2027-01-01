@@ -224,6 +224,7 @@ ABSENT = {
     'row.water.readings.oxygen_mg_l': 'a unit whose oxygen was never measured: farm/_water_face.html says so in words',
     'row.water.readings.temperature_c': 'a unit whose temperature was never measured: farm/_water_face.html says so in words',
     # What a template asks of an object that answers only sometimes.
+    'form.only_batch': 'a feeding is of the unit, not of one batch: its form has none to say (farm/_operation_lines.html)',
     'document.hit_text': 'set by a search of the library alone (knowledge.read)',
     'field.field.widget.input_type': 'a widget that is no plain input (registration/_field.html asks for "password")',
 }

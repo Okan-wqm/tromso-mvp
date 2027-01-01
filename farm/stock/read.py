@@ -215,7 +215,7 @@ class Dead:
     days: tuple              # how many on each day, the oldest first; None: none recorded that day, which does not say none died
     fish: int                # the fish in the unit on those days: those there at the end of today and those that left since
     fish_today: int          # the same of today alone
-    withheld: bool = False   # an earlier day lies in a cell the person may not read: `days` is today alone
+    withheld: bool = False   # an earlier day has a line the person may not read: `days` is today alone
     cleaner: object = None   # the Dead of the cleaner fish beside them, when any are recorded (D-1: figures of their own)
 
     @property
@@ -243,8 +243,9 @@ def deaths_lately(units, stock):
 
     The days begin with the fish there now when those came inside them (`Dead.days` is shorter then), as "Survival here"
     does. A unit without fish has its entry when some are recorded dead in it, over all the days: a tank whose last fish died
-    yesterday must not read as merely empty. Of days in a cell the person may not read nothing is counted and nothing is
-    summed over them (`withheld`): the rest alone would be said as the week's."""
+    yesterday must not read as merely empty. Nothing is summed over a day with a line the person may not read (`withheld`, of
+    whatever kind the line is, so that the words do not tell of a death): the rest alone would be said as the week's. A trial
+    that wrote no line makes no difference to what they read, here as in a stay's survival (LinesSeen)."""
     today = {unit.pk: local_today(unit) for unit in units}
     if not today:
         return {}
@@ -257,7 +258,7 @@ def deaths_lately(units, stock):
                       # all that left, but not what a recount took off: those fish were never there (the fold's `fish_in`)
                       left=Sum('count_delta', filter=Q(count_delta__lt=0) & ~Q(reason=AdjustmentReason.COUNT_CORRECTION)))):
         lines[unit_id, FeedTarget.CLEANER_FISH if cleaner else FeedTarget.PRODUCTION].append(line)
-    shut = sealing.hidden_places(StockMovement, [(unit_id, day - back) for unit_id, day in today.items() for back in span])
+    shut = _days_with_hidden_lines([(unit_id, day - back) for unit_id, day in today.items() for back in span])
     found = {}
     for unit_id, day in today.items():
         item = stock.get(unit_id)
@@ -270,9 +271,21 @@ def deaths_lately(units, stock):
     return found
 
 
+def _days_with_hidden_lines(places):
+    """The (unit id, day) among `places` with a live line the person looking may not read: the days in a cell hidden from them
+    (sealing.hidden_places: no statement for a person from whom nothing is hidden) on which something was written there."""
+    shut = sealing.hidden_places(StockMovement, places)
+    if not shut:
+        return shut
+    with sealing.system('the stock: which days of a unit have a line the person looking may not read'):
+        return shut & set(live_lines().filter(unit_id__in={unit_id for unit_id, _day in shut},
+                                              operation__date__in={day for _unit_id, day in shut}).order_by()
+                          .values_list('unit_id', 'operation__date').distinct())
+
+
 def _dead(lines, shares, days, shut):
     """The Dead of one kind of fish in a unit from its `lines` ((day, batch id, died, moved, left), summed), its `shares` there
-    now and its `days`, today first; `shut`: how far back (timedelta) the days lie that the person may not read."""
+    now and its `days`, today first; `shut`: how far back (timedelta) the days lie with a line the person may not read."""
     there, batches = sum(share.count for share in shares), {share.batch.pk for share in shares}
     since = min((share.since for share in shares), default=None)
     by_day = defaultdict(lambda: [None, 0, 0])

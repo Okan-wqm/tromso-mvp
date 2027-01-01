@@ -690,9 +690,11 @@ them for every unit of the page in one grouped statement, and `said.dead_said` w
 - *The share* is of the fish there at the end of today and those that left in the days counted (a recount's are left out); one too
   small for two decimals is "under 0.01 %".
 - *Cleaner fish* beside production fish have a line of their own, when any are recorded dead.
-- *Confidential work*: a unit in a cell the person may not read says nothing here. When only a part of the 7 days lies in one, they
-  read today's and "7 days: part of these days is in confidential work", the same words whether any died in it or not
-  (a second statement, only for a person from whom work is hidden).
+- *Confidential work*: a unit in a cell the person may not read says nothing here. When something
+  was written there on a part of the 7 days that lies in one, they read today's and "7 days: part of these days is in
+  confidential work", the same words whether fish died or were moved or sampled. A trial that wrote nothing on those days makes
+  no difference to what they read, as in a stay's survival (at most two more statements, only for a person from whom work is
+  hidden).
 - *No colour and no limit*: nothing in the program judges a unit's deaths today (there is no mortality alarm; "Ask about a loss
   or a recount above" of Settings asks about one typed entry), so the column does not either.
 

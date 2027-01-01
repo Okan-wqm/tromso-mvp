@@ -6280,8 +6280,8 @@ date dd.mm.yyyy, a notice's **Found at** on the site's clock as dd.mm.yyyy HH:MM
 the farm's own (a batch's biomass basis, a loss's cause, the harvest's condition, a feed's type, a cleaner fish's provenance and
 the reason it was culled for, a diagnosis: `labels.CODES`) in words, in a report's own table and in a filed report's differences too (HRP-12); a
 code of the authority (a species, a lice treatment's type) as it is typed in its form. The days in a report's title, its problems
-and its warnings are dd.mm.yyyy (`farm.stock.dates.shown_date`, `titled`), while the activity log keeps a record's name with its day
-in ISO. The content keeps the machine form, and so does the **CSV export**: the
+and its warnings are dd.mm.yyyy (`farm.stock.dates.shown_date`; in its name by `core.dates.day_name`, as in every record's). The
+content keeps the machine form, and so does the **CSV export**: the
 authority's field names, dates in ISO and an instant as ISO with its UTC offset (`2026-10-25T06:15:00+00:00`), so the file
 says its zone.
 

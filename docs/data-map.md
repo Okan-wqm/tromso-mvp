@@ -438,7 +438,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 58 more
+- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 59 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -497,7 +497,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 232 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 233 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1887,7 +1887,7 @@ A withdrawal as it stood when a catch-up of probe days began that its first step
 | created_at | timestamp with time zone |  |  | system: author, time, version or delete mark |  |  |
 | treatment_id | uuid |  | treatments (PROTECT) | computed: the end the withdrawal had, the days it had counted and the temperature the rest were projected at, when the catch-up began | farm, farm/health, farm/models, farm/water | farm, farm/health |
 | batch_id | uuid |  | batches (PROTECT) | computed: the end the withdrawal had, the days it had counted and the temperature the rest were projected at, when the catch-up began | farm, farm/health, farm/models, farm/water | farm, farm/health |
-| settled | date | yes |  | computed: the end the withdrawal had, the days it had counted and the temperature the rest were projected at, when the catch-up began | farm/health, farm/management/commands, farm/models, farm/water | farm/health, farm/water |
+| settled | date | yes |  | computed: the end the withdrawal had, the days it had counted and the temperature the rest were projected at, when the catch-up began | farm/health, farm/management/commands, farm/models, farm/water, sensors | farm/health, farm/water, sensors |
 | accrual | jsonb | yes |  | computed: the end the withdrawal had, the days it had counted and the temperature the rest were projected at, when the catch-up began | farm/handling, farm/health, farm/water | farm/handling, farm/health |
 
 <a id="farmclosingcatchup"></a>
@@ -2442,7 +2442,7 @@ A production system of a site: a RAS, a pond, a cage line, a hatchery.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › systems
 - **forms**: `SystemForm`
 - **constraints**: uq_systems_site_code_live (unique: site, code); chk_systems_total_volume (check); chk_systems_max_biomass (check); chk_systems_water_flow (check); chk_systems_not_its_own_parent (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_languages.py`, `core/test_world.py` and 78 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_languages.py`, `core/test_world.py` and 79 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -3352,7 +3352,7 @@ The shift patterns of the roster: a start and an end on the wall clock of the si
 | ends_at | time |  |  | ShiftForm › Details | alarms, hr, hr/models, hr/resources | the read page of shifts, alarms, hr, hr/resources |
 | break_minutes | smallint |  |  | ShiftForm › Details | hr, hr/models, hr/resources | the read page of shifts, hr, hr/resources |
 | grace_minutes | smallint |  |  | ShiftForm › Details | hr, hr/resources | the read page of shifts, hr, hr/resources |
-| tone | smallint |  |  | ShiftForm › Details | core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, ui | the read page of shifts, core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, ui |
+| tone | smallint |  |  | ShiftForm › Details | core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, sensors, ui | the read page of shifts, core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, sensors, ui |
 | status | varchar(10) |  |  | ShiftForm › Details | hr, hr/resources | the read page of shifts, hr, hr/resources |
 
 <a id="hrworkingtimegroup"></a>
@@ -4367,7 +4367,7 @@ A time a rule held for a channel: when it opened and closed and the furthest val
 - **read**: sensors.views.alarm_events (`/sensors/alarm-events/`); sensors.views.home (`/sensors/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_alarm_event
 - **constraints**: uq_sensors_alarm_event_open (unique: rule, channel_no); chk_sensors_alarm_event_period (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 17 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 18 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4392,7 +4392,7 @@ When a channel needs a look: no fresh value, its device offline, above or below 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_alarm_rule
 - **forms**: `AlarmRuleForm`
 - **constraints**: chk_sensors_alarm_rule_scope (check); chk_sensors_alarm_rule_kind (check); chk_sensors_alarm_rule_severity (check); chk_sensors_alarm_rule_quantity (check); chk_sensors_alarm_rule_threshold (check); chk_sensors_alarm_rule_numbers (check); chk_sensors_alarm_rule_default (check); uq_sensors_alarm_rule_default (unique: quantity)
-- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 21 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 23 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4407,7 +4407,7 @@ When a channel needs a look: no fresh value, its device offline, above or below 
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | channel_id | uuid | yes | sensors_channel (CASCADE) | AlarmRuleForm › Alarm rule | alarms, sensors, sensors/models | the read page of alarm rules, alarms, sensors |
 | quantity | varchar(30) |  |  | AlarmRuleForm › Alarm rule | sensors, sensors/models | the read page of alarm rules, sensors |
-| kind | varchar(20) |  |  | AlarmRuleForm › Alarm rule | alarms, crud, farm, farm/handling, farm/resources, farm/templatetags, sensors, sensors/models | the read page of alarm rules, crud, farm, farm/handling, farm/resources, farm/templatetags, sensors |
+| kind | varchar(20) |  |  | AlarmRuleForm › Alarm rule | alarms, farm, farm/handling, farm/resources, farm/templatetags, sensors, sensors/models | the read page of alarm rules, farm, farm/handling, farm/resources, farm/templatetags, sensors |
 | threshold | double precision | yes |  | AlarmRuleForm › Alarm rule | alarms, sensors, sensors/models | the read page of alarm rules, sensors |
 | for_s | integer |  |  | AlarmRuleForm › Alarm rule | alarms, sensors, sensors/models | the read page of alarm rules, sensors |
 | hysteresis | double precision |  |  | AlarmRuleForm › Alarm rule | sensors, sensors/models | the read page of alarm rules, sensors |
@@ -4419,7 +4419,7 @@ When a channel needs a look: no fresh value, its device offline, above or below 
 <a id="sensorsalarmrulewatch"></a>
 ### sensors.AlarmRuleWatch (`sensors_alarm_rule_watch`)
 
-What the passes have seen of a rule with a time above or below at one place (sensors/alarms.py `_past_for`): since when the channel's value is past the rule's threshold, or when it was last found back inside.
+What the passes have seen of a rule with a time above or below at one place (sensors/judging.py `_past_for`): since when the channel's value is past the rule's threshold, or when it was last found back inside.
 
 - **create**: none, by design: written by the sensors' check (check_sensors, run_alarms) for a rule with a time
 - **edit**: none, by design: the check keeps it: since when a value is past its rule
@@ -4427,7 +4427,7 @@ What the passes have seen of a rule with a time above or below at one place (sen
 - **read**: none, by design: a timer of the check, shown nowhere: the event it opens is
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_alarm_rule_watch
 - **constraints**: uq_sensors_alarm_rule_watch (unique: rule, binding)
-- **tests that mention it**: `sensors/tests/test_rule_times.py`
+- **tests that mention it**: `sensors/tests/test_rehearsal.py`, `sensors/tests/test_rule_times.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4451,7 +4451,7 @@ Where a channel's values belong over a time range: a sampling point or a system 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_binding
 - **forms**: `BindForm`, `BindingForm`, `DeviceMoveForm`
 - **constraints**: chk_sensors_binding_one_target (check); chk_sensors_binding_period (check); chk_sensors_binding_role (check); ex_sensors_binding_channel_period (exclusion: channel, valid_from, valid_to)
-- **tests that mention it**: `core/test_world.py`, `core/tests_rev.py`, `core/tests_sealing.py` and 17 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_rev.py`, `core/tests_sealing.py` and 19 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4511,7 +4511,7 @@ One value a device sends: what it measures (a quantity of sensors/quantities.py)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_channel
 - **forms**: `ChannelForm`
 - **constraints**: uq_sensors_channel_code_live (unique: device, code); chk_sensors_channel_code (check); chk_sensors_channel_name (check); chk_sensors_channel_quantity (check); chk_sensors_channel_unit_factor (check); chk_sensors_channel_unit_offset (check); chk_sensors_channel_fresh_heartbeats (check); chk_sensors_channel_source (check); chk_sensors_channel_value_path (check); chk_sensors_channel_protocol (check); chk_sensors_channel_address (check); chk_sensors_channel_reduction (check); chk_sensors_channel_deadband (check); chk_sensors_channel_heartbeat (check); chk_sensors_channel_range (check); chk_sensors_channel_state (check); chk_sensors_channel_calibrate_every (check); chk_sensors_channel_ph_scale (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_rev.py` and 30 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_rev.py` and 32 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4561,7 +4561,7 @@ What the ingest service remembers of each sensor channel: its last value, the la
 - **read**: none, by design: read by the latest values (sensors/read.py)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_channel_state
 - **constraints**: chk_sensors_channel_state_run_n (check)
-- **tests that mention it**: `core/test_world.py`, `farm/tests/test_unit_without_point.py`, `experiments/tests/test_heard_sealed.py` and 20 more
+- **tests that mention it**: `core/test_world.py`, `farm/tests/test_unit_without_point.py`, `experiments/tests/test_heard_sealed.py` and 21 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4574,7 +4574,7 @@ What the ingest service remembers of each sensor channel: its last value, the la
 | anchor_ts | timestamp with time zone | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
 | anchor_value | double precision | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
 | anchor_quality | smallint | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
-| run_n | integer |  |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors-ingest/src |  |
+| run_n | integer |  |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
 | run_sum | double precision | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
 | run_min | double precision | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
 | run_max | double precision | yes |  | computed: the ingest service's memory of the channel, updated with every batch it writes | sensors, sensors-ingest/src | sensors |
@@ -4898,7 +4898,7 @@ One stored value of a channel at the device's time: the hypertable `sensors_read
 - **how it works**: A TimescaleDB hypertable; left out of the database viewer (billions of rows).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: left out on purpose (config/database.py)
 - **constraints**: chk_sensors_reading_value (check); chk_sensors_reading_quality (check); chk_sensors_reading_run (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 18 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 19 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

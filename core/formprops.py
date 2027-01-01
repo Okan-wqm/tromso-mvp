@@ -71,10 +71,10 @@ def drafted(request, form):
 
 
 def record_form_props(request, form, *, action, name, obj, list_url, delete_url, history, history_url, open_tab='',
-                      panels=(), question=None):
+                      panels=(), question=None, after=()):
     """Everything the record-form island draws: the form, its submit and cancel, the question a refused save asks
-    (core.formpanels.question), the panels the tab's own template adds (core.formpanels), the History tab, the delete
-    link."""
+    (core.formpanels.question), the panels the tab's own template adds (core.formpanels), what it says after the fields
+    (`after`, said only then), the History tab, the delete link."""
     from django.middleware.csrf import get_token
 
     return {
@@ -91,6 +91,7 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
         **({'focus': drafted(request, form)} if drafted(request, form) else {}),
         'question': question,
         'panels': list(panels),
+        **({'after': list(after)} if after else {}),
         'delete': {'href': delete_url, 'label': _('Delete %(name)s') % {'name': name}} if delete_url else None,
         'history': None if obj is None else {
             'label': _('History'),

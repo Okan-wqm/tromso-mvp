@@ -151,7 +151,7 @@ class AlarmEvent(models.Model):
 
 
 class AlarmRuleWatch(models.Model):
-    """What the passes have seen of a rule with a time above or below at one place (sensors/alarms.py `_past_for`): since
+    """What the passes have seen of a rule with a time above or below at one place (sensors/judging.py `_past_for`): since
     when the channel's value is past the rule's threshold, or when it was last found back inside. The readings alone
     cannot say it: a deadband channel stores no crossing smaller than its deadband until its heartbeat, up to a day
     later (the audit of 2026-12-26, MON-5), while a pass sees every value. One row per rule and binding, written only

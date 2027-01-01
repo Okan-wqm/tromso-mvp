@@ -4786,6 +4786,7 @@
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_fresh_rule.py",
         "sensors/tests/test_pages_next.py",
+        "sensors/tests/test_rehearsal.py",
         "alarms/tests/__init__.py",
         "alarms/tests/test_acknowledge_note.py",
         "alarms/tests/test_acknowledge_rule.py",
@@ -5724,6 +5725,7 @@
         "sensors/tests/test_pages.py",
         "sensors/tests/test_ph_scale.py",
         "sensors/tests/test_portable.py",
+        "sensors/tests/test_rehearsal.py",
         "alarms/tests/test_acknowledge_note.py",
         "alarms/tests/test_alarms.py",
         "alarms/tests/test_cross_review.py",
@@ -25815,11 +25817,13 @@
             "farm/health",
             "farm/management/commands",
             "farm/models",
-            "farm/water"
+            "farm/water",
+            "sensors"
           ],
           "shown_at": [
             "farm/health",
-            "farm/water"
+            "farm/water",
+            "sensors"
           ],
           "unread": "",
           "unseen": ""
@@ -35967,6 +35971,7 @@
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_read.py",
+        "sensors/tests/test_rehearsal.py",
         "sensors/tests/test_replay.py",
         "sensors/tests/test_rule_times.py",
         "sensors/tests/test_water_history.py",
@@ -50357,6 +50362,7 @@
             "monitoring/cards",
             "monitoring/widgets",
             "reports",
+            "sensors",
             "ui"
           ],
           "shown_at": [
@@ -50370,6 +50376,7 @@
             "monitoring/cards",
             "monitoring/widgets",
             "reports",
+            "sensors",
             "ui"
           ],
           "unread": "",
@@ -64600,6 +64607,7 @@
         "monitoring/tests/test_silent_oxygen.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_fresh_rule.py",
+        "sensors/tests/test_rehearsal.py",
         "sensors/tests/test_rule_times.py",
         "alarms/tests/test_acknowledge_rule.py",
         "alarms/tests/test_alarms.py",
@@ -64864,7 +64872,6 @@
           "why": "",
           "read_by": [
             "alarms",
-            "crud",
             "farm",
             "farm/handling",
             "farm/resources",
@@ -64874,7 +64881,6 @@
           ],
           "shown_at": [
             "the read page of alarm rules",
-            "crud",
             "farm",
             "farm/handling",
             "farm/resources",
@@ -65211,6 +65217,8 @@
         "monitoring/tests/test_silent_oxygen.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_fresh_rule.py",
+        "sensors/tests/test_judging.py",
+        "sensors/tests/test_rehearsal.py",
         "sensors/tests/test_rule_times.py",
         "alarms/tests/test_acknowledge_rule.py",
         "alarms/tests/test_alarms.py",
@@ -65233,7 +65241,7 @@
       "app": "sensors",
       "model": "AlarmRuleWatch",
       "table": "sensors_alarm_rule_watch",
-      "description": "What the passes have seen of a rule with a time above or below at one place (sensors/alarms.py `_past_for`): since when the channel's value is past the rule's threshold, or when it was last found back inside.",
+      "description": "What the passes have seen of a rule with a time above or below at one place (sensors/judging.py `_past_for`): since when the channel's value is past the rule's threshold, or when it was last found back inside.",
       "columns": [
         {
           "name": "id",
@@ -65424,6 +65432,7 @@
         "left_out": false
       },
       "tests": [
+        "sensors/tests/test_rehearsal.py",
         "sensors/tests/test_rule_times.py"
       ]
     },
@@ -65979,9 +65988,11 @@
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_history.py",
+        "sensors/tests/test_judging.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
+        "sensors/tests/test_rehearsal.py",
         "alarms/tests/test_migration_place.py"
       ]
     },
@@ -67363,11 +67374,13 @@
         "sensors/tests/test_fresh_rule.py",
         "sensors/tests/test_freshness_asks.py",
         "sensors/tests/test_heard.py",
+        "sensors/tests/test_judging.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_ph_scale.py",
         "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
+        "sensors/tests/test_rehearsal.py",
         "sensors/tests/test_replay.py",
         "sensors/tests/test_rule_times.py",
         "sensors/tests/test_schema.py",
@@ -67567,9 +67580,12 @@
           "how": "computed",
           "why": "the ingest service's memory of the channel, updated with every batch it writes",
           "read_by": [
+            "sensors",
             "sensors-ingest/src"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "sensors"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -67699,6 +67715,7 @@
         "farm/tests/test_unit_without_point.py",
         "experiments/tests/test_heard_sealed.py",
         "monitoring/tests/test_stopped_probe.py",
+        "sensors/tests/reduced.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bindings.py",
         "sensors/tests/test_chart_data.py",
@@ -71838,6 +71855,7 @@
         "monitoring/tests/test_next_pages.py",
         "monitoring/tests/test_read.py",
         "monitoring/tests/test_render.py",
+        "sensors/tests/test_rehearsal.py",
         "sensors/tests/test_timescale.py",
         "alarms/tests/test_derived_fresh.py"
       ]

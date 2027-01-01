@@ -4586,6 +4586,14 @@ msgstr "En regel gjelder ett område eller én lokalitet: velg én av de to."
 msgid "A rule is on one channel or on every channel of a quantity."
 msgstr "En regel gjelder én kanal eller hver kanal for en parameter."
 
+#, python-format
+msgid ""
+"A rule on “%(kind)s” cannot be tried: it goes by when readings and messages came, and that is not"
+" kept."
+msgstr ""
+"En regel for «%(kind)s» kan ikke prøves: den går etter når målinger og meldinger kom inn, og det "
+"lagres ikke."
+
 msgid ""
 "A rule says when a channel needs a look: no fresh value, its device offline, a value above or "
 "below a threshold, or a change too fast."
@@ -7241,6 +7249,10 @@ msgstr ""
 "Etter registreringene her forfalt ingen telling i uken: den sendes inn med temperaturen og uten "
 "tellinger."
 
+#, python-format
+msgid "By the stored values: %(count)s"
+msgstr "Etter de lagrede verdiene: %(count)s"
+
 msgid "By unit and day"
 msgstr "Per enhet og dag"
 
@@ -8998,6 +9010,9 @@ msgstr "Dager som ikke er arbeidsdager, for alle lokaliteter eller for én."
 msgid "Days to add"
 msgstr "Dager å legge til"
 
+msgid "Days with readings"
+msgstr "Dager med målinger"
+
 msgid "Dead"
 msgstr "Døde"
 
@@ -9350,6 +9365,9 @@ msgstr "Diagnose"
 
 msgid "Diameter (m)"
 msgstr "Diameter (m)"
+
+msgid "Did open (times)"
+msgstr "Åpnet (ganger)"
 
 msgid "Died"
 msgstr "Død"
@@ -13487,6 +13505,13 @@ msgstr[1] "Den driver %(count)d slakterier: la «%(category)s» stå avkrysset."
 msgid "It reaches records you may not see: ask the experiment’s lead, who may see them."
 msgstr "Den når poster du ikke kan se: spør forsøkets leder, som kan se dem."
 
+msgid ""
+"It says nothing of days without readings. Each reading is taken to have come when it was "
+"measured, and the channel’s settings to have been what they are now."
+msgstr ""
+"Det sier ingenting om dager uten målinger. Hver måling regnes som kommet da den ble målt, og "
+"kanalens innstillinger som de er nå."
+
 #, python-format
 msgid ""
 "It sends every %(seconds)s seconds, and nothing has arrived since its last message. Look at its "
@@ -13977,6 +14002,9 @@ msgstr "Siste bevegelse"
 
 msgid "Last name"
 msgstr "Etternavn"
+
+msgid "Last opened"
+msgstr "Sist åpnet"
 
 #, python-format
 msgid "Last opened %(moment)s"
@@ -16367,6 +16395,9 @@ msgstr "Ingen oppgitt"
 msgid "None has come yet since the listening began."
 msgstr "Ingen har kommet ennå siden lyttingen begynte."
 
+msgid "None in these days"
+msgstr "Ingen i disse dagene"
+
 msgid ""
 "None of the records this report read has changed since it was filed: the figures differ because a"
 " setting or a rule they are computed by changed. Check the figures below before filing a "
@@ -16470,6 +16501,9 @@ msgid ""
 msgstr ""
 "Ikke bygget: ingen varseltype for start og slutt på en gjenfangst. Rømmingsvarselet (fanen "
 "Rømming) er rapporten."
+
+msgid "Not certain"
+msgstr "Ikke sikkert"
 
 msgid "Not checked"
 msgstr "Ikke kontrollert"
@@ -16594,6 +16628,9 @@ msgstr "Ikke plassert"
 
 msgid "Not placed in any department."
 msgstr "Ikke plassert i noen avdeling."
+
+msgid "Not placed in these days"
+msgstr "Ikke plassert i disse dagene"
 
 msgid "Not placed: out of the water, its readings belong to no place."
 msgstr "Ikke plassert: ute av vannet, målingene hører ikke til noe sted."
@@ -17554,6 +17591,9 @@ msgstr "Åpne samtale"
 msgid "Open health events"
 msgstr "Åpne helsehendelser"
 
+msgid "Open in all"
+msgstr "Åpen i alt"
+
 msgid "Open ones"
 msgstr "Åpne"
 
@@ -18452,6 +18492,13 @@ msgstr "Plattformadministrator"
 
 msgid "Platform settings"
 msgstr "Plattforminnstillinger"
+
+msgid ""
+"Plays the stored readings of the last 7 days as the alarms judge them, as if the rule as it "
+"stands here had been made then. Nothing is saved."
+msgstr ""
+"Spiller av de lagrede målingene fra de siste 7 dagene slik alarmene vurderer dem, som om regelen "
+"slik den står her var laget da. Ingenting lagres."
 
 msgid "Plumbing"
 msgstr "Rør og ventiler"
@@ -20922,6 +20969,9 @@ msgstr "Natriumhydroksid"
 msgid "Solar"
 msgstr "Sol"
 
+msgid "Some readings came late, and when they came is not kept."
+msgstr "Noen målinger kom for sent, og når de kom lagres ikke."
+
 msgid "Some records you may not see are affected too."
 msgstr "Noen poster du ikke kan se, berøres også."
 
@@ -22902,6 +22952,14 @@ msgstr[1] "Sluttveiingen var for %(days)s dager siden"
 msgid "The first %(count)d by title:"
 msgstr "De første %(count)d etter tittel:"
 
+#, python-format
+msgid ""
+"The first %(shown)s of %(all)s channels, in the order of their codes. Choose one channel to try "
+"another."
+msgstr ""
+"De første %(shown)s av %(all)s kanaler, i rekkefølge etter kode. Velg én kanal for å prøve en "
+"annen."
+
 msgid "The first and last proof of salt must fit in the window: fewer hours apart than its days hold."
 msgstr "Første og siste måling av salt må få plass i vinduet: færre timer imellom enn dagene rommer."
 
@@ -24270,6 +24328,13 @@ msgid ""
 msgstr ""
 "Radene er bevart slik de var siden %(date)s: for en start før det leses en rad slik den var "
 "%(date)s, med første og siste dag slik aktivitetsloggen ga dem."
+
+#, python-format
+msgid "The rule cannot be tried yet. %(what)s"
+msgstr "Regelen kan ikke prøves ennå. %(what)s"
+
+msgid "The rule covers no active channel now."
+msgstr "Regelen dekker ingen aktiv kanal nå."
 
 msgid "The rule holds from this number of fish on the site, until the next rule of the form."
 msgstr "Regelen gjelder fra dette antallet fisk på lokaliteten, til neste regel for samme produksjonsform."
@@ -26406,6 +26471,12 @@ msgid "Too many mails are waiting to be sent."
 msgstr "For mange e-poster venter på å bli sendt."
 
 #, python-format
+msgid "Too many readings lie near the threshold to play all 7 days: only the last %(span)s were played."
+msgstr ""
+"For mange målinger ligger nær terskelen til at alle 7 dagene kan spilles av: bare de siste "
+"%(span)s ble spilt av."
+
+#, python-format
 msgid ""
 "Too many wrong passwords for this username. The password was not tried: wait %(wait)s and try "
 "again."
@@ -26502,6 +26573,9 @@ msgstr "Prøv igjen"
 
 msgid "Try another search."
 msgstr "Prøv et annet søk."
+
+msgid "Try it on the last 7 days"
+msgstr "Prøv den på de siste 7 dagene"
 
 msgid "Tuesday"
 msgstr "Tirsdag"
@@ -27483,6 +27557,14 @@ msgstr "Hva det er laget for. Medisinfôr gis etter resept fra veterinær."
 msgid "What it is, and how far its weights can be trusted."
 msgstr "Hva den er, og hvor langt vektene dens er til å stole på."
 
+#, python-format
+msgid ""
+"What it read between two stored values is not kept (they lay closer than its deadband, "
+"%(deadband)s), and it may have crossed the threshold there."
+msgstr ""
+"Det den målte mellom to lagrede verdier lagres ikke (de lå nærmere enn dødbåndet, %(deadband)s), "
+"og den kan ha krysset terskelen der."
+
 msgid "What it sets"
 msgstr "Hva den setter"
 
@@ -27639,6 +27721,9 @@ msgstr ""
 
 msgid "What was wrong"
 msgstr "Hva som var galt"
+
+msgid "What would it have done?"
+msgstr "Hva ville den ha gjort?"
 
 msgid "What you are about to record as filed"
 msgstr "Det du er i ferd med å registrere som sendt inn"
@@ -28331,6 +28416,9 @@ msgstr "Verdt en titt"
 
 msgid "Worth checking:"
 msgstr "Verdt å sjekke:"
+
+msgid "Would have opened (times)"
+msgstr "Ville ha åpnet (ganger)"
 
 msgid "Wounds or ulcers"
 msgstr "Sår eller byller"
@@ -30966,6 +31054,9 @@ msgstr "stedfortredende temperatur"
 msgid "starts later"
 msgstr "starter senere"
 
+msgid "still open"
+msgstr "fortsatt åpen"
+
 msgid "stock line"
 msgstr "beholdningslinje"
 
@@ -31646,6 +31737,9 @@ msgid ""
 msgstr ""
 "«Besvart: annerledes»: rapporten gjør noe annet enn det myndigheten svarte. Da stilles spørsmålet"
 " ved hver innsending, som et åpent spørsmål, til rapporten er endret."
+
+msgid "“Did open” is how often this rule opened an alarm in these days, as it was set then."
+msgstr "«Åpnet» er hvor ofte denne regelen åpnet en alarm i disse dagene, slik den var satt da."
 
 msgid "“Weigh soon” comes before “Weigh now”."
 msgstr "«Veg snart» kommer før «Vei nå»."

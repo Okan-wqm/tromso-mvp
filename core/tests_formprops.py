@@ -165,7 +165,10 @@ class EveryDrawableTabTests(TestCase):
                     # the old page says a tab's label on its tab and again as its panel's heading: the island, on its tab
                     labels = {tab['label'] for tab in props['form']['tabs']} | {
                         each['label'] for each in props['panels'] if each['label']}
-                    self.assertEqual(unsaid(old.content.decode(), props, new_html=new.content.decode(), once=labels), [])
+                    # a figure's unit, which the page's own template says after the name for a screen reader: here in the name whole
+                    units = {f"({field['unit']})" for tab in props['form']['tabs'] for fieldset in tab['fieldsets']
+                             for field in fieldset['fields'] if field.get('unit') and field['label'].endswith(f"({field['unit']})")}
+                    self.assertEqual(unsaid(old.content.decode(), props, new_html=new.content.decode(), once=labels, ignore=units), [])
                     checked += 1
         self.assertGreater(checked, 20, drawn)
 

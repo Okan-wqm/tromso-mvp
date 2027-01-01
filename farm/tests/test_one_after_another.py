@@ -16,7 +16,8 @@ from core.formprops import AGAIN
 from core.island_props import props_of
 
 from .. import onward
-from ..models import Feed, FeedingRecord, ProductionDepartment, Site, StockMovement, WaterMeasurement
+from ..feeding import services
+from ..models import Feed, ProductionDepartment, Site, StockMovement, WaterMeasurement
 from ..stock import read
 from .helpers import may_record, point_of
 from .test_feeding import FeedingTestCase
@@ -33,11 +34,17 @@ def boxes(drawn):
     return {field['name']: field for tab in drawn['form']['tabs'] for fieldset in tab['fieldsets'] for field in fieldset['fields']}
 
 
+def value(box):
+    """What a box holds: a choice's value as its widget gives it (a list of one) or a text; '' for none."""
+    held = box['widget'].get('value')
+    return (held[0] if held else '') if isinstance(held, list) else held or ''
+
+
 class NextUnitTests(StockTestCase):
     def setUp(self):
         super().setUp()
         self.b1, self.b2 = self.stock(), self.stock(self.t2)
-        self.dialog = reverse('farm:stock_record', args=[self.t1.pk, 'mortality'])
+        self.dialog = reverse('farm:stock_mortality', args=[self.t1.pk])
 
     def dead(self, batch, **fields):
         return {'token': str(uuid.uuid4()), 'date': self.day(0).isoformat(), 'batch': str(batch.pk), 'count': '3', 'cause': 'unknown', **fields}
@@ -58,7 +65,7 @@ class NextUnitTests(StockTestCase):
         answer = self.client.post(f'{self.dialog}?unit={self.t1.pk}', self.dead(self.b1, **{AGAIN: str(self.t2.pk)}))
         self.assertEqual(answer.status_code, 302)
         to = urlsplit(answer['Location'])
-        self.assertEqual(to.path, reverse('farm:stock_record', args=[self.t2.pk, 'mortality']))
+        self.assertEqual(to.path, reverse('farm:stock_mortality', args=[self.t2.pk]))
         self.assertEqual(StockMovement.objects.get(kind='mortality').count_delta, -3, 'saved before it goes on')
         back = parse_qs(to.query)['next'][0]
         self.assertEqual(back, f'{reverse("farm:production_units")}?unit={self.t1.pk}')
@@ -66,13 +73,13 @@ class NextUnitTests(StockTestCase):
         self.assertEqual(last['Location'], back)
 
     def test_the_last_unit_offers_none_and_an_unknown_one_is_no_way_on(self):
-        self.assertIsNone(props(self, reverse('farm:stock_record', args=[self.t2.pk, 'mortality']))['again'])
+        self.assertIsNone(props(self, reverse('farm:stock_mortality', args=[self.t2.pk]))['again'])
         answer = self.client.post(f'{self.dialog}?unit={self.t1.pk}', self.dead(self.b1, **{AGAIN: 'https://elsewhere.example'}))
         self.assertEqual(answer['Location'], f'{reverse("farm:production_units")}?unit={self.t1.pk}')
 
     def test_the_dead_are_never_filled_in(self):
         box = boxes(props(self, self.dialog))['count']
-        self.assertIn(box['widget'].get('value'), (None, ''))
+        self.assertEqual(value(box), '')
         self.assertNotIn('suggested', box)
 
 
@@ -85,22 +92,22 @@ class LastFeedTests(FeedingTestCase):
         return boxes(props(self, reverse('farm:feeding_record', args=[self.t1.pk])))[name]
 
     def test_the_feed_the_unit_had_last_is_filled_in_and_said(self):
-        self.assertIn(self.box()['widget'].get('value'), (None, ''), 'never fed: nothing to go by')
+        self.assertEqual(value(self.box()), '', 'never fed: nothing to go by')
         self.record(days_ago=3, feed=self.other)
         self.record(days_ago=2)
         found = self.box()
-        self.assertEqual((found['widget']['value'], found['suggested']), (str(self.feed.pk), 'As last time'))
-        self.assertIn(self.box('amount_kg')['widget'].get('value'), (None, ''), 'what was given is weighed, never filled in')
+        self.assertEqual((value(found), found['suggested']), (str(self.feed.pk), 'As last time'))
+        self.assertEqual(value(self.box('amount_kg')), '', 'what was given is weighed, never filled in')
 
     def test_a_feed_no_longer_used_is_not_offered(self):
         self.record(days_ago=2)
-        Feed.objects.filter(pk=self.feed.pk).update(is_active=False)
-        self.assertIn(self.box()['widget'].get('value'), (None, ''))
+        Feed.objects.filter(pk=self.feed.pk).update(status=Feed.Status.INACTIVE)
+        self.assertEqual(value(self.box()), '')
 
     def test_one_of_a_feeding_taken_back_is_not(self):
         self.record(days_ago=3, feed=self.other)
-        FeedingRecord.objects.filter(pk=self.record(days_ago=2).pk).update(voided_at=timezone.now(), voided_by=self.user, void_reason='Wrong unit')
-        self.assertEqual(self.box()['widget']['value'], str(self.other.pk))
+        services.void_feeding(self.user, self.record(days_ago=2), 'Wrong unit')
+        self.assertEqual(value(self.box()), str(self.other.pk))
 
 
 class WaterSampleTests(StockTestCase):
@@ -147,9 +154,9 @@ class NextRecordTests(TestCase):
         made = ProductionDepartment.objects.get(code='HB')
         self.assertRedirects(answer, f'{self.new}?after={made.pk}')
         found = boxes(props(self, self.new, after=made.pk))
-        self.assertEqual((found['site']['widget']['value'], found['site']['suggested']), (str(self.site.pk), 'As the last one'))
-        self.assertIn(found['code']['widget'].get('value'), (None, ''), 'a code is its own')
-        self.assertIn(found['name']['widget'].get('value'), (None, ''))
+        self.assertEqual((value(found['site']), found['site']['suggested']), (str(self.site.pk), 'As the last one'))
+        self.assertEqual(value(found['code']), '', 'a code is its own')
+        self.assertEqual(value(found['name']), '')
 
     def test_without_it_a_save_opens_the_record_as_before(self):
         answer = self.client.post(self.new, self.sent())
@@ -161,9 +168,9 @@ class NextRecordTests(TestCase):
 
     def test_the_only_site_is_filled_in_and_of_two_none_is_guessed(self):
         found = boxes(props(self, self.new))['site']
-        self.assertEqual((found['widget']['value'], found['suggested']), (str(self.site.pk), 'The only site'))
+        self.assertEqual((value(found), found['suggested']), (str(self.site.pk), 'The only site'))
         Site.objects.create(name='Tromso', code='TR', timezone='UTC')
-        self.assertIn(boxes(props(self, self.new))['site']['widget'].get('value'), (None, ''))
+        self.assertEqual(value(boxes(props(self, self.new))['site']), '')
 
     def test_a_round_opens_at_the_only_site_and_asks_when_there_are_two(self):
         for name in ('farm:feeding_round', 'farm:mortality_round', 'farm:water_round'):
@@ -185,11 +192,8 @@ class NobodysFigureTests(StockTestCase):
         """A weight or a count is looked at, never offered: the boxes of every dialog of a unit that are figures stand empty."""
         self.stock()
         for kind in ('mortality', 'weighing', 'cull'):
-            url = reverse('farm:stock_record', args=[self.t1.pk, kind])
-            page = self.client.get(url, {'ui': 'next'})
-            if page.status_code == 404:
-                continue
-            for name, box in boxes(props_of(page.content.decode(), 'record-form')).items():
+            url = reverse(f'farm:stock_{kind}', args=[self.t1.pk])
+            for name, box in boxes(props(self, url)).items():
                 with self.subTest(kind=kind, box=name):
                     if box['widget']['kind'] == 'number':
                         self.assertNotIn('suggested', box)

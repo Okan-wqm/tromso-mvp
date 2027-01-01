@@ -622,7 +622,7 @@ def record_operation(request, pk, kind):
                 form.add_service_error(error)
             else:
                 messages.success(request, _then_now(request, operation))
-                return onward.answer(request, _back(request, unit), lambda then: reverse('farm:stock_record', args=[then, kind]))
+                return onward.answer(request, _back(request, unit), lambda then: reverse(f'farm:stock_{kind}', args=[then]))
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                                'estimate': _estimate(unit, form, request.user)},
                             refused=True)

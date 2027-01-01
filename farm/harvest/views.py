@@ -2,7 +2,8 @@
 batch and site; the strip that joins it to the plans (Harvest plan, Production plans: farm/resources/
 harvest_plan.py); and what Production units shows of harvest and handling (the drawer's part, the row badge).
 
-A read page, as Feeding records is: filters in the address, 50 rows a page, voided harvests on request.
+A read page, as Feeding records is: filters in the address, 50 rows a page, voided harvests on request. It opens on the
+last twelve months, said beside the total; dates or "All years" ask for more.
 Recording a harvest stays the stock's dialog (a unit's drawer, or a plan's "Record harvest"); voiding one is
 the stock's void. Who may do what: reading needs view on the harvest records (config/access.py, area
 Harvested); the void link needs the stock's void permission."""
@@ -29,13 +30,14 @@ from ..models import (
 from ..models.handling import HandlingKind
 from ..models.harvest import NOT_FOR_FOOD
 from ..models.stock import MovementKind
-from ..stock.dates import earliest, local_today
+from ..stock.at_sea import months_after
+from ..stock.dates import earliest, local_today, shown_date
 from . import forecast, read
 
 VIEW = 'farm.view_harvestrecord'
 PLAN, TARGETS = 'farm.view_handlingplanitem', 'farm.view_productionplan'
 VOID = 'farm.delete_stockoperation'
-FILTERS = ('site', 'department', 'unit', 'batch', 'species', 'facility', 'food', 'from', 'to', 'voided')
+FILTERS = ('site', 'department', 'unit', 'batch', 'species', 'facility', 'food', 'from', 'to', 'all', 'voided')
 PAGE_SIZE = 50
 
 
@@ -55,29 +57,23 @@ def _context(**extra):
 def _filtered(params, request):
     """The harvest lines the filters choose, newest first, voided ones only when asked for; and the filters'
     choices. A value that names nothing is dropped (core.query.named)."""
-    lines = StockMovement.objects.filter(kind=MovementKind.HARVEST).order_by('-operation__date',
-                                                                             '-operation__created_at')
+    every = StockMovement.objects.filter(kind=MovementKind.HARVEST)
+    lines = every.order_by('-operation__date', '-operation__created_at')
     if params['voided'] != '1':
         params['voided'] = ''
         lines = lines.filter(operation__is_deleted=False)
-    harvested = StockMovement.objects.filter(kind=MovementKind.HARVEST)
-    choices = {
-        'site': Site.all_objects.filter(production_departments__tanks__movements__in=harvested).distinct()
-        .order_by('name'),
-        'department': ProductionDepartment.all_objects.filter(tanks__movements__in=harvested).distinct()
-        .order_by('name'),
-        'unit': Tank.all_objects.filter(movements__in=harvested).distinct().order_by('code'),
-        'batch': Batch.all_objects.filter(movements__in=harvested).distinct().order_by('-input_date', '-code'),
-        'species': Species.all_objects.filter(batches__movements__in=harvested).distinct().order_by('common_name'),
-        'facility': SlaughterFacility.all_objects.filter(harvests__operation__movements__in=harvested).distinct()
-        .order_by('name'),
-    }
     lookups = {'site': 'unit__production_department__site', 'department': 'unit__production_department',
                'unit': 'unit', 'batch': 'batch', 'species': 'batch__species',
                'facility': 'operation__harvest_record__facility'}
-    chosen = query.chosen(params, choices, {
-        'site': Site.all_objects, 'department': ProductionDepartment.all_objects, 'unit': Tank.all_objects, 'batch': Batch.all_objects,
-        'species': Species.all_objects, 'facility': SlaughterFacility.all_objects})
+    # what was ever harvested, and where: one statement for the six lists
+    harvested = list(every.order_by().values_list(*lookups.values()).distinct())
+    ids = {key: {row[at] for row in harvested} - {None} for at, key in enumerate(lookups)}
+    offered = {'site': Site.all_objects.order_by('name'), 'department': ProductionDepartment.all_objects.order_by('name'),
+               'unit': Tank.all_objects.order_by('code'), 'batch': Batch.all_objects.order_by('-input_date', '-code'),
+               'species': Species.all_objects.order_by('common_name'),
+               'facility': SlaughterFacility.all_objects.order_by('name')}
+    choices = {key: rows.filter(pk__in=ids[key]) for key, rows in offered.items()}
+    chosen = query.chosen(params, choices, offered)             # each list read once: offered and checked
     for key, lookup in lookups.items():
         if chosen[key] is not None:
             lines = lines.filter(**{lookup: chosen[key]})
@@ -96,12 +92,30 @@ def _filtered(params, request):
     return lines, choices
 
 
+def _period(params):
+    """(the first day the page shows, or None, and the period in words, said beside the total). Without a date and without
+    "All years" the page is of the last twelve months: the book's kilos are worked out for every harvest it adds up, and a
+    farm keeps its harvests for many years (decided 2026-12-29)."""
+    first, last = (shown_date(params[key]) if params[key] else '' for key in ('from', 'to'))
+    params['all'] = '1' if params['all'] == '1' else ''
+    if first and last:
+        return None, _('from %(first)s to %(last)s') % {'first': first, 'last': last}
+    if first or last:
+        return None, (_('from %(date)s on') if first else _('until %(date)s')) % {'date': first or last}
+    if params['all']:
+        return None, _('all years')
+    since = months_after(local_today(), -12)
+    return since, _('the last twelve months, from %(date)s') % {'date': shown_date(since)}
+
+
 @permission_required(VIEW, raise_exception=True)
 def harvests(request):
     """Operations › Harvest › Harvested: one row per harvest, the book against the scale, totals per batch
-    and per site of the rows the filters choose."""
+    and per site of the rows the filters choose, in the last twelve months unless asked otherwise (`_period`)."""
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
-    lines, choices = _filtered(params, request)
+    every, choices = _filtered(params, request)
+    since, period = _period(params)
+    lines = every if since is None else every.filter(operation__date__gte=since)
     # The totals count every live harvest chosen (one fold); the page is cut in the database and only its rows are built.
     live, moved = read.summary(lines)
     page = Paginator(read.with_related(lines), PAGE_SIZE).get_page(request.GET.get('page'))
@@ -110,6 +124,8 @@ def harvests(request):
     can_void = request.user.has_perm(VOID)
     here = request.get_full_path()
     kept = {key: value for key, value in params.items() if value}
+    # nothing in the last twelve months, but before them: said so, never "no harvest recorded yet"
+    before = since is not None and not page.object_list and every.exists()
     context = _context(
         rows=[{'harvest': row,
                'void_url': f'{reverse("farm:stock_void", args=[row.operation.pk])}?{urlencode({"next": here})}'
@@ -121,7 +137,8 @@ def harvests(request):
         by_batch=read.totals(live, key=lambda row: row.batch.pk, label=lambda row: row.batch.code),
         by_site=read.totals(live, key=lambda row: row.site.pk if row.site else None,
                             label=lambda row: row.site.name if row.site else _('No site')),
-        filtered=bool({key for key in kept if key != 'voided'}),
+        period=period, all_years_url=f'?{urlencode({**kept, "all": "1"})}' if before else '',
+        filtered=bool(kept.keys() - {'voided', 'all'}),
         clear_url=reverse('farm:harvests'), tabs=tabs(request, 'harvested'),
     )
     if is_next(request):

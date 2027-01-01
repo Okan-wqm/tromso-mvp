@@ -41,7 +41,7 @@ from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
 from ..water.degree_days import BatchWater
-from .helpers import always_in, brought, going_on, may_record, point_of, recorded_at, role
+from .helpers import always_in, brought, going_on, may_record, one_sum_of_the_fish, point_of, recorded_at, role
 from .test_feeding import FeedingTestCase
 from .test_harvest import HARVEST_KEEPER
 from .test_stock import make_unit
@@ -404,7 +404,10 @@ class BudgetTests(Fixtures, FeedingTestCase):
     # 72 since the days gone by are read from the system a unit was in then (FAC-1, 2026-12-28), +3: whether one of the units
     #   moved since (farm.loops.changed_since), once each for the withdrawal's degree-days, the purge's and the ration's
     #   temperatures; not kept from one to the next, which could read a unit moved in between from the wrong system.
-    CEILING = 72
+    # 73 since the walk reads the fish of its days only (the ten-year speed work, 2026-12-28), +1: the batches in the units since
+    #   its first day are asked in two statements, those there now and those with a line since (farm.stock.read.there_since),
+    #   where one read the ids of every batch that ever was in them; the rows no longer grow with the years.
+    CEILING = 73
 
     def setUp(self):
         super().setUp()
@@ -447,6 +450,7 @@ class BudgetTests(Fixtures, FeedingTestCase):
         self.assertEqual(response.status_code, 200)
         return len(log), len(response.context['objects'])
 
+    @one_sum_of_the_fish
     def test_batches_stocked_on_different_days_cost_what_batches_of_one_day_do(self):
         # The earliest dates read the water of every batch together, whatever day each came (review N-3).
         self.made = []
@@ -457,6 +461,7 @@ class BudgetTests(Fixtures, FeedingTestCase):
         large, more = self.count()
         self.assertEqual((more - rows, small), (6, large))
 
+    @one_sum_of_the_fish
     def test_the_queries_are_the_same_at_three_and_at_nine_units(self):
         self.made = []
         self.farm_of(3)

@@ -164,7 +164,8 @@ def lock_fish(unit_ids, first=None, also=()):
     stock operation locks them (batches, in one statement in primary-key order, then units), and returns ({unit id:
     unit}, the ids of the batches in the units): the fish the withdrawal guard works the withdrawals of (fish that
     were in a unit at any moment of a day, as the withdrawal asks: Presence.during_between, review F-03). `also`:
-    batches locked with them whether or not they are found there (an operation's own).
+    batches locked with them whether or not they are found there (an operation's own); a function that says them is asked
+    again under the units' locks, as where the fish are is.
 
     **What is locked is every batch whose medicine withdrawal the write can change** (flow fault S-03; `_reach`): a
     withdrawal holds the fish that shared a unit with held fish wherever they went, so a move of held fish into T-02
@@ -183,15 +184,17 @@ def lock_fish(unit_ids, first=None, also=()):
     hidden from them were neither locked nor asked of the withdrawal guard (the 6a fix-round check; core-fixes-6a-2)."""
     def present():
         with sealing.system('the fish a write reaches: locked and asked of the withdrawal guard as stored'):
-            presence = read.Presence.of_units(unit_ids)
+            presence = read.Presence.of_units(unit_ids, since=first)
         return {batch_id for unit_id in unit_ids for batch_id in presence.batches.get(unit_id, ())
                 if first is None or presence.during_between(unit_id, batch_id, first, date.max)}
 
-    here = present() | set(also)
+    read.read_anew()
+    others = also if callable(also) else lambda: also
+    here = present() | set(others())
     batch_ids = _reach(unit_ids, here, first)
     locked(Batch, batch_ids)
     units = locked(Tank, set(unit_ids))
-    again = present() | set(also)
+    again = present() | set(others())
     arrived = _reach(unit_ids, again, first) - batch_ids
     if arrived:
         locked(Batch, arrived)
@@ -200,12 +203,12 @@ def lock_fish(unit_ids, first=None, also=()):
 
 def _reach(unit_ids, batch_ids, first):
     """`batch_ids` (the fish in `unit_ids` from `first` on, and an operation's own) and every batch whose withdrawal a
-    write about them can change: the batches their fish can have reached since that day (read.downstream: a move
+    write about them can change: the batches their fish can have reached since that day (read.Spans.downstream: a move
     joins the fish of its units, and what joined them since), and the batches the withdrawals of these fish hold
     (farm.health.withdrawal.held_with: a course, a sample or a medicine's row changes the end of every lot its
     withdrawal holds, wherever those fish are)."""
-    found = read.spans()
-    return (set(batch_ids) | read.downstream(found, unit_ids, first)
+    found = read.Spans()
+    return (set(batch_ids) | found.downstream(unit_ids, first)
             | withdrawal.held_with(batch_ids, first, found))
 
 
@@ -752,7 +755,7 @@ def _check_event(event, day, units):
 
 
 def _check_timeline(user, operation, batches, units, entries):
-    """Folds every batch of the operation and every batch ever in its units (step 4); returns (the capacity
+    """Folds every batch of the operation and every batch in its units from its day on (step 4); returns (the capacity
     messages, the size messages) of step 5 as said to `user`, each empty when none is asked. Only an operation that
     brings fish in is asked, read from its own lines (a line that adds fish, `entering`'s rule; REVIEW-1 of core-fixes-4,
     L9), never from a list of the kinds that may: the others leave less (a weighing that shows a mix is warned about on
@@ -764,11 +767,11 @@ def _check_timeline(user, operation, batches, units, entries):
 
 
 def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None, asked=False):
-    """Folds the batches and every batch ever in the units, with the live feedings of the units dated
+    """Folds the batches and every batch in the units from `day` on, with the live feedings of the units dated
     `day` or later: only the counts of these units change, and only from that day. With `asked`, returns step 5's
     (capacity messages, size messages) of the new operation (`new_op_id`) or of the void of `removed_op_id`, as said to
     `user`, the person writing (their counts of feeding days: farm.feeding.read.counts_shown); else ([], [])."""
-    batch_ids = batch_ids | read.batches_ever_in(unit_ids)
+    batch_ids = batch_ids | read.batches_since(unit_ids, day)
     lines = read.ledger(batch_ids)
     species = dict(Batch.all_objects.filter(pk__in=batch_ids).values_list('pk', 'species_id'))
     cleaner = {line.batch_id for line in lines if line.cleaner}

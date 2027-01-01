@@ -264,11 +264,9 @@ class System(CodedMixin, TreeMixin, AuditedModel):
         left = self.left()
         if not left:
             return False
-        presence = Presence.of_units(left)
-        batches = {batch_id for unit_id, days in left.items() for first, last in days
-                   for batch_id in presence.batches.get(unit_id, ())
-                   if presence.during_between(unit_id, batch_id, max(first, date.min + timedelta(days=1)), last)}
-        return present('batch_id', batch_id__in=batches).exists()
+        presence = Presence.of_batches({row['batch_id'] for row in present('batch_id')})
+        return any(presence.during_between(unit_id, batch_id, max(first, date.min + timedelta(days=1)), last)
+                   for unit_id, days in left.items() for first, last in days for batch_id in presence.batches.get(unit_id, ()))
 
     def delete_blockers(self):
         """Fish in its units, fish that lived in units it had before, and a withdrawal (`withdrawal_blockers`). A delete

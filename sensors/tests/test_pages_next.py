@@ -5,6 +5,7 @@ Norwegian and Turkish, nothing on it opens the classic dialog, and its props are
 (frontend/test/prodrest.pages.ts, .build/island-props by core/island_props.py: never a recording of a real database)."""
 import re
 from pathlib import Path
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
@@ -187,9 +188,13 @@ class SensorsPagesNextTests(FrozenClock, TestCase):
                          Binding.objects.visible().filter(channel__device__site=north).count())
         self.assertEqual([option['label'] for option in there['toolbar']['filters'][0]['options']],
                          ['All sites', 'Test Site North'])                # only the sites that have sensors
-        # a site that has no sensor is not a choice: every binding, as the classic filters treat a stale value
+        # a site without a sensor named in the address stays chosen, and the list is empty (core.query.named); what names no
+        # site is dropped: every binding
         south = Site.objects.get(code='TSS')
-        self.assertEqual(len(props_of(self.pages('sensors:binding_list', {'site': str(south.pk)}, 'en')[1],
+        none = props_of(self.pages('sensors:binding_list', {'site': str(south.pk)}, 'en')[1], 'list-page')
+        self.assertEqual((none['table']['rows'], [option['label'] for option in none['toolbar']['filters'][0]['options']]),
+                         ([], ['All sites', 'Test Site North', south.name]))
+        self.assertEqual(len(props_of(self.pages('sensors:binding_list', {'site': str(uuid4())}, 'en')[1],
                                       'list-page')['table']['rows']), everything)
         # the classic page reads the same address the same way (it has no control for them)
         old, new = self.pages('sensors:binding_list', {'bound': 'now'}, 'en')

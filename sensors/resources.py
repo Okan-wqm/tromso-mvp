@@ -19,7 +19,7 @@ from farm.forms.freshness import longer_fresh
 from farm.models import Equipment, Site, System, Tank
 from farm.models.site import zone_of
 
-from . import alarms, bindings, credentials, heard, lists, read, services, words
+from . import alarms, bindings, credentials, heard, lists, read, services, tryout, words
 from .forms import (AlarmRuleForm, BindForm, BindingForm, CalibrationFormSet, ChannelForm, ConnectionForm,
                     CredentialForm, DeviceForm, PayloadFormatForm, default_fresh_s, place_of)
 from .models import AlarmRule, Binding, Channel, Connection, Credential, Device, PayloadFormat, Role
@@ -467,6 +467,7 @@ class AlarmRuleResource(Resource):
     url_prefix = 'sensors/alarm-rules'
     search_fields = ['channel__code', 'quantity']
     list_template = 'sensors/alarmrule_list.html'
+    form_template = 'sensors/alarmrule_form.html'
     icon = 'bell'
     page_size = 100
 
@@ -480,6 +481,15 @@ class AlarmRuleResource(Resource):
     @classmethod
     def queryset(cls):
         return super().queryset().select_related('channel__device')
+
+    @classmethod
+    def next_panels(cls, view, form, obj, extra):
+        return []                                   # the form's own template adds no panel
+
+    @classmethod
+    def next_after(cls, form):
+        """sensors/alarmrule_form.html's Try it in the new look (sensors/tryout.py)."""
+        return tryout.blocks(form)
 
     @classmethod
     def form(cls, request, *args, **kwargs):

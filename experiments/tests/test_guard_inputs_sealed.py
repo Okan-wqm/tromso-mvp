@@ -110,7 +110,7 @@ class GuardInputsTests(TestCase):
             client.force_login(user)
             page = client.get(reverse('farm:stock_records'), {'ui': 'classic', 'voided': '1'})
             self.assertEqual(page.status_code, 200)
-            file = client.get(reverse('farm:stock_records'), {'format': 'csv'}).content.decode()
+            file = b''.join(client.get(reverse('farm:stock_records'), {'format': 'csv'}).streaming_content).decode()
             pages[user] = {row['operation'].pk: row for row in page.context['rows']}, file
             for row in pages[user][0].values():
                 if row['unit'] == self.cell_tank and user == self.outsider:

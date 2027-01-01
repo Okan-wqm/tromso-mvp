@@ -74,6 +74,10 @@ class AuditedModel(models.Model):
     # (the follow-up listed in the plan, F:/dev/balik-notes/NEXT.md).
     service_written = False
 
+    # The links a record of this model is named by (its __str__): the delete plan reads them with the records (core.softdelete).
+    # Only to a model without a seal: the plan reads as the system, and what a person may not see is judged where it is read.
+    named_by = ()
+
     # What a delete's confirmation says of the records of this model that keep pointing at the deleted one
     # (their link is DO_NOTHING, core.softdelete): where they are while it is deleted.
     kept_note = _('They stay as they are, out of sight while this is deleted, and come back when it is restored.')

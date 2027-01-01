@@ -104,6 +104,7 @@ class ReleasedTankTests(TestCase):
                 with self.subTest(units=[unit.code for unit in units]):
                     self.assertEqual(stock_read.stock_of(units)[self.shared.pk].count, 95)
             self.assertEqual(stock_read.batches_ever_in([self.shared.pk, self.whole.pk]), {self.open_batch.pk})
+            self.assertEqual(stock_read.batches_since([self.shared.pk, self.whole.pk], self.today), {self.open_batch.pk})
             self.assertEqual(stock_read.fish_of_batch(self.open_batch.pk)[self.shared.pk], 95)
             self.assertNotIn(self.second_batch.pk, stock_read.batches_in_stock())
 

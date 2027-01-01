@@ -25,6 +25,7 @@ from django.utils.translation import get_language, gettext, gettext_lazy as _, p
 from core import sentences
 from core.dates import moment_name
 from core.models import AuditedModel, SealedManager
+from core.text import lower
 from farm.models import ProductionDepartment, SamplingPoint, Site, System, Tank
 from farm.water.parameters import LIMIT_CHOICES
 from sensors.models import AlarmEvent, Device
@@ -812,7 +813,7 @@ class SeverityPolicy(AuditedModel):
             value, (low, high) = getattr(self, field), bounds.get(self.severity, (None, None))
             if value is not None and low is not None and not low <= value <= high:
                 errors[field] = _('For a %(severity)s alarm, from %(low)d to %(high)d %(unit)s.') % {
-                    'severity': self.get_severity_display().lower(), 'low': low, 'high': high, 'unit': unit}
+                    'severity': lower(self.get_severity_display()), 'low': low, 'high': high, 'unit': unit}
         if (self.clock_skew_seconds is not None and self.clock_skew_deadband_seconds is not None
                 and self.clock_skew_deadband_seconds >= self.clock_skew_seconds):
             errors['clock_skew_deadband_seconds'] = _('Below the limit it belongs to.')

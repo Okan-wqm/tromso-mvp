@@ -14,6 +14,7 @@ from django.utils.html import strip_tags
 from django.utils.translation import gettext as _
 
 from .formpayload import UnknownWidget, form_payload, delete_payload, kind_of
+from .text import capfirst
 
 
 def when(moment):
@@ -83,7 +84,7 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
         'submit': (_('Save %(name)s') % {'name': name}) if obj is not None else (_('Create %(name)s') % {'name': name}),
         'cancel': {'href': list_url, 'label': _('Cancel')},
         'optional': _('optional'),
-        'tabsLabel': _('%(kind)s form sections') % {'kind': str(name)[:1].upper() + str(name)[1:]},
+        'tabsLabel': _('%(kind)s form sections') % {'kind': capfirst(str(name))},
         'hasErrors': _('(has errors)'),
         'openTab': open_tab or None,     # the tab of the field whose change asked for a draft refresh, or of a refused list
         # that field: it has the focus again on the page drawn from the draft (said only then: the recorded fixtures of

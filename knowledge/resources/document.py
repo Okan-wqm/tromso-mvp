@@ -4,11 +4,11 @@ from django.contrib import messages
 from django.db.models import Count, IntegerField, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.urls import reverse
-from django.utils.text import capfirst
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, pgettext
 
 from core import audit, listprops as L
 from core.crud import Resource, filter_by
+from core.text import capfirst
 from farm.models import Species
 from farm.models.species import in_reading_order, with_linked_species
 

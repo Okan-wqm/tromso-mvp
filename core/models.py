@@ -15,6 +15,7 @@ from . import seeded
 from .dates import moment_name
 from .ranges import InstantRange
 from .sealing import SealedMixin
+from .text import lower
 
 
 def now():
@@ -335,7 +336,7 @@ class AuditLog(models.Model):
         permissions = [('browse_database', 'Can browse the database')]
 
     def __str__(self):
-        return f'{self.user_name} {self.get_action_display().lower()} {self.entity_type} {self.entity_label}'
+        return f'{self.user_name} {lower(self.get_action_display())} {self.entity_type} {self.entity_label}'
 
     def save(self, *args, **kwargs):
         if self._state.adding:
@@ -1038,7 +1039,7 @@ class AccessEvent(models.Model):
                                               name='chk_access_events_kind')]
 
     def __str__(self):
-        return f'{self.user_name} {self.get_kind_display().lower()} {self.entity_type} {self.entity_id}'
+        return f'{self.user_name} {lower(self.get_kind_display())} {self.entity_type} {self.entity_id}'
 
 
 class ServerLineState(models.TextChoices):

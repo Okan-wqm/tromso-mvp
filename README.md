@@ -3037,7 +3037,8 @@ a unit now, comes back once with the sentence; the next Save keeps it. It is tol
   several species the worst wins. A loop's sample is judged for every unit of the loop. **A unit without
   fish shows its values with "no limit"** (owner decision 1). A value without a limit says why, under a point's status on
   the water page: "No fish in the unit", or "No water limit is set for the fish in the unit" (`Reading.why_no_limit`; the
-  species is not named, the water's readers need not read the stock).
+  species is not named, the water's readers need not read the stock). A person a trial shared its water with, and not its
+  fish, is told so in place of "No fish in the unit" (`PointWater.fish_withheld`), beside a missing oxygen too.
 - **A point's status is the worst of its values**, and an old critical or warning value still counts: the point reads
   "Critical, no recent data" (`Reading.judged` keeps what the limits said when the value grew old, `PointWater.old_alert`),
   never hidden by a fresh OK of another parameter and never "No limit" (HA-K02's side outlet: a CO₂ of 15.6 three days old
@@ -7447,7 +7448,7 @@ A table with status, site, manager and head count, in tree order, search by name
 department has a name, a code (unique among live ones, capital letters, digits, hyphens and underscores), a parent (the chart), a site (the clock of its
 people: set the site's time zone on the site), a manager, a status and a description. Database rules, tested with raw
 SQL: code unique among live rows (free again after a delete), name unique under one parent and among the top-level
-ones (`nulls_distinct=False`), not its own parent, a trigger that refuses a cycle however it is written (it walks up
+ones whatever its capitals (`nulls_distinct=False`; an employee number too, hr 0020), not its own parent, a trigger that refuses a cycle however it is written (it walks up
 through deleted rows too, so a restore cannot close a loop), code and status checks. A department with departments
 below it is not deleted (the delete plan names them); a deleted one is restored from the admin, checked like a new one.
 
@@ -10440,6 +10441,10 @@ What one tab needed and the next ones will too lives in `core/`:
   (`matching(query, *fields)`) and over rows already read (`matches(query, *texts)`): capitals and small letters; İ, I, ı
   and i (İzmir is found by izmir and by IZMIR); a letter typed in two parts (Å as A and a ring) or in another form (the ₂ of
   CO₂). Other marks count: cift does not find çift. No code uses `icontains` (`core/tests_find.py`).
+- `core/text.py`: a translated word in small letters inside a sentence (`lower`), or beginning a line (`capfirst`), as the
+  language writes it: Python's and Django's own follow none, and Turkish read "i̇tlaf" and "Ilaç". Templates have the same
+  two and `upper` by their usual names, without loading anything (`core/templatetags/wording.py`, a builtin library). Nothing
+  else lowers or raises a label (`core/test_text.py`).
 - `Resource.detail_template`: a read page for one record (`<prefix>/<id>/view/`, `templates/crud/detail.html`)
   for everyone who may read the tab, with Edit and Delete for those who may; the edit form needs the change
   permission, so a reader would otherwise see only the list (a library document, a knowledge entry).
@@ -11132,7 +11137,7 @@ runs the server:
 | `sensors-ingest/` | The ingest service (Rust): reads the broker's sensor messages and writes the readings (`CONTRACT-REQUESTS.md`, `BENCH.md`) |
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |
 | `core/versions.py`, `core/operations.py` (`version_triggers`, `KeepVersions`, `RewriteVersions`), `core/migrations/0022_row_versions.py`, `farm/migrations/0056_row_versions.py` | Row versions (`core_row_versions`): every version of the rows a production plan from a past start reads, kept by triggers, read by identity at a moment (`as_of`; README, Row versions) |
-| `core/checks.py`, `core/ranges.py`, `core/text.py` | The system checks run at start (the built catalogs and assets); periods as PostgreSQL compares them, for exclusion constraints; lower case in the person's language |
+| `core/checks.py`, `core/ranges.py`, `core/text.py` | The system checks run at start (the built catalogs and assets); periods as PostgreSQL compares them, for exclusion constraints; small and large letters in the person's language |
 | `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`, its process `pdftext.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
 | `farm/species_catalog.py` | The species catalogue: fills the blank fields of a known species; data in code, no rows |
 | `core/datamap.py`, `<app>/screens.py`, `core/test_datamap.py`, `docs/data-map.md`, `docs/data-map.json` | The data map: every table's screens, read from the code and the declarations; `manage.py data_map [--check]` |

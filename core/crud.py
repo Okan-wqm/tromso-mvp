@@ -44,7 +44,7 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
 from django.utils.crypto import salted_hmac
-from django.utils.text import capfirst, format_lazy
+from django.utils.text import format_lazy
 from django.utils.translation import gettext as _, gettext_lazy
 
 from . import audit, formpanels, formpayload, formprops, listprops, navigation, query as address, readable, seeded, softdelete
@@ -57,6 +57,7 @@ from .people import SAME_NAME
 from .softdelete import plan_delete
 from .ui import PARAM as LOOK, is_next
 from .widgets import NONE
+from .text import capfirst
 
 
 @dataclass(frozen=True)

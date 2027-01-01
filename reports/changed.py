@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _
 
 from core import audit, sealing
 from core.models import AuditLog
+from core.text import capfirst
 from farm.models import HandlingPlanItem, Tank
 
 from . import compute
@@ -101,9 +102,8 @@ def since_filed(report, user):
 
 
 def _line(user, entry, before):
-    kind = str(entry.shown_type())                                      # as every page of the log names a record
     return Line(_('Corrected') if before else entry.get_action_display(),
-                f'{kind[:1].upper()}{kind[1:]} · {entry.shown_label()}', entry.created_at, entry.user_name,
+                f'{capfirst(str(entry.shown_type()))} · {entry.shown_label()}', entry.created_at, entry.user_name,
                 _log_url(user, entry), before.shown_label() if before else '')
 
 

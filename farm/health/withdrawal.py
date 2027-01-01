@@ -107,6 +107,7 @@ from core.dates import company_zone
 from core.platform import (correction_window_days, minimum_withdrawal_degree_days, unknown_withdrawal_days,
                            unknown_withdrawal_rules)
 from core.models import AuditLog
+from core.text import lower
 from farm import withdrawal_gate as gate
 from farm.feeding import read as feeding_read
 from farm.handling import check
@@ -2005,7 +2006,7 @@ def describe(withdrawal, hidden=None):
             'feed': record.feed, 'unit': _shown(Tank, [record.unit.code])[record.unit.code],
             'date': shown_date(record.date)}, withdrawal)
     treatment = withdrawal.treatment
-    params = {'medicine': treatment.medicine, 'method': str(treatment.get_method_display()).lower(),
+    params = {'medicine': treatment.medicine, 'method': lower(treatment.get_method_display()),
               'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)}
     before = treatment.before_batch_id is not None
     if before:

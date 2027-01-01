@@ -10,11 +10,11 @@ number of rows."""
 from django.utils import formats
 from django.utils.translation import gettext as _
 
+from core.text import lower
 from farm.feeding import read as feeding_read
 from farm.health import read as health_read
 from farm.health.withdrawal import WITHHELD
 from farm.models.handling import AcknowledgedWarning, WithdrawalAcknowledgement, WithdrawalWarning
-
 from farm.stock import read as stock_read
 
 from . import check
@@ -83,7 +83,7 @@ def _fast(row, named, units):
     unit, day = unit_of(row, units), row.treatment.start_date if row.treatment_id else row.operation.date
     if unit is None or _fed_unread(row, named):
         return _('The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule '
-                 'asks for %(asked)s.') % {'kind': str(check.HandlingKind(row.kind).label).lower(), 'asked': asked}
+                 'asks for %(asked)s.') % {'kind': lower(check.HandlingKind(row.kind).label), 'asked': asked}
     return check.fast_text(row.kind, unit, day, feeding_read.LastFed(row.last_fed_at, fed) if fed is not None else None,
                            row.last_fed_at, (row.fasted_hours, row.required_hours),
                            (row.fasted_degree_days, row.required_degree_days))

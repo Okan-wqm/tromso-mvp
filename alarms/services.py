@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 
 from core import access, audit, durations
 from core.models import AuditLog
+from core.text import lower
 from sensors.models.alarm import Severity
 
 from . import place
@@ -383,7 +384,7 @@ def shelve(alarm, user, minutes, reason, *, at=None):
         longest = current().shelve_max(alarm.severity)
         if not isinstance(minutes, int) or not 1 <= minutes <= longest // timedelta(minutes=1):
             raise ValidationError(_('A %(severity)s alarm is snoozed for 1 to %(minutes)d minutes.') % {
-                'severity': alarm.get_severity_display().lower(), 'minutes': longest // timedelta(minutes=1)})
+                'severity': lower(alarm.get_severity_display()), 'minutes': longest // timedelta(minutes=1)})
         used = sum((min(row.ends_at(), at) - row.shelved_at for row in alarm.shelves.select_related('end')
                     if row.shelved_at <= at), timedelta())
         if used + timedelta(minutes=minutes) > longest:

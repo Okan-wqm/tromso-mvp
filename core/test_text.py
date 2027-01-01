@@ -1,20 +1,25 @@
 """Lower case in the person's language (core/text.py, F-160): Python's str.lower() turns the Turkish dotted capital İ into
 "i̇" (an i with a combining dot) and the dotless capital I into an i with a dot; a translated word put in the middle of a
 sentence must read as Turkish writes it."""
+import re
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from django.test import TestCase
+from django.conf import settings
+from django.template import Context, Template
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone, translation
+from django.utils.translation import gettext_lazy
 
 from farm.templatetags.water import limit_text
 from farm.water import parameters
 from farm.water.read import Observation, Origin, Reading
 from monitoring.cards import render
 
-from .text import lower
+from .text import capfirst, lower
 
 
 class LowerTests(TestCase):
@@ -47,3 +52,45 @@ class LowerTests(TestCase):
             self.assertIn('(<Saltwater>)', limit_text(row))
             self.assertIn('<OK>', render.bar(render.face(reading, now)).sentence)
         self.assertEqual(said.call_count, 2)
+
+
+class OneWayTests(SimpleTestCase):
+    """Nothing of the app lowers or begins a translated word another way: Python's and Django's own follow no language, so a
+    Turkish page said "i\u0307tlaf" and "Ilaç"."""
+    # a label lowered or raised by Python itself, or Django's own capfirst
+    OTHER = re.compile(r'(?:display\(\)|label|verbose_name(?:_plural)?|shown_type\(\))\)?(?:\[:1\])?\.(?:lower|upper|capitalize|title)\(\)'
+                       r'|utils\.text import [^\n]*\bcapfirst\b')
+    # English whatever the page's language: a line of the activity log, an element's id
+    ENGLISH = {('core/layout_pages.py', "'id': label.lower()"),
+               ('inventory/services.py', "audit.english(LineKind(line.kind).label).lower()"),
+               ('farm/water/services.py', 'audit.english(WaterMeasurement._meta.verbose_name).capitalize()')}
+
+    def test_a_word_begins_as_turkish_writes_it(self):
+        with translation.override('tr'):
+            self.assertEqual(capfirst('ilaç'), 'İlaç')
+            self.assertEqual(capfirst('ışık'), 'Işık')
+            self.assertEqual(str(capfirst(gettext_lazy('medicine'))), 'İlaç')
+        for language in ('en', 'nb'):
+            with translation.override(language):
+                self.assertEqual(capfirst('innhold'), 'Innhold')
+        self.assertEqual(capfirst(''), '')
+        self.assertEqual(capfirst(None), '')
+
+    def test_every_template_has_them_without_asking(self):
+        page = Template('{{ cull|lower }} {{ name|capfirst }} {{ user|upper }} {{ sign|capfirst }}')
+        words = Context({'cull': 'İtlaf', 'name': 'ilaç', 'user': 'ip', 'sign': '<i>'})
+        with translation.override('tr'):
+            self.assertEqual(page.render(words), 'itlaf İlaç İP &lt;i&gt;')
+        with translation.override('en'):
+            self.assertEqual(page.render(words), 'i\u0307tlaf Ilaç IP &lt;i&gt;')
+
+    def test_no_other_way(self):
+        found = set()
+        for path in sorted(Path(settings.BASE_DIR).glob('*/**/*.py')):
+            name = path.relative_to(settings.BASE_DIR).as_posix()
+            if re.search(r'(^|/)(tests?|story)[_/]|/tests\.py$|(^|/)migrations/|^(node_modules|\.|static)', name):
+                continue
+            for line in path.read_text(encoding='utf-8').splitlines():
+                if self.OTHER.search(line) and not any(name == file and words in line for file, words in self.ENGLISH):
+                    found.add(f'{name}: {line.strip()}')
+        self.assertEqual(found, set())

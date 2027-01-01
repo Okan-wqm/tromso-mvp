@@ -2,12 +2,12 @@
 (the data-layering audit, L-1): who may (asked here, core.access.require), the row locked, the version the reviewer read,
 the change logged like an edit."""
 from django.db import transaction
-from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
 from core import access, atomic, audit
 from core.crud import Crossed
 from core.models import AuditLog
+from core.text import capfirst
 
 from .models import Document, EntryStatus, KnowledgeEntry
 

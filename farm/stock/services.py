@@ -80,6 +80,7 @@ from core.already import AlreadyRecorded
 from core.codes import next_code
 from core.confirmed import ChangedMeanwhile, changed_meanwhile, unchanged
 from core.models import AuditLog, EntryKey
+from core.text import lower
 from farm import words
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
@@ -595,8 +596,8 @@ def _fulfil(user, item, operation, entries):
         problem = _('This plan is recorded already: void that operation first.')
     elif FULFILLED_BY[item.kind] != operation.kind:
         problem = _('A planned %(plan)s is recorded as a %(operation)s.') % {
-            'plan': str(item.get_kind_display()).lower(),
-            'operation': str(OperationKind(FULFILLED_BY[item.kind]).label).lower()}
+            'plan': lower(item.get_kind_display()),
+            'operation': lower(OperationKind(FULFILLED_BY[item.kind]).label)}
     elif (item.unit_id, item.batch_id) != (source.unit.pk, source.batch.pk):
         problem = _('This plan is for %(batch)s in %(unit)s.') % {'batch': item.batch.code, 'unit': item.unit.code}
     if problem:
@@ -695,13 +696,13 @@ def _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
         if entry.count_delta > 0 and unit.status not in ARRIVAL_STATUSES:
             raise ValidationError({'unit': _('%(unit)s has the status %(status)s, so it cannot take fish: it can '
                                              'when it is active, preparing or fallow.')
-                                   % {'unit': unit.code, 'status': str(unit.get_status_display()).lower()}})
+                                   % {'unit': unit.code, 'status': lower(unit.get_status_display())}})
     if new_batch is not None:
         species = new_batch.fields['species']
         if species.is_deleted or species.status not in STOCKABLE_SPECIES:
             raise ValidationError({'species': _('%(species)s is %(status)s: a new batch takes an active or '
                                                 'experimental species.')
-                                   % {'species': species, 'status': str(species.get_status_display()).lower()}})
+                                   % {'species': species, 'status': lower(species.get_status_display())}})
         if species.is_cleaner_fish and not new_batch.fields['provenance']:
             raise ValidationError({'provenance': _('Farmed or wild-caught? The cleaner-fish report asks it of every '
                                                    'cleaner fish.')})
@@ -1229,7 +1230,7 @@ def _explain(error, new_op_id, user=None):
         return ValidationError({NON_FIELD_ERRORS: HIDDEN_OPERATION})
     unit, batch, _species = _names(line.unit_id, line.batch_id)
     params = {'unit': unit, 'batch': batch, 'date': shown_date(line.op.date), 'available': number(error.available),
-              'operation': str(OperationKind(line.op.kind).label).lower()}
+              'operation': lower(OperationKind(line.op.kind).label)}
     ours = line.op.id == new_op_id
     if error.reason == StockError.SHORT:
         if ours:

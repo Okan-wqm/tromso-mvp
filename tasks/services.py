@@ -23,6 +23,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import access, atomic, audit, platform, sealing
 from core.models import AuditLog, EntryKey
+from core.text import lower
 from farm.clocks import clocks
 from farm.stock.dates import site_today
 
@@ -197,7 +198,7 @@ def complete(user, task, note='', at_once=False):
             raise PermissionDenied
         if task.status not in OPEN_STATUSES:
             raise ValidationError({NON_FIELD_ERRORS: _('This task is already %(status)s.') % {
-                'status': str(task.get_status_display()).lower()}})
+                'status': lower(task.get_status_display())}})
         if at_once and asks(user, task):
             raise Asks
         before = _before(task)
@@ -216,7 +217,7 @@ def cancel(user, task, reason):
             raise PermissionDenied
         if task.status not in OPEN_STATUSES:
             raise ValidationError({NON_FIELD_ERRORS: _('This task is already %(status)s.') % {
-                'status': str(task.get_status_display()).lower()}})
+                'status': lower(task.get_status_display())}})
         if not reason:
             raise ValidationError({'reason': _('Say why it is cancelled.')})
         before = _before(task)
@@ -261,7 +262,7 @@ def tick(user, item, done):
             raise PermissionDenied
         if task.status not in OPEN_STATUSES:
             raise ValidationError({NON_FIELD_ERRORS: _('The task is %(status)s: its checklist can no longer be '
-                                                       'ticked.') % {'status': str(task.get_status_display()).lower()}})
+                                                       'ticked.') % {'status': lower(task.get_status_display())}})
         item = TaskChecklistItem.objects.select_for_update().filter(pk=item.pk, task=task).first()
         if item is None:
             raise ValidationError({NON_FIELD_ERRORS: _('This line is no longer on the checklist: the list was changed '

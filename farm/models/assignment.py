@@ -27,6 +27,7 @@ from core import sealing
 from core.dates import day_name
 from core.models import AuditedModel
 from core.ranges import DateRange
+from core.text import lower
 
 from .site import zone_of
 
@@ -231,7 +232,7 @@ class TargetedAssignment(sealing.StandingRow, AuditedModel):
             changed = stored is None or stored.subject_id != self.subject_id
             if changed and subject.status != ProtocolStatus.ACTIVE:
                 errors[self.SUBJECT] = str(self.ONLY_ACTIVE) % {
-                    'status': str(subject.get_status_display()).lower()}
+                    'status': lower(subject.get_status_display())}
             elif self.batch_id and self.batch.species_id != subject.species_id:
                 errors['batch'] = str(self.OTHER_SPECIES) % {
                     'batch': self.batch.code, 'species': self.batch.species, 'protocol_species': subject.species}
@@ -267,7 +268,7 @@ class TargetedAssignment(sealing.StandingRow, AuditedModel):
             errors['valid_until'] = too_old(gettext('A row that ended more than %(days)d days ago is not opened again: assign '
                                                     'it anew from a later day.'))
         if subject.status != ProtocolStatus.ACTIVE:
-            errors[self.SUBJECT] = str(self.ONLY_ACTIVE) % {'status': str(subject.get_status_display()).lower()}
+            errors[self.SUBJECT] = str(self.ONLY_ACTIVE) % {'status': lower(subject.get_status_display())}
         return errors
 
     def _covered_days(self, first_day, until):

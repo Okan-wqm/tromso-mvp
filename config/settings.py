@@ -156,6 +156,7 @@ TEMPLATES = [
                 'core.theme.context',
                 'core.ui.context',
             ],
+            'builtins': ['core.templatetags.wording'],      # small and large letters as the language writes them
         },
     },
 ]

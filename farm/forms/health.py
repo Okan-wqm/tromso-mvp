@@ -11,6 +11,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.formsets import inlineformset_factory
+from core.text import lower
 
 from ..health import diseases, read as health_read, services
 from ..health.withdrawal import rules_text
@@ -259,7 +260,7 @@ class MedicineChoice(forms.ModelChoiceField):
     def label_from_instance(self, medicine):
         """Salmosan vet. · azamethiphos · bath · 150 degree-days"""
         return ' · '.join([str(medicine), medicine.active_substance,
-                           str(medicine.get_administration_display()).lower(), rules_text(medicine)])
+                           lower(medicine.get_administration_display()), rules_text(medicine)])
 
 
 def source_choices():

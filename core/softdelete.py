@@ -36,11 +36,11 @@ from operator import or_
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
-from django.utils.text import capfirst
 from django.utils.translation import gettext as _, ngettext
 
 from . import atomic, audit, sealing
 from .models import AuditedModel, AuditLog, DetachedLink, trigger_said, violated_constraint
+from .text import capfirst, lower
 
 # LOCK ORDER. The one order every write takes its locks on the farm's structure in: the fish first (batches, then
 # units: the stock operations, the withdrawal guard's lock_fish), then the place going up (production departments, then
@@ -106,7 +106,7 @@ class DeletePlan:
             for link in dict.fromkeys(link for _record, link in pairs):
                 groups.append({
                     'label': capfirst(model._meta.verbose_name_plural),
-                    'link': str(model._meta.get_field(link).verbose_name).lower(),
+                    'link': lower(model._meta.get_field(link).verbose_name),
                     'records': [record for record, name in pairs if name == link],
                 })
         return groups
@@ -530,7 +530,7 @@ def restore(record, user):
             with audit.source_language():
                 audit.record(user, AuditLog.Action.UPDATE, item, {str(capfirst(link.verbose_name)): [str(was), None]})
             notes.append(_('%(kind)s “%(record)s” came back without its %(field)s “%(was)s”. %(why)s') % {
-                'kind': capfirst(item._meta.verbose_name), 'record': item, 'field': str(link.verbose_name).lower(),
+                'kind': capfirst(item._meta.verbose_name), 'record': item, 'field': lower(link.verbose_name),
                 'was': was, 'why': why})
         coming_back = {(item._meta.label_lower, str(item.pk)): item for item in records}
         for each in kept:
@@ -585,7 +585,7 @@ def _relink(row, link, target, user):
     rules refuse now (clean, relink_refusals: a unit moved to another site, a withdrawal the loop would change) is left
     out of it. Each is said."""
     field = row._meta.get_field(link)
-    words = {'kind': capfirst(row._meta.verbose_name), 'record': row, 'field': str(field.verbose_name).lower(),
+    words = {'kind': capfirst(row._meta.verbose_name), 'record': row, 'field': lower(field.verbose_name),
              'target': target}
     if row.is_deleted:
         return [_('%(kind)s “%(record)s” is deleted: its %(field)s is not put back.') % words]

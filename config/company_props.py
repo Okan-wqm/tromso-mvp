@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _, ngettext, pgettext
 from core import ui
 from core.dates import company_zone
 from core.formprops import by, when
+from core.text import capfirst
 from farm.templatetags.stock import fish as whole, kilos, number, tonnes
 from farm.words import ESTIMATED_SINCE
 
@@ -283,7 +284,7 @@ def _activity(entries):
             'critical': _('Critical'),
             'entries': [{'key': str(entry.pk), 'action': str(entry.get_action_display()),
                          'critical': entry.severity == 'critical',
-                         'record': f'{str(entry.shown_type())[:1].upper()}{str(entry.shown_type())[1:]} · {entry.shown_label()}',
+                         'record': f'{capfirst(str(entry.shown_type()))} · {entry.shown_label()}',
                          'by': by(entry.user_name), 'when': when(entry.created_at)}
                         for entry in entries],
             'empty': _('Nothing to show.') if not entries else None}

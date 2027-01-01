@@ -63,6 +63,7 @@ from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule
 from farm.models.stock import MovementKind, OperationKind
 from core import audit, elapsed, sealing
 from core.platform import unknown_withdrawal_days
+from core.text import lower
 from farm.stock.dates import local_today, start_of
 from farm.stock import read as stock_read
 from farm.stock.read import Presence
@@ -245,7 +246,7 @@ def fast_text(kind, unit, day, fed, last_fed_at, hours, degree_days):
     `degree_days`: what was fasted and what is asked, None where the rule asks for none). THE words of it: the warning's
     (HandlingWarning.message) and those of what was gone past (farm.handling.passed), from the figures stored then."""
     (fasted_hours, required_hours), (fasted_degree_days, required_degree_days) = hours, degree_days
-    params = {'day': _date(day), 'kind': str(HandlingKind(kind).label).lower(),
+    params = {'day': _date(day), 'kind': lower(HandlingKind(kind).label),
               'asked': asks_text(required_hours, required_degree_days)}
     if fed is not None and _fed_hidden(fed.record):
         # A feeding the person may not read (in a cell): when and where it was given is the cell's. The words of a
@@ -485,7 +486,7 @@ def _fasting(result, batches, fish, at=None):
     named = result.batch is not None and result.batch.pk in fish.batch_ids
     species = (result.batch if named else batches[0]).species
     requirement = fasting.requirement_of(result.kind, species)
-    label = str(HandlingKind(result.kind).label).lower()
+    label = lower(HandlingKind(result.kind).label)
     if requirement is None:
         result.notes.append(_('No handling rule for %(kind)s: the fast is not checked (Reference data › Handling '
                               'rules).') % {'kind': label})

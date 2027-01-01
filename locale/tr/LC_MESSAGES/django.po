@@ -23766,6 +23766,11 @@ msgstr "Balıklar %(fasted)s aç kaldı; %(kind)s kuralının en fazla %(maximum
 msgid "The fish have fasted longer than the %(kind)s rule’s maximum of %(maximum)s."
 msgstr "Balıklar %(kind)s kuralının en fazla %(maximum)s sınırından uzun süre aç kaldı."
 
+msgid "The fish here are in confidential work that is not shared with you: nothing is judged for them."
+msgstr ""
+"Buradaki balıklar sizinle paylaşılmayan gizli bir çalışmada: onlar için hiçbir değer "
+"değerlendirilmez."
+
 #, python-format
 msgid ""
 "The fish in %(unit)s were taken over on %(date)s (an opening balance) and have not been counted "

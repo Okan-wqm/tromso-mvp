@@ -64,6 +64,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from core import elapsed
+from core.text import lower
 from sensors.models.alarm import Severity
 
 from . import floods, read, rules as alarm_rules, services
@@ -357,7 +358,7 @@ def _said(notification, flood, clearance, moment):
             'count': flood.size, 'opened': moment(flood.since), 'cleared': moment(flood.last_cleared)}
     if flood is not None:
         return _('%(count)d %(severity)s alarms of one kind since %(since)s. For example: %(summary)s') % {
-            'count': flood.size, 'severity': alarm.get_severity_display().lower(), 'since': moment(flood.since),
+            'count': flood.size, 'severity': lower(alarm.get_severity_display()), 'since': moment(flood.since),
             'summary': flood.example}
     # The figure in a summary is the one it opened with: each says when that was, before it, so a cut never loses it (audit
     # of 2026-12-26, ALM-V3: a retry, an escalation or a push that arrives hours later read as the value now).

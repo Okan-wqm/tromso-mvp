@@ -2,13 +2,13 @@ import uuid
 
 from django.contrib import messages
 from django.urls import reverse
-from django.utils.text import capfirst
 from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, pgettext
 
 from core import audit, formpanels, listprops as L
 from core.dates import company_zone
 from core.crud import Resource, filter_by
+from core.text import capfirst
 from farm.models import Species
 from farm.models.species import in_reading_order, with_linked_species
 

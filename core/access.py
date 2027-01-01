@@ -19,6 +19,7 @@ from django.utils.module_loading import import_string
 from django.utils.translation import gettext_lazy as _
 
 from . import navigation
+from .text import lower
 
 # The matrix columns: (action, column label). `all` ("Everyone") is offered by the one area whose rows are
 # scoped to a relationship (HR's Employees): a role without it reaches only the rows its holder's relationship
@@ -99,7 +100,7 @@ def summary_of(names):
     """`summary` of permission names ('farm.view_site')."""
     parts = []
     for area in areas():
-        allowed = [label.lower() for action, label in ACTIONS
+        allowed = [lower(label) for action, label in ACTIONS
                    if action in area.actions and area.perm(action) in names]
         if allowed:
             parts.append(f'{area.label}: {", ".join(allowed)}')

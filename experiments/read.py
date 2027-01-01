@@ -31,11 +31,11 @@ from django.db.models import DateTimeField, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format, number_format
-from django.utils.text import capfirst
 from django.utils.translation import gettext as _, ngettext
 
 from core import platform, sealing
 from core.people import person_name
+from core.text import capfirst
 from farm import placements as farm_placements
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import LOST

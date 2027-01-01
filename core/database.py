@@ -14,10 +14,10 @@ from django.conf import settings
 from django.db import connection
 from django.db.models import Count, Q
 from django.utils.module_loading import import_string
-from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
 from . import sealing
+from .text import capfirst
 
 PERMISSION = 'core.browse_database'
 

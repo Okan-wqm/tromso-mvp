@@ -32,6 +32,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, audit, sealing
 from core.models import AuditLog
+from core.text import lower
 from farm.models import Equipment, ProbeDay, SamplingPoint, System, Tank
 from farm.models.site import zone_of
 from farm.models.water_point import owner_key, site_of
@@ -119,7 +120,7 @@ def _clash(place, role, channel, start, end=None, moving=()):
     if clash is None:
         return ''
     return _('%(target)s already has a %(role)s %(quantity)s channel then: %(channel)s.') % {
-        'target': place, 'role': clash.get_role_display().lower(), 'quantity': channel.quantity_info.label,
+        'target': place, 'role': lower(clash.get_role_display()), 'quantity': channel.quantity_info.label,
         'channel': clash.channel}
 
 

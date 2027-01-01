@@ -24,6 +24,7 @@ from core.crud import render_page
 from core.dates import company_zone, read_day
 from core.query import paged
 from core.ui import is_next
+from core.text import capfirst
 
 from ..feeding import read as feeding_read
 from ..health import read as health_read, services
@@ -196,7 +197,7 @@ def _change_record(row, records, user):
         return *_named(row.record_type, record, user), getattr(record, 'is_deleted', False)
     if row.record_type in RECORDS and RECORDS[row.record_type].sealed:
         return _('A record in confidential work that is not shared with you'), '', False
-    return f'{_(row.record_type).capitalize()} · {row.record_label}', '', False
+    return f'{capfirst(_(row.record_type))} · {row.record_label}', '', False
 
 
 # ---- the rows ------------------------------------------------------------------------------------------------------------

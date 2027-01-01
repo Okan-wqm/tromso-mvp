@@ -43040,6 +43040,7 @@
       },
       "tests": [
         "core/test_languages.py",
+        "core/test_text.py",
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
         "core/tests_ready_roles.py",
@@ -46441,6 +46442,7 @@
         "hr/tests/test_list_next.py",
         "hr/tests/test_lists_say_all.py",
         "hr/tests/test_menu_access.py",
+        "hr/tests/test_migration_names.py",
         "hr/tests/test_migration_working_time.py",
         "hr/tests/test_on_site.py",
         "hr/tests/test_one_path.py",
@@ -48749,6 +48751,7 @@
         "hr/tests/test_boundary.py",
         "hr/tests/test_departments.py",
         "hr/tests/test_hardening.py",
+        "hr/tests/test_migration_names.py",
         "hr/tests/test_org_tree.py",
         "hr/tests/test_overview_chart.py",
         "hr/tests/test_realm.py",
@@ -61099,6 +61102,7 @@
         "core/tests_workspaces.py",
         "reports/tests/test_daily_losses.py",
         "reports/tests/test_loss_categories.py",
+        "reports/tests/test_migration_category_names.py",
         "reports/tests/test_migration_losses.py"
       ]
     },

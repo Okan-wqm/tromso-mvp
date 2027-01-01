@@ -24,12 +24,12 @@ from django.db.models import Max
 from django.db.models.signals import m2m_changed, pre_delete, pre_save
 from django.utils import translation
 from django.utils.functional import Promise
-from django.utils.text import capfirst
 from django.utils.translation import gettext, gettext_lazy as _, gettext_noop
 
 from . import logwords, sealing, sentences
 from .models import AuditLog
 from .sentences import Sentence, context_of
+from .text import capfirst
 
 
 # Record types whose entries only some people may read in the activity log: {entity type: permission}. An app that

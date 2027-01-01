@@ -35,12 +35,12 @@ from decimal import Decimal
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
 from django.utils import timezone
-from django.utils.text import capfirst
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import access, audit, sealing
 from core.models import AuditLog, EntryKey
 from core.softdelete import reaches_hidden
+from core.text import capfirst, lower
 from farm.feeding import read as feeding_read
 from farm.handling import check
 from farm.health import arrival, chitin, dose, lice, partial, read as health_read, store, withdrawal
@@ -130,7 +130,7 @@ def _check_medicine(method, reason, medicine, replaced=None):
                                % {'medicine': medicine}})
     if method != medicine.administration:
         raise ValidationError({'method': _('%(medicine)s is given as %(administration)s.') % {
-            'medicine': medicine, 'administration': str(medicine.get_administration_display()).lower()}})
+            'medicine': medicine, 'administration': lower(medicine.get_administration_display())}})
     if medicine.is_vaccine != (reason == TreatmentReason.VACCINATION):
         raise ValidationError({'reason': _('A vaccine is given as a vaccination, and a vaccination with a vaccine.')})
 

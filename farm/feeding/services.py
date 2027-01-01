@@ -21,6 +21,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 from core import access, audit, platform
 from core.dates import on_clock_or_sooner
 from core.models import AuditLog, EntryKey
+from core.text import lower
 from farm.handling import fasting
 from farm.health import withdrawal
 from farm.models import Feed, FeedingRecord, Tank
@@ -87,7 +88,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         feed = Feed.all_objects.get(pk=feed.pk)
         if feed.is_deleted or feed.status != Feed.Status.ACTIVE:
             raise ValidationError({'feed': _('%(feed)s is %(status)s: a new feeding takes an active feed.') % {
-                'feed': feed, 'status': _('deleted') if feed.is_deleted else str(feed.get_status_display()).lower()}})
+                'feed': feed, 'status': _('deleted') if feed.is_deleted else lower(feed.get_status_display())}})
         of_day = read.book_on(unit, day) if held is None else held.books[unit.pk]
         book = of_day.of(target)
         if not book.has_fish:

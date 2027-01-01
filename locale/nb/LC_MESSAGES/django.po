@@ -23689,6 +23689,9 @@ msgstr "Fisken har sultet %(fasted)s, lengre enn maksimum på %(maximum)s i rege
 msgid "The fish have fasted longer than the %(kind)s rule’s maximum of %(maximum)s."
 msgstr "Fisken har sultet lengre enn maksimum på %(maximum)s i regelen for %(kind)s."
 
+msgid "The fish here are in confidential work that is not shared with you: nothing is judged for them."
+msgstr "Fisken her er i et konfidensielt arbeid som ikke er delt med deg: ingenting vurderes for den."
+
 #, python-format
 msgid ""
 "The fish in %(unit)s were taken over on %(date)s (an opening balance) and have not been counted "

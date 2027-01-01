@@ -24,6 +24,7 @@ from core import audit, softdelete
 from core.confirmed import as_confirmed, unchanged
 from core.models import AuditLog
 from core.platform import correction_window_days, plan_batch_cells
+from core.text import lower
 from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
@@ -843,7 +844,7 @@ class AlreadyDecided(ValidationError):
             text = _('This request was already rejected; nothing more was saved.')
         else:
             text = _('This request is no longer pending (%(status)s); nothing was saved.') % {
-                'status': str(leave_request.get_status_display()).lower()}
+                'status': lower(leave_request.get_status_display())}
         super().__init__(text)
 
 

@@ -11,6 +11,7 @@ from django.utils.translation import gettext, gettext_lazy as _
 
 from core import sealing
 from core.models import AuditedModel, CodedMixin
+from core.text import lower
 
 from .. import withdrawal_gate
 from .production_department import ProductionDepartment
@@ -584,7 +585,7 @@ class Tank(CodedMixin, AuditedModel):
             if status == Status.INACTIVE:
                 return gettext('A unit with fish in it cannot be made inactive: move or harvest them first.')
             return gettext('Fish are in the unit, so it cannot be %(status)s: move or harvest them first.') % {
-                'status': str(Status(status).label).lower()}
+                'status': lower(Status(status).label)}
         return None
 
     def next_statuses(self):
@@ -602,7 +603,7 @@ class Tank(CodedMixin, AuditedModel):
             if self.status not in STARTING_STATUSES:
                 errors['status'] = ValidationError(
                     _('A new unit starts as one of: %(statuses)s.'),
-                    params={'statuses': ', '.join(str(Status(status).label).lower() for status in STARTING_STATUSES)})
+                    params={'statuses': ', '.join(lower(Status(status).label) for status in STARTING_STATUSES)})
             return
         old = stored['status']
         if self.status == old:
@@ -610,7 +611,7 @@ class Tank(CodedMixin, AuditedModel):
         if self.status not in TRANSITIONS.get(old, ()):
             errors['status'] = ValidationError(
                 _('A unit cannot go from %(old)s to %(new)s.'),
-                params={'old': str(Status(old).label).lower(), 'new': str(Status(self.status).label).lower()})
+                params={'old': lower(Status(old).label), 'new': lower(Status(self.status).label)})
         elif blocker := self.status_blocker(self.status):
             errors['status'] = blocker
 

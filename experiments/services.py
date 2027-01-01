@@ -28,6 +28,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from core import access, atomic, audit, sealing as core_sealing, softdelete
 from core.codes import next_code
 from core.models import AuditLog, EntryKey
+from core.text import lower
 from farm.feeding import assignments, read as feeding_read
 from farm.handling import check
 from farm.models import Batch, FeedingProtocol, ProtocolAssignment, Site, System, Tank
@@ -121,12 +122,12 @@ def describe(experiment):
     lines = []
     if design.factors:
         lines.append('Factors: ' + '; '.join(
-            f'{factor.name} ({factor.get_kind_display().lower()}{", " + factor.unit if factor.unit else ""})'
+            f'{factor.name} ({lower(factor.get_kind_display())}{", " + factor.unit if factor.unit else ""})'
             for factor in design.factors))
     for group in design.groups:
         cells = ', '.join(f'{factor.name} = {_level_text(design.level_of(group, factor))}' for factor in design.factors)
         count = len(design.replicates.get(group.pk, []))
-        lines.append(f'{group.name} ({group.get_role_display().lower()}): {cells + "; " if cells else ""}'
+        lines.append(f'{group.name} ({lower(group.get_role_display())}): {cells + "; " if cells else ""}'
                      f'{count} replicate{"" if count == 1 else "s"}')
     return '\n'.join(lines) or None
 

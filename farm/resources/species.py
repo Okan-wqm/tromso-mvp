@@ -1,11 +1,11 @@
 from itertools import groupby
 
 from django.contrib import messages
-from django.utils.text import capfirst
 from django.utils.translation import gettext, gettext_lazy as _, pgettext, pgettext_lazy
 
 from core import listprops as L
 from core.crud import NONE, Resource, filter_by
+from core.text import capfirst
 
 from ..forms import SpeciesForm
 from ..models import Species, StockMovement

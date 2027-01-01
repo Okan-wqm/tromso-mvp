@@ -42,7 +42,7 @@ const TILE = `<div class="ui-tiles"><a class="ui-tile" href="/reports/" data-met
 
 test('no page is wider than a phone: a hash breaks, a table says what it holds, a chip\'s words are whole (UI-14)', { skip: skipWithout(BROWSERS) }, async () => {
   assert.deepEqual(mirrors('core/database/overview.html', '<section class="db-section"', '<div class="table-wrap">', '<table class="data-table">', '<a class="row-title mono"'), []);
-  assert.deepEqual(mirrors('_metric_card.html', '<span class="tw:flex"><span class="ui-chip" data-status="warning">', '<a class="ui-tile"'), []);
+  assert.deepEqual(mirrors('_metric_card.html', '<span class="tw:flex"><span class="ui-chip" data-status="warning">', '<{% if url %}a class="ui-tile"'), []);
   assert.deepEqual(mirrors('reports/report_detail.html', '<code>{{ preview_hash }}</code>'), []);
   await each((look) => `${filing(look)}${TABLES}${TILE}`, async (look, open) => {
     const phone = await open(PHONE);

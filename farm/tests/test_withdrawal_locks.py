@@ -10,7 +10,7 @@ orders, and by the lock statements each write sends. The second class is the sch
 the reach alone (verification V-9), with the two mutants that show the race when it is cut out."""
 import threading
 import time as clock
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -19,12 +19,14 @@ from django.core.exceptions import ValidationError
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from .. import withdrawal_gate
 from ..health import services as health_services, withdrawal
 from ..health.withdrawal import WithdrawalChanged
-from ..models import (HandlingAcknowledgement, Medicine, MedicineWithdrawal, ProductionDepartment, Site,
-                      StockMovement)
+from ..models import (
+    HandlingAcknowledgement, Medicine, MedicineWithdrawal, ProductionDepartment, Site, StockMovement,
+)
 from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
@@ -46,52 +48,32 @@ def outcome(value):
     return value.kind
 
 
-class TakeTurnsTests(TransactionTestCase):
-    """T-01: A, bathed 6 days ago (harvest from 2 days ahead). T-02: B, never treated; 500 of B went on to T-03, on
-    another site, two days ago. The move: 500 of A into T-02, dated 3 days ago, which holds B in T-02 and in T-03. The
-    harvest: B out of T-03, today. The two writes share no unit and no place: the batch the move's reach adds (B) is
-    the only lock they have in common, so the "waited" each test asserts is the batch lock's (H2-8 of REVIEW-2 of
-    core-fixes-3: on one site every stock write's site lock made them wait whatever the batches;
-    `test_the_pair_shares_no_lock_but_the_harvested_batch`). B is in T-02, a unit of the move, so the move locks it with
-    or without `_reach`: TwoHopsTests is the schedule where only the reach brings the shared batch in."""
-    serialized_rollback = True      # the rows migrations write come back for later tests
-    went_on = 500, 2                # the fish of B that went on to T-03, and how many days ago
+def bath_of(user, unit, day, **rule):
+    """A bath against lice given in `unit` on `day`, of a medicine with one withdrawal row for every species (`rule`)."""
+    bath = Medicine.objects.create(name='Salmosan vet.', kind='lice', administration='bath',
+                                   active_substance='azamethiphos', lice_report_code='AZAMETHIPHOS')
+    with withdrawal_gate.opened('test fixture: a withdrawal row straight in the database'):
+        MedicineWithdrawal.objects.create(medicine=bath, species=None, safety_margin_pct=0, note='', **rule)
+    return health_services.record_treatment(user, units=[unit], method='bath', reason='sea_lice', start_date=day,
+                                            end_date=day, medicine=bath, **brought())
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
-        site = Site.objects.create(name='Bergen', code='BG', timezone='UTC')
-        hall = ProductionDepartment.objects.create(site=site, name='Hall A', code='HA')
-        self.sea = ProductionDepartment.objects.create(
-            site=Site.objects.create(name='Tromso', code='TR', timezone='UTC'), name='Sea', code='SE')
-        self.t1, self.t2 = (make_unit(code, hall) for code in ('T-01', 'T-02'))
-        self.t3 = make_unit('T-03', self.sea)
-        self.today = local_today(self.t1)
-        salmon = make_species()
-        self.a = stock_fish(self.user, self.t1, 2000, '125', 10, species=salmon)
-        self.b = stock_fish(self.user, self.t2, 3000, '125', 9, species=salmon)
-        self.facility = make_facility()
-        bath = Medicine.objects.create(name='Salmosan vet.', kind='lice', administration='bath',
-                                       active_substance='azamethiphos', lice_report_code='AZAMETHIPHOS')
-        with withdrawal_gate.opened('test fixture: a withdrawal row straight in the database'):
-            MedicineWithdrawal.objects.create(medicine=bath, species=None, days=7, safety_margin_pct=0, note='')
-        health_services.record_treatment(self.user, units=[self.t1], method='bath', reason='sea_lice',
-                                         start_date=self.day(6), end_date=self.day(6), medicine=bath, **brought())
-        count, days_ago = self.went_on
-        stock_services.record_transfer(self.user, source=self.t2, batch=self.b, day=self.day(days_ago),
-                                       legs=[(self.t3, count)], reason='density')
+
+class TwoWritesAtOnce(TransactionTestCase):
+    """Two writes in two real transactions on two connections, the second begun while the first holds its locks."""
+    serialized_rollback = True      # the rows migrations write come back for later tests
 
     def day(self, days_ago):
-        from datetime import timedelta
         return self.today - timedelta(days=days_ago)
 
-    def move(self, **fields):
-        return stock_services.record_transfer(self.user, source=self.t1, batch=self.a, day=self.day(3),
-                                              legs=[(self.t2, 500)], reason='density', **fields)
-
-    def harvest(self, **fields):
-        fields.setdefault('purpose', 'destruction')           # held fish go only not for food (11-G4)
-        return stock_services.record_harvest(self.user, unit=self.t3, batch=self.b, day=self.today, count=100,
-                                             measured_weight_kg=Decimal('13'), facility=self.facility, **fields)
+    def question_of(self, job):
+        """The tick of a write's own question (None: it asks nothing), read beforehand; nothing is written."""
+        with transaction.atomic():
+            try:
+                job()
+            except WithdrawalChanged as asked:
+                return asked.change.fingerprint
+            transaction.set_rollback(True)
+        return None
 
     def one_after_the_other(self, first, second):
         """Runs `first` in a thread up to its first reading of the withdrawals (inside its transaction, its locks
@@ -152,6 +134,44 @@ class TakeTurnsTests(TransactionTestCase):
             clock.sleep(0.05)
         return False
 
+
+class TakeTurnsTests(TwoWritesAtOnce):
+    """T-01: A, bathed 6 days ago (harvest from 2 days ahead). T-02: B, never treated; 500 of B went on to T-03, on
+    another site, two days ago. The move: 500 of A into T-02, dated 3 days ago, which holds B in T-02 and in T-03. The
+    harvest: B out of T-03, today. The two writes share no unit and no place: the batch the move's reach adds (B) is
+    the only lock they have in common, so the "waited" each test asserts is the batch lock's (H2-8 of REVIEW-2 of
+    core-fixes-3: on one site every stock write's site lock made them wait whatever the batches;
+    `test_the_pair_shares_no_lock_but_the_harvested_batch`). B is in T-02, a unit of the move, so the move locks it with
+    or without `_reach`: TwoHopsTests is the schedule where only the reach brings the shared batch in."""
+    went_on = 500, 2                # the fish of B that went on to T-03, and how many days ago
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        site = Site.objects.create(name='Bergen', code='BG', timezone='UTC')
+        hall = ProductionDepartment.objects.create(site=site, name='Hall A', code='HA')
+        self.sea = ProductionDepartment.objects.create(
+            site=Site.objects.create(name='Tromso', code='TR', timezone='UTC'), name='Sea', code='SE')
+        self.t1, self.t2 = (make_unit(code, hall) for code in ('T-01', 'T-02'))
+        self.t3 = make_unit('T-03', self.sea)
+        self.today = local_today(self.t1)
+        salmon = make_species()
+        self.a = stock_fish(self.user, self.t1, 2000, '125', 10, species=salmon)
+        self.b = stock_fish(self.user, self.t2, 3000, '125', 9, species=salmon)
+        self.facility = make_facility()
+        bath_of(self.user, self.t1, self.day(6), days=7)
+        count, days_ago = self.went_on
+        stock_services.record_transfer(self.user, source=self.t2, batch=self.b, day=self.day(days_ago),
+                                       legs=[(self.t3, count)], reason='density')
+
+    def move(self, **fields):
+        return stock_services.record_transfer(self.user, source=self.t1, batch=self.a, day=self.day(3),
+                                              legs=[(self.t2, 500)], reason='density', **fields)
+
+    def harvest(self, **fields):
+        fields.setdefault('purpose', 'destruction')           # held fish go only not for food (11-G4)
+        return stock_services.record_harvest(self.user, unit=self.t3, batch=self.b, day=self.today, count=100,
+                                             measured_weight_kg=Decimal('13'), facility=self.facility, **fields)
+
     def locks(self, job):
         """(the first statement that locks batches, whether it comes before any lock of a unit) of a write."""
         with CaptureQueriesContext(connection) as queries:
@@ -165,15 +185,8 @@ class TakeTurnsTests(TransactionTestCase):
         return found[batches], batches < units
 
     def answered(self):
-        """The tick of the move's own question (it combines held fish with B: asked), read beforehand; nothing is
-        written."""
-        with transaction.atomic():
-            try:
-                self.move()
-            except WithdrawalChanged as asked:
-                return asked.change.fingerprint
-            transaction.set_rollback(True)
-        return None
+        """The tick of the move's own question: it combines held fish with B."""
+        return self.question_of(self.move)
 
     def test_the_harvest_waits_for_the_move_and_then_sees_the_withdrawal_it_brought(self):
         seen = self.answered()
@@ -300,12 +313,76 @@ class TwoHopsTests(TakeTurnsTests):
         self.assertEqual(inside, [done['first'].pk])
 
 
+class OverAndHeldAgainTests(TwoWritesAtOnce):
+    """Two farms at random, 1.1.2027: a withdrawal that was over when a sample was saved, held again by it. T-01: A, bathed 25
+    days ago, 30 degree-days; nobody measured the water, so its days count at the 6 °C assumed for salmon, and the
+    withdrawal was over after five of them. B was stocked in beside A 24 days ago, while it was held, and went to T-03, on
+    another site, 20 days ago. Today T-01 is measured for the first time, at 0.4 °C: the days before count no more than
+    that, so the withdrawal is not over, and B is held by it in T-03. The sample and a harvest of B today share no lock
+    but B's. `LUMPFISH`: cleaner fish in T-01 since before the bath, whose own withdrawal (no assumed temperature: 0 °C a
+    day) is never over and holds no salmon."""
+    LUMPFISH = True
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        here, there = (ProductionDepartment.objects.create(
+            site=Site.objects.create(name=name, code=code, type='sea_cage', timezone='UTC', latitude=60,
+                                      longitude=5), name=f'Sea {code}', code=f'H{code}')
+            for name, code in (('Bergen', 'BG'), ('Tromso', 'TR')))
+        self.t1, self.t3 = make_unit('T-01', here), make_unit('T-03', there)
+        self.today = local_today(self.t1)
+        salmon = make_species(withdrawal_temperature_c=Decimal('6'))
+        self.a = stock_fish(self.user, self.t1, 2000, '125', 30, species=salmon)
+        if self.LUMPFISH:
+            stock_fish(self.user, self.t1, 100, '30', 30, species=make_species(
+                'LUM', 'Lumpfish', 'Cyclopterus lumpus', cleaner_fish_type='lumpfish'))
+        bath_of(self.user, self.t1, self.day(25), degree_days=30)
+        self.b = stock_fish(self.user, self.t1, 1000, '125', 24, species=salmon)
+        stock_services.record_transfer(self.user, source=self.t1, batch=self.b, day=self.day(20),
+                                       legs=[(self.t3, 1000)], reason='density')
+        self.facility = make_facility()
+        self.assertEqual(self.holding(self.a, self.t3), [])
+
+    def holding(self, batch, unit):
+        """The withdrawals of `batch` that hold fish in `unit` today."""
+        return [hold for hold in withdrawal.of_units([unit]).get(unit.pk, []) if hold.withdrawal.batch_id == batch.pk]
+
+    def sample(self, **fields):
+        return water_services.record(self.user, point=point_of(self.t1), source='manual', measured_at=timezone.now(),
+                                     values={'temperature_c': Decimal('0.4')}, **fields)
+
+    def harvest(self, **fields):
+        return stock_services.record_harvest(self.user, unit=self.t3, batch=self.b, day=self.today, count=100,
+                                             measured_weight_kg=Decimal('13'), facility=self.facility, **fields)
+
+    def test_the_harvest_for_food_waits_for_the_sample_and_is_then_refused(self):
+        seen = self.question_of(self.sample)           # the lumpfish's withdrawal gets an end by it: asked
+        done = self.one_after_the_other(lambda: self.sample(withdrawal_ack=seen), self.harvest)
+        self.assertEqual(done['first'].temperature_c, Decimal('0.4'))
+        self.assertIsInstance(done['second'], ValidationError, outcome(done['second']))
+        self.assertTrue(done['waited'], 'the harvest did not wait for the sample: no lock in common')
+        self.assertFalse(StockMovement.objects.filter(kind='harvest').exists())
+        self.assertEqual(len(self.holding(self.a, self.t3)), 1)
+
+    def test_the_sample_waits_for_the_harvest_and_is_then_asked_about_it(self):
+        done = self.one_after_the_other(self.harvest, self.sample)
+        self.assertEqual(outcome(done['first']), 'harvest')
+        self.assertIsInstance(done['second'], WithdrawalChanged)
+        self.assertEqual([found.operation_id for found in done['second'].change.harvested], [done['first'].pk])
+        self.assertTrue(done['waited'], 'the sample did not wait for the harvest: no lock in common')
+
+
+class OverAndHeldAgainWithoutLumpfishTests(OverAndHeldAgainTests):
+    """The same without cleaner fish in the tank: nothing of it is in force when the sample is saved."""
+    LUMPFISH = False
+
+
 class WhatAWriteLocksTests(TestCase):
     """TakeTurnsTests' farm, in one transaction: the batches a write locks, read from the lock statements it sends (each
     write rolled back). Not the race itself (TakeTurnsTests): which batches are in the one statement taken first."""
     went_on = TakeTurnsTests.went_on
     setUp = TakeTurnsTests.setUp
-    day = TakeTurnsTests.day
+    day = TwoWritesAtOnce.day
     move = TakeTurnsTests.move
 
     def first_batch_lock(self, job):

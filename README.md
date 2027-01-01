@@ -5053,7 +5053,10 @@ never in a unit of the move and the lock in common comes from the reach alone, w
 unseen harvest when the reach is cut out; a sample in the treated tank today locks fish held by sharing elsewhere
 through the holds alone, and a grading takes these locks first, as every write does). It is bounded by the day of
 the write and the holds in force, not by the
-history. A write of reference data (a feed's type, a species' assumed temperature, a sampling point, the ceiling) is
+history, but for a withdrawal in degree-days: that one is followed whether it is over or not, for the write itself can
+move its end to a later day (a tank's first temperature counts for the days before it) and hold again the fish that
+shared a tank with its batch, wherever they are now; no number of days bounds it, as a day at 0 °C adds nothing
+(`withdrawal.held_with`; what is said of a withdrawal that is over does not change). A write of reference data (a feed's type, a species' assumed temperature, a sampling point, the ceiling) is
 not a dated record: its guard reads from the day it reaches the fish, however long ago, so every recorded harvest it
 puts inside a withdrawal is asked about; a dated record's guard reads from the first day of the correction window.
 **What blocks a delete** (`held_reached`): a unit, a loop or a species waits while a lot held today would be moved

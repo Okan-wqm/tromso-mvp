@@ -399,7 +399,8 @@ class Reader:
     hold, and are read, until they can (a course with a degree-day row is never left out by its age).
     `onwards`: the fish asked are also every batch theirs can have reached from `first` on, read back from in turn: what a
     write to the fish asked can change the holds of (a guard: `snapshot`). `asked` then names them all.
-    `alone`: only what the withdrawals of the batches asked hold, not what holds them (`held_with`); with
+    `alone`: only what the withdrawals of the batches asked hold, not what holds them, and of those that count degree-days
+    what they hold whatever day they end (`held_with`); with
     `only`, a list of treatments: those courses' withdrawals alone (the Treatments list).
     `first=LIFE`: from the first day that can matter to the batches asked (their earliest harvest, the earliest
     course that can have exposed them, the first day of the correction window): a write guard, which compares the
@@ -424,7 +425,7 @@ class Reader:
 
     def __init__(self, batch_ids, today, spans=None, first=None, last=None, also=(), back=None, ceiling=None,
                  minimum=None, onwards=False, alone=False, only=None):
-        self.asked, self.today = set(batch_ids), today
+        self.asked, self.today, self.alone = set(batch_ids), today, alone
         self.spans = stock_read.Spans() if spans is None else spans
         self._withdrawals = self._lots = self._floors = self._catching = None
         self._unknown = None if ceiling is None else (ceiling, minimum or 0)
@@ -781,18 +782,24 @@ class Reader:
             for treatment in self.treatments:
                 exposed = self.exposed(treatment)
                 for batch_id in sorted(exposed, key=str):
-                    held = self.of_treatment(treatment, batch_id)
+                    held = self._open_ended(self.of_treatment(treatment, batch_id))
                     # in force in the window, or after it; or a course the caller lists whatever its end
                     if held.ends is None or held.ends > self.first or treatment.pk in self.listed:
                         found.append(held)
                         self._seeds.append(exposed[batch_id])
-            for held in self.uncovered_feedings():
+            for held in map(self._open_ended, self.uncovered_feedings()):
                 if held.ends is None or held.ends > self.first:
                     found.append(held)
                     self._seeds.append({held.feeding.unit_id: [held.feeding.date]})
             self._withdrawals = found
             self._read_reached()
         return self._withdrawals
+
+    def _open_ended(self, held):
+        """For a lock (`alone`; why: `held_with`), a withdrawal that counts degree-days without its end: it holds every lot
+        its fish ever reached, whether it is over today or not. Any other withdrawal as it is."""
+        counts = held.least is not None or held.rule is not None and held.rule.degree_days is not None
+        return replace(held, until=None, gives_up=None) if self.alone and counts else held
 
     def _read_reached(self):
         """Reads the batches the withdrawals in force can have reached (Spans.reach) that are
@@ -1584,10 +1591,20 @@ def snapshot(batch_ids, today, since=LIFE, back=None):
 
 
 def held_with(batch_ids, first=None, spans=None):
-    """The batches the withdrawals of `batch_ids` hold, from the day `first` on (None: in their whole life): every
-    batch with a lot under a withdrawal worked out for one of them (the exposed fish, where they were moved, the
-    fish that shared a unit with them). What a write that can change those withdrawals locks beside its own fish
-    (farm.stock.services.lock_fish). Read on the company's day: the ends decide only which withdrawals are over."""
+    """The batches the withdrawals of `batch_ids` hold, from the day `first` on (None: in their whole life), or could hold
+    once the write is made: every batch with a lot under a withdrawal worked out for one of them (the exposed fish, where
+    they were moved, the fish that shared a unit with them). What a write that can change those withdrawals locks beside
+    its own fish (farm.stock.services.lock_fish). Read on the company's day: the ends decide only which withdrawals in days
+    are over.
+
+    **A withdrawal that counts degree-days has no end here**, over or not: it is asked before the write, and the write can
+    move that end to a later day. A first temperature of a tank counts for the days before it too (they were counted at the
+    species' assumed one, and are capped by it from then on), and so do a probe day, a voided sample and a unit's system:
+    a course over since November then holds its fish into the next year, and those that shared a tank with them, wherever
+    they are by now. They were not locked while the ends of before the write decided, and a harvest of them at the same
+    moment neither waited nor was asked about (farm.tests.test_withdrawal_locks, OverAndHeldAgainTests). How long ago it
+    ended bounds nothing: a day at 0 °C or below adds nothing (farm/water/degree_days.py), so there is no least a day
+    counts for and no sum a course must have reached by any day."""
     if not batch_ids:
         return set()
     batch_ids = set(batch_ids)

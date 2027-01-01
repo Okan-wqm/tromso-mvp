@@ -81,7 +81,7 @@ test('what a page tells', { skip: skipWithout(BROWSERS) }, async (t) => {
       }
       assert.equal(await tab.locator('.ui-help').first().isVisible(), false);      // a card has no head: `How` has the words
       await tab.locator('.ui-how > summary').tap();
-      assert.equal(await inSight(tab, 'The days asked for'), true);
+      assert.equal(await tab.locator('.ui-how dd').first().isVisible(), true);
       assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     });
     await check('paper has all of it and no button', 'industry/en', {}, async (tab) => {

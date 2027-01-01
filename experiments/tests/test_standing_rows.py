@@ -20,7 +20,7 @@ from core import audit, database, sealing
 from core.dates import day_name
 from core.dbgrid import Grid
 from core.models import KeptTable, RowVersion
-from core.testing import CLOCK
+from core.testing import CLOCK, NoMidnightInside
 from farm import withdrawal_gate
 from farm.feeding import assignments
 from farm.models import FeedingRecord, ProtocolAssignment, TemperatureProfileAssignment
@@ -41,7 +41,7 @@ def day_format(day):
     return formats.date_format(day, 'DATE_FORMAT')
 
 
-class StandingCase(TestCase):
+class StandingCase(NoMidnightInside, TestCase):
     @classmethod
     def setUpTestData(cls):
         world.build_open(cls)

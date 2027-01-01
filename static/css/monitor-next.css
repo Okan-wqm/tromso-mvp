@@ -109,11 +109,11 @@ html[data-ui="next"] .is-fit .w-value + .w-value > dl { border-left-color: var(-
      on a card narrower than 30 rem: a phone): each its name, its figure in the display face beside its strip against
      the limits, where it came from, and when it arrived with its age, whole (it wraps, never cut: review R1); the
      table's head, wherever it stands, is for a screen reader. Else a row a value, as on the classic card;
-   - what to dose, the other points (each value with its age) and the stock: three hairline boxes with their names;
-   - an empty unit's card: the unit in four cells, then the chart's place saying there is no fish and the three boxes
+   - the other points (each value with its age) and the stock: hairline boxes with their names;
+   - an empty unit's card: the unit in four cells, then the chart's place saying there is no fish and the boxes
      (monitoring/_card_fit.html, render.shown: the new look's only). */
 html[data-ui="next"] .is-fit .w-chart .monitor-chart-svg { outline: 1px solid var(--line-hair); outline-offset: .15em; background-color: var(--surface-sheet); }
-html[data-ui="next"] .is-fit :is(.w-dosing, .w-points, .w-stock) > section { align-content: start; row-gap: 0; padding: .1em .45em; border: 1px solid var(--line-hair); background-color: var(--plate); }
+html[data-ui="next"] .is-fit :is(.w-points, .w-stock) > section { align-content: start; row-gap: 0; padding: .1em .45em; border: 1px solid var(--line-hair); background-color: var(--plate); }
 html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-card-head { padding-bottom: calc(var(--u) * .35); border-bottom: 1px solid var(--line-hair); }
 html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-card-line { padding-top: calc(var(--u) * .3); }
 /* (the fold, the region of reasons and the chart that gives way are both looks': static/css/monitor.css) */
@@ -483,7 +483,7 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid[data-card-width="2"]:has(> .
    fraction stretched the Small cards). The design's desk: two Big cards to a row at 1440 px. A Big card's unit
    is never under the 14 px floor (its smallest text 11 px), and two cards of 1440 px are narrower than the template's
    measure at that unit (48 units: 672 px), so the desk does not hold a card to its measure's proportion (its rows
-   would share a height its words do not fit: review of the Big card, 2026-11-27, the dosing box ran into the foot).
+   would share a height its words do not fit: review of the Big card, 2026-11-27, the last box ran into the foot).
    - the grid: columns of at least the fitted cards' least width (monitor.css --fit-min; a Small card on such a board
      is as wide), its rows each as high as their own cards (never a row of Small cards as tall as a Big one, never a
      Big card or a card that flows squeezed into a Small card's row: review H2);
@@ -616,7 +616,7 @@ html[data-ui="next"] .is-big .monitor-big-values [role="row"] > [role="rowheader
 html[data-ui="next"] .is-big .monitor-big-values [role="row"] > span[role="cell"] { font-size: .85em; }
 html[data-ui="next"] .is-big .monitor-big-values [role="row"] .monitor-bar-svg { display: block; width: 100%; height: .6rem; }
 html[data-ui="next"] .is-big .monitor-big-values :is(.monitor-rows, .w-water_table) > p { grid-column: 1 / -1; padding: .4rem .6rem; border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); }
-/* what to dose, the other sampling points, the stock, and any other widget of a farm's template: hairline boxes, each
+/* the other sampling points, the stock, and any other widget of a farm's template: hairline boxes, each
    its name over what it says, side by side as they fit */
 html[data-ui="next"] .is-big > .monitor-big-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
 html[data-ui="next"] .is-big .monitor-big-boxes > .w { min-width: 0; }

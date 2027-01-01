@@ -1513,7 +1513,7 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
     chart at the proportion of its place on the template (from the card's measure and the place's columns and rows,
     no number of the sheet's own); below 30 rem of card one column in reading order. Two Big cards of a 1440 px window
     are narrower than the template's 48 units at the 14 px floor, so the desk does not hold a card to its measure's
-    proportion (rows sharing a proportional height let the dosing box run into the foot). The pane and the wall keep the
+    proportion (rows sharing a proportional height let the last box run into the foot). The pane and the wall keep the
     card fitted.
   - **Every control a 44 px target** (the brief's): the Big card's code, water history, flip and chart-view links, the
     overview's code links that open the pane, the pane's Close, the band's card and chart switches; each link's box is
@@ -1817,7 +1817,7 @@ card still mixes the two reads while the clock is behind (the stock is the ledge
 the stock itself clock-aware is a larger change to a reader every page uses, and nothing but a replayed clock needs it.
 
 **A fitted template in the designer** (Phase 1D, review R7). Each widget has its LOOKS (`catalogue.WidgetSpec.looks`):
-value, water table, pH window, chart, dosing, points and stock have a fitted look; fish, feeding, health, tasks,
+value, water table, pH window, chart, points and stock have a fitted look; fish, feeding, health, tasks,
 experiments, the bar and the chart button have none. The validator takes the template's measure
 (`validate.validate(layout, measure)`): on a fitted card a widget with no fitted look is an ERROR that names it (it
 would be cut on a wall without a word), as is a layout of more than 24 rows; a place too low or too narrow for what
@@ -2005,8 +2005,10 @@ alkalinity band: a side that is not drawn never reads as safe), "last known posi
 it where the water is, said from the picture itself (the safe zone only when the water lies in the region the core
 drew; where the core could not draw it, its own sentence, "Safe zone: not drawn without the TAN.", naming the zone
 once). Then every value of the middle point, a row each (figure, strip, source in words, arrival as clock time or day
-and month, with its age: never cut), every reason in full under the head, the other sampling points, the stock, and the
-dosing box, which in this phase says "No dosing advice" and why. The dev copy's real waters come out at ×5 to ×12 in
+and month, with its age: never cut), every reason in full under the head, the other sampling points and the stock. What
+to dose is no card's yet: no page sets a target, a reagent or the volume it is dosed into, so the widget waits
+(`catalogue.WidgetSpec.waits`): a template may hold it, no card draws it, the designer does not offer it, and its place
+is shared by the widgets beside it (`catalogue.drawn`). The dev copy's real waters come out at ×5 to ×12 in
 the close view; ×12 is the smallest window, where a water lies within 0.06 mmol/L of its only border.
 
 **Characterised before card templates** (2026-11-04): `monitoring/tests/test_golden.py` renders a fixed farm of twenty units in

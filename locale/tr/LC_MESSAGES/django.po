@@ -27356,6 +27356,10 @@ msgid ""
 "status can change:"
 msgstr "Bu oksijen değerleri onunla hesaplandı. O olmadan yeniden hesaplanırlar ve durumları değişebilir:"
 
+#, python-format
+msgid "These pages hold the first %(total)s rows: filter or sort to reach the others"
+msgstr "Bu sayfalarda ilk %(total)s satır var: ötekilere ulaşmak için süzün ya da sıralayın"
+
 msgid ""
 "These results are of the values before your last change: the server has not answered. It is asked"
 " again by itself, and the doses are hidden until it answers."

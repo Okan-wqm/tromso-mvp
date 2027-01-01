@@ -5,7 +5,7 @@
   <div class="ui-tiles">
     <div class="ui-tile"{% if looks %} data-status="{{ looks.0.status }}"{% endif %}><span class="ui-tile-label">{% if looks %}{% include "icons/_icon.html" with name="alert" %}{% endif %}<span class="ui-tile-label-text">{% trans "Areas that need a look" %}</span></span><span class="ui-tile-value">{{ looks|length }}</span><span class="ui-tile-sub">{% blocktrans trimmed count total=lines|length %}of {{ total }} area{% plural %}of {{ total }} areas{% endblocktrans %}</span></div>
     <div class="ui-tile"><span class="ui-tile-label"><span class="ui-tile-label-text">{% trans "Kinds of record on a page" %}</span></span><span class="ui-tile-value">{{ total.read }}</span><span class="ui-tile-sub">{% blocktrans trimmed with total=total.kinds %}of {{ total }}; the others are seen in the database only{% endblocktrans %}</span></div>
-    <a class="ui-tile" href="{% url 'core:database' %}"><span class="ui-tile-label"><span class="ui-tile-label-text">{% trans "Rows in the database" %}</span></span><span class="ui-tile-value">{% if total.estimated %}≈ {% endif %}{{ total.rows|localize }}</span><span class="ui-tile-sub">{% trans "The sensors’ readings are not counted" %}</span></a>
+    <a class="ui-tile" href="{% url 'core:database' %}"><span class="ui-tile-label"><span class="ui-tile-label-text">{% trans "Rows in the database" %}</span></span><span class="ui-tile-value">{% include "core/_rows.html" with counts=total %}</span><span class="ui-tile-sub">{% trans "The sensors’ readings are not counted" %}</span></a>
     <a class="ui-tile" href="{% url 'core:deleted' %}"><span class="ui-tile-label"><span class="ui-tile-label-text">{% trans "Deleted records" %}</span></span><span class="ui-tile-value">{{ total.deleted|localize }}</span><span class="ui-tile-sub">{% trans "Each with its way back" %}</span></a>
   </div>
 </section>
@@ -19,7 +19,7 @@
           <th scope="row"><a class="ui-with-icon" href="{% url 'core:control_area' line.area.key %}">{% include "icons/_icon.html" with name=line.area.icon %}{{ line.area.label }}</a></th>
           <td data-wide>{% include "core/_control_signs.html" with status=line.status signs=line.signs %}</td>
           <td class="num">{{ line.kinds }}</td><td class="num ui-not-phone">{{ line.read }}</td><td class="num ui-not-phone">{{ line.create }}</td><td class="num ui-not-phone">{{ line.edit }}</td><td class="num ui-not-phone">{{ line.delete }}</td>
-          <td class="num">{% if line.estimated %}≈ {% endif %}{{ line.rows|localize }}</td>
+          <td class="num">{% include "core/_rows.html" with counts=line %}</td>
           <td class="num">{% if line.deleted %}<a href="{% url 'core:deleted' %}?area={{ line.area.key }}">{{ line.deleted|localize }}</a>{% else %}0{% endif %}</td>
         </tr>
         {% endfor %}

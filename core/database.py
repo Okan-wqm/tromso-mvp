@@ -124,29 +124,42 @@ class Table:
         is read from the models and asks the database nothing)."""
         return self.name in hypertables()
 
+    @property
+    def withheld(self):
+        """Whether some of its rows may be hidden from the person looking: each is then asked whether it is theirs."""
+        return sealing.seal_of(self.model) is not None and bool(sealing.reach_key())
+
     def counts(self, quick=False):
         """{'rows': n, 'deleted': n, 'estimated': bool}, the soft-deleted rows counted among the rows; 'deleted' is None
         for a table that does not soft-delete. A hypertable's rows are the database's estimate from its statistics
         (approximate_row_count; counting a hypertable reads every chunk), its deleted rows not counted. `quick`, for a page
         that counts every table at once: one of more than QUICK_FROM rows is said as the database's estimate too, to two
-        figures (ten years of the activity log took four seconds to count), its deleted rows counted all the same. Not for a
-        person from whom something of it is hidden: the estimate knows every row, and beside what they may count it would say so."""
+        figures (ten years of the activity log took four seconds to count), its deleted rows counted all the same. For a person
+        from whom something is hidden the estimate would say so beside what they may count, since it knows every row: theirs are
+        counted, as far as QUICK_FROM and no further ('more': there are more than 'rows'), here as on the table's own page (each
+        row of the log is asked whether it is theirs: all of ten years took half a minute)."""
         if self.hypertable:
             with connection.cursor() as cursor:
                 cursor.execute('SELECT approximate_row_count(%s::regclass)', [connection.ops.quote_name(self.name)])
                 return {'rows': cursor.fetchone()[0], 'deleted': None, 'estimated': True}
-        if quick and estimates().get(self.name, 0) > QUICK_FROM and not (sealing.seal_of(self.model) and sealing.reach_key()):
+        rows = sealing.narrow(self.model._base_manager.all(), said=True)
+        if quick and not self.withheld and estimates().get(self.name, 0) > QUICK_FROM:
             about = estimates()[self.name]
             rounded = round(about, 2 - len(str(about)))
-            deleted = (sealing.narrow(self.model._base_manager.filter(is_deleted=True), said=True).count()
-                       if self.soft_deletable else None)
-            return {'rows': rounded, 'deleted': deleted, 'estimated': True}
+            return {'rows': rounded, 'deleted': rows.filter(is_deleted=True).count() if self.soft_deletable else None, 'estimated': True}
         if quick and not self.model._base_manager.exists():             # nothing there, for whoever looks: no seal to ask
             return {'rows': 0, 'deleted': 0 if self.soft_deletable else None, 'estimated': False}
         counted = {'rows': Count('pk')}
         if self.soft_deletable:
             counted['deleted'] = Count('pk', filter=Q(is_deleted=True))
-        counts = sealing.narrow(self.model._base_manager.all(), said=True).aggregate(**counted)
+        if self.withheld:
+            some = rows.order_by().values('pk', *(['is_deleted'] if self.soft_deletable else []))[:QUICK_FROM + 1]
+            counts = some.aggregate(**counted)
+            if counts['rows'] > QUICK_FROM:
+                return {'rows': QUICK_FROM, 'deleted': rows.filter(is_deleted=True).count() if self.soft_deletable else None,
+                        'estimated': False, 'more': True}
+        else:
+            counts = rows.aggregate(**counted)
         return {'deleted': None, **counts, 'estimated': False}
 
     def structure(self):

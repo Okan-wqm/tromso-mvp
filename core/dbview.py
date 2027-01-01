@@ -49,7 +49,7 @@ def overview_props(request, sections):
     classic page says them."""
     def rows(entry):
         if not entry['estimated']:
-            return L.cell(entry['rows'])
+            return L.cell(f"> {entry['rows']}" if entry.get('more') else entry['rows'])
         return L.cell(f"≈ {entry['rows']}", sub=[_('An estimate from the database’s statistics')])
 
     def deleted(entry):

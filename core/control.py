@@ -196,6 +196,7 @@ def signs_of(area, user):
 def _totals(kinds):
     return {'kinds': len(kinds), **{capability: sum(kind.does[capability] for kind in kinds) for capability in CAPABILITIES},
             'rows': sum(kind.counts['rows'] for kind in kinds), 'estimated': any(kind.counts['estimated'] for kind in kinds),
+            'more': any(kind.counts.get('more') for kind in kinds),
             'deleted': sum(kind.deleted or 0 for kind in kinds)}
 
 

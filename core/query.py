@@ -10,6 +10,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import QuerySet
+from django.utils.functional import cached_property
 
 from . import dates, numbers
 
@@ -40,10 +41,32 @@ def ordered(rows):
     return rows.order_by(*order, *([] if order and order[-1] in ('pk', '-pk', 'id', '-id') else ['pk']))
 
 
-def paged(rows, size, asked):
+class AsFar(Paginator):
+    """The pages of the first `most` of a table's rows; `more`: there are others, not counted."""
+
+    def __init__(self, rows, size, most):
+        super().__init__(rows, size)
+        self.most = most
+
+    @cached_property
+    def found(self):
+        return self.object_list.order_by().values('pk')[:self.most + 1].count()
+
+    @property
+    def count(self):
+        return min(self.found, self.most)
+
+    @property
+    def more(self):
+        return self.found > self.most
+
+
+def paged(rows, size, asked, most=None):
     """The page `asked` (the address's text, or a number) of a list's `rows`, `size` of them a page: the one way a list is
-    cut, rows of the database `ordered` first. Anything else (a list in tree order) is in the order it came in."""
-    return Paginator(ordered(rows) if isinstance(rows, QuerySet) else rows, size).get_page(asked)
+    cut, rows of the database `ordered` first. Anything else (a list in tree order) is in the order it came in. `most`: the
+    pages end there and no row past it is counted (`AsFar`), for a table too long to ask of each row whether it is the person's."""
+    rows = ordered(rows) if isinstance(rows, QuerySet) else rows
+    return (Paginator(rows, size) if most is None else AsFar(rows, size, most)).get_page(asked)
 
 
 def year(value):

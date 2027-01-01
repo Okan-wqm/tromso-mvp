@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from config import control as words
-from core import database, sealing, softdelete
+from core import database, dbgrid, sealing, softdelete
 from core.testing import one_moment
 from farm import withdrawal_gate
 from farm.models import FeedingRecord, Tank
@@ -133,3 +133,23 @@ class ControlSealedTests(TestCase):
             self.build()
             with sealing.as_viewer(self.boss):
                 self.assertEqual(table.counts(quick=True), table.counts())
+
+    def test_a_person_from_whom_something_is_hidden_is_counted_their_own_rows_as_far_as_a_page_may_ask(self):
+        """Each row of a big table is asked whether it is theirs: as far as the number said, and the page says that there are more."""
+        for code in ('SPARE-1', 'SPARE-2'):
+            make_unit(code, self.open_tank.production_department)
+        self.build()
+        table = database.find('tanks')
+        with sealing.as_viewer(self.boss):
+            own = table.counts()
+        self.assertGreater(own['rows'], 1)
+        self.client.force_login(self.boss)
+        with mock.patch.object(database, 'QUICK_FROM', own['rows'] - 1), mock.patch.object(dbgrid, 'QUICK_FROM', own['rows'] - 1):
+            with sealing.as_viewer(self.boss):
+                self.assertEqual(table.counts(), {'rows': own['rows'] - 1, 'deleted': own['deleted'], 'estimated': False, 'more': True})
+            page = self.client.get(reverse('core:database_table', args=['tanks']))
+            self.assertContains(page, f"These pages hold the first {own['rows'] - 1} row")
+            self.assertEqual(len(page.context['grid'].rows), own['rows'] - 1)
+            self.assertContains(self.client.get(reverse('core:control_area', args=['facility'])), f"&gt; {own['rows'] - 1}")
+        with mock.patch.object(database, 'QUICK_FROM', own['rows']), mock.patch.object(dbgrid, 'QUICK_FROM', own['rows']):
+            self.assertNotContains(self.client.get(reverse('core:database_table', args=['tanks'])), 'These pages hold')

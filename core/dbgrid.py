@@ -16,11 +16,13 @@ from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import FETCH_PEERS, F, Q
+from django.db.models.expressions import OrderBy
 from django.db.models.functions import Cast
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from . import query, sealing
+from .database import QUICK_FROM
 from .find import Finds
 
 PAGE_SIZE = 100
@@ -166,13 +168,15 @@ class Grid:
         if self.search:
             conditions = [condition for column in self.readable if (condition := match(column, self.search))]
             rows = rows.filter(reduce(or_, conditions)) if conditions else rows.none()
-        order = [F(column.field.attname).desc(nulls_last=True) if descending else F(column.field.attname).asc(nulls_last=True)
+        # NULLs last, said only of a column that may hold one: an index of any other is not read backwards for it, and the
+        # first page of ten years' log was sorted out of every row there is
+        order = [OrderBy(F(column.field.attname), descending=descending, nulls_last=column.field.null or None)
                  for column, descending in self.order]
         return rows.order_by(*order, 'pk').values_list(*[select(column) for column in self.readable])
 
     @cached_property
     def page(self):
-        return query.paged(self.queryset(), PAGE_SIZE, self.page_number)
+        return query.paged(self.queryset(), PAGE_SIZE, self.page_number, most=QUICK_FROM if self.table.withheld else None)
 
     @cached_property
     def rows(self):

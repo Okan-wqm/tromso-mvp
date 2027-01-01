@@ -11,7 +11,7 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from config import control as words
-from core import control, database, datamap, deleted, sealing
+from core import control, database, datamap, deleted, query, sealing
 from core.testing import LookPages
 from farm.models import ProductionDepartment, Site
 
@@ -241,3 +241,13 @@ class QuickCountTests(TestCase):
                 self.assertEqual(table.counts(quick=True), {'rows': 1_200_000, 'deleted': 1, 'estimated': True})
                 self.assertEqual(table.counts(), {'rows': 2, 'deleted': 1, 'estimated': False})
             self.assertEqual(database.find('suppliers').counts(quick=True), {'rows': 0, 'deleted': 0, 'estimated': False})
+
+    def test_a_list_too_long_to_ask_row_by_row_ends_where_it_was_told_to(self):
+        for at in range(5):
+            Site.objects.create(name=f'Site {at}', code=f'S-{at}')
+        rows = Site.objects.values_list('name', 'code')
+        for most, said in ((4, (4, True, 2)), (5, (5, False, 3)), (9, (5, False, 3))):
+            with self.subTest(most=most):
+                pages = query.paged(rows, 2, '1', most=most).paginator
+                self.assertEqual((pages.count, pages.more, pages.num_pages), said)
+        self.assertEqual(list(query.paged(rows, 2, '9', most=4)), [('Site 2', 'S-2'), ('Site 3', 'S-3')])

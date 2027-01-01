@@ -70,7 +70,7 @@
 </div>
 
 <nav class="pager grid-pager" aria-label="{% trans "Pages" %}">
-  <span>{% if grid.page.paginator.count %}{% if grid.custom %}{% blocktrans trimmed with first=grid.page.start_index last=grid.page.end_index total=grid.page.paginator.count %}Rows {{ first }}–{{ last }} of {{ total }} match{% endblocktrans %}{% else %}{% blocktrans trimmed with first=grid.page.start_index last=grid.page.end_index total=grid.page.paginator.count %}Rows {{ first }}–{{ last }} of {{ total }}{% endblocktrans %}{% endif %}{% elif grid.custom %}{% trans "0 rows match" %}{% else %}{% trans "0 rows" %}{% endif %}</span>
+  <span>{% if grid.page.paginator.count %}{% if grid.custom %}{% blocktrans trimmed with first=grid.page.start_index last=grid.page.end_index total=grid.page.paginator.count %}Rows {{ first }}–{{ last }} of {{ total }} match{% endblocktrans %}{% else %}{% blocktrans trimmed with first=grid.page.start_index last=grid.page.end_index total=grid.page.paginator.count %}Rows {{ first }}–{{ last }} of {{ total }}{% endblocktrans %}{% endif %}{% elif grid.custom %}{% trans "0 rows match" %}{% else %}{% trans "0 rows" %}{% endif %}{% if grid.page.paginator.more %} · {% blocktrans trimmed with total=grid.page.paginator.count %}These pages hold the first {{ total }} rows: filter or sort to reach the others{% endblocktrans %}{% endif %}</span>
   {% if grid.page.paginator.num_pages > 1 %}
   <span class="pager-links">
     {% if grid.pager.first %}<a class="button button-ghost" href="{{ grid.pager.first }}">{% trans "First" %}</a><a class="button button-ghost" href="{{ grid.pager.previous }}">{% trans "Previous" %}</a>{% endif %}

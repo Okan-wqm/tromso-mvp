@@ -8775,7 +8775,8 @@ years of records. The board says at what moment it was read.
   words without a gap, fail a test).
 - **Rows** are the viewer's counts, through the seal. Here and on the viewer's list of tables one of more than 100,000 rows is said as
   the database's own estimate to two figures, with "≈" (`Table.counts(quick=True)`); its own page counts it. Not for a person from whom a confidential trial is hidden: the estimate knows every
-  row, so for them it is counted here too.
+  row. Theirs are counted as far as 100,000 and said as "more than" that ("> 100,000"), here and on the table's own page, whose
+  pages end there too and say so (`core.query.AsFar`): each row of the log is asked whether it is theirs.
 - **The search** finds a page of the person's menu, a kind of record, and a record by its tab's own search and rows.
 
 **Deleted records** (`core/deleted.py`). Every record that was deleted or voided, newest first: what, who, when, why. One line is

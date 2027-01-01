@@ -27247,6 +27247,10 @@ msgstr ""
 "Disse oksygenverdiene ble beregnet med den. De beregnes på nytt uten den, og statusen deres kan "
 "endre seg:"
 
+#, python-format
+msgid "These pages hold the first %(total)s rows: filter or sort to reach the others"
+msgstr "Disse sidene har de første %(total)s radene: filtrer eller sorter for å nå de andre"
+
 msgid ""
 "These results are of the values before your last change: the server has not answered. It is asked"
 " again by itself, and the doses are hidden until it answers."

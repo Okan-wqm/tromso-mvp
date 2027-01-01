@@ -23,7 +23,7 @@
           <th scope="row">{{ kind.name }}<span class="ui-cell-sub">{{ kind.table.description }}</span></th>
           <td>{% if kind.page %}<a href="{{ kind.page.url }}">{{ kind.page.name }}</a><span class="ui-cell-sub">{{ kind.page.path }}</span>{% else %}{% trans "Database" %}{% endif %}</td>
           <td>{{ kind.mended }}</td>
-          <td class="num">{% if kind.counts.estimated %}≈ {% endif %}{{ kind.counts.rows|localize }}</td>
+          <td class="num">{% include "core/_rows.html" with counts=kind.counts %}</td>
           <td class="num">{% if kind.deleted %}<a href="{% url 'core:deleted' %}?kind={{ kind.table.name }}">{{ kind.deleted|localize }}</a>{% else %}{{ kind.deleted|default_if_none:"–" }}{% endif %}</td>
           <td class="ui-actions"><div class="ui-row-actions">{% if kind.add %}<a class="ui-btn" data-variant="link" href="{{ kind.add }}">{% trans "Add" %}<span class="sr-only"> {{ kind.name }}</span></a>{% endif %}<a class="ui-btn" data-variant="link" href="{% url 'core:database_table' kind.table.name %}">{% trans "Table" %}<span class="sr-only"> {{ kind.name }}</span></a></div></td>
         </tr>

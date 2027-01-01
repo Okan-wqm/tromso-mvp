@@ -2,12 +2,12 @@
 // design's Company Panel v2, "overview"): what the company is doing now, a plate per area the person may read. The server
 // reads and words every figure (config/company_props.py); this component only draws them with the design system.
 import {
-  AuditItem, CellLines, Chip, type ChipKind, EmptyState, List, ListItem, Notice, Plate, Plates, Table, Tile, Tiles,
+  AuditItem, CellLines, Chip, type ChipKind, EmptyState, How, type HowProps, List, ListItem, Notice, Plate, Plates, Table, Tile, Tiles,
 } from '../ui/index.js';
 
 interface Link { href: string; label: string }
 interface TileData {
-  key: string; label: string; figure: string; sub?: string | null; sub2?: string | null; source?: string | null;
+  key: string; label: string; figure: string; sub?: string | null;
   href?: string | null; status?: 'critical' | 'warning' | null; statusLabel?: string | null;
 }
 interface SiteRow {
@@ -30,7 +30,7 @@ interface KnowledgeRow { key: string; text: string; source: string; href: string
 export interface CompanyProps {
   /** what a person whose role opens none of the figures is told, in place of the board */
   empty: { title: string; text: string } | null;
-  today: { title: string; meta: string; tiles: TileData[] };
+  today: { title: string; meta: string; tiles: TileData[]; how?: HowProps | null };
   sites: { title: string; link: Link; columns: Record<string, string>; rows: SiteRow[]; none: string; empty: string | null } | null;
   alarms: { title: string; link: Link; safety: string | null; columns: Record<string, string>; rows: AlarmRow[];
     more: string | null; empty: string | null;
@@ -47,8 +47,8 @@ export interface CompanyProps {
 
 function TileOf({ tile }: { tile: TileData }) {
   return (
-    <Tile label={tile.label} figure={tile.figure} {...(tile.sub ? { sub: tile.sub } : {})} {...(tile.sub2 ? { sub2: tile.sub2 } : {})}
-      {...(tile.source ? { source: tile.source } : {})} {...(tile.href ? { href: tile.href } : {})}
+    <Tile label={tile.label} figure={tile.figure} {...(tile.sub ? { sub: tile.sub } : {})}
+      {...(tile.href ? { href: tile.href } : {})}
       {...(tile.status ? { status: tile.status } : {})} {...(tile.statusLabel ? { statusLabel: tile.statusLabel } : {})} />
   );
 }
@@ -59,6 +59,7 @@ export function Company({ empty, today, sites, alarms, people, upcoming, feed, m
     <Plates>
       <Plate title={today.title} meta={today.meta} span={12}>
         <Tiles label={today.title}>{today.tiles.map((tile) => <TileOf key={tile.key} tile={tile} />)}</Tiles>
+        <How how={today.how} />
       </Plate>
 
       {sites ? (

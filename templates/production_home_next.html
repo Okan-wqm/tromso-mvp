@@ -1,9 +1,10 @@
 {% extends "production_home.html" %}
 {% load alarm_watch i18n assets %}
-{% comment %} Production › Overview in the new look (core.ui.is_next): the head (its status chips, Record water sample) is the
-   classic page's; the body is the island `production` (frontend/islands/pages/Production.tsx) over the props
-   config/production_props.py makes from the same context, under whether the alarms are checked and sent
-   ({% alarm_watch %}), drawn by the server as on the classic page. The classic body is templates/_production_overview.html. {% endcomment %}
+{% comment %} Production › Overview in the new look (core.ui.is_next): the head is the page's name and its one action (Record
+   water sample). What is abnormal is said once, by its tile or by its row of Needs attention, so the head says no count
+   again. The body is the island `production` (frontend/islands/pages/Production.tsx) over the props
+   config/production_props.py makes, under whether the alarms are checked and sent ({% alarm_watch %}). {% endcomment %}
+{% block head_status %}{% endblock %}
 {% block content %}
 {% if water %}{% alarm_watch sent_note=True %}{% endif %}
 {% trans "Loading the overview…" as loading %}{% island "production" props label=loading %}

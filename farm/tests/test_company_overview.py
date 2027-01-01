@@ -106,17 +106,19 @@ class CompanyOverviewTests(CompanyFixture):
                              row['site'].code)
             self.assertEqual(row['attention'], attention(moment, site=row['site']), row['site'].code)
         self.assertEqual([row['attention'].alarms for row in found['sites']['rows']], [0, 1, 0])   # Alta, Bergen, Tromsø
-        # Bergen's critical oxygen is a critical unit before its alarm is raised: the tile's second line says so, in units
+        # Bergen's critical oxygen is a critical unit before its alarm is raised: the plate says so, in units
         self.assertGreaterEqual(found['alarms']['attention'].critical, 1)
-        tile = next(tile for tile in overview_props(self.admin, moment)['today']['tiles'] if tile['key'] == 'alarms')
+        props = overview_props(self.admin, moment)
+        tile = next(tile for tile in props['today']['tiles'] if tile['key'] == 'alarms')
         self.assertEqual((tile['figure'], tile['status'], tile['sub']), ('1', 'critical', '1 critical'))
-        # one wording of an Attention (core.ui.attention_said): the strip says the alarms and the units' line, the tile
-        # the same units' line under the alarms' figure
+        # one wording of an Attention (core.ui.attention_said): the strip says the alarms and the units' line, the plate Open alarms
+        # the same units' line; the tile keeps to its one line, the alarms by severity
         farm = found['alarms']['attention']
         self.assertEqual(alarms_item(farm)['text'], ' · '.join(attention_said(farm)))
-        self.assertEqual(tile['sub2'], ' · '.join(attention_said(farm, alarms=False)))
-        self.assertEqual(alarms_item(farm)['text'], f"1 open alarm · {tile['sub2']}")
-        self.assertIn('unit', tile['sub2'])
+        units = props['alarms']['units']
+        self.assertEqual((units['tone'], units['text']), ('critical', ' · '.join(attention_said(farm, alarms=False))))
+        self.assertEqual(alarms_item(farm)['text'], f"1 open alarm · {units['text']}")
+        self.assertIn('unit', units['text'])
 
     def test_a_critical_unit_with_no_alarm_raised_is_never_said_as_no_alarm_open(self):
         """Review F2: Bergen's oxygen is critical before its alarm is raised: the Open alarms plate says the units' line,
@@ -254,7 +256,7 @@ class CompanyOverviewPageTests(CompanyFixture):
                 words = re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]+>', ' ', classic.content.decode())))
                 self.assertEqual(re.findall(r'data-block="(\w+)"', classic.content.decode()),
                                  ['today', 'sites', 'alarms', 'people', 'upcoming', 'feed', 'messages', 'activity', 'knowledge'])
-                said = [tile.get(key) for block in ('today', 'people') for tile in board[block]['tiles'] for key in ('label', 'figure', 'sub', 'sub2', 'source')]
+                said = [tile.get(key) for block in ('today', 'people') for tile in board[block]['tiles'] for key in ('label', 'figure', 'sub')]
                 said += [row[key] for row in board['sites']['rows'] for key in ('name', 'sub', 'units', 'biomass', 'onSite')]
                 said += [row['water']['text'] for row in board['sites']['rows'] if row['water']]
                 said += [row['alarms'][key] for row in board['sites']['rows'] for key in ('figure', 'sub')]

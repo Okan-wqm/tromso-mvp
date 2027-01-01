@@ -274,7 +274,7 @@ class SignTests(TestCase):
         stock_fish(self.admin, make_unit('T-01', hall), 1000, '50', days_ago=5)
         self.assertEqual(self.said('storage'), [('critical', '1 batch whose feed need is not counted')])
         self.client.force_login(self.admin)
-        self.assertContains(self.client.get(reverse('inventory:feed_plan'), {'ui': 'next'}), 'is not counted to its horizon')
+        self.assertContains(self.client.get(reverse('inventory:feed_plan'), {'ui': 'next'}), 'The feed of 1 batch is not fully counted.')
 
     def test_what_hangs_in_the_air_of_the_farm_s_structure_is_counted_as_its_lists_count_it(self):
         site = Site.objects.create(name='Bergen', code='BG')
@@ -321,23 +321,29 @@ class SignTests(TestCase):
 # the board that has its sign, or why it has none. A notice added to a page is put here, so no area says "Nothing waiting" over it.
 SHOWN = 'of what this page shows now, not of the farm'
 FIGURES = 'a reservation on the figures of this page, said of the same batches by the feed plan’s sign'
+SETTING = 'a rule the farm set itself, said where it is set: nothing waits for a person'
 NOTICES = {
-    'alarms/pages.py': {"'clipped'": SHOWN},
+    'alarms/pages.py': {"'clipped'": SHOWN, "'units-unread'": 'alarms', "'units'": 'alarms', "'flood'": 'alarms'},
+    'alarms/resources.py': {"'outsiders'": SETTING, "'empty-shift'": 'alarms', "'severity-advice'": SETTING, "'deadband-advice'": SETTING},
     'experiments/resources.py': {"'ending'": 'an experiment’s people are told on its page; the board names no experiment'},
-    'farm/feeding/pages.py': {"'flagged'": 'what the program does not do yet', "'clipped'": SHOWN},
+    'farm/feeding/pages.py': {"'clipped'": SHOWN},
     'farm/harvest/batch_plan.py': {"'stand-in'": FIGURES},
     'farm/harvest/plan_page.py': {"'stand-in'": FIGURES, "'outside-table'": FIGURES},
-    'farm/health/lists.py': {"'notify'": 'health', "f'notify-{event.pk}'": 'health', "f'controls-{at}'": 'health'},
-    'farm/health/pages.py': {"'unresolved'": 'health', "f'unresolved-{at}'": 'health'},
+    'farm/health/lists.py': {"'notify'": 'health', "'controls'": 'health'},
+    'farm/health/pages.py': {"'unresolved'": 'health'},
     'farm/resources/equipment.py': {"'unlinked'": 'facility'},
     'farm/resources/production_department.py': {"'without-site'": 'facility'},
     'farm/resources/system.py': {"'without-department'": 'facility', "'water-flow'": 'facility'},
     'farm/resources/water_limit.py': {"'missing'": 'water'},
-    'farm/resources/water_point.py': {"f'share-{note.owner.pk}'": 'water'},
-    'farm/water/days_next.py': {"f'catching-up-{at}'": 'water'},
+    'farm/resources/water_point.py': {"'shares'": 'water'},
+    'farm/water/days_next.py': {"'catching-up'": 'water'},
     'farm/water/page_next.py': {"'sensors-failed'": 'water', "'clipped'": SHOWN},
+    'hr/resources/scheduling.py': {"'looser'": SETTING},
+    'hr/views.py': {"'shortened'": SHOWN},
     'inventory/feed_plan_page.py': {"'incomplete'": 'storage', "'no-target'": 'storage', "'short'": 'storage', "'stand-in'": 'storage',
-                                    "'outside-table'": 'storage', 'key': 'storage'},
+                                    "'outside-table'": 'storage', "'plans-not-counted'": 'storage'},
+    'inventory/storage_page.py': {"'undelivered'": 'storage', "'uncovered'": 'storage', "'expired-fed'": 'storage', "'stranded'": 'storage'},
+    'reports/resources.py': {"'changed'": 'reports', "'duties'": 'reports', "'not-set-up'": 'reports'},
     'sensors/lists.py': {"'uncovered'": 'sensors'},
     'sensors/pages.py': {"'not-sent'": 'alarms'},
     'tasks/resources.py': {"'unplanned'": 'tasks'},

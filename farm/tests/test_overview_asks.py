@@ -195,8 +195,9 @@ class EmptyShiftsOnTheOverviewTests(Asks, EmptyShiftCase):
         [(said, url)] = self.rows(reader, 'shift')
         self.assertEqual(url, reverse('alarms:recipientrule_list'))
         self.assertTrue(said.startswith(f'Nobody on shift for alarms {self.site} · Critical '), said)
-        listed = words(re.search(r'<p [^>]*data-empty-shift>(.*?)</p>', self.client.get(url).content.decode(), re.S)[1])
-        self.assertEqual(listed.replace(':', '', 1), said.removeprefix('Nobody on shift for alarms ')
+        [notice] = re.findall(r'data-notice="empty-shift".*?</details>', self.client.get(url).content.decode(), re.S)
+        listed = words(notice.partition('>')[2])                                  # its sentence, and what it means behind "Why"
+        self.assertEqual(listed.replace(':', '', 1).replace(' Why ', ' '), said.removeprefix('Nobody on shift for alarms ')
                          .removesuffix(' Alarm recipients'))
 
     def test_who_plans_the_shifts_is_led_to_the_schedule_and_told_of_their_own_people_only(self):

@@ -97,6 +97,37 @@ class ProductionOverviewNextTests(FrozenClock, TestCase):
         self.assertNotIn('Production team today', old)
         self.assertNotIn('data-attention="withdrawal"', old)
 
+    def test_what_is_abnormal_is_said_by_its_tile_or_its_row_and_the_head_says_no_count(self):
+        """The classic head counted everything abnormal in chips, and the page said it again under them, up to four times."""
+        self.page('next')
+        response = self.client.get(reverse('production_home'), {'ui': 'next'})
+        said, html = response.context, response.content.decode()
+        props = props_of(html, 'production')
+        tiles = {tile['key']: (tile['figure'], tile['status']) for tile in props['today']['tiles']}
+        rows = props['attention']['rows']
+        of = lambda start: [row for row in rows if row['key'].startswith(start)]                     # noqa: E731
+        for key, count, status in (('water-critical', said['water']['critical'], 'critical'), ('water-warning', said['water']['warning'], 'warning'),
+                                   ('tasks-overdue', said['late_tasks'], 'warning')):
+            self.assertEqual(tiles[key], (str(count), status if count else None), key)
+        self.assertEqual(tiles['reports-due'][1], 'warning' if said['late_reports'] or said['at_once'] or said['not_set_up'] else None)
+        self.assertEqual((len(of('once-')), len(of('unset-')), len(of('unmeasured')), len(of('tasks-unplanned'))),
+                         (said['at_once'], said['not_set_up'], bool(said['unmeasured']), bool(said['tasks_unplanned'])))
+        for ask in said['asks']:
+            self.assertIn(ask.key, [row['key'] for row in rows])
+        self.assertGreater(len(rows), 3)
+        self.assertIsNone(props['attention']['nothing'])
+        self.assertNotIn('ui-head-status', html)
+
+    def test_a_tile_says_one_line_and_where_its_figure_comes_from_stands_behind_one_button(self):
+        props = props_of(self.page('next'), 'production')
+        for tile in props['today']['tiles']:
+            self.assertEqual(set(tile), {'key', 'label', 'figure', 'href', 'sub', 'status', 'statusLabel'}, tile['key'])
+            self.assertLessEqual(len((tile['sub'] or '').split()), 6, tile)
+            self.assertTrue(tile['href'], tile['key'])                                          # it leads to what it counts
+        how = props['today']['how']
+        self.assertEqual(how['label'], 'How it is worked out')
+        self.assertIn('Stock records at', ' '.join(how['parts'][-1]['items']))
+
     def test_a_stale_value_that_was_critical_is_never_only_stale(self):
         rows = props_of(self.page('next'), 'production')['attention']['rows']
         [row] = [row for row in rows if row['title'] == 'TM-01']

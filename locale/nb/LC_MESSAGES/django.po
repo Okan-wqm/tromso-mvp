@@ -1011,8 +1011,8 @@ msgstr[1] "%(count)s inaktive"
 #, python-format
 msgid "%(count)s item below its reorder level"
 msgid_plural "%(count)s items below their reorder level"
-msgstr[0] "%(count)s vare under bestillingsnivået"
-msgstr[1] "%(count)s varer under bestillingsnivået"
+msgstr[0] "%(count)s vare under bestillingspunktet"
+msgstr[1] "%(count)s varer under bestillingspunktet"
 
 #, python-format
 msgid "%(count)s last day to confirm"
@@ -3845,9 +3845,6 @@ msgstr ""
 "En tilkobling er en MQTT-broker som innhentingstjenesten lytter til. Apparatene dens bestemmer "
 "hvilke emner."
 
-msgid "A conversation is not deleted: a person leaves it, and what was written stays."
-msgstr "En samtale slettes ikke: en person forlater den, og det som er skrevet, blir stående."
-
 msgid "A correction cannot have been filed before the report it corrects."
 msgstr "En korrigering kan ikke være sendt inn før rapporten den korrigerer."
 
@@ -4154,6 +4151,13 @@ msgid ""
 msgstr ""
 "En gruppe har færre enn to replikater: variasjonen innad i gruppen kan ikke skilles fra "
 "forskjellen mellom gruppene."
+
+msgid ""
+"A group of fish that came in together: species, origin, supplier and year class. How many are "
+"left is counted from the stock lines."
+msgstr ""
+"En gruppe fisk som kom inn sammen: art, opphav, leverandør og årsklasse. Hvor mange som er igjen,"
+" regnes ut fra beholdningslinjene."
 
 msgid "A harvest goes to a slaughter facility, a transport to a unit."
 msgstr "En høsting går til et slakteri, en transport til en enhet."
@@ -5400,6 +5404,9 @@ msgstr "En årsklasse er et år, for eksempel 2026."
 msgid "A “+” stands for a whole level of the topic, between slashes."
 msgstr "En «+» står for et helt nivå i emnet, mellom skråstreker."
 
+msgid "AI assistants that will take part in conversations as people do. The program makes none yet."
+msgstr "KI-assistenter som skal delta i samtaler slik folk gjør. Programmet lager ingen ennå."
+
 msgid "API id"
 msgstr "API-id"
 
@@ -6526,6 +6533,13 @@ msgstr "Besvart: slik rapporten gjør"
 
 msgid "Answered: differently"
 msgstr "Besvart: annerledes"
+
+msgid ""
+"Answers for the weekly sea-lice report: whether a treatment came before the count, and which were"
+" given together."
+msgstr ""
+"Svar til den ukentlige luserapporten: om en behandling kom før tellingen, og hvilke som ble gitt "
+"sammen."
 
 msgid "Antibacterial"
 msgstr "Antibakterielt"
@@ -9059,6 +9073,13 @@ msgstr "Talt til"
 msgid "Counted to %(date)s only: %(why)s"
 msgstr "Talt bare til %(date)s: %(why)s"
 
+msgid ""
+"Counters that move when a record changes, so that the program knows which worked-out figures to "
+"work out again."
+msgstr ""
+"Tellere som går videre når en post endres, slik at programmet vet hvilke beregnede tall som må "
+"beregnes på nytt."
+
 msgid "Counting error"
 msgstr "Tellefeil"
 
@@ -9309,6 +9330,13 @@ msgstr "Dager og stemplinger"
 
 msgid "Days before a gap that cap an assumed temperature"
 msgstr "Dager før en periode uten måling som begrenser en antatt temperatur"
+
+msgid ""
+"Days before which a medicine withdrawal does not end, whatever is measured later, with the "
+"reason; a person can lift one."
+msgstr ""
+"Dager en tilbakeholdelsestid ikke slutter før, uansett hva som måles senere, med begrunnelse; en "
+"person kan oppheve dem."
 
 msgid ""
 "Days carried over from the year before, or given to one person on top of the days a year of a "
@@ -10140,11 +10168,22 @@ msgstr ""
 "Hver gang en regel slår til, er det en alarm under Selskap › Alarmer: mottakerreglene sier hvem "
 "som varsles."
 
+msgid ""
+"Each time a sensor alarm rule applied: when it began and ended, and the most extreme value "
+"reached."
+msgstr "Hver gang en sensoralarmregel slo inn: når det begynte og sluttet, og den mest ekstreme verdien."
+
 msgid "Each treatment can be listed once."
 msgstr "Hver behandling kan stå én gang."
 
+msgid "Each try at sending an alarm to a person: whether it went through, or what went wrong."
+msgstr "Hvert forsøk på å sende en alarm til en person: om det gikk, eller hva som gikk galt."
+
 msgid "Each unit can be listed once."
 msgstr "Hver enhet kan bare stå én gang."
+
+msgid "Each value a sensor device sends: what it measures, in which unit, and how often it is stored."
+msgstr "Hver verdi et sensorapparat sender: hva den måler, i hvilken måleenhet, og hvor ofte den lagres."
 
 msgid ""
 "Each value is judged on read against the water limits as they are now, for the fish in the unit "
@@ -10529,6 +10568,9 @@ msgstr "Utstyr kan ikke være en del av seg selv."
 msgid "Equipment that fits none of the other types."
 msgstr "Utstyr som ikke passer i noen av de andre typene."
 
+msgid "Equipment types"
+msgstr "Utstyrstyper"
+
 msgid "Erased on request"
 msgstr "Slettet på forespørsel"
 
@@ -10622,6 +10664,9 @@ msgstr "Hvert aktive punkt"
 
 msgid "Every alarm"
 msgstr "Alle alarmer"
+
+msgid "Every alarm there has been: what was wrong, where, how serious it was and when it began."
+msgstr "Hver alarm som har vært: hva som var galt, hvor, hvor alvorlig det var, og når det begynte."
 
 msgid "Every area is being read…"
 msgstr "Alle områder leses…"
@@ -10741,10 +10786,19 @@ msgid_plural "Every %(count)d months on day %(day)d"
 msgstr[0] "Hver måned den %(day)d."
 msgstr[1] "Hver %(count)d. måned den %(day)d."
 
-msgid "Every permission that exists: view, add, change and delete of each model, and the custom ones."
+msgid ""
+"Every movement in the store: how much of which lot came into or left which location, or was "
+"counted there."
 msgstr ""
-"Alle tillatelser som finnes: visning, tillegg, endring og sletting for hver modell, og egne "
-"tillatelser."
+"Hver bevegelse på lageret: hvor mye av hvilket parti som kom til eller forlot hvilken lagerplass,"
+" eller ble talt der."
+
+msgid ""
+"Every movement of fish: how many of which batch came into or left which unit, or were weighed "
+"there."
+msgstr ""
+"Hver bevegelse av fisk: hvor mange fra hvilken fiskegruppe som kom inn i eller forlot hvilken "
+"enhet, eller ble veid der."
 
 #, python-format
 msgid "Every public holiday of %(year)s is in the list. Choose another year."
@@ -10756,9 +10810,21 @@ msgstr "Alle årsaker"
 msgid "Every record the report read is listed, also one that moves none of its figures."
 msgstr "Alle registreringer rapporten leste, er med, også de som ikke endrer noen av tallene."
 
+msgid ""
+"Every right a role can be given: read, create, edit and delete for each kind of record, and a few"
+" of their own."
+msgstr ""
+"Alle rettigheter en rolle kan få: lese, opprette, redigere og slette for hver type post, og noen "
+"egne."
+
 #, python-format
 msgid "Every sample chosen from %(start)s to %(end)s is in the file, as it was measured."
 msgstr "Alle valgte prøver fra %(start)s til %(end)s er i filen, slik de ble målt."
+
+msgid "Every sign-in, refused try and sign-out: whose account, when and from which browser."
+msgstr ""
+"Hver innlogging, hvert avviste forsøk og hver utlogging: hvilken konto, når og fra hvilken "
+"nettleser."
 
 msgid "Every site"
 msgstr "Alle lokaliteter"
@@ -13077,6 +13143,13 @@ msgstr ""
 "tilbakeholdelsestid."
 
 msgid ""
+"How alarms of each severity behave: how long before one is raised, goes on to the next people or "
+"is sent again."
+msgstr ""
+"Hvordan alarmer av hver alvorlighet oppfører seg: hvor lenge før en utløses, går videre til de "
+"neste eller sendes på nytt."
+
+msgid ""
 "How an average weight was measured. Every weighing names its source, so a production plan reads "
 "the measured weights one way whatever measured them: a sample weighed by hand today, a biomass "
 "camera when the farm has one. A weighing takes “Manual sample” unless another source is chosen; "
@@ -13101,6 +13174,13 @@ msgid "How deep the top of the cage can be lowered."
 msgstr "Hvor dypt toppen av merden kan senkes."
 
 msgid ""
+"How each medicine withdrawal stood when the program began to catch up on unclosed sensor days; "
+"removed when that is done."
+msgstr ""
+"Hvordan hver tilbakeholdelsestid sto da programmet begynte å ta igjen sondedager som ikke var "
+"lukket; fjernes når det er gjort."
+
+msgid ""
 "How far ahead of the server’s clock a water value may be stamped and still count as fresh (a "
 "device or tablet clock a little fast). A value further ahead, up to an hour, still decides its "
 "unit’s status and its alarm, but is not shown as the newest. 0 to 3600; 300 until you set "
@@ -13110,6 +13190,9 @@ msgstr ""
 " (en enhets- eller nettbrettklokke som går litt fort). En verdi lenger foran, opptil en time, "
 "avgjør fortsatt enhetens status og alarm, men vises ikke som den nyeste. 0 til 3600; 300 til dere"
 " setter noe annet."
+
+msgid "How far back inside its limit a water value must come before its alarm ends, per parameter."
+msgstr "Hvor langt innenfor grensen en vannverdi må komme tilbake før alarmen slutter, per parameter."
 
 msgid "How far back inside the limit the clock must come before the alarm clears. Below the limit."
 msgstr "Hvor langt innenfor grensen klokken må komme tilbake før alarmen oppheves. Under grensen."
@@ -13142,6 +13225,9 @@ msgstr ""
 msgid "How it was made"
 msgstr "Hvordan den ble laget"
 
+msgid "How little of a product may be left in a location before the store says it is low."
+msgstr "Hvor lite som kan være igjen av et produkt på en lagerplass før lageret melder om lav beholdning."
+
 msgid ""
 "How long a measured water temperature gives the ration. Past it, a temperature profile in force "
 "for the fish (Operations › Feeding › Temperature profiles) gives the ration instead, and the meal"
@@ -13160,6 +13246,13 @@ msgstr ""
 "Hvor lenge en verdi må vare før den blir en alarm, og hvor langt tilbake den må komme før alarmen"
 " oppheves, settes felles for alle:"
 
+msgid ""
+"How long a water value counts as current, how often it is sampled and how big a change is asked "
+"about, per parameter."
+msgstr ""
+"Hvor lenge en vannverdi regnes som fersk, hvor ofte den prøvetas, og hvor stor endring det "
+"spørres om, per parameter."
+
 msgid "How long after a failed attempt the notification is tried again. 1 to 3600."
 msgstr "Hvor lenge etter et mislykket forsøk varselet prøves igjen. 1 til 3600."
 
@@ -13174,6 +13267,16 @@ msgstr ""
 
 msgid "How long before a shift starts a clock-in counts for it. Default 2 hours."
 msgstr "Hvor lenge før et skift starter en innstempling teller for det. Standard 2 timer."
+
+msgid ""
+"How long fish are held back from harvest after each medicine, in days or degree-days, per "
+"species, with the farm’s safety margin."
+msgstr ""
+"Hvor lenge fisken holdes tilbake fra høsting etter hvert legemiddel, i dager eller døgngrader, "
+"per art, med egen sikkerhetsmargin."
+
+msgid "How long fish must go without feed before they are handled, per kind of handling and species."
+msgstr "Hvor lenge fisken må gå uten fôr før den håndteres, per type håndtering og art."
 
 msgid ""
 "How long fish must have been without feed before they are harvested, transported, graded or "
@@ -13337,6 +13440,11 @@ msgstr ""
 "Hvor mange fisk som undersøkes i hver merd, uke for uke, settes i Oppsett › Referansedata › "
 "Lusegrenser (lakselusforskriften, vedlegg 1)."
 
+msgid ""
+"How many health controls a year a site must have, by its form of production and its number of "
+"fish."
+msgstr "Hvor mange helsekontroller i året en lokalitet skal ha, etter produksjonsform og antall fisk."
+
 msgid "How many heartbeats a value stays fresh without a new one; then the place shows no recent data."
 msgstr "Hvor mange hjerteslag en verdi forblir fersk uten en ny; deretter viser stedet ingen nye data."
 
@@ -13390,12 +13498,18 @@ msgstr ""
 " ingen kontroll for en rensefisk (merdene fylles på med fisk av andre størrelser). For ingen "
 "kontroll på en produksjonsart: tøm feltet etter lagring."
 
+msgid "How much feed each feeder gives per shot for a feed size, and how much its silo holds."
+msgstr "Hvor mye fôr hver fôrautomat gir per skudd for en fôrstørrelse, og hvor mye siloen rommer."
+
 #, python-format
 msgid "How often the device sends a message. Offline after %(times)s times this without one."
 msgstr "Hvor ofte apparatet sender en melding. Frakoblet etter %(times)s ganger dette uten en melding."
 
 msgid "How rations are worked out"
 msgstr "Slik regnes rasjonene ut"
+
+msgid "How the messages of a kind of sensor device are written, so that their values can be read."
+msgstr "Hvordan meldingene fra en type sensorapparat er skrevet, slik at verdiene kan leses."
 
 msgid "How the weight was measured."
 msgstr "Hvordan vekten ble målt."
@@ -13500,6 +13614,14 @@ msgstr "Id returnert av myndighetens API"
 
 msgid "Identity"
 msgstr "Identitet"
+
+#, python-format
+msgid ""
+"If a type is missing, choose “%(other)s” on the equipment and tell the platform admin: new types "
+"come with an update of the program."
+msgstr ""
+"Mangler en type, velg «%(other)s» på utstyret og si fra til plattformadministratoren: nye typer "
+"kommer med en oppdatering av programmet."
 
 msgid ""
 "If an account uses this address, a reset link is on its way. If it has not arrived in a few "
@@ -15454,6 +15576,13 @@ msgstr "Melding slettet"
 msgid "Messages"
 msgstr "Meldinger"
 
+msgid ""
+"Messages from sensor devices that could not be stored, kept as evidence and counted. What they "
+"held is masked here."
+msgstr ""
+"Meldinger fra sensorapparater som ikke kunne lagres, beholdt som dokumentasjon og telt. Innholdet"
+" er maskert her."
+
 msgid "Messages lost while only the ingest held them"
 msgstr "Meldinger tapt i innhentingstjenesten"
 
@@ -15478,9 +15607,6 @@ msgstr "Meldinger tatt imot: %(accepted)s (sene: %(late)s, sendt på nytt: %(ign
 
 msgid "Messages the database refused"
 msgstr "Meldinger databasen avviste"
-
-msgid "Messages the ingest service could not store, kept as evidence and counted."
-msgstr "Meldinger innhentingstjenesten ikke kunne lagre, beholdt som dokumentasjon og telt."
 
 msgid "Messages waiting"
 msgstr "Ventende meldinger"
@@ -17933,6 +18059,13 @@ msgstr[1] ""
 "%(counter)s kanaler for en vannparameter som grensene vurderer, har ingen aktiv «Ingen fersk "
 "verdi»-regel: slutter sondene å sende, gir ingenting alarm."
 
+msgid ""
+"One closed day of one temperature probe: the mean temperature and how much of the day it "
+"measured. Used to count degree-days."
+msgstr ""
+"Én lukket dag for én temperatursonde: middeltemperaturen og hvor mye av dagen den målte. Brukes "
+"til å regne døgngrader."
+
 msgid "One county names 1 March of the next year, by e-mail (Møre og Romsdal, 2027)"
 msgstr "Ett fylke oppgir 1. mars året etter, på e-post (Møre og Romsdal, 2027)"
 
@@ -18968,9 +19101,6 @@ msgstr "Personer på stedet"
 msgid "People to copy"
 msgstr "Personer å kopiere"
 
-msgid "People who can sign in: account details and a hash of the password."
-msgstr "Personer som kan logge inn: kontoopplysninger og en hash av passordet."
-
 msgid "Per batch"
 msgstr "Per fiskegruppe"
 
@@ -19603,6 +19733,11 @@ msgstr "Spørsmål"
 msgid "Questions for the authority"
 msgstr "Spørsmål til myndighetene"
 
+msgid "Questions only the authority can answer, which reports depend on: who asked, when, and the answer."
+msgstr ""
+"Spørsmål bare myndigheten kan svare på, og som rapporter avhenger av: hvem som spurte, når, og "
+"svaret."
+
 msgid "Queued"
 msgstr "I kø"
 
@@ -20104,6 +20239,9 @@ msgstr "Fjern"
 msgid "Remove the file"
 msgstr "Fjern filen"
 
+msgid "Rename channel"
+msgstr "Gi kanalen nytt navn"
+
 #. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
 #. and sources.
 msgid ""
@@ -20198,6 +20336,9 @@ msgstr "Rapporter for denne arten kan ikke sendes inn uten den."
 
 msgid "Reports from"
 msgstr "Rapporter fra"
+
+msgid "Reports that were due but will not be filed, closed by a person with the reason."
+msgstr "Rapporter som skulle vært sendt inn, men ikke blir det, lukket av en person med begrunnelse."
 
 msgid "Request"
 msgstr "Søknad"
@@ -20296,6 +20437,11 @@ msgstr ""
 
 msgid "Results"
 msgstr "Resultater"
+
+msgid "Results of tests of how well a treatment works on the lice, told in the weekly sea-lice report."
+msgstr ""
+"Resultater av undersøkelser av hvor godt en behandling virker på lusen, meldt i den ukentlige "
+"luserapporten."
 
 msgid "Retired"
 msgstr "Utfaset"
@@ -21251,6 +21397,9 @@ msgstr "Sensoralarmhendelse"
 msgid "Sensor alarm events"
 msgstr "Alarmhendelser fra sensorer"
 
+msgid "Sensor alarm events that have not become an alarm yet."
+msgstr "Sensorhendelser som ikke har blitt til en alarm ennå."
+
 msgid "Sensor alarm rule"
 msgstr "Sensoralarmregel"
 
@@ -21376,6 +21525,9 @@ msgstr "Innstillinger"
 
 msgid "Settings in force"
 msgstr "Innstillinger som gjaldt"
+
+msgid "Settings this program and the sensor service share, such as how late a value may arrive. One row."
+msgstr "Innstillinger dette programmet og sensortjenesten deler, som hvor sent en verdi kan komme. Én rad."
 
 msgid "Setup"
 msgstr "Oppsett"
@@ -21608,6 +21760,18 @@ msgstr "Simulator"
 
 msgid "Simulator path"
 msgstr "Simulatorbane"
+
+msgid ""
+"Since when a value has been past the limit of an alarm rule that waits for a time before it "
+"applies."
+msgstr "Siden når en verdi har vært forbi grensen i en alarmregel som venter en tid før den slår inn."
+
+msgid ""
+"Since when something watched has been wrong, or right again, while the program waits before it "
+"raises or ends an alarm."
+msgstr ""
+"Siden når noe som overvåkes har vært galt, eller i orden igjen, mens programmet venter før det "
+"utløser eller avslutter en alarm."
 
 msgid "Single-phase"
 msgstr "Enfase"
@@ -22424,6 +22588,9 @@ msgstr "Mistenkt: %(what)s"
 msgid "Suspended"
 msgstr "Suspendert"
 
+msgid "Suspicions that lice resist a treatment, told in the weekly sea-lice report."
+msgstr "Mistanker om at lus er resistent mot en behandling, meldt i den ukentlige luserapporten."
+
 msgid "Swedish"
 msgstr "Svensk"
 
@@ -22848,6 +23015,9 @@ msgstr "Adressen til en feilsendt invitasjon"
 msgid "The alarm"
 msgstr "Alarmen"
 
+msgid "The alarm messages still waiting to be sent."
+msgstr "Alarmmeldingene som fortsatt venter på å bli sendt."
+
 #, python-format
 msgid ""
 "The alarm notifications are NOT being sent since %(since)s: the alarm worker's sender does not "
@@ -22931,6 +23101,9 @@ msgstr ""
 #, python-format
 msgid "The alarms as they were at %(at)s. The list follows by itself, every %(seconds)s seconds."
 msgstr "Alarmene slik de var %(at)s. Listen følger med av seg selv, hvert %(seconds)s. sekund."
+
+msgid "The alarms that have not ended yet."
+msgstr "Alarmene som ikke er over ennå."
 
 #, python-format
 msgid "The alarms were last checked %(at)s."
@@ -23112,9 +23285,6 @@ msgstr "Fiskegruppene i beholdningen med målvekt for høsting."
 msgid "The biomass cannot be negative."
 msgstr "Biomassen kan ikke være negativ."
 
-msgid "The bits of a sensor reading’s quality and which of them make a reading bad."
-msgstr "Bitene i en sensoravlesnings kvalitet, og hvilke av dem som gjør en avlesning dårlig."
-
 msgid "The board lists the units with fish, from Production units."
 msgstr "Tavlen viser enhetene med fisk, fra Produksjonsenheter."
 
@@ -23175,24 +23345,36 @@ msgstr ""
 msgid "The calculator's values"
 msgstr "Kalkulatorens verdier"
 
+msgid ""
+"The calibrations of each sensor channel: the correction that applies from a moment on, and who "
+"made it."
+msgstr ""
+"Kalibreringene av hver sensorkanal: korreksjonen som gjelder fra et tidspunkt, og hvem som gjorde"
+" den."
+
 msgid "The cards cannot be read just now. The page tries again by itself."
 msgstr "Kortene kan ikke leses akkurat nå. Siden prøver igjen av seg selv."
 
 msgid "The cards cannot be read just now. The screen keeps its last picture; try again shortly."
 msgstr "Kortene kan ikke leses akkurat nå. Skjermen beholder det siste bildet; prøv igjen om litt."
 
-msgid ""
-"The cards of each monitoring board: a unit and, when it differs from the board, the template its "
-"card is drawn with."
-msgstr ""
-"Kortene på hvert overvåkingspanel: en enhet og, når den avviker fra panelet, malen kortet tegnes "
-"med."
-
 msgid "The card’s frame: the unit, its state and why, the withdrawal. Always shown."
 msgstr "Kortets ramme: enheten, tilstanden og hvorfor, tilbakeholdelsen. Vises alltid."
 
 msgid "The categories the authority takes a loss under."
 msgstr "Kategoriene myndighetene tar imot et tap under."
+
+msgid ""
+"The categories the authority takes losses of fish under, in its own words, with their codes when "
+"known."
+msgstr "Kategoriene myndigheten tar imot fisketap under, med dens egne ord, og kodene når de er kjent."
+
+msgid ""
+"The cells of each feeding table: the feed a day, as a percentage of the fish’s weight, for a "
+"weight band at a water temperature."
+msgstr ""
+"Cellene i hver fôringstabell: fôret per dag, i prosent av fiskens vekt, for en vektklasse ved en "
+"vanntemperatur."
 
 msgid "The certificate of the console"
 msgstr "Sertifikatet til konsollen"
@@ -23224,6 +23406,10 @@ msgid "The channel is not bound anywhere now."
 msgstr "Kanalen er ikke knyttet noe sted nå."
 
 #, python-format
+msgid "The channel is now called %(name)s."
+msgstr "Kanalen heter nå %(name)s."
+
+#, python-format
 msgid "The channel was at %(place)s until %(moment)s: a move starts then or later."
 msgstr "Kanalen var ved %(place)s til %(moment)s: en flytting starter da eller senere."
 
@@ -23249,6 +23435,9 @@ msgstr "Diagrammene og verdiene vises igjen når alle verdiene er riktige."
 msgid "The checklist has been started: its lines can no longer be changed. Add a note instead."
 msgstr "Sjekklisten er påbegynt: linjene kan ikke lenger endres. Legg til et notat i stedet."
 
+msgid "The checklist lines of each recurring task, copied to every task it plans."
+msgstr "Sjekklistelinjene i hver gjentakende oppgave, kopiert til hver oppgave den planlegger."
+
 msgid "The clock-in cannot be later than now."
 msgstr "Innstemplingen kan ikke være senere enn nå."
 
@@ -23268,11 +23457,28 @@ msgstr ""
 "Selskapene anlegget kjøper fra: fôr, levende fisk og rogn, utstyr, legemidler og tjenester som "
 "veterinærer, dykkere og brønnbåter."
 
+msgid "The companies the farm buys from: what they supply, their address, terms, rating and status."
+msgstr "Selskapene anlegget kjøper fra: hva de leverer, adresse, betingelser, vurdering og status."
+
 msgid "The company that runs it: a supplier of slaughter and processing (Purchasing › Suppliers)."
 msgstr "Selskapet som driver det: en leverandør av slakting og foredling (Innkjøp › Leverandører)."
 
+msgid ""
+"The company’s limits and defaults for planning shifts: rest, breaks, hours a day and a week, and "
+"days in a row."
+msgstr ""
+"Selskapets grenser og standardverdier for skiftplanlegging: hvile, pauser, timer per dag og uke, "
+"og dager på rad."
+
 msgid "The company’s office departments (finance, administration), nested under one another."
 msgstr "Selskapets kontoravdelinger (økonomi, administrasjon), plassert under hverandre."
+
+msgid ""
+"The company’s own rules for the whole program, such as how far back a record may be dated. One "
+"row."
+msgstr ""
+"Selskapets egne regler for hele programmet, som hvor langt tilbake en registrering kan dateres. "
+"Én rad."
 
 msgid "The company’s standard week"
 msgstr "Selskapets standarduke"
@@ -23306,6 +23512,9 @@ msgstr ""
 
 msgid "The console"
 msgstr "Konsollen"
+
+msgid "The content of each filed report as it was when it was filed; it never changes."
+msgstr "Innholdet i hver innsendte rapport slik det var da den ble sendt inn; det endres aldri."
 
 msgid ""
 "The copy is a draft with the same design: the factors and their levels (the same feeding "
@@ -23446,6 +23655,9 @@ msgstr ""
 "Dagene til og med %(day)s er lukket (%(zone)s). En dag teller når minst %(hours)s av timene har "
 "en god måling; en måling gjelder i høyst %(minutes)s min."
 
+msgid "The days whose temperature readings from probes have been summed up and closed, per time zone."
+msgstr "Dagene der temperatursondenes målinger er regnet sammen og lukket, per tidssone."
+
 msgid "The days you selected had no plan: nothing was cleared."
 msgstr "Dagene du valgte hadde ingen plan: ingenting ble tømt."
 
@@ -23564,6 +23776,9 @@ msgstr ""
 msgid "The digestible energy cannot be more than the gross energy."
 msgstr "Den fordøyelige energien kan ikke være mer enn bruttoenergien."
 
+msgid "The direct conversations between two people, and the channels with their names."
+msgstr "Direktesamtalene mellom to personer, og kanalene med navnene sine."
+
 msgid "The discharge permit of a land site"
 msgstr "Utslippstillatelsen til en landlokalitet"
 
@@ -23586,6 +23801,11 @@ msgstr "Prikkene er manuelle prøver og laboratorieprøver."
 #, python-format
 msgid "The duty of %(year)s opens on %(day)s."
 msgstr "Plikten for %(year)s åpner %(day)s."
+
+msgid ""
+"The e-mails sent for accounts, invitations and password resets: to whom, and whether they went "
+"out."
+msgstr "E-postene som sendes for kontoer, invitasjoner og nytt passord: til hvem, og om de ble sendt."
 
 msgid "The end cannot be worked out: record the water temperature."
 msgstr "Slutten kan ikke regnes ut: registrer vanntemperaturen."
@@ -23658,8 +23878,20 @@ msgstr "Faktornavnet %(name)s er for langt."
 msgid "The farm"
 msgstr "Anlegget"
 
+msgid ""
+"The farm’s feeding tables, each for one species, with the expected FCR and whether it is a draft,"
+" active or retired."
+msgstr ""
+"Anleggets fôringstabeller, hver for én art, med forventet FCR og om den er et utkast, aktiv eller"
+" utfaset."
+
 msgid "The farm’s records"
 msgstr "Anleggets registreringer"
+
+msgid "The farm’s sites, on land or at sea: address, site number, form of production and status."
+msgstr ""
+"Anleggets lokaliteter, på land eller i sjøen: adresse, lokalitetsnummer, produksjonsform og "
+"status."
 
 msgid ""
 "The fast before each kind of handling, per species or for every species. Without a rule the fast "
@@ -23688,6 +23920,13 @@ msgid ""
 msgstr ""
 "Fôret som er gitt, lest fra fôringene: lagerregisteret trekker det fra lokalitetens partier, "
 "først utløpt, først ut."
+
+msgid ""
+"The feed given: to which unit, on which day, which feed and how many kilos, and the meals and the"
+" feeder when noted."
+msgstr ""
+"Fôret som er gitt: til hvilken enhet, hvilken dag, hvilket fôr og hvor mange kilo, og måltider og"
+" fôrautomat når det er notert."
 
 msgid "The feed mill that makes it: a supplier of feed (Purchasing › Suppliers)."
 msgstr "Fôrfabrikken som lager det: en leverandør av fôr (Innkjøp › Leverandører)."
@@ -23794,6 +24033,9 @@ msgid ""
 "The feeds that suit the species and average weight of these fish (Reference data › Feeds) come "
 "first."
 msgstr "Fôret som passer arten og snittvekten til denne fisken (Referansedata › Fôr) kommer først."
+
+msgid "The feeds the farm uses: the maker, the pellet, the analysis and the price."
+msgstr "Fôret anlegget bruker: produsent, pellet, analyse og pris."
 
 msgid ""
 "The feeds the farm uses: who makes them, their pellet and analysis, and the species and fish "
@@ -23946,6 +24188,11 @@ msgstr ""
 "Fisken fra den planlagte høstingen fra %(unit)s %(date)s gikk ikke til mat (destruert eller "
 "ensilasje): den er ikke med i denne rapporten; rett meldingen hvis den er sendt."
 
+msgid ""
+"The fish the farm already had when it started using the program: the document their numbers come "
+"from."
+msgstr "Fisken anlegget allerede hadde da det tok programmet i bruk: dokumentet tallene kommer fra."
+
 msgid "The fish were last fed inside confidential work that is not shared with you."
 msgstr "Fisken ble sist fôret i konfidensielt arbeid som ikke er delt med deg."
 
@@ -23980,9 +24227,9 @@ msgid ""
 "changes."
 msgstr ""
 "De fire kolonnene etter posttypene teller dem en side viser, legger til, retter, og sletter eller"
-" annullerer. En type som ikke rettes, mangler ikke noe: en utsetting eller en fôring annulleres "
-"og registreres på nytt, så det som ble registrert først, kan fortsatt leses, og det programmet "
-"selv skriver, endrer ingen."
+" annullerer. En type som ikke rettes, mangler ikke noe: et utsett eller en fôring annulleres og "
+"registreres på nytt, så det som ble registrert først, kan fortsatt leses, og det programmet selv "
+"skriver, endrer ingen."
 
 msgid "The global rule is never deleted: every unit must get a template. Change its template instead."
 msgstr "Den globale regelen slettes aldri: hver enhet må få en mal. Endre malen i stedet."
@@ -24029,6 +24276,9 @@ msgstr "Gruppenavnet %(name)s er for langt."
 
 msgid "The groups have different numbers of replicates."
 msgstr "Gruppene har ulikt antall replikater."
+
+msgid "The groups of each experiment, such as a control group and the groups compared with it."
+msgstr "Gruppene i hvert forsøk, som en kontrollgruppe og gruppene som sammenlignes med den."
 
 #, python-format
 msgid "The growth plan drawn: %(place)s"
@@ -24142,13 +24392,6 @@ msgstr ""
 "Innhentingstjenesten logger inn på brokeren med dette navnet (en tilkobling har det): brokeren "
 "ville avvist en av de to. Velg et annet."
 
-msgid ""
-"The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its "
-"last commit, and the messages it alone held: waiting or lost."
-msgstr ""
-"Innhentingstjenestens hjerteslag per broker-tilkobling: tilkoblet eller ikke, ventende meldinger,"
-" siste commit, og meldingene bare den hadde: ventende eller tapt."
-
 msgid "The ingest service’s own user name at the broker."
 msgstr "Innhentingstjenestens eget brukernavn på brokeren."
 
@@ -24181,6 +24424,13 @@ msgstr ""
 msgid "The item's day-by-day book"
 msgstr "Varens register dag for dag"
 
+msgid ""
+"The jobs to do on the farm: what, where, by when, and whether each is open, in progress, done or "
+"cancelled."
+msgstr ""
+"Jobbene som skal gjøres på anlegget: hva, hvor, innen når, og om hver er åpen, pågår, er utført "
+"eller avlyst."
+
 msgid "The journal, book, conference, report series or publisher."
 msgstr "Tidsskriftet, boka, konferansen, rapportserien eller forlaget."
 
@@ -24210,6 +24460,11 @@ msgid "The kind of factor %(name)s is not one of the two."
 msgstr "Typen til faktoren %(name)s er ikke en av de to."
 
 msgid ""
+"The kinds of equipment there are, and the technical fields each one has. They come with the "
+"program."
+msgstr "Utstyrstypene som finnes, og de tekniske feltene hver av dem har. De følger med programmet."
+
+msgid ""
 "The kinds of leave the company grants (annual, sick, parental), with the days a year and whether "
 "a request needs approval."
 msgstr ""
@@ -24224,6 +24479,9 @@ msgstr ""
 "Kunnskapen med dine egne ord, som ett utsagn noen kan handle på, f.eks. «Hos atlantisk laks under"
 " 50 g gir fri CO₂ over 15 mg/L nefrokalsinose.» eller «En fôrbestilling er minst 20 t og kommer 3"
 " dager etter at den er lagt inn.»"
+
+msgid "The language each person has chosen."
+msgstr "Språket hver person har valgt."
 
 msgid ""
 "The language of the console and of the emails this person gets. Left empty, it follows their "
@@ -24338,6 +24596,11 @@ msgstr "Loven, eller avtalen med dato, som tallene kommer fra."
 msgid "The layout as text"
 msgstr "Oppsettet som tekst"
 
+msgid ""
+"The layouts a monitoring card can have: the name and what the card shows. The built-in ones never"
+" change."
+msgstr "Oppsettene et overvåkingskort kan ha: navnet og hva kortet viser. De innebygde endres aldri."
+
 msgid "The lead is told before a share ends (days)"
 msgstr "Lederen får beskjed før en deling utløper (dager)"
 
@@ -24364,8 +24627,18 @@ msgstr ""
 msgid "The level %(label)s of %(factor)s has two different values."
 msgstr "Nivået %(label)s av %(factor)s har to ulike verdier."
 
+msgid ""
+"The library’s articles, reports, books, guidelines and regulations: authors, year, summary, and "
+"the PDF when there is one."
+msgstr ""
+"Bibliotekets artikler, rapporter, bøker, veiledere og regelverk: forfattere, år, sammendrag og "
+"PDF når den finnes."
+
 msgid "The limit bands are the limits of the fish today, over the whole time."
 msgstr "Grensefeltene er fiskens grenser i dag, over hele tiden."
+
+msgid "The lines of each task’s checklist, and who ticked them and when."
+msgstr "Linjene i sjekklisten til hver oppgave, og hvem som krysset dem av og når."
 
 msgid "The link was already used or has expired. Request a new one."
 msgstr "Lenken er allerede brukt eller har utløpt. Be om en ny."
@@ -24375,6 +24648,11 @@ msgid "The link works once and expires after %(hours)s hour."
 msgid_plural "The link works once and expires after %(hours)s hours."
 msgstr[0] "Lenken virker én gang og utløper etter %(hours)s time."
 msgstr[1] "Lenken virker én gang og utløper etter %(hours)s timer."
+
+msgid "The links a deletion cut on records that stayed, kept so that a restore can put them back."
+msgstr ""
+"Koblingene en sletting brøt på poster som ble stående, tatt vare på så en gjenoppretting kan "
+"sette dem tilbake."
 
 msgid "The list does not change by itself. Read it again for the people here now."
 msgstr "Listen endrer seg ikke av seg selv. Les på nytt for å se hvem som er her nå."
@@ -24450,14 +24728,23 @@ msgstr "Tapet er bekreftet: hjerteslaget og oversikten er stille til innhentings
 msgid "The lot numbers on the packs, when known."
 msgstr "Partinumrene på pakningene, når de er kjent."
 
+msgid "The lots of each product: the number and the expiry date printed on the bag or box."
+msgstr "Partiene av hvert produkt: nummeret og utløpsdatoen som står på sekken eller esken."
+
 msgid "The lower weight must be below the upper weight."
 msgstr "Den nedre vekten må være under den øvre vekten."
+
+msgid "The lowest and the highest pH drawn on a monitoring card, per water type."
+msgstr "Laveste og høyeste pH som tegnes på et overvåkingskort, per vanntype."
 
 msgid "The mail server did not finish in time: the mail may have gone out all the same."
 msgstr "E-postserveren ble ikke ferdig i tide: e-posten kan likevel ha gått ut."
 
 msgid "The mail server took no message."
 msgstr "E-postserveren tok ikke imot meldingen."
+
+msgid "The marks a sensor reading can carry, such as out of range, and which of them make it unusable."
+msgstr "Merkene en sensormåling kan ha, som utenfor måleområdet, og hvilke av dem som gjør den ubrukelig."
 
 msgid "The medicated feed came without its lot number or expiry"
 msgstr "Medisinfôret kom uten partinummer eller utløpsdato"
@@ -24475,6 +24762,11 @@ msgstr "Tilbakeholdelsestiden er ikke kontrollert."
 msgid "The medicines and vaccines the farm uses, with their withdrawal before harvest."
 msgstr "Legemidlene og vaksinene anlegget bruker, med tilbakeholdelsestiden før høsting."
 
+msgid ""
+"The medicines and vaccines the farm uses: active substance, strength, maker and whether a "
+"prescription is needed."
+msgstr "Legemidlene og vaksinene anlegget bruker: virkestoff, styrke, produsent og om de krever resept."
+
 msgid "The message had no device time: the time is when it was received."
 msgstr "Meldingen hadde ingen apparattid: tiden er når den ble mottatt."
 
@@ -24483,6 +24775,14 @@ msgstr "Meldingen er for stor"
 
 msgid "The message itself"
 msgstr "Selve meldingen"
+
+msgid ""
+"The message servers the sensor values come from: the address, the sign-in name and whether it is "
+"in use."
+msgstr "Meldingstjenerne sensorverdiene kommer fra: adressen, innloggingsnavnet og om den er i bruk."
+
+msgid "The messages people send each other: who and when. What they wrote is masked here."
+msgstr "Meldingene folk sender hverandre: hvem og når. Det de skrev, er maskert her."
 
 #, python-format
 msgid ""
@@ -24494,13 +24794,6 @@ msgstr ""
 
 msgid "The middle point"
 msgstr "Midtpunktet"
-
-msgid ""
-"The monitoring card templates: a name, the widgets of the card as a layout and the template its "
-"flip link shows. Three are built in and never change."
-msgstr ""
-"Malene for overvåkingskort: et navn, kortets elementer som et oppsett og malen byttelenken viser."
-" Tre er innebygd og endres aldri."
 
 #, python-format
 msgid "The month is not over: the days after %(day)s are not in the report yet."
@@ -24559,11 +24852,21 @@ msgid "The name the device or gateway signs in to the broker with. Letters, digi
 msgstr "Navnet apparatet eller gatewayen logger inn på brokeren med. Bare bokstaver, sifre og . _ @ -."
 
 msgid ""
-"The named wall screens of Monitoring: a name, the template its cards are drawn with by default, "
-"how wide its cards are and how often its screens ask."
+"The named places where water samples are taken: on a unit, a system or a piece of equipment, "
+"where water comes in, stays or leaves."
 msgstr ""
-"Overvåkingens navngitte veggskjermer: et navn, malen kortene tegnes med som standard, hvor brede "
-"kortene er og hvor ofte skjermene spør."
+"De navngitte stedene der vannprøver tas: på en enhet, et system eller utstyr, der vannet kommer "
+"inn, står eller går ut."
+
+msgid ""
+"The named wall screens of Monitoring: the name, how wide the cards are and how often the screen "
+"refreshes."
+msgstr ""
+"De navngitte veggskjermene i Overvåking: navnet, hvor brede kortene er, og hvor ofte skjermen "
+"oppdateres."
+
+msgid "The names sensor devices sign in with. Their secrets are stored unreadable and masked here."
+msgstr "Navnene sensorapparatene logger inn med. Hemmelighetene lagres uleselig og er maskert her."
 
 msgid ""
 "The need here less the batches named above: what confidential work you may not read adds or takes"
@@ -24607,6 +24910,9 @@ msgstr "Det nye karet ble slettet i mellomtiden."
 msgid "The newest %(shown)d are here; the older ones are kept."
 msgstr "De nyeste %(shown)d står her; de eldre er tatt vare på."
 
+msgid "The newest value of each sensor channel, and the last one that was stored."
+msgstr "Den nyeste verdien fra hver sensorkanal, og den siste som ble lagret."
+
 #, python-format
 msgid "The next meal on the Meal board: %(kilos)s, filled in below."
 msgstr "Neste måltid på Måltidstavlen: %(kilos)s, fylt inn nedenfor."
@@ -24616,6 +24922,9 @@ msgstr "Nitrogenfritt ekstrakt: det som er igjen når de andre delene er trukket
 
 msgid "The note is too long."
 msgstr "Merknaden er for lang."
+
+msgid "The notes people have written on a task; they are never changed or removed."
+msgstr "Notatene folk har skrevet på en oppgave; de endres eller fjernes aldri."
 
 #, python-format
 msgid ""
@@ -24630,6 +24939,9 @@ msgstr ""
 msgid "The number the company knows the person by."
 msgstr "Nummeret selskapet kjenner personen på."
 
+msgid "The numbered replicates of each experiment group."
+msgstr "De nummererte replikatene i hver forsøksgruppe."
+
 msgid ""
 "The office departments of the company, such as Finance. The production departments are under "
 "Production."
@@ -24641,20 +24953,6 @@ msgstr "Artskoden er tre store bokstaver, f.eks. SAL."
 #, python-format
 msgid "The official code of %(name)s is %(code)s."
 msgstr "Artskoden for %(name)s er %(code)s."
-
-msgid ""
-"The one row both Django and the ingest service read: the contract’s version, the configuration’s "
-"epoch and the time limits."
-msgstr ""
-"Den ene raden både Django og innhentingstjenesten leser: kontraktens versjon, konfigurasjonens "
-"epoke og tidsgrensene."
-
-msgid ""
-"The one row of scheduling limits and defaults (rest, breaks, daily and weekly hours, days in a "
-"row, working weekdays, punch window)."
-msgstr ""
-"Den ene raden med planleggingsgrenser og standarder (hvile, pauser, timer per dag og uke, dager "
-"på rad, arbeidsdager, stemplingsvindu)."
 
 msgid "The one variable the trial is judged on. Needed to start it."
 msgstr "Den ene variabelen forsøket bedømmes på. Trengs for å starte det."
@@ -24670,11 +24968,9 @@ msgid "The ordinary week, or the average week when the hours are averaged."
 msgstr "Den alminnelige uken, eller gjennomsnittsuken når timene gjennomsnittsberegnes."
 
 msgid ""
-"The ordinary working time of a kind of work (its week, over how many weeks it is averaged, its "
-"longest day), for the people who do not have the standard week."
-msgstr ""
-"Den alminnelige arbeidstiden for en type arbeid (uken, over hvor mange uker den "
-"gjennomsnittsberegnes, den lengste dagen), for dem som ikke har standarduken."
+"The ordinary working hours of a kind of work, for the people who do not have the company’s "
+"standard week."
+msgstr "Den alminnelige arbeidstiden for en type arbeid, for dem som ikke har selskapets standarduke."
 
 msgid ""
 "The origin, the species, the stage and the stocking date are the stocking’s: to change one, void "
@@ -24793,13 +25089,6 @@ msgid "The people in a group have its week and longest day; everyone else has th
 msgstr "Personene i en gruppe har gruppens uke og lengste dag; alle andre har standarduken over."
 
 msgid ""
-"The people of the company for HR: number, name (or the account that names them), type and the "
-"first and last day. No pay, bank or identity number is kept."
-msgstr ""
-"Selskapets folk for HR: nummer, navn (eller kontoen som navngir dem), type og første og siste "
-"dag. Det lagres ingen lønn, bank- eller identitetsnummer."
-
-msgid ""
 "The people of the experiment and their part; exactly one is the lead. Only people who can read "
 "Experiments are offered. The team is saved separately from the details."
 msgstr ""
@@ -24820,6 +25109,12 @@ msgstr "Folkene på teamet ditt vises her. Den som leder en avdeling ser folkene
 msgid "The people of your team who are planned today, on leave or here appear on this page."
 msgstr "Folk på teamet ditt som er planlagt i dag, på permisjon eller her vises på denne siden."
 
+msgid "The people to contact at each site: name, role, phone and e-mail."
+msgstr "Kontaktpersonene på hver lokalitet: navn, rolle, telefon og e-post."
+
+msgid "The people to contact at each supplier: name, role, phone and e-mail."
+msgstr "Kontaktpersonene hos hver leverandør: navn, rolle, telefon og e-post."
+
 msgid ""
 "The people to contact at the supplier: sales, orders, technical support, the vet on call. At most"
 " one can be the primary contact. Contacts are saved separately from the supplier details."
@@ -24829,6 +25124,18 @@ msgstr ""
 
 msgid "The people who can read Tasks and see the tanks of this experiment."
 msgstr "De som kan lese Oppgaver og ser karene i dette forsøket."
+
+msgid ""
+"The people who can sign in, with their account details. Passwords are stored unreadable and never"
+" shown."
+msgstr "Personene som kan logge inn, med kontoopplysningene sine. Passord lagres uleselig og vises aldri."
+
+msgid ""
+"The people who work for the company: number, name, kind of employment, first and last day. No "
+"pay, bank or identity number."
+msgstr ""
+"Personene som arbeider i selskapet: nummer, navn, ansettelsestype, første og siste dag. Ingen "
+"lønn, bankkonto eller personnummer."
 
 msgid ""
 "The people whose role holds Regulatory reports read these tanks too, by their code, with the "
@@ -24882,6 +25189,9 @@ msgstr "Utstyret dette apparatet er, hvis det er et utstyr på Utstyr-fanen."
 
 msgid "The pipe that lets water into a tank through distribution holes."
 msgstr "Røret som slipper vann inn i et kar gjennom fordelingshull."
+
+msgid "The places on each site where stock is kept: warehouses, silos, cold rooms and medicine cabinets."
+msgstr "Stedene på hver lokalitet der varer lagres: lagerbygninger, siloer, kjølerom og medisinskap."
 
 #, python-format
 msgid ""
@@ -24951,6 +25261,13 @@ msgstr ""
 "Den planlagte høstingen av %(unit)s %(date)s har ingen planlagte kilo (Drift › Høsting › "
 "Høsteplan)."
 
+msgid ""
+"The planned harvests and transports: which fish, which day, how many, where they go and who "
+"carries them."
+msgstr ""
+"Planlagte høstinger og transporter: hvilken fisk, hvilken dag, hvor mange, hvor den skal og hvem "
+"som frakter den."
+
 msgid "The planned slaughter is reported for each slaughter facility, not for a site:"
 msgstr "Planlagt slakting rapporteres for hvert slakteri, ikke for en lokalitet:"
 
@@ -24983,6 +25300,9 @@ msgstr "Punktene kan oppgis når profilen er opprettet."
 #, python-format
 msgid "The points of %(owner)s."
 msgstr "Punktene på %(owner)s."
+
+msgid "The points of each temperature profile: the water temperature expected at a fish weight."
+msgstr "Punktene i hver temperaturprofil: vanntemperaturen som ventes ved en fiskevekt."
 
 #, python-format
 msgid ""
@@ -25030,12 +25350,23 @@ msgstr "Preparatomtalen gir den for denne fisken"
 msgid "The production department belongs to another site."
 msgstr "Produksjonsavdelingen hører til en annen lokalitet."
 
+msgid "The production departments of each site, such as a hatchery hall, a nursery or a grow-out unit."
+msgstr ""
+"Produksjonsavdelingene på hver lokalitet, som en klekkerihall, en yngelavdeling eller en "
+"matfiskavdeling."
+
 msgid ""
 "The production fish or the cleaner fish beside them: each feed goes to its own fish. Left as the "
 "feed suits, it is the cleaner fish’s when the feed suits only them."
 msgstr ""
 "Produksjonsfisken eller rensefisken ved siden av: hvert fôr går til sin egen fisk. Står det til "
 "hva fôret passer for, går det til rensefisken når fôret bare passer for den."
+
+msgid "The production systems of each site: recirculating systems, ponds, cage lines and hatcheries."
+msgstr "Produksjonssystemene på hver lokalitet: resirkulerende systemer, dammer, merdrekker og klekkerier."
+
+msgid "The products the store keeps, each one a feed or a medicine."
+msgstr "Produktene på lageret, hvert av dem et fôr eller et legemiddel."
 
 msgid ""
 "The profile is assigned, so its points are fixed: the plans of the days it was read for keep "
@@ -25069,6 +25400,9 @@ msgid ""
 msgstr ""
 "Helligdagene etter norsk lov, regnet ut for året. Aftenene, som julaften, er ikke med: legg til "
 "dem selskapet gir fri, én for én."
+
+msgid "The pumps, filters, feeders, generators and other equipment of the production departments."
+msgstr "Pumper, filtre, fôrautomater, aggregater og annet utstyr i produksjonsavdelingene."
 
 #, python-format
 msgid ""
@@ -25209,6 +25543,9 @@ msgstr "Rapporten gjelder uken, måneden eller året denne dagen faller i."
 msgid "The report rule it affects"
 msgstr "Rapportregelen den gjelder"
 
+msgid "The reports and notices to the authorities, drafts and filed ones, with who filed them and when."
+msgstr "Rapportene og varslene til myndighetene, utkast og innsendte, med hvem som sendte dem inn og når."
+
 msgid "The request was approved."
 msgstr "Søknaden ble godkjent."
 
@@ -25296,6 +25633,9 @@ msgid "The rules mark %(count)d thing in what was copied: read it under the sche
 msgid_plural "The rules mark %(count)d things in what was copied: read them under the schedule."
 msgstr[0] "Reglene merker %(count)d ting i det som ble kopiert: les det under vaktplanen."
 msgstr[1] "Reglene merker %(count)d ting i det som ble kopiert: les dem under vaktplanen."
+
+msgid "The rules that plan tasks ahead: what, where, how often, and from which day to which."
+msgstr "Reglene som planlegger oppgaver framover: hva, hvor, hvor ofte, og fra og til hvilken dag."
 
 msgid "The safe zone lies in this band."
 msgstr "Den trygge sonen ligger i dette båndet."
@@ -25415,6 +25755,13 @@ msgstr ""
 "tekst): den blar heller om. Skjermens oppløsning leses fra skjermen selv. En skjerm og en avstand"
 " der ikke ett kort per side kan leses, avvises (en annen skjerm regnes som 16:9)."
 
+msgid ""
+"The sea lice counted in one cage on one day: how many fish were examined and how many lice of "
+"each stage were found."
+msgstr ""
+"Lakselus talt i én merd på én dag: hvor mange fisk som ble undersøkt, og hvor mange lus av hvert "
+"stadium som ble funnet."
+
 #, python-format
 msgid "The sea-lice count of %(date)s in %(unit)s would have no fish: void it first."
 msgstr "Lusetellingen %(date)s i %(unit)s ville stått uten fisk: annuller den først."
@@ -25425,6 +25772,13 @@ msgid ""
 msgstr ""
 "Lakselus-endepunktet har ikke PUT: en korrigering sendes på nytt som POST (om den erstatter uken "
 "eller dupliserer er ikke bekreftet)."
+
+msgid ""
+"The sea-lice limits and how many fish to examine, per area and weeks of the year, and a site’s "
+"own rules."
+msgstr ""
+"Lusegrensene og hvor mange fisk som skal undersøkes, per område og uker i året, og en lokalitets "
+"egne regler."
 
 msgid "The second assessment comes after the first: give both days."
 msgstr "Den andre vurderingen kommer etter den første: oppgi begge dagene."
@@ -25438,6 +25792,11 @@ msgstr "Frøet er et helt tall fra 0 til %(top)d."
 
 msgid "The sending was interrupted: the server stopped, or the mail server never answered."
 msgstr "Sendingen ble avbrutt: serveren stoppet, eller e-postserveren svarte aldri."
+
+msgid ""
+"The sensor devices, such as probes and controllers: the site they are at and how often they "
+"should send."
+msgstr "Sensorapparatene, som sonder og styringer: lokaliteten de er på, og hvor ofte de skal sende."
 
 msgid "The sensor rule no longer holds"
 msgstr "Sensorregelen slår ikke lenger til"
@@ -25632,6 +25991,9 @@ msgstr ""
 "Slakteriene høstet fisk går til, med godkjenningsnummer fra Mattilsynet: hver høsting til mat "
 "oppgir sitt slakteri."
 
+msgid "The slaughterhouses harvested fish go to: approval number, address, operator and status."
+msgstr "Slakteriene høstet fisk går til: godkjenningsnummer, adresse, driftsselskap og status."
+
 msgid "The snooze ended; the alarm is still open"
 msgstr "Slumringen er over; alarmen er fortsatt åpen"
 
@@ -25658,6 +26020,11 @@ msgstr "Artene det handler om, om noen."
 
 msgid "The species it takes. None ticked: it takes every species."
 msgstr "Artene det tar imot. Ingen avkrysset: det tar imot alle arter."
+
+msgid ""
+"The species the farm keeps: names, codes, the water they live in and the farm’s own assumptions "
+"for them."
+msgstr "Artene anlegget har: navn, koder, vannet de lever i, og anleggets egne forutsetninger for dem."
 
 msgid "The species the profile is for: it is assigned only to fish of this species."
 msgstr "Arten profilen er for: den tildeles bare fisk av denne arten."
@@ -25810,6 +26177,9 @@ msgstr ""
 "Karene, dammene og merdene fisken holdes i, hver i en produksjonsavdeling og, når den har et, i "
 "et system."
 
+msgid "The target of each batch: the average weight it is grown to before harvest."
+msgstr "Målet for hver fiskegruppe: gjennomsnittsvekten den skal nå før høsting."
+
 msgid ""
 "The target weight each batch is grown to for harvest. The estimated weight now is the feeding "
 "protocols’ estimate from the feedings recorded; the plan walks it forward a day at a time, every "
@@ -25896,6 +26266,9 @@ msgstr[0] ""
 msgstr[1] ""
 "Teksten i %(count)d dokumenter kunne ikke søkes i: ingen tekst ble lest fra PDF-ene, som ved "
 "skannede filer."
+
+msgid "The text of each page of the library’s PDF files, so that the library can be searched."
+msgstr "Teksten på hver side i bibliotekets PDF-filer, slik at det kan søkes i biblioteket."
 
 msgid ""
 "The time between clock-in and clock-out; breaks are not taken off. A night counts on the day it "
@@ -25994,6 +26367,16 @@ msgstr ""
 "Behandlingen med %(what)s fra %(date)s annulleres når du lagrer, og denne står i dens sted: en "
 "tilbakeholdelsestid blir ikke avbrutt."
 
+msgid ""
+"The treatments given to the fish: baths, medicated feed, vaccinations and treatments without "
+"medicine, with dose and dates."
+msgstr ""
+"Behandlingene fisken har fått: bad, medisinfôr, vaksinasjoner og behandlinger uten legemiddel, "
+"med dose og datoer."
+
+msgid "The trials: site, species, design, dates and status, and the templates new ones are copied from."
+msgstr "Forsøkene: lokalitet, art, design, datoer og status, og malene nye kopieres fra."
+
 msgid "The types with a yearly allowance."
 msgstr "Typene med en årlig kvote."
 
@@ -26029,6 +26412,9 @@ msgstr ""
 "Enheten vil holde grupper av én art med større vektforskjell enn arten tillater: de store fiskene"
 " utkonkurrerer de små ved fôringen. Kryss av bare når det er meningen, f.eks. de dagene før en "
 "sortering."
+
+msgid "The units fish are held in: tanks, ponds and cages, with their measures, water and status."
+msgstr "Enhetene fisken holdes i: kar, dammer og merder, med mål, vann og status."
 
 #, python-format
 msgid "The units take %(placed)s fish, but %(count)s arrive: the split must add up."
@@ -26066,6 +26452,9 @@ msgstr "Verdien mangler"
 msgid "The value is not a number"
 msgstr "Verdien er ikke et tall"
 
+msgid "The values a group can get: a feeding protocol for a diet, or a named value such as a dose."
+msgstr "Verdiene en gruppe kan få: en fôringsprotokoll for en diett, eller en navngitt verdi som en dose."
+
 msgid ""
 "The values above, field by field in the authority’s names, are on the print page: type them from "
 "there. What is recorded is exactly this content; if the records change before you record it, you "
@@ -26085,6 +26474,9 @@ msgstr "Verdiene som skal skrives"
 #, python-format
 msgid "The values used over the fish’s weight, drawn: %(protocol)s"
 msgstr "Verdiene som brukes over fiskens vekt, tegnet: %(protocol)s"
+
+msgid "The versions of the rows of the tables that keep their history, each with the time it applied."
+msgstr "Versjonene av radene i tabellene som tar vare på historikken, hver med tiden den gjaldt."
 
 msgid "The vet has set it: the product text gives none for these fish"
 msgstr "Veterinæren har satt den: preparatomtalen gir ingen for denne fisken"
@@ -26107,6 +26499,20 @@ msgid "The warnings changed since the form was shown: read them again, and tick 
 msgstr ""
 "Advarslene har endret seg siden skjemaet ble vist: les dem igjen, og kryss av i boksen for å "
 "fortsette."
+
+msgid ""
+"The warnings of a medicine withdrawal or a too short fast that somebody went on past when "
+"handling fish, as they were shown."
+msgstr ""
+"Advarslene om tilbakeholdelsestid eller for kort sulting som noen fortsatte tross da fisken ble "
+"håndtert, slik de ble vist."
+
+msgid ""
+"The warnings somebody went on past when a change moved a medicine withdrawal: fish freed, held "
+"again or harvested inside it."
+msgstr ""
+"Advarslene noen fortsatte tross da en endring flyttet en tilbakeholdelsestid: fisk frigitt, holdt"
+" igjen på nytt eller høstet i den."
 
 msgid "The warranty cannot end before the purchase date."
 msgstr "Garantien kan ikke slutte før kjøpsdatoen."
@@ -26136,6 +26542,13 @@ msgstr "Vannet %(time)s"
 
 msgid "The water cannot stand higher than the depth."
 msgstr "Vannet kan ikke stå høyere enn dybden."
+
+msgid ""
+"The water each species can be kept in: from which value each parameter is a warning and from "
+"which it is critical."
+msgstr ""
+"Vannet hver art kan holdes i: fra hvilken verdi hver parameter er en advarsel, og fra hvilken den"
+" er kritisk."
 
 msgid ""
 "The water each species is kept in. A value outside the warning bounds is a warning, outside the "
@@ -26179,6 +26592,11 @@ msgid ""
 "water."
 msgstr "Vannet i enhetene den gjelder for. En rad for enhetens vanntype går foran raden for alt vann."
 
+msgid ""
+"The water samples: what was measured at one place at one moment, such as temperature, oxygen and "
+"pH."
+msgstr "Vannprøvene: det som ble målt på ett sted på ett tidspunkt, som temperatur, oksygen og pH."
+
 msgid "The water surface when the pond is full."
 msgstr "Vannflaten når dammen er full."
 
@@ -26202,6 +26620,13 @@ msgstr ""
 "for rasjoner (Plattforminnstillinger). 0 til 40 °C."
 
 msgid ""
+"The water temperature expected as the fish grow, per species; used where none is measured and in "
+"the plans ahead."
+msgstr ""
+"Vanntemperaturen som ventes etter hvert som fisken vokser, per art; brukes der ingen er målt, og "
+"i planene framover."
+
+msgid ""
 "The water temperature the fish are expected to be kept at as they grow, per species: read where "
 "no temperature is measured, for today’s ration, past days and the plans ahead."
 msgstr ""
@@ -26213,6 +26638,9 @@ msgstr "Vannet mengdene gjelder: et kar eller et kretsløp. Tomt: bare dosene pe
 
 msgid "The water through the time"
 msgstr "Vannet gjennom tidsrommet"
+
+msgid "The ways an average weight can be measured, such as a sample weighed by hand or a camera."
+msgstr "Måtene en gjennomsnittsvekt kan måles på, som en prøve veid for hånd eller et kamera."
 
 msgid "The web server"
 msgstr "Nettserveren"
@@ -26244,6 +26672,13 @@ msgstr "Vekten ved utsett, dagen vises ikke, uten estimat siden"
 
 msgid "The weight as weighed, the day not shown, with no estimate since"
 msgstr "Den veide vekten, dagen vises ikke, uten estimat siden"
+
+msgid ""
+"The weight bands of each feeding table: from which to which fish weight, with the feed, the meals"
+" a day and the expected FCR."
+msgstr ""
+"Vektklassene i hver fôringstabell: fra og til hvilken fiskevekt, med fôret, måltider per dag og "
+"forventet FCR."
 
 msgid ""
 "The weight between two weighings is an estimate from the feed given. When the last measured "
@@ -27897,6 +28332,13 @@ msgstr "Opp til (g)"
 msgid "Up to date"
 msgstr "À jour"
 
+msgid ""
+"Up to which day the program is catching up on sensor days that were not closed in time; removed "
+"when that is done."
+msgstr ""
+"Til og med hvilken dag programmet tar igjen sondedager som ikke ble lukket i tide; fjernes når "
+"det er gjort."
+
 msgid "Upcoming"
 msgstr "Kommende"
 
@@ -28516,6 +28958,13 @@ msgstr ""
 "systemets maksimale biomasse eller det lokalitetens tillatelser gir rom for. Kryss av bare når "
 "det er meningen, f.eks. i noen dager før en deling. Avkryssingen lagres med operasjonen."
 
+msgid ""
+"What is known of each escape of fish: the cause, when it was found, the health of the fish and "
+"how many were recaptured."
+msgstr ""
+"Det som er kjent om hver rømming: årsaken, når den ble oppdaget, fiskens helse og hvor mange som "
+"ble gjenfanget."
+
 #, python-format
 msgid ""
 "What is left of lot %(lot)s of %(medicine)s after an earlier treatment is not kept for later use:"
@@ -28610,6 +29059,26 @@ msgstr ""
 msgid "What opens most"
 msgstr "Det som åpnes oftest"
 
+msgid "What people know, in their own words and with its source, and whether somebody has reviewed it."
+msgstr "Det folk vet, med egne ord og med kilde, og om noen har gjennomgått det."
+
+msgid ""
+"What people recorded in the store: each delivery, issue, write-off, return, transfer and count, "
+"with who and when."
+msgstr ""
+"Det folk har registrert på lageret: varemottak, uttak, kasseringer, returer, flyttinger og "
+"tellinger, med hvem og når."
+
+msgid ""
+"What people recorded of the fish: each stocking, death, weighing, move, grading and harvest, with"
+" who and when."
+msgstr ""
+"Det folk har registrert om fisken: hvert utsett, dødsfall, hver veiing, flytting, sortering og "
+"høsting, med hvem og når."
+
+msgid "What people wrote when they acknowledged an alarm: what they found or did."
+msgstr "Det folk skrev da de kvitterte for en alarm: hva de fant eller gjorde."
+
 msgid "What the authority said, and where (the mail, the page). Needed to mark it answered."
 msgstr "Hva myndigheten sa, og hvor (e-posten, siden). Trengs for å merke det som besvart."
 
@@ -28626,19 +29095,13 @@ msgstr ""
 "Det anleggets registre viser på karenes dager som opplegget ikke sa noe om. Ingenting nektes på "
 "grunn av et opplegg: dette er fakta å lese."
 
-msgid ""
-"What the ingest service has seen of each sensor device: its last message and how many it took, "
-"took late, could not store or ignored."
-msgstr ""
-"Hva innhentingstjenesten har sett fra hvert sensorapparat: siste melding og hvor mange den tok "
-"imot, tok imot sent, ikke kunne lagre eller ignorerte."
+msgid "What the farm’s server said of itself at its last check: backups, disk and services."
+msgstr "Det anleggets server sa om seg selv ved siste kontroll: sikkerhetskopier, disk og tjenester."
 
 msgid ""
-"What the ingest service remembers of each sensor channel: its last value, the last stored value "
-"the deadband is measured from and the values not stored since."
-msgstr ""
-"Hva innhentingstjenesten husker om hver sensorkanal: siste verdi, den sist lagrede verdien "
-"dødbåndet måles fra, og verdiene som ikke er lagret siden."
+"What the groups of an experiment differ in: the diet, or another thing such as temperature or "
+"density."
+msgstr "Det gruppene i et forsøk skiller seg på: dietten, eller noe annet som temperatur eller tetthet."
 
 msgid ""
 "What the kit or the laboratory reports. As PO₄ the number is 3.07 times the number as P: it is "
@@ -28737,6 +29200,13 @@ msgid "What was out of step"
 msgstr "Hva som ikke stemte"
 
 msgid ""
+"What was seen or found of the fish’s health on a site: observations, visits, lab results and "
+"rises in mortality."
+msgstr ""
+"Det som er sett eller funnet om fiskens helse på en lokalitet: observasjoner, besøk, "
+"laboratoriesvar og økt dødelighet."
+
+msgid ""
 "What was seen, found or advised about the fish's health: observations, vet and fish-health "
 "visits, lab results and rises in mortality."
 msgstr ""
@@ -28778,8 +29248,12 @@ msgstr ""
 "Når et legemiddel mot lakselus bare gis i noen av lokalitetens enheter: hvorfor det åpenbart er "
 "unødvendig i de andre (lakselusforskriften § 9)."
 
-msgid "When a person says they left, for a clock-out they forgot: read by who closes the stretch."
-msgstr "Når en person oppgir å ha gått, for en glemt utstempling: leses av den som lukker oppmøtet."
+msgid ""
+"When a person says they left, after forgetting to clock out; whoever closes the attendance record"
+" reads it."
+msgstr ""
+"Når en person oppgir å ha gått, etter å ha glemt å stemple ut; den som lukker "
+"oppmøteregistreringen, leser det."
 
 msgid ""
 "When a probe’s daily mean and the same day’s water samples differ by more than this, the "
@@ -28790,6 +29264,16 @@ msgstr ""
 
 msgid "When a recapture starts and when it ends"
 msgstr "Når en gjenfangst starter og når den slutter"
+
+msgid ""
+"When a sensor needs a look: no fresh value, device offline, a value too high or too low, or one "
+"changing too fast."
+msgstr ""
+"Når en sensor må ses til: ingen fersk verdi, apparat frakoblet, for høy eller lav verdi, eller en"
+" som endrer seg for raskt."
+
+msgid "When an alarm went on to the next people because nobody had acknowledged it in time."
+msgstr "Når en alarm gikk videre til de neste fordi ingen hadde kvittert i tide."
 
 msgid ""
 "When an oxygen is typed in mg/L and in % and the two disagree by more than this at the sample’s "
@@ -28805,6 +29289,16 @@ msgstr "Når og hvem"
 
 msgid "When did you leave?"
 msgstr "Når gikk du?"
+
+msgid "When each alarm ended, and why."
+msgstr "Når hver alarm sluttet, og hvorfor."
+
+msgid ""
+"When each sensor device last sent something, and how many of its messages were taken, came late "
+"or could not be stored."
+msgstr ""
+"Når hvert sensorapparat sist sendte noe, og hvor mange av meldingene som ble tatt imot, kom sent "
+"eller ikke kunne lagres."
 
 msgid "When it happened, on the clock of the site; empty: now. The days before keep the water they had."
 msgstr "Når det skjedde, etter klokken på anlegget; tomt: nå. Dagene før beholder vannet de hadde."
@@ -28844,6 +29338,11 @@ msgstr "Når oksygenets temperatur ble målt"
 msgid "When the pH scale was changed"
 msgstr "Da pH-skalaen ble endret"
 
+msgid ""
+"When the program found and repaired a mismatch in its lists of open alarms and waiting sensor "
+"events."
+msgstr "Når programmet fant og rettet et avvik i listene over åpne alarmer og ventende sensorhendelser."
+
 msgid "When this is a part of other equipment, e.g. the pump of a filter unit."
 msgstr "Når dette er en del av annet utstyr, f.eks. pumpen i en filterenhet."
 
@@ -28874,18 +29373,21 @@ msgstr ""
 "Hvor en PLC eller feltbuss holder verdien, som JSON. Modbus: unit_id, function, register; S7: db,"
 " offset; OPC UA: node_id; MQTT: ingenting."
 
-msgid ""
-"Where a water sample is taken: a named place on one unit, one system’s loop or one piece of "
-"equipment, of a kind that says whether it sees the stream in, the water within or the stream out."
-msgstr ""
-"Hvor en vannprøve tas: et navngitt sted på én enhet, ett systems kretsløp eller ett utstyr, av en"
-" type som sier om det ser strømmen inn, vannet inni eller strømmen ut."
-
 msgid "Where each channel goes"
 msgstr "Hvor hver kanal havner"
 
+msgid ""
+"Where each harvest went: the slaughter facility, who carried the fish and on which vessel or "
+"vehicle."
+msgstr "Hvor hver høsting gikk: slakteriet, hvem som fraktet fisken, og med hvilken båt eller bil."
+
 msgid "Where each person works from a day: one department, production or office, and the title."
 msgstr "Hvor hver person arbeider fra en dag: én avdeling, produksjon eller kontor, og tittelen."
+
+msgid ""
+"Where each sensor channel measures, and from when to when: a sampling point, a system or a piece "
+"of equipment."
+msgstr "Hvor hver sensorkanal måler, og fra når til når: et prøvepunkt, et system eller en utstyrsenhet."
 
 msgid ""
 "Where each widget sits on the card’s 12 columns. The frame of a card (the unit, its state and "
@@ -28909,6 +29411,13 @@ msgstr "Hvor den kommer fra"
 
 msgid "Where it stands"
 msgstr "Status"
+
+msgid ""
+"Where live fish delivered out of the company went: who received them and, if there is one, the "
+"receiving site’s number."
+msgstr ""
+"Hvor levende fisk levert ut av selskapet gikk: hvem som mottok den, og mottakerens "
+"lokalitetsnummer hvis det finnes."
 
 msgid "Where the counts come from: the old system’s export, a count sheet, a delivery note."
 msgstr "Hvor tallene kommer fra: eksporten fra det gamle systemet, et telleskjema, en følgeseddel."
@@ -28983,6 +29492,16 @@ msgstr "Om en person som har glemt å stemple ut, har gått hjem: personen blir 
 msgid "Whether it applies to the permit and county of the farm is unknown (Q9). Not built."
 msgstr "Om den gjelder for anleggets tillatelse og fylke er ukjent (Q9). Ikke bygget."
 
+msgid "Whether the part of the program that watches for alarms is running, and when it last looked."
+msgstr "Om den delen av programmet som ser etter alarmer, kjører, og når den sist så etter."
+
+msgid ""
+"Whether the service that receives sensor values is running and connected, and how many messages "
+"wait or were lost."
+msgstr ""
+"Om tjenesten som tar imot sensorverdier, kjører og er tilkoblet, og hvor mange meldinger som "
+"venter eller gikk tapt."
+
 msgid ""
 "Whether the water of its units comes back to them (recirculating) or passes each tank once and "
 "leaves (flow-through). It decides whether a salinity measured in the system counts for its units "
@@ -28996,8 +29515,18 @@ msgstr ""
 "riktig salinitet. Ikke oppgitt: salt regnes som å nå alle enhetene, og ingen salinitet i systemet"
 " gjelder for dem."
 
+msgid "Which alarm is told to which person, in which way, and since when it was ready to be sent."
+msgstr "Hvilken alarm som varsles til hvilken person, på hvilken måte, og når den var klar til å sendes."
+
 msgid "Which alarms"
 msgstr "Hvilke alarmer"
+
+msgid ""
+"Which card template a unit gets on Monitoring: a rule for one unit, system, species or kind, or "
+"one rule for all."
+msgstr ""
+"Hvilken kortmal en enhet får i Overvåking: en regel for én enhet, ett system, én art eller type, "
+"eller én regel for alle."
 
 #. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
 #. and sources.
@@ -29009,14 +29538,25 @@ msgstr ""
 " en genetisk årsak? Og fisk som avlives ved sortering fordi den er liten, misdannet eller vokser "
 "dårlig?"
 
+msgid "Which diet or other value each group of an experiment gets."
+msgstr "Hvilken diett eller annen verdi hver gruppe i et forsøk får."
+
 msgid "Which feed every batch will eat, when it runs out and when to order it:"
 msgstr "Hvilket fôr hver fiskegruppe skal spise, når det går tomt og når det må bestilles:"
+
+msgid "Which feeding protocol applies to which unit or batch, and from which to which day."
+msgstr ""
+"Hvilken fôringsprotokoll som gjelder for hvilken enhet eller fiskegruppe, og fra og til hvilken "
+"dag."
 
 msgid "Which feeding protocol feeds which fish, from which day."
 msgstr "Hvilken fôringsprotokoll som fôrer hvilken fisk, fra hvilken dag."
 
 msgid "Which medicine"
 msgstr "Hvilket legemiddel"
+
+msgid "Which medicine taken from the store went to which treatment."
+msgstr "Hvilket legemiddel fra lageret som gikk til hvilken behandling."
 
 msgid ""
 "Which medicine? If it is not in the list, add it in Reference data › Medicines first, or answer "
@@ -29025,8 +29565,14 @@ msgstr ""
 "Hvilket legemiddel? Er det ikke i listen, legg det først til i Referansedata › Legemidler, eller "
 "svar «Ikke kjent» til det er der."
 
+msgid "Which of the authority’s categories each cause of loss is reported under."
+msgstr "Hvilken av myndighetens kategorier hver tapsårsak rapporteres under."
+
 msgid "Which of the eight colours of the schedule the shift is shown in, 1 to 8."
 msgstr "Hvilken av de åtte fargene i planen skiftet vises i, 1 til 8."
+
+msgid "Which part of an experiment was shared with whom outside its team, for how long and why."
+msgstr "Hvilken del av et forsøk som er delt med hvem utenfor teamet, hvor lenge og hvorfor."
 
 msgid ""
 "Which people, experiments and conversations are seen on a page depends on the person too: whom "
@@ -29037,6 +29583,9 @@ msgstr ""
 
 msgid "Which permissions each role allows."
 msgstr "Hvilke tillatelser hver rolle gir."
+
+msgid "Which record each sent form made, so that the same form sent twice makes only one."
+msgstr "Hvilken post hvert innsendte skjema laget, slik at samme skjema sendt to ganger bare gir én."
 
 msgid "Which roles each user has."
 msgstr "Hvilke roller hver bruker har."
@@ -29060,21 +29609,56 @@ msgstr "Hvilke arter hvert dokument i biblioteket handler om."
 msgid "Which species each slaughter facility takes."
 msgstr "Hvilke arter hvert slakteri tar imot."
 
+msgid "Which species, life stages and fish weights each feed suits."
+msgstr "Hvilke arter, livsstadier og fiskevekter hvert fôr passer for."
+
+msgid "Which system each system was part of, and from when to when."
+msgstr "Hvilket system hvert system var en del av, og fra når til når."
+
+msgid "Which system each unit was in, and from when to when."
+msgstr "Hvilket system hver enhet var i, og fra når til når."
+
+msgid ""
+"Which systems each piece of equipment serves, with its role there and how critical it is to the "
+"system (1 to 5)."
+msgstr ""
+"Hvilke systemer hver utstyrsenhet betjener, med rollen den har der og hvor kritisk den er for "
+"systemet (1 til 5)."
+
+msgid "Which tables keep every earlier version of their rows, and since when."
+msgstr "Hvilke tabeller som tar vare på alle tidligere versjoner av radene sine, og siden når."
+
+msgid "Which tank is booked to which replicate of an experiment, and for which days."
+msgstr "Hvilket kar som er booket til hvilket replikat i et forsøk, og for hvilke dager."
+
 msgid "Which temperature profile applies to which fish, from which day."
 msgstr "Hvilken temperaturprofil som gjelder hvilken fisk, fra hvilken dag."
 
-msgid ""
-"Which template a unit’s card gets: a rule for one unit, system, system type, species or kind of "
-"unit, or the one rule for every unit."
+msgid "Which temperature profile applies to which unit or batch, and from which to which day."
 msgstr ""
-"Hvilken mal en enhets kort får: en regel for én enhet, ett system, én systemtype, én art eller én"
-" type enhet, eller den ene regelen for alle enheter."
+"Hvilken temperaturprofil som gjelder for hvilken enhet eller fiskegruppe, og fra og til hvilken "
+"dag."
+
+msgid ""
+"Which units are on each monitoring board, and the card template of a unit when it is not the "
+"board’s own."
+msgstr ""
+"Hvilke enheter som er på hvert overvåkingspanel, og kortmalen til en enhet når den ikke er "
+"panelets egen."
 
 msgid "Which units each health event concerns; none for the whole site."
 msgstr "Hvilke enheter hver helsehendelse gjelder; ingen for hele lokaliteten."
 
 msgid "Which units each treatment was given in."
 msgstr "Hvilke enheter hver behandling ble gitt i."
+
+msgid "Which units were used at reduced capacity in a month, for the monthly biomass report."
+msgstr ""
+"Hvilke enheter som ble brukt med redusert kapasitet i en måned, til den månedlige "
+"biomasserapporten."
+
+msgid "Which whole system is booked to which replicate of an experiment, and for which days."
+msgstr "Hvilket helt system som er booket til hvilket replikat i et forsøk, og for hvilke dager."
 
 #. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
 #. and sources.
@@ -29093,6 +29677,16 @@ msgstr "Hvem"
 msgid "Who can read every name: %(names)s"
 msgstr "Disse kan lese alle navnene: %(names)s"
 
+msgid "Who confirmed having seen that sensor messages were lost, when, and how many they were."
+msgstr "Hvem som bekreftet å ha sett at sensormeldinger gikk tapt, når, og hvor mange det var."
+
+msgid ""
+"Who did what to which record, and when. Nobody can edit it. What was changed is read on the "
+"Activity log page."
+msgstr ""
+"Hvem som gjorde hva med hvilken post, og når. Ingen kan redigere det. Hva som ble endret, leses "
+"på siden Aktivitetslogg."
+
 msgid ""
 "Who does it: active users who can read Tasks. Each of them sees it, and any of them can start and"
 " complete it."
@@ -29100,8 +29694,17 @@ msgstr ""
 "Hvem som gjør den: aktive brukere som kan lese Oppgaver. Alle ser den, og hvem som helst av dem "
 "kan starte og fullføre den."
 
+msgid "Who each task is for."
+msgstr "Hvem hver oppgave er til."
+
+msgid "Who ended the snooze of an alarm early, and when."
+msgstr "Hvem som avsluttet slumringen av en alarm før tiden, og når."
+
 msgid "Who got most notifications"
 msgstr "Hvem fikk flest varsler"
+
+msgid "Who is a member of each conversation, who owns a channel, and how far each person has read."
+msgstr "Hvem som er medlem av hver samtale, hvem som eier en kanal, og hvor langt hver person har lest."
 
 msgid ""
 "Who is at another site today: each person stands under the site they are placed at, and who is "
@@ -29120,6 +29723,16 @@ msgstr ""
 "Hvem som er her uten å ha stemplet inn. De som er planlagt nå og ikke har stemplet inn, står "
 "under hver lokalitet: ingen vet om de er her."
 
+msgid "Who is in the team of each experiment, and in which role."
+msgstr "Hvem som er med i teamet for hvert forsøk, og i hvilken rolle."
+
+msgid ""
+"Who is told of which alarms: by site, department and severity, at which step, how, and whether "
+"only while on shift."
+msgstr ""
+"Hvem som varsles om hvilke alarmer: etter lokalitet, avdeling og alvorlighet, på hvilket trinn, "
+"hvordan, og om bare på skift."
+
 msgid "Who it goes back to."
 msgstr "Hvem det går tilbake til."
 
@@ -29132,8 +29745,14 @@ msgstr "Hvem som har sett"
 msgid "Who may read it"
 msgstr "Hvem som kan lese det"
 
+msgid "Who read which confidential record, when and on which page."
+msgstr "Hvem som leste hvilken konfidensiell post, når og på hvilken side."
+
 msgid "Who received them: the customer or the receiving site."
 msgstr "Hvem som mottok dem: kunden eller mottakslokaliteten."
+
+msgid "Who said they had seen an alarm, and when."
+msgstr "Hvem som sa at de hadde sett en alarm, og når."
 
 msgid ""
 "Who signed in with this account, was refused or signed out, the newest first (at most 50), as "
@@ -29143,6 +29762,11 @@ msgstr ""
 "Hvem som logget inn med denne kontoen, ble avvist eller logget ut, de nyeste først (høyst 50), så"
 " lenge Plattforminnstillinger › Innlogging beholder det. Feil passord fra en nettleser som er ny "
 "for personen, kan være noen andre som prøver."
+
+msgid ""
+"Who snoozed an open alarm, until when and why. The alarm stays, but nobody is told of it "
+"meanwhile."
+msgstr "Hvem som slumret en åpen alarm, til når og hvorfor. Alarmen står, men ingen varsles om den imens."
 
 msgid ""
 "Who sold the fish: a supplier of live fish and eggs (Purchasing › Suppliers); none for the own "
@@ -29156,6 +29780,9 @@ msgstr "Hvem solgte fisken?"
 
 msgid "Who supplied it is not said: the treatment is saved and marked until it is completed."
 msgstr "Hvem som leverte det er ikke oppgitt: behandlingen lagres og merkes til det er fullført."
+
+msgid "Who the tasks of each recurring task are for."
+msgstr "Hvem oppgavene fra hver gjentakende oppgave er til."
 
 msgid "Who weighs"
 msgstr "Hvem veier"
@@ -29545,6 +30172,9 @@ msgstr "År"
 msgid "Year class"
 msgstr "Årsklasse"
 
+msgid "Yearly duties done outside this program, per site: the day and the authority’s reference."
+msgstr "Årlige plikter utført utenfor dette programmet, per lokalitet: dagen og myndighetens referanse."
+
 msgid "Yearly duties: due soon this many days before"
 msgstr "Årlige plikter: forfaller snart så mange dager før"
 
@@ -29841,6 +30471,9 @@ msgstr "en verdi diagrammet trenger, mangler"
 msgid "a weighing, the day not shown"
 msgstr "en veiing, dagen vises ikke"
 
+msgid "account e-mails"
+msgstr "e-poster for kontoer"
+
 msgid "acknowledged loss of kept messages"
 msgstr "bekreftet tap av beholdte meldinger"
 
@@ -29938,7 +30571,7 @@ msgid "alarm severity rule"
 msgstr "alarmregel"
 
 msgid "alarm severity rules"
-msgstr "alarmregler"
+msgstr "alarmregler per alvorlighet"
 
 msgid "alarm snooze"
 msgstr "alarmslumring"
@@ -30305,6 +30938,9 @@ msgstr "tapsårsak"
 msgid "causes of loss"
 msgstr "tapsårsaker"
 
+msgid "change counters"
+msgstr "endringstellere"
+
 #, python-format
 msgid "changed %(moment)s"
 msgstr "endret %(moment)s"
@@ -30332,6 +30968,9 @@ msgstr "kanaler"
 
 msgid "chosen for this card on the board"
 msgstr "valgt for dette kortet på panelet"
+
+msgid "chosen languages"
+msgstr "valgte språk"
 
 msgid "chosen on this page"
 msgstr "valgt på denne siden"
@@ -31319,6 +31958,9 @@ msgstr "linje fra serveren"
 msgid "lines of the server"
 msgstr "linjer fra serveren"
 
+msgid "links kept for a restore"
+msgstr "koblinger tatt vare på for gjenoppretting"
+
 msgid "listening to a device"
 msgstr "lytting til et apparat"
 
@@ -31958,6 +32600,12 @@ msgstr "meldingsformat"
 msgid "payload formats"
 msgstr "meldingsformater"
 
+msgid "people a recurring task is for"
+msgstr "ansvarlige for gjentakende oppgaver"
+
+msgid "people a task is for"
+msgstr "ansvarlige for oppgaver"
+
 msgid "placement"
 msgstr "plassering"
 
@@ -32077,6 +32725,9 @@ msgstr "gjentakende"
 
 msgid "recurring task"
 msgstr "gjentakende oppgave"
+
+msgid "recurring task checklist lines"
+msgstr "sjekklistelinjer i gjentakende oppgaver"
 
 msgid "recurring tasks"
 msgstr "gjentakende oppgaver"
@@ -32226,6 +32877,9 @@ msgstr "sensoravlesninger"
 msgctxt "alarm step"
 msgid "sensor rules"
 msgstr "sensorregler"
+
+msgid "sent forms"
+msgstr "innsendte skjemaer"
 
 msgid "shared a unit"
 msgstr "delte en enhet"
@@ -32406,6 +33060,12 @@ msgstr "målet er nådd"
 
 msgid "task"
 msgstr "oppgave"
+
+msgid "task checklist lines"
+msgstr "sjekklistelinjer i oppgaver"
+
+msgid "task notes"
+msgstr "notater på oppgaver"
 
 msgid "tasks"
 msgstr "oppgaver"

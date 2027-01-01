@@ -4,7 +4,7 @@
       "app": "alarms",
       "model": "AcknowledgementNote",
       "table": "alarm_acknowledgement_notes",
-      "description": "What a person wrote about the alarm they acknowledged (what they found or did), with the press or later; never asked for.",
+      "description": "What people wrote when they acknowledged an alarm: what they found or did.",
       "columns": [
         {
           "name": "id",
@@ -254,7 +254,7 @@
       "app": "alarms",
       "model": "Acknowledgement",
       "table": "alarm_acknowledgements",
-      "description": "A person said they saw an alarm: when, from which device (the id the app sends; empty from the console) and app ('console' from the web pages; the app's name and version later), and the notification they answered, if any.",
+      "description": "Who said they had seen an alarm, and when.",
       "columns": [
         {
           "name": "id",
@@ -517,7 +517,7 @@
       "app": "alarms",
       "model": "AlarmClearance",
       "table": "alarm_clearances",
-      "description": "When an alarm stopped holding: the sensor rule's event closed, or a fresh water value is back inside the limits (a value that only goes stale never clears it).",
+      "description": "When each alarm ended, and why.",
       "columns": [
         {
           "name": "alarm_id",
@@ -671,7 +671,7 @@
       "app": "alarms",
       "model": "ParameterDeadband",
       "table": "alarm_deadbands",
-      "description": "How far past its limit a water value must come back before an alarm on it clears (in the parameter's unit), so a value at the limit does not raise and clear over and over: the limit is judged on the value moved by the deadband toward danger, by the same judgement (farm/water/evaluate.py).",
+      "description": "How far back inside its limit a water value must come before its alarm ends, per parameter.",
       "columns": [
         {
           "name": "id",
@@ -1017,7 +1017,7 @@
       "app": "alarms",
       "model": "DeliveryAttempt",
       "table": "alarm_delivery_attempts",
-      "description": "A transport took a notification (sent) or failed to (failed, with what it said), or a flood message to the same person covered it (grouped: alarms/floods.py).",
+      "description": "Each try at sending an alarm to a person: whether it went through, or what went wrong.",
       "columns": [
         {
           "name": "id",
@@ -1243,7 +1243,7 @@
       "app": "alarms",
       "model": "Escalation",
       "table": "alarm_escalations",
-      "description": "The alarm went on to `level` because nobody had acknowledged it in the platform owner's escalation time after the level before was notified (or at once, when nobody could be notified there).",
+      "description": "When an alarm went on to the next people because nobody had acknowledged it in time.",
       "columns": [
         {
           "name": "id",
@@ -1408,7 +1408,7 @@
       "app": "alarms",
       "model": "Notification",
       "table": "alarm_notifications",
-      "description": "The outbox: one alarm for one person through one channel at one level, queued by the alarm pass.",
+      "description": "Which alarm is told to which person, in which way, and since when it was ready to be sent.",
       "columns": [
         {
           "name": "id",
@@ -1754,7 +1754,7 @@
       "app": "alarms",
       "model": "OpenAlarm",
       "table": "alarm_open",
-      "description": "An alarm that has not cleared: the open alarms' own queue, one row each, kept by the database (alarms 0025: a trigger adds the alarms written, one removes those whose clearance is written, whoever writes), so what reads the open alarms reads what is open, however long the history (`OPEN`).",
+      "description": "The alarms that have not ended yet.",
       "columns": [
         {
           "name": "alarm_id",
@@ -1820,7 +1820,7 @@
       "app": "alarms",
       "model": "OutboxEntry",
       "table": "alarm_outbox",
-      "description": "A notification still to be sent: the outbox's queue (alarms/outbox.py), written with the notification (services.queue_many) and removed once it is sent, covered by a flood message, or given up, so a round reads only what is waiting, however long the history.",
+      "description": "The alarm messages still waiting to be sent.",
       "columns": [
         {
           "name": "notification_id",
@@ -1894,7 +1894,7 @@
       "app": "alarms",
       "model": "AlarmQueueRepair",
       "table": "alarm_queue_repairs",
-      "description": "A repair of the alarms' two queues (OpenAlarm, UnmirroredEvent), found out of step with what they stand for by the alarm worker's scheduled check (alarms/services.py `repair_queues`, the check of alarms.W001 and W002): what it found, by queue and kind, and when.",
+      "description": "When the program found and repaired a mismatch in its lists of open alarms and waiting sensor events.",
       "columns": [
         {
           "name": "id",
@@ -2034,7 +2034,7 @@
       "app": "alarms",
       "model": "RecipientRule",
       "table": "alarm_recipient_rules",
-      "description": "Who is notified of which alarms: on a site (or every site) and a production department (or every one), of at least a severity, at a level (0 is notified when the alarm opens; level 1 when nobody acknowledged level 0 in the platform owner's escalation time, and so on), one role or one person, through a channel, and only while on shift when ticked (the HR roster: a person without an employee record is never on shift).",
+      "description": "Who is told of which alarms: by site, department and severity, at which step, how, and whether only while on shift.",
       "columns": [
         {
           "name": "id",
@@ -2573,7 +2573,7 @@
       "app": "alarms",
       "model": "SeverityPolicy",
       "table": "alarm_severity_policies",
-      "description": "How an alarm of a severity behaves, one row per severity (a person with the right edits them, every change logged): how long a condition must hold before the alarm is raised and how long it must be over before it clears (in data time, so a restart loses nothing), how long a level waits for an acknowledgement before the next level is notified, and how many times a failing transport is tried with one notification, and how long apart.",
+      "description": "How alarms of each severity behave: how long before one is raised, goes on to the next people or is sent again.",
       "columns": [
         {
           "name": "id",
@@ -3262,7 +3262,7 @@
       "app": "alarms",
       "model": "AlarmShelveEnd",
       "table": "alarm_shelve_ends",
-      "description": "A person ended a snooze before its time.",
+      "description": "Who ended the snooze of an alarm early, and when.",
       "columns": [
         {
           "name": "shelve_id",
@@ -3402,7 +3402,7 @@
       "app": "alarms",
       "model": "AlarmShelve",
       "table": "alarm_shelves",
-      "description": "A person snoozed an open alarm (ISA-18.2 shelving; owner decision Q5): from `shelved_at` until `until`, for `reason`.",
+      "description": "Who snoozed an open alarm, until when and why. The alarm stays, but nobody is told of it meanwhile.",
       "columns": [
         {
           "name": "id",
@@ -3614,7 +3614,7 @@
       "app": "alarms",
       "model": "AlarmSubjectState",
       "table": "alarm_subject_state",
-      "description": "The one mutable row of an alarm subject (a unit's parameter at a level: `water:unit:<unit>:<slot>:<severity>`, never the point that stands for the unit, so a point replaced keeps the subject: cross review F7; or one of the alarm system's own, `system:<name>`): the timers of its lifecycle, kept in the database so a restart loses none: since when the condition holds without an alarm yet (the on-delay, counted from the first offending value's time), since when it is over while the alarm is open (the off-delay), the time of the last value that held it, whether the unit's own value held it, and the alarm open now.",
+      "description": "Since when something watched has been wrong, or right again, while the program waits before it raises or ends an alarm.",
       "columns": [
         {
           "name": "key",
@@ -3787,7 +3787,7 @@
       "app": "alarms",
       "model": "UnmirroredEvent",
       "table": "alarm_unmirrored_events",
-      "description": "A sensor rule's event that no alarm mirrors yet: the mirror's own queue, one row each, kept by the database (alarms 0026: a trigger adds the events written that no alarm names, one removes them when their alarm is written, one when an event is deleted, whoever writes), so the pass's mirror (alarms/sources.py `sensor_events`) reads the events still to mirror, never every sensor event and every alarm ever recorded (review 3, M1).",
+      "description": "Sensor alarm events that have not become an alarm yet.",
       "columns": [
         {
           "name": "event_id",
@@ -3853,7 +3853,7 @@
       "app": "alarms",
       "model": "AlarmWorkerStatus",
       "table": "alarm_worker_status",
-      "description": "The alarm worker's own row (alarms/worker.py; one per worker name, written only by the worker that holds the lock): whether it runs, when it last looked (`heartbeat_at`), when it last finished a pass and a pass with no failed step, how long that took, what failed, and the age after which the pages and the health check call the alarms unchecked (`stale_after_seconds`, the worker's own setting, so a reader needs no setting of its own).",
+      "description": "Whether the part of the program that watches for alarms is running, and when it last looked.",
       "columns": [
         {
           "name": "name",
@@ -4377,7 +4377,7 @@
       "app": "alarms",
       "model": "Alarm",
       "table": "alarms",
-      "description": "One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEvent, which the sensors' check keeps), or a water value past a species' limit at a sampling point (`point`; none for a unit read at its system's probes where the system has no loop point: alarms/sources.py `_water_subjects`).",
+      "description": "Every alarm there has been: what was wrong, where, how serious it was and when it began.",
       "columns": [
         {
           "name": "id",
@@ -4872,7 +4872,7 @@
       "app": "core",
       "model": "AccountMail",
       "table": "account_mails",
-      "description": "The account e-mails the platform sends: the invitation a new person gets, each time the admin sends it again, and every password reset.",
+      "description": "The e-mails sent for accounts, invitations and password resets: to whom, and whether they went out.",
       "columns": [
         {
           "name": "id",
@@ -5209,7 +5209,7 @@
       "app": "core",
       "model": "AuditLog",
       "table": "audit_log",
-      "description": "Who did what to which record, with old and new values.",
+      "description": "Who did what to which record, and when. Nobody can edit it. What was changed is read on the Activity log page.",
       "columns": [
         {
           "name": "id",
@@ -5681,6 +5681,7 @@
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
         "knowledge/tests/test_source_changes.py",
+        "messaging/tests/test_pages.py",
         "messaging/tests/test_services.py",
         "inventory/tests/test_delivery_acks.py",
         "inventory/tests/test_draw_dose.py",
@@ -5802,7 +5803,7 @@
       "app": "core",
       "model": "AccessEvent",
       "table": "core_access_events",
-      "description": "Who read which confidential record, when and how: the one read log (the activity log is for changes).",
+      "description": "Who read which confidential record, when and on which page.",
       "columns": [
         {
           "name": "id",
@@ -6082,7 +6083,7 @@
       "app": "core",
       "model": "DetachedLink",
       "table": "core_detached_links",
-      "description": "A link a delete cleared on a record that stays (SET_NULL, core.softdelete.execute), kept so that the restore of that delete puts it back (core.softdelete.restore; behaviour catalogue 2-G9: a system's units had to be put back into it by hand, one by one): the record (its model, as app_label.model_name, and its id), the link, what it pointed at, and the delete's moment, by which the restore finds it.",
+      "description": "The links a deletion cut on records that stayed, kept so that a restore can put them back.",
       "columns": [
         {
           "name": "id",
@@ -6297,7 +6298,7 @@
       "app": "core",
       "model": "KeptTable",
       "table": "core_kept_tables",
-      "description": "Since when a kept table's versions are kept (core.versions): the moment of the migration that made its triggers (core.operations.version_triggers) and gave its rows their first versions (core.operations.KeepVersions).",
+      "description": "Which tables keep every earlier version of their rows, and since when.",
       "columns": [
         {
           "name": "table_name",
@@ -6383,7 +6384,7 @@
       "app": "core",
       "model": "Rev",
       "table": "core_rev",
-      "description": "The revision of one (scope, key): moved by the database whenever a tracked row changes (core.rev), read by a stored figure to prove it is still valid.",
+      "description": "Counters that move when a record changes, so that the program knows which worked-out figures to work out again.",
       "columns": [
         {
           "name": "scope",
@@ -6543,7 +6544,7 @@
       "app": "core",
       "model": "RowVersion",
       "table": "core_row_versions",
-      "description": "One version of a kept row (core.versions): the row's values, whole, and the moments between which they were the row's.",
+      "description": "The versions of the rows of the tables that keep their history, each with the time it applied.",
       "columns": [
         {
           "name": "id",
@@ -6733,7 +6734,7 @@
       "app": "core",
       "model": "ServerLine",
       "table": "core_server_lines",
-      "description": "What the farm server's heartbeat found at its last run (deploy/scripts/heartbeat.sh, every five minutes): each check by its name with its state, never the words of its line, which may name the server's folders and addresses; and the facts no check judges, without a state: a moment (the last backup) or an amount (how full the disk is, in %).",
+      "description": "What the farm’s server said of itself at its last check: backups, disk and services.",
       "columns": [
         {
           "name": "name",
@@ -6940,7 +6941,7 @@
       "app": "core",
       "model": "SignIn",
       "table": "core_sign_ins",
-      "description": "One sign-in, refused try, held try or sign-out (core.signin, its one writer): when, whose account, what.",
+      "description": "Every sign-in, refused try and sign-out: whose account, when and from which browser.",
       "columns": [
         {
           "name": "id",
@@ -7157,7 +7158,7 @@
       "app": "core",
       "model": "EntryKey",
       "table": "entry_keys",
-      "description": "The key a new-record form carries (core.crud.ENTRY_KEY) and the record its first sending created, for every kind of record (F-232): the same form sent twice, by a double click, a retried request or two sendings at once, creates one record, and the second sending opens it.",
+      "description": "Which record each sent form made, so that the same form sent twice makes only one.",
       "columns": [
         {
           "name": "key",
@@ -7311,7 +7312,7 @@
       "app": "core",
       "model": "PlatformSettings",
       "table": "platform_settings",
-      "description": "The rules the platform owner (the customer the platform is given to) sets for their whole company, one row (a database check keeps it one), changed on Company › Administration › Platform settings by who holds Platform settings: Edit, every change in the activity log.",
+      "description": "The company’s own rules for the whole program, such as how far back a record may be dated. One row.",
       "columns": [
         {
           "name": "id",
@@ -8955,7 +8956,7 @@
       "app": "core",
       "model": "Profile",
       "table": "profiles",
-      "description": "What the platform keeps about a person beyond Django's account.",
+      "description": "The language each person has chosen.",
       "columns": [
         {
           "name": "id",
@@ -9134,6 +9135,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_database.py",
         "core/test_languages.py",
         "core/tests_account_mail.py",
         "core/tests_matrix_notes.py",
@@ -9145,6 +9147,7 @@
         "farm/tests/test_core_refusal.py",
         "farm/tests/test_deffeyes.py",
         "farm/tests/test_equipment.py",
+        "farm/tests/test_equipment_types_page.py",
         "farm/tests/test_fed_outside_table.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_said.py",
@@ -9198,7 +9201,7 @@
       "app": "experiments",
       "model": "Factor",
       "table": "experiment_factors",
-      "description": "A thing the groups differ in: the diet (each of its levels names a feeding protocol, which is how the farm applies it) or another factor (a temperature, a density) whose levels are labelled values.",
+      "description": "What the groups of an experiment differ in: the diet, or another thing such as temperature or density.",
       "columns": [
         {
           "name": "id",
@@ -9624,7 +9627,7 @@
       "app": "experiments",
       "model": "GroupLevel",
       "table": "experiment_group_levels",
-      "description": "The level a group has of a factor: one row per group and factor.",
+      "description": "Which diet or other value each group of an experiment gets.",
       "columns": [
         {
           "name": "id",
@@ -9848,7 +9851,7 @@
       "app": "experiments",
       "model": "ExperimentGroup",
       "table": "experiment_groups",
-      "description": "A group of replicates that get the same level of every factor.",
+      "description": "The groups of each experiment, such as a control group and the groups compared with it.",
       "columns": [
         {
           "name": "id",
@@ -10239,7 +10242,7 @@
       "app": "experiments",
       "model": "Level",
       "table": "experiment_levels",
-      "description": "A value of a factor.",
+      "description": "The values a group can get: a feeding protocol for a diet, or a named value such as a dose.",
       "columns": [
         {
           "name": "id",
@@ -10654,7 +10657,7 @@
       "app": "experiments",
       "model": "Member",
       "table": "experiment_members",
-      "description": "A person of the experiment's team, with their part.",
+      "description": "Who is in the team of each experiment, and in which role.",
       "columns": [
         {
           "name": "id",
@@ -10994,7 +10997,7 @@
       "app": "experiments",
       "model": "ReplicateSystem",
       "table": "experiment_replicate_systems",
-      "description": "A whole system booked to a replicate for a range of days, both included: the intent (\"this loop is replicate 2\") and the window for what is kept by system (its sampling points, its sensor bindings, its tasks).",
+      "description": "Which whole system is booked to which replicate of an experiment, and for which days.",
       "columns": [
         {
           "name": "id",
@@ -11359,7 +11362,7 @@
       "app": "experiments",
       "model": "ReplicateUnit",
       "table": "experiment_replicate_units",
-      "description": "A tank booked to a replicate for a range of days, both included, on the site's clock: day 0 is the experiment's `starts_on` (the baseline weighing), the last day `starts_on + duration_days` (the final weighing).",
+      "description": "Which tank is booked to which replicate of an experiment, and for which days.",
       "columns": [
         {
           "name": "id",
@@ -11823,7 +11826,7 @@
       "app": "experiments",
       "model": "Replicate",
       "table": "experiment_replicates",
-      "description": "One experimental unit of a group, numbered within it.",
+      "description": "The numbered replicates of each experiment group.",
       "columns": [
         {
           "name": "id",
@@ -12147,7 +12150,7 @@
       "app": "experiments",
       "model": "ExperimentShare",
       "table": "experiment_shares",
-      "description": "A part of an experiment given by its lead to a person or a role outside its team, for a time and with a reason.",
+      "description": "Which part of an experiment was shared with whom outside its team, for how long and why.",
       "columns": [
         {
           "name": "id",
@@ -12556,7 +12559,7 @@
       "app": "experiments",
       "model": "Experiment",
       "table": "experiments",
-      "description": "A trial of one species on one site: its design, its allocation and its dates; also a template to copy.",
+      "description": "The trials: site, species, design, dates and status, and the templates new ones are copied from.",
       "columns": [
         {
           "name": "id",
@@ -13397,7 +13400,7 @@
       "app": "farm",
       "model": "Batch",
       "table": "batches",
-      "description": "A group of fish that came in together: its identity and origin, no counts.",
+      "description": "A group of fish that came in together: species, origin, supplier and year class. How many are left is counted from the stock lines.",
       "columns": [
         {
           "name": "id",
@@ -14366,7 +14369,7 @@
       "app": "farm",
       "model": "DeliveryRecord",
       "table": "delivery_records",
-      "description": "Where live fish were delivered out of the company (a customer's site, a sale of smolt): who received them and, when it has one, the receiving site's lokalitetsnummer.",
+      "description": "Where live fish delivered out of the company went: who received them and, if there is one, the receiving site’s number.",
       "columns": [
         {
           "name": "operation_id",
@@ -14543,7 +14546,7 @@
       "app": "farm",
       "model": "Equipment",
       "table": "equipment",
-      "description": "A piece of equipment of a production department: a pump, a drum filter, a feeder, a generator.",
+      "description": "The pumps, filters, feeders, generators and other equipment of the production departments.",
       "columns": [
         {
           "name": "id",
@@ -15080,10 +15083,12 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "farm",
             "farm/resources"
           ],
           "shown_at": [
             "the read page of equipment",
+            "farm",
             "farm/resources"
           ],
           "unread": "",
@@ -15280,6 +15285,7 @@
         "farm/tests/story_ch02_03.py",
         "farm/tests/test_e2e_ch02_03.py",
         "farm/tests/test_equipment.py",
+        "farm/tests/test_equipment_types_page.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_lock_order.py",
         "farm/tests/test_overview_tiles.py",
@@ -15301,7 +15307,7 @@
       "app": "farm",
       "model": "EquipmentSystem",
       "table": "equipment_systems",
-      "description": "A system a piece of equipment serves, and how: whether it is the equipment's primary system, its role there, and how critical it is to the system (1 to 5).",
+      "description": "Which systems each piece of equipment serves, with its role there and how critical it is to the system (1 to 5).",
       "columns": [
         {
           "name": "id",
@@ -15581,7 +15587,7 @@
       "app": "farm",
       "model": "EquipmentType",
       "table": "equipment_types",
-      "description": "A kind of equipment and the technical specifications it has: a centrifugal pump has a flow rate and a head, a heater a fuel type.",
+      "description": "The kinds of equipment there are, and the technical fields each one has. They come with the program.",
       "columns": [
         {
           "name": "id",
@@ -15607,7 +15613,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "reference data from the migrations; the form shows the type's name and its fields",
+          "why": "reference data from the migrations, listed on Setup › Reference data › Equipment types",
           "read_by": [
             "farm",
             "farm/models",
@@ -15630,7 +15636,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "reference data from the migrations; the form shows the type's name and its fields",
+          "why": "reference data from the migrations, listed on Setup › Reference data › Equipment types",
           "read_by": [
             "farm/models",
             "farm/resources",
@@ -15665,7 +15671,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "reference data from the migrations; the form shows the type's name and its fields",
+          "why": "reference data from the migrations, listed on Setup › Reference data › Equipment types",
           "read_by": [
             "farm",
             "farm/models",
@@ -15687,10 +15693,14 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "reference data from the migrations; the form shows the type's name and its fields",
-          "read_by": [],
-          "shown_at": [],
-          "unread": "machine: what the type is, in the catalogue’s own words: the choice shows its name",
+          "why": "reference data from the migrations, listed on Setup › Reference data › Equipment types",
+          "read_by": [
+            "farm"
+          ],
+          "shown_at": [
+            "farm"
+          ],
+          "unread": "",
           "unseen": ""
         },
         {
@@ -15702,7 +15712,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "reference data from the migrations; the form shows the type's name and its fields",
+          "why": "reference data from the migrations, listed on Setup › Reference data › Equipment types",
           "read_by": [
             "core",
             "farm/models"
@@ -15722,11 +15732,13 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "reference data from the migrations; the form shows the type's name and its fields",
+          "why": "reference data from the migrations, listed on Setup › Reference data › Equipment types",
           "read_by": [
+            "farm",
             "farm/resources"
           ],
           "shown_at": [
+            "farm",
             "farm/resources"
           ],
           "unread": "",
@@ -15741,7 +15753,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "reference data from the migrations; the form shows the type's name and its fields",
+          "why": "reference data from the migrations, listed on Setup › Reference data › Equipment types",
           "read_by": [
             "farm/models"
           ],
@@ -15755,22 +15767,33 @@
         "create": {
           "status": "none",
           "paths": [],
-          "why": "reference data: written by migrations from farm/equipment_types.py, as the source has no screen for it"
+          "why": "a type is its technical fields, which the stored specifications are checked against, and its words in every language: written by migrations from farm/equipment_types.py"
         },
         "edit": {
           "status": "none",
           "paths": [],
-          "why": "reference data written by migrations"
+          "why": "written by migrations: a changed field would leave the specifications stored under it unchecked"
         },
         "delete": {
           "status": "none",
           "paths": [],
-          "why": "reference data written by migrations; a type no longer offered is made inactive"
+          "why": "written by migrations; a type no longer offered is made inactive and its equipment keeps it"
         },
         "read": {
-          "status": "gap",
-          "paths": [],
-          "why": "no page lists the equipment catalogue: a type only shows as the choice on the Equipment form"
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.equipment_types_page.equipment_types",
+              "url_names": [
+                "farm:equipment_types"
+              ],
+              "routes": [
+                "/equipment-types/"
+              ]
+            }
+          ],
+          "why": ""
         }
       },
       "note": "The Equipment form offers the active types and shows the chosen type's specification fields.",
@@ -15792,9 +15815,11 @@
         "core/tests_log_said.py",
         "core/tests_rev.py",
         "core/tests_seeded.py",
+        "core/tests_workspaces.py",
         "core/tests_written_once.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/test_equipment.py",
+        "farm/tests/test_equipment_types_page.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_lock_order.py",
         "farm/tests/test_suppliers.py",
@@ -15812,7 +15837,7 @@
       "app": "farm",
       "model": "EscapeRecord",
       "table": "escape_records",
-      "description": "What a line cannot say of an escape (akvakulturdriftsforskriften § 38, § 41 c, § 57 b): the cause, whether it is only suspected, the time it was found (the day is the operation's), the health status of the fish and the fish recaptured, as known when it is recorded.",
+      "description": "What is known of each escape of fish: the cause, when it was found, the health of the fish and how many were recaptured.",
       "columns": [
         {
           "name": "operation_id",
@@ -16068,7 +16093,7 @@
       "app": "farm",
       "model": "FeedSuitability",
       "table": "feed_suitability",
-      "description": "A species and life stage a feed suits, and the fish weights it suits them at.",
+      "description": "Which species, life stages and fish weights each feed suits.",
       "columns": [
         {
           "name": "id",
@@ -16421,7 +16446,7 @@
       "app": "farm",
       "model": "FeederCalibration",
       "table": "feeder_calibrations",
-      "description": "How much feed a feeder dispenses per shot for one feed size, and its silo capacity.",
+      "description": "How much feed each feeder gives per shot for a feed size, and how much its silo holds.",
       "columns": [
         {
           "name": "id",
@@ -16740,7 +16765,7 @@
       "app": "farm",
       "model": "ProtocolBand",
       "table": "feeding_protocol_bands",
-      "description": "A weight band of a protocol's feeding table: fish from the lower weight up to, not including, the upper one (an empty upper weight: no upper end), the feed they get (its pellet is the feed's), their meals a day their expected FCR, their uneaten share of the feed and their expected mortality a month (each empty: the protocol's).",
+      "description": "The weight bands of each feeding table: from which to which fish weight, with the feed, the meals a day and the expected FCR.",
       "columns": [
         {
           "name": "id",
@@ -17141,7 +17166,7 @@
       "app": "farm",
       "model": "ProtocolRate",
       "table": "feeding_protocol_rates",
-      "description": "One cell of a feeding table: the SFR (% of the body weight a day) of a band at a temperature column.",
+      "description": "The cells of each feeding table: the feed a day, as a percentage of the fish’s weight, for a weight band at a water temperature.",
       "columns": [
         {
           "name": "id",
@@ -17388,7 +17413,7 @@
       "app": "farm",
       "model": "FeedingProtocol",
       "table": "feeding_protocols",
-      "description": "A feeding table for one species: weight bands with their feed, meals and expected FCR, and an SFR per band and temperature.",
+      "description": "The farm’s feeding tables, each for one species, with the expected FCR and whether it is a draft, active or retired.",
       "columns": [
         {
           "name": "id",
@@ -18012,7 +18037,7 @@
       "app": "farm",
       "model": "FeedingRecord",
       "table": "feeding_records",
-      "description": "Feed given to one unit on one day: the farm's feeding record.",
+      "description": "The feed given: to which unit, on which day, which feed and how many kilos, and the meals and the feeder when noted.",
       "columns": [
         {
           "name": "id",
@@ -18798,7 +18823,7 @@
       "app": "farm",
       "model": "Feed",
       "table": "feeds",
-      "description": "A feed the farm uses: its maker, what it is made for, its pellet and its analysis, and the species and fish weights it suits.",
+      "description": "The feeds the farm uses: the maker, the pellet, the analysis and the price.",
       "columns": [
         {
           "name": "id",
@@ -19865,7 +19890,7 @@
       "app": "farm",
       "model": "HandlingAcknowledgement",
       "table": "handling_acknowledgements",
-      "description": "One warning a person went on past when recording a handling (a harvest, a transfer, a grading, a treatment): a medicine withdrawal in force, or too short a fast; and, as a withdrawal row on the move that made it (a transfer, a split, a grading, or a stocking, which is no handling: `kind` is None there), the fish a move combined with held fish, which now wait with them (the owner's decision 8; farm.stock.integrity knows both).",
+      "description": "The warnings of a medicine withdrawal or a too short fast that somebody went on past when handling fish, as they were shown.",
       "columns": [
         {
           "name": "id",
@@ -20463,7 +20488,7 @@
       "app": "farm",
       "model": "HandlingPlanItem",
       "table": "handling_plan_items",
-      "description": "A harvest or a transport planned for the fish of one batch in one unit on a day: the fish and round kilos meant, where they go (a slaughter facility for a harvest, a unit for a transport), who carries them.",
+      "description": "The planned harvests and transports: which fish, which day, how many, where they go and who carries them.",
       "columns": [
         {
           "name": "id",
@@ -21307,7 +21332,7 @@
       "app": "farm",
       "model": "HandlingRule",
       "table": "handling_rules",
-      "description": "How long the fish must have been without feed before they are handled: one row per kind of handling, for one species or for every species (no species).",
+      "description": "How long fish must go without feed before they are handled, per kind of handling and species.",
       "columns": [
         {
           "name": "id",
@@ -21804,7 +21829,7 @@
       "app": "farm",
       "model": "HarvestRecord",
       "table": "harvest_records",
-      "description": "Where a harvest went: the slaughter facility (required of fish for food; none for fish destroyed or sent to ensilage without going to one: `needs_facility`) and, when someone else carried the fish, the transport supplier and the wellboat or vehicle.",
+      "description": "Where each harvest went: the slaughter facility, who carried the fish and on which vessel or vehicle.",
       "columns": [
         {
           "name": "operation_id",
@@ -22143,7 +22168,7 @@
       "app": "farm",
       "model": "HealthControlRule",
       "table": "health_control_rules",
-      "description": "How many health controls a year a site of a production form has, from a number of fish up (LAW-16; farm/health/controls.py counts them): akvakulturdriftsforskriften § 62 (juveniles), § 50a (food fish) and § 50 (broodstock), seeded by farm 0089.",
+      "description": "How many health controls a year a site must have, by its form of production and its number of fish.",
       "columns": [
         {
           "name": "id",
@@ -22727,7 +22752,7 @@
       "app": "farm",
       "model": "HealthEvent",
       "table": "health_events",
-      "description": "A health observation, a vet or fish-health visit, a lab result or a rise in mortality on a site, in some of its units or the whole site.",
+      "description": "What was seen or found of the fish’s health on a site: observations, visits, lab results and rises in mortality.",
       "columns": [
         {
           "name": "id",
@@ -23592,7 +23617,7 @@
       "app": "farm",
       "model": "LiceCount",
       "table": "lice_counts",
-      "description": "A sea-lice count in one unit (a cage) on one day, as lakselusforskriften's Vedlegg 1 asks: the fish examined and the lice of each stage found on them, in total.",
+      "description": "The sea lice counted in one cage on one day: how many fish were examined and how many lice of each stage were found.",
       "columns": [
         {
           "name": "id",
@@ -24113,7 +24138,7 @@
       "app": "farm",
       "model": "LiceRule",
       "table": "lice_rules",
-      "description": "A sea-lice limit, or how many fish are examined in a cage, in some weeks of the year (LAW-14, F8; farm/health/lice.py judges by them).",
+      "description": "The sea-lice limits and how many fish to examine, per area and weeks of the year, and a site’s own rules.",
       "columns": [
         {
           "name": "id",
@@ -24684,7 +24709,7 @@
       "app": "farm",
       "model": "MedicineWithdrawal",
       "table": "medicine_withdrawals",
-      "description": "A medicine's withdrawal for one species, or for every species without a row of its own (no species): the days and the degree-days its SPC states, and the farm's safety margin on top.",
+      "description": "How long fish are held back from harvest after each medicine, in days or degree-days, per species, with the farm’s safety margin.",
       "columns": [
         {
           "name": "id",
@@ -25073,7 +25098,7 @@
       "app": "farm",
       "model": "Medicine",
       "table": "medicines",
-      "description": "A medicine or vaccine the farm uses.",
+      "description": "The medicines and vaccines the farm uses: active substance, strength, maker and whether a prescription is needed.",
       "columns": [
         {
           "name": "id",
@@ -25799,7 +25824,7 @@
       "app": "farm",
       "model": "OpeningBalance",
       "table": "opening_balances",
-      "description": "What makes a stocking the opening balance of fish the farm already had when it started using the platform (F-197): the source document the counts come from.",
+      "description": "The fish the farm already had when it started using the program: the document their numbers come from.",
       "columns": [
         {
           "name": "operation_id",
@@ -25972,7 +25997,7 @@
       "app": "farm",
       "model": "ClosingBaseline",
       "table": "probe_day_baselines",
-      "description": "A withdrawal as it stood when a catch-up of probe days began that its first step did not finish (farm/water/services.py `catch_up_probe_days`): the end it had, the days it had counted and the temperature the rest were projected at.",
+      "description": "How each medicine withdrawal stood when the program began to catch up on unclosed sensor days; removed when that is done.",
       "columns": [
         {
           "name": "id",
@@ -26161,7 +26186,7 @@
       "app": "farm",
       "model": "ClosingCatchUp",
       "table": "probe_day_catch_ups",
-      "description": "The days a catch-up of probe days began with: on one clock (a time zone), the last day that was over and not closed when it began.",
+      "description": "Up to which day the program is catching up on sensor days that were not closed in time; removed when that is done.",
       "columns": [
         {
           "name": "id",
@@ -26301,7 +26326,7 @@
       "app": "farm",
       "model": "ProbeDayClosing",
       "table": "probe_day_closings",
-      "description": "A day the daily job has closed for every place on one clock (a time zone): the probe days of that day are written, and a place without a row for it had no probe reading that day.",
+      "description": "The days whose temperature readings from probes have been summed up and closed, per time zone.",
       "columns": [
         {
           "name": "id",
@@ -26502,7 +26527,7 @@
       "app": "farm",
       "model": "ProbeDay",
       "table": "probe_days",
-      "description": "One CLOSED day of one temperature probe at one place: a stored fact, like a water sample, that the degree-days read (farm/water/degree_days.py; the independent review of 2026-11-26, B-2).",
+      "description": "One closed day of one temperature probe: the mean temperature and how much of the day it measured. Used to count degree-days.",
       "columns": [
         {
           "name": "id",
@@ -27103,7 +27128,7 @@
       "app": "farm",
       "model": "ProductionDepartment",
       "table": "production_departments",
-      "description": "A production unit within a site: a hatchery hall, a nursery, a grow-out unit.",
+      "description": "The production departments of each site, such as a hatchery hall, a nursery or a grow-out unit.",
       "columns": [
         {
           "name": "id",
@@ -27740,6 +27765,7 @@
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_delete_plan.py",
         "farm/tests/test_equipment.py",
+        "farm/tests/test_equipment_types_page.py",
         "farm/tests/test_estimate_walk.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_round.py",
@@ -27837,7 +27863,7 @@
       "app": "farm",
       "model": "ProductionPlan",
       "table": "production_plans",
-      "description": "A batch's target: the average weight it is grown to for harvest.",
+      "description": "The target of each batch: the average weight it is grown to before harvest.",
       "columns": [
         {
           "name": "id",
@@ -28200,7 +28226,7 @@
       "app": "farm",
       "model": "ProtocolAssignment",
       "table": "protocol_assignments",
-      "description": "A protocol in force for a unit, a whole batch or a batch in one unit, from a day and optionally until a day (both included).",
+      "description": "Which feeding protocol applies to which unit or batch, and from which to which day.",
       "columns": [
         {
           "name": "id",
@@ -28755,7 +28781,7 @@
       "app": "farm",
       "model": "SiteContact",
       "table": "site_contacts",
-      "description": "An operational contact of a site.",
+      "description": "The people to contact at each site: name, role, phone and e-mail.",
       "columns": [
         {
           "name": "id",
@@ -29040,7 +29066,7 @@
       "app": "farm",
       "model": "Site",
       "table": "sites",
-      "description": "A physical facility (locality).",
+      "description": "The farm’s sites, on land or at sea: address, site number, form of production and status.",
       "columns": [
         {
           "name": "id",
@@ -30354,6 +30380,7 @@
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_delete_plan.py",
         "farm/tests/test_equipment.py",
+        "farm/tests/test_equipment_types_page.py",
         "farm/tests/test_estimate_walk.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",
@@ -30506,7 +30533,7 @@
       "app": "farm",
       "model": "SlaughterFacility",
       "table": "slaughter_facilities",
-      "description": "A slaughterhouse harvested fish go to: its name, Mattilsynet's approval number, where it is, the species it takes and its operator.",
+      "description": "The slaughterhouses harvested fish go to: approval number, address, operator and status.",
       "columns": [
         {
           "name": "id",
@@ -31252,7 +31279,7 @@
       "app": "farm",
       "model": "Species",
       "table": "species",
-      "description": "A species the farm grows or stocks, with its names, codes and the water it lives in.",
+      "description": "The species the farm keeps: names, codes, the water they live in and the farm’s own assumptions for them.",
       "columns": [
         {
           "name": "id",
@@ -32140,7 +32167,7 @@
       "app": "farm",
       "model": "StockMovement",
       "table": "stock_movements",
-      "description": "A line of the stock ledger: fish of one batch into (+) or out of (−) one unit, or weighed there (0), as part of an operation.",
+      "description": "Every movement of fish: how many of which batch came into or left which unit, or were weighed there.",
       "columns": [
         {
           "name": "id",
@@ -33083,7 +33110,7 @@
       "app": "farm",
       "model": "StockOperation",
       "table": "stock_operations",
-      "description": "One thing a person did to the stock (a stocking, a mortality, a weighing), the unit of void and of the activity log.",
+      "description": "What people recorded of the fish: each stocking, death, weighing, move, grading and harvest, with who and when.",
       "columns": [
         {
           "name": "id",
@@ -34107,7 +34134,7 @@
       "app": "farm",
       "model": "SupplierContact",
       "table": "supplier_contacts",
-      "description": "A person to contact at a supplier: sales, orders, technical support, the vet on call.",
+      "description": "The people to contact at each supplier: name, role, phone and e-mail.",
       "columns": [
         {
           "name": "id",
@@ -34548,7 +34575,7 @@
       "app": "farm",
       "model": "Supplier",
       "table": "suppliers",
-      "description": "A company the farm buys from: what it supplies (goods, live fish, services), how to reach it and on which terms.",
+      "description": "The companies the farm buys from: what they supply, their address, terms, rating and status.",
       "columns": [
         {
           "name": "id",
@@ -35307,7 +35334,7 @@
       "app": "farm",
       "model": "SystemParentPeriod",
       "table": "system_parent_periods",
-      "description": "The system a system was nested in over a time (the module's rules).",
+      "description": "Which system each system was part of, and from when to when.",
       "columns": [
         {
           "name": "id",
@@ -35487,7 +35514,7 @@
       "app": "farm",
       "model": "System",
       "table": "systems",
-      "description": "A production system of a site: a RAS, a pond, a cage line, a hatchery.",
+      "description": "The production systems of each site: recirculating systems, ponds, cage lines and hatcheries.",
       "columns": [
         {
           "name": "id",
@@ -36264,7 +36291,7 @@
       "app": "farm",
       "model": "Tank",
       "table": "tanks",
-      "description": "A unit fish are held in: a tank, a pond or a cage.",
+      "description": "The units fish are held in: tanks, ponds and cages, with their measures, water and status.",
       "columns": [
         {
           "name": "id",
@@ -38124,7 +38151,7 @@
       "app": "farm",
       "model": "TemperatureProfileAssignment",
       "table": "temperature_profile_assignments",
-      "description": "A temperature profile in force for a unit, a whole batch or a batch in one unit, from a day (the rules of farm/models/assignment.py, shared with the protocols' rows).",
+      "description": "Which temperature profile applies to which unit or batch, and from which to which day.",
       "columns": [
         {
           "name": "id",
@@ -38638,7 +38665,7 @@
       "app": "farm",
       "model": "TemperatureProfilePoint",
       "table": "temperature_profile_points",
-      "description": "A point of a profile: fish of this weight (g) are expected in water of this temperature (°C).",
+      "description": "The points of each temperature profile: the water temperature expected at a fish weight.",
       "columns": [
         {
           "name": "id",
@@ -38905,7 +38932,7 @@
       "app": "farm",
       "model": "TemperatureProfile",
       "table": "temperature_profiles",
-      "description": "The water temperature over the fish's weight for one species: its points (TemperatureProfilePoint) and how the temperature is read between two of them.",
+      "description": "The water temperature expected as the fish grow, per species; used where none is measured and in the plans ahead.",
       "columns": [
         {
           "name": "id",
@@ -39504,7 +39531,7 @@
       "app": "farm",
       "model": "Treatment",
       "table": "treatments",
-      "description": "One course given to the fish of one or more units of a site: a bath, a medicated feed, an injection (a vaccination is a treatment with a vaccine), or a treatment without a medicine (thermal, mechanical, freshwater).",
+      "description": "The treatments given to the fish: baths, medicated feed, vaccinations and treatments without medicine, with dose and dates.",
       "columns": [
         {
           "name": "id",
@@ -40625,6 +40652,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_database.py",
         "core/test_languages.py",
         "core/tests_data_access.py",
         "core/tests_date_inputs.py",
@@ -40696,7 +40724,7 @@
       "app": "farm",
       "model": "UnitSystemPeriod",
       "table": "unit_system_periods",
-      "description": "The system a unit was in over a time (the module's rules).",
+      "description": "Which system each unit was in, and from when to when.",
       "columns": [
         {
           "name": "id",
@@ -40881,7 +40909,7 @@
       "app": "farm",
       "model": "WaterFreshness",
       "table": "water_freshness",
-      "description": "How long a value of a water parameter says something about the water now (hours), one row per parameter: an older value is shown stale, never OK, and never clears an alarm.",
+      "description": "How long a water value counts as current, how often it is sampled and how big a change is asked about, per parameter.",
       "columns": [
         {
           "name": "id",
@@ -41278,7 +41306,7 @@
       "app": "farm",
       "model": "WaterLimit",
       "table": "water_limits",
-      "description": "The water a species is kept in: for one parameter, the bounds outside which a value is a warning and outside which it is critical, per water type or for any water, with where the values come from.",
+      "description": "The water each species can be kept in: from which value each parameter is a warning and from which it is critical.",
       "columns": [
         {
           "name": "id",
@@ -41888,7 +41916,7 @@
       "app": "farm",
       "model": "WaterMeasurement",
       "table": "water_measurements",
-      "description": "A water sample: what a person measured at one sampling point (a place on a unit, on a system's loop or on a piece of equipment) at one moment, with a typed column per parameter (empty when not measured).",
+      "description": "The water samples: what was measured at one place at one moment, such as temperature, oxygen and pH.",
       "columns": [
         {
           "name": "id",
@@ -43161,7 +43189,7 @@
       "app": "farm",
       "model": "SamplingPoint",
       "table": "water_sampling_points",
-      "description": "Where a water sample is taken: a named place on one unit, one system’s loop or one piece of equipment, of a kind that says whether it sees the stream in, the water within or the stream out.",
+      "description": "The named places where water samples are taken: on a unit, a system or a piece of equipment, where water comes in, stays or leaves.",
       "columns": [
         {
           "name": "id",
@@ -43903,7 +43931,7 @@
       "app": "farm",
       "model": "WeightSource",
       "table": "weight_sources",
-      "description": "How an average weight was measured: reference data (Setup › Reference data › Weight sources).",
+      "description": "The ways an average weight can be measured, such as a sample weighed by hand or a camera.",
       "columns": [
         {
           "name": "id",
@@ -44274,7 +44302,7 @@
       "app": "farm",
       "model": "WithdrawalAcknowledgement",
       "table": "withdrawal_acknowledgements",
-      "description": "One warning a person went on past when a write changed a medicine withdrawal (the withdrawal guard, farm.health.withdrawal.guarded, which every such write goes through: a treatment, its last day or void, a medicated feeding or its void, a medicine's withdrawal rows, a water sample, a stock operation): a harvest already recorded now lies inside a withdrawal (`harvested`, naming the harvest), a live delivery already recorded does (`delivered`, naming the delivery in the same column: the owner's decision 13 of 19.11.2026, a live delivery is a harvest also after the fact), fish held today are freed by it (`released`), or fish that had been let go are held again by it (`held`: a longer ceiling for the ends without a rule).",
+      "description": "The warnings somebody went on past when a change moved a medicine withdrawal: fish freed, held again or harvested inside it.",
       "columns": [
         {
           "name": "id",
@@ -44804,7 +44832,7 @@
       "app": "farm",
       "model": "WithdrawalFloor",
       "table": "withdrawal_floors",
-      "description": "A day before which one batch's withdrawal from one treatment does NOT end, whatever the days add up to: a recorded decision, not a stored end (the withdrawal is still worked out on read, and ends at the later of the two: `until = max(worked out, floor)`, said in its text).",
+      "description": "Days before which a medicine withdrawal does not end, whatever is measured later, with the reason; a person can lift one.",
       "columns": [
         {
           "name": "id",
@@ -45621,7 +45649,7 @@
       "app": "hr",
       "model": "ClockOutProposal",
       "table": "clock_out_proposals",
-      "description": "When a person says they left, for a clock-out they forgot: read by who closes the stretch.",
+      "description": "When a person says they left, after forgetting to clock out; whoever closes the attendance record reads it.",
       "columns": [
         {
           "name": "id",
@@ -45970,7 +45998,7 @@
       "app": "hr",
       "model": "Employee",
       "table": "employees",
-      "description": "The people of the company for HR: number, name (or the account that names them), type and the first and last day. No pay, bank or identity number is kept.",
+      "description": "The people who work for the company: number, name, kind of employment, first and last day. No pay, bank or identity number.",
       "columns": [
         {
           "name": "id",
@@ -49225,7 +49253,7 @@
       "app": "hr",
       "model": "SchedulingSettings",
       "table": "scheduling_settings",
-      "description": "The one row of scheduling limits and defaults (rest, breaks, daily and weekly hours, days in a row, working weekdays, punch window).",
+      "description": "The company’s limits and defaults for planning shifts: rest, breaks, hours a day and a week, and days in a row.",
       "columns": [
         {
           "name": "id",
@@ -50944,7 +50972,7 @@
       "app": "hr",
       "model": "WorkingTimeGroup",
       "table": "working_time_groups",
-      "description": "The ordinary working time of a kind of work (its week, over how many weeks it is averaged, its longest day), for the people who do not have the standard week.",
+      "description": "The ordinary working hours of a kind of work, for the people who do not have the company’s standard week.",
       "columns": [
         {
           "name": "id",
@@ -51445,7 +51473,7 @@
       "app": "inventory",
       "model": "InventoryItem",
       "table": "inventory_items",
-      "description": "What the store keeps, one row per product: exactly one link, to a feed or to a medicine (Setup › Reference data › Medicines; chemicals and consumables when their records are ported).",
+      "description": "The products the store keeps, each one a feed or a medicine.",
       "columns": [
         {
           "name": "id",
@@ -51897,7 +51925,7 @@
       "app": "inventory",
       "model": "InventoryLine",
       "table": "inventory_lines",
-      "description": "A line of the store's ledger: a quantity of one lot into (+) or out of (−) one location, or counted there (the quantity found), as part of an operation.",
+      "description": "Every movement in the store: how much of which lot came into or left which location, or was counted there.",
       "columns": [
         {
           "name": "id",
@@ -52428,7 +52456,7 @@
       "app": "inventory",
       "model": "InventoryLot",
       "table": "inventory_lots",
-      "description": "A lot of an item: its number and expiry as printed on the bag or box.",
+      "description": "The lots of each product: the number and the expiry date printed on the bag or box.",
       "columns": [
         {
           "name": "id",
@@ -52807,7 +52835,7 @@
       "app": "inventory",
       "model": "InventoryOperation",
       "table": "inventory_operations",
-      "description": "One thing a person did in the store, the unit of void and of the activity log: a delivery (lines of lots into locations, with the supplier), an issue, a write-off or a return to the supplier (a lot out of a location), a transfer (a lot from one location to another, on any site, owner decision Q-S6) or a count (one location counted at a time of its day).",
+      "description": "What people recorded in the store: each delivery, issue, write-off, return, transfer and count, with who and when.",
       "columns": [
         {
           "name": "id",
@@ -53682,7 +53710,7 @@
       "app": "inventory",
       "model": "ReorderLevel",
       "table": "inventory_reorder_levels",
-      "description": "Below this quantity of an item in a location the overview says \"low stock\" (owner decision Q-S4): a row of the location's Reorder levels list, saved as a whole list (core.crud.RowList), so it has no update or soft-delete columns.",
+      "description": "How little of a product may be left in a location before the store says it is low.",
       "columns": [
         {
           "name": "id",
@@ -53928,7 +53956,7 @@
       "app": "inventory",
       "model": "TreatmentDraw",
       "table": "inventory_treatment_draws",
-      "description": "A taking for a treatment (plan/medicine-stock/SPEC.md 2.4): the issue that took a medicine's lot out of a location for `treatment`, one lot in one location per taking, a treatment as many takings as it needs.",
+      "description": "Which medicine taken from the store went to which treatment.",
       "columns": [
         {
           "name": "id",
@@ -54114,7 +54142,7 @@
       "app": "inventory",
       "model": "StorageLocation",
       "table": "storage_locations",
-      "description": "A place on a site where the farm keeps stock: a feed warehouse, a silo, a cold room, a medicine cabinet.",
+      "description": "The places on each site where stock is kept: warehouses, silos, cold rooms and medicine cabinets.",
       "columns": [
         {
           "name": "id",
@@ -54669,7 +54697,7 @@
       "app": "knowledge",
       "model": "DocumentPage",
       "table": "document_pages",
-      "description": "The text of one page of a document's PDF, as read from it (knowledge.extraction): what the library searches and what an AI agent will read and cite by page.",
+      "description": "The text of each page of the library’s PDF files, so that the library can be searched.",
       "columns": [
         {
           "name": "id",
@@ -55039,7 +55067,7 @@
       "app": "knowledge",
       "model": "Document",
       "table": "documents",
-      "description": "An article, report, book, guideline or regulation in the library: its reference (authors, year, venue, DOI or address), its abstract, what it is about, and optionally its PDF with the text read from it.",
+      "description": "The library’s articles, reports, books, guidelines and regulations: authors, year, summary, and the PDF when there is one.",
       "columns": [
         {
           "name": "id",
@@ -55833,7 +55861,7 @@
       "app": "knowledge",
       "model": "KnowledgeEntry",
       "table": "knowledge_entries",
-      "description": "A piece of knowledge in a person's own words, with its source: \"In Atlantic salmon under 50 g, free CO₂ above 15 mg/L leads to nephrocalcinosis\", from a document in the library (with the page, the section and the words it says it in), from another published source (its citation or address), or from an expert or the farm's own observation (with the person).",
+      "description": "What people know, in their own words and with its source, and whether somebody has reviewed it.",
       "columns": [
         {
           "name": "id",
@@ -56723,7 +56751,7 @@
       "app": "messaging",
       "model": "Assistant",
       "table": "assistants",
-      "description": "An AI assistant that takes part in conversations like a person.",
+      "description": "AI assistants that will take part in conversations as people do. The program makes none yet.",
       "columns": [
         {
           "name": "id",
@@ -56953,7 +56981,7 @@
       "app": "messaging",
       "model": "Participant",
       "table": "conversation_participants",
-      "description": "A member of a conversation: a person or an assistant, exactly one of them.",
+      "description": "Who is a member of each conversation, who owns a channel, and how far each person has read.",
       "columns": [
         {
           "name": "id",
@@ -57419,7 +57447,7 @@
       "app": "messaging",
       "model": "Conversation",
       "table": "conversations",
-      "description": "A conversation: direct between two parties, or a channel with a name and members.",
+      "description": "The direct conversations between two people, and the channels with their names.",
       "columns": [
         {
           "name": "id",
@@ -57598,7 +57626,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "ChannelForm"
+            "ChannelForm",
+            "RenameForm"
           ],
           "how": "form",
           "why": "",
@@ -57675,14 +57704,46 @@
           "why": ""
         },
         "edit": {
-          "status": "gap",
-          "paths": [],
-          "why": "no page renames a channel once it is created"
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "messaging.views.rename",
+              "url_names": [
+                "messaging:rename"
+              ],
+              "routes": [
+                "/messages/<uuid:pk>/rename/"
+              ]
+            }
+          ],
+          "why": ""
         },
         "delete": {
-          "status": "gap",
-          "paths": [],
-          "why": "no page deletes a conversation or a channel; a person only leaves a channel"
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "messaging.views.leave",
+              "url_names": [
+                "messaging:leave"
+              ],
+              "routes": [
+                "/messages/<uuid:pk>/leave/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "messaging.views.remove_member",
+              "url_names": [
+                "messaging:remove_member"
+              ],
+              "routes": [
+                "/messages/<uuid:pk>/members/<uuid:participant>/remove/"
+              ]
+            }
+          ],
+          "why": ""
         },
         "read": {
           "status": "paths",
@@ -57716,12 +57777,22 @@
               "routes": [
                 "/messages/<uuid:pk>/"
               ]
+            },
+            {
+              "how": "view",
+              "label": "messaging.views.title",
+              "url_names": [
+                "messaging:title"
+              ],
+              "routes": [
+                "/messages/<uuid:pk>/title/"
+              ]
             }
           ],
           "why": ""
         }
       },
-      "note": "A direct conversation is made by choosing a person; the existing one opens if there is one.",
+      "note": "A direct conversation is made by choosing a person; the existing one opens if there is one. What is edited is the name of a channel, by its owner. A channel goes when its last member leaves it; a direct conversation stays: it is between two people.",
       "forms": [
         {
           "form": "DirectForm",
@@ -57737,13 +57808,21 @@
             "name": "",
             "members": ""
           }
+        },
+        {
+          "form": "RenameForm",
+          "module": "messaging.forms",
+          "fields": {
+            "name": "",
+            "version": ""
+          }
         }
       ],
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "none",
-        "why": "nothing deletes a conversation yet"
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin): the channel with the member who left it last"
       },
       "viewer": {
         "section": "Messages",
@@ -57752,6 +57831,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_deleted.py",
         "core/tests_panel_next.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch12b.py",
@@ -57765,7 +57845,7 @@
       "app": "messaging",
       "model": "Message",
       "table": "messages",
-      "description": "A message: its author (a participant of the same conversation, a database rule), the text and the time.",
+      "description": "The messages people send each other: who and when. What they wrote is masked here.",
       "columns": [
         {
           "name": "id",
@@ -58057,7 +58137,7 @@
       "app": "monitoring",
       "model": "MonitorBoardUnit",
       "table": "monitor_board_units",
-      "description": "The cards of each monitoring board: a unit and, when it differs from the board, the template its card is drawn with.",
+      "description": "Which units are on each monitoring board, and the card template of a unit when it is not the board’s own.",
       "columns": [
         {
           "name": "id",
@@ -58339,7 +58419,7 @@
       "app": "monitoring",
       "model": "MonitorBoard",
       "table": "monitor_boards",
-      "description": "The named wall screens of Monitoring: a name, the template its cards are drawn with by default, how wide its cards are and how often its screens ask.",
+      "description": "The named wall screens of Monitoring: the name, how wide the cards are and how often the screen refreshes.",
       "columns": [
         {
           "name": "id",
@@ -58871,7 +58951,7 @@
       "app": "monitoring",
       "model": "CardTemplateAssignment",
       "table": "monitor_card_assignments",
-      "description": "Which template a unit’s card gets: a rule for one unit, system, system type, species or kind of unit, or the one rule for every unit.",
+      "description": "Which card template a unit gets on Monitoring: a rule for one unit, system, species or kind, or one rule for all.",
       "columns": [
         {
           "name": "id",
@@ -59342,7 +59422,7 @@
       "app": "monitoring",
       "model": "CardTemplate",
       "table": "monitor_card_templates",
-      "description": "The monitoring card templates: a name, the widgets of the card as a layout and the template its flip link shows. Three are built in and never change.",
+      "description": "The layouts a monitoring card can have: the name and what the card shows. The built-in ones never change.",
       "columns": [
         {
           "name": "id",
@@ -59860,7 +59940,7 @@
       "app": "monitoring",
       "model": "PhWindowScale",
       "table": "monitor_ph_window_scales",
-      "description": "The scale of the pH window on a monitoring card (monitoring/cards/render.py ph_window), one row per water type (farm.models.tank.WaterType, the class a unit's water has: a fresh-water loop run near pH 6.3 and a sea cage at 8.1 do not read well on one scale).",
+      "description": "The lowest and the highest pH drawn on a monitoring card, per water type.",
       "columns": [
         {
           "name": "id",
@@ -60191,7 +60271,7 @@
       "app": "reports",
       "model": "DueClosure",
       "table": "regulatory_due_closures",
-      "description": "A report that was owed and will not be filed, closed by a person with the reason (a slaughter that never took place, a period filed elsewhere): the due list stops listing it.",
+      "description": "Reports that were due but will not be filed, closed by a person with the reason.",
       "columns": [
         {
           "name": "id",
@@ -60501,7 +60581,7 @@
       "app": "reports",
       "model": "OutsideDutyDone",
       "table": "regulatory_duties_done",
-      "description": "A person's record that an annual duty outside this system was done for a site and a year: the day and the reference the authority gave.",
+      "description": "Yearly duties done outside this program, per site: the day and the authority’s reference.",
       "columns": [
         {
           "name": "id",
@@ -60799,7 +60879,7 @@
       "app": "reports",
       "model": "LossCategory",
       "table": "regulatory_loss_categories",
-      "description": "A category the authority takes a loss under, from its code list (\"tapskategorier\"): its kind, its name and the words that say what belongs to it, as the authority writes them, and its code.",
+      "description": "The categories the authority takes losses of fish under, in its own words, with their codes when known.",
       "columns": [
         {
           "name": "id",
@@ -61173,7 +61253,7 @@
       "app": "reports",
       "model": "LossPlacement",
       "table": "regulatory_loss_placements",
-      "description": "A cause recorded here (the reason of a mortality, a cull, a harvest not for food or a count adjustment) and the authority's category it is reported under: one row per cause, seeded, changed only.",
+      "description": "Which of the authority’s categories each cause of loss is reported under.",
       "columns": [
         {
           "name": "id",
@@ -61523,7 +61603,7 @@
       "app": "reports",
       "model": "OpenQuestion",
       "table": "regulatory_open_questions",
-      "description": "A question only the authority can answer, on which a rule of a report rests (docs/regulatory-reports.md, section 7): the owner's work list for Mattilsynet, Fiskeridirektoratet or the county.",
+      "description": "Questions only the authority can answer, which reports depend on: who asked, when, and the answer.",
       "columns": [
         {
           "name": "id",
@@ -62051,7 +62131,7 @@
       "app": "reports",
       "model": "ResistanceSuspicion",
       "table": "regulatory_report_resistance_suspicions",
-      "description": "A suspicion of resistance to a lice treatment reported for the week (lakselusforskriften § 10 e).",
+      "description": "Suspicions that lice resist a treatment, told in the weekly sea-lice report.",
       "columns": [
         {
           "name": "id",
@@ -62354,7 +62434,7 @@
       "app": "reports",
       "model": "SensitivityTest",
       "table": "regulatory_report_sensitivity_tests",
-      "description": "A sensitivity test's result reported for the week (lakselusforskriften § 10 d).",
+      "description": "Results of tests of how well a treatment works on the lice, told in the weekly sea-lice report.",
       "columns": [
         {
           "name": "id",
@@ -62685,7 +62765,7 @@
       "app": "reports",
       "model": "ReportSnapshot",
       "table": "regulatory_report_snapshots",
-      "description": "What was told to the authority, frozen when the person recorded the filing: the figures as filed, keyed by the records they were read from, with codes rather than translated words and decimals as text, the person's answers, and the identity (organisation number, lokalitetsnummer, unit numbers, species codes) as they were.",
+      "description": "The content of each filed report as it was when it was filed; it never changes.",
       "columns": [
         {
           "name": "report_id",
@@ -62990,7 +63070,7 @@
       "app": "reports",
       "model": "TreatmentAnswer",
       "table": "regulatory_report_treatment_answers",
-      "description": "What a sea-lice treatment's record does not say, for the week's report: whether it was given before the count (the records carry dates, no times, so a treatment that ended on the day of a count cannot be told) and which treatments were given together (the same combination number).",
+      "description": "Answers for the weekly sea-lice report: whether a treatment came before the count, and which were given together.",
       "columns": [
         {
           "name": "id",
@@ -63255,7 +63335,7 @@
       "app": "reports",
       "model": "UnitAnswer",
       "table": "regulatory_report_unit_answers",
-      "description": "A production unit used for production of reduced capacity that month (akvakulturdriftsforskriften § 44 first paragraph j): the one item of the monthly biomass report no record holds.",
+      "description": "Which units were used at reduced capacity in a month, for the monthly biomass report.",
       "columns": [
         {
           "name": "id",
@@ -63491,7 +63571,7 @@
       "app": "reports",
       "model": "Report",
       "table": "regulatory_reports",
-      "description": "A report to an authority for a site (a slaughter facility for the planned slaughter) and a period, or a notice of an event.",
+      "description": "The reports and notices to the authorities, drafts and filed ones, with who filed them and when.",
       "columns": [
         {
           "name": "id",
@@ -64701,7 +64781,7 @@
       "app": "sensors",
       "model": "AlarmEvent",
       "table": "sensors_alarm_event",
-      "description": "A time a rule held for a channel: when it opened and closed and the furthest value it reached.",
+      "description": "Each time a sensor alarm rule applied: when it began and ended, and the most extreme value reached.",
       "columns": [
         {
           "name": "id",
@@ -64976,7 +65056,7 @@
       "app": "sensors",
       "model": "AlarmRule",
       "table": "sensors_alarm_rule",
-      "description": "When a channel needs a look: no fresh value, its device offline, above or below a threshold for a time, or a change faster than a rate over a time.",
+      "description": "When a sensor needs a look: no fresh value, device offline, a value too high or too low, or one changing too fast.",
       "columns": [
         {
           "name": "id",
@@ -65594,7 +65674,7 @@
       "app": "sensors",
       "model": "AlarmRuleWatch",
       "table": "sensors_alarm_rule_watch",
-      "description": "What the passes have seen of a rule with a time above or below at one place (sensors/judging.py `_past_for`): since when the channel's value is past the rule's threshold, or when it was last found back inside.",
+      "description": "Since when a value has been past the limit of an alarm rule that waits for a time before it applies.",
       "columns": [
         {
           "name": "id",
@@ -65793,7 +65873,7 @@
       "app": "sensors",
       "model": "Binding",
       "table": "sensors_binding",
-      "description": "Where a channel's values belong over a time range: a sampling point or a system for a water value (a system's own water as a whole, owner rule A1), a piece of equipment or a system for a process value.",
+      "description": "Where each sensor channel measures, and from when to when: a sampling point, a system or a piece of equipment.",
       "columns": [
         {
           "name": "id",
@@ -66356,7 +66436,7 @@
       "app": "sensors",
       "model": "Calibration",
       "table": "sensors_calibration",
-      "description": "A channel's calibration from a moment on: value = gain × raw + offset, applied by the ingest at the device time of each value, before the unit conversion.",
+      "description": "The calibrations of each sensor channel: the correction that applies from a moment on, and who made it.",
       "columns": [
         {
           "name": "id",
@@ -66692,7 +66772,7 @@
       "app": "sensors",
       "model": "Channel",
       "table": "sensors_channel",
-      "description": "One value a device sends: what it measures (a quantity of sensors/quantities.py), where it is in the message (a JSON pointer in an object, or the item's name in a list), the conversion from the instrument's unit to the quantity's (`unit_factor`, `unit_offset`; calibration is applied first), and how it is stored: every value, or a value when it moves past the deadband, and at least once per heartbeat.",
+      "description": "Each value a sensor device sends: what it measures, in which unit, and how often it is stored.",
       "columns": [
         {
           "name": "id",
@@ -67717,6 +67797,7 @@
         "farm/tests/story_ch12b.py",
         "farm/tests/test_overview_asks.py",
         "farm/tests/test_sensor_ph_scale.py",
+        "messaging/tests/test_pages.py",
         "reports/tests/test_how_filed.py",
         "experiments/tests/test_calibration_sealed.py",
         "experiments/tests/test_confidential.py",
@@ -67751,7 +67832,7 @@
       "app": "sensors",
       "model": "ChannelState",
       "table": "sensors_channel_state",
-      "description": "What the ingest service remembers of each sensor channel: its last value, the last stored value the deadband is measured from and the values not stored since.",
+      "description": "The newest value of each sensor channel, and the last one that was stored.",
       "columns": [
         {
           "name": "channel_no",
@@ -68093,7 +68174,7 @@
       "app": "sensors",
       "model": "Connection",
       "table": "sensors_connection",
-      "description": "An MQTT broker the ingest service listens to: where it is, how the service signs in (a user name and the name of a secret file, never the secret) and its client id.",
+      "description": "The message servers the sensor values come from: the address, the sign-in name and whether it is in use.",
       "columns": [
         {
           "name": "id",
@@ -68646,7 +68727,7 @@
       "app": "sensors",
       "model": "Contract",
       "table": "sensors_contract",
-      "description": "The one row both Django and the ingest service read: the contract’s version, the configuration’s epoch and the time limits.",
+      "description": "Settings this program and the sensor service share, such as how late a value may arrive. One row.",
       "columns": [
         {
           "name": "id",
@@ -68807,7 +68888,7 @@
       "app": "sensors",
       "model": "Credential",
       "table": "sensors_credential",
-      "description": "A publisher's sign-in at the broker: a user name and the hash of its secret (Mosquitto's PBKDF2-SHA512 `$7$` format, sensors/credentials.py).",
+      "description": "The names sensor devices sign in with. Their secrets are stored unreadable and masked here.",
       "columns": [
         {
           "name": "id",
@@ -69180,7 +69261,7 @@
       "app": "sensors",
       "model": "DeadLetter",
       "table": "sensors_dead_letter",
-      "description": "Messages the ingest service could not store, kept as evidence and counted.",
+      "description": "Messages from sensor devices that could not be stored, kept as evidence and counted. What they held is masked here.",
       "columns": [
         {
           "name": "id",
@@ -69670,7 +69751,7 @@
       "app": "sensors",
       "model": "Device",
       "table": "sensors_device",
-      "description": "A field device that publishes on one topic of a connection: a probe, a PLC, a gateway for one instrument.",
+      "description": "The sensor devices, such as probes and controllers: the site they are at and how often they should send.",
       "columns": [
         {
           "name": "id",
@@ -70604,7 +70685,7 @@
       "app": "sensors",
       "model": "DeviceState",
       "table": "sensors_device_state",
-      "description": "What the ingest service has seen of each sensor device: its last message and how many it took, took late, could not store or ignored.",
+      "description": "When each sensor device last sent something, and how many of its messages were taken, came late or could not be stored.",
       "columns": [
         {
           "name": "device_id",
@@ -70802,7 +70883,7 @@
       "app": "sensors",
       "model": "IngestStatus",
       "table": "sensors_ingest_status",
-      "description": "The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its last commit, and the messages it alone held: waiting or lost.",
+      "description": "Whether the service that receives sensor values is running and connected, and how many messages wait or were lost.",
       "columns": [
         {
           "name": "connection_id",
@@ -71113,7 +71194,7 @@
       "app": "sensors",
       "model": "KeptLossAck",
       "table": "sensors_kept_loss_acks",
-      "description": "A person's acknowledgement of the messages lost while only the ingest held them (`IngestStatus.kept_lost`, the ingest-wide total since the installation): the total they looked at, who and when.",
+      "description": "Who confirmed having seen that sensor messages were lost, when, and how many they were.",
       "columns": [
         {
           "name": "id",
@@ -71300,7 +71381,7 @@
       "app": "sensors",
       "model": "PayloadFormat",
       "table": "sensors_payload_format",
-      "description": "How the messages of a kind of device are written: one row shared by every device that writes the same way (a vendor's probes).",
+      "description": "How the messages of a kind of sensor device are written, so that their values can be read.",
       "columns": [
         {
           "name": "id",
@@ -71830,7 +71911,7 @@
       "app": "sensors",
       "model": "QualityFlag",
       "table": "sensors_quality_flag",
-      "description": "The bits of a sensor reading’s quality and which of them make a reading bad.",
+      "description": "The marks a sensor reading can carry, such as out of range, and which of them make it unusable.",
       "columns": [
         {
           "name": "bit",
@@ -72219,7 +72300,7 @@
       "app": "tasks",
       "model": "TaskAssignee",
       "table": "task_assignees",
-      "description": "Who a task is for: a person who can sign in (plain rows of the task).",
+      "description": "Who each task is for.",
       "columns": [
         {
           "name": "id",
@@ -72388,7 +72469,7 @@
       "app": "tasks",
       "model": "TaskChecklistItem",
       "table": "task_checklist_items",
-      "description": "A line of a task's checklist and whether it is done, by whom and when (plain rows of the task).",
+      "description": "The lines of each task’s checklist, and who ticked them and when.",
       "columns": [
         {
           "name": "id",
@@ -72641,7 +72722,7 @@
       "app": "tasks",
       "model": "TaskNote",
       "table": "task_notes",
-      "description": "A note on a task by a person who can read it: part of the task's record, never edited or removed (tasks.services.add_note is its only writer).",
+      "description": "The notes people have written on a task; they are never changed or removed.",
       "columns": [
         {
           "name": "id",
@@ -72863,7 +72944,7 @@
       "app": "tasks",
       "model": "TaskSeries",
       "table": "task_series",
-      "description": "A recurring task: the rule that plans a task at one place for its people, every N days, every N weeks on chosen weekdays or every N months on a day of the month, from its first day (and up to its last, if it has one).",
+      "description": "The rules that plan tasks ahead: what, where, how often, and from which day to which.",
       "columns": [
         {
           "name": "id",
@@ -73690,7 +73771,7 @@
       "app": "tasks",
       "model": "TaskSeriesAssignee",
       "table": "task_series_assignees",
-      "description": "Who a recurring task's tasks are for: a person who can sign in (plain rows of the recurring task).",
+      "description": "Who the tasks of each recurring task are for.",
       "columns": [
         {
           "name": "id",
@@ -73856,7 +73937,7 @@
       "app": "tasks",
       "model": "TaskSeriesChecklistItem",
       "table": "task_series_checklist_items",
-      "description": "A line of a recurring task's checklist, copied to every task it plans (core.crud.RowList rows, in the order they were saved).",
+      "description": "The checklist lines of each recurring task, copied to every task it plans.",
       "columns": [
         {
           "name": "id",
@@ -74043,7 +74124,7 @@
       "app": "tasks",
       "model": "Task",
       "table": "tasks",
-      "description": "A job at one place for one or more people, due on a day on the clock of the place's site: open, in progress (who started it and when), done (who completed it and when) or cancelled (who, when and why).",
+      "description": "The jobs to do on the farm: what, where, by when, and whether each is open, in progress, done or cancelled.",
       "columns": [
         {
           "name": "id",
@@ -75091,12 +75172,6 @@
       "weight": 3
     },
     {
-      "table": "farm.EquipmentType",
-      "what": "read",
-      "why": "no page lists the equipment catalogue: a type only shows as the choice on the Equipment form",
-      "weight": 3
-    },
-    {
       "table": "messaging.Assistant",
       "what": "edit",
       "why": "not built yet: nothing creates an assistant, the AI module will (README, Messages)",
@@ -75106,12 +75181,6 @@
       "table": "messaging.Assistant",
       "what": "read",
       "why": "not built yet: nothing creates an assistant, the AI module will (README, Messages)",
-      "weight": 3
-    },
-    {
-      "table": "messaging.Conversation",
-      "what": "edit",
-      "why": "no page renames a channel once it is created",
       "weight": 3
     },
     {
@@ -75130,12 +75199,6 @@
       "table": "messaging.Assistant",
       "what": "delete",
       "why": "not built yet: nothing creates an assistant, the AI module will (README, Messages)",
-      "weight": 2
-    },
-    {
-      "table": "messaging.Conversation",
-      "what": "delete",
-      "why": "no page deletes a conversation or a channel; a person only leaves a channel",
       "weight": 2
     },
     {

@@ -44,6 +44,19 @@ WORDS = {
     'event': 'SIMULATED: the degasser fails at 60 min and runs again from 150 min',
     'ph_measured': 'pH in the tank (measured)', 'h2s_virtual': 'Free H₂S, µg/L (virtual)',
     'co2_virtual': 'Free CO₂, mg/L (virtual)', 'minutes': 'minutes', 'failure': 'degasser off',
+    'alarm': 'The pH alarm of a tank follows the total sulfide that arrives (the worked example’s water)',
+    'sulfide_axis': 'total sulfide Σ at the station, µg/L', 'alarm_axis': 'pH in the tank',
+    'alarm_keys': ['warn below this pH (the higher of the two, and 0.10)', 'H₂S passes its example limit, 2 µg/L',
+                   'CO₂ passes its example limit, 15 mg/L'],
+    'loop': 'What the computing unit does at each reading',
+    'loop_steps': [
+        ('A reading arrives', 'station: T, S, pH, CO₂, H₂S; or a tank: T, S, pH', None),
+        ('Recent, and a water that can exist?', 'each reading younger than the oldest allowed', 'No: says “no recent data”, shows no number'),
+        ('Station totals (1) to (4)', 'Σ, C and A, held back by the pipe’s delay', 'Virtual alkalinity and TIC, each with its ±'),
+        ('The tank’s water brought forward (6)', 'flow, volume, what the tank makes or loses', 'Real reading in the tank: (17) and (20) correct it'),
+        ('Virtual sensors (7), (8), (10)', 'free H₂S and CO₂, and their upper side', 'Shown, marked as worked out'),
+        ('Critical pH and alarm pH (9), (12)', 'margin and time left (13)', 'Upper side over a limit, or pH under the alarm: alarm'),
+        ('A dose is planned?', 'the water after it (14)', 'Interlock (16): refused when a limit would be passed')],
 }
 
 
@@ -221,7 +234,50 @@ def event(w):
     return page(1000, 624, w['event'], out)
 
 
-FIGURES = {'1-system': system, '2-method': method, '3-what-if': curves, '4-event': event}
+def alarm(w):
+    totals, probe = vs.totals_of(vs.EXAMPLE_STATION), vs.EXAMPLE_TANKS['Tank 1']
+    out = [text(20, 30, w['alarm'], 18, weight=600)]
+    left, right, high, low = 70, 960, 150, 480
+    x, y = scaled(0.0, 20.0, left, right), scaled(6.6, 8.2, low, high)
+    keys = [(INK, 3.0, ''), (H2S, 2.5, ''), (CO2, 2.5, '')]
+    for n, (said, (colour, width, dash)) in enumerate(zip(w['alarm_keys'], keys)):
+        out += [line([(20, 56 + 22 * n), (52, 56 + 22 * n)], colour, width, dash), text(62, 61 + 22 * n, said, 14, SOFT)]
+    out.append(text(20, 134, w['alarm_axis'], 15, weight=600))
+    for k in range(9):
+        ph = 6.6 + 0.2 * k
+        out += [line([(left, y(ph)), (right, y(ph))], GRID, 1), text(left - 8, y(ph) + 5, number(ph, 1), 13, SOFT, 'end')]
+    for k in range(0, 21, 5):
+        out.append(text(x(k), low + 22, str(k), 13, SOFT, 'middle'))
+    out.append(text((left + right) / 2, low + 44, w['sulfide_axis'], 14, SOFT, 'middle'))
+    critical, warn = [], []
+    for k in range(401):
+        water = vs.Totals(totals.alkalinity, totals.carbon, k * 0.05)
+        at = vs.ph_at_h2s(water, probe, vs.LIMIT_H2S)
+        if at is not None and at >= 6.6:
+            critical.append((x(water.sulfide), y(at)))
+        warn.append((x(water.sulfide), y(vs.ph_alarm(water, probe, vs.LIMIT_H2S, vs.LIMIT_CO2))))
+    carbon = vs.ph_at_co2(totals, probe, vs.LIMIT_CO2)
+    out += [line([(left, y(carbon)), (right, y(carbon))], CO2, 2.5), line(critical, H2S, 2.5), line(warn, INK, 3)]
+    for (tank, at), (aside, anchor) in zip(vs.EXAMPLE_TANKS.items(), ((-12, 'end'), (46, 'start'), (12, 'start'))):
+        out += [dot(x(totals.sulfide), y(at.ph), PH), text(x(totals.sulfide) + aside, y(at.ph) + 5,
+                                                           f"{w['tank']} {tank[-1]}: pH {number(at.ph, 2)}", 13, anchor=anchor)]
+    return page(1000, 544, w['alarm'], out)
+
+
+def loop(w):
+    out = [text(20, 30, w['loop'], 18, weight=600)]
+    for n, (name, more, aside) in enumerate(w['loop_steps']):
+        y = 52 + n * 88
+        out += [box(20, y, 450, 62, CARD, SOFT, 8), text(36, y + 26, name, 15.5, weight=600), text(36, y + 49, more, 14, SOFT)]
+        if n:
+            out.append(line([(245, y - 24), (245, y - 4)], SOFT, 1.8, arrow='data'))
+        if aside:
+            out += [line([(472, y + 31), (532, y + 31)], SOFT, 1.8, '6 4', 'data'), box(540, y + 8, 440, 46, '#ffffff', GRID, 8),
+                    text(556, y + 36, aside, 14.5)]
+    return page(1000, 52 + len(w['loop_steps']) * 88, w['loop'], out)
+
+
+FIGURES = {'1-system': system, '2-method': method, '3-what-if': curves, '4-event': event, '5-alarm-ph': alarm, '6-loop': loop}
 
 
 def draw():

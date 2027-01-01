@@ -1,7 +1,7 @@
 # Virtual H₂S and CO₂ sensors in fish tanks, from one measuring station
 
-*Version 1, written 30 December 2026, by the owner of this repository. Published openly so that the method belongs to the
-known state of the art.*
+*Version 2, 1 January 2027, by the owner of this repository: version 1 (30 December 2026, commit `d0dc8d2`) with the section
+[In detail](#in-detail) added. Published openly so that the method belongs to the known state of the art.*
 
 A fish farm measures free hydrogen sulfide (H₂S) and free carbon dioxide (CO₂) at **one** place on the water that feeds
 its tanks, with the temperature, the salinity and the pH there. Each tank has only a pH, a temperature and a salinity
@@ -113,8 +113,8 @@ alarm limit can therefore follow the total sulfide that is arriving**, instead o
   with the station's probe in the same water, regularly, and corrected to it.
 - **A real reading in a tank** (a portable meter, a sample) minus the virtual one is what the tank itself makes or loses:
   it gives *P* and *k* of (6), or shows a probe that drifts.
-- A value is said with its uncertainty, and alarms take its unsafe side. When an input is missing or old, the virtual
-  sensor says "no recent data" and shows no number.
+- A value is said with its uncertainty, and alarms take its unsafe side. When an input is missing, old or no number, the
+  virtual sensor says "no recent data" and shows no number.
 
 ## Worked example
 
@@ -140,6 +140,169 @@ A **simulated** failure of the degasser (`python3 virtual_sensors.py event`): no
 falls, and the tank's free H₂S passes the limit while the station's sensor still reads 1.0.
 
 ![A simulated event](figures/4-event.svg)
+
+## In detail
+
+Equations (11) to (20) are in [virtual_sensors.py](virtual_sensors.py) and run: `python3 virtual_sensors.py details`
+prints the numbers below, `python3 virtual_sensors.py run` the loop.
+
+![What the computing unit does at each reading](figures/6-loop.svg)
+
+### Virtual alkalinity and virtual TIC
+
+The station gives two more virtual sensors without another instrument: the alkalinity A and the total inorganic carbon C
+of (4). In mg/L: A × 50.04 as CaCO₃, C × 12.01 as carbon. Each tank has a virtual TIC too, the carbon its own pH means at
+that alkalinity: Cᵢ = (Aᵢ − Bᵢ) / (α₁ + 2α₂). They follow the CO₂ sensor's error almost one to one, so a measured
+alkalinity always comes first, and a virtual one is marked as worked out and carries its ±.
+
+### The pH before the probe shows it
+
+```
+(11)  pH from A and C        the pH at which C·(α₁ + 2α₂) + B = A
+      ahead of the probe     C_tank = C_station + R·ΔO₂ / 32.00      ΔO₂: mg/L of oxygen the fish take from the water
+                                                                     R: mol CO₂ breathed out for each mol of O₂
+```
+
+ΔO₂ is the oxygen in, with what is added, minus the oxygen out, or the feed's oxygen demand over the flow. With (11) the
+pH, the free CO₂ and the free H₂S of a tank are known **before** the fish are fed, crowded or moved.
+
+### A pH alarm that follows the water
+
+```
+(12)  pH_alarm = max( pH_crit of H₂S , pH_crit of CO₂ ) + m          m: the margin the farm chooses
+(13)  time left = ( pH − pH_crit ) / ( −b )                          b: the slope of the straight line through the last readings
+```
+
+![The pH alarm follows the total sulfide](figures/5-alarm-ph.svg)
+
+With little sulfide the CO₂ sets the alarm and it stands still. Above a certain total sulfide (5.1 µg/L in the example) the
+H₂S takes over and the alarm rises with every µg/L that arrives: the same tank at the same pH 7.45 is quiet at 5.6 µg/L and
+in alarm at 10.
+
+### Doses, and the interlock
+
+```
+(14)  after a dose           A' = A + b        C' = C + c·b          b: meq/L of base (an acid: negative)
+                             pH' from (11), then (7) and (8)         c: mol of carbon for each equivalent of the reagent
+(15)  the base for a pH      b = ( h·C + B − A ) / ( 1 − c·h )       h = α₁ + 2α₂ and B at the wanted pH;  no dose when c·h ≥ 1
+(16)  interlock              refuse when a gas after the dose is over its limit and higher than now
+```
+
+*c* is 0 for sodium hydroxide, 1 for sodium bicarbonate, 0.5 for sodium carbonate. (16) is asked before every acid dose,
+every lower pH set point (the acid it needs is (15), a negative *b*) and every CO₂ dose (A' = A, C' = C + the CO₂). The two
+gases can disagree: in the example bicarbonate brings Tank 3 to pH 7.40 and its H₂S under the limit, but raises its CO₂ from
+17.9 to 19.6 mg/L; hydroxide lowers both. (16) tells the two apart before anything is dosed.
+
+### Real readings: what the tank makes, and correcting the state
+
+```
+(17)  made in the tank       P = ( [H₂S]_real / σ ) · ( Q/V + k ) − Σ_in · Q/V        at a steady state, µg/L per hour
+(18)  hidden at the station  Σ_hidden = L_det / σ(pH_station)                         L_det: the least free H₂S the sensor sees
+(19)  a tank's pH probe      pH = pH_read + mean( pH_station − pH_tank )              over readings of both in the same water
+(20)  correcting the state   Σ ← Σ + g · ( [H₂S]_real / σ − Σ )                       g from 0 to 1: fixed, or a Kalman gain
+```
+
+P from (17) goes back into (6): after one portable reading the virtual sensor of that tank also carries the sulfide the
+tank makes, until the next one. A P that grows from week to week is sediment or biofilm that needs cleaning. (18) says what a
+station with a silent H₂S sensor can still let through, and which pH a station should have.
+
+### The same step for other substances
+
+```
+(21)  free ammonia           NH₃ = TAN · K / ( K + [H⁺] )            K of ammonium, Clegg & Whitfield (1995)
+(22)  pressure of CO₂        pCO₂ = [CO₂] / K0                       K0: Weiss (1974); part of the total gas pressure
+(23)  calcium carbonate      Ω = [Ca²⁺] · α₂·C / Ksp                 Ksp: Mucci (1983), sea water from 5 g/kg
+```
+
+Ammonia moves the other way: a **higher** pH frees it. With a total ammonia nitrogen for the loop, (21) and (9) give each
+tank a pH window, a lowest pH for H₂S and CO₂ and a highest for NH₃, and (16) also guards the doses that raise the pH. The
+example program does not include (21) to (23).
+
+### The numbers of the example
+
+```
+station   virtual alkalinity 139 mg/L CaCO3 +-24%, virtual TIC 2.86 mmol/L = 34.3 mg/L C +-23%, total sulfide 5.6 ug/L +-14%
+Tank 1    virtual TIC 2.92 mmol/L = 35.0 mg/L C
+Tank 2    virtual TIC 3.05 mmol/L = 36.7 mg/L C
+Tank 3    virtual TIC 3.18 mmol/L = 38.2 mg/L C
+expected   2.0 mg/L oxygen used, 1 CO2 for each O2: pH 7.44, CO2 7.3 mg/L, H2S 1.34 ug/L
+expected   5.0 mg/L oxygen used, 1 CO2 for each O2: pH 7.26, CO2 11.1 mg/L, H2S 1.81 ug/L
+expected  10.0 mg/L oxygen used, 1 CO2 for each O2: pH 7.06, CO2 17.7 mg/L, H2S 2.42 ug/L
+pH alarm  total sulfide  1.0 ug/L: warn below pH 7.23
+pH alarm  total sulfide  3.0 ug/L: warn below pH 7.23
+pH alarm  total sulfide  5.6 ug/L: warn below pH 7.29
+pH alarm  total sulfide 10.0 ug/L: warn below pH 7.63
+pH alarm  total sulfide 20.0 ug/L: warn below pH 7.99
+time left pH 7.46, 7.42, 7.37, 7.33 a quarter of an hour apart, critical 7.19: 47 minutes
+interlock 0.1 meq/L acid in Tank 1: pH 7.24, H2S 1.85 ug/L, CO2 11.1 mg/L: allowed
+interlock 0.2 meq/L acid in Tank 1: pH 7.09, H2S 2.32 ug/L, CO2 15.3 mg/L: REFUSED
+dose      Tank 3 from pH 7.05 to 7.40: 9 g sodium hydroxide for each m3; H2S 1.43 ug/L, CO2 8.6 mg/L
+dose      Tank 3 from pH 7.05 to 7.40: 343 g sodium bicarbonate for each m3; H2S 1.43 ug/L, CO2 19.6 mg/L
+dose      Tank 3 from pH 7.05 to 7.40: 23 g sodium carbonate for each m3; H2S 1.43 ug/L, CO2 9.2 mg/L
+residual  a real H2S of 3.0 ug/L in Tank 1 (100 m3/h, 50 m3): the tank itself makes 14.5 ug/L each hour
+unseen    a sensor that sees from 0.5 ug/L, station at pH 8.0: up to 6.3 ug/L total sulfide
+unseen    a sensor that sees from 0.5 ug/L, station at pH 7.6: up to 2.8 ug/L total sulfide
+unseen    a sensor that sees from 0.5 ug/L, station at pH 7.0: up to 1.1 ug/L total sulfide
+```
+
+### The loop
+
+`VirtualTank` in the program is the whole unit for one tank: `station_reads`, `probe_reads`, `real_reading` for a free H₂S
+measured in the tank by hand, and `read` at any moment. The simulated failure of the degasser through it, with the station
+going silent at minute 200:
+
+```
+SIMULATED. minute   pH    warn below   H2S (upper) ug/L   CO2 (upper) mg/L   says
+                0   7.46         7.29     1.30 (1.51)         7.0 (8.8)      quiet
+               20   7.46         7.29     1.30 (1.51)         7.0 (8.8)      quiet
+               40   7.46         7.29     1.30 (1.51)         7.0 (8.8)      quiet
+               60   7.46         7.29     1.30 (1.51)         7.0 (8.8)      quiet
+               80   7.14         7.29     2.15 (2.49)        14.5 (18.3)      H2S CO2 pH
+              100   7.02         7.29     2.54 (2.93)        19.4 (24.4)      H2S CO2 pH
+              120   6.95         7.29     2.75 (3.17)        22.5 (28.3)      H2S CO2 pH
+              140   6.92         7.29     2.87 (3.30)        24.5 (30.8)      H2S CO2 pH
+              160   6.97         7.29     2.69 (3.10)        21.5 (27.1)      H2S CO2 pH
+              180   7.09         7.29     2.31 (2.67)        16.3 (20.6)      H2S CO2 pH
+              200   7.19         7.29     2.00 (2.32)        13.0 (16.4)      H2S CO2 pH
+              220   7.27                                            no recent data
+              240   7.33                                            no recent data
+```
+
+The value in brackets is the unsafe side, the value with its uncertainty, and is what the alarms take. After a start the
+loop says "starting" until three times V/Q have passed (95 % of the water exchanged), because the tank's own history is not
+known before.
+
+What a farm sets, each a value it can change and none fixed in the method:
+
+| Setting | In the example | What it follows from |
+|---|---|---|
+| Flow *Q* and volume *V* of each tank | 100 m³/h, 50 m³ | the farm; *Q* from a flow meter where there is one |
+| Time in the pipe *d* | 3 minutes | pipe volume / flow |
+| Oldest reading allowed | 15 minutes | short against V/Q |
+| Limits for H₂S and CO₂ | 2 µg/L, 15 mg/L | species, size, temperature, time of exposure; examples here, not advice |
+| Margin *m* of the pH alarm | 0.10 | the pH probes' own disagreement and the time needed to act |
+| Errors of the probes | pH 0.05, CO₂ 1 mg/L, H₂S 10 % | their data sheets and calibrations |
+
+One way to send a reading, and to send back what came out of it:
+
+```json
+{"place": "supply", "time": "2027-01-01T10:00:00Z", "temp_c": 12.0, "salinity_g_kg": 12.0, "ph": 7.60, "co2_mg_l": 5.0, "h2s_ug_l": 1.0}
+{"place": "tank-3", "time": "2027-01-01T10:00:00Z", "temp_c": 12.2, "salinity_g_kg": 12.0, "ph": 7.05}
+{"place": "tank-3", "time": "2027-01-01T10:00:00Z", "virtual": true, "state": "ok", "h2s_ug_l": 2.43, "co2_mg_l": 17.9, "ph_alarm": 7.29, "alarms": ["H2S", "CO2", "pH"]}
+```
+
+### Putting it into use
+
+1. Place the station where the water is the one that reaches the tanks, after the last treatment and dosing.
+2. Put every tank's pH probe and the station's in the same water, read them together and store the corrections of (19). Repeat
+   it regularly: the difference between the probes goes straight into every virtual value.
+3. Titrate the alkalinity of the supply once. Compare it with the virtual one: a steady difference is the CO₂ sensor or the
+   station's pH.
+4. Measure free H₂S and CO₂ in each tank with a portable meter, at the hours when its pH is highest and lowest by itself (never
+   lower the pH for a test with fish in the tank), and compare with the virtual values. Use (17) for what is left over.
+5. Let it run beside the farm's present alarms, without commanding any equipment, until the comparison is good enough.
+6. Keep each real reading with its virtual twin: they show when a probe drifts, and they are the record of how well the
+   method does on that farm.
 
 ## Variants
 
@@ -202,6 +365,7 @@ Each of these is part of the method described here, alone or combined with any o
 | Bisulfate, hydrogen fluoride (pH scales) | Dickson (1990b), J. Chem. Thermodyn. 22: 113, [doi](https://doi.org/10.1016/0021-9614(90)90074-Z); Dickson & Riley (1979), Mar. Chem. 7: 89, [doi](https://doi.org/10.1016/0304-4203(79)90001-X) |
 | A meter's pH in salt water | Millero (1986), Limnol. Oceanogr. 31: 839, [doi](https://doi.org/10.4319/lo.1986.31.4.0839) |
 | Activities in fresh water | Davies (1962), Ion Association |
+| Ammonium, solubility of CO₂, calcium carbonate (only in (21) to (23)) | Clegg & Whitfield (1995), Geochim. Cosmochim. Acta 59: 2403, [doi](https://doi.org/10.1016/0016-7037(95)00135-2); Weiss (1974), Mar. Chem. 2: 203, [doi](https://doi.org/10.1016/0304-4203(74)90015-2); Mucci (1983), Am. J. Sci. 283: 780, [doi](https://doi.org/10.2475/ajs.283.7.780) |
 | Definition of the alkalinity | Dickson (1981), Deep-Sea Res. 28: 609, [doi](https://doi.org/10.1016/0198-0149(81)90121-7) |
 
 Fresh water's constants up to 1 g/kg, sea water's from 5, blended between.
@@ -248,5 +412,7 @@ Python 3.10 or newer, nothing to install.
 python3 virtual_sensors.py            the worked example
 python3 virtual_sensors.py what-if    free H₂S and CO₂ at each pH
 python3 virtual_sensors.py event      the simulated event
+python3 virtual_sensors.py details    the numbers of "In detail"
+python3 virtual_sensors.py run        the simulated event through the running loop
 python3 figures.py                    draws the figures again
 ```

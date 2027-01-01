@@ -46,7 +46,7 @@ class FixturePrivacyTests(SimpleTestCase):
 # (core.audit: a record the test world makes in the models); never anyone else's.
 RECORDED = ROOT / 'frontend' / 'test' / 'pages'
 PERSON_FIELDS = {'employee', 'user', 'manager', 'assignees', 'site_manager', 'examined_by', 'asked_by'}
-TEST_PERSON = re.compile(r'^(?:Test |test\.|system$)')
+TEST_PERSON = re.compile(r'^(?:Test |test\.|(?:system|sistem)$)')
 
 
 def people_in(value, found=None, person=False):

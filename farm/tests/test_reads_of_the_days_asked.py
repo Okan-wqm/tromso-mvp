@@ -11,8 +11,9 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import connection, transaction
-from django.test.utils import CaptureQueriesContext
+from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -354,9 +355,12 @@ class ReadOnceTests(MixedFarm):
 
 
 @correction_window(30)
+@override_settings(ATTENTION_CACHE_SECONDS=3600)
 class ClosedYearsTests(MixedFarm):
     """THE guard: a page of daily work and a save read no more rows on a farm with years of closed batches behind it. The
-    farm has two such years from the start (its lists are full), and three older ones are added."""
+    farm has two such years from the start (its lists are full), and three older ones are added. The strip's count is kept for the
+    whole test: kept 15 seconds as on a farm, a slow machine lost it between the two calls of a count, the strip read the fish
+    again and the page shared that read, once in the count before and not in the one after."""
 
     # What goes back through the years, and how many rows a batch gone it may read. Nothing else does: a new reader here is a page
     # or a save that costs more every year. Ask `batches_since`, not `batches_ever_in`.
@@ -369,6 +373,8 @@ class ClosedYearsTests(MixedFarm):
 
     def setUp(self):
         super().setUp()
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.root = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
         self.client.force_login(self.root)
         self.client.get(reverse('home'), {'ui': 'next'})

@@ -951,6 +951,30 @@ msgstr[0] "%(count)s forfaller straks"
 msgstr[1] "%(count)s forfaller straks"
 
 #, python-format
+msgid "%(count)s emptied place to count"
+msgid_plural "%(count)s emptied places to count"
+msgstr[0] "%(count)s tømt sted som må telles"
+msgstr[1] "%(count)s tømte steder som må telles"
+
+#, python-format
+msgid "%(count)s feed fed and never delivered"
+msgid_plural "%(count)s feeds fed and never delivered"
+msgstr[0] "%(count)s fôr brukt, men aldri levert"
+msgstr[1] "%(count)s fôr brukt, men aldri levert"
+
+#, python-format
+msgid "%(count)s feed to look at in the feed plan"
+msgid_plural "%(count)s feeds to look at in the feed plan"
+msgstr[0] "%(count)s fôr å se på i fôrplanen"
+msgstr[1] "%(count)s fôr å se på i fôrplanen"
+
+#, python-format
+msgid "%(count)s feed to order now"
+msgid_plural "%(count)s feeds to order now"
+msgstr[0] "%(count)s fôr må bestilles nå"
+msgstr[1] "%(count)s fôr må bestilles nå"
+
+#, python-format
 msgid "%(count)s fish"
 msgstr "%(count)s fisk"
 
@@ -999,6 +1023,12 @@ msgid "%(count)s fish, mean weight %(weight)s (%(measured)s)"
 msgstr "%(count)s fisk, snittvekt %(weight)s (%(measured)s)"
 
 #, python-format
+msgid "%(count)s forgotten clock-out"
+msgid_plural "%(count)s forgotten clock-outs"
+msgstr[0] "%(count)s glemt utstempling"
+msgstr[1] "%(count)s glemte utstemplinger"
+
+#, python-format
 msgid "%(count)s good readings"
 msgstr "%(count)s gode målinger"
 
@@ -1015,6 +1045,18 @@ msgstr[0] "%(count)s vare under bestillingspunktet"
 msgstr[1] "%(count)s varer under bestillingspunktet"
 
 #, python-format
+msgid "%(count)s item fed beyond the stock"
+msgid_plural "%(count)s items fed beyond the stock"
+msgstr[0] "%(count)s vare fôret ut over beholdningen"
+msgstr[1] "%(count)s varer fôret ut over beholdningen"
+
+#, python-format
+msgid "%(count)s item fed from an expired lot"
+msgid_plural "%(count)s items fed from expired lots"
+msgstr[0] "%(count)s vare fôret fra et parti som er gått ut på dato"
+msgstr[1] "%(count)s varer fôret fra partier som er gått ut på dato"
+
+#, python-format
 msgid "%(count)s last day to confirm"
 msgid_plural "%(count)s last days to confirm"
 msgstr[0] "%(count)s siste dag å bekrefte"
@@ -1025,6 +1067,24 @@ msgid "%(count)s leave request to decide"
 msgid_plural "%(count)s leave requests to decide"
 msgstr[0] "%(count)s permisjonssøknad å avgjøre"
 msgstr[1] "%(count)s permisjonssøknader å avgjøre"
+
+#, python-format
+msgid "%(count)s lot expires soon"
+msgid_plural "%(count)s lots expire soon"
+msgstr[0] "%(count)s parti går snart ut på dato"
+msgstr[1] "%(count)s partier går snart ut på dato"
+
+#, python-format
+msgid "%(count)s lot in a deleted place"
+msgid_plural "%(count)s lots in deleted places"
+msgstr[0] "%(count)s parti på et slettet sted"
+msgstr[1] "%(count)s partier på slettede steder"
+
+#, python-format
+msgid "%(count)s lot of medicine left over"
+msgid_plural "%(count)s lots of medicine left over"
+msgstr[0] "%(count)s parti legemiddel til overs"
+msgstr[1] "%(count)s partier legemiddel til overs"
 
 #, python-format
 msgid "%(count)s lot past its expiry date"
@@ -1259,6 +1319,12 @@ msgstr[0] "%(count)s tidsrom uten verdi skraveres og fylles aldri."
 msgstr[1] "%(count)s tidsrom uten verdi skraveres og fylles aldri."
 
 #, python-format
+msgid "%(count)s treatment waiting for its medicine"
+msgid_plural "%(count)s treatments waiting for their medicine"
+msgstr[0] "%(count)s behandling venter på legemiddelet"
+msgstr[1] "%(count)s behandlinger venter på legemiddelet"
+
+#, python-format
 msgid "%(count)s under maintenance"
 msgid_plural "%(count)s under maintenance"
 msgstr[0] "%(count)s under vedlikehold"
@@ -1325,6 +1391,26 @@ msgstr ""
 #, python-format
 msgid "%(dates)s and %(count)s more"
 msgstr "%(dates)s og %(count)s til"
+
+#, python-format
+msgid ""
+"%(day)s at %(place)s was voided: the sensor has no reading there on that day now. The day counts "
+"by what else was measured there, or by the species’ assumed temperature."
+msgstr ""
+"%(day)s ved %(place)s ble annullert: sensoren har nå ingen måling der den dagen. Dagen teller "
+"etter det som ellers ble målt der, eller etter artens antatte temperatur."
+
+#, python-format
+msgid "%(day)s at %(place)s was worked out again: %(mean)s °C. It counts for the withdrawal."
+msgstr "%(day)s ved %(place)s ble regnet ut på nytt: %(mean)s °C. Den teller for tilbakeholdelsestiden."
+
+#, python-format
+msgid ""
+"%(day)s at %(place)s was worked out again: %(mean)s °C. It does not count for the withdrawal: "
+"%(why)s."
+msgstr ""
+"%(day)s ved %(place)s ble regnet ut på nytt: %(mean)s °C. Den teller ikke for "
+"tilbakeholdelsestiden: %(why)s."
 
 #, python-format
 msgid "%(days)d d"
@@ -1902,6 +1988,10 @@ msgstr ""
 #, python-format
 msgid "%(kind)s “%(record)s” keeps its %(field)s “%(now)s”, set after the delete."
 msgstr "%(kind)s «%(record)s» beholder %(field)s «%(now)s», satt etter slettingen."
+
+#, python-format
+msgid "%(kind)s “%(record)s”: %(reasons)s"
+msgstr "%(kind)s «%(record)s»: %(reasons)s"
 
 #, python-format
 msgid "%(kind)s: %(left)s of %(allowed)s days left in %(year)s"
@@ -4129,11 +4219,11 @@ msgstr "En flom fra (alarmer)"
 
 #, python-format
 msgid ""
-"A floor (%(why)s, %(when)s) holds the fish longer. It is lifted by the platform’s administrator, "
-"who answers the withdrawal question first."
+"A floor (%(why)s, %(when)s) holds the fish longer. Whoever may edit treatments can lift it on "
+"Treatments, where the withdrawal question is asked first."
 msgstr ""
-"En nedre grense (%(why)s, %(when)s) holder fisken lenger. Den oppheves av plattformens "
-"administrator, som svarer på spørsmålet om tilbakeholdelse først."
+"Et gulv (%(why)s, %(when)s) holder fisken lenger. Den som kan redigere behandlinger, kan løfte "
+"det på Behandlinger, der spørsmålet om tilbakeholdelsestid stilles først."
 
 msgid "A flow can be stated for an inlet or an outlet only."
 msgstr "En vannføring kan bare oppgis for et innløp eller et utløp."
@@ -6429,8 +6519,8 @@ msgstr "En annen publisert kilde"
 msgid "Another question has this number."
 msgstr "Et annet spørsmål har dette nummeret."
 
-msgid "Another record has this name now. Give this one a new name to bring it back."
-msgstr "En annen post har dette navnet nå. Gi denne et nytt navn for å hente den tilbake."
+msgid "Another record has this now. Give a new value to bring this one back."
+msgstr "En annen post har dette nå. Oppgi en ny verdi for å hente denne tilbake."
 
 msgid "Another replicate of this group has this number."
 msgstr "Et annet replikat i denne gruppen har dette nummeret."
@@ -7541,6 +7631,10 @@ msgstr ""
 "tell den til 0 og slett den igjen: til det er gjort, leses hver fôring fra tiden før på nytt, og "
 "lagersidene åpnes langsommere."
 
+#, python-format
+msgid "By the days counted: %(end)s"
+msgstr "Etter de talte dagene: %(end)s"
+
 msgid ""
 "By the records here no count fell due in the week: it is filed with the temperature and without "
 "counts."
@@ -8570,11 +8664,11 @@ msgstr "Lukkede dager som blir stående"
 msgid ""
 "Closed days that hold its readings from after that time: %(places)s. They stay as they are and go"
 " on counting as the water there, so a withdrawal of the fish there can end too early. Have them "
-"corrected afterwards (manage.py probe_days correct)."
+"worked out again afterwards: Water chemistry › Temperature days."
 msgstr ""
 "Lukkede dager med målingene dens fra etter det tidspunktet: %(places)s. De blir stående og "
 "fortsetter å telle som vannet der, så en tilbakeholdelsestid for fisken der kan ende for tidlig. "
-"Få dem rettet etterpå (manage.py probe_days correct)."
+"Få dem regnet ut på nytt etterpå: Vannkjemi › Temperaturdager."
 
 msgid "Closed from"
 msgstr "Stengt fra"
@@ -9088,6 +9182,10 @@ msgstr "Land"
 
 msgid "Counts"
 msgstr "Tellinger"
+
+msgctxt "a temperature day"
+msgid "Counts"
+msgstr "Teller"
 
 msgid "Counts as a probe day"
 msgstr "Teller som sondedag"
@@ -10070,11 +10168,25 @@ msgid "E.g. AquaGen, SalmoBreed."
 msgstr "F.eks. AquaGen, SalmoBreed."
 
 msgid ""
+"E.g. “the sensor hung in another tank that day”. The day as it was stays in the list, voided, "
+"with this reason."
+msgstr ""
+"F.eks. «sensoren hang i et annet kar den dagen». Dagen slik den var, blir stående i listen, "
+"annullert, med denne begrunnelsen."
+
+msgid ""
 "E.g. “the unit was emptied”. The task stays among the completed ones with this reason, and can be"
 " reopened."
 msgstr ""
 "F.eks. «enheten ble tømt». Oppgaven blir stående blant de fullførte med denne grunnen, og kan "
 "åpnes igjen."
+
+msgid ""
+"E.g. “the vet confirmed that the earlier end is right”. The floor stays with its treatment, "
+"lifted, with this reason and your name."
+msgstr ""
+"F.eks. «veterinæren bekreftet at den tidligere slutten er riktig». Gulvet blir stående ved "
+"behandlingen, løftet, med denne begrunnelsen og navnet ditt."
 
 msgid ""
 "E.g. “typed 1000 instead of 100”. The operation stays in the history, struck through, with this "
@@ -13012,15 +13124,19 @@ msgstr "Høyde"
 msgid "Held back after wrong passwords"
 msgstr "Holdt tilbake etter feil passord"
 
+msgid "Held by a floor"
+msgstr "Holdes av et gulv"
+
 #, python-format
 msgid ""
 "Held to %(floor)s by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: the "
-"end it had is kept. The floor ends by itself on that day, or is lifted before by the platform’s "
-"administrator, who answers the withdrawal question first."
+"end it had is kept. The floor ends by itself on that day. Whoever may edit treatments can lift it"
+" before on Treatments, where the withdrawal question is asked first."
 msgstr ""
 "Holdes tilbake til %(floor)s av et gulv (%(why)s, %(when)s), selv om de talte dagene gir "
-"%(worked)s: slutten den hadde, beholdes. Gulvet opphører av seg selv den dagen, eller løftes før "
-"av plattformens administrator, som først svarer på spørsmålet om tilbakeholdelsestid."
+"%(worked)s: slutten den hadde, beholdes. Gulvet opphører av seg selv den dagen. Den som kan "
+"redigere behandlinger, kan løfte det før på Behandlinger, der spørsmålet om tilbakeholdelsestid "
+"stilles først."
 
 #, python-format
 msgid ""
@@ -13041,12 +13157,12 @@ msgstr ""
 #, python-format
 msgid ""
 "Held without an end by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: "
-"the end it had was unknown and is kept. The floor is lifted by the platform’s administrator, who "
-"answers the withdrawal question first."
+"the end it had was unknown and is kept. Whoever may edit treatments can lift the floor on "
+"Treatments, where the withdrawal question is asked first."
 msgstr ""
 "Holdes tilbake uten slutt av et gulv (%(why)s, %(when)s), selv om de talte dagene gir %(worked)s:"
-" slutten den hadde, var ukjent og beholdes. Gulvet løftes av plattformens administrator, som "
-"først svarer på spørsmålet om tilbakeholdelsestid."
+" slutten den hadde, var ukjent og beholdes. Den som kan redigere behandlinger, kan løfte gulvet "
+"på Behandlinger, der spørsmålet om tilbakeholdelsestid stilles først."
 
 msgid "Here now"
 msgstr "Her nå"
@@ -13615,6 +13731,13 @@ msgstr "Id returnert av myndighetens API"
 msgid "Identity"
 msgstr "Identitet"
 
+msgid ""
+"If a medicine withdrawal would end earlier by it, or a harvest already recorded would fall inside"
+" one, you are asked before anything is saved."
+msgstr ""
+"Hvis en tilbakeholdelsestid for medisin ville ende tidligere av det, eller en registrert høsting "
+"havne inne i en, blir du spurt før noe lagres."
+
 #, python-format
 msgid ""
 "If a type is missing, choose “%(other)s” on the equipment and tell the platform admin: new types "
@@ -14143,6 +14266,9 @@ msgstr ""
 
 msgid "It is the source of a weighing that names none: it is kept."
 msgstr "Den er kilden til en veiing som ikke oppgir noen: den beholdes."
+
+msgid "It may be left empty."
+msgstr "Det kan stå tomt."
 
 msgid "It may count as fresh for that long"
 msgstr "Den kan regnes som fersk så lenge"
@@ -14909,6 +15035,20 @@ msgstr "Lusetellinger"
 
 msgid "Life stage"
 msgstr "Livsstadium"
+
+msgid "Lift the floor"
+msgstr "Løft gulvet"
+
+#, python-format
+msgid "Lift the floor of %(batch)s"
+msgstr "Løft gulvet for %(batch)s"
+
+msgid "Lift the floor of a withdrawal"
+msgstr "Løft gulvet for en tilbakeholdelsestid"
+
+#, python-format
+msgid "Lift the floor that holds the medicine withdrawal of %(batch)s?"
+msgstr "Løfte gulvet som holder tilbakeholdelsestiden for %(batch)s?"
 
 msgid "Lifted at"
 msgstr "Løftet"
@@ -17824,6 +17964,10 @@ msgstr "Nå og før"
 
 msgid "Now bound"
 msgstr "Bundet nå"
+
+#, python-format
+msgid "Now: %(mean)s °C (channel %(number)s)"
+msgstr "Nå: %(mean)s °C (kanal %(number)s)"
 
 msgid "Nullable"
 msgstr "Kan være tom"
@@ -21496,6 +21640,10 @@ msgstr "Sett dag 0 under fanen Detaljer først: et kar bookes for dager."
 msgid "Set it inactive instead."
 msgstr "Sett det heller inaktivt."
 
+#, python-format
+msgid "Set on %(when)s (%(why)s): %(reason)s"
+msgstr "Satt %(when)s (%(why)s): %(reason)s"
+
 msgid "Set target"
 msgstr "Sett mål"
 
@@ -23447,6 +23595,31 @@ msgstr "Teamets innstemplinger i disse dagene vises her."
 msgid "The clock-out cannot be later than now: give the time the person really left."
 msgstr "Utstemplingen kan ikke være senere enn nå: oppgi tidspunktet personen faktisk gikk."
 
+#, python-format
+msgid ""
+"The closing of the days is catching up after a stop, since %(since)s: %(count)d day up to "
+"%(through)s (%(zone)s) is not closed yet. A medicine withdrawal counted in degree-days frees no "
+"fish until it is done."
+msgid_plural ""
+"The closing of the days is catching up after a stop, since %(since)s: %(count)d days up to "
+"%(through)s (%(zone)s) are not closed yet. A medicine withdrawal counted in degree-days frees no "
+"fish until it is done."
+msgstr[0] ""
+"Lukkingen av dagene henter inn etter en stans, siden %(since)s: %(count)d dag til og med "
+"%(through)s (%(zone)s) er ikke lukket ennå. En tilbakeholdelsestid regnet i døgngrader frigir "
+"ingen fisk før det er ferdig."
+msgstr[1] ""
+"Lukkingen av dagene henter inn etter en stans, siden %(since)s: %(count)d dager til og med "
+"%(through)s (%(zone)s) er ikke lukket ennå. En tilbakeholdelsestid regnet i døgngrader frigir "
+"ingen fisk før det er ferdig."
+
+msgid ""
+"The closing of the temperature days is catching up after a stop: its next step can set a floor "
+"lifted now again. Wait until it is done (Water chemistry › Temperature days says so)."
+msgstr ""
+"Lukkingen av temperaturdagene henter inn etter en stans: det neste trinnet kan sette et gulv som "
+"løftes nå, på nytt. Vent til det er ferdig (Vannkjemi › Temperaturdager viser det)."
+
 msgid "The codes the tanks had that day are in the activity log."
 msgstr "Kodene karene hadde den dagen, står i aktivitetsloggen."
 
@@ -23581,6 +23754,15 @@ msgstr "Dagen kan ikke være i fremtiden."
 
 msgid "The day changed while you were saving, so nothing was saved: look again and save once more."
 msgstr "Døgnet skiftet mens du lagret, så ingenting ble lagret: se over og lagre en gang til."
+
+msgid ""
+"The day is voided and worked out again from the sensor’s stored readings, by where the sensor was"
+" that day and by its range as they are set now. Put those right first, on the sensor’s page. A "
+"new calibration does not change readings already stored."
+msgstr ""
+"Dagen annulleres og regnes ut på nytt fra sensorens lagrede målinger, etter hvor sensoren var den"
+" dagen og etter måleområdet, slik de er satt nå. Rett dem først, på sensorens side. En ny "
+"kalibrering endrer ikke målinger som allerede er lagret."
 
 msgid ""
 "The day it happened (for a site taken into use or emptied: the day its first fish came in or its "
@@ -24214,6 +24396,13 @@ msgstr ""
 
 msgid "The fish were stocked on or before the takeover day."
 msgstr "Fisken ble satt ut på eller før overtakelsesdagen."
+
+msgid "The floor is lifted."
+msgstr "Gulvet er løftet."
+
+#, python-format
+msgid "The floor is lifted. The withdrawal of %(batch)s from this treatment: %(until)s."
+msgstr "Gulvet er løftet. Tilbakeholdelsestiden for %(batch)s fra denne behandlingen: %(until)s."
 
 msgid "The form changed while it was being updated, so nothing is saved yet. Look at it, then save it."
 msgstr ""
@@ -25805,8 +25994,14 @@ msgstr "Sensorregelen slår ikke lenger til"
 msgid "The sensors at %(place)s: those there now first, then those there before."
 msgstr "Sensorene ved %(place)s: først de som er der nå, så de som var der før."
 
+msgid "The sensors could not be read, so nothing was changed. Try again later."
+msgstr "Sensorene kunne ikke leses, så ingenting ble endret. Prøv igjen senere."
+
 msgid "The sensors’ broker"
 msgstr "Sensorenes broker"
+
+msgid "The sensors’ readings are not counted"
+msgstr "Sensorenes målinger er ikke regnet med"
 
 msgid ""
 "The server cannot be reached or cannot answer, so the form still shows what belongs to the "
@@ -26318,6 +26513,9 @@ msgstr ""
 "Transporten til %(unit)s som er planlagt %(date)s, oppgir ikke antall fisk: fisken den bringer, "
 "er ikke regnet med."
 
+msgid "The treatment no longer reaches these fish."
+msgstr "Behandlingen gjelder ikke lenger denne fisken."
+
 #, python-format
 msgid "The treatment of %(date)s has no amount used (Operations › Health): the report asks for it."
 msgstr "Behandlingen %(date)s har ingen brukt mengde (Drift › Helse): rapporten spør om det."
@@ -26821,6 +27019,15 @@ msgstr ""
 "en art uten registrert tilbakeholdelsestid holdes tilbake med ukjent slutt, i det antall dager og"
 " minst de døgngradene som er satt i Plattforminnstillinger (180 dager og 500 døgngrader om det "
 "ikke er endret) etter behandlingens siste dag; deretter er de fri."
+
+msgid ""
+"The withdrawal then ends where the days counted put it. Lift it only when that earlier end is "
+"known to be right, e.g. the vet says so. If fish held today would go free earlier, you are asked "
+"before anything is saved."
+msgstr ""
+"Tilbakeholdelsestiden ender da der de talte dagene sier. Løft det bare når det er kjent at den "
+"tidligere slutten er riktig, f.eks. når veterinæren sier det. Hvis fisk som holdes tilbake i dag,"
+" ville bli fri tidligere, blir du spurt før noe lagres."
 
 msgid "The working day is longer than the longest allowed."
 msgstr "Arbeidsdagen er lengre enn den lengste tillatte."
@@ -29946,6 +30153,13 @@ msgstr "Vintersår"
 msgid "With deleted records"
 msgstr "Med slettede poster"
 
+msgid "With the floor, no end until it is lifted"
+msgstr "Med gulvet: ingen slutt før det løftes"
+
+#, python-format
+msgid "With the floor, no harvest before %(date)s"
+msgstr "Med gulvet: ingen høsting før %(date)s"
+
 msgid ""
 "With the status Closed: the first day the site takes no fish; until that day it is open. If fish "
 "came in on the day it closes, close it from the next day. Left empty, it is closed from today. "
@@ -30035,6 +30249,16 @@ msgstr "Uten produksjonsavdeling"
 
 msgid "Without a site"
 msgstr "Uten lokalitet"
+
+msgid "Work out a temperature day again"
+msgstr "Regn ut en temperaturdag på nytt"
+
+msgid "Work out again"
+msgstr "Regn ut på nytt"
+
+#, python-format
+msgid "Work out the water temperature of %(place)s on %(date)s again?"
+msgstr "Regne ut vanntemperaturen for %(place)s %(date)s på nytt?"
 
 msgid "Worked out"
 msgstr "Beregnet"
@@ -32381,8 +32605,8 @@ msgstr[0] "av %(total)s enhet"
 msgstr[1] "av %(total)s enheter"
 
 #, python-format
-msgid "of %(total)s; the others are kept for the program itself"
-msgstr "av %(total)s; de andre lagres for programmet selv"
+msgid "of %(total)s; the others are seen in the database only"
+msgstr "av %(total)s; de andre ses bare i databasen"
 
 msgid "of sea water of this salinity"
 msgstr "sjøvannets ved denne saliniteten"

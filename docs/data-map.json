@@ -5673,6 +5673,7 @@
         "farm/tests/test_withdrawal_guard.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_minimum.py",
+        "farm/tests/test_withdrawal_on_screen.py",
         "farm/tests/test_withdrawal_rule_change.py",
         "farm/tests/test_withdrawal_shared_unit.py",
         "farm/tests/test_withdrawal_spread_matrix.py",
@@ -8931,6 +8932,7 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_minimum.py",
+        "farm/tests/test_withdrawal_on_screen.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_order_amount.py",
@@ -10986,6 +10988,7 @@
         "experiments/tests/test_water_limit_effect_sealed.py",
         "experiments/tests/test_water_questions_sealed.py",
         "experiments/tests/test_water_waiting_sealed.py",
+        "experiments/tests/test_withdrawal_dialogs_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_withdrawal_words_stored.py",
@@ -15289,6 +15292,7 @@
         "farm/tests/test_feeding.py",
         "farm/tests/test_lock_order.py",
         "farm/tests/test_overview_tiles.py",
+        "farm/tests/test_restore.py",
         "farm/tests/test_setup_lists_next.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_water_points.py",
@@ -15822,6 +15826,7 @@
         "farm/tests/test_equipment_types_page.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_lock_order.py",
+        "farm/tests/test_restore.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_water_points.py",
         "inventory/tests/test_pages.py",
@@ -25091,6 +25096,7 @@
         "experiments/tests/test_left_in_the_open.py",
         "experiments/tests/test_overview_asks_sealed.py",
         "experiments/tests/test_treatments_company_sealed.py",
+        "experiments/tests/test_withdrawal_dialogs_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py"
       ]
     },
@@ -26232,7 +26238,9 @@
             "farm/models",
             "farm/water"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "farm/water"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -26300,9 +26308,20 @@
           "why": "never deleted by hand: the step that closes the last day of the catch-up removes it"
         },
         "read": {
-          "status": "gap",
-          "paths": [],
-          "why": "no page shows it: the heartbeat says a catch-up under way (deploy/scripts/heartbeat.sh)"
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.water.days_page.temperature_days",
+              "url_names": [
+                "farm:temperature_days"
+              ],
+              "routes": [
+                "/operations/water/temperature-days/"
+              ]
+            }
+          ],
+          "why": ""
         }
       },
       "note": "The days a catch-up of probe days began with on one clock, until it has closed them.",
@@ -26319,7 +26338,8 @@
         "left_out": false
       },
       "tests": [
-        "farm/tests/test_probe_day_catch_up.py"
+        "farm/tests/test_probe_day_catch_up.py",
+        "experiments/tests/test_withdrawal_dialogs_sealed.py"
       ]
     },
     {
@@ -26520,7 +26540,8 @@
         "farm/tests/test_gone_past.py",
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_probe_day_catch_up.py",
-        "farm/tests/test_withdrawal_gate.py"
+        "farm/tests/test_withdrawal_gate.py",
+        "experiments/tests/test_withdrawal_dialogs_sealed.py"
       ]
     },
     {
@@ -27011,9 +27032,11 @@
           "null": false,
           "choices": [],
           "link": null,
-          "on_form": [],
-          "how": "computed",
-          "why": "what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with",
+          "on_form": [
+            "DayAgainForm.reason"
+          ],
+          "how": "form",
+          "why": "",
           "read_by": [
             "farm/water"
           ],
@@ -27073,12 +27096,23 @@
         "edit": {
           "status": "none",
           "paths": [],
-          "why": "never edited: a correction voids the row and writes a new one"
+          "why": "never edited: a day worked out again is voided and a new row written"
         },
         "delete": {
-          "status": "gap",
-          "paths": [],
-          "why": "no page corrects a probe day yet: manage.py probe_days correct does, through the withdrawal guard"
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.water.days_page.work_out_again",
+              "url_names": [
+                "farm:temperature_day_again"
+              ],
+              "routes": [
+                "/operations/water/temperature-days/<int:pk>/again/"
+              ]
+            }
+          ],
+          "why": ""
         },
         "read": {
           "status": "paths",
@@ -27092,13 +27126,31 @@
               "routes": [
                 "/operations/water/temperature-days/"
               ]
+            },
+            {
+              "how": "view",
+              "label": "farm.water.days_page.work_out_again",
+              "url_names": [
+                "farm:temperature_day_again"
+              ],
+              "routes": [
+                "/operations/water/temperature-days/<int:pk>/again/"
+              ]
             }
           ],
           "why": ""
         }
       },
-      "note": "One closed day of one temperature probe at one place: what the degree-days read of the sensors.",
-      "forms": [],
+      "note": "One closed day of one temperature probe at one place: what the degree-days read of the sensors. Worked out again through the withdrawal guard: voided, with who, when and why, and written anew from the stored readings.",
+      "forms": [
+        {
+          "form": "DayAgainForm",
+          "module": "farm.forms.water",
+          "fields": {
+            "reason": ""
+          }
+        }
+      ],
       "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
       "soft_delete": false,
       "restore": {
@@ -27121,6 +27173,10 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_locks.py",
+        "farm/tests/test_withdrawal_on_screen.py",
+        "experiments/tests/test_confidential.py",
+        "experiments/tests/test_withdrawal_dialogs_sealed.py",
+        "experiments/tests/world.py",
         "sensors/tests/test_closed_days_left.py"
       ]
     },
@@ -27797,6 +27853,7 @@
         "farm/tests/test_water_points.py",
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
+        "farm/tests/test_withdrawal_on_screen.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_feed_plan.py",
@@ -30437,6 +30494,7 @@
         "farm/tests/test_water_waiting.py",
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
+        "farm/tests/test_withdrawal_on_screen.py",
         "farm/tests/test_withdrawal_sign.py",
         "inventory/tests/helpers.py",
         "inventory/tests/plain_store.py",
@@ -38055,6 +38113,7 @@
         "farm/tests/test_random_farms.py",
         "farm/tests/test_range_deffeyes.py",
         "farm/tests/test_rederive_ph.py",
+        "farm/tests/test_restore.py",
         "farm/tests/test_salinity_followups.py",
         "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_sensor_ph_scale.py",
@@ -40713,6 +40772,7 @@
         "experiments/tests/test_site_questions_sealed.py",
         "experiments/tests/test_treatment_again_sealed.py",
         "experiments/tests/test_treatments_company_sealed.py",
+        "experiments/tests/test_withdrawal_dialogs_sealed.py",
         "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
@@ -43903,6 +43963,7 @@
         "farm/tests/test_migration_loop_periods.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_production_overview.py",
+        "farm/tests/test_restore.py",
         "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_system_water_next.py",
         "farm/tests/test_tanks.py",
@@ -44701,6 +44762,26 @@
             },
             {
               "how": "view",
+              "label": "farm:temperature_day_again",
+              "url_names": [
+                "farm:temperature_day_again"
+              ],
+              "routes": [
+                "/operations/water/temperature-days/<int:pk>/again/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm:floor_lift",
+              "url_names": [
+                "farm:floor_lift"
+              ],
+              "routes": [
+                "/operations/health/treatments/floors/<int:pk>/lift/"
+              ]
+            },
+            {
+              "how": "view",
               "label": "farm:mortality_round",
               "url_names": [
                 "farm:mortality_round"
@@ -44824,6 +44905,7 @@
         "farm/tests/test_withdrawal_guard.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_minimum.py",
+        "farm/tests/test_withdrawal_on_screen.py",
         "farm/tests/test_withdrawal_shared_unit.py",
         "experiments/tests/test_withdrawal_words_stored.py"
       ]
@@ -44896,7 +44978,7 @@
           },
           "on_form": [],
           "how": "computed",
-          "why": "the end the withdrawal had when the floor was set, why, and who lifted it and why",
+          "why": "the end the withdrawal had when the floor was set, why, and who lifted it",
           "read_by": [
             "farm",
             "farm/health",
@@ -44923,7 +45005,7 @@
           },
           "on_form": [],
           "how": "computed",
-          "why": "the end the withdrawal had when the floor was set, why, and who lifted it and why",
+          "why": "the end the withdrawal had when the floor was set, why, and who lifted it",
           "read_by": [
             "farm",
             "farm/health",
@@ -44946,13 +45028,15 @@
           "link": null,
           "on_form": [],
           "how": "computed",
-          "why": "the end the withdrawal had when the floor was set, why, and who lifted it and why",
+          "why": "the end the withdrawal had when the floor was set, why, and who lifted it",
           "read_by": [
+            "farm",
             "farm/health",
             "farm/management/commands",
             "farm/models"
           ],
           "shown_at": [
+            "farm",
             "farm/health"
           ],
           "unread": "",
@@ -44970,12 +45054,14 @@
           "link": null,
           "on_form": [],
           "how": "computed",
-          "why": "the end the withdrawal had when the floor was set, why, and who lifted it and why",
+          "why": "the end the withdrawal had when the floor was set, why, and who lifted it",
           "read_by": [
+            "farm",
             "farm/health",
             "farm/management/commands"
           ],
           "shown_at": [
+            "farm",
             "farm/health"
           ],
           "unread": "",
@@ -44988,15 +45074,19 @@
           "null": false,
           "choices": [],
           "link": null,
-          "on_form": [],
-          "how": "computed",
-          "why": "the end the withdrawal had when the floor was set, why, and who lifted it and why",
+          "on_form": [
+            "FloorLiftForm"
+          ],
+          "how": "form",
+          "why": "",
           "read_by": [
+            "farm",
             "farm/health",
             "farm/management/commands",
             "farm/models"
           ],
           "shown_at": [
+            "farm",
             "farm/health"
           ],
           "unread": "",
@@ -45011,11 +45101,14 @@
           "link": null,
           "on_form": [],
           "how": "computed",
-          "why": "the end the withdrawal had when the floor was set, why, and who lifted it and why",
+          "why": "the end the withdrawal had when the floor was set, why, and who lifted it",
           "read_by": [
-            "farm/health"
+            "farm",
+            "farm/health",
+            "farm/models"
           ],
           "shown_at": [
+            "farm",
             "farm/health"
           ],
           "unread": "",
@@ -45034,11 +45127,13 @@
           },
           "on_form": [],
           "how": "computed",
-          "why": "the end the withdrawal had when the floor was set, why, and who lifted it and why",
+          "why": "the end the withdrawal had when the floor was set, why, and who lifted it",
           "read_by": [
+            "farm",
             "farm/health"
           ],
           "shown_at": [
+            "farm",
             "farm/health"
           ],
           "unread": "",
@@ -45051,13 +45146,17 @@
           "null": false,
           "choices": [],
           "link": null,
-          "on_form": [],
-          "how": "computed",
-          "why": "the end the withdrawal had when the floor was set, why, and who lifted it and why",
+          "on_form": [
+            "FloorLiftForm.reason"
+          ],
+          "how": "form",
+          "why": "",
           "read_by": [
+            "farm",
             "farm/health"
           ],
           "shown_at": [
+            "farm",
             "farm/health"
           ],
           "unread": "",
@@ -45096,9 +45195,20 @@
           "why": "never edited: a floor is lifted, and set again if needed"
         },
         "delete": {
-          "status": "gap",
-          "paths": [],
-          "why": "no page lifts a floor yet: manage.py withdrawal_floors lifts one through the withdrawal guard; a floor whose day has passed holds nobody"
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.health.views.lift_floor",
+              "url_names": [
+                "farm:floor_lift"
+              ],
+              "routes": [
+                "/operations/health/treatments/floors/<int:pk>/lift/"
+              ]
+            }
+          ],
+          "why": ""
         },
         "read": {
           "status": "paths",
@@ -45112,13 +45222,31 @@
               "routes": [
                 "/operations/health/treatments/"
               ]
+            },
+            {
+              "how": "view",
+              "label": "farm.health.views.lift_floor",
+              "url_names": [
+                "farm:floor_lift"
+              ],
+              "routes": [
+                "/operations/health/treatments/floors/<int:pk>/lift/"
+              ]
             }
           ],
           "why": ""
         }
       },
-      "note": "A day before which one batch's withdrawal from one treatment does not end, whatever the days add up to: a recorded decision, not a stored end.",
-      "forms": [],
+      "note": "A day before which one batch's withdrawal from one treatment does not end, whatever the days add up to: a recorded decision, not a stored end. Lifted through the withdrawal guard, with who, when and why; a floor whose day has passed holds nobody and is not offered to be lifted.",
+      "forms": [
+        {
+          "form": "FloorLiftForm",
+          "module": "farm.forms.health",
+          "fields": {
+            "reason": ""
+          }
+        }
+      ],
       "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
       "soft_delete": false,
       "restore": {
@@ -45137,7 +45265,11 @@
         "farm/tests/test_probe_day_catch_up.py",
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_withdrawal_floors.py",
-        "farm/tests/test_withdrawal_gate.py"
+        "farm/tests/test_withdrawal_gate.py",
+        "farm/tests/test_withdrawal_on_screen.py",
+        "experiments/tests/test_confidential.py",
+        "experiments/tests/test_withdrawal_dialogs_sealed.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -46882,6 +47014,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_deleted.py",
         "core/tests_e2e_story.py",
         "core/tests_seeded.py",
         "core/tests_workspaces.py",
@@ -49592,12 +49725,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "core",
             "hr",
             "hr/resources"
           ],
           "shown_at": [
             "the read page of scheduling settings",
+            "config",
             "core",
             "hr",
             "hr/resources"
@@ -51986,10 +52121,12 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "farm/health",
             "inventory"
           ],
           "shown_at": [
+            "config",
             "inventory"
           ],
           "unread": "",
@@ -66411,6 +66548,7 @@
         "core/tests_seeded.py",
         "core/tests_workspaces.py",
         "farm/tests/test_degree_days_sources.py",
+        "farm/tests/test_withdrawal_on_screen.py",
         "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_moved_out.py",
@@ -67790,6 +67928,7 @@
       "tests": [
         "core/test_datamap.py",
         "core/test_world.py",
+        "core/tests_deleted.py",
         "core/tests_log_numbers.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
@@ -75166,12 +75305,6 @@
       "weight": 4
     },
     {
-      "table": "farm.ClosingCatchUp",
-      "what": "read",
-      "why": "no page shows it: the heartbeat says a catch-up under way (deploy/scripts/heartbeat.sh)",
-      "weight": 3
-    },
-    {
       "table": "messaging.Assistant",
       "what": "edit",
       "why": "not built yet: nothing creates an assistant, the AI module will (README, Messages)",
@@ -75182,18 +75315,6 @@
       "what": "read",
       "why": "not built yet: nothing creates an assistant, the AI module will (README, Messages)",
       "weight": 3
-    },
-    {
-      "table": "farm.ProbeDay",
-      "what": "delete",
-      "why": "no page corrects a probe day yet: manage.py probe_days correct does, through the withdrawal guard",
-      "weight": 2
-    },
-    {
-      "table": "farm.WithdrawalFloor",
-      "what": "delete",
-      "why": "no page lifts a floor yet: manage.py withdrawal_floors lifts one through the withdrawal guard; a floor whose day has passed holds nobody",
-      "weight": 2
     },
     {
       "table": "messaging.Assistant",

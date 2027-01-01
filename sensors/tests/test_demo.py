@@ -1,15 +1,18 @@
 """manage.py sensors_demo_setup: the live demo's sensors for the tanks and systems a database already has (one connection,
-the payload format, a device per tank and per system with 7-8 water channels, together every measured parameter, bound to
+the payload format, a device per tank and per system with 8-9 water channels, together every measured parameter, bound to
 the tank's middle point or to the system, a simulator credential), idempotent, refused unless confirmed, removable with
 `--remove` without touching any other configuration; and every parameter's reading shows on the water page with its
 origin and age and in the tank's and the system's charts."""
 import re
 from datetime import timedelta
 from io import StringIO
+from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.db import connection
+from django.test import SimpleTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -179,3 +182,19 @@ class EveryParameterShowsTests(DemoCase):
                 with self.subTest(target=str(target), code=code):
                     chart = read.series(target, code, start, now)
                     self.assertEqual(sum(bucket.n for bucket in chart.buckets), 3)
+
+
+class SimulatorTests(SimpleTestCase):
+    """The other half of the demo: what the Node-RED flow sends (sensors-ingest/simulator). A channel it never sends stands
+    as "No fresh value" in every demo."""
+    FOLDER = Path(settings.BASE_DIR) / 'sensors-ingest' / 'simulator'
+
+    def test_it_sends_every_parameter_the_demo_makes_a_channel_of(self):
+        made = {*demo.BASE, *demo.REST}
+        for name in ('build-flows.js', 'flows.json'):                # the model, and the flow built from it
+            with self.subTest(file=name):
+                text = (self.FOLDER / name).read_text(encoding='utf-8')
+                model = text[text.index('function water('):text.index('function setp(')]
+                self.assertEqual(set(re.findall(r' ([a-z0-9_]+): \[', model)), made)
+        listed = re.search(r'(?s)\nWATER="(.*?)"', (self.FOLDER / 'farm-config.sh').read_text(encoding='utf-8')).group(1)
+        self.assertEqual(set(re.findall(r"'([a-z0-9_]+)'", listed)), made)

@@ -482,12 +482,12 @@ class OnNbs:
     """What `ph_on_nbs` gives: the pH on the NBS scale at the pH column's decimals (`value`) and the formula version it
     was put on it by; or no value and why not (`refused`, a key of messages.PH_SENSOR_REFUSED): 'not_sea' where the
     core takes no pH on that scale (fresh water, salt added, below 5 ‰: Equilibria.takes_ph_scale), 'core' where it
-    cannot work the water out at all, its own reason in `error` (the review of the water-chemistry audit, C5: such a
-    water was said to be "not sea water")."""
+    cannot work the water out at all, its refusal in `error` (the review of the water-chemistry audit, C5: such a
+    water was said to be "not sea water"; messages.why_refused says it)."""
     value: Decimal | None = None
     formula: int | None = None
     refused: str = ''
-    error: str = ''
+    error: Exception | None = None
 
     def said(self, scale):
         """Why a pH on `scale` was not put on the NBS scale, in the words after "cannot be evaluated:"."""
@@ -504,7 +504,7 @@ def ph_on_nbs(ph, scale, temperature, salinity, origin):
             return OnNbs(refused='not_sea')
         converted = equilibria.ph_nbs(float(ph), scale)
     except (ValueError, ArithmeticError) as error:      # a water the core cannot work out: its own reason
-        return OnNbs(refused='core', error=str(error))
+        return OnNbs(refused='core', error=error)
     return OnNbs(Decimal(repr(converted)).quantize(parameters.get(parameters.PH).step), equilibria.formula)
 
 
@@ -1124,7 +1124,7 @@ class Reading:
     # prints visibly beside the stored number (farm/_water_value.html; review R6); the whole sentence is `provenance`.
     # A refused NH₃ judged on the limits' basis alone says so the same way ("at least: the limits' basis", RC-3).
     measured: str = ''
-    # A worked-out value the chemistry core REFUSED to work out (its own reason, in its words; '' otherwise). Where the
+    # A worked-out value the chemistry core REFUSED to work out (its reason, messages.why_refused; '' otherwise). Where the
     # fish have a limit for it (`limits`, set by Context.judge) it is "cannot be evaluated", never "not measured": the
     # unit's state says so and the alarm source raises a warning for the unit (the verification of 2026-11-18, V-A).
     # Its `value`, when it has one, is the limits' basis alone, at least the judged value (Context._ammonia_on_basis):
@@ -1988,7 +1988,7 @@ class Context:
                 or (ph.since is not None and observation.at < ph.since):
             return observation
 
-        def refused(why, error=''):
+        def refused(why, error=None):
             return replace(observation, ph=replace(ph, refused=messages.ph_sensor_refused(why, ph.scale, error)))
 
         if not is_fresh(parameters.get(parameters.PH), observation.at, now, observation.fresh_for):
@@ -2416,7 +2416,7 @@ class Context:
             return None
 
     def _ammonia_on_basis(self, observation, error, tan, ph, temperature, salinity, water_origin):
-        """The NH₃ of a TAN sample whose water the core refuses to work out (`error`, its reason: e.g. a conductivity past
+        """The NH₃ of a TAN sample whose water the core refuses to work out (`error`, its refusal: a conductivity past
         the Davies range). The judged NH₃ is the larger of the safe-side basis and the best estimate (cross
         review F1), so it is never below the basis, which needs no conductivity (`nh3_basis_share`): the reading is the
         basis's NH₃-N, at least the judged value, judged by the limits as any value is (Context.judge: past a limit it
@@ -2426,10 +2426,11 @@ class Context:
         refused."""
         share = self.nh3_basis_share(temperature, salinity, ph, water_origin)
         if share is None:
-            return Reading(NH3_N, None, observation, True, messages.refused(error), refused=str(error))
+            return Reading(NH3_N, None, observation, True, messages.refused(error),
+                           refused=messages.why_refused(error))
         return Reading(NH3_N, (tan * share).quantize(NH3_N.step), observation, True,
                        f'{messages.refused(error)} {messages.ON_BASIS}', measured=str(messages.BASIS_ONLY),
-                       refused=str(error), exact=tan * share, bounds=(tan * share, None))
+                       refused=messages.why_refused(error), exact=tan * share, bounds=(tan * share, None))
 
     def _oxygen(self, observation, temperature, salinity, source=''):
         mg_l, percent = observation.get(OXYGEN_MG_L), observation.get(OXYGEN_PCT)

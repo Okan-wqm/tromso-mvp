@@ -1,5 +1,5 @@
 """The live demo's sensor configuration (manage.py sensors_demo_setup): for the tanks and systems a database already has,
-one connection, one payload format, one device per tank (with an active middle point) and per system, 7-8 water channels
+one connection, one payload format, one device per tank (with an active middle point) and per system, 8-9 water channels
 per device that together cover every measured parameter of farm/water/parameters.py, bound to the tank's middle point or
 to the system, and a simulator credential. Every row it makes is found again by its marker: the connection's client id
 `CLIENT_ID`, the format's name `FORMAT_NAME`, the credential's user name `USERNAME`; devices, channels and bindings hang

@@ -6,6 +6,8 @@
 #   secrets/sensors_ingest_db   the password of the database role sensors_ingest (manage.py sensors_ingest_role)
 #   secrets/mqtt_ingest         the ingest's broker password (its Connection's secret_file is `mqtt_ingest`)
 #   secrets/sim_mqtt            the simulator's broker password (a Credential made on the Credentials page)
+#   secrets/sim_farm            the farm flow's own (manage.py sensors_demo_setup --secret-file); an empty file without a
+#                               farm: the service does not start without the file
 #   broker-auth/                passwd and acl written by manage.py sensor_broker_sync (the broker reloads them)
 services:
   db:

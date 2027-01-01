@@ -151,7 +151,7 @@ switch (msg.payload) {
 // ---- the farm flow (owner scenario): 40 messages per second over the water devices of the configuration view ----
 // Runs in the function node's start-up code: every device publishes on its own timer, like a field transmitter, at
 // (devices / 40) seconds plus or minus 15 % jitter, so the farm as a whole sends 40 messages per second. Each message
-// carries all the device's water values (7-8 for the demo sensors). The device list (topic, payload format, channels)
+// carries all the device's water values (8-9 for the demo sensors). The device list (topic, payload format, channels)
 // comes from FARM_DEVICES_FILE, written from the configuration view by farm-config.sh: nothing is hard-coded.
 const FARM_INIT = `
 const devices = global.get('farm');
@@ -168,8 +168,8 @@ function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) 
 // - temperature follows the day (warmest mid-afternoon);
 // - feeding at 08, 12 and 16 local time: oxygen falls and recovers (about 45 min), CO2 and turbidity rise with it, pH
 //   follows CO2 (carbonate equilibrium: about -0.25 per tenfold CO2), TAN peaks later and slower, nitrite later still;
-// - nitrate rises slowly through the week and drops at the Monday water exchange; alkalinity is used up by
-//   nitrification over the same week;
+// - nitrate and phosphate (as P) rise slowly through the week and drop at the Monday water exchange; alkalinity is used
+//   up by nitrification over the same week;
 // - saturation is worked out from the oxygen and the temperature.
 function water(code, t) {
   const h = hash(code), u = (h % 1000) / 1000;
@@ -197,6 +197,7 @@ function water(code, t) {
     tan_mg_l: [0.15 + 0.4 * u + 0.5 * f120 + 0.01 * gauss(), 3],
     nitrite_n_mg_l: [0.02 + 0.08 * u + 0.06 * f360 + 0.002 * gauss(), 3],
     nitrate_n_mg_l: [12 + 20 * u + 4 * days + 0.3 * gauss(), 1],
+    phosphate_p_mg_l: [0.5 + 0.8 * u + 0.25 * days + 0.02 * gauss(), 2],
     tgp_pct: [100 + 2 * u + 0.6 * Math.sin((2 * Math.PI * hour) / 6) + 0.08 * gauss(), 1],
     salinity_ppt: [(h % 5 === 0 ? 31 + 3 * u : 0.3 + u) + 0.02 * gauss(), 1],
     turbidity_ntu: [0.6 + 1.5 * u + 1.4 * f45 + 0.06 * gauss(), 1],

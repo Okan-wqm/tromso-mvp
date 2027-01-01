@@ -25,7 +25,8 @@ case "$py_tree" in
 esac
 
 echo "== no WebAssembly anywhere (owner amendment B2)"
-if cargo metadata --locked --format-version 1 | grep -qE '"name":"(wasm-bindgen|js-sys|web-sys)"'; then fail "a wasm crate is in the graph"; fi
+graph=$(cargo metadata --locked --format-version 1) || fail "cargo metadata: the crates of the graph cannot be read"
+if echo "$graph" | grep -qE '"name":"(wasm-bindgen|js-sys|web-sys)"'; then fail "a wasm crate is in the graph"; fi
 if grep -qiE 'wasm' rust-toolchain.toml; then fail "a wasm target in rust-toolchain.toml"; fi
 
 echo "== licences and sources";  cargo deny --locked check licenses bans sources || fail "cargo deny"

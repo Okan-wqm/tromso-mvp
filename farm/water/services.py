@@ -156,7 +156,7 @@ def on_nbs(point, values, scale, measured_at=None):
     measured_at = measured_at or timezone.now()
     origin = Context([point], measured_at - WINDOW, at=measured_at).scale_origin_at(point)
     # The one conversion, a sensor's too (read.ph_on_nbs): refused where the core takes no pH on that scale, or with the
-    # core's own reason where it cannot work the water out at all (the review of the audit, C5).
+    # core's reason where it cannot work the water out at all (the review of the audit, C5).
     found = ph_on_nbs(values[parameters.PH], scale, values[parameters.TEMPERATURE], values[parameters.SALINITY], origin)
     if found.value is None:
         raise ValidationError({'ph_scale': str(messages.PH_NOT_SEA if found.refused == 'not_sea'

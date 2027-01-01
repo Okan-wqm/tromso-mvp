@@ -23,7 +23,12 @@ Blocks
                -3..50 and beyond, non-finite and out-of-domain inputs (which exception Python raised), ties
 Path signature of a solve: one bit per bisection step (1: the low end moved), the number of steps and how it ended
 ('low', 'high' or 'none' at the ends, 'mid' after bisection); recorded by wrapping chemistry.solve with a literal
-twin that is checked, call by call, to return exactly what solve returns."""
+twin that is checked, call by call, to return exactly what solve returns.
+
+Not recorded again since: this file was changed after the recording (what of it is not in the repository's history,
+whose first commit has the file as it is now), so its hash is no longer the manifest's `recorder_sha256` (the manifest is
+the recording's, left as it was). The recorded blocks are held by their own sha256, which farm/tests/test_golden.py
+checks, as it checks that a recorder whose hash differs says so here."""
 import dataclasses
 import gzip
 import hashlib

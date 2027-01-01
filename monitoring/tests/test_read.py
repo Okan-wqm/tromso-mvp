@@ -460,8 +460,9 @@ class RefusedWaterCardTests(MonitoringCase):
     OK card: it says the value cannot be evaluated, with the core's reason (verification V-A), as a warning where the
     limits' basis is inside the limits, and beside the critical where the basis is past the critical limit (the
     re-check's RC-3: the judged NH₃ is never below its basis, which needs no conductivity)."""
-    SAID = ('Un-ionised ammonia (mg/L NH₃ as N) cannot be evaluated: ionic strength above 0.5: outside the range of the '
-            'Davies equation (a conductivity in mS/cm, or a sea water without its salinity?).')
+    SAID = ('Un-ionised ammonia (mg/L NH₃ as N) cannot be evaluated: ionic strength above 0.5, outside what the '
+            'fresh-water formulas hold for: check the conductivity and its unit (µS/cm), and give the salinity if it is '
+            'sea water.')
 
     def state(self, **water):
         self.limit('nh3_n_mg_l', critical_high='0.025', warning_high='0.0125')

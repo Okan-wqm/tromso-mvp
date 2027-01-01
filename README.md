@@ -3570,9 +3570,17 @@ without values it shows its defaults.
   11.7 % at 1000 and 17.5 % at 3000. At the calculator's example (12 °C, 1 ‰) the NH₃ border is 7.986 (formula 3's
   corrected share alone 8.045) and the CO₂ 19.62 mg/L (corrected 17.12). The chart's CO₂ curve is drawn in the water's own
   constants at the limit over the bicarbonate-range ratio of the basis's CO₂ to its own (K1 10^offset over the basis's, a
-  ratio of the equilibria alone, so a replay page still shares one diagram among frames equal but for pH and alkalinity):
-  the judged CO₂ along it within −0.74 to +0.38 % of the limit (the round-2 review's 165 888 boundary points, S 0 to
-  35 ‰, 2 to 25 °C, unsaid and salt-added); the statuses and borders are exact. The stripping
+  ratio of the equilibria alone, so a replay page still shares one diagram among frames equal but for pH and alkalinity).
+  How far the judged CO₂ along the drawn curve is from the limit depends on the water (recomputed independently over
+  25 698 waters and 80 326 points, 2027-01-01): at most 1.3 % for sea and brackish water from 5 ‰ and for fresh water with salt
+  added from 5 to 28 ‰, 2 % for sea water below 5 ‰ and 2.6 % for salt added below 5 ‰. **Past that is fresh water with more
+  than about 28.4 ‰ of salt added** (above the Davies limit it is worked out as sea water, and borate holds a part of the
+  alkalinity, which one ratio from the bicarbonate range does not follow): at 28.5 to 35 ‰, 6 to 18 °C and up to
+  200 mg/L of alkalinity the curve lies where the judged CO₂ is above the limit by 9 to 10 % at a limit of 5 mg/L, 5 % at
+  10, 4 % at 12, 3 % at 15 and 2.4 % at 20, and by 40 % at the most extreme water tried (40 ‰, 30 °C, 300 mg/L, a limit of
+  2). A water just over its limit can then lie outside the shaded area (22 of the 80 326 points, at most 5.1 % over). It
+  is the picture alone: the statuses, the borders and the safe zone are exact for every water, and with a phosphate the
+  curve is drawn at the judged limit itself. The stripping
   floor (the air's CO₂, a true concentration, Weiss 1974) is held against the water's own CO₂.
 - **The safe zone needs every limit it is bounded by**: without the TAN, the NH₃ limit, the CO₂ limit or
   the alkalinity band, or with a total sulfide but no H₂S limit, it is not drawn and a note says what is
@@ -6967,7 +6975,8 @@ What works:
 - **Administration**: Credentials (a publisher's sign-in at the broker; the secret is made on the server, shown once
   when made or replaced, stored only as Mosquitto's `$7$` PBKDF2-SHA512 hash, masked in the database viewer and never in
   the activity log).
-- **Overview**: the ingest alive, down (no heartbeat within 90 s) or not connected to its broker
+- **Overview**: the ingest alive, down (no heartbeat within 90 s: the ingest writes none while readings wait in its
+  memory for more than about a minute without being stored) or not connected to its broker
   ("Not connected to the broker", critical, however fresh the heartbeat), devices online, channels without a fresh value,
   dead letters of the last day, open alarms, devices not placed, probes to calibrate, and the messages lost while only the
   ingest held them, until a person with Connections: Edit acknowledges the total (the tile leads to the page that does it;

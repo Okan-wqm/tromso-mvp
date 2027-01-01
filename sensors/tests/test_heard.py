@@ -4,12 +4,15 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 
+from core.models import AuditLog
 from core.tests_formprops import props_of
 from farm.tests.helpers import role
 from sensors import heard, quality
-from sensors.models import Channel, ChannelState, Connection, Credential, DeadLetter, Device, DeviceState, IngestStatus
+from sensors.models import (Channel, ChannelState, Connection, Contract, Credential, DeadLetter, Device, DeviceListening,
+                            DeviceState, IngestStatus)
 
 from . import make_channel, make_device
 from .test_pages import PagesCase, url
@@ -210,7 +213,7 @@ class PageTests(HeardCase):
                          '/sensors/dead-letters/'):
                 self.assertIn(text, said)
         self.assertEqual([block['kind'] for block in self.panel(pages['next'])['blocks']],
-                         ['status', 'help', 'help', 'notice', 'table', 'link', 'help'])
+                         ['status', 'help', 'help', 'notice', 'table', 'link', 'help', 'live'])
 
     def test_who_may_not_read_values_or_dead_letters_sees_neither(self):
         for page in self.pages().values():
@@ -229,3 +232,83 @@ class PageTests(HeardCase):
         self.client.force_login(self.keeper)
         for look in ('classic', 'next'):
             self.assertNotIn('Last message', self.client.get(url('device', 'create'), {'ui': look}).content.decode())
+
+
+class ListeningTests(HeardCase):
+    """The message itself, while somebody listens to the device (sensors.services.listen; what the ingest keeps meanwhile is
+    held by sensors-ingest/tests/service.rs)."""
+
+    def address(self, what='device_listening_part'):
+        return reverse(f'sensors:{what}', args=[self.device.pk])
+
+    def kept(self, until, payload=b'{"temp": 13.0}', size=None):
+        DeviceListening.objects.update_or_create(device_id=self.device.pk, defaults={
+            'until': until, 'payload': payload, 'payload_len': size or len(payload), 'received_at': until - 2 * MINUTE})
+
+    def test_pressing_it_tells_the_ingest_once_and_the_tab_opens_and_follows(self):
+        quiet = self.client.get(self.address())
+        self.assertContains(quiet, 'Nobody listens now. A message is kept only while somebody listens')
+        self.assertContains(quiet, f'action="{self.address("device_listen")}"')
+        self.assertEqual(quiet['X-Poll-Next'], '')                       # nothing to ask for again
+        epoch = Contract.objects.get().config_epoch
+        for _press in range(2):                                          # the second finds it on: nothing is written
+            answer = self.client.post(self.address('device_listen'))
+            self.assertRedirects(answer, url('device', 'edit', self.device.pk) + '?tab=heard')
+        row = DeviceListening.objects.get()
+        self.assertEqual(row.device_id, self.device.pk)
+        self.assertAlmostEqual(row.until, timezone.now() + 10 * MINUTE, delta=MINUTE)
+        self.assertEqual(Contract.objects.get().config_epoch, epoch + 1)
+        logged = AuditLog.objects.get(entity_id=str(self.device.pk), action='update')
+        self.assertEqual((logged.user, list(logged.changes)), (self.keeper, ['Listened to until']))
+        on = self.client.get(self.address())
+        for text in ('Listening', 'None has come yet since the listening began.'):
+            self.assertContains(on, text)
+        self.assertNotContains(on, '<form')
+        self.assertNotIn('X-Poll-Next', on.headers)                      # asked again as long as it is on
+        for look in ('classic', 'next'):
+            page = self.client.get(answer.url, {'ui': look, 'tab': 'heard'}).content.decode()
+            if look == 'classic':
+                self.assertIn('data-open="heard"', page)
+                self.assertIn(f'data-poll="{self.address()}" data-poll-every="5" data-poll-state="loading"', page)
+            else:
+                props = props_of(page, 'record-form')
+                self.assertEqual(props['openTab'], 'heard')
+                panel = next(each for each in props['panels'] if each['key'] == 'heard')
+                self.assertEqual(panel['blocks'][-1], {'kind': 'live', 'url': self.address(), 'seconds': 5,
+                                                       'loading': 'Loading…'})
+
+    def test_the_message_is_shown_as_text_beside_where_each_channel_is_looked_for(self):
+        Channel.objects.filter(pk=self.channel.pk).update(value_path='/temprature')
+        make_channel(self.device, 'ph', state='retired', value_path='/old')
+        self.kept(self.now + 5 * MINUTE, b'{"temp": "<script>alert(1)</script>"}\xff', size=9000)
+        page = self.client.get(self.address()).content.decode()
+        self.assertIn('{&quot;temp&quot;: &quot;&lt;script&gt;alert(1)&lt;/script&gt;&quot;}\ufffd', page)
+        self.assertNotIn('<script', page)
+        for text in ('Its size in bytes: 9000.', 'Only the first 38 are kept and shown.', 'Looked for at', '/temprature'):
+            self.assertIn(text, page)
+        self.assertNotIn('/old', page)
+
+    def test_once_it_is_over_the_page_says_so_and_listening_again_starts_empty(self):
+        self.kept(self.now - MINUTE)
+        over = self.client.get(self.address())
+        self.assertContains(over, 'Nobody listens now. This is the last message of the time somebody did')
+        self.assertContains(over, '&quot;temp&quot;')
+        self.assertEqual(over['X-Poll-Next'], '')
+        self.client.post(self.address('device_listen'))
+        row = DeviceListening.objects.get()
+        self.assertGreater(row.until, self.now)
+        self.assertEqual((row.payload, row.payload_len, row.received_at), (None, None, None))
+
+    def test_who_may_not_edit_the_device_or_read_values_is_told_nothing_of_it(self):
+        self.kept(self.now + 5 * MINUTE)
+        for rights in (('view_device', 'change_device', 'view_deadletter'), ('view_device', 'view_reading')):
+            person = get_user_model().objects.create_user(rights[-1], f'{rights[-1]}@example.com', 'x')
+            person.groups.add(role(rights[-1], *rights))
+            self.client.force_login(person)
+            with self.subTest(rights=rights):
+                self.assertEqual(self.client.get(self.address()).status_code, 403)
+                self.assertEqual(self.client.post(self.address('device_listen')).status_code, 403)
+                for look in ('classic', 'next'):
+                    page = self.client.get(url('device', 'edit', self.device.pk), {'ui': look})
+                    self.assertNotContains(page, 'listening', status_code=page.status_code)
+        self.assertEqual(DeviceListening.objects.get().payload_len, 14)          # as it was

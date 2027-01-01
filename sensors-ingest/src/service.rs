@@ -7,7 +7,7 @@
 
 use crate::config::{self, Config};
 use crate::db::{self, Status};
-use crate::pipeline::{self, DeadLimiter, Msg, Output};
+use crate::pipeline::{self, DeadLimiter, Heard, Msg, Output};
 use crate::reduce::State;
 use futures_util::StreamExt;
 use std::collections::HashMap;
@@ -734,13 +734,15 @@ impl Writer {
         }
         let started = std::time::Instant::now();
         let Some(cfg) = self.cfg.clone() else { return false };
-        let out = pipeline::process(&cfg, &self.committed, &mut self.limiter, &batch.msgs);
+        let mut out = pipeline::process(&cfg, &self.committed, &mut self.limiter, &batch.msgs);
+        let heard = std::mem::take(&mut out.heard);
         let status = self.status_committing(batch.kept());
         let Some(client) = self.client.as_mut() else { return false };
         match db::write_batch(client, &out, &status).await {
             Ok(_) => {
                 self.shared.record_commit(started.elapsed());
                 self.applied(out, batch.settles);
+                self.keep(&heard).await;
                 true
             }
             Err(e) if db::is_data_error(&e) => {
@@ -762,7 +764,8 @@ impl Writer {
         while let Some((msg, settle)) = rest.next() {
             let status = self.status_committing(usize::from(settle.kept.is_some()));
             let one = std::slice::from_ref(&msg);
-            let out = pipeline::process(cfg, &self.committed, &mut self.limiter, one);
+            let mut out = pipeline::process(cfg, &self.committed, &mut self.limiter, one);
+            let heard = std::mem::take(&mut out.heard);
             let Some(client) = self.client.as_mut() else {
                 said_lost(kept_left(&settle, rest.by_ref()), "a batch the database did not commit");
                 return false;
@@ -803,8 +806,19 @@ impl Writer {
                     return false;
                 }
             }
+            self.keep(&heard).await;
         }
         true
+    }
+
+    /// Keeps the newest message of each device somebody listens to, once its batch is committed and acknowledged: the
+    /// readings come first, so a failure here is said and is nothing more (a database that is gone is found by the next
+    /// commit, the heartbeat or the epoch poll).
+    async fn keep(&self, heard: &[Heard]) {
+        let Some(client) = self.client.as_ref().filter(|_| !heard.is_empty()) else { return };
+        if let Err(e) = db::keep_heard(client, heard).await {
+            tracing::warn!(error = %e, devices = heard.len(), "the last message of a device somebody listens to was not kept");
+        }
     }
 
     /// Database failure: forget the session, the lock and the in-memory states (reloaded when the database is back),

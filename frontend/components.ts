@@ -23,7 +23,7 @@
 // Everything is set up on the page and again on whatever the dialog loads.
 import { initDateInputs } from './date-input.js';
 import { initFieldNotes } from './field-note.js';
-import { required } from './dom.js';
+import { required, SAID } from './dom.js';
 import { Redraw, redrawOf } from './redraw.js';
 import { type Answer, filesOf, go, type Note, noteOf, putFiles, send, showMessages, shut, TYPED, word } from './save.js';
 
@@ -346,7 +346,7 @@ async function savePage(form: HTMLFormElement, button: HTMLElement | null): Prom
 function focusWrong(form: HTMLFormElement): void {
   const field = form.querySelector<HTMLElement>('.has-error :is(input:not([type="hidden"]), select, textarea), [aria-invalid="true"]');
   if (field) field.focus();
-  else (form.querySelector('.form-error, .errorlist') ?? document.querySelector('main > .flash-list') ?? form).scrollIntoView({ block: 'center' });
+  else (form.querySelector('.form-error, .errorlist') ?? document.querySelector(`${SAID}:not([hidden])`) ?? form).scrollIntoView({ block: 'center' });
 }
 
 function initRefresh(root: ParentNode): void {

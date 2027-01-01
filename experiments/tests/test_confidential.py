@@ -47,8 +47,10 @@ FILTERS = {'unit': 'farm.Tank', 'tank': 'farm.Tank', 'units': 'farm.Tank', 'syst
            'point': 'farm.SamplingPoint', 'batch': 'farm.Batch', 'channel': 'sensors.Channel',
            'experiment': 'experiments.Experiment', 'task': 'tasks.Task', 'event': 'farm.HealthEvent',
            'treatment': 'farm.Treatment', 'loaded': 'farm.Tank'}
-# Arguments that name a record of another kind than the route's tab (an experiment's placement).
-ARGUMENTS = {'placement': 'experiments.ReplicateUnit'}
+# Arguments that name a record of another kind than the route's tab (an experiment's placement), and those of a route with
+# two (a unit's growth plan of a batch): every sealed record with every other was a thousand pairs, nearly all of kinds the
+# route never reads.
+ARGUMENTS = {'placement': 'experiments.ReplicateUnit', 'unit_pk': 'farm.Tank', 'batch_pk': 'farm.Batch'}
 # The record the `pk` of a route outside a tab names. A route in neither list is tried with every sealed record.
 ROUTE_RECORDS = {
     **{f'farm:stock_{kind}': 'farm.Tank' for kind in ('mortality', 'weighing', 'transfer', 'grading', 'cull', 'harvest',
@@ -64,7 +66,7 @@ ROUTE_RECORDS = {
     **{f'tasks:task_{verb}': 'tasks.Task' for verb in ('start', 'complete', 'cancel', 'reopen', 'tick', 'note')},
     # Records X has none of: a document, a conversation, the store's items and lots (the farm's: those X's taking is
     # drawn from are walked for the canary, OPEN_RECORDS), a report, a person's leave and punch, a credential, an alarm
-    # event, a dead letter, a table of the database viewer (the platform admin's only).
+    # event, a dead letter, a table of the database viewer (the platform admin's only), the feed plan's row.
     **{name: None for name in (
         'password_reset_confirm', 'knowledge:document_file', 'knowledge:document_text', 'knowledge:entry_review',
         'messaging:conversation', 'messaging:post', 'messaging:poll', 'messaging:members', 'messaging:add_members',
@@ -73,6 +75,8 @@ ROUTE_RECORDS = {
         'reports:report_print', 'reports:duty_undo', 'reports:due_reopen', 'hr:punch', 'hr:leaverequest_approve',
         'hr:leaverequest_reject', 'hr:leaverequest_cancel', 'hr:production_punch',
         'hr:production_leaverequest_approve', 'hr:production_leaverequest_reject', 'hr:production_leaverequest_cancel',
+        # a feed at a site, neither of them X's: what the page says of the plan is NonInterferenceTests' (`beside`)
+        'inventory:feed_plan_line',
         'sensors:credential_rotate', 'sensors:alarm_event_acknowledge', 'sensors:dead_letter_resolve',
         'core:database_table', 'core:database_export', 'core:recorded')},
 }
@@ -311,6 +315,13 @@ class RouteWalkTests(WalkCase):
         self.assertEqual(self.candidates(void, *void.converters[0]), [self.taking.pk])
         self.assertEqual(self.touched, {'inventory.InventoryItem': [self.medicine_item.pk],
                                         'inventory.InventoryLot': [self.medicine_lot.pk]})
+
+    def test_the_walk_tries_the_growth_plan_of_xs_batch_in_its_tank(self):
+        # the pair the page would answer for its team is among those tried
+        plan = next(route for route in routes() if route.name == 'farm:production_plan')
+        tanks, batches = [self.candidates(plan, *converter) for converter in plan.converters]
+        self.assertEqual((self.sealed_tanks[0].pk in tanks, self.sealed_batch.pk in batches), (True, True))
+        self.assertLess(len(tanks) * len(batches), 20)
 
     def test_a_grantee_of_the_water_never_meets_the_design(self):
         from datetime import timedelta

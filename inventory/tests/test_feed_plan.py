@@ -1157,7 +1157,7 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
 class SnapshotTests(ConfidentialWorld, TransactionTestCase):
-    """The answer's readings see one snapshot (feed_plan.snapshot; review REVIEW-6 F6-5, the coordinator): the system's
+    """The answer's readings see one snapshot (core.atomic.snapshot; review REVIEW-6 F6-5, the coordinator): the system's
     need, the person's reading and the store's run in one read-only REPEATABLE READ transaction. Outside a test's own
     transaction, as a request runs in production; the database is put back after each test (serialized_rollback)."""
     serialized_rollback = True

@@ -33,6 +33,8 @@ from itertools import groupby
 
 from farm.models.stock import AdjustmentReason, MovementKind, OperationKind
 
+from .survival import Samples, as_sample
+
 ZERO = Decimal(0)
 
 
@@ -60,7 +62,8 @@ class Line:
     # A weighed total beside the book (dead fish, a harvest's catch): never in the fold, read by the
     # feeding walk for the biomass removed.
     measured_weight_kg: Decimal = None
-    # The line's reason (a mortality's cause, a cull's reason): read by the reports; the fold reads a recount's alone.
+    # The line's reason (a mortality's cause, a cull's reason): read by the reports; the fold reads a recount's, and
+    # whether a cull's fish were taken as samples.
     reason: str = ''
     # Its batch is of a cleaner-fish species (D-1): never in the fold, read by the feeding walk, which feeds the
     # cleaner fish and the production fish of a unit apart.
@@ -94,7 +97,8 @@ class Share:
     as_stocked: bool = False      # the average last measured is the stocking's mean weight (7-G3)
     fish_in: int = 0
     deaths: int = 0
-    culls: int = 0
+    culls: int = 0                # fish taken as samples too; `samples`: what they are in the survival, None without any
+    samples: Samples = None
 
     @property
     def biomass_kg(self):
@@ -209,12 +213,17 @@ def fold(lines, observe=None, *, before=None, on_line=None):
             touched.append((share, line))
             k = line.count_delta
             grams = None
+            if share.samples is not None:
+                share.samples.until(op.date, share.fish_in, share.deaths)
             if k < 0:
                 out = grams = _take(share, -k, line, weighed)
                 if line.kind == MovementKind.MORTALITY:
                     share.deaths -= k
                 elif line.kind == MovementKind.CULL:
                     share.culls -= k
+                    if as_sample(line.kind, line.reason):
+                        share.samples = share.samples or Samples()
+                        share.samples.take(op.date, -k)
                 elif line.reason == AdjustmentReason.COUNT_CORRECTION:
                     share.fish_in += k          # a recount says how many fish came in, fewer as well as more (STK-9)
                 elif line.kind == MovementKind.TRANSFER_OUT:
@@ -231,6 +240,7 @@ def fold(lines, observe=None, *, before=None, on_line=None):
                 if not share.count:
                     share.since, share.fish_in, share.deaths, share.culls = op.stocked_on or op.date, 0, 0, 0
                     share.last_weighed, share.as_stocked = _measured(line, op, measured)
+                    share.samples = None
                 share.count += k
                 share.grams += grams
                 share.fish_in += k

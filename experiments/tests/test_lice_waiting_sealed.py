@@ -1,12 +1,13 @@
 """The units that wait for their lice count this week (farm/health/lice_due.py; the owner's suggestions, C8) and a confidential trial on
 the site: whoever may not read the trial's counts is not told that its unit waits, nor by which day, since the team may have counted
 it; its readers are."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from django.test import TestCase
 
 from core import sealing
+from core.testing import FrozenClock
 from farm.health import lice_due
 from farm.models import LiceCount, Site, Species
 
@@ -15,7 +16,16 @@ from . import world
 from .test_batch_survival_sealed import page
 
 
-class SealedWaitingTests(TestCase):
+def next_wednesday():
+    """Noon of the Wednesday to come: the trial of the world began five days ago and its fish came four days ago, so on a Friday, a
+    Saturday or a Sunday they came this week and wait for no count of it. Ahead of the database's clock, never behind it."""
+    now = datetime.now(timezone.utc)
+    return (now + timedelta(days=(2 - now.weekday()) % 7 or 7)).replace(hour=12, minute=0, second=0, microsecond=0)
+
+
+class SealedWaitingTests(FrozenClock, TestCase):
+    NOW = next_wednesday()
+
     @classmethod
     def setUpTestData(cls):
         world.build_open(cls)

@@ -148,6 +148,8 @@ refused sensors_ingest "SELECT count(*) FROM auth_user"
 refused sensors_ingest "DELETE FROM sensors_reading"
 refused sensors_ingest "UPDATE sensors_reading SET value = 0"
 refused sensors_ingest "TRUNCATE sensors_reading"
+allowed sensors_ingest "UPDATE sensors_device_listening SET received_at = NULL WHERE false"
+refused sensors_ingest "UPDATE sensors_device_listening SET until = now() WHERE false"
 refused sensors_ingest "CREATE TABLE check_roles (id int)"
 refused sensors_ingest "DROP TABLE sensors_reading"
 

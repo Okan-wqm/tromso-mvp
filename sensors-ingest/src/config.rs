@@ -10,10 +10,10 @@ use thiserror::Error;
 use uuid::Uuid;
 
 /// The contract version this build understands (`sensors_contract.schema_version`).
-pub const SCHEMA_VERSION: i32 = 3;
+pub const SCHEMA_VERSION: i32 = 4;
 
 /// The view's columns, in order: the ingest's copy of the contract, compared with the database by a test.
-pub const VIEW_COLUMNS: [&str; 36] = [
+pub const VIEW_COLUMNS: [&str; 37] = [
     "connection_id",
     "host",
     "port",
@@ -50,6 +50,7 @@ pub const VIEW_COLUMNS: [&str; 36] = [
     "a",
     "b",
     "is_simulated",
+    "listen_until",
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -100,6 +101,7 @@ pub struct ViewRow {
     pub a: f64,
     pub b: f64,
     pub is_simulated: bool,
+    pub listen_until: Option<Ts>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -127,6 +129,9 @@ pub struct DeviceCfg {
     pub maps: Vec<ChannelMap>,
     /// A simulator or test device: its values are stored flagged SIMULATED (128).
     pub simulated: bool,
+    /// Somebody listens to the device until then ("Listen for ten minutes" on its form): its newest message is kept
+    /// (`pipeline::Heard`). None, or a time gone by: nothing is.
+    pub listen_until: Option<Ts>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -181,6 +186,14 @@ pub enum ConfigError {
     Db(#[from] tokio_postgres::Error),
     #[error("sensors_contract has no row")]
     NoContract,
+}
+
+/// Refuses a contract of another version than this build's.
+fn understood(contract: &Contract) -> Result<(), ConfigError> {
+    if contract.schema_version == SCHEMA_VERSION {
+        return Ok(());
+    }
+    Err(ConfigError::Version { found: contract.schema_version, expected: SCHEMA_VERSION })
 }
 
 /// Whether an MQTT topic filter (no `#`, `+` only as a whole level) matches a topic.
@@ -320,9 +333,7 @@ fn check(r: &ViewRow) -> Result<Checked, String> {
 /// `rejected`, never guessed. Its device stays with its topic, also without a channel left: what it sends is then a dead
 /// letter `no_channel_match` (ING-3); only a connection or a topic that cannot be used leaves nothing to listen to.
 pub fn build(contract: Contract, rows: Vec<ViewRow>) -> Result<Config, ConfigError> {
-    if contract.schema_version != SCHEMA_VERSION {
-        return Err(ConfigError::Version { found: contract.schema_version, expected: SCHEMA_VERSION });
-    }
+    understood(&contract)?;
     let mut connections: BTreeMap<Uuid, ConnCfg> = BTreeMap::new();
     let mut rejected = Vec::new();
     for r in rows {
@@ -355,6 +366,7 @@ pub fn build(contract: Contract, rows: Vec<ViewRow>) -> Result<Config, ConfigErr
                 channels: Vec::new(),
                 maps: Vec::new(),
                 simulated: r.is_simulated,
+                listen_until: r.listen_until,
             });
         }
         let Some(dev) = conn.devices.iter_mut().find(|d| d.device_id == r.device_id) else { continue };
@@ -419,6 +431,9 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<Config, ConfigE
         future_skew_s: i64::from(c.try_get::<_, i32>(2)?),
         late_limit_days: i64::from(c.try_get::<_, i32>(3)?),
     };
+    // before the view is read: another version's may lack a column of this one's, and that is no failing database (a
+    // running ingest keeps the configuration it has, `Writer::reload`)
+    understood(&contract)?;
     let sql = format!(
         "SELECT {} FROM sensors_ingest_config ORDER BY channel_no, valid_from NULLS FIRST",
         VIEW_COLUMNS.join(", ")
@@ -462,6 +477,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<Config, ConfigE
             a: r.try_get("a")?,
             b: r.try_get("b")?,
             is_simulated: r.try_get("is_simulated")?,
+            listen_until: r.try_get("listen_until")?,
         });
     }
     tx.commit().await?;
@@ -473,7 +489,7 @@ pub(crate) mod tests {
     use super::*;
 
     pub fn contract() -> Contract {
-        Contract { schema_version: 3, config_epoch: 7, future_skew_s: 60, late_limit_days: 60 }
+        Contract { schema_version: SCHEMA_VERSION, config_epoch: 7, future_skew_s: 60, late_limit_days: 60 }
     }
 
     pub fn row(conn: u128, device: u128, topic: &str, channel_no: i32) -> ViewRow {
@@ -514,6 +530,7 @@ pub(crate) mod tests {
             a: 1.0,
             b: 0.0,
             is_simulated: false,
+            listen_until: None,
         }
     }
 
@@ -638,9 +655,12 @@ pub(crate) mod tests {
 
     #[test]
     fn another_contract_version_refuses_to_run() {
-        let mut c = contract();
-        c.schema_version = 4;
-        assert!(matches!(build(c, vec![]), Err(ConfigError::Version { found: 4, expected: 3 })));
+        for other in [SCHEMA_VERSION - 1, SCHEMA_VERSION + 1] {
+            let mut c = contract();
+            c.schema_version = other;
+            let refused = build(c, vec![]);
+            assert!(matches!(refused, Err(ConfigError::Version { found, expected: SCHEMA_VERSION }) if found == other));
+        }
     }
 
     #[test]

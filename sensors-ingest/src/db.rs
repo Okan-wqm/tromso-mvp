@@ -2,7 +2,7 @@
 //! batch transaction that commits readings, states, device counters, dead letters and the ingest status together.
 //! The caller acknowledges the batch's messages only after `write_batch` returned Ok (COMMIT done).
 
-use crate::pipeline::{DeadLetter, Output, Reading};
+use crate::pipeline::{DeadLetter, Heard, Output, Reading};
 use crate::reduce::State;
 use crate::ts::{self, Ts};
 use std::collections::HashMap;
@@ -324,6 +324,25 @@ pub async fn write_batch(client: &mut Client, out: &Output, status: &[Status]) -
     status_rows(&tx, status, true).await?;
     tx.commit().await?;
     Ok(w)
+}
+
+const KEEP_HEARD: &str = "WITH free AS MATERIALIZED (SELECT device_id FROM sensors_device_listening \
+     WHERE device_id = ANY($1) FOR UPDATE SKIP LOCKED) \
+     UPDATE sensors_device_listening AS l SET payload = h.payload, payload_len = h.payload_len, \
+     received_at = h.received_at \
+     FROM free, UNNEST($1::uuid[], $2::bytea[], $3::int4[], $4::timestamptz[]) \
+     AS h(device_id, payload, payload_len, received_at) \
+     WHERE l.device_id = free.device_id AND h.device_id = l.device_id AND h.received_at < l.until";
+
+/// The newest message of each device somebody listens to, written over the one before (a statement of its own: the
+/// readings are committed already, so they neither wait for it nor fail with it). A row a page holds just now is skipped,
+/// not waited for: the device's next message finds it free.
+pub async fn keep_heard(client: &Client, heard: &[Heard]) -> Result<u64, Error> {
+    let ids: Vec<Uuid> = heard.iter().map(|h| h.device_id).collect();
+    let payload: Vec<&[u8]> = heard.iter().map(|h| h.payload.as_slice()).collect();
+    let len: Vec<i32> = heard.iter().map(|h| h.payload_len).collect();
+    let at: Vec<Ts> = heard.iter().map(|h| h.received_at).collect();
+    client.execute(KEEP_HEARD, &[&ids, &payload, &len, &at]).await
 }
 
 /// Payload bytes of the dead letters written in one statement.

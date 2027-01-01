@@ -8,6 +8,7 @@ database's midnight: before it (the share's and the member's window began after 
 (a share that ends within the hour is still live)."""
 from datetime import datetime, time, timedelta
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
@@ -122,15 +123,17 @@ class DayTurnedTests(StartTestCase):
     """The midnight that passes between a check and its write: the code still sees the first day ahead, the trigger
     (experiments 0012, on the database's clock) does not, and refuses to take the placement back. The person got a server
     error; they are told that the day changed, on the form as they filled it in, and nothing is saved. The trial's day 0
-    is the database's today here, and the code's clock stands a second before it."""
+    is the database's today here, on the clock of the trial's site, and the code's clock stands a second before it."""
 
     days_ago = -1
+    ZONE = 'UTC'            # the site's: the trigger's day is the site's, never the company's
 
     def setUp(self):
-        held = mock.patch(CLOCK, return_value=before_the_databases_midnight())
+        held = mock.patch(CLOCK, return_value=before_the_databases_midnight(ZoneInfo(self.ZONE)))
         held.start()
         self.addCleanup(held.stop)
         super().setUp()
+        self.assertEqual(self.trial.site.timezone, self.ZONE)
         may_record(self.user)
         self.start()
         self.trial.refresh_from_db()

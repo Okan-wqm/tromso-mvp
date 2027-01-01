@@ -1,0 +1,4 @@
+{% load alarm_watch %}{% comment %} Above What opens most in both looks (alarms.views.opens_most), first as on the Alarms page it is a part of: whether the
+   alarms are checked and sent, and that nothing is sent while no transport is connected. {% endcomment %}
+{% alarm_watch live=True %}
+{% include "alarms/_not_sent.html" %}

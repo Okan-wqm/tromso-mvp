@@ -17,6 +17,7 @@ from core import sealing
 from farm.feeding import read as feeding_read
 from farm.models import Tank
 from farm.stock import read as stock_read, services as stock_services
+from farm.stock.views import state_now
 
 from .test_partial_shares import SEALED, PartialShareCase
 
@@ -37,6 +38,12 @@ class WithheldEstimateTests(PartialShareCase):
         tank = Tank.all_objects.get(pk=self.tank.pk)            # its name as the world renamed it
         self.assertIn(f'{tank.code} · {tank.name} — {SEALED}', page)
         self.assertNotIn(f'{tank.code} · {tank.name} — empty', page)
+
+    def test_the_sentence_after_a_save_says_nothing_of_it(self):
+        """A9: the recorder may record a sample of the withheld tank's water; what the tank holds is not said, nor why."""
+        with sealing.as_viewer(self.recorder):
+            self.assertEqual(state_now(self.recorder, self.tank), '')
+            self.assertIn(f'{self.open_tank.code} now: ', state_now(self.recorder, self.open_tank))
 
     def test_the_guard_answers_before_the_count_corrections_question(self):
         """A batch that was never in the tank and the one that is: the same refusal, the guard's, whatever the tank held

@@ -72,7 +72,7 @@ TRACKED = (
 # The tables the ingest writes, many times a second: a trigger there would slow every reading and could stop the
 # ingest's COMMITs (live-arch CONSENSUS). A test holds that none of them has a revision trigger.
 NEVER_TRACKED = ('sensors_reading', 'sensors_channel_state', 'sensors_device_state', 'sensors_ingest_status',
-                 'sensors_dead_letter')
+                 'sensors_dead_letter', 'sensors_device_listening')
 # The migrations that make the triggers (core.operations.TrackRev): `operations()` reads them, `repair()` replays them.
 MIGRATIONS = ('core.migrations.0014_rev', 'farm.migrations.0050_rev_triggers', 'farm.migrations.0081_loop_periods',
               'sensors.migrations.0014_rev_triggers')

@@ -41,6 +41,7 @@ from ..forms.water import (CalculatorForm, RoundForm, RoundRowForm, RoundScopeFo
 from ..models import Equipment, SamplingPoint, Site, System, Tank, WaterMeasurement
 from ..models.site import zone_of
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, owner_type_of, site_of
+from ..stock import views as stock_views
 from ..stock.dates import shown_date
 from ..stock.read import unit_counts
 from ..stock.services import AlreadyRecorded
@@ -856,7 +857,8 @@ def record_sample(request):
             else:
                 messages.success(request, ' '.join(filter(None, [
                     _('Water sample recorded at %(point)s.') % {'point': sample.point},
-                    words.pass_taken(sample.measured_at, zone_of(site_of(sample.point)))])))
+                    words.pass_taken(sample.measured_at, zone_of(site_of(sample.point))),
+                    stock_views.state_now(request.user, sample.point.unit) if sample.point.unit is not None else ''])))
                 return done(request, back)
         return _refused(request, 'farm/water_record.html', {**context, 'form': form})
     form = WaterSampleForm(owner=place.owner, point=point, limits=limits, replaced=replaced)

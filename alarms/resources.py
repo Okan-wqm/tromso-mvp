@@ -115,10 +115,13 @@ class SeverityPolicyResource(Resource):
         """The unusual values of the rows (SeverityPolicy.advice), and what the ingest contract's future skew leaves of
         a device clock ahead (round-2 review N3), shown above them."""
         from sensors.models import Contract
-        advice = [L.notice('severity-advice', 'warning', line) for policy in objects for line in policy.advice()]
+        return objects, cls.said_above(objects, Contract.objects.first())
+
+    @staticmethod
+    def said_above(policies, contract):
+        advice = [L.notice('severity-advice', 'warning', line) for policy in policies for line in policy.advice()]
         notes = []
-        contract = Contract.objects.first()
-        topped = [policy for policy in objects if contract is not None
+        topped = [policy for policy in policies if contract is not None
                   and policy.clock_skew_seconds > contract.future_skew_s]
         if topped:
             notes.append(L.how(_('A device time more than %(seconds)d s ahead is replaced by the time its value came in, so the '
@@ -126,7 +129,7 @@ class SeverityPolicyResource(Resource):
                                  'ahead”; %(levels)s is reached only by a clock behind.') % {
                                      'seconds': contract.future_skew_s, 'levels': ', '.join(str(policy) for policy in topped)},
                                _('A device whose clock is ahead'), figures=False))
-        return objects, {'notices_over': advice, 'notes': notes}
+        return {'notices_over': advice, 'notes': notes}
 
     @classmethod
     def list_rows(cls, view, objects, context):
@@ -165,8 +168,11 @@ class ParameterDeadbandResource(Resource):
         limits = {}
         for row in WaterLimit.objects.all():
             limits.setdefault(row.parameter, []).append(row)
-        return objects, {'notices_over': [L.notice('deadband-advice', 'warning', line) for row in objects
-                                          for line in row.advice(limits.get(row.parameter, []))]}
+        return objects, {'notices_over': cls.unusual([line for row in objects for line in row.advice(limits.get(row.parameter, []))])}
+
+    @staticmethod
+    def unusual(lines):
+        return [L.notice('deadband-advice', 'warning', line) for line in lines]
 
     @classmethod
     def list_rows(cls, view, objects, context):

@@ -25,9 +25,10 @@ def _joined(*parts):
     return [sign for part in read for sign in part] if read else None
 
 
-def _asked(asks):
-    """[Sign] of the rows of Production › Overview that wait for a person's own act (config.attention.Ask), each once."""
-    return list({ask.head: Sign(WARNING, ask.head, ask.url) for ask in asks}.values())
+def _asked(asks, url=''):
+    """[Sign] of the rows of Production › Overview that wait for a person's own act (config.attention.Ask), each once; `url`: the
+    page of all that a sign counts, where each row has one of its own."""
+    return list({ask.head: Sign(CRITICAL if ask.status == CRITICAL else WARNING, ask.head, url or ask.url) for ask in asks}.values())
 
 
 def facility(user):
@@ -125,15 +126,18 @@ def _courses(user):
         return None
     from config import attention
     from farm.health import withdrawal
-    return [*_asked(attention.courses(user)), *_counted([(WARNING, len(withdrawal.unresolved()), lambda n: ngettext(
+    return [*_asked(attention.courses(user)), *_asked(attention.effects(user)), *_counted([(WARNING, len(withdrawal.unresolved()), lambda n: ngettext(
         '%(count)s old course whose withdrawal has no known end', '%(count)s old courses whose withdrawal has no known end', n),
         reverse('farm:treatments'))])]
 
 
 def harvest(user):
-    """The plans whose day has passed (farm.harvest.read.overdue_plans)."""
+    """The harvests and deliveries found inside a medicine withdrawal and not dealt with (farm.health.cases), then the plans whose day
+    has passed (farm.harvest.read.overdue_plans)."""
     from config import attention
-    return _asked(attention.plans(user)) if user.has_perm('farm.view_handlingplanitem') else None
+    inside = attention.inside(user) if user.has_perm('farm.view_stockoperation') else None
+    return _joined(None if inside is None else _asked(inside, inside[0].page if inside else ''),
+                   _asked(attention.plans(user)) if user.has_perm('farm.view_handlingplanitem') else None)
 
 
 def _lots(rows):
@@ -296,8 +300,10 @@ AREAS = (
     Area('feeding', gettext_lazy('Feeding'), 'utensils', holds=(
         'farm.models.feed', 'farm.models.feeding', 'farm.models.feeding_protocol')),
     Area('health', gettext_lazy('Health'), 'stethoscope', signs=health, holds=(
-        'farm.models.health', 'farm.models.lice_rule', 'farm.models.control_rule', 'farm.models.handling')),
-    Area('harvest', gettext_lazy('Harvest'), 'package-check', signs=harvest, holds=('farm.models.harvest',)),
+        'farm.models.health', 'farm.models.lice_rule', 'farm.models.control_rule', 'farm.models.handling', 'farm.models.prescription_copy',
+        'farm.models.treatment_effect')),
+    Area('harvest', gettext_lazy('Harvest'), 'package-check', signs=harvest, holds=(
+        'farm.models.harvest', 'farm.models.withdrawal_case')),
     Area('storage', gettext_lazy('Storage'), 'package', signs=storage, holds=('inventory',)),
     Area('tasks', gettext_lazy('Tasks'), 'list-checks', signs=tasks, holds=('tasks',)),
     Area('alarms', gettext_lazy('Alarms'), 'bell', signs=alarms, holds=('alarms',)),

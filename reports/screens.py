@@ -16,9 +16,9 @@ SCREENS = {
                 for name in ('substance', 'other_substance', 'cause')},
     ),
     'SensitivityTest': Screen(
-        unread={'other_substance': elsewhere('the lice report made of it (reports/compute/lice.py)')},
+        unread={name: elsewhere('the lice report made of it (reports/compute/lice.py)') for name in ('other_substance', 'result')},
         unseen={name: elsewhere('the lice report made of it: its page, print and file (reports/compute/lice.py)')
-                for name in ('substance', 'other_substance')},
+                for name in ('substance', 'other_substance', 'result')},
     ),
     'TreatmentAnswer': Screen(
         unseen={'treatment': elsewhere('the treatment’s line of the lice report (reports/compute/lice.py)')},

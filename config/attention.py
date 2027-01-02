@@ -1,10 +1,12 @@
-"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the plans whose day passed,
-the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of
+"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the harvests found inside a
+medicine withdrawal and not dealt with, the plans whose day passed,
+the treatments that begin tomorrow, the courses nobody has said were given as planned, the treatments whose effect nobody has evaluated, the units whose fish wait out degree-days with no water temperature of
 today, the probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms
 count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and
 absent when there is none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
 config/production_props.py): the head's chips say `head`, once each."""
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -15,8 +17,8 @@ from core import ui
 from core.navigation import name_of
 from farm import words
 from farm.harvest import read as harvest_read
-from farm.health import read as health_read
-from farm.health.views import LAST_DAY
+from farm.health import cases, effect, read as health_read
+from farm.health.views import EFFECT, LAST_DAY, PLANNED
 from farm.models import Treatment
 from farm.stock.dates import earliest, local_today, shown_date
 from farm.water import due, parameters
@@ -40,12 +42,42 @@ class Ask:
     url: str
     link: str
     head: str
+    status: str = 'warning'         # or 'critical': such a row stands above every other
+    # what a page that only counts them says (config/company_props.py): how many its head counts, what is wrong, the page of them all
+    count: int = 1
+    said: str = ''
+    page: str = ''
 
 
 def _named(names, count):
     """The first of them, and how many more there are."""
     more = count - len(names)
     return ', '.join([*names, *([_('and %(more)s more') % {'more': more}] if more > 0 else [])])
+
+
+def inside(user):
+    """The harvests for food and the live deliveries found inside a medicine withdrawal that nobody has written off as dealt with
+    (farm.health.cases), the newest first: critical, for a person who may read the stock."""
+    if not user.has_perm('farm.view_stockoperation'):
+        return []
+    found = cases.waiting()
+    if not found:
+        return []
+    head = ngettext('%(count)s harvest or delivery inside a withdrawal, not dealt with',
+                    '%(count)s harvests or deliveries inside a withdrawal, not dealt with', len(found)) % {'count': len(found)}
+    page, rows = f"{reverse('farm:stock_records')}?inside=1", []
+    for case in found[:LISTED]:
+        line = case.operation.movements.all()[0]
+        url = cases.url(user, case, page)
+        rows.append(Ask('withdrawal-case', f'withdrawal-case-{case.operation.pk}', 'octagon', _('Inside a withdrawal'),
+                        f'{case.operation.kind_label()} {shown_date(case.operation.date)} · {line.unit.code} · {line.batch.code}',
+                        ' '.join(case.said), url or page, str(words.WHAT_WAS_DONE) if url else _('Stock records'), head, 'critical',
+                        len(found), case.said[0], page))
+    if len(found) > LISTED:
+        rows.append(Ask('withdrawal-case', 'withdrawal-case-more', 'octagon', _('Inside a withdrawal'),
+                        _('and %(more)s more') % {'more': len(found) - LISTED}, '', page, _('Stock records'), head, 'critical', len(found),
+                        '', page))
+    return rows
 
 
 def plans(user):
@@ -81,6 +113,39 @@ def courses(user):
                 f"{text} {_('A last day older than %(date)s cannot be changed.') % {'date': shown_date(first)}}",
                 f"{reverse('farm:treatments')}?{urlencode({'show': LAST_DAY, 'from': first.isoformat()})}", _('Treatments'),
                 title)]
+
+
+def planned(user):
+    """The courses that begin today or tomorrow and were planned before (farm.health.read.begins_by), for a person who reads the
+    treatments: whoever gives them is told the day before."""
+    if not (user.has_perm('farm.view_treatment') and ui.may_open(user, 'farm:treatments')):
+        return []
+    found = health_read.begins_by(local_today() + timedelta(days=1))
+    if not found:
+        return []
+    title = ngettext('%(count)s planned treatment begins tomorrow', '%(count)s planned treatments begin tomorrow', len(found)) % {
+        'count': len(found)}
+    names = [f"{each.what} {'+'.join(unit.code for unit in each.units.all())} {shown_date(each.start_date)}" for each in found[:LISTED]]
+    return [Ask('planned', 'planned', 'calendar', str(words.PLANNED), title, _(
+        '%(treatments)s. See that the medicine is there and that whoever gives it knows the dose.') % {
+            'treatments': _named(names, len(found))},
+        f"{reverse('farm:treatments')}?{urlencode({'show': PLANNED})}", _('Treatments'), title)]
+
+
+def effects(user):
+    """The treatments whose effect nobody has said, so many days after their last (farm.health.effect.waiting): for a person who may
+    say it."""
+    if not (user.has_perm(effect.RECORD) and ui.may_open(user, 'farm:treatments')):
+        return []
+    found = effect.waiting()
+    if not found:
+        return []
+    title = ngettext('%(count)s treatment without an evaluated effect', '%(count)s treatments without an evaluated effect', len(found)) % {
+        'count': len(found)}
+    names = [f"{each.what} {'+'.join(unit.code for unit in each.units.all())} {shown_date(each.end_date)}" for each in found[:LISTED]]
+    return [Ask('effect', 'effect', 'clock', str(words.EFFECT_NOT_EVALUATED), title, _(
+        '%(treatments)s. Say how each worked, before the same medicine is used again.') % {'treatments': _named(names, len(found))},
+        f"{reverse('farm:treatments')}?{urlencode({'show': EFFECT})}", _('Treatments'), title)]
 
 
 def _temperatures(user, holds, here):
@@ -143,7 +208,7 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
+    return [*inside(user), *shifts(user), *_temperatures(user, holds, here), *planned(user), *courses(user), *effects(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

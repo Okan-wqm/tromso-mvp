@@ -6,7 +6,7 @@ fish: **"Medicine before they came, withdrawal not over?" No / Yes / Not known**
 batch came before it was asked). What was given is a `Treatment` marked `before_batch`, so that everything that reads a
 withdrawal reads it: the lots, the floors, the guard, check_withdrawal, the food refusal and the Treatments list.
 
-- **Yes**: the medicine and its real last day. It holds the whole batch from its first day here, wherever its fish go.
+- **Yes**: the medicine, its real last day and the withdrawal the papers give, when they do. It holds the whole batch from its first day here, wherever its fish go.
   Days count from the real last day. Degree-days count from the day after the fish came only: the water before is unknown
   and counts nothing, so the end is later, never earlier, and the withdrawal's words say so.
 - **Not known**: a treatment without a medicine on the day the fish came, the last day it can have been given on: an
@@ -24,11 +24,12 @@ from django.utils.translation import gettext as _
 
 from core import audit
 from farm.models import Treatment
+from farm.models.health import PRESCRIBED_WITHDRAWAL
 from farm.models.stock import MedicineBefore
 from farm.stock import read as stock_read
 from farm.stock.dates import shown_date
 
-FIELDS = ['units', 'before_batch', 'method', 'medicine', 'start_date', 'end_date', 'prescription_ref']
+FIELDS = ['units', 'before_batch', 'method', 'medicine', 'start_date', 'end_date', 'prescription_ref', *PRESCRIBED_WITHDRAWAL]
 
 
 def came(batch):
@@ -51,8 +52,9 @@ def went_with(operation, batch):
                 .select_related('medicine').order_by('end_date', 'pk'))
 
 
-def check_answer(answer, medicine, last_day, prescription_ref, day):
-    """Raises, on its field, what an answer lacks or says too much of; `day`: the day the fish came."""
+def check_answer(answer, medicine, last_day, prescription_ref, day, withdrawal=(None, None)):
+    """Raises, on its field, what an answer lacks or says too much of; `day`: the day the fish came; `withdrawal`: what the
+    papers give, (degree-days, days)."""
     errors = {}
     if answer == MedicineBefore.GIVEN:
         if medicine is None:
@@ -66,14 +68,15 @@ def check_answer(answer, medicine, last_day, prescription_ref, day):
                 'date': shown_date(day)}
     else:
         for name, value in (('medicine_given', medicine), ('medicine_last_day', last_day),
-                            ('medicine_prescription', (prescription_ref or '').strip())):
-            if value:
+                            ('medicine_prescription', (prescription_ref or '').strip() or None),
+                            ('medicine_withdrawal_degree_days', withdrawal[0]), ('medicine_withdrawal_days', withdrawal[1])):
+            if value is not None:
                 errors[name] = _('Only with the answer “Yes”.')
     if errors:
         raise ValidationError(errors)
 
 
-def write(user, batch, units, day, answer, medicine=None, last_day=None, prescription_ref=''):
+def write(user, batch, units, day, answer, medicine=None, last_day=None, prescription_ref='', withdrawal=(None, None)):
     """The Treatment of an answer (None for "No"): called by the stock's write path inside the withdrawal guard, with the
     batch and the units it was stocked into, on the day it came."""
     if answer not in (MedicineBefore.GIVEN, MedicineBefore.UNKNOWN):
@@ -83,6 +86,7 @@ def write(user, batch, units, day, answer, medicine=None, last_day=None, prescri
     treatment = Treatment(before_batch=batch, method=medicine.administration if given else '',
                           medicine=medicine if given else None, reason='', start_date=last, end_date=last,
                           prescription_ref=(prescription_ref or '').strip() if given else '',
+                          **dict(zip(PRESCRIBED_WITHDRAWAL, withdrawal if given else (None, None))),
                           created_by=user, updated_by=user)
     treatment.full_clean(exclude=['method', 'reason'])
     treatment.save()

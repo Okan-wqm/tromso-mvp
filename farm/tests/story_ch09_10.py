@@ -234,7 +234,9 @@ class WaterHealthStory(FeedingStory):
             'Test Salmosan is prescription only, and who prescribed it is not said: the treatment is saved and marked until '
             'it is completed.',
             'Test Salmosan is prescription only, and the prescription’s number is not said: the treatment is saved and '
-            'marked until it is completed.'])
+            'marked until it is completed.',
+            'Test Salmosan is prescription only, and the withdrawal on the prescription is not said: only the product’s is counted, '
+            'which may be shorter. The treatment is saved and marked until it is completed.'])
         _saved(t, admin.post(record, {**bath, 'handling_ack': asked.context['form'].handling.fingerprint}))
         treatment = Treatment.objects.get()
         t.assertEqual((treatment.medicine, treatment.prescribed_by, treatment.prescription_ref, treatment.vet,
@@ -300,7 +302,8 @@ class WaterHealthStory(FeedingStory):
         record = f"{reverse('farm:treatment_record')}?unit={tt03.pk}"
         in_feed = {**_sent(admin.get(record), 'start_date'), 'units': [str(tt03.pk)], 'method': 'in_feed',
                    'medicine': str(florfenicol.pk), 'reason': 'bacterial', 'medicine_source': 'medicated_feed',
-                   'amount_value': '0.05', 'amount_unit': 'KILO', 'prescribed_by': 'Test Vet', 'prescription_ref': 'RX-2'}
+                   'amount_value': '0.05', 'amount_unit': 'KILO', 'prescribed_by': 'Test Vet', 'prescription_ref': 'RX-2',
+                   'withdrawal_degree_days': '0'}           # the vet wrote none of their own: the product's counts
         asked = admin.post(record, in_feed)
         t.assertEqual(asked.status_code, 422)
         change = asked.context['form'].withdrawal_change

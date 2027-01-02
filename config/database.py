@@ -152,6 +152,13 @@ VIEWER = Viewer(
         'weight_sources': _('The ways an average weight can be measured, such as a sample weighed by hand or a camera.'),
         'withdrawal_acknowledgements': _('The warnings somebody went on past when a change moved a medicine '
                                          'withdrawal: fish freed, held again or harvested inside it.'),
+        'withdrawal_case_steps': _('What was done about fish that left for food inside a medicine withdrawal: who was told and when, '
+                                   'and what became of the fish.'),
+        'withdrawal_cases': _('The harvests for food and live deliveries found inside a medicine withdrawal after the fish had left.'),
+        'prescription_copies': _('The copies of prescriptions kept with their treatments: the file, its name and its size, each kept for good.'),
+        'treatment_effects': _('How a treatment worked, as somebody judged it: the result, injuries and the conclusion, each word kept.'),
+        'treatment_moves': _('What was said of a course when its fish were moved in the middle of it: whether it goes on there, '
+                             'and who goes on with it.'),
         'withdrawal_floors': _('Days before which a medicine withdrawal does not end, whatever is measured later, with '
                                'the reason; a person can lift one.'),
         # Knowledge

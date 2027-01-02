@@ -221,7 +221,7 @@ class EnterAgainPageTests(EnteredAgainCase):
                 items, _page = self.drawer()
                 opened, data = self.posted(items[operation.pk]['again_url'])
                 self.assertContains(opened, 'to be put right')
-                if 'handling_ack' in opened.context['form'].fields:
+                if getattr(opened.context['form'], 'handling', None) is not None:
                     data['handling_ack'] = opened.context['form'].handling.fingerprint
                 answer = self.client.post(items[operation.pk]['again_url'], data, headers=MODAL)
                 self.assertEqual(answer.status_code, 204, answer.context and answer.context['form'].errors)

@@ -44,6 +44,7 @@
     </select>
     <label class="date-filter">{{ fw.from }} {% day_input "from" params.from %}</label>
     <label class="date-filter">{{ fw.to }} {% day_input "to" params.to %}</label>
+    <label class="check"><input type="checkbox" name="inside" value="1"{% if params.inside %} checked{% endif %} data-autosubmit> {{ fw.inside_a_withdrawal }}</label>
     <label class="check"><input type="checkbox" name="voided" value="1"{% if params.voided %} checked{% endif %} data-autosubmit> {{ fw.show_voided }}</label>
     <button type="submit" class="ui-btn">{% trans "Filter" %}</button>
   </form>{% endfolded_filters %}
@@ -85,13 +86,13 @@
         <td class="nowrap"><time datetime="{{ operation.date|date:'Y-m-d' }}">{{ operation.date|date:"DATE_FORMAT" }}</time></td>
         <td><span class="row-title">{{ row.unit.code }}</span><span class="row-sub nowrap">{{ department.name }}{% if department.site %} · {{ department.site.name }}{% endif %}</span></td>
         <td>{% for batch, origin in row.batches %}{{ batch.code }}<span class="row-sub">{{ batch.species.shown_name }}</span>{% if origin %}<span class="row-sub">{{ origin }}</span>{% endif %}{% endfor %}</td>
-        <td><span class="row-title">{{ operation.kind_label }}</span>{% for line in row.more %}<span class="row-sub">{{ line }}</span>{% endfor %}{% for said in row.accepted %}<span class="row-sub"><span class="ui-chip" data-status="critical">{{ said }}</span></span>{% endfor %}{% for line in row.past %}<span class="row-sub">{{ line }}</span>{% endfor %}</td>
+        <td><span class="row-title">{{ operation.kind_label }}</span>{% include "farm/_withdrawal_case.html" with case=row.case %}{% for line in row.more %}<span class="row-sub">{{ line }}</span>{% endfor %}{% for said in row.accepted %}<span class="row-sub"><span class="ui-chip" data-status="critical">{{ said }}</span></span>{% endfor %}{% for line in row.past %}<span class="row-sub">{{ line }}</span>{% endfor %}</td>
         <td class="num">{{ row.fish|signed }}</td>
         <td class="num">{{ row.average|grams }}</td>
         <td>{% for reason in row.reasons %}{% if not forloop.first %}, {% endif %}{{ reason }}{% empty %}–{% endfor %}</td>
         <td>{{ operation.created_by|recorder }}<span class="row-sub">{{ operation.created_at|site_clock:department.site|date:"DATETIME_FORMAT" }}</span></td>
         <td>{{ operation.notes }}{% if row.voided_by %}<span class="row-sub">{{ row.voided_by }}</span>{% endif %}</td>
-        <td>{% if row.void_url %}<a class="op-void" href="{{ row.void_url }}" data-modal>{{ fw.void }}</a>{% elif operation.is_deleted %}<span class="ui-chip">{{ fw.voided }}</span>{% if row.again_url %} <a class="op-again" href="{{ row.again_url }}" data-modal>{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
+        <td>{% if row.case_url %}<a class="op-void" href="{{ row.case_url }}" data-modal>{{ fw.what_was_done }}</a> {% endif %}{% if row.void_url %}<a class="op-void" href="{{ row.void_url }}" data-modal>{{ fw.void }}</a>{% elif operation.is_deleted %}<span class="ui-chip">{{ fw.voided }}</span>{% if row.again_url %} <a class="op-again" href="{{ row.again_url }}" data-modal>{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
       </tr>
       {% endwith %}{% endfor %}
     </tbody>

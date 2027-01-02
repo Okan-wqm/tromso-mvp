@@ -33,7 +33,7 @@ CURRENCY = '[A-Z]{3}'
 TYPED = {
     'Reason', 'Reason for voiding', 'Reason for lifting', 'Reason it left', 'Reason it ended', 'Why', 'Why it is closed',
     'Why it is corrected', 'Why it is switched off', 'Instruction', 'Carried out by', 'Mattilsynet’s permission',
-    'Receipt or reference', 'Note', 'Checklist', 'Contacts', 'Channel name', 'Stored file',
+    'Receipt or reference', 'Note', 'Checklist', 'Contacts', 'Channel name', 'Stored file', 'Copy of the prescription',
     # the product's frame around a person's words: "Placed by hand: <why>", "Cold (8); 2 replicates"
     'Allocation', 'Design',
 }
@@ -47,6 +47,8 @@ AS_SAID = {
     'Bound to', 'Location', 'Site', 'Slaughter facility', 'Systems', 'Units', 'Units of reduced capacity', 'Members', 'Owners',
     'Users', 'Do not see it', 'Recipient', 'Sent to', 'Link sent to', 'Copied from', 'Placement', 'Alarm rule', 'Device', 'App',
     'Time zone', 'Treatments', 'Resistance suspicions', 'Layout',
+    # whether a course goes on where its fish were moved (farm/health/courses.py): its days as shown, and who said they go on
+    'Course under way',
     # choices, counts and other whole values
     'Status', 'Type', 'Kind', 'Severity', 'Channel', 'Level', 'Duty', 'Report', 'Language', 'Permissions', 'Who may read it',
     'Invitation', 'Changed', 'Changed in the document', 'Erased on request', 'Secret', 'Resolved', 'Through', 'Year',
@@ -92,7 +94,8 @@ LINES = {
     'Reorder levels': _patterns(rf': {NUMBER} {UNIT}(?=;|$)'),
     # "Atlantic salmon: 150 degree-days + 20 % safety margin = 180 degree-days or 7 days, whichever ends later (SPC 2024)"
     'Withdrawal': _patterns(rf'(?:^|; )[^:;]+: {_WITH_MARGIN}(?: or {_WITH_MARGIN})?'
-                            rf'(?:, whichever ends later)?(?: \(set by the vet: at least {_RULE}\))?'),
+                            rf'(?:, whichever ends later)?(?: \(set by the vet: at least {_RULE}\))?',
+                            rf', given at most {NUMBER} m'),
     # "Atlantic salmon (SAL): Smolt, 50–150 g (in fresh water)"
     'Suitable for': _patterns(rf'(?:^|; )[^:;]+: (?:[^;]*?, )?(?:{NUMBER}–{NUMBER}|from {NUMBER}|up to {NUMBER}) g(?=;| \(|$)'),
     'Sensitivity tests': _patterns(rf'(?:^|; ){DAY}(?= · )'),
@@ -106,7 +109,9 @@ LINES = {
 
 # ---- the warnings and the questions a person went on past ---------------------------------------------------------------
 GONE_PAST = {'Handling warnings acknowledged', 'Withdrawal warnings acknowledged', 'Warnings acknowledged', 'Limits gone past',
-             'Unusual figures confirmed', 'Planned for more than expected in the unit', 'Late result'}
+             'Unusual figures confirmed', 'Planned for more than expected in the unit', 'Late result',
+             # said by the program itself: a harvest it found inside a withdrawal, and what the records knew of a treatment's effect
+             'Found inside a medicine withdrawal', 'What the records said then'}
 _TICK = 'Tick the box below to go on anyway.'
 _CAGE = '(akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). ' + _TICK
 _MTB = '(MTB, akvakulturdriftsforskriften § 47). ' + _TICK
@@ -191,6 +196,11 @@ ASKED = {
     'recorded as “%(purpose)s”.': 'fish',
     'Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this withdrawal (%(end)s): '
     'medicated fish may have gone to food.': 'fish',
+    # the sea lice counted before and after a treatment (farm/health/effect.py)
+    '%(unit)s: adult female lice per fish %(females)s on %(date)s, %(females_now)s on %(date_now)s; mobile lice %(mobile)s, '
+    '%(mobile_now)s.': 'females females_now mobile mobile_now',
+    '%(unit)s: %(females)s adult female and %(mobile)s mobile lice per fish on %(date)s; no count before it.': 'females mobile',
+    '%(unit)s: %(females)s adult female and %(mobile)s mobile lice per fish on %(date)s; no count since it.': 'females mobile',
 }
 
 # ---- the names the product gives its records ({kind of record: where the dates and the amounts stand}): every other name is a

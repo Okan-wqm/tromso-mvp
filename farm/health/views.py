@@ -13,35 +13,41 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
+from django.db.models import Case, Q, Value, When
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, ngettext
+from django.views.decorators.http import require_GET
 
-from core import already, dialogs, navigation, query
+from core import already, dialogs, navigation, query, sendfile, uploads
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
 from core.platform import unknown_withdrawal_days
 
 from .. import recording, words
-from ..forms.health import FloorLiftForm, LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm
+from ..forms.health import (
+    FloorLiftForm, LastDayForm, LiceCountForm, PaperworkForm, PrescriptionCopyForm, TreatmentEffectForm, TreatmentForm, WithdrawalCaseForm,
+)
 from ..forms.stock import VoidForm
 from ..handling import passed
 from ..handling.withdrawal import harvest_from
-from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, Tank, Treatment, WithdrawalFloor
-from ..models.health import MedicineKind, MedicineSource
+from ..models import Batch, HealthEvent, LiceCount, Medicine, PrescriptionCopy, Site, StockOperation, Tank, Treatment, WithdrawalFloor
+from ..models.health import PLANNED_DAYS, MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
-from ..stock.dates import earliest, earliest_today, shown_date
+from ..stock.dates import earliest, earliest_today, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.health import held_until
 from ..water import degree_days
-from . import dose, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
+from . import cases, courses, dose, effect, lice, lice_due, notices, pages, prescriptions, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
 LICE_WEEKS = 12        # the weeks of site averages the lice page shows
-UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY, FLOOR = 'withdrawal', 'vaccinations', 'last-day', 'floor'
+UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY, FLOOR, EFFECT, PLANNED = (
+    'withdrawal', 'vaccinations', 'last-day', 'floor', 'effect', 'planned')
 
 
 def _context(perm, **extra):
@@ -73,7 +79,7 @@ def dialog_url(name, back, unit=None, args=()):
 
 
 def _units_with_fish(site=None, production=False):
-    """The live units a treatment or a sea-lice count can be recorded for (of `site` when given), in code order: those
+    """The live units a sea-lice count can be recorded for, and a treatment as any other record (of `site` when given), in code order: those
     holding fish now, and those whose fish left on a day that may still be dated (inside the correction window:
     farm.stock.read.left_within, flow fault S-04: a course given before the harvest that emptied the unit must still be
     enterable, or the harvest inside its withdrawal is never found). The service checks the fish on the record's own
@@ -89,6 +95,18 @@ def _units_with_fish(site=None, production=False):
     return Tank.objects.filter(pk__in=held).select_related('production_department__site').order_by('code')
 
 
+def _treatable_units(site=None):
+    """The units a treatment can be recorded for: those of `_units_with_fish`, then every other live one that ever had fish (`gone`),
+    since a treatment is recorded however late it is entered (farm.health.late)."""
+    near = _units_with_fish(site)
+    once = stock_read.ever_stocked()
+    units = Tank.objects.filter(Q(pk__in=near.values('pk')) | Q(pk__in=once))
+    if site is not None:
+        units = units.filter(production_department__site=site)
+    return units.annotate(gone=Case(When(pk__in=near.values('pk'), then=Value(False)), default=Value(True))).select_related(
+        'production_department__site').order_by('gone', 'code')
+
+
 def _chosen_unit(request):
     chosen = request.GET.get('unit', '')
     return Tank.objects.select_related('production_department__site').filter(pk=chosen).first() \
@@ -102,7 +120,8 @@ TREATMENT_FILTERS = ('site', 'unit', 'batch', 'method', 'medicine', 'from', 'to'
 
 def _filtered_treatments(params, request):
     treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by', 'end_confirmed_by')\
-        .prefetch_related('units__production_department__site', 'acknowledgements')
+        .prefetch_related('units__production_department__site', 'acknowledgements', 'moves__operation', 'moves__unit', 'effects',
+                          'prescription_copies')
     if params['voided'] != '1':
         params['voided'] = ''
         treatments = treatments.filter(is_deleted=False)
@@ -119,7 +138,11 @@ def _filtered_treatments(params, request):
     chosen = query.chosen(params, choices, {'site': Site.all_objects, 'unit': Tank.all_objects, 'medicine': Medicine.all_objects,
                                             'batch': Batch.all_objects})
     for key, lookup in (('site', 'units__production_department__site'), ('unit', 'units'), ('medicine', 'medicine')):
-        if chosen[key] is not None:
+        if chosen[key] is not None and key == 'unit':
+            # one whose fish were moved there in the middle of it too: the unit's health part says it (farm/health/courses.py)
+            came = [each.treatment.pk for each in courses.brought([chosen[key]])[chosen[key].pk]]
+            treatments = treatments.filter(Q(pk__in=came) | Q(units=chosen[key])).distinct()
+        elif chosen[key] is not None:
             treatments = treatments.filter(**{lookup: chosen[key]}).distinct()
     if params['method'] in Treatment.Method.values:
         treatments = treatments.filter(method=params['method'])
@@ -134,6 +157,10 @@ def _filtered_treatments(params, request):
         treatments = treatments.filter(medicine__kind=MedicineKind.VACCINE)
     elif params['show'] == LAST_DAY:
         treatments = treatments.filter(pk__in=[treatment.pk for treatment in read.last_days_open()])
+    elif params['show'] == PLANNED:
+        treatments = treatments.filter(pk__in=[treatment.pk for treatment in read.begins_by(local_today() + timedelta(days=PLANNED_DAYS + 1))])
+    elif params['show'] == EFFECT:
+        treatments = treatments.filter(pk__in=[treatment.pk for treatment in effect.waiting()])
     elif params['show'] == FLOOR:
         treatments = treatments.filter(pk__in={floor.treatment_id for floor in withdrawal.holding_floors()})
     elif params['show'] != UNDER_WITHDRAWAL:
@@ -228,7 +255,9 @@ def treatments(request):
         return dialog_url('farm:treatment_paperwork', here, args=[treatment.pk])
     return _page(request, 'farm/treatment_list.html', _context(
         TREATMENTS['view'],
-        rows=[{'treatment': treatment, 'batches': batches[treatment.pk], 'running': read.running(treatment),
+        rows=[{'treatment': treatment, 'batches': batches[treatment.pk], 'running': read.running(treatment) and not courses.planned(treatment),
+               'planned': courses.planned(treatment),
+               'moves': courses.moves_said(treatment),
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
                if can_change and not treatment.is_deleted and treatment.before_batch_id is None else '',
@@ -240,6 +269,13 @@ def treatments(request):
                              and not taken.get(treatment.pk)),
                'paperwork_missing': bool(read.missing_paperwork(treatment)),
                'paperwork_url': paperwork_url(treatment), 'take_url': take_url(treatment),
+               'effect': effect.said(treatment), 'effect_due': effect.due(treatment),
+               'effect_url': dialog_url('farm:treatment_effect', here, args=[treatment.pk])
+               if can_change and effect.sayable(treatment) else '',
+               'copy_url': dialog_url('farm:treatment_copy', here, args=[treatment.pk])
+               if can_change and not treatment.is_deleted and prescriptions.takes_one(treatment) else '',
+               'copies': [(copy.file_name, reverse('farm:prescription_file', args=[copy.pk]))
+                          for copy in treatment.prescription_copies.all()],
                'past': past.get(treatment.pk, []), 'floors': [said for _floor, said in floors.get(treatment.pk, [])],
                'lift_urls': lift_urls(treatment)}
               for treatment in rows],
@@ -249,7 +285,7 @@ def treatments(request):
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:treatments'),
         record_url=dialog_url('farm:treatment_record', here) if request.user.has_perm(TREATMENTS['add']) else '',
-        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY, by_a_floor=FLOOR,
+        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY, by_a_floor=FLOOR, effect=EFFECT, planned=PLANNED,
         # The courses whose unknown end has stopped holding fish (withdrawal rule 8), with what gives each an end.
         unresolved=[withdrawal.unresolved_text(batch, held) for batch, held in withdrawal.unresolved()],
         unknown_days=unknown_withdrawal_days(),
@@ -258,8 +294,8 @@ def treatments(request):
 
 def _again_url(treatment, back):
     """The dialog that enters a treatment again in its place, corrected, or '' (what fish were given before they came is answered
-    in the batch's details, and one from before the farm's window is not dated again)."""
-    if treatment.before_batch_id is not None or any(treatment.start_date < earliest(unit) for unit in treatment.units.all()):
+    in the batch's details)."""
+    if treatment.before_batch_id is not None:
         return ''
     return f"{reverse('farm:treatment_record')}?{urlencode({'replaces': str(treatment.pk), 'next': back})}"
 
@@ -295,9 +331,9 @@ def _replaced(request):
 @permission_required(TREATMENTS['add'], raise_exception=True)
 def record_treatment(request):
     """Record treatment: from the list (the units with fish), or from a unit's drawer (that unit ticked, the
-    units of its site offered); or one entered again in place of another, corrected (`?replaces=`)."""
+    units of its site offered), a past course's units too; or one entered again in place of another, corrected (`?replaces=`)."""
     unit, replaced = _chosen_unit(request), _replaced(request)
-    units = _units_with_fish(unit.production_department.site if unit is not None and
+    units = _treatable_units(unit.production_department.site if unit is not None and
                              unit.production_department.site else None)
     back = _back(request, reverse('farm:treatments'))
     context = _context(TREATMENTS['view'], heading=_('Correct the treatment') if replaced is not None and not replaced.is_deleted
@@ -403,6 +439,90 @@ def void_treatment(request, pk):
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_void.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_void.html', {**context, 'form': VoidForm()})
+
+
+@permission_required(effect.RECORD, raise_exception=True)
+def treatment_effect(request, pk):
+    """What a treatment did (farm/health/effect.py), beside what the records know of it."""
+    treatment = get_object_or_404(Treatment.objects.select_related('medicine').prefetch_related(
+        'units__production_department__site', 'moves__operation', 'moves__unit', 'effects'), pk=pk)
+    if not effect.sayable(treatment):
+        raise Http404
+    back = _back(request, reverse('farm:treatments'))
+    context = _context(TREATMENTS['view'], heading=str(words.EVALUATE_THE_EFFECT), back_url=back, treatment=treatment, submit=_('Save'),
+                       facts=effect.facts(treatment), said=effect.said(treatment), against_lice=effect.against_lice(treatment),
+                       units=', '.join(unit.code for unit in treatment.units.all()))
+    if request.method == 'POST':
+        form = TreatmentEffectForm(request.POST, treatment=treatment)
+        if form.is_valid():
+            try:
+                form.save(request.user)
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _('The effect of the treatment of %(date)s is saved.') % {'date': shown_date(treatment.start_date)})
+                return done(request, back)
+        return dialogs.page(request, 'farm/treatment_effect.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/treatment_effect.html', {**context, 'form': TreatmentEffectForm(treatment=treatment)})
+
+
+@permission_required(prescriptions.RECORD, raise_exception=True)
+def treatment_copy(request, pk):
+    """The copies of a treatment's prescription: those kept, and another added (farm/health/prescriptions.py)."""
+    treatment = get_object_or_404(Treatment.objects.select_related('medicine').prefetch_related('prescription_copies'), pk=pk)
+    if not prescriptions.takes_one(treatment):
+        raise Http404
+    back = _back(request, reverse('farm:treatments'))
+    context = _context(TREATMENTS['view'], heading=_('Copy of the prescription'), back_url=back, treatment=treatment, submit=_('Save'),
+                       copies=treatment.prescription_copies.all())
+    if request.method == 'POST':
+        form = PrescriptionCopyForm(request.POST, request.FILES, treatment=treatment)
+        if form.is_valid():
+            try:
+                copy = form.save(request.user)
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _('The copy is kept with the treatment: %(name)s.') % {'name': copy.file_name})
+                return done(request, back)
+        return dialogs.page(request, 'farm/treatment_copy.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/treatment_copy.html', {**context, 'form': PrescriptionCopyForm(treatment=treatment)})
+
+
+@require_GET
+@permission_required(TREATMENTS['view'], raise_exception=True)
+def prescription_file(request, pk):
+    """A kept copy, to whoever may read its treatment, a voided one's too."""
+    copy = get_object_or_404(PrescriptionCopy, pk=pk)
+    response = sendfile.send(copy.file, copy.file_name, uploads.content_type(copy.file.name), download='download' in request.GET)
+    response['Cache-Control'] = 'private, no-cache'
+    return response
+
+
+@permission_required(cases.RECORD, raise_exception=True)
+def withdrawal_case(request, pk):
+    """What was done about a harvest or a live delivery found inside a withdrawal (farm/health/cases.py): who was told and when, and
+    what became of the fish."""
+    operation = get_object_or_404(StockOperation, pk=pk)
+    case = cases.of([operation.pk]).get(operation.pk)
+    if case is None:
+        raise Http404
+    back = _back(request, reverse('farm:stock_records'))
+    context = _context(TREATMENTS['view'], heading=_('Fish inside a withdrawal: what was done'), back_url=back, case=case, submit=_('Save'))
+    if request.method == 'POST':
+        form = WithdrawalCaseForm(request.POST, case=case)
+        if form.is_valid():
+            try:
+                form.save(request.user)
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                left = cases.of([operation.pk])[operation.pk]
+                messages.success(request, _('Saved. Still to be written: %(missing)s.') % {'missing': ', '.join(left.missing)}
+                                 if left.open else _('Saved: the case is answered.'))
+                return done(request, back)
+        return dialogs.page(request, 'farm/withdrawal_case.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/withdrawal_case.html', {**context, 'form': WithdrawalCaseForm(case=case)})
 
 
 @permission_required(TREATMENTS['change'], raise_exception=True)
@@ -547,6 +667,8 @@ def record_lice_count(request):
             else:
                 messages.success(request, _('Sea-lice count recorded: %(unit)s on %(date)s.') % {
                     'unit': count.unit.code, 'date': shown_date(count.date)})
+                if form.sedation is not None:
+                    messages.warning(request, services.sedation_said(form.sedation))
                 if not lice.at_sea(count.unit.production_department.site):
                     messages.warning(request, services.not_at_sea(count.unit.production_department.site))
                 return done(request, back)

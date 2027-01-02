@@ -35,6 +35,9 @@ OTHER_MODULES = {
     'farm/feeding/protocols.py': 'a feeding table and its rows: reference data, no unit and no day',
     'farm/feeding/profiles.py': 'a temperature profile and its points: reference data, no unit and no day',
     'farm/water/points.py': 'a sampling point of a unit or a system: a place, no day',
+    'farm/health/cases.py': 'who was told of a harvest inside a withdrawal and what became of it: about a harvest, no unit and no day',
+    'farm/health/effect.py': 'the effect of a treatment as it was judged: about a treatment already recorded, no record of a day',
+    'farm/health/prescriptions.py': 'the copy of a prescription, kept with its treatment: a file, no record of a day',
 }
 # The helpers a write hands its rows to, checked as the writes are: each asks the guard first itself.
 HELPERS = {'farm/stock/services.py': ('_commit', '_input')}

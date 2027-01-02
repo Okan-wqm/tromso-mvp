@@ -41,7 +41,9 @@ All under Operations › Health (config/navigation.py:128-132).
   turns), the farm's dates, the form's key, the one void of every daily record (farm/health/services.py:1-9).
 - **Units**: at least one, each once, all on one site, none deleted, each holding fish on the first day
   (farm/health/services.py:236-247, 258-260).
-- **Days**: the first day by the farm's date rule; the last day not before the first and at most 28 days ahead
+- **Days**: the first day at most 28 days ahead (a planned course, below), and however long ago: past the correction window the dialog asks, the log entry is
+  critical and the list marks it "Recorded late" (farm/health/late.py; its own void and last day count the window from the day it was
+  recorded); the last day not before the first and at most 28 days ahead
   (farm/health/services.py:93-99; farm/models/health.py:35).
 - **Method and medicine**: a bath, medicated feed, an injection or a dip names its medicine and is given the way the
   medicine is ("Test Salmosan is given as bath."); a treatment without a medicine names none; the medicine is active; a
@@ -53,6 +55,19 @@ All under Operations › Health (config/navigation.py:128-132).
   goes on by ticking the box, which carries the warnings' fingerprint, so warnings that changed are asked again; going
   on is stored on the treatment and makes its log entry critical. Never a block (farm/health/services.py:19-23,
   195-205, 261-262, 275-282; farm/handling/check.py:592-610).
+- **Fish moved in the middle of a course** (farm/health/courses.py; farm/models/health.py `TreatmentMove`): the move asks whether it goes
+  on in the new unit and who goes on with it. Goes on: the course was given there from the day of the move (the withdrawal, the
+  medicated feed it covers). Stops: its withdrawal is that of another length than the product text's. The new unit's health part
+  says the course, its end and who goes on with it, or that nobody has said.
+- **A course may be planned** up to 28 days ahead (its first day too): it holds nothing and binds nobody until it begins, goes with the
+  fish at a move (asked), and counts as given from its first day; "Given as planned?" asks on its last day.
+- **Copy of the prescription**: a PDF or a photo kept with the treatment for good, opened from its row; never changed or deleted.
+- **"Sedated with"** on the sea-lice count and the weighing makes the treatment the sedative is, with its withdrawal on the whole unit;
+  it asks about harvests already inside it, not for a fast, and its paperwork stays marked on Treatments.
+- **The same substance again** to some of the same fish within the platform's days (90) is asked about, with how the last one worked
+  (farm/health/repeated.py).
+- **Its effect** (farm/health/effect.py; farm/models/treatment_effect.py): an open item from 14 days (the platform's) after its last day
+  until somebody with Treatments: Edit has said it, beside the counts and the dead before and after. Written once, the latest counts.
 - **A sea-lice medicine given for another reason** is a warning too: the weekly sea-lice report will not list it
   (farm/health/services.py:177-192).
 - **A prescription-only medicine** asks who prescribed it and the prescription's number, and every medicine the amount used
@@ -74,6 +89,10 @@ All under Operations › Health (config/navigation.py:128-132).
 - **Per species**: the medicine's row for the batch's species, else its row for every species, else none, and then the
   end is unknown and said so ("no withdrawal is recorded for …"), never silently none. Days, degree-days or both, and
   the farm's safety margin on top, rounded up (farm/health/withdrawal.py:8-14).
+- **The prescription's own withdrawal counts when it is longer**, for degree-days and days each; a shorter one never
+  shortens it. A dose above the product text's or a course of another length counts the product's 1.5 times (none: 25
+  degree-days; regulation (EU) 2019/6 art. 115 no. 1), and what cannot be compared is said (farm/health/withdrawal.py
+  `Rule`; farm/health/product_text.py).
 - **It holds the fish that were exposed, not their batch**: the fish of the batch in a treated unit on a course day;
   every move out of a held lot holds the lot the fish go into; a unit is held as a whole (fish that share it are held,
   and stay held after either moves on); fish that left before the first day are not held
@@ -111,6 +130,13 @@ All under Operations › Health (config/navigation.py:128-132).
   combines held fish with fish that are not. Of a harvest it says that medicated fish may have gone to food, or, recorded as
   not for food, that it is; an outsider to a hidden harvest is told that those who may read it can see which. The box carries what was shown; going on is stored and logged as critical
   (farm/health/withdrawal.py:1482-1497).
+- **What it brought inside stays as a case** (farm/health/cases.py): every harvest for food or live delivery a person went on past
+  opens one, and the daily check opens one for what came inside without a question (`check_withdrawal --open-cases`). It stands on the
+  harvest's row (Stock records, Harvested, the unit's drawer), the batch, both overviews and the Control centre, critical, with **What
+  was done** (Treatments: Edit): who was told and when (the slaughterhouse or the receiver, the vet, Mattilsynet), or why not, and what
+  became of the fish. It closes when all of it is written; what was written stays, and the row and the file say it for good. A second
+  withdrawal found later opens it again; a course voided afterwards closes it and is said so. Fish destroyed, and a live delivery
+  ticked as inside when it was recorded, make none.
 - **A second person**: where the platform owner asks for a second approval of a withdrawal warning, the approval flow
   does not exist yet, so going on is refused (fails closed) (farm/handling/check.py:613-645).
 

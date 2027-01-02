@@ -11,6 +11,7 @@ from core.people import recorder
 from core.templatetags.dates import site_clock
 
 from .. import words
+from ..health import courses
 from ..models import StockOperation
 from ..models.harvest import HarvestPurpose
 from ..models.stock import MovementKind
@@ -123,6 +124,7 @@ def facts(operation, lines):
     if operation.listed_disease_ack:                    # LAW-3
         said.append([_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}
                      if operation.mattilsynet_permission else words.NO_PERMISSION_GIVEN])
+    said += [[each] for each in courses.told(operation)]
     return [' · '.join(str(part) for part in parts if part) for parts in said]
 
 

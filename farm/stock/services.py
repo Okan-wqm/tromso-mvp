@@ -86,7 +86,7 @@ from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
 from farm.feeding.projection import outside_said
 from farm.handling import check, fasting
-from farm.health import arrival, read as health_read, withdrawal
+from farm.health import arrival, courses, read as health_read, withdrawal
 from farm.models import (
     Batch, DeliveryRecord, EscapeRecord, FeedingRecord, HandlingPlanItem, HarvestRecord, HealthEvent, LiceCount,
     OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, System, Tank, Treatment,
@@ -336,7 +336,7 @@ def _already(token):
 def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False, water_type_ack=False, fallow_ack=False,
             token=None, new_batch=None, handling_ack=None, harvest=None, plan_item=None, health_event=None, escape=None,
             delivery=None, withdrawal_ack=None, opening=None, large_count_ack=False, listed_disease_ack=False,
-            mattilsynet_permission='', replaces=None, answer=None, held=None):
+            mattilsynet_permission='', replaces=None, answer=None, held=None, course=None):
     """Writes an operation and its lines (see the module's docstring); returns the operation. A harvest is
     checked for a medicine withdrawal, and a harvest, transfer or grading for the fast, first (`handling_ack` is the
     fingerprint of the warnings the person went on past); a harvest writes its record (`harvest`: its
@@ -351,7 +351,8 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     disease is suspected or confirmed (`_listed_disease`), with Mattilsynet's permission as the person gave it.
     `replaces`: the voided operation it is entered again in place of (`_entered_again`). `answer`: what the person at a
     dialog answered to the figures that look typed wrong (unusual.py: asked, never refused); None: no person, nothing
-    asked. `held`: what a round of many such records did once for all of them (`Held`). A count adjustment is an escape
+    asked. `course`: what they say of a course their move crosses (courses.Answer: whether it goes on where the fish come to,
+    and by whom), asked of a person in the same way. `held`: what a round of many such records did once for all of them (`Held`). A count adjustment is an escape
     with its record or a count correction without one, never anything else (`_check_adjustment`)."""
     _check_adjustment(kind, entries, escape)
     with transaction.atomic():
@@ -434,10 +435,13 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             over, mixed = _check_timeline(user, operation, batches, units, entries)
             waters = _other_water(kind, entries, batches, units)
             fallow = _fallow_questions(kind, operation, entries, units)
+            crossed = courses.asked(kind, day, entries, units)
+            said_of_course = course is not None and course.goes_on is not None
             shown = unusual.fingerprint(looks_wrong)
             asked = {name: messages for name, messages, ticked in (
                 ('over_capacity_ack', _asked(over, user), ack), ('size_mix_ack', _asked(mixed, user), size_mix_ack),
                 ('water_type_ack', waters, water_type_ack), ('fallow_ack', _asked(fallow, user), fallow_ack),
+                ('course_goes_on', [each.message() for each in crossed], answer is None or said_of_course),
                 ('unusual_ack', [say() for say in looks_wrong], answer is not None and answer.ack == shown))
                      if messages and not ticked}
             if asked:
@@ -465,8 +469,9 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                     record.save(force_insert=True)
             if assessment is not None and assessment.warnings:
                 check.acknowledge(operation, assessment)
+            gone_on = courses.write(user, operation, crossed, course) if said_of_course else {}
             _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large, looks_wrong=looks_wrong,
-                 diseased=diseased, passed=[*over, *mixed, *fallow])
+                 diseased=diseased, passed=[*over, *mixed, *fallow], course=gone_on, stopped=bool(gone_on) and not course.goes_on)
             if plan_item is not None:
                 _fulfil(user, plan_item, operation, entries)
             _follow_status(user, units, before, operation)
@@ -1365,14 +1370,16 @@ def label(operation, lines=None):
     return f'{head}{units}{tail}'
 
 
-def _log(user, action, operation, assessment=None, large_count=False, looks_wrong=(), diseased=(), passed=()):
+def _log(user, action, operation, assessment=None, large_count=False, looks_wrong=(), diseased=(), passed=(), course=None,
+         stopped=False):
     """The operation's activity-log entry: what, when, its lines, where a harvest went, and the handling
     warnings the person went on past, which make the entry critical; an opening balance (a carve-out from the correction
     window) is critical too, with its source document and the real stocking date, and so are a recount that found many more
     fish than the book (`large_count`, ticked), figures that looked typed wrong (`looks_wrong`: the questions of
     unusual.py the person said yes to, kept word for word) and fish a listed disease stops (`diseased`: its health events,
     gone past), with Mattilsynet's permission or that none was given. `passed`: the questions of a limit gone past (the unit's,
-    its system's, the size mix, the fallow), word for word: one tick answers for several limits."""
+    its system's, the size mix, the fallow), word for word: one tick answers for several limits. `course`: what was said of a
+    course the move crosses (courses.write), critical when it does not go on (`stopped`)."""
     lines = list(operation.movements.select_related('unit', 'batch'))
     with audit.source_language():
         names = ['kind', 'date', 'notes', *(['over_capacity_ack'] if operation.over_capacity_ack else []),
@@ -1405,13 +1412,14 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
             changes[str(LIMITS_PASSED)] = [None, _logged(passed)]
         if looks_wrong:
             changes[str(_('Unusual figures confirmed'))] = [None, ' '.join(say() for say in looks_wrong)]
+        changes.update({label_: [None, value] for label_, value in (course or {}).items()})
         if diseased:
             changes[str(_('Moved although a listed disease is suspected or confirmed'))] = [
                 None, audit.sealed(lambda: ' '.join(health_read.movement_warning(event) for event in diseased))]
             changes[str(_('Mattilsynet’s permission'))] = [None, operation.mattilsynet_permission or str(_('None given'))]
         critical = ((assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
                     or bool(looks_wrong) or bool(diseased) or operation.over_capacity_ack or operation.size_mix_ack
-                    or operation.water_type_ack or operation.fallow_ack)
+                    or operation.water_type_ack or operation.fallow_ack or stopped)
         if assessment is not None and assessment.warnings:
             # stored with the records the words name, said to each reader when read (core.audit.sealed, B1)
             changes[str(_('Handling warnings acknowledged'))] = [None, audit.sealed(lambda: ' '.join(assessment.messages()))]
@@ -1419,10 +1427,11 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
                      severity=AuditLog.Severity.CRITICAL if critical else AuditLog.Severity.NORMAL)
 
 
-def voided(user, entry, reason, sites, label, check=None, noted=None):
+def voided(user, entry, reason, sites, label, check=None, noted=None, day=None):
     """The void of a daily record, a stock operation, a feeding or a movement of the store: one rule for
     all. It needs its reason, is refused when the record is voided already or dated before the backdating
-    window on the clock of one of its sites (dates.sites_of gives a unit's), then stops counting
+    window on the clock of one of its sites (dates.sites_of gives a unit's; `day`: the day it counts from when that is not the
+    record's own, farm.health.late), then stops counting
     (soft-deleted, with its reason), `check()` runs without it, and the activity log says "Voided" with the
     reason (and what `noted()` gives then: {label: value}, the questions a void of the stock answered). Inside the
     caller's transaction, with the record locked."""
@@ -1433,7 +1442,7 @@ def voided(user, entry, reason, sites, label, check=None, noted=None):
     if entry.is_deleted:
         raise ValidationError({NON_FIELD_ERRORS: _('This operation is already voided.')})
     for site in sites:
-        if entry.date < site_earliest(site):
+        if (day or entry.date) < site_earliest(site):
             raise ValidationError({NON_FIELD_ERRORS: too_old(_(
                 'Operations older than %(days)d days cannot be voided.'))})
     entry.void_reason = reason
@@ -1467,15 +1476,17 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
                  strain='', name='', expected_harvest_date=None, notes='', provenance='', year_class=None, ack=False,
                  size_mix_ack=False, water_type_ack=False, fallow_ack=False, token=None, withdrawal_ack=None, stocked_on=None,
                  opening=None, disease=None, medicine_before='', medicine_given=None, medicine_last_day=None,
-                 medicine_prescription='', replaces=None, answer=None):
+                 medicine_prescription='', medicine_withdrawal_degree_days=None, medicine_withdrawal_days=None, replaces=None,
+                 answer=None):
     """A new batch stocked into one or several units: `lines` = [(unit, fish, average weight in g)].
     The batch has no count of its own: its input lines are the count (STK-05). Its provenance is the origin's when
     the origin says it (the own hatchery, the farm's catch), else as given: required for a cleaner fish, whose
     report asks it. Its year class is as given, never defaulted (D-14). `stocked_on` and `opening` are an opening
     balance's (record_opening_balance), never a stocking's. `medicine_before` and what was given say whether the fish came
     inside a withdrawal (farm/health/arrival.py): the forms require the answer; blank is kept as "not asked"."""
-    if medicine_before or medicine_given or medicine_last_day or medicine_prescription:
-        arrival.check_answer(medicine_before, medicine_given, medicine_last_day, medicine_prescription, day)
+    withdrawal_said = (medicine_withdrawal_degree_days, medicine_withdrawal_days)
+    if medicine_before or medicine_given or medicine_last_day or medicine_prescription or withdrawal_said != (None, None):
+        arrival.check_answer(medicine_before, medicine_given, medicine_last_day, medicine_prescription, day, withdrawal_said)
     units = [unit for unit, _count, _weight in lines]
     if len(set(units)) != len(units):
         raise ValidationError({'unit': _('Each unit can be listed once.')})
@@ -1487,7 +1498,8 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
                       'name': name, 'expected_harvest_date': expected_harvest_date, 'notes': notes,
                       'medicine_before': medicine_before},
                      input_date=stocked_on, given={'medicine': medicine_given, 'last_day': medicine_last_day,
-                                                   'prescription_ref': medicine_prescription})
+                                                   'prescription_ref': medicine_prescription,
+                                                   'withdrawal': withdrawal_said})
     return _commit(user, OperationKind.INPUT, day, entries, withdrawal_ack=withdrawal_ack, ack=ack,
                    size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, fallow_ack=fallow_ack, token=token,
                    new_batch=batch, opening=opening, replaces=replaces, answer=answer, **(disease or {}))
@@ -1532,7 +1544,8 @@ def record_opening_balance(user, *, species, input_stage, origin, stocked_on, da
 
 
 def correct_batch(user, *, batch, year_class=None, provenance='', medicine_before=None, medicine_given=None,
-                  medicine_last_day=None, medicine_prescription='', withdrawal_ack=None, seen=ANY_VERSION, **details):
+                  medicine_last_day=None, medicine_prescription='', medicine_withdrawal_degree_days=None,
+                  medicine_withdrawal_days=None, withdrawal_ack=None, seen=ANY_VERSION, **details):
     """Puts right what a batch says of itself (CORRECTED_FIELDS): its year class, whether its fish are farmed or
     wild-caught, and with `details` its name, supplier, the supplier's batch number, strain, expected harvest date and
     notes (XCK-6: a wrong supplier's number stayed for good, or cost a void of every record of the batch). A detail not
@@ -1554,7 +1567,8 @@ def correct_batch(user, *, batch, year_class=None, provenance='', medicine_befor
         if not Batch.all_objects.filter(pk=batch.pk).exists() or batch.stocking_unseen:
             raise ValidationError({NON_FIELD_ERRORS: [GUARD]})
         if medicine_before is not None and _answer_medicine(
-                user, batch, medicine_before, medicine_given, medicine_last_day, medicine_prescription, withdrawal_ack, seen):
+                user, batch, medicine_before, medicine_given, medicine_last_day, medicine_prescription,
+                (medicine_withdrawal_degree_days, medicine_withdrawal_days), withdrawal_ack, seen):
             seen = ANY_VERSION          # answered under the batch's lock, of the version they saw: its own change since
         found = locked(Batch, {batch.pk}).get(batch.pk)
         if found is None or found.is_deleted:
@@ -1584,7 +1598,7 @@ def correct_batch(user, *, batch, year_class=None, provenance='', medicine_befor
     return found
 
 
-def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, withdrawal_ack, seen=ANY_VERSION):
+def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, withdrawal_said, withdrawal_ack, seen=ANY_VERSION):
     """Answers for a batch already here whether its fish were given medicine before they came (farm/health/arrival.py): a
     batch taken in before it was asked, an answer that was not known, one more medicine found out later. "Yes" adds the
     medicine named (none named: what is recorded stands); an answer that takes the place of "not known" voids that record;
@@ -1602,12 +1616,12 @@ def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, 
         raise ValidationError({'batch': _('This batch has been voided.')})
     recorded = arrival.rows(batch)
     known = [each for each in recorded if each.medicine_id is not None]
-    named = bool(medicine or last_day or (prescription_ref or '').strip())
+    named = bool(medicine or last_day or (prescription_ref or '').strip() or withdrawal_said != (None, None))
     if answer == batch.medicine_before and not named:
         return False
     if not answer:
         raise ValidationError({'medicine_before': _('An answer is not taken back: answer “Not known” when it is not.')})
-    arrival.check_answer(answer, medicine, last_day, prescription_ref, day)
+    arrival.check_answer(answer, medicine, last_day, prescription_ref, day, withdrawal_said)
     if known and answer != MedicineBefore.GIVEN:
         raise ValidationError({'medicine_before': _(
             '%(medicines)s is recorded as given before they came: if that is wrong, void it first under Health › '
@@ -1623,7 +1637,8 @@ def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, 
                 with audit.source_language():
                     reason = str(_('Answered: %(answer)s') % {'answer': MedicineBefore(answer).label})
                 voided(user, each, reason, (), arrival.label(each))
-        written = arrival.write(user, batch, list(units.values()), day, answer, medicine, last_day, prescription_ref)
+        written = arrival.write(user, batch, list(units.values()), day, answer, medicine, last_day, prescription_ref,
+                                withdrawal_said)
         if batch.medicine_before != answer:
             arrival.answered(user, batch, answer)
         return written or batch
@@ -1791,11 +1806,11 @@ def _destinations(source, units):
 def record_transfer(user, *, source, batch, day, legs, reason, notes='', ack=False, size_mix_ack=False,
                     water_type_ack=False, fallow_ack=False, handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
                     replaces=None,
-                    answer=None, disease=None):
+                    answer=None, disease=None, course=None):
     """Fish of one batch moved out of `source` into one or several units: `legs` = [(unit, fish)]. A
     split is a transfer into several. Each leg is a pair of lines, out of the source and into its unit,
     whose fish add up to 0; the fish leave at the batch's average in the source and arrive with exactly
-    the grams that left, so biomass is conserved too. The batch stays the same (owner decision Q7)."""
+    the grams that left, so biomass is conserved too. The batch stays the same (owner decision Q7). `course`: farm.health.courses."""
     access.require(user, RECORD)
     _destinations(source, [unit for unit, _count in legs])
     needs_notes(reason, notes)
@@ -1806,13 +1821,13 @@ def record_transfer(user, *, source, batch, day, legs, reason, notes='', ack=Fal
     return _commit(user, OperationKind.TRANSFER, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, ack=ack,
                    size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, fallow_ack=fallow_ack, token=token,
                    handling_ack=handling_ack,
-                   plan_item=plan_item, replaces=replaces, answer=answer, **(disease or {}))
+                   plan_item=plan_item, replaces=replaces, answer=answer, course=course, **(disease or {}))
 
 
 def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=None, notes='', ack=False,
                    size_mix_ack=False, water_type_ack=False, fallow_ack=False, handling_ack=None, token=None,
                    withdrawal_ack=None,
-                   replaces=None, answer=None, disease=None):
+                   replaces=None, answer=None, disease=None, course=None):
     """The fish of one batch in `source` graded by size: `outputs` = [(unit, fish, measured average in g,
     size class)], each moved with its measured weight. A grading weighs the whole lot: the fish that stay
     in the source get their own measured average (required when any stay), so the outputs never take
@@ -1843,7 +1858,7 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
         return _commit(user, OperationKind.GRADING, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, ack=ack,
                        size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, fallow_ack=fallow_ack, token=token,
                        handling_ack=handling_ack,
-                       replaces=replaces, answer=answer, **(disease or {}))
+                       replaces=replaces, answer=answer, course=course, **(disease or {}))
 
 
 def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility=None, transport=None, vessel='',

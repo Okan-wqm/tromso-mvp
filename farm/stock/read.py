@@ -206,6 +206,14 @@ def deaths_on(unit_ids, day):
     return found
 
 
+def died_between(unit_ids, first, last):
+    """{unit id: how many were recorded dead in it from `first` to `last`}, as the person looking may read the lines; a unit with none
+    recorded is left out."""
+    return {unit_id: -died for unit_id, died in live_lines().filter(
+        DIED, unit_id__in=list(unit_ids), operation__date__range=(first, last)).order_by().values_list('unit_id').annotate(
+        died=Sum('count_delta'))}
+
+
 DEAD_DAYS = 7            # the days `deaths_lately` goes back to, today among them: the week a person compares today with
 
 
@@ -523,6 +531,34 @@ def batches_since(unit_ids, day):
     them on any of those days, and a batch's fold is of its own lines, so leaving it out changes nothing they say."""
     found = {batch_id for _unit_id, batch_id in there_since(unit_ids, day)}
     return found - sealing.hidden_among(Batch, found)
+
+
+class Moved(NamedTuple):
+    """Fish of a batch moved from one unit to another (one leg of a transfer, a split or a grading); None: an end the person looking
+    may not see."""
+    operation: object
+    batch: object
+    day: date
+    recorded: object
+    left: object
+    came: object
+
+
+def moves(since, *, batches=None, into=None):
+    """[Moved] the live moves dated `since` or later, in the order of their days: of these batches, or into these units (ids)."""
+    lines = live_lines().filter(kind__in=(MovementKind.TRANSFER_OUT, MovementKind.TRANSFER_IN), operation__date__gte=since)
+    if into is not None:
+        lines = lines.filter(operation__in=live_lines().filter(kind=MovementKind.TRANSFER_IN, unit__in=into, operation__date__gte=since)
+                             .values('operation'))
+    if batches is not None:
+        lines = lines.filter(batch__in=batches)
+    ends = defaultdict(dict)
+    for operation, pair, kind, unit_id, batch_id, day, recorded in lines.order_by('operation__date', 'operation__created_at', 'pk').values_list(
+            'operation', 'pair', 'kind', 'unit', 'batch', 'operation__date', 'operation__created_at'):
+        ends[(operation, pair, batch_id, day, recorded)][kind] = unit_id
+    found = [Moved(operation, batch_id, day, recorded, units.get(MovementKind.TRANSFER_OUT), units.get(MovementKind.TRANSFER_IN))
+             for (operation, _pair, batch_id, day, recorded), units in ends.items()]
+    return found if into is None else [move for move in found if move.came in into]
 
 
 class Spans:
@@ -1100,6 +1136,11 @@ class PastShare:
     @property
     def cleaner(self):
         return self.batch.species.is_cleaner_fish
+
+
+def ever_stocked():
+    """The units that ever had fish the person looking may see, as a query of their ids."""
+    return StockMovement.objects.filter(operation__is_deleted=False).values('unit')
 
 
 def left_within(units, first_of, production=False):

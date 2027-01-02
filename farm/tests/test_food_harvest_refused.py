@@ -12,6 +12,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from core.models import AuditLog
+from core.testing import rewriting
 
 from ..handling import check, withdrawal as registry
 from ..models import HandlingAcknowledgement, HarvestRecord, StockOperation
@@ -160,6 +161,23 @@ class BackdatedFoodHarvestTests(HealthTestCase):
         from ..stock import integrity
         self.assertEqual(integrity.problems(), [])
         call_command('check_withdrawal', stdout=StringIO())
+
+    def test_its_row_says_dated_before_it_and_never_unfit(self):
+        """The law review's L2 of 02.01.2027: the lists said "Not suitable for harvest" of a harvest dated before the bath."""
+        seen = check.assess('harvest', self.t2, self.yesterday, self.fish, operation='harvest').fingerprint
+        operation = self.harvest(self.yesterday, handling_ack=seen)
+        row = HandlingAcknowledgement.objects.get(operation=operation, warning='withdrawal')
+        self.assertTrue(row.dated_before)
+        may_record(self.user, 'view_harvestrecord')
+        self.client.force_login(self.user)
+        for kept in (True, False):                          # False: a row written before it was kept, by the course's first day
+            with rewriting(HandlingAcknowledgement):
+                HandlingAcknowledgement.objects.filter(pk=row.pk).update(dated_before=kept)
+            for address in ('farm:harvests', 'farm:stock_records', 'farm:warnings_gone_past'):
+                with self.subTest(kept=kept, address=address):
+                    page = self.client.get(reverse(address), {'ui': 'classic'})
+                    self.assertContains(page, f'Held by a medicine withdrawal of {self.fish.code} on the day it was recorded')
+                    self.assertNotContains(page, 'Not suitable for harvest')
 
     def test_fish_not_held_today_are_not_asked(self):
         from .test_stock import make_unit

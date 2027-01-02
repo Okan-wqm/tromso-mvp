@@ -830,7 +830,8 @@ stocking date and still finds any other stocking off its batch's date.
 
 **Medicine before the fish came** (HLT-2, farm 0071; `Batch.medicine_before`, `farm/health/arrival.py`): a new batch and an
 opening balance ask "Medicine before they came, withdrawal not over?" with no default: **No**, **Yes** (the medicine, its
-last day and, when known, the prescription number) or **Not known**. The answer never refuses the fish. Yes and Not known
+last day and, when known, the prescription number and the withdrawal the papers give) or **Not known**. The answer never
+refuses the fish. Yes and Not known
 write a treatment marked as given before the batch came (`Treatment.before_batch`), so its withdrawal holds the whole batch
 from its first day here and follows its fish as any other does (Operations › Health, below): days count from the real last
 day, degree-days only from the day after the fish came, since nobody here knows the water they came from; not known is an
@@ -4498,7 +4499,7 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
 food inside a medicine withdrawal is refused** (11-G4, food safety, the coordinator's call of 2026-12-12; `farm.stock.
 services.refuse_food`), and when no withdrawal provider is registered (the withdrawal not checked) too (core-fixes-6a-2
 B5: it failed open). A harvest or a live delivery dated before today, of fish a withdrawal holds today though none held
-them on its day, is asked ("Held today by a medicine withdrawal of …") and logged as critical (B6). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
+them on its day, is asked ("Held today by a medicine withdrawal of …") and logged as critical (B6); the lists say of it "Held … on the day it was recorded: this harvest is dated …, before it", never that it was not suitable (`HandlingAcknowledgement.dated_before`). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
 default; Destroyed, not for food; Ensilage, not for food). While a withdrawal block holds the fish (a known end or an
 unknown one) a harvest for food is refused before the box is asked, whatever is ticked: "These fish cannot be harvested
 for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 25.11.2026. Choose "Destroyed" or
@@ -4801,7 +4802,10 @@ states, and the list says of it that nobody has said where it is from. The farm'
 each row where it is from, before go-live (docs/ops/GO-LIVE-CHECKLIST.md). The label value stays stored as the SPC
 states it; the value used is `value × (1 + margin ÷ 100)` rounded up (150 degree-days and 20 % is 180, 7 days and 20 %
 is 9; with no margin the label value is used as it is), and the pages say both: "150 degree-days + 20 % safety margin
-= 180 degree-days". **Fish of a species that has no row and no row for every species are held with an unknown end**:
+= 180 degree-days". **The dose and the length the row counts for** (farm 0098; `dose_value`, `dose_unit`, `length_min`,
+`length_max`: days, minutes for a bath or a dip) are the product text's own, asked beside it and never of a row the vet has
+set: a course given otherwise is compared with them (Treatments, The withdrawal of a course, below), and the list says of a
+row without them that nothing can be compared. **Fish of a species that has no row and no row for every species are held with an unknown end**:
 "No withdrawal is recorded for Atlantic salmon of Salmosan vet.: add it in Reference data › Medicines." Never
 silently no withdrawal. **A medicine that was given keeps what it is** (HLT-3; `Medicine.clean`): once a treatment names it,
 a voided one too, its kind, how it is given, its active substance, its lice-report code and its strength are fixed (what was
@@ -4821,11 +4825,28 @@ goes back when every medicine has one (it says why when it cannot).
 units of a site: the method (bath, in feed, injection, dip with a medicine; thermal, mechanical, freshwater or
 other without one, a database check), the medicine (an active one; a treatment is given the way its medicine is,
 so the lice report's method follows), the reason (sea lice, other parasites, bacterial, fungal, vaccination,
-sedation, other; a vaccination uses a vaccine and a vaccine is a vaccination), the first and **last day** (the
-first day follows the date rule of every daily record, the last may be planned up to 28 days ahead), the dose
+sedation, other; a vaccination uses a vaccine and a vaccine is a vaccination), the first and **last day** (**a treatment is
+recorded however long ago it began**, the one daily record the correction window does not refuse: in cold water a course of two
+months ago still holds its fish. Past the window the dialog asks, the log entry is critical and the list says "Recorded late ·
+recorded 43 days after its first day"; its void and its last day then count the window from the day it was recorded;
+`farm/health/late.py`, the vet's finding 4 of 02.01.2027. Every unit that ever had fish is offered, those without any now last; a
+medicated feeding the window refuses names the treatment as the way. The last day may be planned up to 28 days ahead), the dose
 and the amount used with their units (the report's units), the bath time, who prescribed it and the
-prescription number, the vet (a supplier of veterinary and fish health services) and the health event it
-answers. **Where the medicine came from** is asked with no default (plan/medicine-stock/SPEC.md 2.5, 4.1): from the
+prescription number, **the withdrawal the prescription gives** (degree-days, days or both), the vet (a supplier of
+veterinary and fish health services) and the health event it
+answers. **The withdrawal of a course** (farm 0098, core 0049; `Rule` in `farm/health/withdrawal.py`, the one figure every
+reader has: the harvest check, the plans and projections, the lists and cards, the guard, `check_withdrawal`) is **the longer
+of what its prescription says and what the product's row says**, for degree-days and for days each; a shorter prescription
+never shortens it, and the words say both ("500 degree-days on the prescription … The product's is 225 degree-days"). A
+prescription for a species without a row takes the place of the row, as one the vet has set (at least the minimum). **A dose
+above the product text's, or a course of another length than it says** (shorter or longer), makes the product's withdrawal
+1.5 times as long, a part of a day rounded up, and a withdrawal of none 25 degree-days (regulation (EU) 2019/6 art. 115 no. 1,
+as Mattilsynet gives it in "Tilbakeholdelsestider (artikkel 115)", 14.03.2022); the dialog asks before it is saved, and every
+place that says the withdrawal says why. Both figures are on Platform settings and may be made longer, never shorter
+(`farm/health/product_text.py` compares). **What cannot be compared is said, never guessed**: the row states no dose or no
+length, the dose was not recorded or is in another unit, a bath's minutes were not written, or the medicine was given before
+the fish came. A prescription-only medicine with no withdrawal from its prescription is missing paperwork like its number
+(below), treatments recorded before the question too: their end is what it was. **Where the medicine came from** is asked with no default (plan/medicine-stock/SPEC.md 2.5, 4.1): from the
 farm's store (its amount is what is taken from the store, so none is typed: a refusal and a database check), brought
 for this treatment (who supplied it, a supplier of medicines, Art. 108(2)(d); its lots when known; the document it came
 with, Art. 108(2)(e)), or in medicated feed (an in-feed treatment only). **A treatment is always saved** (H1): a source
@@ -4873,8 +4894,8 @@ they entered and left that day too, HLT-10); the other
 way round, a stock operation that would leave a treatment (or a lice count) without fish on its day is refused,
 naming it, and `check_stock` reports one. **No
 batch is stored**: the batches treated are the ones the stock ledger has in its units from its first to its last
-day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today", "last day to confirm" and
-"vaccinations", shows every batch a treatment reached with the withdrawal it puts on it, and offers **Last day**
+day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today", "last day to confirm", "effect
+not evaluated" and "vaccinations", shows every batch a treatment reached with the withdrawal it puts on it, and offers **Last day**
 (the course ended earlier or goes on: Edit, logged with the old and new day) and **Void** (with a reason, the
 farm's window; it lifts the withdrawal). Nothing else is edited: a correction is a void and a new record, and the program makes
 the two for the person (the owner's suggestions, C5; `treatments.replaces`, one new record for each voided one, the link stock
@@ -4939,7 +4960,8 @@ corrected temperature or a backdated transfer changes it at once:
 - it **holds the fish that were exposed, not their batch** (flow fault S-03; the owner, 14.11.2026). The reader works
   out **lots** on read, nothing stored (`Reader.lots`; a lot is the fish of one batch in one unit over one stay):
   - **A.** the fish of a batch that were in a treated unit at any moment of a day from the course's first day to its
-    last are exposed (also fish that passed through it that day);
+    last are exposed (also fish that passed through it that day), and in a unit the course was said to go on in when fish of it
+    were moved there, from the day of the move (`farm/health/courses.py`);
   - **B.** the hold follows them: a move out of a held lot holds the lot the fish go into, to the same end;
   - **C.** a unit is held as a whole: every batch in a unit at any moment of a day a held lot is in it is held there
     from that day, to the same end, and stays held after either moves on (the owner's example: tank A treated and held
@@ -5277,7 +5299,61 @@ dialog names the cages with salmonids that have no count of the last 7 days, and
 not every unit of the site** is empty (a cage treated for lice in the 14 days before or after is of the same round). Asked, never refused; the
 reason is stored with the treatment (`partial_reason`) and shown on the list.
 
-Both are judged as stored, whoever records, since the law and the fish are the site's: a trial's cage counts, and one the trial has
+**Fish moved in the middle of a course** (`farm/health/courses.py`, the vet's finding 11 of 02.01.2027: a feed course until 06.01., the
+fish moved on 02.01., nobody asked who feeds them on, and "No treatment in this unit" in the new one): Transfer and Grading ask,
+for a course with days still to come, whether it **goes on where the fish come to** and **who goes on with it**, or stops for
+them. Asked, never refused; the answer is a `TreatmentMove` (`treatment_moves`, written once by a trigger; a wrong one is the move voided and
+entered again), in the move's log entry, critical when the course stops. **Where it goes on it was given there from that day**
+(`courses.places`, the one answer to "where was this course given"): every fish of that unit is exposed from then, and medicated feed given
+there is the course's own. **Where it stops**, the moved fish had it for fewer days than prescribed, which counts as another length than
+the product text's: the whole course's withdrawal is the factor longer (article 115), said in words; a prescription's own stays as it is.
+The new unit's health part (its drawer and the monitoring card) lists the course with the day the fish came, its end and who goes on with
+it; a move nobody was asked about (recorded before this, or a course entered after the move) is worked out from the stock lines and
+says "nobody has said whether it goes on here". The Treatments list and the stock record say the answer, the list's unit filter finds
+the course from the new unit too, and a treatment entered again in its place keeps it.
+
+**A course planned for a day still to come** (the vet's finding 13 of 02.01.2027: a prescription could not be entered before its first
+day): the first day may be up to 28 days ahead, as the last day already could. The list marks it **Planned** (and filters by it) with
+the withdrawal it will put on the fish that are in its units now; Needs attention says the day before what begins tomorrow. Until it begins it
+holds nothing and stops nobody from handling the fish (a harvest for food before it goes ahead); a harvest planned for a day after it is
+told of its withdrawal. Fish moved before it begins: the move asks whether it is given where they come to, and who gives it
+(`farm/health/courses.py`). From its first day it counts as given; "Given as planned?" asks on its last day, and the sea-lice report
+warns of one nobody has said was given (`read.never_said_given`). One that was never given is voided.
+
+**The copy of a prescription** (the law review's L6; `farm/health/prescriptions.py`, table `prescription_copies`, farm 0104): a live
+treatment with a medicine has **Copy of the prescription**, for whoever completes its paperwork: a PDF or a photo (JPG, PNG: told by its first
+bytes, `core/uploads.py`), of up to 20 MB, stored under `MEDIA_ROOT` in `farm/prescriptions/` under a name of our own, as the library stores its
+files, and opened from the treatment's row by whoever may read treatments. Written once: a corrected prescription is another
+copy beside the first, a voided treatment keeps its copies and the one entered in its place has them too (restkontrollforskriften § 8: kept
+for five years). A missing copy is not marked: the law asks that the prescription is kept, not where.
+
+**Fish sedated for a sea-lice count or a weighing** (the vet's finding 14; `farm.health.services.sampled`): both dialogs have "Sedated with"
+(the active medicines of the kind Anaesthetic, "No sedative" chosen). Naming one records the treatment in the same save (method as
+the medicine is given, reason Sedation, that unit and day; `Treatment.sampled_for` says which sample), so the whole unit waits out its
+withdrawal: the fish go back among the others. A harvest already recorded inside it is asked about in that dialog; no fast is asked for (the
+unit is not treated), and where the medicine came from, its amount and the prescription stay marked on Treatments until they are
+written. The same sedative in the same unit on the same day is recorded once. Voiding the count leaves the treatment: void it too if the fish were
+not sedated.
+
+**The same substance to the same fish again** (`farm/health/repeated.py`, the vet's finding 10 of 02.01.2027: azamethiphos in one cage on
+19., 26. and 31.12., and no question): the dialog asks when some of these fish had the same active substance (by its name, or its
+lice-report code) within **The same substance again is asked about within (days)** (Platform settings, 1 to 730, 90: no rule gives a
+number), with how many times, where and when the nearest was and how it worked. It follows the fish through their moves, so a
+neighbour tank that never had it is not asked about. Asked, never refused, critical in the log. Vaccines and sedatives are not
+asked about, nor a chitin synthesis inhibitor in the feed (its own, longer rule above); two substances of one group are not known to be alike.
+
+**What a treatment did** (`farm/health/effect.py`; luseforskriften § 9: the effect is evaluated after every medicinal treatment, by authorised
+animal-health personnel; of a poor one the cause and the sensitivity at once): **Evaluate the effect** on a treatment whose last day has
+come, with Treatments: Edit. The dialog says what the records know, the sea-lice counts before and after in each unit with the change,
+and the dead before it, on its days and after ("none recorded", never 0), and asks the day, who judged it, the effect (as expected, poorer,
+none, cannot be said), injuries and a conclusion, which anything but "as expected" needs, and so does "as expected" against sea
+lice with no count since. A `TreatmentEffect` (`treatment_effects`) is written once by a trigger and the latest counts; critical in the log when it
+was poor or none. **It is an open item** ("Effect not evaluated") on the list, with a filter, and under Needs attention from
+**The effect of a treatment is to be evaluated within (days)** (1 to 90, 14) after the last day until somebody has said it; thermal and
+mechanical treatments too, not vaccinations and sedations, and not the treatments recorded before the program asked (they can be said all
+the same). It goes with the treatment entered in its place.
+
+The questions above about a site's cages and chitin inhibitors are judged as stored, whoever records, since the law and the fish are the site's: a trial's cage counts, and one the trial has
 counted or treated is not asked about. What comes from work the person may not see is said without its cage, day or medicine ("units
 whose fish you may not see"; "The days are not shown: you may not see the fish of all its units"), in the dialog and in the activity log.
 
@@ -5477,6 +5553,23 @@ not twice. Whether a second person must approve going on past a withdrawal is a 
 settings › Records, off by default); it is asked in one place, `farm.handling.check.second_person_must_approve(user, kinds,
 record)`. There is no approval by a second person in the program: with the setting ticked, going on past a withdrawal is
 refused with that reason, so leave it off unless nobody is to go on past one.
+
+**A harvest found inside a withdrawal stays a case until it is dealt with** (the vet's finding 2 of 02.01.2027; farm 0099;
+`farm/health/cases.py`, THE one place that says it). Going on past the question used to end the matter. Now each harvest for food
+and each live delivery the guard names opens a `WithdrawalCase` (the operation, the batch, the withdrawal, its end when found, who),
+and so does the daily check for what came inside without a person's write (`check_withdrawal --check --open-cases`; a probe's day
+closed late). The case stands, critical, on the operation's row (Production units › Stock records and its filter **Found inside a
+withdrawal**, Harvests › Harvested, the unit's drawer), on the batch, as the first row of Needs attention on Production › Overview, as
+the first tile of Company › Overview and in the Control centre's Harvest area. **What was done** (Treatments: Edit) writes who was
+told and when (the slaughterhouse or the receiver, the vet, Mattilsynet; matloven § 6: the authority at once, the sale stopped, the
+goods called back), or who was not and why, and what became of the fish: held back, called back, went to food, held alive at the
+receiver, something else. Parts may be written as they happen (`WithdrawalCaseStep`, each logged as critical on the harvest), on the
+clock of the site; the case closes when all of it is said, and the row, the batch and the file (`inside_a_withdrawal` in Stock
+records) say it for good: both tables are append-only. What was told before the last finding does not answer it: a second withdrawal
+found later opens it again. A case whose fish are inside no withdrawal as recorded now (the course was voided) is not open, and says
+so. No case: fish destroyed or ensiled, and a live delivery ticked as inside this withdrawal when it was recorded. Only the open
+cases' withdrawals are worked out again on a page (`withdrawal.harvests_inside(ids)`): looking through every harvest of ten years
+took 38 s. The migration gives the harvests acknowledged before their case.
 
 
 Differences from the source (details in the bug document, HLT-01 to HLT-23):
@@ -8430,7 +8523,11 @@ The rules the platform owner (the customer the platform is given to) sets for th
     `device_offline_intervals`, `sensors/read.py`).
 - **Withdrawals and degree-days** (Operations › Health, where each is explained): **An unknown withdrawal end holds for (days)**, 1 to
   3650, 180 until the owner sets another (`unknown_withdrawal_days`); **Minimum withdrawal without one in the product text
-  (degree-days)**, 0 to 5000, 500 (`minimum_withdrawal_degree_days`); and on the Degree-days tab when a probe's day counts as
+  (degree-days)**, 0 to 5000, 500 (`minimum_withdrawal_degree_days`); **A withdrawal counts this many times when a medicine is
+  given otherwise than its product text says**, 1.5 to 5, 1.5 (`off_text_withdrawal_factor`), and **The least withdrawal then,
+  of a product text that gives none (degree-days)**, 25 to 500, 25 (`off_text_withdrawal_degree_days`), whose lower ends are
+  the law's own (regulation (EU) 2019/6 art. 115 no. 1); **The same substance again is asked about within (days)**, 1 to 730, 90
+  (`same_substance_days`), and **The effect of a treatment is to be evaluated within (days)**, 1 to 90, 14 (`treatment_effect_days`); and on the Degree-days tab when a probe's day counts as
   measured: **A probe day needs readings in (hours)**, 12 to 24, 20 (`sensor_day_hours`), **A probe reading stands for
   (seconds)**, 60 to 3600, 3600 (`sensor_hold_seconds`), **Days before a gap that cap an assumed temperature**, 1 to
   30, 7 (`assumption_cap_days`), and **Probe and samples may differ by (°C)**, 0 to 10, 1.0 (`probe_sample_tolerance_c`).
@@ -8769,8 +8866,8 @@ years of records. The board says at what moment it was read.
 - **What needs a look** is asked of the area's own readers, the ones its pages and the overviews ask; nothing is judged here. Facility:
   the units of the status strip, and the departments, systems and equipment linked to nothing. Water: the points with a critical or
   warning value, the units with fish and no value, what cannot be judged or has no limit, outlets that do not add up, temperature days
-  behind. Health: a listed disease Mattilsynet was not told of (red), last days to confirm, old courses with no known end, sites behind
-  on their health controls. Harvest: the overdue plans. Storage: all its page warns of, the feeds to order, and the batches whose need
+  behind. Health: a listed disease Mattilsynet was not told of (red), last days to confirm, treatments without an evaluated effect, old
+  courses with no known end, sites behind on their health controls. Harvest: the overdue plans. Storage: all its page warns of, the feeds to order, and the batches whose need
   the Feed plan does not count (red) or counts with a reservation. Tasks: the late ones, and the recurring ones whose day is not made
   yet. Alarms: first whether anybody checks and sends them at all (`alarms.watch`, red, in the Alarms page's own words), then the open
   ones, that nothing is sent while no transport is connected, and the times nobody is on shift whom they count on. Sensors: the
@@ -11438,7 +11535,7 @@ under the wrong kind, fails.
 | `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `loop_changes` | farm | product | Lists the moves to another system, and the changes of a system's parent, that the activity log holds from before they were kept with their moment (farm 0081), for fish on the farm now, so a person puts each right on the unit's page; reads only | An operator, once after the upgrade that brings farm 0081 |
 | `rederive_ph` | farm | product | Puts the stored samples' pH measured on the total, seawater or free scale on the NBS scale again by the application's formula, from what was measured, each change logged with its old value (`--dry-run` reads only; check farm.W001) | The database administrator, at a formula change after the backup (Water chemistry, formula 4) |
-| `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; `--check` fails when one that may have gone to food has been acknowledged by nobody; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
+| `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; `--check` fails when one that may have gone to food has been acknowledged by nobody; changes nothing, but with `--open-cases` opens the case of each that has none (`farm/health/cases.py`) | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `withdrawal_acknowledge` | farm | product | Says of every harvest and live delivery that `check_withdrawal --check` names that a person has looked at it: the withdrawal guard's question asked after the fact, `--acknowledge` with its fingerprint; stored and logged as critical on each | A person who may change treatments, named with `--by` (docs/ops/incident.md) |
 | `close_probe_days` | farm | product | Closes the temperature probes' days that are over (the probe days a withdrawal's and a fast's degree-days read), each day once, a day per transaction (`--days`), no day begun past `--budget` seconds (the rest the next run's), each step named before it begins and timed after it; an end it would move earlier is kept as a floor | The server's jobs, every hour, with four fifths of their time limit (a day not closed is said on the withdrawal, never assumed) |
 | `probe_days` | farm | product | `backfill`: the probe days of some units for days before they were closed; `correct`: voids a closed day and works it out again (also on the page Temperature days); `list`. Each write through the withdrawal guard (`--acknowledge` carries the question's fingerprint) | An operator, named with `--by` |

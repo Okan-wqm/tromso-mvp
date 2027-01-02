@@ -43,6 +43,8 @@ def declare_all():
     declare(m.HarvestRecord, via=('operation',))
     declare(m.OpeningBalance, via=('operation',))
     declare(m.WithdrawalAcknowledgement, via=('batch', 'harvest'))
+    declare(m.WithdrawalCase, via=('batch', 'operation'))
+    declare(m.WithdrawalCaseStep, via=('operation',))
     declare(m.HandlingAcknowledgement, via=('operation', 'treatment'))
     declare(m.ProductionPlan, via=('batch',))
     declare(m.HandlingPlanItem, unit='unit', day='date', via=('destination_unit', 'batch', 'operation'))
@@ -57,6 +59,9 @@ def declare_all():
     # Their units' rows (the many-to-many tables Django makes), hidden with their treatment or event (review L8).
     declare(m.Treatment.units.through, via=('treatment',))
     declare(m.HealthEvent.units.through, via=('healthevent',))
+    declare(m.TreatmentMove, via=('treatment', 'operation'))
+    declare(m.TreatmentEffect, via=('treatment',))
+    declare(m.PrescriptionCopy, via=('treatment',))
     declare(m.LiceCount, unit='unit', day='date')
     declare(m.WaterMeasurement, part='water', unit='point__unit', system='point__system', day='measured_at')
 

@@ -14,7 +14,7 @@ way the medicine is (its administration), so the lice report's method follows fr
 medicine names none; "other" (method or reason) says what it was in the notes; a vaccination uses a vaccine
 and a vaccine is a vaccination; a dose and an amount come with their units (the model's checks). All units on
 one site, each holding fish on the first day; the first day follows the date rule of every daily record, the
-last day may be planned up to PLANNED_DAYS ahead.
+last day, and the first, may be planned up to PLANNED_DAYS ahead.
 
 Before a treatment the fish fast (the shared handling check, farm/handling/check.py, kind treatment: a
 withdrawal is no reason to warn before one): every unit is checked on the first day, except for medicated feed,
@@ -42,14 +42,15 @@ from core.models import AuditLog, EntryKey
 from core.softdelete import reaches_hidden
 from core.text import capfirst, lower
 from farm.feeding import read as feeding_read
-from farm.handling import check
-from farm.health import arrival, chitin, dose, lice, partial, read as health_read, store, withdrawal
+from farm.handling import check, withdrawal as registry
+from farm.health import arrival, chitin, courses, dose, effect, late, lice, partial, prescriptions, read as health_read, repeated, store, withdrawal
 from farm import withdrawal_gate as gate
-from farm.models import HealthEvent, LiceCount, Medicine, Tank, Treatment, WithdrawalFloor
+from farm.models import (HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Tank, Treatment,
+                         WithdrawalFloor)
 from farm.models.handling import HandlingKind
 from farm.models.health import (
-    MEDICINAL, OUTSIDE_FIELDS, PAPERWORK_FIELDS, PLANNED_DAYS, AmountUnit, MedicineSource, TreatmentMethod,
-    TreatmentReason,
+    MEDICINAL, OUTSIDE_FIELDS, PAPERWORK_FIELDS, PLANNED_DAYS, PRESCRIPTION_FIELDS, AmountUnit, MedicineSource,
+    MedicineKind, TreatmentMethod, TreatmentReason,
     source_errors,
 )
 from farm.stock import read as stock_read
@@ -58,8 +59,8 @@ from farm.stock.services import AlreadyRecorded, lock_fish, locked, locked_event
 from farm.water.degree_days import MISSING
 
 # The fields the activity log shows for a new treatment and a new lice count.
-TREATMENT_FIELDS = ['units', 'method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit',
-                    'amount_value', 'amount_unit', 'bath_minutes', 'prescribed_by', 'prescription_ref', 'vet',
+TREATMENT_FIELDS = ['units', 'method', 'medicine', 'reason', 'sampled_for', 'start_date', 'end_date', 'dose_value', 'dose_unit',
+                    'amount_value', 'amount_unit', 'bath_minutes', *PRESCRIPTION_FIELDS, 'vet',
                     'health_event', 'medicine_source', 'outside_supplier', 'outside_lots', 'outside_reference',
                     'partial_reason', 'notes']
 COUNT_FIELDS = ['unit', 'date', 'fish_counted', 'adult_females', 'mobile', 'attached', 'notes']
@@ -104,6 +105,13 @@ def _has_fish(unit, day, kind):
 
 def _no_fish(unit, day):
     return _('%(unit)s holds no fish on %(date)s.') % {'unit': unit.code, 'date': shown_date(day)}
+
+
+def _check_first_day(start_date, units):
+    """A prescription may be entered before its first day (the vet's finding 13), up to PLANNED_DAYS ahead; how long ago the day was
+    does not matter (farm.health.late asks about it)."""
+    if start_date > earliest_today(units) + timedelta(days=PLANNED_DAYS):
+        raise ValidationError({'date': _('The first day can be planned at most %(days)d days ahead.') % {'days': PLANNED_DAYS}})
 
 
 def _check_last_day(start_date, end_date, units):
@@ -226,7 +234,7 @@ def not_at_sea(site):
 class MissingPaperwork:
     """A detail of a treatment's medicine record that is not said (farm.health.read.missing_details;
     plan/medicine-stock/SPEC.md 4.1, 5.9; H1; LAW-6): the source, who supplied a medicine brought for the treatment, the
-    amount used, the prescriber or the prescription's number. A warning gone past with the dialog's box, never a
+    amount used, the prescriber, the prescription's number or its withdrawal. A warning gone past with the dialog's box, never a
     refusal: the treatment is saved (its withdrawal counts), its log entry is critical, and it is marked until Complete
     the paperwork fills the detail (farm.health.read.missing_paperwork)."""
     field: str                              # one of farm.models.health.PAPERWORK_FIELDS
@@ -249,43 +257,101 @@ class MissingPaperwork:
         if self.field == 'prescribed_by':
             return _('%(medicine)s is prescription only, and who prescribed it is not said: the treatment is saved and '
                      'marked until it is completed.') % {'medicine': self.medicine}
+        if self.field == 'withdrawal_degree_days':
+            return _('%(medicine)s is prescription only, and the withdrawal on the prescription is not said: only the '
+                     'product’s is counted, which may be shorter. The treatment is saved and marked until it is '
+                     'completed.') % {'medicine': self.medicine}
         return _('%(medicine)s is prescription only, and the prescription’s number is not said: the treatment is saved '
                  'and marked until it is completed.') % {'medicine': self.medicine}
 
 
-def paperwork(units, last_day, medicine, source, supplier, amount=None, prescribed_by='', prescription_ref=''):
+@dataclass(frozen=True)
+class OffTheProductText:
+    """A dose or a length other than the product text's (farm.health.product_text): asked as it is entered, because a figure
+    typed wrong and a prescription off the text look the same, and said with what it does to the withdrawal."""
+    rule: object                             # the course's Rule, of one withdrawal row
+
+    warning = ''                             # not a handling warning: nothing is stored but the log entry
+    critical = False                         # a vet may prescribe it: the withdrawal counts it
+
+    def key(self):
+        course = self.rule.treatment
+        return f'off_text:{self.rule.row.pk}:{course.dose_value}:{course.dose_unit}:{":".join(self.rule.off)}:{self.rule.degree_days}'
+
+    def message(self):
+        return ' '.join([*self.rule.said(), _('The withdrawal counted is %(rule)s. Is it what the prescription says?') % {
+            'rule': self.rule.text()}])
+
+
+def product_text_asked(units, course):
+    """(what a course of `units` given otherwise than its product text says asks, [what could not be compared]): by the
+    medicine's withdrawal row of every species that was in the units on its days."""
+    if course.medicine_id is None or course.start_date is None or not units:
+        return [], []
+    last = max(course.start_date, course.end_date or course.start_date)
+    course.end_date = last
+    with sealing.system('the species in the treated units: which withdrawal rows a course is held by'):
+        met = stock_read.Spans().met([unit.pk for unit in units], course.start_date, last)
+        species = {batch.species_id for batch in stock_read.batches_of(met).values()}
+        rows = list(MedicineWithdrawal.objects.filter(medicine=course.medicine_id))
+    found = {row.pk: row for row in (withdrawal.row_for(rows, each) for each in species or {None}) if row is not None}
+    rules = [withdrawal.Rule.of(row, None, course) for _pk, row in sorted(found.items())]
+    return ([OffTheProductText(rule) for rule in rules if rule.off],
+            list(dict.fromkeys(filter(None, (rule.not_compared() for rule in rules)))))
+
+
+def paperwork(units, last_day, medicine, source, supplier, amount=None, prescribed_by='', prescription_ref='',
+              prescribed_withdrawal=False):
     """[MissingPaperwork] of a treatment with `medicine` to `last_day`, by the one rule of what is missing
     (farm.health.read.missing_details, which the treatment's marker reads too)."""
     over = last_day is None or last_day <= _today(units)
     return [MissingPaperwork(name, medicine) for name in health_read.missing_details(
-        medicine, source, supplier, amount, prescribed_by, prescription_ref, over=over)]
+        medicine, source, supplier, amount, prescribed_by, prescription_ref, prescribed_withdrawal, over=over)]
 
 
 def handling(units, day, method, medicine=None, reason=None, source='', supplier=None, last_day=None, amount=None,
              prescribed_by='', prescription_ref='', partial_reason='', amount_unit='', dose_value=None, dose_unit='',
-             without=None):
+             without=None, bath_minutes=None, prescribed_degree_days=None, prescribed_days=None, sampled_for=''):
     """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
-    (TreatmentHandling): the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
+    (TreatmentHandling): a first day longer ago than other records may be dated (farm.health.late), the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
     sea-lice report leaves it out, a chitin synthesis inhibitor used again too soon or too near a shrimp field
-    (farm.health.chitin), the other cages of the site when sea lice are treated in some (farm.health.partial;
+    (farm.health.chitin), the same substance given to the same fish again (farm.health.repeated), the other cages of the site when sea lice are treated in some (farm.health.partial;
     `partial_reason`: why they are left out), an amount far from what its dose gives (farm.health.dose, which says what it
-    cannot compare), and what its medicine record does not say (`paperwork`: where the medicine came from, the amount, the
-    prescription); no fast before a day is chosen. `without`: the id of the treatment it is entered in place of, which counts
-    no more among the site's."""
+    cannot compare), a dose or a length other than the product text's (`OffTheProductText`), and what its medicine record does
+    not say (`paperwork`: where the medicine came from, the amount, the prescription and its withdrawal); no fast before a day is chosen. `without`: the id of the treatment it is entered in place of, which counts
+    no more among the site's. `sampled_for`: the sedative of fish taken out for a sample (`sampled`): no fast is asked for, since the unit
+    itself is not treated, and what its medicine record lacks is said, not asked: that dialog has no place for it, and the treatment
+    stays marked until it is completed."""
     units = sorted(units, key=lambda unit: unit.code)
-    reported = []
+    reported = late.asked(units, day)
     if reason and lice.left_out_of_lice_report(medicine, reason):
         reported.append(LeftOutOfLiceReport(medicine, reason))
     if method in MEDICINAL:
         reported += chitin.asked(units, day, last_day, medicine, without)
+        reported += repeated.asked(units, day, last_day, medicine, without)
     reported += partial.asked(units, day, reason, medicine, partial_reason, without)
     missing = paperwork(units, last_day, medicine if method in MEDICINAL else None, source, supplier, amount,
-                        prescribed_by, prescription_ref)
+                        prescribed_by, prescription_ref, prescribed_degree_days is not None or prescribed_days is not None)
     away = {unit.production_department.site for unit in units} if reason == TreatmentReason.SEA_LICE else ()
     said = [not_at_sea(site) for site in sorted(away, key=str) if not lice.at_sea(site)]
     off, unchecked = dose.compare(units, day, last_day, method, medicine, dose_value, dose_unit, amount, amount_unit)
     reported += [off] if off is not None else []
     said += [unchecked] if unchecked else []
+    if day is not None and units and day > earliest_today(units):
+        said.append(_('Planned: it begins on %(date)s. The fast is checked as the fish were fed until now, and not again on that day.') % {
+            'date': shown_date(day)})
+    if method in MEDICINAL:
+        course = Treatment(method=method, medicine=medicine, start_date=day, end_date=last_day or day,
+                           dose_value=dose_value, dose_unit=dose_unit or '', bath_minutes=bath_minutes,
+                           withdrawal_degree_days=prescribed_degree_days, withdrawal_days=prescribed_days)
+        asks, unknown = product_text_asked(units, course)
+        reported += asks
+        said += unknown
+    if sampled_for:
+        if missing:
+            said.append(_('Where the medicine came from, the amount and the prescription are written on Treatments afterwards: the '
+                          'treatment is marked there until they are.'))
+        return TreatmentHandling(reported=reported, said=said)
     if day is None or not units or method == TreatmentMethod.IN_FEED:
         return TreatmentHandling(reported=reported, paperwork=missing, said=said)
     return TreatmentHandling([check.assess(HandlingKind.TREATMENT, unit, day) for unit in units], reported, missing, said)
@@ -330,16 +396,18 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                      dose_unit='', amount_value=None, amount_unit='', bath_minutes=None, prescribed_by='',
                      prescription_ref='', vet=None, health_event=None, notes='', handling_ack=None, token=None,
                      withdrawal_ack=None, medicine_source='', outside_supplier=None, outside_lots='',
-                     outside_reference='', partial_reason='', replaces=None, void_reason=''):
+                     outside_reference='', partial_reason='', replaces=None, void_reason='', withdrawal_degree_days=None,
+                     withdrawal_days=None, sampled_for=''):
     """A course given to the fish of `units` from `start_date` to `end_date` (see the module's rules);
     `handling_ack` is the fingerprint of the warnings the person went on past (the fast, the lice report, the paperwork:
     the amount, the prescription and where the medicine came from: `medicine_source`, and for one brought for the treatment
     `outside_supplier`, `outside_lots`, `outside_reference`; sea lice treated in some of the site's cages only:
-    `partial_reason`). The withdrawal it creates goes through the withdrawal guard (harvests already recorded inside it
+    `partial_reason`). `withdrawal_degree_days`, `withdrawal_days`: the withdrawal the prescription gives; the longer of it and
+    the product's holds the fish. The withdrawal it creates goes through the withdrawal guard (harvests already recorded inside it
     are asked about).
     `replaces`: the treatment it is entered again in place of, corrected, once (the suggestions, C5). A voided one is only
     named. A live one is voided here, for `void_reason`, in the same write: the guard sees the two as one change, so the fish
-    are held without a gap and only what the correction itself does to a withdrawal is asked about."""
+    are held without a gap and only what the correction itself does to a withdrawal is asked about. `sampled_for`: the sample whose fish it sedated (`sampled`)."""
     access.require(user, TREATMENTS['add'])
     if not units:
         raise ValidationError({'units': _('Choose the units that were treated.')})
@@ -359,7 +427,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                 raise ValidationError({'units': _('%(unit)s is deleted.') % {'unit': unit.code}})
         if len({_site_key(unit) for unit in locked_units}) > 1:
             raise ValidationError({'units': _('A treatment is of the units of one site: record one for each site.')})
-        check_date(start_date, locked_units)
+        _check_first_day(start_date, locked_units)
         _check_last_day(start_date, end_date, locked_units)
         _check_medicine(method, reason, medicine, replaced)
         if method == TreatmentMethod.OTHER or reason == TreatmentReason.OTHER:
@@ -380,16 +448,19 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
         checked = handling(locked_units, start_date, method, medicine, reason, medicine_source, outside_supplier,
                            last_day=end_date, amount=amount_value, prescribed_by=prescribed_by,
                            prescription_ref=prescription_ref, partial_reason=partial_reason, amount_unit=amount_unit,
-                           dose_value=dose_value, dose_unit=dose_unit, without=replaced.pk if replaced else None)
+                           dose_value=dose_value, dose_unit=dose_unit, without=replaced.pk if replaced else None,
+                           bath_minutes=bath_minutes, prescribed_degree_days=withdrawal_degree_days,
+                           prescribed_days=withdrawal_days, sampled_for=sampled_for)
         check.require_acknowledged(checked, handling_ack, user=user)
 
         def write():
             if replaced is not None and not replaced.is_deleted:
                 _void_for(user, replaced, void_reason)
             treatment = Treatment(
-                method=method, medicine=medicine, reason=reason, start_date=start_date, end_date=end_date,
-                dose_value=dose_value, dose_unit=dose_unit, amount_value=amount_value, amount_unit=amount_unit,
+                method=method, medicine=medicine, reason=reason, sampled_for=sampled_for, start_date=start_date,
+                end_date=end_date, dose_value=dose_value, dose_unit=dose_unit, amount_value=amount_value, amount_unit=amount_unit,
                 bath_minutes=bath_minutes, prescribed_by=prescribed_by.strip(), prescription_ref=prescription_ref.strip(),
+                withdrawal_degree_days=withdrawal_degree_days, withdrawal_days=withdrawal_days,
                 vet=vet, health_event=health_event, medicine_source=medicine_source, **outside,
                 partial_reason=partial_reason.strip(), notes=notes.strip(), replaces=replaced,
                 created_by=user, updated_by=user)
@@ -399,6 +470,9 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                 EntryKey.note(token, treatment)
             treatment.units.set(locked_units)
             if replaced is not None:
+                courses.carry(user, replaced, treatment)
+                effect.carry(user, replaced, treatment)
+                prescriptions.carry(user, replaced, treatment)
                 _carry_floors(user, replaced, treatment)
             for assessment in checked.assessments:
                 if assessment.warnings:
@@ -415,6 +489,47 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
         return withdrawal.guarded(user, batch_ids, _today(every), write, seen=withdrawal_ack)
 
 
+def sedatives():
+    """The medicines fish can be sedated with for a sample."""
+    return Medicine.objects.filter(status=Medicine.Status.ACTIVE, kind=MedicineKind.ANAESTHETIC)
+
+
+def sedation_asks(unit, day, medicine, sampled_for):
+    """What the sedation of a sample says and asks before it is saved (`handling`)."""
+    return handling([unit], day, medicine.administration, medicine, TreatmentReason.SEDATION, last_day=day, sampled_for=sampled_for)
+
+
+def sampled(user, write, *, unit, day, medicine, sampled_for, handling_ack=None, withdrawal_ack=None):
+    """(the record, the treatment or None): `write(withdrawal_ack)`, the record of a sample of a unit's fish (a sea-lice count, a
+    weighing), and the treatment that the sedative they were given is (the vet's finding 14 of 02.01.2027), both or neither. The
+    fish go back among the others, so the whole unit waits out the sedative's withdrawal, as after any treatment of it. The
+    sedation is written first: it locks the fish as every write does, before the count locks its unit. One with the same medicine
+    recorded there that day already (the fish counted were weighed too) is not recorded again."""
+    if medicine is None:
+        return write(withdrawal_ack), None
+    if not user.has_perm(TREATMENTS['add']):
+        raise ValidationError({'medicine': _('A sedation is recorded as a treatment, and you may not record treatments: ask somebody who '
+                                             'may to record it, and save this without it.')})
+    with transaction.atomic():
+        _lock_fish([unit.pk], day)
+        given = Treatment.objects.filter(units=unit, medicine=medicine, reason=TreatmentReason.SEDATION, start_date__lte=day,
+                                         end_date__gte=day, before_batch=None)
+        if given.exists():
+            return write(withdrawal_ack), None
+        treatment = record_treatment(
+            user, units=[unit], method=medicine.administration, medicine=medicine, reason=TreatmentReason.SEDATION, start_date=day,
+            end_date=day, sampled_for=sampled_for, handling_ack=handling_ack, withdrawal_ack=withdrawal_ack)
+        return write(None), treatment
+
+
+def sedation_said(treatment):
+    """What the save of a sample says of the sedation it recorded: what holds the fish now, and until when."""
+    [reached] = withdrawal.of_treatments([treatment]).values()
+    return ' '.join([_('Recorded on Treatments: %(medicine)s, %(why)s.') % {'medicine': treatment.medicine, 'why': lower(treatment.why)},
+                     *(f'{each.code}: {registry.held_until(each.withdrawal.until, each.withdrawal.estimated)}.' for each in reached
+                       if each.withdrawal is not None)])
+
+
 def _in_place_of(user, replaces, unit_ids, first):
     """(the treatment `replaces` names, locked, or None; the units of `unit_ids`; those and the units of the replaced one; the
     batches): the fish of both treatments are locked together, batches, units and then the treatment, and a treatment the person
@@ -424,7 +539,7 @@ def _in_place_of(user, replaces, unit_ids, first):
         return None, units, units, batch_ids
     refuse_withheld(user, _units_of(replaces.pk), [(Treatment, [replaces.pk])], message=WITHHELD, own=True)
     began = Treatment.all_objects.filter(pk=replaces.pk).values_list('start_date', flat=True).first()
-    units, batch_ids = _lock_fish(sorted({*unit_ids, *_units_of(replaces.pk)}), min(first, began or first))
+    units, batch_ids = _lock_fish(sorted({*unit_ids, *courses.units_of([replaces.pk])}), min(first, began or first))
     replaced = (Treatment.all_objects.select_for_update(of=('self',)).select_related('medicine').filter(pk=replaces.pk).first())
     if replaced is None:
         raise ValidationError({NON_FIELD_ERRORS: ENTERED_ONCE})
@@ -445,7 +560,7 @@ def _void_for(user, treatment, reason):
         raise ValidationError({'void_reason': _('Say what was wrong: the treatment recorded before is voided with it.')})
     _takings_hold(treatment)
     units = list(treatment.units.select_related('production_department__site'))
-    voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units))
+    voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units), day=late.counted_from(treatment))
 
 
 def _acknowledged(values, checked):
@@ -518,15 +633,15 @@ def _takings_hold(treatment, end_date=None):
 
 
 def _treatment_fish(treatment_id, first):
-    """Locks the fish of a stored treatment's units (_lock_fish) before the treatment itself."""
-    unit_ids = list(Treatment.units.through.objects.filter(treatment_id=treatment_id).values_list('tank_id', flat=True))
-    return _lock_fish(unit_ids, first)
+    """Locks the fish of the units a stored treatment was given in, those it went on in after a move among them (_lock_fish), before
+    the treatment itself."""
+    return _lock_fish(sorted(courses.units_of([treatment_id])), first)
 
 
 def change_last_day(user, treatment, end_date, withdrawal_ack=None):
     """The course ended on another day than planned, or goes on longer: the withdrawal counts from the new
     last day. Logged with the old and new day; refused for a voided treatment, and outside the backdating
-    window (neither the old nor the new last day may be older than it). Through the withdrawal guard: a longer
+    window (neither the old nor the new last day may be older than it, unless it was recorded inside it: farm.health.late). Through the withdrawal guard: a longer
     withdrawal that reaches over a harvest already recorded, or a shorter one that frees fish held today, is asked
     about. The units and their batches are locked first, as a harvest locks them.
     The day said while it is asked whether the course was given as planned (the suggestions, A8; read.last_day_open) is the
@@ -549,7 +664,7 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
         if as_planned and not health_read.last_day_open(treatment):
             return treatment
         first = max(earliest(unit) for unit in units)
-        if not as_planned and min(end_date, treatment.end_date) < first:
+        if not as_planned and min(end_date, treatment.end_date) < first > late.recorded_day(treatment):
             raise ValidationError({'end_date': _('A last day older than %(date)s cannot be changed.') % {
                 'date': shown_date(first)}})
 
@@ -590,7 +705,7 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
 
         def write():
             if treatment.before_batch_id is None:
-                voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units))
+                voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units), day=late.counted_from(treatment))
             else:                                     # an answer about the fish, corrected whenever it is found wrong
                 voided(user, treatment, reason, (), arrival.label(treatment))
                 arrival.reopened(user, treatment.before_batch)
@@ -601,21 +716,22 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
 
 def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=None, outside_lots='',
                        outside_reference='', amount_value=None, amount_unit='', prescribed_by='', prescription_ref='',
-                       dose_ack=False, withdrawal_ack=None):
+                       withdrawal_degree_days=None, withdrawal_days=None, dose_ack=False, withdrawal_ack=None):
     """Complete the paperwork (plan/medicine-stock/SPEC.md 4.7; N1; LAW-6): the details of a treatment's medicine record
-    (where the medicine came from, the amount used, the prescription) that were not said when it was saved past their
+    (where the medicine came from, the amount used, the prescription and its withdrawal) that were not said when it was saved past their
     warning, or not known before its course was over, filled in later with Treatments: Edit. It fills empty
     fields only: the source is set only from blank, and a value already recorded is never changed nor cleared (void the
     treatment and record it again), so no taking from the store ends on a treatment whose source is not the store. The
     completed record is held to the same rules as a new one (source_errors), and an amount far from what the dose gives is
     asked about as there (`dose_ack`, the person's tick; the log entry is then critical). Refused for a voided treatment; logged
-    with the old and new values. A write of a treatment goes through the withdrawal guard (the gate counts every one);
-    these fields change no withdrawal, so it asks nothing."""
+    with the old and new values. It goes through the withdrawal guard as every write of a treatment does: the prescription's
+    withdrawal can hold the fish longer, and a harvest recorded since may then lie inside it."""
     access.require(user, TREATMENTS['change'])
     given = {'medicine_source': medicine_source or '', 'outside_supplier': outside_supplier,
              'outside_lots': (outside_lots or '').strip(), 'outside_reference': (outside_reference or '').strip(),
              'amount_value': amount_value, 'amount_unit': amount_unit or '',
-             'prescribed_by': (prescribed_by or '').strip(), 'prescription_ref': (prescription_ref or '').strip()}
+             'prescribed_by': (prescribed_by or '').strip(), 'prescription_ref': (prescription_ref or '').strip(),
+             'withdrawal_degree_days': withdrawal_degree_days, 'withdrawal_days': withdrawal_days}
     with transaction.atomic():
         start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
         refuse_withheld(user, _units_of(treatment.pk), [(Treatment, [treatment.pk])], message=WITHHELD)

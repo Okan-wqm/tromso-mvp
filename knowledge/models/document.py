@@ -1,4 +1,3 @@
-import os
 import uuid
 from functools import partial
 
@@ -15,6 +14,7 @@ from django.template.defaultfilters import filesizeformat
 from django.utils.text import Truncator
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
+from core import uploads
 from core.dates import company_today
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel
@@ -32,7 +32,7 @@ AUTHORS = r'^\S([^\n]*\S)?(\n\S([^\n]*\S)?)*$'
 YEARS = (1500, 2100)
 SHORT_TITLE = 120
 TEXT_PAGES = 20      # pages of a document's text shown at a time (knowledge.views.document_text)
-FILE_NAME_LENGTH = 255
+FILE_NAME_LENGTH = uploads.NAME_LENGTH
 
 
 def normalise_doi(text):
@@ -64,11 +64,7 @@ def validate_pdf(file):
     if file.size > limit:
         raise ValidationError(_('The file is %(size)s; the library takes PDFs of up to %(limit)s.'),
                               params={'size': filesizeformat(file.size), 'limit': filesizeformat(limit)})
-    stream = file.file
-    stream.seek(0)
-    head = stream.read(1024)
-    stream.seek(0)
-    if b'%PDF-' not in head:
+    if not uploads.kind_of(file, ['pdf']):
         raise ValidationError(_('This file is not a PDF.'))
 
 
@@ -222,7 +218,7 @@ class Document(SpeciesLinked, AuditedModel):
         reading = None
         if upload is not None:
             reading = extraction.reading_of(upload.file)
-            self.file_name = _file_name(upload.name)
+            self.file_name = uploads.file_name(upload.name, 'document.pdf')
             self.file_size = upload.size
             self.text_status, self.page_count, self.text_error = reading.status, reading.page_count, reading.error
             self.text_read = True     # for the message after saving (DocumentResource.after_save)
@@ -255,15 +251,6 @@ class Document(SpeciesLinked, AuditedModel):
         if self.text_status == TextStatus.FAILED:
             return gettext('The text could not be read: %(reason)s') % {'reason': extraction.said(self.text_error)}
         return gettext('No file.')
-
-
-def _file_name(name):
-    """The uploaded file's own name, as the person knows it, cut to the column with its extension kept."""
-    name = os.path.basename(name or '') or 'document.pdf'
-    if len(name) <= FILE_NAME_LENGTH:
-        return name
-    stem, extension = os.path.splitext(name)
-    return stem[:FILE_NAME_LENGTH - len(extension)] + extension
 
 
 class DocumentPage(models.Model):

@@ -13,7 +13,7 @@ from core.models import AuditLog
 from .. import withdrawal_gate
 from ..health import services
 from ..models import Treatment
-from .helpers import PRESCRIBED, brought_data
+from .helpers import PRESCRIBED, brought_data, not_asked_again
 from .test_health import HealthTestCase, treatment_data
 
 NOT_SAID = 'Where the medicine came from is not said: the treatment is saved and marked until it is completed.'
@@ -21,6 +21,10 @@ NO_SUPPLIER = 'Who supplied it is not said: the treatment is saved and marked un
 
 
 class SourceTestCase(HealthTestCase):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(not_asked_again())
+
     def record(self, medicine, **fields):
         values = {'units': [self.t1], 'method': medicine.administration, 'reason': 'sea_lice',
                   'start_date': self.day(2), 'end_date': self.day(1), 'medicine': medicine,
@@ -37,7 +41,8 @@ class SourceTestCase(HealthTestCase):
     def warnings_of(self, medicine, **fields):
         return services.handling([self.t1], self.day(2), medicine.administration, medicine, 'sea_lice',
                                  source=fields.get('medicine_source', ''), supplier=fields.get('outside_supplier'),
-                                 last_day=self.day(1), amount=fields.get('amount_value', Decimal('0.4')), **PRESCRIBED)
+                                 last_day=self.day(1), amount=fields.get('amount_value', Decimal('0.4')), prescribed_by=PRESCRIBED['prescribed_by'],
+                                 prescription_ref=PRESCRIBED['prescription_ref'], prescribed_degree_days=PRESCRIBED['withdrawal_degree_days'])
 
     def gone_past(self, medicine, **fields):
         """Recorded as the person does: refused on the box while its warnings are not gone past, then sent with them."""

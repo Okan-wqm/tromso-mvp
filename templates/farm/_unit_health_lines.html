@@ -12,7 +12,7 @@
 <p class="op-meta">{% trans "Treatments, last 90 days" %}</p>
 {% if treatments %}
 <ul class="op-lines" role="list">
-  {% for treatment in treatments %}<li>{% blocktrans trimmed with start=treatment.start_date|date:"DATE_FORMAT" end=treatment.end_date|date:"DATE_FORMAT" %}{{ start }} – {{ end }}{% endblocktrans %} · {{ treatment.what }} · {{ treatment.why }}</li>{% endfor %}
+  {% for treatment in treatments %}<li>{% blocktrans trimmed with start=treatment.start_date|date:"DATE_FORMAT" end=treatment.end_date|date:"DATE_FORMAT" %}{{ start }} – {{ end }}{% endblocktrans %} · {{ treatment.what }} · {{ treatment.why }}{% if treatment.brought %}<span class="row-sub">{{ treatment.brought.said }}</span>{% endif %}</li>{% endfor %}
 </ul>
 {% else %}
 <p class="muted">{% trans "No treatment in this unit to show from the last 90 days." %}</p>

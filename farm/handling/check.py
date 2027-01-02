@@ -122,6 +122,18 @@ def unsuitable_text(batch, until, approximate, kind=WITHDRAWAL_KIND):
     return _('Not suitable for harvest — medicine withdrawal of %(batch)s: %(end)s.') % params
 
 
+def dated_before_text(batch, until, approximate, day, kind=WITHDRAWAL_KIND):
+    """What the record of a harvest (a live delivery) says afterwards of a withdrawal that held the fish when it was recorded and began
+    after the day it is dated (`HandlingWarning.held_today` asked about it): never that the fish were unfit that day (the law review's
+    L2 of 02.01.2027)."""
+    params = {'batch': batch, 'end': end_text(until, approximate, kind), 'day': _date(day)}
+    if kind != WITHDRAWAL_KIND:
+        return _('Held by a medicine withdrawal of %(batch)s on the day it was recorded (%(end)s): this live delivery is dated %(day)s, '
+                 'before it.') % params
+    return _('Held by a medicine withdrawal of %(batch)s on the day it was recorded (%(end)s): this harvest is dated %(day)s, before '
+             'it.') % params
+
+
 def fed_when(fed, unit):
     """When and where fish were last fed (a LastFed), as it is true: the feeding's moment on the clock of the unit it
     was given in, when it has a time; else its day, and that no time was recorded. A feeding without a time COUNTS
@@ -803,8 +815,8 @@ def acknowledge(record, assessment):
             rows.append(HandlingAcknowledgement(
                 **link, warning=warning.warning, withdrawal_until=block.until,
                 withdrawal_approximate=block.approximate,
-                withdrawal_reason=audit.said_by_nobody(block.said)[:500], batch=block.batch,
-                withdrawal_source=withdrawal.source_key(block.source)))
+                withdrawal_reason=audit.said_by_nobody(block.said), batch=block.batch,
+                withdrawal_source=withdrawal.source_key(block.source), dated_before=warning.held_today))
         else:
             rows.append(HandlingAcknowledgement(
                 **link, warning=warning.warning, last_fed_at=warning.last_fed_at,

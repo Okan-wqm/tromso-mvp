@@ -17,7 +17,9 @@ from core.people import recorder
 from core.templatetags.dates import company_clock, site_clock
 
 from .. import words
-from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, lift_label, unit_voidable, withdrawal_reason
+from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, lift_label, recorded_late, unit_voidable, withdrawal_reason
+from . import courses
+from .withdrawal import prescribed_text
 
 DASH = '–'
 
@@ -32,16 +34,19 @@ def _voided(record):
 
 
 # ---- Treatments ------------------------------------------------------------------------------------
-def _days(treatment, running, unconfirmed=False):
-    """The first and the last day, whether it still runs, and, from the last day of a course planned ahead on, that nobody has
+def _days(treatment, running, unconfirmed=False, planned=False):
+    """The first and the last day, whether it still runs or has not begun yet, and, from the last day of a course planned ahead on, that nobody has
     said yet that it was given as planned (read.last_day_open), or who did."""
     sub = []
     if treatment.end_date != treatment.start_date:
         sub.append(_('to %(date)s') % {'date': _day(treatment.end_date)})
     sub.append(confirmed(treatment))
-    chips = [L.chip('accent', str(words.RUNNING))] if running else []
+    chips = [L.chip('accent', str(words.PLANNED if planned else words.RUNNING))] if running or planned else []
     if unconfirmed:
         chips.append(L.chip('warning', str(words.GIVEN_AS_PLANNED)))
+    if said := recorded_late(treatment):
+        sub.append(said)
+        chips.append(L.chip('warning', str(words.RECORDED_LATE)))
     return L.cell(_day(treatment.start_date), sub=sub, chips=chips)
 
 
@@ -61,10 +66,12 @@ def _units(treatment):
     site = units[0].production_department.site
     return L.cell(', '.join(unit.code for unit in units), strong=True, sub=[
         site.name if site else '', _('Not every unit: %(reason)s') % {'reason': treatment.partial_reason}
-        if treatment.partial_reason else ''])
+        if treatment.partial_reason else '', *courses.moves_said(treatment)])
 
 
-def _treatment(treatment):
+def _treatment(row):
+    """What was given and why, its prescription, and what it did: said, or still to be said."""
+    treatment = row['treatment']
     medicine = treatment.medicine
     sub = []
     said = [treatment.get_method_display(), medicine.active_substance] if medicine else []
@@ -75,8 +82,10 @@ def _treatment(treatment):
     if treatment.health_event:
         sub.append(str(treatment.health_event))
     sub.append(L.named(str(words.PRESCRIPTION), treatment.prescribed_by or DASH, treatment.prescription_ref,
-                       treatment.vet.name if treatment.vet else ''))
-    return L.cell(treatment.what, sub=sub)
+                       treatment.vet.name if treatment.vet else '', prescribed_text(treatment)))
+    sub.append(row['effect'])
+    chips = [L.chip('warning', str(words.EFFECT_NOT_EVALUATED))] if row['effect_due'] else []
+    return L.cell(treatment.what, sub=sub, chips=chips)
 
 
 def _dose(row):
@@ -142,6 +151,10 @@ def treatments_props(request, context):
             if row['paperwork_url']:
                 actions.append(L.link(row['paperwork_url'], str(words.COMPLETE_THE_PAPERWORK), 'pencil',
                                       labelled=True))
+            if row['copy_url']:
+                actions.append(L.link(row['copy_url'], str(words.COPY_OF_THE_PRESCRIPTION), 'plus', labelled=True))
+            if row['effect_url']:
+                actions.append(L.link(row['effect_url'], str(words.EVALUATE_THE_EFFECT), 'check-circle', labelled=True))
             if row['last_day_url']:
                 actions.append(L.link(row['last_day_url'], str(words.GIVEN_AS_PLANNED if row['last_day_open'] else words.LAST_DAY),
                                       'calendar', labelled=True))
@@ -150,12 +163,13 @@ def treatments_props(request, context):
                 actions.append(L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True))
         elif row['again_url']:
             actions.append(L.link(row['again_url'], _('Enter again'), 'repeat', labelled=True))
+        actions += [L.link(url, name, 'file-text', labelled=True) for name, url in row['copies']]
         held = any(part.held for part in row['batches'])
-        days = _days(treatment, row['running'], row['last_day_open'])
+        days = _days(treatment, row['running'], row['last_day_open'], row['planned'])
         if treatment.is_deleted:
             days['chips'].append(L.chip('neutral', str(words.VOIDED)))
         rows.append(L.row(treatment.pk, {
-            'days': days, 'units': _units(treatment), 'treatment': _treatment(treatment), 'dose': _dose(row),
+            'days': days, 'units': _units(treatment), 'treatment': _treatment(row), 'dose': _dose(row),
             'batches': _batches(row['batches'], row['floors']),
             'by': _by(treatment, row['past']),
         }, actions, voided=treatment.is_deleted, status='warning' if held and not treatment.is_deleted else None))
@@ -171,6 +185,8 @@ def treatments_props(request, context):
         L.choice('show', str(words.SHOW), params['show'], [('', str(words.ALL_TREATMENTS)),
                                                      (context['under_withdrawal'], str(words.UNDER_WITHDRAWAL_TODAY)),
                                                      (context['last_day'], str(words.LAST_DAY_TO_CONFIRM)),
+                                                     (context['planned'], str(words.PLANNED)),
+                                                     (context['effect'], str(words.EFFECT_NOT_EVALUATED)),
                                                      (context['by_a_floor'], str(words.HELD_BY_A_FLOOR)),
                                                      (context['vaccinations'], str(words.VACCINATIONS))]),
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),

@@ -7,6 +7,7 @@ live count of that week; per stage, the unit's average is its lice / its fish ex
 average is the sum of the units' averages divided by the number of units counted, every unit weighing the
 same. The limit is the one on file for the site and that week: § 8's for its area, or its own (farm/health/lice.py)."""
 from collections import defaultdict
+from copy import copy
 from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
@@ -24,7 +25,7 @@ from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
 from farm.stock.dates import day_of, earliest_today, local_today, shown_date
 
-from . import diseases, lice
+from . import courses, diseases, late, lice
 
 STAGES = ('adult_females', 'mobile', 'attached')
 ZERO = Decimal(0)
@@ -34,16 +35,20 @@ RECENT_DAYS = 90       # a unit's treatments the drawer and the cards list
 def dated_records(unit_ids, since=None):
     """[(kind, record, unit id, day)] of the live health records that need fish in a unit on a day: a
     treatment on its first day in each of its units, a lice count on its day; `since` leaves out older ones.
-    The stock service refuses an operation that would leave one without fish, as it does for a feeding."""
+    The stock service refuses an operation that would leave one without fish, as it does for a feeding. Not of a course planned for
+    a day still to come, which binds nobody who handles the fish before it, nor of the unit its fish were moved out of before it
+    began: where it is given instead was said at the move (farm.health.courses)."""
     found = []
     # What fish were given before they came needs no fish here on its day (`before_batch`).
     treatments = (Treatment.objects.filter(units__in=unit_ids, before_batch__isnull=True).distinct()
-                  .prefetch_related('units'))
+                  .prefetch_related(*courses.PLACES))
     counts = LiceCount.objects.filter(unit_id__in=unit_ids)
     if since is not None:
         treatments, counts = treatments.filter(start_date__gte=since), counts.filter(date__gte=since)
     wanted = set(unit_ids)
     for treatment in treatments:
+        if courses.planned(treatment) or any(move.operation.date < treatment.start_date for move in courses.live_moves(treatment)):
+            continue
         found += [('treatment', treatment, unit.pk, treatment.start_date) for unit in treatment.units.all()
                   if unit.pk in wanted]
     found += [('lice_count', count, count.unit_id, count.date) for count in counts]
@@ -215,7 +220,8 @@ def recent_treatments(units, days=RECENT_DAYS):
     unit's own today (a course still running too), newest first, with the medicine, of those the person looking may
     read (the treatments' own sealed manager: a course inside a confidential cell is never listed to someone outside it,
     its medicine and days included; found by core-fixes-6's 11-G4 test: the many-to-many rows were read past the seal).
-    Two queries for all the units."""
+    A course given in another unit whose fish were moved here before its last day is one of them, with `brought`: when they came and
+    whether it goes on here (farm.health.courses). A few queries for all the units."""
     since = {unit.pk: local_today(unit) - timedelta(days=days) for unit in units}
     found = {unit_id: [] for unit_id in since}
     if not since:
@@ -226,7 +232,13 @@ def recent_treatments(units, days=RECENT_DAYS):
             .select_related('treatment__medicine'))
     for row in rows:
         if row.treatment.end_date >= since[row.tank_id]:
+            row.treatment.brought = None                # given in the unit itself, not brought with its fish
             found[row.tank_id].append(row.treatment)
+    for unit_id, came in courses.brought(units, since).items():
+        for each in came:
+            treatment = copy(each.treatment)            # one of it for each unit: what is said of it is the unit's own
+            treatment.brought = each
+            found[unit_id].append(treatment)
     for treatments in found.values():
         treatments.sort(key=lambda treatment: (treatment.start_date, treatment.created_at), reverse=True)
     return found
@@ -324,6 +336,22 @@ def running(treatment):
     return not treatment.is_deleted and treatment.end_date > earliest_today(treatment.units.all())
 
 
+def never_said_given(treatment):
+    """Whether a live course was planned before its first day, which has come, and nobody has said that it was given (`last_day_open`
+    asks it from its last day on)."""
+    units = list(treatment.units.all())
+    return (not treatment.is_deleted and treatment.before_batch_id is None and treatment.end_confirmed_at is None
+            and late.recorded_day(treatment) < treatment.start_date <= earliest_today(units))
+
+
+def begins_by(day):
+    """The courses still to begin (`courses.planned`) whose first day is no later than `day`, among those the person looking may see,
+    the first to begin first."""
+    found = (Treatment.objects.filter(before_batch__isnull=True, start_date__gte=local_today() - timedelta(days=1), start_date__lte=day)
+             .select_related('medicine').prefetch_related('units__production_department__site').order_by('start_date', 'created_at'))
+    return [treatment for treatment in found if courses.planned(treatment)]
+
+
 def last_day_open(treatment):
     """Whether it is still to be said that a course was given as planned (the suggestions, A8): live, given here, its last day
     come on the clock of its units' site, planned ahead when it was recorded, and confirmed by nobody (`change_last_day`
@@ -363,9 +391,12 @@ def entered_again(pks=None):
 
 def treatments_on(unit, first, last):
     """The live treatments of `unit` on any day from `first` to `last` (one with no last day still runs), first day
-    first: the treatments a unit's water history marks (Tank › Water), never one given before the fish came."""
-    return (Treatment.objects.filter(units=unit, start_date__lte=last, before_batch__isnull=True)
-            .filter(Q(end_date__isnull=True) | Q(end_date__gte=first)).order_by('start_date'))
+    first: the treatments a unit's water history marks (Tank › Water), one that goes on in it since its fish were moved there too
+    (from that day: farm.health.courses.places), never one given before the fish came."""
+    return [treatment for treatment in Treatment.objects.filter(
+                courses.given_in([unit.pk]), start_date__lte=last, before_batch__isnull=True)
+            .filter(Q(end_date__isnull=True) | Q(end_date__gte=first)).prefetch_related(*courses.PLACES).order_by('start_date')
+            if courses.places(treatment).get(unit.pk, last + timedelta(days=1)) <= last]
 
 
 def lice_counts(unit_ids, first, last):
@@ -409,11 +440,13 @@ def treatment_works(pks):
     return sealing.works_of(Treatment, list(pks))
 
 
-def missing_details(medicine, source, supplier, amount=None, prescribed_by='', prescription_ref='', over=True):
+def missing_details(medicine, source, supplier, amount=None, prescribed_by='', prescription_ref='',
+                    prescribed_withdrawal=False, over=True):
     """What the medicine record of a treatment lacks of what the law asks of it, by field name; none without a medicine:
     where the medicine came from, or who supplied one brought for it; the amount used, once the course is `over` (nobody
     knows it before; a store treatment's is what is taken from the store, marked by itself); who prescribed a
-    prescription-only medicine and the prescription's number (regulation (EU) 2019/6 Art. 108(2), akvakulturdriftsforskriften
+    prescription-only medicine, the prescription's number and the withdrawal it gives, in degree-days or in days (one name for
+    both: 'withdrawal_degree_days') (regulation (EU) 2019/6 Art. 108(2), akvakulturdriftsforskriften
     § 41 f, restkontrollforskriften § 8: LAW-6). THE rule of the paperwork warning (H1: gone past, never refused) and of the
     treatment's marker, which Complete the paperwork takes away."""
     if medicine is None:
@@ -428,6 +461,8 @@ def missing_details(medicine, source, supplier, amount=None, prescribed_by='', p
     if medicine.prescription_only:
         missing += [name for name, value in (('prescribed_by', prescribed_by), ('prescription_ref', prescription_ref))
                     if not (value or '').strip()]
+        if not prescribed_withdrawal:
+            missing.append('withdrawal_degree_days')
     return missing
 
 
@@ -438,7 +473,7 @@ def missing_paperwork(treatment):
         return []
     return missing_details(treatment.medicine, treatment.medicine_source, treatment.outside_supplier_id,
                            treatment.amount_value, treatment.prescribed_by, treatment.prescription_ref,
-                           over=not running(treatment))
+                           treatment.prescribed_withdrawal, over=not running(treatment))
 
 
 @dataclass(frozen=True)

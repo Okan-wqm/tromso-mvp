@@ -5,7 +5,7 @@ from core.crud import Resource, RowList, filter_by
 from core.models import AuditLog
 
 from ..forms.health import MedicineForm, MedicineWithdrawalFormSet
-from ..health import withdrawal
+from ..health import courses, product_text, withdrawal
 from ..health.withdrawal import Rule
 from ..models import Medicine, Treatment
 from ..models.health import WithdrawalBasis
@@ -30,8 +30,10 @@ class MedicineWithdrawalList(RowList):
                   'no row (and no row for every species) are held with an unknown end, for the days and at least the '
                   'degree-days set in Platform settings (180 days and 500 degree-days unless changed) after the course’s '
                   'last day; then they are free. A withdrawal the vet has set, because the product text gives none for '
-                  'these fish, never counts for less than those degree-days. One row per species, '
-                  'at most 50. They are saved separately from the medicine details.')
+                  'these fish, never counts for less than those degree-days. Give also the largest dose and the length of a '
+                  'course the SPC states it for: a treatment given in a larger dose or for another length then counts a longer '
+                  'withdrawal (Platform settings; 1.5 times unless changed), and without them each says that it could not be '
+                  'compared. One row per species, at most 50. They are saved separately from the medicine details.')
     empty_text = _('No withdrawal yet. Use “Add species” to add a row.')
     add_label, save_label = _('Add species'), _('Save withdrawal')
     pending_text = _('The withdrawal can be added once the medicine is created.')
@@ -54,9 +56,9 @@ class MedicineWithdrawalList(RowList):
         # change by a person outside the trial moved (or ended) the withdrawal of the fish it holds unasked, not logged
         # as critical (core-fixes-6a-2: the guard's inputs, REVIEW-1 of core-fixes-6a M1's class)
         with sealing.system('a medicine’s withdrawal rows: the courses given with it, as stored'):
-            treatments = list(Treatment.objects.filter(medicine=medicine).prefetch_related('units'))
-            unit_ids = {unit.pk for treatment in treatments for unit in treatment.units.all()}
-        first = min((treatment.start_date for treatment in treatments), default=None)
+            given = dict(Treatment.objects.filter(medicine=medicine).values_list('pk', 'start_date'))
+            unit_ids = courses.units_of(given)
+        first = min(given.values(), default=None)
         units, batch_ids = lock_fish(unit_ids, first) if first else ({}, set())
         today = earliest_today(units.values())
         withdrawal.guarded(user, batch_ids, today, lambda: super(MedicineWithdrawalList, cls).save(
@@ -69,6 +71,9 @@ class MedicineWithdrawalList(RowList):
         text = f'{row.species.shown_name if row.species_id else gettext("Every species")}: {Rule.of(row).text()}'
         if row.basis == WithdrawalBasis.LABEL:
             text = gettext('%(withdrawal)s, from the product text') % {'withdrawal': text}
+        stated = product_text.text_of(row)
+        if stated:
+            text = gettext('%(withdrawal)s, given %(dose)s') % {'withdrawal': text, 'dose': stated}
         return f'{text} ({row.note})' if row.note else text
 
 
@@ -139,7 +144,11 @@ class MedicineResource(Resource):
             unsaid = any(not rule.row.basis for _who, rule in lines)
             return L.cell('; '.join(f'{who}: {rule.text()}' if several else rule.text() for who, rule in lines),
                           alert=L.chip('warning', _('Its source is not said')) if unsaid else None, keep=0,
-                          sub=[*(rule.row.note for _who, rule in lines),
+                          sub=[*(_('Given %(dose)s') % {'dose': rule.stated} for _who, rule in lines if rule.stated),
+                               *([_('The dose and the length of a course in the product text are not recorded: a treatment '
+                                    'cannot be compared with them.')]
+                                 if any(not rule.stated and not rule.of_the_vet for _who, rule in lines) else []),
+                               *(rule.row.note for _who, rule in lines),
                                *([_('Not said whether the product text or the vet gives it: open the medicine’s '
                                     'Withdrawal and say so.')] if unsaid
                                  else [])])

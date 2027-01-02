@@ -161,6 +161,8 @@ ONE_SUM = -1                # 1.1.2027: of many units (farm.stock.read.MANY) whe
 DEGREE_DAY_SENSOR_SAVEPOINTS = 0  # no source is asked: the readings are read when a day is closed, never by a page
 TASK_JOB_QUERIES = 2        # the task job behind (tasks.read.unplanned: the sites' clocks and the recurring tasks), read
                             # once for the wall when a card shows tasks, as the Tasks pages say it (landing review, m-3)
+COURSE_MOVES_QUERIES = 1    # the courses whose fish were moved into a unit in the middle of them, for a card that lists the unit's
+                            # treatments (2.1.2027, farm.health.courses.brought): once for the wall
 SHOW_TASKS = ('detailed', 'mixed')      # the modes with a card that shows the tasks widget
 
 
@@ -192,7 +194,7 @@ class RecordedCountsTests(Counting, MonitoringCase):
         added = (TEMPLATE_QUERIES + SENSOR_QUERIES + OWN_POINT_QUERIES + OWNER_2026_11_08_QUERIES
                  + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES + MOVED_QUERIES + NARROW_READS + ONE_SUM)
         self.assertEqual(found, {mode: [count - RECORDED_SAVEPOINTS + added
-                                        + (TASK_JOB_QUERIES if mode in SHOW_TASKS else 0)] * 3
+                                        + (TASK_JOB_QUERIES + COURSE_MOVES_QUERIES if mode in SHOW_TASKS else 0)] * 3
                                  for mode, count in RECORDED.items()})
         # The Small card (2026-11-13): the roll-up's reads and the unit's chart, worked out from the water already read
         # with ONE read of the fish and their limits for all the cards; the same at 6, 24 and 200 units.

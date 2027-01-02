@@ -5595,6 +5595,7 @@
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_count_correction.py",
+        "farm/tests/test_course_moves.py",
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_delete_plan.py",
         "farm/tests/test_derived_fresh.py",
@@ -5615,6 +5616,7 @@
         "farm/tests/test_health.py",
         "farm/tests/test_health_controls.py",
         "farm/tests/test_last_day_confirmed.py",
+        "farm/tests/test_late_treatment.py",
         "farm/tests/test_lice_reason.py",
         "farm/tests/test_lice_rules.py",
         "farm/tests/test_listed_disease.py",
@@ -5632,12 +5634,15 @@
         "farm/tests/test_phosphate_unit.py",
         "farm/tests/test_plan_enough.py",
         "farm/tests/test_plan_time.py",
+        "farm/tests/test_prescribed_withdrawal.py",
+        "farm/tests/test_prescription_copy.py",
         "farm/tests/test_private_contacts.py",
         "farm/tests/test_production_departments.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_rederive_ph.py",
         "farm/tests/test_restore.py",
+        "farm/tests/test_sedation.py",
         "farm/tests/test_site_structure.py",
         "farm/tests/test_sites.py",
         "farm/tests/test_size_mix.py",
@@ -5654,6 +5659,7 @@
         "farm/tests/test_tanks.py",
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_dose.py",
+        "farm/tests/test_treatment_effect.py",
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_record.py",
         "farm/tests/test_treatment_source.py",
@@ -5664,6 +5670,7 @@
         "farm/tests/test_water_points.py",
         "farm/tests/test_water_unusual.py",
         "farm/tests/test_water_waiting.py",
+        "farm/tests/test_withdrawal_cases.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -7575,6 +7582,100 @@
           "unseen": ""
         },
         {
+          "name": "off_text_withdrawal_factor",
+          "field": "off_text_withdrawal_factor",
+          "type": "numeric(3, 2)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Records"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "off_text_withdrawal_degree_days",
+          "field": "off_text_withdrawal_degree_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Records"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "same_substance_days",
+          "field": "same_substance_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Records"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/health"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "treatment_effect_days",
+          "field": "treatment_effect_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Records"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/health"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "clock_tolerance_seconds",
           "field": "clock_tolerance_seconds",
           "type": "integer",
@@ -8535,6 +8636,24 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_off_text_withdrawal",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_same_substance_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_treatment_effect_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_plan_horizon",
           "kind": "check",
           "fields": [],
@@ -8843,6 +8962,10 @@
             "second_approval_withdrawal": "Records",
             "unknown_withdrawal_days": "Records",
             "minimum_withdrawal_degree_days": "Records",
+            "off_text_withdrawal_factor": "Records",
+            "off_text_withdrawal_degree_days": "Records",
+            "same_substance_days": "Records",
+            "treatment_effect_days": "Records",
             "clock_tolerance_seconds": "Clocks",
             "plan_horizon_days": "Plans",
             "ration_default_temperature_c": "Plans",
@@ -8922,6 +9045,7 @@
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_migration_lead_times.py",
         "farm/tests/test_plan_charts.py",
+        "farm/tests/test_prescribed_withdrawal.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
@@ -8930,6 +9054,7 @@
         "farm/tests/test_stock_unusual.py",
         "farm/tests/test_tanks.py",
         "farm/tests/test_treatment_dose.py",
+        "farm/tests/test_treatment_effect.py",
         "farm/tests/test_water.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_delivery_after.py",
@@ -14227,7 +14352,9 @@
             "version": "",
             "medicine_given": "",
             "medicine_last_day": "",
-            "medicine_prescription": ""
+            "medicine_prescription": "",
+            "medicine_withdrawal_degree_days": "",
+            "medicine_withdrawal_days": ""
           }
         },
         {
@@ -14255,6 +14382,8 @@
             "medicine_given": "",
             "medicine_last_day": "",
             "medicine_prescription": "",
+            "medicine_withdrawal_degree_days": "",
+            "medicine_withdrawal_days": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
             "water_type_ack": "",
@@ -14284,6 +14413,8 @@
             "medicine_given": "",
             "medicine_last_day": "",
             "medicine_prescription": "",
+            "medicine_withdrawal_degree_days": "",
+            "medicine_withdrawal_days": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
             "water_type_ack": "",
@@ -19824,6 +19955,7 @@
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/story_ch11_12.py",
+        "farm/tests/test_course_moves.py",
         "farm/tests/test_e2e_ch06_08.py",
         "farm/tests/test_e2e_ch11_12.py",
         "farm/tests/test_equipment.py",
@@ -19840,6 +19972,7 @@
         "farm/tests/test_gone_past.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_late_treatment.py",
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_lead_times.py",
@@ -20110,7 +20243,7 @@
         {
           "name": "withdrawal_reason",
           "field": "withdrawal_reason",
-          "type": "varchar(500)",
+          "type": "text",
           "null": false,
           "choices": [],
           "link": null,
@@ -20126,6 +20259,25 @@
           "shown_at": [
             "config",
             "farm",
+            "farm/handling"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "dated_before",
+          "field": "dated_before",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "what the person was shown when they acknowledged the warning: the handling check (farm/handling/check.py) works it out and the service stores it",
+          "read_by": [
+            "farm/handling"
+          ],
+          "shown_at": [
             "farm/handling"
           ],
           "unread": "",
@@ -20490,6 +20642,7 @@
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_purging.py",
         "farm/tests/test_mortality_round.py",
+        "farm/tests/test_sedation.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -23610,6 +23763,7 @@
         "farm/tests/test_health.py",
         "farm/tests/test_health_controls.py",
         "farm/tests/test_health_event_held.py",
+        "farm/tests/test_late_treatment.py",
         "farm/tests/test_listed_disease.py",
         "farm/tests/test_migration_health_controls.py",
         "farm/tests/test_overview_truth.py",
@@ -24119,6 +24273,7 @@
             "mobile": "",
             "attached": "",
             "notes": "",
+            "sedated_with": "",
             "token": ""
           }
         }
@@ -24147,7 +24302,9 @@
         "farm/tests/test_health.py",
         "farm/tests/test_lice_weeks.py",
         "farm/tests/test_partial_treatment.py",
+        "farm/tests/test_sedation.py",
         "farm/tests/test_treatment_again.py",
+        "farm/tests/test_treatment_effect.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_lice_waiting_sealed.py",
@@ -24892,6 +25049,96 @@
           "unseen": ""
         },
         {
+          "name": "dose_value",
+          "field": "dose_value",
+          "type": "numeric(10, 3)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MedicineWithdrawalForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "the read page of medicines"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "dose_unit",
+          "field": "dose_unit",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "mg_kg_day",
+            "mg_l",
+            "ml_fish"
+          ],
+          "link": null,
+          "on_form": [
+            "MedicineWithdrawalForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "the read page of medicines"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "length_min",
+          "field": "length_min",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MedicineWithdrawalForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "the read page of medicines",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "length_max",
+          "field": "length_max",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MedicineWithdrawalForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "the read page of medicines",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "note",
           "field": "note",
           "type": "varchar(300)",
@@ -24903,7 +25150,9 @@
           ],
           "how": "form",
           "why": "",
-          "read_by": [],
+          "read_by": [
+            "farm/health"
+          ],
           "shown_at": [
             "the read page of medicines"
           ],
@@ -24981,6 +25230,36 @@
         },
         {
           "name": "chk_medicine_withdrawals_basis",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_medicine_withdrawals_dose",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_medicine_withdrawals_dose_positive",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_medicine_withdrawals_dose_unit",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_medicine_withdrawals_length",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_medicine_withdrawals_vet_has_no_text",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -25065,6 +25344,10 @@
             "days": "",
             "safety_margin_pct": "",
             "basis": "",
+            "dose_value": "",
+            "dose_unit": "",
+            "length_min": "",
+            "length_max": "",
             "note": ""
           }
         },
@@ -25077,6 +25360,10 @@
             "days": "",
             "safety_margin_pct": "",
             "basis": "",
+            "dose_value": "",
+            "dose_unit": "",
+            "length_min": "",
+            "length_max": "",
             "note": ""
           }
         }
@@ -25101,6 +25388,7 @@
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_withdrawals.py",
+        "farm/tests/test_prescribed_withdrawal.py",
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_reads_of_the_days_asked.py",
@@ -25800,6 +26088,7 @@
         "farm/tests/random_farm.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch09_10.py",
+        "farm/tests/test_course_moves.py",
         "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_gone_past.py",
         "farm/tests/test_harvest.py",
@@ -25809,6 +26098,7 @@
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_migration_withdrawals.py",
         "farm/tests/test_plan_days.py",
+        "farm/tests/test_prescribed_withdrawal.py",
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_reads_of_the_days_asked.py",
@@ -25992,6 +26282,8 @@
             "medicine_given": "",
             "medicine_last_day": "",
             "medicine_prescription": "",
+            "medicine_withdrawal_degree_days": "",
+            "medicine_withdrawal_days": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
             "water_type_ack": "",
@@ -26016,6 +26308,272 @@
         "core/tests_workspaces.py",
         "farm/tests/plain_farm.py",
         "farm/tests/test_opening_balance.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "PrescriptionCopy",
+      "table": "prescription_copies",
+      "description": "The copies of prescriptions kept with their treatments: the file, its name and its size, each kept for good.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "treatment_id",
+          "field": "treatment",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "treatments",
+            "model": "farm.Treatment",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the treatment whose row opened the dialog",
+          "read_by": [
+            "farm",
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "file",
+          "field": "file",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PrescriptionCopyForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "file_name",
+          "field": "file_name",
+          "type": "varchar(255)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the uploaded file's own name",
+          "read_by": [
+            "farm",
+            "farm/health",
+            "farm/models"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "file_size",
+          "field": "file_size",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the uploaded file's size",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "digest",
+          "field": "digest",
+          "type": "varchar(64)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "of the uploaded file: the same one sent twice is one copy",
+          "read_by": [
+            "farm/health",
+            "monitoring"
+          ],
+          "shown_at": [
+            "farm/health",
+            "monitoring"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_prescription_copies_file",
+          "kind": "unique",
+          "fields": [
+            "treatment",
+            "digest"
+          ],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm:treatment_copy",
+              "url_names": [
+                "farm:treatment_copy"
+              ],
+              "routes": [
+                "/operations/health/treatments/<uuid:pk>/prescription/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger): a corrected prescription is another copy beside the first"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger): prescriptions are kept for at least five years (restkontrollforskriften § 8)"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.health.views.treatments",
+              "url_names": [
+                "farm:treatments"
+              ],
+              "routes": [
+                "/operations/health/treatments/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.health.views.treatment_copy",
+              "url_names": [
+                "farm:treatment_copy"
+              ],
+              "routes": [
+                "/operations/health/treatments/<uuid:pk>/prescription/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.health.views.prescription_file",
+              "url_names": [
+                "farm:prescription_file"
+              ],
+              "routes": [
+                "/operations/health/prescriptions/<int:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "PrescriptionCopyForm",
+          "module": "farm.forms.health",
+          "fields": {
+            "file": ""
+          }
+        }
+      ],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_data_access.py",
+        "core/tests_log_said.py",
+        "farm/tests/test_prescription_copy.py"
       ]
     },
     {
@@ -31864,6 +32422,7 @@
             "experiments",
             "farm",
             "farm/feeding",
+            "farm/health",
             "farm/models",
             "farm/resources",
             "farm/stock",
@@ -32012,6 +32571,7 @@
             "farm/feeding",
             "farm/handling",
             "farm/harvest",
+            "farm/health",
             "farm/resources",
             "farm/stock"
           ],
@@ -33026,6 +33586,7 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "sedated_with": "",
             "sample_count": "",
             "sample_weight_kg": "",
             "avg_weight_g": "",
@@ -33042,6 +33603,8 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "course_goes_on": "",
+            "course_by": "",
             "reason": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
@@ -33067,6 +33630,8 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "course_goes_on": "",
+            "course_by": "",
             "remainder_avg_weight_g": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
@@ -33431,6 +33996,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "experiments",
             "farm/handling",
             "farm/harvest",
@@ -33444,6 +34010,7 @@
             "reports/compute"
           ],
           "shown_at": [
+            "config",
             "experiments",
             "farm/handling",
             "farm/harvest",
@@ -33996,6 +34563,7 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "sedated_with": "",
             "sample_count": "",
             "sample_weight_kg": "",
             "avg_weight_g": "",
@@ -34012,6 +34580,8 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "course_goes_on": "",
+            "course_by": "",
             "reason": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
@@ -34037,6 +34607,8 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "course_goes_on": "",
+            "course_by": "",
             "remainder_avg_weight_g": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
@@ -34204,6 +34776,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "farm/tests/test_sedation.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_stock.py",
@@ -37140,6 +37713,7 @@
             "experiments",
             "farm",
             "farm/calculator",
+            "farm/health",
             "farm/models",
             "hr",
             "inventory",
@@ -37162,6 +37736,7 @@
             "experiments",
             "farm",
             "farm/calculator",
+            "farm/health",
             "hr",
             "inventory",
             "messaging",
@@ -39488,6 +40063,642 @@
     },
     {
       "app": "farm",
+      "model": "TreatmentEffect",
+      "table": "treatment_effects",
+      "description": "How a treatment worked, as somebody judged it: the result, injuries and the conclusion, each word kept.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "treatment_id",
+          "field": "treatment",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "treatments",
+            "model": "farm.Treatment",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the treatment whose row opened the dialog",
+          "read_by": [
+            "farm",
+            "farm/models"
+          ],
+          "shown_at": [
+            "farm"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "evaluated_on",
+          "field": "evaluated_on",
+          "type": "date",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentEffectForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "evaluated_by",
+          "field": "evaluated_by",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentEffectForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "result",
+          "field": "result",
+          "type": "varchar(10)",
+          "null": false,
+          "choices": [
+            "good",
+            "poor",
+            "none",
+            "unknown"
+          ],
+          "link": null,
+          "on_form": [
+            "TreatmentEffectForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health",
+            "farm/models"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "injuries",
+          "field": "injuries",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentEffectForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "conclusion",
+          "field": "conclusion",
+          "type": "text",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentEffectForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_treatment_effects_result",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatment_effects_by",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatment_effects_conclusion",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm:treatment_effect",
+              "url_names": [
+                "farm:treatment_effect"
+              ],
+              "routes": [
+                "/operations/health/treatments/<uuid:pk>/effect/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger): a later look is another word, and the latest counts"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger): it stays with its treatment"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.health.views.treatments",
+              "url_names": [
+                "farm:treatments"
+              ],
+              "routes": [
+                "/operations/health/treatments/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.health.views.treatment_effect",
+              "url_names": [
+                "farm:treatment_effect"
+              ],
+              "routes": [
+                "/operations/health/treatments/<uuid:pk>/effect/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "TreatmentEffectForm",
+          "module": "farm.forms.health",
+          "fields": {
+            "evaluated_on": "",
+            "evaluated_by": "",
+            "result": "",
+            "injuries": "",
+            "conclusion": ""
+          }
+        }
+      ],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_data_access.py",
+        "core/tests_log_said.py",
+        "farm/tests/test_treatment_effect.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "TreatmentMove",
+      "table": "treatment_moves",
+      "description": "What was said of a course when its fish were moved in the middle of it: whether it goes on there, and who goes on with it.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "treatment_id",
+          "field": "treatment",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "treatments",
+            "model": "farm.Treatment",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the course the fish were on when they were moved (farm/health/courses.py)",
+          "read_by": [
+            "farm",
+            "farm/health",
+            "farm/models",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/health",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "operation_id",
+          "field": "operation",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "stock_operations",
+            "model": "farm.StockOperation",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the move that asked",
+          "read_by": [
+            "farm",
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "unit_id",
+          "field": "unit",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "tanks",
+            "model": "farm.Tank",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "a unit the move put the fish in",
+          "read_by": [
+            "farm",
+            "farm/health",
+            "farm/models",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/health",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "goes_on",
+          "field": "goes_on",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TransferForm.course_goes_on",
+            "GradingForm.course_goes_on"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/health",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "core",
+            "farm/health",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "carried_on_by",
+          "field": "carried_on_by",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TransferForm.course_by",
+            "GradingForm.course_by"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm/health",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_treatment_moves_once",
+          "kind": "unique",
+          "fields": [
+            "treatment",
+            "operation",
+            "unit"
+          ],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatment_moves_by",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm:stock_transfer",
+              "url_names": [
+                "farm:stock_transfer"
+              ],
+              "routes": [
+                "/operations/units/<uuid:pk>/transfer/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm:stock_grading",
+              "url_names": [
+                "farm:stock_grading"
+              ],
+              "routes": [
+                "/operations/units/<uuid:pk>/grading/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger): an answer that was wrong is the move voided and entered again"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger): it stays with its move, and counts for nothing once that is voided"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.health.views.treatments",
+              "url_names": [
+                "farm:treatments"
+              ],
+              "routes": [
+                "/operations/health/treatments/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.views.production_units",
+              "url_names": [
+                "farm:production_units"
+              ],
+              "routes": [
+                "/operations/units/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.records.stock_records",
+              "url_names": [
+                "farm:stock_records"
+              ],
+              "routes": [
+                "/operations/units/records/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "What the move of fish in the middle of a course of medicine asks: whether it goes on in the unit they come to, and who goes on with it (farm/health/courses.py).",
+      "forms": [
+        {
+          "form": "TransferForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "token": "",
+            "batch": "",
+            "date": "",
+            "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
+            "course_goes_on": "",
+            "course_by": "",
+            "reason": "",
+            "over_capacity_ack": "",
+            "size_mix_ack": "",
+            "water_type_ack": "",
+            "fallow_ack": ""
+          }
+        },
+        {
+          "form": "GradingForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "token": "",
+            "batch": "",
+            "date": "",
+            "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
+            "course_goes_on": "",
+            "course_by": "",
+            "remainder_avg_weight_g": "",
+            "over_capacity_ack": "",
+            "size_mix_ack": "",
+            "water_type_ack": "",
+            "fallow_ack": ""
+          }
+        }
+      ],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_data_access.py",
+        "core/tests_log_said.py",
+        "farm/tests/plain_holds.py",
+        "farm/tests/test_course_moves.py",
+        "farm/tests/test_planned_treatment.py",
+        "farm/tests/test_withdrawal_gate.py"
+      ]
+    },
+    {
+      "app": "farm",
       "model": "Treatment_units",
       "table": "treatment_units",
       "description": "Which units each treatment was given in.",
@@ -39569,6 +40780,26 @@
               ],
               "routes": [
                 "/operations/health/treatments/new/"
+              ]
+            },
+            {
+              "how": "m2m",
+              "label": "field units of TreatmentForm: farm.health.views.record_lice_count",
+              "url_names": [
+                "farm:lice_record"
+              ],
+              "routes": [
+                "/operations/health/lice/new/"
+              ]
+            },
+            {
+              "how": "m2m",
+              "label": "field units of TreatmentForm: farm:stock_weighing",
+              "url_names": [
+                "farm:stock_weighing"
+              ],
+              "routes": [
+                "/operations/units/<uuid:pk>/weighing/"
               ]
             },
             {
@@ -39874,7 +41105,9 @@
             "on_delete": "PROTECT"
           },
           "on_form": [
-            "TreatmentForm"
+            "TreatmentForm",
+            "LiceCountForm.sedated_with",
+            "WeighingForm.sedated_with"
           ],
           "how": "form",
           "why": "",
@@ -39896,6 +41129,7 @@
             "farm/handling",
             "farm/health",
             "farm/resources",
+            "farm/stock",
             "inventory",
             "reports/compute"
           ],
@@ -39938,6 +41172,26 @@
           "unseen": ""
         },
         {
+          "name": "sampled_for",
+          "field": "sampled_for",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "lice_count",
+            "weighing"
+          ],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "farm/models"
+          ],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "start_date",
           "field": "start_date",
           "type": "date",
@@ -39950,23 +41204,23 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "farm",
             "farm/handling",
             "farm/health",
             "farm/management/commands",
             "farm/models",
             "farm/resources",
-            "farm/water",
             "inventory",
             "reports",
             "reports/compute"
           ],
           "shown_at": [
+            "config",
             "farm",
             "farm/handling",
             "farm/health",
             "farm/resources",
-            "farm/water",
             "inventory",
             "reports/compute"
           ],
@@ -40040,6 +41294,25 @@
             "model": "auth.User",
             "on_delete": "PROTECT"
           },
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "effect_asked",
+          "field": "effect_asked",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
           "on_form": [],
           "how": "system",
           "why": "not editable: set by the code",
@@ -40220,6 +41493,58 @@
             "farm",
             "farm/health",
             "inventory"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "withdrawal_degree_days",
+          "field": "withdrawal_degree_days",
+          "type": "numeric(7, 1)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/health",
+            "farm/models",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/health",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "withdrawal_days",
+          "field": "withdrawal_days",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/health",
+            "farm/models",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/health",
+            "farm/stock"
           ],
           "unread": "",
           "unseen": ""
@@ -40440,7 +41765,9 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "TreatmentForm"
+            "TreatmentForm",
+            "LiceCountForm",
+            "WeighingForm"
           ],
           "how": "form",
           "why": "",
@@ -40533,6 +41860,12 @@
           "conditional": false
         },
         {
+          "name": "chk_treatments_sampled_for",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_treatments_dates",
           "kind": "check",
           "fields": [],
@@ -40576,6 +41909,12 @@
         },
         {
           "name": "chk_treatments_dose_positive",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_prescribed_withdrawal",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -40629,6 +41968,26 @@
               ],
               "routes": [
                 "/operations/health/treatments/new/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.health.views.record_lice_count",
+              "url_names": [
+                "farm:lice_record"
+              ],
+              "routes": [
+                "/operations/health/lice/new/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm:stock_weighing",
+              "url_names": [
+                "farm:stock_weighing"
+              ],
+              "routes": [
+                "/operations/units/<uuid:pk>/weighing/"
               ]
             },
             {
@@ -40746,6 +42105,8 @@
             "outside_reference": "",
             "prescribed_by": "",
             "prescription_ref": "",
+            "withdrawal_degree_days": "",
+            "withdrawal_days": "",
             "vet": "",
             "health_event": "",
             "partial_reason": "",
@@ -40758,6 +42119,36 @@
           "module": "farm.forms.health",
           "fields": {
             "end_date": ""
+          }
+        },
+        {
+          "form": "LiceCountForm",
+          "module": "farm.forms.health",
+          "fields": {
+            "unit": "",
+            "date": "",
+            "fish_counted": "",
+            "adult_females": "",
+            "mobile": "",
+            "attached": "",
+            "notes": "",
+            "sedated_with": "",
+            "token": ""
+          }
+        },
+        {
+          "form": "WeighingForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "token": "",
+            "batch": "",
+            "date": "",
+            "notes": "",
+            "sedated_with": "",
+            "sample_count": "",
+            "sample_weight_kg": "",
+            "avg_weight_g": "",
+            "weight_source": ""
           }
         }
       ],
@@ -40795,21 +42186,27 @@
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_health.py",
         "farm/tests/test_last_day_confirmed.py",
+        "farm/tests/test_late_treatment.py",
         "farm/tests/test_loss_causes.py",
         "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_overview_asks.py",
         "farm/tests/test_partial_treatment.py",
+        "farm/tests/test_planned_treatment.py",
+        "farm/tests/test_prescribed_withdrawal.py",
         "farm/tests/test_random_farms.py",
         "farm/tests/test_reads_of_the_days_asked.py",
         "farm/tests/test_second_approval_said_first.py",
+        "farm/tests/test_sedation.py",
         "farm/tests/test_state_after_save.py",
         "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_dose.py",
+        "farm/tests/test_treatment_effect.py",
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_record.py",
         "farm/tests/test_treatment_source.py",
+        "farm/tests/test_withdrawal_cases.py",
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
@@ -44684,21 +46081,12 @@
           "how": "computed",
           "why": "what the withdrawal guard found and the person was shown, stored when they went on",
           "read_by": [
-            "config",
             "farm/handling",
-            "farm/health",
-            "farm/management/commands",
-            "farm/templatetags",
-            "monitoring",
-            "monitoring/templatetags"
+            "farm/health"
           ],
           "shown_at": [
-            "config",
             "farm/handling",
-            "farm/health",
-            "farm/templatetags",
-            "monitoring",
-            "monitoring/templatetags"
+            "farm/health"
           ],
           "unread": "",
           "unseen": ""
@@ -44706,7 +46094,7 @@
         {
           "name": "reason",
           "field": "reason",
-          "type": "varchar(500)",
+          "type": "text",
           "null": false,
           "choices": [],
           "link": null,
@@ -44962,6 +46350,8 @@
         "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_mortality_round.py",
+        "farm/tests/test_prescribed_withdrawal.py",
+        "farm/tests/test_withdrawal_cases.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery_after.py",
@@ -44973,6 +46363,731 @@
         "farm/tests/test_withdrawal_on_screen.py",
         "farm/tests/test_withdrawal_shared_unit.py",
         "experiments/tests/test_withdrawal_words_stored.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "WithdrawalCaseStep",
+      "table": "withdrawal_case_steps",
+      "description": "What was done about fish that left for food inside a medicine withdrawal: who was told and when, and what became of the fish.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "operation_id",
+          "field": "operation",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "stock_operations",
+            "model": "farm.StockOperation",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the harvest or the delivery whose row or chip opened the dialog",
+          "read_by": [
+            "farm",
+            "farm/health",
+            "farm/models"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "receiver_told",
+          "field": "receiver_told",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WithdrawalCaseForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm"
+          ],
+          "shown_at": [
+            "farm"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "receiver_told_at",
+          "field": "receiver_told_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WithdrawalCaseForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm"
+          ],
+          "shown_at": [
+            "farm"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "vet_told",
+          "field": "vet_told",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WithdrawalCaseForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm"
+          ],
+          "shown_at": [
+            "farm"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "vet_told_at",
+          "field": "vet_told_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WithdrawalCaseForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm"
+          ],
+          "shown_at": [
+            "farm"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "authority_told",
+          "field": "authority_told",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WithdrawalCaseForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm"
+          ],
+          "shown_at": [
+            "farm"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "authority_told_at",
+          "field": "authority_told_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WithdrawalCaseForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm"
+          ],
+          "shown_at": [
+            "farm"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "not_told",
+          "field": "not_told",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WithdrawalCaseForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "outcome",
+          "field": "outcome",
+          "type": "varchar(10)",
+          "null": false,
+          "choices": [
+            "stopped",
+            "recalled",
+            "to_food",
+            "held",
+            "other"
+          ],
+          "link": null,
+          "on_form": [
+            "WithdrawalCaseForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "note",
+          "field": "note",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WithdrawalCaseForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_withdrawal_case_steps_receiver_told",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_withdrawal_case_steps_vet_told",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_withdrawal_case_steps_authority_told",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_withdrawal_case_steps_outcome",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_withdrawal_case_steps_other",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_withdrawal_case_steps_says",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm:withdrawal_case",
+              "url_names": [
+                "farm:withdrawal_case"
+              ],
+              "routes": [
+                "/operations/health/withdrawal-cases/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger): a later word is a new step"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger)"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.stock.views.production_units",
+              "url_names": [
+                "farm:production_units"
+              ],
+              "routes": [
+                "/operations/units/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.records.stock_records",
+              "url_names": [
+                "farm:stock_records"
+              ],
+              "routes": [
+                "/operations/units/records/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.harvest.views.harvests",
+              "url_names": [
+                "farm:harvests"
+              ],
+              "routes": [
+                "/operations/harvests/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.health.views.withdrawal_case",
+              "url_names": [
+                "farm:withdrawal_case"
+              ],
+              "routes": [
+                "/operations/health/withdrawal-cases/<uuid:pk>/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.views.batch_details",
+              "url_names": [
+                "farm:stock_batch"
+              ],
+              "routes": [
+                "/operations/units/batch/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "WithdrawalCaseForm",
+          "module": "farm.forms.health",
+          "fields": {
+            "receiver_told": "",
+            "receiver_told_at": "",
+            "vet_told": "",
+            "vet_told_at": "",
+            "authority_told": "",
+            "authority_told_at": "",
+            "not_told": "",
+            "outcome": "",
+            "note": ""
+          }
+        }
+      ],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_data_access.py",
+        "core/tests_log_said.py",
+        "farm/tests/test_withdrawal_cases.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "WithdrawalCase",
+      "table": "withdrawal_cases",
+      "description": "The harvests for food and live deliveries found inside a medicine withdrawal after the fish had left.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "opened_at",
+          "field": "opened_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "set when saved",
+          "read_by": [
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "opened_by_id",
+          "field": "opened_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "computed",
+          "why": "what was found when it was found: the withdrawal, its end and who wrote what brought the fish inside",
+          "read_by": [
+            "core"
+          ],
+          "shown_at": [
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "operation_id",
+          "field": "operation",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "stock_operations",
+            "model": "farm.StockOperation",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "computed",
+          "why": "what was found when it was found: the withdrawal, its end and who wrote what brought the fish inside",
+          "read_by": [
+            "config",
+            "farm",
+            "farm/handling",
+            "farm/health",
+            "farm/models"
+          ],
+          "shown_at": [
+            "config",
+            "farm",
+            "farm/handling",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "batch_id",
+          "field": "batch",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "batches",
+            "model": "farm.Batch",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "computed",
+          "why": "what was found when it was found: the withdrawal, its end and who wrote what brought the fish inside",
+          "read_by": [
+            "farm",
+            "farm/handling",
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/handling",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "source",
+          "field": "source",
+          "type": "varchar(80)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "what was found when it was found: the withdrawal, its end and who wrote what brought the fish inside",
+          "read_by": [
+            "farm/handling",
+            "farm/health",
+            "farm/models"
+          ],
+          "shown_at": [
+            "farm/handling",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "until",
+          "field": "until",
+          "type": "date",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "what was found when it was found: the withdrawal, its end and who wrote what brought the fish inside",
+          "read_by": [
+            "farm/handling",
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/handling",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "approximate",
+          "field": "approximate",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "what was found when it was found: the withdrawal, its end and who wrote what brought the fish inside",
+          "read_by": [
+            "farm/handling",
+            "farm/health"
+          ],
+          "shown_at": [
+            "farm/handling",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_withdrawal_cases_once",
+          "kind": "unique",
+          "fields": [
+            "operation",
+            "batch",
+            "source"
+          ],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "never entered: opened with the withdrawal guard's question when a person goes on past it, and by the daily check (manage.py check_withdrawal --open-cases) for what came inside without a person's write"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger): what was found stays as it was; what its end is now is worked out on read"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only (a database trigger): it stays on its harvest for good"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.stock.views.production_units",
+              "url_names": [
+                "farm:production_units"
+              ],
+              "routes": [
+                "/operations/units/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.records.stock_records",
+              "url_names": [
+                "farm:stock_records"
+              ],
+              "routes": [
+                "/operations/units/records/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.harvest.views.harvests",
+              "url_names": [
+                "farm:harvests"
+              ],
+              "routes": [
+                "/operations/harvests/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.health.views.withdrawal_case",
+              "url_names": [
+                "farm:withdrawal_case"
+              ],
+              "routes": [
+                "/operations/health/withdrawal-cases/<uuid:pk>/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.views.batch_details",
+              "url_names": [
+                "farm:stock_batch"
+              ],
+              "routes": [
+                "/operations/units/batch/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "A harvest for food or a live delivery found inside a medicine withdrawal after the fish had left. It stands on the harvest's row, both overviews and the Control centre until what was done is written (farm/health/cases.py).",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_data_access.py",
+        "core/tests_log_said.py",
+        "farm/tests/test_withdrawal_cases.py"
       ]
     },
     {
@@ -53206,6 +55321,7 @@
           "read_by": [
             "experiments",
             "farm/handling",
+            "farm/health",
             "farm/models",
             "farm/stock",
             "inventory",
@@ -53214,6 +55330,7 @@
           "shown_at": [
             "experiments",
             "farm/handling",
+            "farm/health",
             "farm/stock",
             "inventory",
             "reports/compute"
@@ -53239,6 +55356,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "experiments",
             "farm/handling",
             "farm/harvest",
@@ -53251,6 +55369,7 @@
             "reports/compute"
           ],
           "shown_at": [
+            "config",
             "experiments",
             "farm/handling",
             "farm/harvest",
@@ -55719,14 +57838,11 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "core",
             "knowledge",
             "knowledge/models",
-            "knowledge/resources",
-            "sensors-ingest/src"
+            "knowledge/resources"
           ],
           "shown_at": [
-            "core",
             "knowledge",
             "knowledge/resources"
           ],
@@ -55745,13 +57861,12 @@
           "why": "read from the uploaded file when it is saved (knowledge/extraction.py)",
           "read_by": [
             "knowledge",
-            "knowledge/resources",
-            "knowledge/widgets"
+            "knowledge/models",
+            "knowledge/resources"
           ],
           "shown_at": [
             "knowledge",
-            "knowledge/resources",
-            "knowledge/widgets"
+            "knowledge/resources"
           ],
           "unread": "",
           "unseen": ""
@@ -62816,23 +64931,10 @@
           ],
           "how": "form",
           "why": "",
-          "read_by": [
-            "farm",
-            "farm/calculator",
-            "farm/feeding",
-            "reports",
-            "reports/compute",
-            "sensors-ingest/src"
-          ],
-          "shown_at": [
-            "farm",
-            "farm/calculator",
-            "farm/feeding",
-            "reports",
-            "reports/compute"
-          ],
-          "unread": "",
-          "unseen": ""
+          "read_by": [],
+          "shown_at": [],
+          "unread": "elsewhere: the lice report made of it (reports/compute/lice.py)",
+          "unseen": "elsewhere: the lice report made of it: its page, print and file (reports/compute/lice.py)"
         }
       ],
       "constraints": [

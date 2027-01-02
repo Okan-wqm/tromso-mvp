@@ -252,7 +252,7 @@ class LinesOfTheProductTests(SimpleTestCase):
         """The sentences of ASKED are the code's own, and each of the code's that says an amount is among them: one worded anew
         would be shown with a point again."""
         said = (r'number|figure|said|exact|_above|times|number_format|floatformat|kilos|grams|fish_text|hours_text|both_text|'
-                r'asks_text|said_value|_plain')
+                r'asks_text|said_value|_plain|per_fish')
 
         def says_an_amount(value):
             return any(isinstance(call, ast.Call) and re.fullmatch(said, getattr(call.func, 'id', getattr(call.func, 'attr', '')))
@@ -260,6 +260,7 @@ class LinesOfTheProductTests(SimpleTestCase):
         with audit.source_language():
             found = {str(sentence): {'value', 'newer'} for sentence in RESULT_SAID.values()}
         for path, functions in (('farm/stock/unusual.py', '.*'), ('farm/water/unusual.py', '.*'), ('farm/health/dose.py', 'message'),
+                                ('farm/health/effect.py', '_lice_said'),
                                 ('farm/harvest/enough.py', 'asked'), ('farm/stock/services.py', '_.*_message'),
                                 ('farm/handling/check.py', 'fast_text'), ('farm/water/degree_days.py', 'missing_sentence'),
                                 ('farm/health/withdrawal.py', 'message')):

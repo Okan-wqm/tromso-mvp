@@ -15,10 +15,15 @@ from farm.feeding import read as feeding_read
 from farm.health import read as health_read
 from farm.health.withdrawal import WITHHELD
 from farm.models.handling import AcknowledgedWarning, WithdrawalAcknowledgement, WithdrawalWarning
+from farm.models.withdrawal_case import WithdrawalCase
 from farm.stock import read as stock_read
 
 from . import check
 from .withdrawal import harvest_from, leave_from
+
+
+# The rows that say what became of a withdrawal: gone past by a person, or found (farm/health/cases.py).
+CHANGED = (WithdrawalAcknowledgement, WithdrawalCase)
 
 
 def _key(source):
@@ -56,7 +61,7 @@ class _Named:
 
 
 def source_of(row):
-    return row.source if isinstance(row, WithdrawalAcknowledgement) else row.withdrawal_source
+    return row.source if isinstance(row, CHANGED) else row.withdrawal_source
 
 
 def unit_of(row, units=None):
@@ -89,10 +94,21 @@ def _fast(row, named, units):
                            (row.fasted_degree_days, row.required_degree_days))
 
 
+def _dated_before(row, named):
+    """Whether a harvest or a live delivery is dated before the withdrawal it was asked about began: as kept with it, and for a row of
+    before that was kept, by the first day of the course or the feeding (one whoever is looking may read)."""
+    source = named.of(row.withdrawal_source)
+    began = getattr(source, 'start_date', None) or getattr(source, 'date', None)
+    return row.dated_before or (began is not None and row.operation.date < began)
+
+
 def _held(row, named):
     """A withdrawal gone past with a handling: of a harvest or a live delivery in the words of the question; else (a
     transfer, a grading, a stocking) that it combined the fish with held fish."""
-    if row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS and row.batch_id in named.batches:
+    if row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS and _dated_before(row, named):
+        text = check.dated_before_text(named.batch(row.batch_id) if row.batch_id else _('the batch'), row.withdrawal_until,
+                                       row.withdrawal_approximate, row.operation.date, row.kind)
+    elif row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS and row.batch_id in named.batches:
         text = check.unsuitable_text(named.batches[row.batch_id].code, row.withdrawal_until, row.withdrawal_approximate,
                                      row.kind)
     elif row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS:
@@ -132,7 +148,7 @@ def told(rows, units=None):
     if not rows:
         return []
     named = _Named(rows)
-    return [(_changed(row, named) if isinstance(row, WithdrawalAcknowledgement)
+    return [(_changed(row, named) if isinstance(row, CHANGED)
              else _held(row, named) if row.warning == AcknowledgedWarning.WITHDRAWAL else _fast(row, named, units),
              source_of(row) if named.of(source_of(row)) is not None else '', _fed_unread(row, named)) for row in rows]
 

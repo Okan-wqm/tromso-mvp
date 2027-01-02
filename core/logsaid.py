@@ -227,10 +227,15 @@ _LENGTH = rf'{NUMBER} (?:degree-days?|days?)'
 _MARGIN = rf'{_LENGTH}(?: \+ {NUMBER} % safety margin = {_LENGTH})?'
 
 
+_LASTING = rf'(?:at most |at least |{NUMBER} to )?{NUMBER} (?:days?|minutes?)'
+
+
 def _length(text):
-    """"150 degree-days", "7 days" (farm.water.degree_days.degree_days_text, farm.health.withdrawal)."""
+    """"150 degree-days", "7 days" (farm.water.degree_days.degree_days_text, farm.health.withdrawal), "45 minutes"."""
     count, _space, unit = text.partition(' ')
     one = 1 if count == '1' else 2
+    if unit.startswith('minute'):
+        return ngettext('%(count)d minute', '%(count)d minutes', int(count)) % {'count': int(count)}
     if unit.startswith('degree'):
         return ngettext('%(count)s degree-day', '%(count)s degree-days', one) % {'count': count}
     return ngettext('%(count)d day', '%(count)d days', int(count)) % {'count': int(count)}
@@ -242,6 +247,23 @@ def _margin(text):
         'label': _length(found[1]), 'margin': found[2], 'used': _length(found[3])}
 
 
+def _stated(found):
+    """The dose and the length a withdrawal's product text is stated for (farm.health.product_text.text_of)."""
+    said = []
+    if found['dose']:
+        said.append(gettext('at most %(dose)s') % {
+            'dose': f"{found['dose']} {_word('farm.MedicineWithdrawal.dose_unit', found['unit'])}"})
+    if found['length']:
+        bound, count = re.fullmatch(rf'(at most |at least |{NUMBER} to )?(.*)', found['length']).groups()
+        length = _length(count)
+        if bound in ('at most ', 'at least '):
+            length = (gettext('at most %(length)s') if bound == 'at most ' else gettext('at least %(length)s')) % {'length': length}
+        elif bound:
+            length = gettext('%(least)s to %(length)s') % {'least': bound.partition(' ')[0], 'length': length}
+        said.append(gettext('for %(length)s') % {'length': length})
+    return ' '.join(said)
+
+
 def _withdrawal(found):
     """A withdrawal's rule (farm.health.withdrawal.Rule.text) and where it is from (farm.resources.medicine)."""
     rule = _margin(found['first'])
@@ -251,7 +273,10 @@ def _withdrawal(found):
         rule = gettext('%(rule)s (set by the vet: at least %(least)s)') % {'rule': rule, 'least': _length(found['least'])}
     elif found['vet']:
         rule = gettext('%(rule)s (set by the vet)') % {'rule': rule}
-    return gettext('%(withdrawal)s, from the product text') % {'withdrawal': rule} if found['product'] else rule
+    if found['product']:
+        rule = gettext('%(withdrawal)s, from the product text') % {'withdrawal': rule}
+    stated = _stated(found)
+    return gettext('%(withdrawal)s, given %(dose)s') % {'withdrawal': rule, 'dose': stated} if stated else rule
 
 
 _END, _MORE = r'(?=;|$)', r'(?=[,;]|$)'
@@ -296,7 +321,9 @@ def _lines():
         'Withdrawal': (
             (r'(?:(?<=^)|(?<=; ))Every species(?=: )', lambda found: gettext('Every species')),
             (rf'(?<=: )(?P<first>{_MARGIN})(?: or (?P<second>{_MARGIN}), whichever ends later)?'
-             rf'(?P<vet> \(set by the vet(?:: at least (?P<least>{_LENGTH}))?\))?(?P<product>, from the product text)?(?=;| \(|$)',
+             rf'(?P<vet> \(set by the vet(?:: at least (?P<least>{_LENGTH}))?\))?(?P<product>, from the product text)?'
+             rf'(?:, given (?=at most |for )(?:at most (?P<dose>{NUMBER}) (?P<unit>{_choices("farm.MedicineWithdrawal.dose_unit")}))? ?'
+             rf'(?:for (?P<length>{_LASTING}))?)?(?=;| \(|$)',
              _withdrawal)),
         'Suitable for': (
             (rf'(?<=: )(?P<stage>{_choices("farm.FeedSuitability.growth_stage")})(?=[,;]| \(|$)',

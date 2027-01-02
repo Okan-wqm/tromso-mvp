@@ -95,7 +95,10 @@ logistics (config/navigation.py:215-218).
   or a live delivery dated before today, on a day no withdrawal held the unit's fish, of fish a withdrawal holds TODAY
   is asked ("Held today by a medicine withdrawal of B-2026-001 (…): this harvest is dated …, before it, and is asked
   about and logged as critical."), stored and logged as critical, never refused: a harvest for food refused today and
-  entered again dated the day before the course looks like a late entry (core-fixes-6a-2 B6).
+  entered again dated the day before the course looks like a late entry (core-fixes-6a-2 B6). Its row says so ever after, on Harvested,
+  Stock records, Warnings gone past and in the files: "Held by a medicine withdrawal of B-2026-001 on the day it was recorded (…): this
+  harvest is dated …, before it.", never "Not suitable for harvest" (the law review's L2 of 02.01.2027; an older row by the first day of
+  its course).
 - **The earliest suitable day**: the later of the withdrawal's end and the first day the purge can be complete, and
   which of the two decides (farm/handling/check.py:40-44, 421-437). Of fish with no feeding on record it says "No feeding of
   these fish is recorded …: the fast is not checked", on the harvest plan, the production plans and the plan's dialog.

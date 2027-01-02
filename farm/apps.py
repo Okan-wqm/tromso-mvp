@@ -11,7 +11,7 @@ class FarmConfig(AppConfig):
         from .health.withdrawal import blockers_while_live, provider, weighed
         from .models import (
             Feed, FeedingRecord, MedicineWithdrawal, ProbeDay, ProbeDayClosing, SamplingPoint, Species, StockMovement,
-            StockOperation, System, Tank, Treatment, UnitSystemPeriod, WaterMeasurement, WithdrawalFloor,
+            StockOperation, System, Tank, Treatment, TreatmentMove, UnitSystemPeriod, WaterMeasurement, WithdrawalFloor,
         )
 
         # The water's staleness rules (farm/water/freshness.py) are read again after a row is saved and at every request.
@@ -40,13 +40,14 @@ class FarmConfig(AppConfig):
         deleted = {'is_deleted': lambda stored, new: ' '.join(blockers_while_live(stored, new))}
         loop = {'system': lambda stored, new: ' '.join(weighed(stored, {'system_id': new.system_id}, [stored.pk]))}
         withdrawal_gate.install({
-            Treatment: None, Treatment.units.through: None, FeedingRecord: None, WaterMeasurement: None,
+            Treatment: None, Treatment.units.through: None, TreatmentMove: None, FeedingRecord: None, WaterMeasurement: None,
             MedicineWithdrawal: None, StockOperation: None, StockMovement: None, Feed: ('feed_type',),
             Species: ('withdrawal_temperature_c',),
             SamplingPoint: ('is_active', 'inactive_since', 'kind', 'unit', 'system', 'equipment'),
             # the degree-days' facts and rules: a temperature probe's closed days and the days closed, the floors that
             # keep an end from moving earlier unasked, and the settings a probe day and the cap are worked out with
             ProbeDay: None, ProbeDayClosing: None, WithdrawalFloor: None, UnitSystemPeriod: None,
-            PlatformSettings: ('unknown_withdrawal_days', 'minimum_withdrawal_degree_days', 'sensor_day_hours',
-                               'sensor_hold_seconds', 'assumption_cap_days'),
+            PlatformSettings: ('unknown_withdrawal_days', 'minimum_withdrawal_degree_days', 'off_text_withdrawal_factor',
+                               'off_text_withdrawal_degree_days', 'sensor_day_hours', 'sensor_hold_seconds',
+                               'assumption_cap_days'),
         }, conditional={System: deleted, Tank: {**deleted, **loop}, Species: deleted, SamplingPoint: deleted})

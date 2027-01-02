@@ -183,7 +183,7 @@ records() {  # the next of the day's checks of the records, when its hour has co
   next=${checks_left%% *}
   case "$checks_left" in *' '*) checks_left=${checks_left#* } ;; *) checks_left= ;; esac
   case "$next" in
-    check_withdrawal) run check_withdrawal --check ;;                    # without it, it lists and never fails
+    check_withdrawal) run check_withdrawal --check --open-cases ;;       # without --check, it lists and never fails
     *) run "$next" ;;
   esac
 }

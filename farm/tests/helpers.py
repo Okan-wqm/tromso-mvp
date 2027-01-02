@@ -241,7 +241,15 @@ def brought(supplier=None):
 
 
 # The prescription of a prescription-only medicine, which every medicine is unless it says otherwise.
-PRESCRIBED = {'prescribed_by': 'Dr. Test', 'prescription_ref': 'RX-1'}
+# Its withdrawal is none (0), so that the product's alone counts, as most tests read it (test_prescribed_withdrawal.py: the two).
+NO_WITHDRAWAL_SAID = {'withdrawal_degree_days': Decimal(0)}
+PRESCRIBED = {'prescribed_by': 'Dr. Test', 'prescription_ref': 'RX-1', **NO_WITHDRAWAL_SAID}
+
+
+def not_asked_again():
+    """Inside it the same substance given again within the days is asked about nowhere: a question of its own (test_treatment_effect.py),
+    and most tests have one medicine."""
+    return mock.patch('farm.health.repeated.asked', return_value=[])
 
 
 def brought_data(supplier=None):

@@ -619,6 +619,12 @@ msgid "%(count)d min"
 msgstr "%(count)d dk"
 
 #, python-format
+msgid "%(count)d minute"
+msgid_plural "%(count)d minutes"
+msgstr[0] "%(count)d dakika"
+msgstr[1] "%(count)d dakika"
+
+#, python-format
 msgid "%(count)d more"
 msgid_plural "%(count)d more"
 msgstr[0] "%(count)d tane daha"
@@ -1109,6 +1115,12 @@ msgid "%(count)s good readings"
 msgstr "%(count)s geçerli ölçüm"
 
 #, python-format
+msgid "%(count)s harvest or delivery inside a withdrawal, not dealt with"
+msgid_plural "%(count)s harvests or deliveries inside a withdrawal, not dealt with"
+msgstr[0] "Arınma süresi içinde %(count)s hasat veya teslimat, gereği yapılmadı"
+msgstr[1] "Arınma süresi içinde %(count)s hasat veya teslimat, gereği yapılmadı"
+
+#, python-format
 msgid "%(count)s in all"
 msgstr "Toplam %(count)s"
 
@@ -1336,6 +1348,12 @@ msgstr[0] "%(count)s plan sayılmadı"
 msgstr[1] "%(count)s plan sayılmadı"
 
 #, python-format
+msgid "%(count)s planned treatment begins tomorrow"
+msgid_plural "%(count)s planned treatments begin tomorrow"
+msgstr[0] "yarın başlayan %(count)s planlı tedavi"
+msgstr[1] "yarın başlayan %(count)s planlı tedavi"
+
+#, python-format
 msgid "%(count)s probe to calibrate"
 msgid_plural "%(count)s probes to calibrate"
 msgstr[0] "Kalibre edilecek %(count)s prob"
@@ -1482,6 +1500,12 @@ msgid "%(count)s treatment waiting for its medicine"
 msgid_plural "%(count)s treatments waiting for their medicine"
 msgstr[0] "İlacını bekleyen %(count)s tedavi"
 msgstr[1] "İlacını bekleyen %(count)s tedavi"
+
+#, python-format
+msgid "%(count)s treatment without an evaluated effect"
+msgid_plural "%(count)s treatments without an evaluated effect"
+msgstr[0] "etkisi değerlendirilmemiş %(count)s tedavi"
+msgstr[1] "etkisi değerlendirilmemiş %(count)s tedavi"
 
 #, python-format
 msgid "%(count)s under maintenance"
@@ -2217,6 +2241,14 @@ msgid "%(label)s that lose their %(link)s"
 msgstr "%(label)s: “%(link)s” bağlantısı kalkar"
 
 #, python-format
+msgid "%(label)s × %(factor)s + %(margin)s %% safety margin = %(used)s"
+msgstr "%(label)s × %(factor)s + %%%(margin)s güvenlik payı = %(used)s"
+
+#, python-format
+msgid "%(label)s × %(factor)s = %(used)s"
+msgstr "%(label)s × %(factor)s = %(used)s"
+
+#, python-format
 msgid "%(label)s: last %(time)s"
 msgstr "%(label)s: son %(time)s"
 
@@ -2253,6 +2285,10 @@ msgid "%(late)s late"
 msgid_plural "%(late)s late"
 msgstr[0] "%(late)s geç"
 msgstr[1] "%(late)s geç"
+
+#, python-format
+msgid "%(least)s to %(length)s"
+msgstr "%(least)s ila %(length)s"
 
 #, python-format
 msgid ""
@@ -2351,6 +2387,10 @@ msgid "%(medicine)s (medicine)"
 msgstr "%(medicine)s (ilaç)"
 
 #, python-format
+msgid "%(medicine)s does not go on in %(unit)s: it was planned until %(end)s."
+msgstr "%(medicine)s, %(unit)s biriminde sürmüyor: %(end)s tarihine kadar planlanmıştı."
+
+#, python-format
 msgid "%(medicine)s for %(units)s"
 msgstr "%(units)s için %(medicine)s"
 
@@ -2363,6 +2403,10 @@ msgid "%(medicine)s for %(units)s, %(first)s to %(last)s."
 msgstr "%(units)s için %(medicine)s, %(first)s - %(last)s."
 
 #, python-format
+msgid "%(medicine)s goes on in %(unit)s until %(end)s, by %(name)s."
+msgstr "%(medicine)s, %(unit)s biriminde %(end)s tarihine kadar sürüyor, veren: %(name)s."
+
+#, python-format
 msgid "%(medicine)s has no strength (Reference data › Medicines)."
 msgstr "%(medicine)s için etken madde miktarı (kuvvet) yok (Referans verileri › İlaçlar)."
 
@@ -2373,6 +2417,10 @@ msgid ""
 msgstr ""
 "%(medicine)s için bit raporunda etken madde yok (Referans verileri › İlaçlar): %(date)s tarihli "
 "tedavi bildirilemez."
+
+#, python-format
+msgid "%(medicine)s in %(units)s, %(why)s"
+msgstr "%(units)s biriminde %(medicine)s, %(why)s"
 
 #, python-format
 msgid ""
@@ -2392,6 +2440,10 @@ msgid "%(medicine)s is given as %(administration)s."
 msgstr "%(medicine)s şu şekilde uygulanır: %(administration)s."
 
 #, python-format
+msgid "%(medicine)s is given in %(unit)s from %(start)s to %(end)s, by %(name)s."
+msgstr "%(medicine)s, %(unit)s biriminde %(start)s – %(end)s arasında verilir; veren: %(name)s."
+
+#, python-format
 msgid "%(medicine)s is given two units: say one."
 msgstr "%(medicine)s için iki birim verildi: birini seçin."
 
@@ -2400,8 +2452,20 @@ msgid "%(medicine)s is inactive: a new treatment takes an active medicine."
 msgstr "%(medicine)s pasif: yeni bir tedavi aktif bir ilaç alır."
 
 #, python-format
+msgid "%(medicine)s is not given in %(unit)s: it was planned from %(start)s to %(end)s."
+msgstr "%(medicine)s, %(unit)s biriminde verilmez: %(start)s – %(end)s arasında planlanmıştı."
+
+#, python-format
 msgid "%(medicine)s is not in stock: receive a delivery first."
 msgstr "%(medicine)s stokta yok: önce bir teslimat alın."
+
+#, python-format
+msgid ""
+"%(medicine)s is planned for these fish from %(start)s to %(end)s. Is it given to them in "
+"%(unit)s, and who gives it?"
+msgstr ""
+"%(medicine)s bu balıklar için %(start)s – %(end)s arasında planlandı. %(unit)s biriminde onlara "
+"verilecek mi ve kim verecek?"
 
 #, python-format
 msgid ""
@@ -2410,6 +2474,15 @@ msgid ""
 msgstr ""
 "%(medicine)s reçeteye tabidir ve reçete numarası belirtilmedi: tedavi kaydedilir ve tamamlanana "
 "kadar işaretli kalır."
+
+#, python-format
+msgid ""
+"%(medicine)s is prescription only, and the withdrawal on the prescription is not said: only the "
+"product’s is counted, which may be shorter. The treatment is saved and marked until it is "
+"completed."
+msgstr ""
+"%(medicine)s reçeteye tabidir ve reçetedeki arınma süresi belirtilmedi: yalnızca ürününki "
+"sayılır, o daha kısa olabilir. Tedavi kaydedilir ve tamamlanana kadar işaretli kalır."
 
 #, python-format
 msgid ""
@@ -2821,6 +2894,10 @@ msgid "%(replicate)s: the last day comes on or after the first day."
 msgstr "%(replicate)s: son gün ilk günde veya ondan sonra gelir."
 
 #, python-format
+msgid "%(rule)s (given otherwise than the product text says: at least %(least)s)"
+msgstr "%(rule)s (KÜB’de yazandan farklı verildi: en az %(least)s)"
+
+#, python-format
 msgid "%(rule)s (set by the vet)"
 msgstr "%(rule)s (veteriner belirledi)"
 
@@ -2847,6 +2924,12 @@ msgstr ""
 #, python-format
 msgid "%(said)s · %(left)s filtered away"
 msgstr "%(said)s · %(left)s tanesi filtre dışında"
+
+#, python-format
+msgid "%(said)s, %(after)s in the %(days)s day after."
+msgid_plural "%(said)s, %(after)s in the %(days)s days after."
+msgstr[0] "%(said)s, sonraki %(days)s günde %(after)s."
+msgstr[1] "%(said)s, sonraki %(days)s günde %(after)s."
 
 #, python-format
 msgid ""
@@ -3053,6 +3136,28 @@ msgstr "%(stay)s, %(date)s tarihinde gelmesi planlandı"
 #, python-format
 msgid "%(strength)s (%(grams)s g in a litre)"
 msgstr "%(strength)s (litrede %(grams)s g)"
+
+#, python-format
+msgid ""
+"%(substance)s was given to some of these fish %(count)s time within %(days)s days of this course:"
+" %(medicine)s in %(units)s, %(dates)s."
+msgid_plural ""
+"%(substance)s was given to some of these fish %(count)s times within %(days)s days of this "
+"course, the nearest %(medicine)s in %(units)s, %(dates)s."
+msgstr[0] ""
+"%(substance)s, bu tedaviye %(days)s günden yakın olarak bu balıkların bir kısmına %(count)s kez "
+"verildi: %(units)s biriminde %(medicine)s, %(dates)s."
+msgstr[1] ""
+"%(substance)s, bu tedaviye %(days)s günden yakın olarak bu balıkların bir kısmına %(count)s kez "
+"verildi; en yakını %(units)s biriminde %(medicine)s, %(dates)s."
+
+#, python-format
+msgid ""
+"%(substance)s was given to some of these fish in the last %(days)s days. The days are not shown: "
+"you may not see the fish of all its units."
+msgstr ""
+"%(substance)s, son %(days)s günde bu balıkların bir kısmına verildi. Günler gösterilmiyor: tüm "
+"birimlerindeki balıkları göremezsiniz."
 
 #, python-format
 msgid "%(summary)s (cleared %(cleared)s)"
@@ -3302,6 +3407,14 @@ msgid "%(total)s, by %(who)s, %(when)s"
 msgstr "%(total)s, %(who)s tarafından, %(when)s"
 
 #, python-format
+msgid "%(treatments)s. Say how each worked, before the same medicine is used again."
+msgstr "%(treatments)s. Aynı ilaç yeniden kullanılmadan önce her birinin nasıl etki ettiğini yazın."
+
+#, python-format
+msgid "%(treatments)s. See that the medicine is there and that whoever gives it knows the dose."
+msgstr "%(treatments)s. İlacın hazır olduğundan ve verecek kişinin dozu bildiğinden emin olun."
+
+#, python-format
 msgid "%(unit)s already has a count on %(date)s: void it first to correct it."
 msgstr "%(unit)s için %(date)s tarihinde zaten bir sayım var: düzeltmek için önce onu iptal edin."
 
@@ -3522,6 +3635,10 @@ msgid "%(unit)s · %(batch)s: %(fish)s fish at %(weight)s on %(date)s (%(start)s
 msgstr "%(unit)s · %(batch)s: %(date)s tarihinde %(weight)s ağırlığında %(fish)s balık (%(start)s)."
 
 #, python-format
+msgid "%(unit)s, dead: %(before)s in the %(days)s days before it, %(during)s on its own days"
+msgstr "%(unit)s, ölen: öncesindeki %(days)s günde %(before)s, tedavi günlerinde %(during)s"
+
+#, python-format
 msgid "%(unit)s, from %(place)s"
 msgstr "%(unit)s, %(place)s noktasından"
 
@@ -3530,8 +3647,36 @@ msgid "%(unit)s, from its system"
 msgstr "%(unit)s, sisteminden"
 
 #, python-format
+msgid ""
+"%(unit)s: %(females)s adult female and %(mobile)s mobile lice per fish on %(date)s; no count "
+"before it."
+msgstr ""
+"%(unit)s: %(date)s tarihinde balık başına %(females)s yetişkin dişi ve %(mobile)s hareketli bit; "
+"öncesinde sayım yok."
+
+#, python-format
+msgid ""
+"%(unit)s: %(females)s adult female and %(mobile)s mobile lice per fish on %(date)s; no count "
+"since it."
+msgstr ""
+"%(unit)s: %(date)s tarihinde balık başına %(females)s yetişkin dişi ve %(mobile)s hareketli bit; "
+"sonrasında sayım yok."
+
+#, python-format
 msgid "%(unit)s: %(fish)d fish counted on %(date)s, where the regulation asks for %(least)d in this week."
 msgstr "%(unit)s: %(date)s tarihinde %(fish)d balık sayıldı; yönetmelik bu hafta için %(least)d ister."
+
+#, python-format
+msgid ""
+"%(unit)s: adult female lice per fish %(females)s on %(date)s, %(females_now)s on %(date_now)s; "
+"mobile lice %(mobile)s, %(mobile_now)s."
+msgstr ""
+"%(unit)s: balık başına yetişkin dişi bit %(date)s tarihinde %(females)s, %(date_now)s tarihinde "
+"%(females_now)s; hareketli bit %(mobile)s, %(mobile_now)s."
+
+#, python-format
+msgid "%(unit)s: no sea-lice count before it or since."
+msgstr "%(unit)s: öncesinde de sonrasında da deniz biti sayımı yok."
 
 #, python-format
 msgid ""
@@ -3683,12 +3828,24 @@ msgid "%(when)s, to an address that was erased on request: %(reason)s"
 msgstr "%(when)s, talep üzerine silinmiş bir adrese: %(reason)s"
 
 #, python-format
+msgid "%(who)s told on %(when)s (%(name)s)"
+msgstr "%(who)s: %(when)s tarihinde haber verildi (%(name)s)"
+
+#, python-format
 msgid "%(who)s: %(part)s until %(day)s"
 msgstr "%(who)s: %(part)s, %(day)s tarihine kadar"
 
 #, python-format
+msgid "%(withdrawal)s on the prescription"
+msgstr "reçetede %(withdrawal)s"
+
+#, python-format
 msgid "%(withdrawal)s, from the product text"
 msgstr "%(withdrawal)s, KÜB’den"
+
+#, python-format
+msgid "%(withdrawal)s, given %(dose)s"
+msgstr "%(withdrawal)s, şöyle verildiğinde: %(dose)s"
 
 #, python-format
 msgid "(%(dose)s g/m³)"
@@ -3846,6 +4003,13 @@ msgid ""
 msgstr ""
 "En fazla %(limit)s büyüklüğünde bir PDF. Metni kaydedilirken sayfa sayfa okunur: arama için ve "
 "ileride yapay zekâ ajanları için."
+
+msgid ""
+"A PDF, or a photo of the paper (JPG or PNG), of up to 20 MB. It is kept for good: prescriptions "
+"are kept for at least five years (restkontrollforskriften § 8)."
+msgstr ""
+"Bir PDF ya da kâğıdın fotoğrafı (JPG veya PNG), en çok 20 MB. Kalıcı olarak saklanır: reçeteler "
+"en az beş yıl saklanır (restkontrollforskriften § 8)."
 
 msgid ""
 "A backup, its copy off the server or the care of the copies failed or is late, or this could not "
@@ -4632,6 +4796,21 @@ msgstr ""
 msgid "A measured temperature gives the ration for (hours)"
 msgstr "Ölçülen sıcaklığın rasyonu belirlediği süre (saat)"
 
+msgid ""
+"A medicine given in a larger dose, or for another length of time, than its product text says: how"
+" many times the withdrawal of the product text counts, rounded up. Regulation (EU) 2019/6, art. "
+"115 (Mattilsynet, Tilbakeholdelsestider): 1.5 for fish, and no less can be set. The withdrawal on"
+" the prescription counts when it is longer. 1.5 to 5; 1.5 until you set another. A change that "
+"would free fish held today, hold fish again or bring a recorded harvest inside a withdrawal asks "
+"first."
+msgstr ""
+"KÜB’de yazandan daha yüksek dozda veya farklı sürede verilen ilaç: KÜB’deki arınma süresinin kaç "
+"katı sayılacağı, yukarı yuvarlanır. (AB) 2019/6 sayılı tüzük, madde 115 (Mattilsynet, "
+"Tilbakeholdelsestider): balık için 1,5, daha azı ayarlanamaz. Reçetedeki arınma süresi daha "
+"uzunsa o sayılır. 1,5 ile 5 arası; siz başka bir değer belirleyene kadar 1,5. Bugün tutulan "
+"balıkları serbest bırakacak, balıkları yeniden tutacak veya kayıtlı bir hasadı arınma süresinin "
+"içine alacak bir değişiklik önce sorar."
+
 #, python-format
 msgid "A medicine has at most %(num)d row."
 msgid_plural "A medicine has at most %(num)d rows."
@@ -5172,6 +5351,22 @@ msgstr ""
 "sahibinin ayarı) ve bu onay henüz burada verilemiyor."
 
 msgid ""
+"A sedation is recorded as a treatment, and you may not record treatments: ask somebody who may to"
+" record it, and save this without it."
+msgstr ""
+"Sedasyon bir tedavi olarak kaydedilir ve sizin tedavi kaydetme yetkiniz yok: yetkisi olan "
+"birinden kaydetmesini isteyin ve bunu onsuz kaydedin."
+
+msgid ""
+"A sedative or an anaesthetic the fish were given for this. It is recorded as a treatment of the "
+"unit when you save, and the unit waits out its withdrawal before a harvest. One that is not in "
+"the list is added first on Setup › Reference data › Medicines, as an anaesthetic."
+msgstr ""
+"Balıklara bunun için verilen sakinleştirici ya da anestezik. Kaydettiğinizde birimin bir tedavisi"
+" olarak yazılır ve birim hasattan önce arınma süresini bekler. Listede olmayan bir ilaç önce "
+"Kurulum › Referans verileri › İlaçlar sayfasında anestezik olarak eklenir."
+
+msgid ""
 "A sensor device is offline when nothing came from it for this many of its expected intervals. 1 "
 "to 100; 3 until you set another."
 msgstr ""
@@ -5458,8 +5653,22 @@ msgstr ""
 "(değiştirilmediyse 180 gün ve 500 gün-derece); sonra balıklar serbest kalır. Arınma süresini "
 "bundan önce ekleyin."
 
+msgid ""
+"A treatment with the same active substance as one some of the same fish had within so many days "
+"is asked about before it is saved, because each repeat selects for the lice or bacteria that "
+"survived. It never stops a treatment, and vaccines and sedatives are not asked about. No rule "
+"gives a number: agree it with the vet. 1 to 730; 90 until you set another."
+msgstr ""
+"Aynı balıkların bir kısmının bu kadar gün içinde aldığı etkin maddeyle yapılan tedavi "
+"kaydedilmeden önce sorulur, çünkü her tekrar hayatta kalan bit veya bakterileri seçer. Tedaviyi "
+"hiçbir zaman durdurmaz; aşılar ve sakinleştiriciler sorulmaz. Hiçbir kural bir sayı vermez: "
+"veterinerle kararlaştırın. 1–730; siz değiştirene kadar 90."
+
 msgid "A treatment without a medicine has no medicine to come from anywhere."
 msgstr "İlaçsız bir tedavinin bir yerden gelen ilacı yoktur."
+
+msgid "A treatment without a medicine has no prescription."
+msgstr "İlaçsız bir tedavinin reçetesi olmaz."
 
 msgid "A treatment without a medicine names none."
 msgstr "İlaçsız bir tedavi ilaç belirtmez."
@@ -6189,6 +6398,9 @@ msgstr "Alarmlar"
 
 msgid "Alive"
 msgstr "Canlı"
+
+msgid "Alive at the receiver, who holds them until the withdrawal has ended"
+msgstr "Alıcıda canlı; alıcı arınma süresi bitene kadar tutuyor"
 
 msgid "Alk."
 msgstr "Alk."
@@ -7095,6 +7307,9 @@ msgstr ""
 "Oksijen ölçerin gösterdiği gibi; oksijen verilirken %100'ün üstünde. Sıcaklıkla birlikte, "
 "girilmezse mg/L hesaplanır."
 
+msgid "As expected"
+msgstr "Beklendiği gibi"
+
 msgid "As filed"
 msgstr "Sunulduğu gibi"
 
@@ -7138,6 +7353,11 @@ msgstr "%(at)s itibarıyla, %(seconds)s saniyede bir güncellenir."
 
 msgid "As prescribed, in mg of the active substance or in mL of the medicine."
 msgstr "Reçetede yazdığı gibi: etken maddenin mg’ı ya da ilacın mL’si olarak."
+
+msgid "As recorded now it is inside no withdrawal: the treatment was voided, or its end moved."
+msgstr ""
+"Şu anki kayıtlara göre hiçbir arınma süresinin içinde değil: tedavi iptal edildi veya bitişi "
+"değişti."
 
 msgid "As set on the site (Company › Sites)."
 msgstr "Sahada ayarlandığı gibi (Şirket › Sahalar)."
@@ -8083,6 +8303,9 @@ msgstr "Kalibrasyonlar, kanal oluşturulduktan sonra eklenebilir."
 msgid "Calibrations can be added once the equipment is created."
 msgstr "Kalibrasyonlar ekipman oluşturulduktan sonra eklenebilir."
 
+msgid "Called back from the market"
+msgstr "Piyasadan geri çağrıldı"
+
 msgid "Can be brought back"
 msgstr "Geri getirilebilir"
 
@@ -8132,6 +8355,9 @@ msgstr "Kanibalizm"
 
 msgid "Cannot be evaluated"
 msgstr "Değerlendirilemiyor"
+
+msgid "Cannot be said"
+msgstr "Söylenemez"
 
 #, python-format
 msgid "Cannot be worked out: %(why)s."
@@ -8504,6 +8730,9 @@ msgstr "Bir parti seçin"
 
 msgid "Choose a conversation"
 msgstr "Bir konuşma seçin"
+
+msgid "Choose a day from the first day of the treatment until today."
+msgstr "Tedavinin ilk gününden bugüne kadar bir gün seçin."
 
 #, python-format
 msgid "Choose a feeder on the site of %(unit)s."
@@ -9036,6 +9265,9 @@ msgstr "Tamamlama notu, görev yeniden açıldığında korundu"
 msgid "Composition as fed"
 msgstr "Verildiği hâliyle bileşim"
 
+msgid "Conclusion"
+msgstr "Sonuç"
+
 msgid "Concrete"
 msgstr "Beton"
 
@@ -9239,6 +9471,9 @@ msgstr "Şu olarak kopyala"
 
 msgid "Copy as a new experiment"
 msgstr "Yeni deney olarak kopyala"
+
+msgid "Copy of the prescription"
+msgstr "Reçetenin kopyası"
 
 msgid "Copy the plan"
 msgstr "Planı kopyala"
@@ -9445,6 +9680,9 @@ msgstr "Sayılır"
 msgid "Counts as a probe day"
 msgstr "Sensör günü olarak sayılır"
 
+msgid "Course under way"
+msgstr "Süren tedavi"
+
 msgid "Covered (seconds)"
 msgstr "Kapsanan süre (saniye)"
 
@@ -9618,6 +9856,9 @@ msgstr "Teslimatın tarihi o gün veya daha önce olmalı. Her biri günlük kay
 
 msgid "Date the delivery on or before that day. Until then the store is short of it."
 msgstr "Teslimatın tarihi o gün veya daha önce olmalı. O zamana kadar depoda eksik görünür."
+
+msgid "Dated before the withdrawal"
+msgstr "Arınma süresinden önceki tarihli"
 
 msgid "Dated today or later now:"
 msgstr "Şu anda bugün ya da daha sonraki tarihli olanlar:"
@@ -10577,6 +10818,13 @@ msgid ""
 "reached."
 msgstr "Bir sensör alarm kuralının her devreye girişi: ne zaman başlayıp bittiği ve ulaşılan en uç değer."
 
+msgid ""
+"Each time selects for the lice or bacteria that survived the last: is it what the vet wants, "
+"knowing how the last one worked?"
+msgstr ""
+"Her seferinde bir öncekinden sağ kalan bit veya bakteriler seçilir: veteriner, sonuncunun nasıl "
+"etki ettiğini bilerek bunu mu istiyor?"
+
 msgid "Each treatment can be listed once."
 msgstr "Her tedavi yalnızca bir kez listelenebilir."
 
@@ -10702,6 +10950,16 @@ msgstr "Ayarları düzenle"
 
 msgid "Edit the unit"
 msgstr "Birimi düzenle"
+
+msgid "Effect"
+msgstr "Etki"
+
+msgid "Effect not evaluated"
+msgstr "Etkisi değerlendirilmedi"
+
+#, python-format
+msgid "Effect: %(result)s (%(date)s, %(name)s)"
+msgstr "Etki: %(result)s (%(date)s, %(name)s)"
 
 msgid "Efficiency"
 msgstr "Verim"
@@ -11075,6 +11333,15 @@ msgstr "Şimdiki tahmin · hedefe ulaşma"
 
 msgid "Estimated: the measured weight and the feed since, divided by the expected FCR"
 msgstr "Tahmini: ölçülen ağırlık ile o zamandan beri verilen yemin beklenen FCR’ye bölümü"
+
+msgid "Evaluate the effect"
+msgstr "Etkiyi değerlendir"
+
+msgid "Evaluated by"
+msgstr "Değerlendiren"
+
+msgid "Evaluated on"
+msgstr "Değerlendirme günü"
 
 msgid "Event"
 msgstr "Olay"
@@ -12179,6 +12446,9 @@ msgstr "Denizdeki bir üretim biriminde en çok balık"
 msgid "Fish injured"
 msgstr "Yaralı balık"
 
+msgid "Fish inside a withdrawal: what was done"
+msgstr "Arınma süresindeki balıklar: ne yapıldı"
+
 msgid "Fish involved"
 msgstr "Etkilenen balık"
 
@@ -12605,6 +12875,15 @@ msgstr "pH’ı NBS ölçeğine çeviren formül"
 
 msgid "Found at"
 msgstr "Bulunma zamanı"
+
+msgid "Found by"
+msgstr "Bulan"
+
+msgid "Found inside a medicine withdrawal"
+msgstr "İlaç arınma süresi içinde bulundu"
+
+msgid "Found inside a withdrawal"
+msgstr "Arınma süresi içinde bulunanlar"
 
 msgid "Found, not in the book"
 msgstr "Bulunan, kayıtta olmayan"
@@ -13081,6 +13360,10 @@ msgid "Given"
 msgstr "Verilen"
 
 #, python-format
+msgid "Given %(dose)s"
+msgstr "Veriliş: %(dose)s"
+
+#, python-format
 msgid "Given %(given)s"
 msgstr "Verilen %(given)s"
 
@@ -13109,6 +13392,38 @@ msgstr "Balıklar gelmeden önce verildi"
 
 msgid "Given for"
 msgstr "Ne için verildi"
+
+#, python-format
+msgid ""
+"Given in %(units)s; the fish came here on %(date)s. It does not go on here: it was planned until "
+"%(end)s."
+msgstr ""
+"%(units)s biriminde verildi; balıklar buraya %(date)s tarihinde geldi. Burada sürmüyor: %(end)s "
+"tarihine kadar planlanmıştı."
+
+#, python-format
+msgid "Given in %(units)s; the fish came here on %(date)s. It goes on here until %(end)s, by %(name)s."
+msgstr ""
+"%(units)s biriminde verildi; balıklar buraya %(date)s tarihinde geldi. Burada %(end)s tarihine "
+"kadar sürüyor, veren: %(name)s."
+
+#, python-format
+msgid ""
+"Given in %(units)s; the fish came here on %(date)s. It runs to %(end)s: nobody has said whether "
+"it goes on here."
+msgstr ""
+"%(units)s biriminde verildi; balıklar buraya %(date)s tarihinde geldi. %(end)s tarihine kadar "
+"sürüyor: burada sürüp sürmediğini kimse söylemedi."
+
+#, python-format
+msgid ""
+"Given in a larger dose or for another length than the text says, its withdrawal is %(factor)s "
+"times as long."
+msgstr "Metinde yazandan yüksek dozda veya farklı sürede verildiyse arınma süresi %(factor)s kat uzundur."
+
+#, python-format
+msgid "Given otherwise than the text says, it holds the fish for at least %(least)s."
+msgstr "Metinde yazandan farklı verildiyse balıkları en az %(least)s tutar."
 
 msgid "Given together with others, combination"
 msgstr "Başkalarıyla birlikte yapıldı, kombinasyon"
@@ -13277,6 +13592,13 @@ msgstr "HS⁻"
 
 msgid "Haemorrhage"
 msgstr "Kanama"
+
+msgid ""
+"Half a course can bring the illness back and make it resistant: ask the vet before it stops. The "
+"withdrawal follows the fish either way."
+msgstr ""
+"Yarım kalan tedavi hastalığı geri getirebilir ve dirençli yapabilir: durdurmadan önce veterinere "
+"sorun. Arınma süresi her iki durumda da balıklarla birlikte gider."
 
 msgid "Handed in for destruction"
 msgstr "İmha için teslim edildi"
@@ -13486,8 +13808,27 @@ msgstr "Yükseklik"
 msgid "Held back after wrong passwords"
 msgstr "Yanlış parolalardan sonra bekletildi"
 
+msgid "Held back: none went to food"
+msgstr "Alıkonuldu: hiçbiri gıdaya gitmedi"
+
 msgid "Held by a floor"
 msgstr "Bir tabanla bekletilenler"
+
+#, python-format
+msgid ""
+"Held by a medicine withdrawal of %(batch)s on the day it was recorded (%(end)s): this harvest is "
+"dated %(day)s, before it."
+msgstr ""
+"Kaydedildiği gün %(batch)s için bir ilaç arınma süresi sürüyordu (%(end)s): bu hasadın tarihi "
+"%(day)s, ondan önce."
+
+#, python-format
+msgid ""
+"Held by a medicine withdrawal of %(batch)s on the day it was recorded (%(end)s): this live "
+"delivery is dated %(day)s, before it."
+msgstr ""
+"Kaydedildiği gün %(batch)s için bir ilaç arınma süresi sürüyordu (%(end)s): bu canlı teslimatın "
+"tarihi %(day)s, ondan önce."
 
 #, python-format
 msgid ""
@@ -13621,6 +13962,13 @@ msgstr ""
 
 msgid "How a treatment counts it"
 msgstr "Bir tedavi bunu nasıl sayar"
+
+msgid ""
+"How a treatment worked, as somebody judged it: the result, injuries and the conclusion, each word"
+" kept."
+msgstr ""
+"Bir tedavinin nasıl etki ettiği, değerlendiren kişinin sözleriyle: sonuç, yaralanmalar ve varılan"
+" kanı; söylenen her şey saklanır."
 
 msgid "How a value is judged"
 msgstr "Bir değer nasıl değerlendirilir"
@@ -14167,6 +14515,9 @@ msgstr "Süresi dolduysa buradan yenisini isteyin:"
 msgid "If it is a company of another country, give the country on the Address tab."
 msgstr "Başka bir ülkenin şirketiyse ülkeyi Adres sekmesinde yazın."
 
+msgid "If it was never given, void the treatment instead."
+msgstr "Hiç verilmediyse bunun yerine tedaviyi geçersiz kılın."
+
 msgid "If the fish were harvested today:"
 msgstr "Balıklar bugün hasat edilseydi:"
 
@@ -14378,6 +14729,9 @@ msgstr "Enjeksiyon"
 msgid "Injured"
 msgstr "Yaralı"
 
+msgid "Injuries and deaths after it"
+msgstr "Sonrasındaki yaralanma ve ölümler"
+
 msgid "Injury"
 msgstr "Yaralanma"
 
@@ -14392,6 +14746,12 @@ msgid ""
 msgstr ""
 "İlaç arınma süresi içinde balık gıda için hasat edilemez: yalnızca imha edilir ya da silaja "
 "gönderilir ve bu kritik olarak günlüğe yazılır."
+
+msgid "Inside a withdrawal"
+msgstr "Arınma süresi içinde"
+
+msgid "Inside a withdrawal: not dealt with"
+msgstr "Arınma süresi içinde: gereği yapılmadı"
 
 msgid ""
 "Inside the warning bounds a value is ok; outside them, a warning; outside the critical bounds, "
@@ -14547,6 +14907,9 @@ msgstr "Süresi yakında doluyor veya okunamıyor. Süresi dolunca tarayıcılar
 
 msgid "It ends soon, or cannot be read. Once it has ended, the sensors cannot send."
 msgstr "Süresi yakında doluyor veya okunamıyor. Süresi dolunca sensörler veri gönderemez."
+
+msgid "It goes on where the fish come to"
+msgstr "Balıkların gittiği yerde sürer"
 
 #, python-format
 msgid "It has %(count)d water sample in the history: make it inactive instead."
@@ -14746,6 +15109,10 @@ msgstr ""
 "%(seconds)s saniyede bir gönderir ve son mesajından beri hiçbir şey gelmedi. Elektriğine ve "
 "ağına, bir de konusunun ya da oturum açma bilgisinin değişip değişmediğine bakın."
 
+#, python-format
+msgid "It stopped after %(length)s for the fish moved on %(date)s, and the product text says %(text)s."
+msgstr "%(date)s tarihinde taşınan balıklar için %(length)s sonra durdu; ürün bilgisi ise %(text)s diyor."
+
 msgid ""
 "It stops counting and stays in the history with its reason. An event that was right but is over "
 "is closed on its form instead."
@@ -14767,6 +15134,9 @@ msgstr ""
 "Artık sayılmaz: son değerler ve durumlar onsuz yeniden hesaplanır. Bir numuneyi düzeltmek için "
 "iptal edip yeniden girin."
 
+msgid "It stops for these fish"
+msgstr "Bu balıklar için duruyor"
+
 msgid "It was already entered again."
 msgstr "Zaten yeniden girildi."
 
@@ -14787,6 +15157,10 @@ msgstr "Sunuldu ve değiştirilemez: bunun yerine bir düzeltme başlatın."
 
 msgid "It was filed: start a correction instead."
 msgstr "Sunuldu: bunun yerine bir düzeltme başlatın."
+
+#, python-format
+msgid "It was given for %(length)s, and the product text says %(text)s."
+msgstr "%(length)s verildi, KÜB’de ise %(text)s yazıyor."
 
 msgid ""
 "It was in the system chosen here all along: the days since its last change are read from its "
@@ -14858,8 +15232,19 @@ msgid "Its design, results, documents, hypothesis and team."
 msgstr "Deney tasarımı, sonuçları, belgeleri, hipotezi ve ekibi."
 
 #, python-format
+msgid "Its dose and length could not be compared with the product text: %(why)s."
+msgstr "Dozu ve süresi KÜB ile karşılaştırılamadı: %(why)s."
+
+#, python-format
+msgid "Its dose could not be compared with the product text: %(why)s."
+msgstr "Dozu KÜB ile karşılaştırılamadı: %(why)s."
+
+#, python-format
 msgid "Its dose gives %(given)s (%(basis)s)."
 msgstr "Dozu %(given)s veriyor (%(basis)s)."
+
+msgid "Its effect is asked for"
+msgstr "Etkisi soruluyor"
 
 msgid "Its end then"
 msgstr "O zamanki bitişi"
@@ -14879,6 +15264,10 @@ msgstr "Kaydın son değişiklikleri"
 
 msgid "Its last run failed. It is tried again at its next turn."
 msgstr "Son çalışması başarısız oldu. Sırası gelince yeniden denenir."
+
+#, python-format
+msgid "Its length could not be compared with the product text: %(why)s."
+msgstr "Süresi KÜB ile karşılaştırılamadı: %(why)s."
 
 #, python-format
 msgid "Its links to deleted systems (%(systems)s) are dropped when it is saved."
@@ -14976,6 +15365,10 @@ msgstr "Hacmi şeklinden hesaplanamaz: ölçüldüğü veya çizimdeki gibi giri
 
 msgid "Its water volume is not stated: enter it (System tab), or the doses are per m³ only."
 msgstr "Su hacmi belirtilmemiş: girin (Sistem sekmesi), yoksa dozlar yalnız m³ başınadır."
+
+#, python-format
+msgid "Its withdrawal then counts %(factor)s times (regulation (EU) 2019/6, art. 115)."
+msgstr "Arınma süresi o zaman %(factor)s kat sayılır ((AB) 2019/6 sayılı tüzük, madde 115)."
 
 msgid "JSON"
 msgstr "JSON"
@@ -15144,6 +15537,9 @@ msgstr "Dil"
 
 msgid "Large"
 msgstr "Büyük"
+
+msgid "Largest dose in the product text"
+msgstr "KÜB’deki en yüksek doz"
 
 msgid "Larvae"
 msgstr "Larva"
@@ -15660,6 +16056,9 @@ msgstr "Lokalitetsnummer"
 msgid "Long axis (m)"
 msgstr "Uzun eksen (m)"
 
+msgid "Longest course (days; a bath or dip: minutes)"
+msgstr "En uzun tedavi (gün; banyo veya daldırma: dakika)"
+
 msgid "Longest day"
 msgstr "En uzun gün"
 
@@ -15840,6 +16239,14 @@ msgstr "Lompa balığı"
 msgid "Lumpfish and wrasses are stocked with salmon to eat sea lice."
 msgstr "Lompa ve lapin balıkları, deniz bitlerini yemeleri için somonla birlikte stoklanır."
 
+msgid ""
+"Luseforskriften § 9: the effect is evaluated after every treatment with a medicine, by authorised"
+" animal-health personnel. When it was poor, the cause is looked into at once and the sensitivity "
+"is examined."
+msgstr ""
+"Luseforskriften § 9: etki, ilaçla yapılan her tedaviden sonra yetkili hayvan sağlığı personelince"
+" değerlendirilir. Zayıf kaldığında nedeni hemen araştırılır ve duyarlılık incelenir."
+
 msgid "MQTT"
 msgstr "MQTT"
 
@@ -15934,6 +16341,9 @@ msgstr "Mattilsynet"
 
 msgid "Mattilsynet notified at"
 msgstr "Mattilsynet’e bildirim zamanı"
+
+msgid "Mattilsynet told at"
+msgstr "Mattilsynet’e haber verildiği zaman"
 
 msgid "Mattilsynet: guide on cleaner fish (\"årlig rapportering om stamfisk av rensefisk\")"
 msgstr "Mattilsynet: temizleyici balık rehberi (\"årlig rapportering om stamfisk av rensefisk\")"
@@ -16089,6 +16499,14 @@ msgid ""
 msgstr ""
 "%(feed)s ilaçlı yemi %(date)s tarihinde %(unit)s biriminde verildi ve o günü kapsayan yemle "
 "tedavi yok: arınma süresinin sonu bilinmiyor. Tedaviyi Sağlık › Tedaviler altında kaydedin."
+
+#, python-format
+msgid ""
+"Medicated feed given before then is recorded as the treatment it was, in feed (%(where)s): it may"
+" be entered however late, and its withdrawal holds the fish."
+msgstr ""
+"Bundan önce verilen ilaçlı yem, olduğu tedavi olarak, yemde, kaydedilir (%(where)s): ne kadar geç"
+" olursa olsun girilebilir ve arınma süresi balıkları tutar."
 
 msgid "Medicated feed without its lot number or expiry, accepted"
 msgstr "Lot numarası ya da son kullanma tarihi olmayan ilaçlı yem, onaylandı"
@@ -16465,6 +16883,9 @@ msgstr "Taşındı (çıkış)"
 
 msgid "Moved out of the site"
 msgstr "Sahadan çıkarılan"
+
+msgid "Moved to"
+msgstr "Taşındığı yer"
 
 msgid "Moved to another site"
 msgstr "Başka bir sahaya taşınan"
@@ -17034,6 +17455,9 @@ msgstr "%(time)s sonrasında diyagram yok: %(why)s"
 msgid "No diagram: the sensor’s pH cannot be put on the NBS scale (%(why)s)."
 msgstr "Diyagram yok: sensörün pH’ı NBS ölçeğine dönüştürülemiyor (%(why)s)."
 
+msgid "No effect"
+msgstr "Etkisi yok"
+
 msgid "No email was sent to this person."
 msgstr "Bu kişiye hiç e-posta gönderilmedi."
 
@@ -17269,6 +17693,9 @@ msgstr "Henüz satır yok. Eklemek için “Satır ekle”yi kullanın."
 msgid "No longer in stock"
 msgstr "Artık stokta değil"
 
+msgid "No longer inside a withdrawal"
+msgstr "Artık arınma süresi içinde değil"
+
 msgid "No lot number"
 msgstr "Lot numarası yok"
 
@@ -17462,6 +17889,15 @@ msgstr "Burada numune noktası yok."
 
 msgid "No sea-lice count recorded yet"
 msgstr "Henüz deniz biti sayımı kaydedilmedi"
+
+#, python-format
+msgid "No sea-lice count since the treatment in %(units)s: count first, or say how the effect was seen."
+msgstr ""
+"Tedaviden beri %(units)s biriminde deniz biti sayımı yok: önce sayın ya da etkinin nasıl "
+"görüldüğünü yazın."
+
+msgid "No sedative"
+msgstr "Sakinleştirici yok"
 
 msgid "No sensor reading has been stored for too long, or this could not be asked."
 msgstr "Çok uzun süredir hiçbir sensör ölçümü saklanmadı veya bu sorulamadı."
@@ -17685,6 +18121,9 @@ msgstr "Bu sürede su değeri yok: burada hiçbir şey ölçülmedi veya numune 
 msgid "No widget shows the oxygen."
 msgstr "Oksijeni gösteren bir bileşen yok."
 
+msgid "No withdrawal case is recorded for this harvest."
+msgstr "Bu hasat için kayıtlı bir arınma süresi vakası yok."
+
 #, python-format
 msgid "No withdrawal is recorded for %(species)s of %(medicine)s: add it in Reference data › Medicines."
 msgstr ""
@@ -17720,6 +18159,9 @@ msgstr ""
 
 msgid "Nobody else is placed in your department this week."
 msgstr "Bu hafta departmanınızda başka kimse yok."
+
+msgid "Nobody has said how it worked."
+msgstr "Nasıl etki ettiğini kimse söylemedi."
 
 msgid "Nobody has tried to sign in with this account."
 msgstr "Bu hesapla oturum açmayı deneyen olmadı."
@@ -18007,6 +18449,9 @@ msgstr "Burada bilinmiyor: bu değeri hesaplayan birim sensörleri okunamadı."
 msgid "Not known whether any medicine was given"
 msgstr "İlaç verilip verilmediği bilinmiyor"
 
+msgid "Not known yet"
+msgstr "Henüz bilinmiyor"
+
 msgid "Not known: no production fish that left the site are in the stock records"
 msgstr "Bilinmiyor: stok kayıtlarında sahadan ayrılan üretim balığı yok"
 
@@ -18080,6 +18525,10 @@ msgstr "%(unit)s için %(first)s - %(last)s arasında kayıt yok (görebildiğin
 #, python-format
 msgid "Not recorded at %(unit)s on %(first)s, as far as you may see."
 msgstr "%(unit)s için %(first)s tarihinde kayıt yok (görebildiğiniz kadarıyla)."
+
+#, python-format
+msgid "Not recorded yet: %(missing)s."
+msgstr "Henüz kaydedilmedi: %(missing)s."
 
 msgid "Not reviewed yet. AI agents will act on reviewed entries only."
 msgstr "Henüz incelenmedi. Yapay zekâ ajanları yalnızca incelenmiş kayıtlara göre hareket edecek."
@@ -18165,6 +18614,10 @@ msgstr "Henüz depodan alınmadı"
 
 msgid "Not ticked: this stops the copy"
 msgstr "İşaretli değil: bu, kopyalamayı durdurur"
+
+#, python-format
+msgid "Not told: %(why)s"
+msgstr "Haber verilmedi: %(why)s"
 
 #, python-format
 msgid ""
@@ -18516,6 +18969,9 @@ msgstr "Gözlem"
 
 msgid "Observed on"
 msgstr "Gözlem tarihi"
+
+msgid "Of a poor effect: the likely cause, whether the sensitivity is examined, and what is done now."
+msgstr "Etki zayıfsa: olası neden, duyarlılığın incelenip incelenmediği ve şimdi ne yapıldığı."
 
 msgid "Of a site with fish all year. With fish part of the year, the number is reduced in proportion."
 msgstr ""
@@ -18928,6 +19384,9 @@ msgstr "Yemleme makinesini yalnızca bir silo besler."
 msgid "Only a silo fills a feeder: clear the feeder, or make the location a silo."
 msgstr "Yemleme makinesini yalnızca bir silo besler: yemleme makinesini temizleyin ya da yeri silo yapın."
 
+msgid "Only a treatment with a medicine has a withdrawal on its prescription."
+msgstr "Yalnızca ilaçla yapılan bir tedavinin reçetesinde arınma süresi olur."
+
 msgid "Only a voided feeding is entered again in its place, once."
 msgstr "Yalnızca iptal edilmiş bir yemleme, yerine bir kez yeniden girilir."
 
@@ -19071,6 +19530,9 @@ msgid ""
 msgstr ""
 "Yalnızca bu yemin siparişi üreticisinin teslim süresinden (Satın alma › Tedarikçiler) farklı "
 "sayıda günde geliyorsa; boş: üreticininki. 0 ile 365 arası."
+
+msgid "Only when one of the three is not to be told: which, and why, e.g. what the vet decided."
+msgstr "Yalnızca üçünden birine haber verilmeyecekse: hangisi ve neden, ör. veterinerin kararı."
 
 msgid "Only while on shift"
 msgstr "Yalnızca vardiyadayken"
@@ -20015,6 +20477,30 @@ msgstr "Planlanan gün: %(date)s."
 msgid "Planned for more than expected in the unit"
 msgstr "Birimde beklenenden fazlası için planlandı"
 
+#, python-format
+msgid ""
+"Planned in %(units)s from %(start)s to %(end)s; the fish came here on %(date)s. It is not given "
+"here."
+msgstr ""
+"%(units)s biriminde %(start)s – %(end)s arasında planlandı; balıklar buraya %(date)s tarihinde "
+"geldi. Burada verilmez."
+
+#, python-format
+msgid ""
+"Planned in %(units)s from %(start)s to %(end)s; the fish came here on %(date)s: nobody has said "
+"whether it is given here."
+msgstr ""
+"%(units)s biriminde %(start)s – %(end)s arasında planlandı; balıklar buraya %(date)s tarihinde "
+"geldi: burada verilip verilmeyeceğini kimse söylemedi."
+
+#, python-format
+msgid ""
+"Planned in %(units)s; the fish came here on %(date)s. It is given here from %(start)s to %(end)s,"
+" by %(name)s."
+msgstr ""
+"%(units)s biriminde planlandı; balıklar buraya %(date)s tarihinde geldi. Burada %(start)s – "
+"%(end)s arasında verilir; veren: %(name)s."
+
 msgid "Planned now, not clocked in"
 msgstr "Şu an planlı, giriş yapmamış"
 
@@ -20037,6 +20523,14 @@ msgstr "O gün için planlanan"
 
 msgid "Planned today"
 msgstr "Bugün planlanan"
+
+#, python-format
+msgid ""
+"Planned: it begins on %(date)s. The fast is checked as the fish were fed until now, and not again"
+" on that day."
+msgstr ""
+"Planlandı: %(date)s tarihinde başlar. Açlık, balıkların şimdiye kadarki yemlenmesine göre "
+"denetlenir, o gün yeniden denetlenmez."
 
 msgid "Plans"
 msgstr "Planlar"
@@ -20101,6 +20595,9 @@ msgstr "Havuz"
 
 msgid "Poor growth"
 msgstr "Zayıf büyüme"
+
+msgid "Poorer than expected"
+msgstr "Beklenenden zayıf"
 
 msgid "Port"
 msgstr "Port"
@@ -20798,6 +21295,13 @@ msgstr "Kaydeden"
 msgid "Recorded by %(by)s at %(when)s."
 msgstr "%(by)s tarafından %(when)s tarihinde kaydedildi."
 
+msgid "Recorded late"
+msgstr "Geç kaydedildi"
+
+#, python-format
+msgid "Recorded on Treatments: %(medicine)s, %(why)s."
+msgstr "Tedaviler sayfasına kaydedildi: %(medicine)s, %(why)s."
+
 msgid "Recorded on the health event before notices existed: only the time it was told is kept."
 msgstr "Bildirimler var olmadan önce sağlık olayında kaydedildi: yalnızca bildirildiği zaman saklanır."
 
@@ -21339,6 +21843,9 @@ msgstr "%(temperature)s sıcaklıkta SFR"
 msgid "SFR between bands"
 msgstr "Bantlar arasında SFR"
 
+msgid "SHA-256 of the file"
+msgstr "Dosyanın SHA-256 özeti"
+
 msgid "Safe"
 msgstr "Güvenli"
 
@@ -21380,6 +21887,10 @@ msgstr "Güvenlik payı (%)"
 
 msgid "Said"
 msgstr "Söylendi"
+
+#, python-format
+msgid "Said before: %(said)s"
+msgstr "Daha önce söylenen: %(said)s"
 
 msgid "Said beside the regulation’s."
 msgstr "Yönetmelikteki değerin yanında gösterilir."
@@ -21534,6 +22045,13 @@ msgstr "Kaydet, sonra %(unit)s"
 msgid "Saved."
 msgstr "Kaydedildi."
 
+#, python-format
+msgid "Saved. Still to be written: %(missing)s."
+msgstr "Kaydedildi. Hâlâ yazılacak: %(missing)s."
+
+msgid "Saved: the case is answered."
+msgstr "Kaydedildi: vaka yanıtlandı."
+
 msgid "Saving…"
 msgstr "Kaydediliyor…"
 
@@ -21550,6 +22068,9 @@ msgstr "Kişinin hangi günden itibaren yerleştirildiğini belirtin."
 msgid "Say what %(medicine)s is counted in: kg or L."
 msgstr "%(medicine)s için sayım birimini belirtin: kg veya L."
 
+msgid "Say what became of them."
+msgstr "Onlara ne olduğunu yazın."
+
 msgid "Say what caused it, or what is thought to have."
 msgstr "Nedenini veya neden olduğu düşünülen şeyi yazın."
 
@@ -21564,6 +22085,13 @@ msgstr "Ne olduğunu yazın: neden “diğer”."
 
 msgid "Say what was found and who decided."
 msgstr "Ne bulunduğunu ve kimin karar verdiğini yazın."
+
+msgid ""
+"Say what was found: the likely cause, whether the sensitivity is examined, and what is done now; "
+"or why the effect cannot be said."
+msgstr ""
+"Ne bulunduğunu yazın: olası neden, duyarlılığın incelenip incelenmediği ve şimdi ne yapıldığı; ya"
+" da etkinin neden söylenemediği."
 
 msgid "Say what was wrong: the sample recorded before is voided with it."
 msgstr "Neyin yanlış olduğunu yazın: önce kaydedilen numune bu gerekçeyle iptal edilir."
@@ -21598,11 +22126,20 @@ msgstr "Sayıların hangi belgeden geldiğini söyleyin."
 msgid "Say which substance when it is another one, and only then."
 msgstr "Başka bir etken maddeyse hangisi olduğunu yazın, yalnızca o zaman."
 
+msgid "Say who goes on with the course."
+msgstr "Tedaviyi kimin sürdüreceğini yazın."
+
 msgid "Say who received it, with their document number."
 msgstr "Kimin teslim aldığını belge numarasıyla birlikte belirtin."
 
 msgid "Say who received the fish."
 msgstr "Balığı kimin teslim aldığını yazın."
+
+msgid "Say who was told and when: both or neither."
+msgstr "Kime ve ne zaman haber verildiğini yazın: ikisini de ya da hiçbirini."
+
+msgid "Say who was told, or what became of the fish."
+msgstr "Kime haber verildiğini veya balıklara ne olduğunu yazın."
 
 msgid "Say who, which parts, until when and why."
 msgstr "Kimin, hangi bölümleri, ne zamana kadar ve neden olduğunu yazın."
@@ -21944,8 +22481,20 @@ msgstr "Gizli anahtarın oluşturulma zamanı"
 msgid "Section"
 msgstr "Bölüm"
 
+msgid "Sedated for a sample"
+msgstr "Örnek için sakinleştirildi"
+
+msgid "Sedated with"
+msgstr "Sakinleştirici"
+
 msgid "Sedation"
 msgstr "Sedasyon"
+
+msgid "Sedation at a sea-lice count"
+msgstr "Deniz biti sayımında sedasyon"
+
+msgid "Sedation at a weighing"
+msgstr "Tartımda sedasyon"
 
 msgid "See all in the activity log"
 msgstr "Etkinlik günlüğünde tümünü gör"
@@ -22377,6 +22926,9 @@ msgstr "Vardiyalar"
 msgid "Short axis (m)"
 msgstr "Kısa eksen (m)"
 
+msgid "Shortest course (days; a bath or dip: minutes)"
+msgstr "En kısa tedavi (gün; banyo veya daldırma: dakika)"
+
 msgid "Shortest weekly rest"
 msgstr "En kısa haftalık dinlenme"
 
@@ -22635,6 +23187,9 @@ msgstr "Kesimhane"
 msgid "Slaughter weight (kg)"
 msgstr "Kesim ağırlığı (kg)"
 
+msgid "Slaughterhouse or receiver told at"
+msgstr "Mezbahaya veya alıcıya haber verildiği zaman"
+
 msgid "Slow sinking"
 msgstr "Yavaş batan"
 
@@ -22699,6 +23254,15 @@ msgstr "Şu zamana kadar ertelendi"
 #, python-format
 msgid "Snoozed until %(until)s"
 msgstr "%(until)s saatine kadar ertelendi"
+
+msgid ""
+"So many days after its last day, a treatment whose effect nobody has evaluated is listed under "
+"Needs attention until somebody does. Luseforskriften § 9 asks for the evaluation after every "
+"medicinal treatment against sea lice. 1 to 90; 14 until you set another."
+msgstr ""
+"Son gününden bu kadar gün sonra, etkisini kimsenin değerlendirmediği tedavi, biri değerlendirene "
+"kadar Dikkat gerektirenler altında listelenir. Luseforskriften § 9, deniz bitine karşı her ilaçlı"
+" tedaviden sonra değerlendirme ister. 1–90; siz değiştirene kadar 14."
 
 msgid "Sodium bicarbonate"
 msgstr "Sodyum bikarbonat"
@@ -22799,6 +23363,9 @@ msgstr "Burada olup giriş yapmamış kişiler sayılmaz; ziyaretçiler ve sür�
 
 msgid "Someone with direct access to the database or the server can still read its stored rows."
 msgstr "Veritabanına veya sunucuya doğrudan erişimi olan biri, saklanan satırları yine de okuyabilir."
+
+msgid "Something else"
+msgstr "Başka bir şey"
 
 msgid ""
 "Something in the records of the staff does not agree, or this check did not finish. Ask whoever "
@@ -23626,6 +24193,15 @@ msgstr ""
 "Vardiya sorumlusuna ya da sunucuya bakan kişiye hemen haber verin. Düzelene kadar balıklara ve "
 "ölçüm cihazlarına kendiniz bakın: hiçbir alarm kimseyi uyarmaz."
 
+msgid ""
+"Tell the slaughterhouse or the receiver first, so that the fish are held back; then the vet and "
+"Mattilsynet. With reason to suspect food that may harm, the business tells the authority at once "
+"and stops the sale (matloven § 6)."
+msgstr ""
+"Önce mezbahaya veya alıcıya haber verin ki balıklar alıkonulsun; sonra veterinere ve "
+"Mattilsynet’e. Zararlı olabilecek gıda şüphesi varsa işletme denetim makamına hemen haber verir "
+"ve satışı durdurur (matloven § 6)."
+
 msgid "Telling the visitors apart"
 msgstr "Ziyaretçilerin ayırt edilmesi"
 
@@ -23715,6 +24291,9 @@ msgstr[1] "%(count)d sayfanın %(found)d sayfasında metin bulundu."
 #, python-format
 msgid "Text of %(name)s"
 msgstr "%(name)s metni"
+
+msgid "That is still to come."
+msgstr "Bu zaman henüz gelmedi."
 
 msgid "That message is not in this conversation."
 msgstr "Bu mesaj bu konuşmada değil."
@@ -24353,6 +24932,13 @@ msgid "The content of each filed report as it was when it was filed; it never ch
 msgstr "Sunulan her raporun sunulduğu andaki içeriği; hiç değişmez."
 
 msgid ""
+"The copies of prescriptions kept with their treatments: the file, its name and its size, each "
+"kept for good."
+msgstr ""
+"Tedavileriyle birlikte saklanan reçete kopyaları: dosya, adı ve boyutu; her biri kalıcı olarak "
+"saklanır."
+
+msgid ""
 "The copy is a draft with the same design: the factors and their levels (the same feeding "
 "protocols, so a repeat feeds identically), the groups, the replicates as empty places, the "
 "hypothesis and the duration. It has no tanks, no allocation and no team but you: place the tanks "
@@ -24362,6 +24948,10 @@ msgstr ""
 "böylece tekrar aynı şekilde besler), gruplar, boş yerler olarak tekrarlar, hipotez ve süre. "
 "Tankı, dağıtımı ve sizden başka ekibi yoktur: tankları yeniden yerleştirin ve hazır olduğunda "
 "başlatın."
+
+#, python-format
+msgid "The copy is kept with the treatment: %(name)s."
+msgstr "Kopya tedaviyle birlikte saklandı: %(name)s."
 
 msgid "The copy needs a name."
 msgstr "Kopyanın bir adı olmalı."
@@ -24380,6 +24970,20 @@ msgstr "Sayım doğru"
 #. and sources.
 msgid "The county report of a land site with a discharge permit (R31)"
 msgstr "Deşarj izni olan bir kara sahasının il raporu (R31)"
+
+msgid "The course goes on there"
+msgstr "Tedavi orada sürüyor"
+
+#, python-format
+msgid ""
+"The course of %(medicine)s these fish are on runs to %(end)s. Does it go on in %(unit)s, and who "
+"goes on with it?"
+msgstr ""
+"Bu balıkların aldığı %(medicine)s tedavisi %(end)s tarihine kadar sürüyor. %(unit)s biriminde "
+"sürecek mi ve kim sürdürecek?"
+
+msgid "The course of medicine these fish are on"
+msgstr "Bu balıkların aldığı ilaç tedavisi"
 
 msgid "The credential was created."
 msgstr "Kimlik bilgisi oluşturuldu."
@@ -24680,6 +25284,15 @@ msgstr "Bilginin geldiği kütüphane belgesi."
 msgid "The document it cites changed"
 msgstr "Kaynak gösterdiği belge değişti"
 
+msgid ""
+"The dose and the length of a course in the product text are not recorded: a treatment cannot be "
+"compared with them."
+msgstr "KÜB’deki doz ve tedavi süresi kayıtlı değil: bir tedavi onlarla karşılaştırılamaz."
+
+#, python-format
+msgid "The dose was %(dose)s, and the product text says at most %(text)s."
+msgstr "Doz %(dose)s idi, KÜB’de ise en çok %(text)s yazıyor."
+
 msgid "The dots are manual and lab samples."
 msgstr "Noktalar manuel ve laboratuvar numuneleridir."
 
@@ -24693,6 +25306,16 @@ msgid ""
 msgstr ""
 "Hesaplar için gönderilen e-postalar, davetler ve parola yenilemeler: kime gönderildiği ve gidip "
 "gitmediği."
+
+msgid "The effect of a treatment is said from its last day on."
+msgstr "Bir tedavinin etkisi, son gününden itibaren söylenir."
+
+msgid "The effect of a treatment is to be evaluated within (days)"
+msgstr "Bir tedavinin etkisi şu süre içinde değerlendirilmeli (gün)"
+
+#, python-format
+msgid "The effect of the treatment of %(date)s is saved."
+msgstr "%(date)s tarihli tedavinin etkisi kaydedildi."
 
 msgid "The end cannot be worked out: record the water temperature."
 msgstr "Sonu hesaplanamıyor: su sıcaklığını kaydedin."
@@ -24974,11 +25597,22 @@ msgstr ""
 "bırakacak, balıkları yeniden tutacak veya kayıtlı bir hasadı bir arınma süresinin içine sokacak "
 "bir değişiklik önce sorar."
 
+msgid ""
+"The fewest degree-days it holds the fish when the product text says no withdrawal (0). The same "
+"article: 25 degree-days. 25 to 500; 25 until you set another."
+msgstr ""
+"KÜB arınma süresi yok (0) dediğinde balıkların tutulacağı en az gün-derece. Aynı madde: 25 gün-"
+"derece. 25 ile 500 arası; siz başka bir değer belirleyene kadar 25."
+
 msgid "The figures are right"
 msgstr "Rakamlar doğru"
 
 msgid "The file has no pages: check that it is the right one, and complete."
 msgstr "Dosyada hiç sayfa yok: doğru ve eksiksiz dosya olduğunu kontrol edin."
+
+#, python-format
+msgid "The file is %(size)s; a copy of up to %(limit)s is taken."
+msgstr "Dosya %(size)s; en çok %(limit)s boyutunda bir kopya alınır."
 
 #, python-format
 msgid "The file is %(size)s; the library takes PDFs of up to %(limit)s."
@@ -25015,6 +25649,10 @@ msgstr "İlk ve son tuz kanıtı pencereye sığmalıdır: aradaki saat, günler
 msgid "The first day away."
 msgstr "Yok olunan ilk gün."
 
+#, python-format
+msgid "The first day can be planned at most %(days)d days ahead."
+msgstr "İlk gün en çok %(days)d gün öncesinden planlanabilir."
+
 msgid "The first day it applies to, on the farm’s clock."
 msgstr "Uygulandığı ilk gün, çiftliğin saatine göre."
 
@@ -25024,8 +25662,8 @@ msgstr "Bu protokolle yemlenen ilk gün, sahanın saatine göre."
 msgid "The first day of employment."
 msgstr "İstihdamın ilk günü."
 
-msgid "The first day of the course."
-msgstr "Kürün ilk günü."
+msgid "The first day of the course, planned up to 28 days ahead."
+msgstr "Tedavinin ilk günü; en çok 28 gün öncesinden planlanabilir."
 
 msgid ""
 "The first day the site takes no fish; it is open on the days before. If fish came in on the day "
@@ -25034,8 +25672,29 @@ msgstr ""
 "Sahanın balık almadığı ilk gün; önceki günlerde açıktır. Kapandığı gün balık geldiyse, ertesi "
 "günden itibaren kapatın. Boş bırakılırsa bugünden itibaren kapalıdır."
 
+#, python-format
+msgid ""
+"The first day, %(date)s, is %(count)s day back, longer than other records may be dated back "
+"(%(window)s). A treatment is always recorded, because its withdrawal may still hold the fish: "
+"check the day, the units and the last day. It is marked as recorded late."
+msgid_plural ""
+"The first day, %(date)s, is %(count)s days back, longer than other records may be dated back "
+"(%(window)s). A treatment is always recorded, because its withdrawal may still hold the fish: "
+"check the day, the units and the last day. It is marked as recorded late."
+msgstr[0] ""
+"İlk gün olan %(date)s, %(count)s gün geride; diğer kayıtların geriye tarihlenebileceğinden "
+"(%(window)s) uzun. Tedavi her zaman kaydedilir, çünkü arınma süresi balıkları hâlâ tutuyor "
+"olabilir: günü, birimleri ve son günü kontrol edin. Geç kaydedildi olarak işaretlenir."
+msgstr[1] ""
+"İlk gün olan %(date)s, %(count)s gün geride; diğer kayıtların geriye tarihlenebileceğinden "
+"(%(window)s) uzun. Tedavi her zaman kaydedilir, çünkü arınma süresi balıkları hâlâ tutuyor "
+"olabilir: günü, birimleri ve son günü kontrol edin. Geç kaydedildi olarak işaretlenir."
+
 msgid "The first wait (seconds)"
 msgstr "İlk bekleme (saniye)"
+
+msgid "The fish"
+msgstr "Balıklar"
 
 msgid ""
 "The fish already on the farm when it started using the program: their real stocking date, and "
@@ -25148,6 +25807,10 @@ msgstr ""
 
 msgid "The fish were stocked on or before the takeover day."
 msgstr "Balıklar devir gününde ya da öncesinde stoklanmıştır."
+
+#, python-format
+msgid "The fish: %(outcome)s"
+msgstr "Balıklar: %(outcome)s"
 
 msgid "The floor is lifted."
 msgstr "Taban kaldırıldı."
@@ -25264,6 +25927,13 @@ msgstr ""
 #, python-format
 msgid "The harvest plan of %(unit)s"
 msgstr "%(unit)s hasat planı"
+
+msgid ""
+"The harvests for food and live deliveries found inside a medicine withdrawal after the fish had "
+"left."
+msgstr ""
+"Balıklar gittikten sonra ilaç arınma süresi içinde oldukları anlaşılan gıda hasatları ve canlı "
+"teslimatlar."
 
 #, python-format
 msgid "The health event is dated %(date)s, after this operation."
@@ -25693,6 +26363,10 @@ msgid ""
 "The medicines and vaccines the farm uses: active substance, strength, maker and whether a "
 "prescription is needed."
 msgstr "Çiftliğin kullandığı ilaçlar ve aşılar: etken madde, güç, üretici ve reçete gerekip gerekmediği."
+
+#, python-format
+msgid "The medicine’s own withdrawal, set by the vet, gives %(withdrawal)s."
+msgstr "İlacın veterinerin belirlediği kendi arınma süresi %(withdrawal)s verir."
 
 msgid "The message had no device time: the time is when it was received."
 msgstr "Mesajda cihaz zamanı yoktu: zaman, mesajın alındığı andır."
@@ -26256,6 +26930,10 @@ msgid_plural ""
 msgstr[0] "Havuzda %(slots)d tekrar için %(items)d öğe var: tekrar sayısı kadar tank veya sistem seçin."
 msgstr[1] "Havuzda %(slots)d tekrar için %(items)d öğe var: tekrar sayısı kadar tank veya sistem seçin."
 
+#, python-format
+msgid "The prescription says %(withdrawal)s: the longer counts."
+msgstr "Reçetede %(withdrawal)s yazıyor: uzun olan sayılır."
+
 msgid "The prescription’s number, for a prescription-only medicine."
 msgstr "Reçeteyle verilen bir ilaç için reçetenin numarası."
 
@@ -26285,6 +26963,9 @@ msgstr "Ambalajdaki ürün adı, örn. Salmosan vet."
 msgid "The product text (SPC) gives it for these fish"
 msgstr "KÜB bu balıklar için veriyor"
 
+msgid "The product text gives no withdrawal for these fish: leave its dose and its length empty."
+msgstr "KÜB bu balıklar için arınma süresi vermiyor: dozunu ve süresini boş bırakın."
+
 msgid "The production department belongs to another site."
 msgstr "Üretim departmanı başka bir sahaya ait."
 
@@ -26305,6 +26986,10 @@ msgstr "Her sahanın üretim sistemleri: devridaimli sistemler, havuzlar, kafes 
 
 msgid "The products the store keeps, each one a feed or a medicine."
 msgstr "Depodaki ürünler; her biri bir yem ya da bir ilaç."
+
+#, python-format
+msgid "The product’s is %(withdrawal)s."
+msgstr "Ürününki %(withdrawal)s."
 
 msgid ""
 "The product’s, as its SPC states it per species: in degree-days, days or both, with your own "
@@ -26605,6 +27290,12 @@ msgstr ""
 msgid "The same quantity"
 msgstr "Aynı miktar"
 
+msgid "The same substance again is asked about within (days)"
+msgstr "Aynı etkin madde yeniden verilirse şu süre içinde sorulur (gün)"
+
+msgid "The same where the product text says none (degree-days)"
+msgstr "KÜB yok dediğinde aynısı (gün-derece)"
+
 #, python-format
 msgid "The sample of %(point)s at %(moment)s is voided when you save, and this one stands in its place."
 msgstr ""
@@ -26840,6 +27531,9 @@ msgstr ""
 
 msgid "The shift the person starts on this day; none means planned off."
 msgstr "Kişinin bu gün başladığı vardiya; hiçbiri planlı izin demektir."
+
+msgid "The shortest cannot be longer than the longest."
+msgstr "En kısa, en uzundan uzun olamaz."
 
 msgid "The shortest distance across, at right angles to the long axis."
 msgstr "Uzun eksene dik en kısa çap."
@@ -27310,6 +28004,14 @@ msgstr ""
 "%(date)s tarihli tedavi, salmonid barındıran hiçbir birime yapılmadı: rapor kaç kafesin tedavi "
 "edildiğini söyleyemez."
 
+#, python-format
+msgid ""
+"The treatment of %(date)s was planned before that day, and nobody has said that it was given: say"
+" it on Treatments, or void it if it was not."
+msgstr ""
+"%(date)s tarihli tedavi o günden önce planlandı ve verildiğini kimse söylemedi: bunu Tedaviler "
+"sayfasında söyleyin ya da verilmediyse geçersiz kılın."
+
 msgid "The treatment recorded before is voided with this reason when you save."
 msgstr "Kaydettiğinizde önceki tedavi kaydı bu nedenle iptal edilir."
 
@@ -27454,6 +28156,9 @@ msgstr "Geçmişini saklayan tabloların satırlarının sürümleri, her biri g
 
 msgid "The vet has set it: the product text gives none for these fish"
 msgstr "Veteriner belirledi: KÜB bu balıklar için vermiyor"
+
+msgid "The vet or fish health biologist who judged it, by name."
+msgstr "Değerlendiren veteriner veya balık sağlığı biyoloğu, adıyla."
 
 msgid "The vet or fish-health biologist, or who observed it."
 msgstr "Veteriner veya balık sağlığı biyoloğu ya da gözlemleyen kişi."
@@ -27709,7 +28414,10 @@ msgid ""
 "end, for the days and at least the degree-days set in Platform settings (180 days and 500 degree-"
 "days unless changed) after the course’s last day; then they are free. A withdrawal the vet has "
 "set, because the product text gives none for these fish, never counts for less than those degree-"
-"days. One row per species, at most 50. They are saved separately from the medicine details."
+"days. Give also the largest dose and the length of a course the SPC states it for: a treatment "
+"given in a larger dose or for another length then counts a longer withdrawal (Platform settings; "
+"1.5 times unless changed), and without them each says that it could not be compared. One row per "
+"species, at most 50. They are saved separately from the medicine details."
 msgstr ""
 "Son tedavi gününden sonraki arınma süresi, KÜB’de yazdığı gibi: balık türü başına gün-derece "
 "(døgngrader) ve gün, biri ya da ikisi; kendi satırı olmayan her balık türü için balık türünü boş "
@@ -27719,11 +28427,18 @@ msgstr ""
 "her tür için satırı da olmayan) balıklar sonu bilinmeyen bir arınma süresinde tutulur: tedavinin "
 "son gününden sonra Platform ayarları’nda belirlenen gün sayısı kadar ve en az oradaki gün-derece "
 "kadar (değiştirilmediyse 180 gün ve 500 gün-derece); sonra serbest kalır. KÜB bu balıklar için "
-"vermediğinden veterinerin belirlediği bir arınma süresi asla bu gün-dereceden az sayılmaz. Balık "
-"türü başına tek satır, en fazla 50. İlaç ayrıntılarından ayrı kaydedilir."
+"vermediğinden veterinerin belirlediği bir arınma süresi asla bu gün-dereceden az sayılmaz. KÜB’ün"
+" bunu hangi en yüksek doz ve hangi tedavi süresi için verdiğini de girin: daha yüksek dozda veya "
+"farklı sürede verilen bir tedavi o zaman daha uzun bir arınma süresi sayar (Platform ayarları; "
+"değiştirilmediyse 1,5 kat), bunlar olmadan her tedavi karşılaştırılamadığını söyler. Balık türü "
+"başına tek satır, en fazla 50. İlaç ayrıntılarından ayrı kaydedilir."
 
 msgid "The withdrawal can be added once the medicine is created."
 msgstr "Arınma süresi, ilaç oluşturulduktan sonra eklenebilir."
+
+#, python-format
+msgid "The withdrawal counted is %(rule)s. Is it what the prescription says?"
+msgstr "Sayılan arınma süresi: %(rule)s. Reçetede yazan bu mu?"
 
 msgid ""
 "The withdrawal counts from the last day of the course, with the medicine’s withdrawal for the "
@@ -28265,6 +28980,9 @@ msgid ""
 msgstr ""
 "Bu yemleme aç bırakma başladıktan sonra (%(start)s): balıklar %(date)s öncesinde %(hours)s aç "
 "kalır, kural %(asks)s istiyor."
+
+msgid "This file is not a PDF, a JPG or a PNG."
+msgstr "Bu dosya PDF, JPG ya da PNG değil."
 
 msgid "This file is not a PDF."
 msgstr "Bu dosya bir PDF değil."
@@ -28926,6 +29644,12 @@ msgstr "Yeniden bildirim sayısı"
 msgid "Told again; the alarm is still open"
 msgstr "Yeniden bildirildi; alarm hâlâ açık"
 
+msgid "Told at Mattilsynet"
+msgstr "Mattilsynet’te haber verilen kişi"
+
+msgid "Told at the slaughterhouse or the receiver"
+msgstr "Mezbahada veya alıcıda haber verilen kişi"
+
 msgid "Tone"
 msgstr "Ton"
 
@@ -29521,6 +30245,12 @@ msgstr "Veteriner veya balık sağlığı hizmeti"
 msgid "Vet or fish-health visit"
 msgstr "Veteriner veya balık sağlığı ziyareti"
 
+msgid "Vet told"
+msgstr "Haber verilen veteriner"
+
+msgid "Vet told at"
+msgstr "Veterinere haber verildiği zaman"
+
 msgid "Veterinary and fish health"
 msgstr "Veteriner ve balık sağlığı"
 
@@ -29680,6 +30410,9 @@ msgstr "Onaylanıp geçilen uyarılar"
 
 msgid "Warranty end date"
 msgstr "Garanti bitiş tarihi"
+
+msgid "Was inside a withdrawal"
+msgstr "Arınma süresi içindeydi"
 
 msgid "Was it given as planned?"
 msgstr "Planlandığı gibi verildi mi?"
@@ -29939,6 +30672,9 @@ msgstr "Kuyulu tekne ve nakliye"
 msgid "Wellboat or vehicle"
 msgstr "Kuyulu tekne veya araç"
 
+msgid "Went to food"
+msgstr "Gıdaya gitti"
+
 msgid "Wet"
 msgstr "Yaş"
 
@@ -29971,6 +30707,9 @@ msgstr "Deney nedir"
 
 msgid "What an old value is used for"
 msgstr "Eski bir değer neye yarar"
+
+msgid "What became of the fish"
+msgstr "Balıklara ne oldu"
 
 msgid "What belongs to it"
 msgstr "Neler girer"
@@ -30266,6 +31005,9 @@ msgstr ""
 "yapılmadığı ve hangilerinin birlikte yapıldığı (aynı kombinasyon numarası). Rapordan ayrı "
 "kaydedilir."
 
+msgid "What the records said then"
+msgstr "Kayıtların o sırada söylediği"
+
 msgid "What the report is filed under has changed since it was filed."
 msgstr "Raporun sunulduğu kimlik bilgileri sunulduğundan beri değişti."
 
@@ -30315,8 +31057,18 @@ msgstr ""
 "tutar; “Bilinmiyor” ise partinin ayrıntılarında yanıtlanana kadar, sonu bilinmeyen bir süre gibi "
 "tutar."
 
+msgid "What the treatment did to the fish: gill or skin injuries, fish dead of it."
+msgstr "Tedavinin balıklara yaptığı: solungaç veya deri yaraları, bundan ölen balıklar."
+
 msgid "What the trial tests, before it starts. Needed to start it."
 msgstr "Deneyin başlamadan önce neyi sınadığı. Başlatmak için gereklidir."
+
+msgid ""
+"What the vet wrote on the prescription, in degree-days, in days or both; 0 when it says none. The"
+" longer of it and the product’s withdrawal holds the fish."
+msgstr ""
+"Veterinerin reçeteye yazdığı: gün-derece, gün ya da ikisi; yok diyorsa 0. Bununla ürünün arınma "
+"süresinden uzun olanı balıkları tutar."
 
 msgid "What they went on past"
 msgstr "Neye rağmen devam ettiler"
@@ -30336,6 +31088,16 @@ msgstr "Silinen kayıt"
 msgid "What was delivered"
 msgstr "Teslim edilen"
 
+msgid "What was done"
+msgstr "Ne yapıldı"
+
+msgid ""
+"What was done about fish that left for food inside a medicine withdrawal: who was told and when, "
+"and what became of the fish."
+msgstr ""
+"Arınma süresi içinde gıdaya giden balıklar için ne yapıldığı: kime ve ne zaman haber verildi, "
+"balıklara ne oldu."
+
 msgid "What was given"
 msgstr "Ne verildi"
 
@@ -30344,6 +31106,11 @@ msgstr "Ne kayboldu"
 
 msgid "What was out of step"
 msgstr "Uyuşmayan"
+
+msgid ""
+"What was said of a course when its fish were moved in the middle of it: whether it goes on there,"
+" and who goes on with it."
+msgstr "Balıkları tedavinin ortasında taşındığında söylenen: orada sürüp sürmediği ve kimin sürdürdüğü."
 
 msgid ""
 "What was seen or found of the fish’s health on a site: observations, visits, lab results and "
@@ -30458,6 +31225,9 @@ msgstr "Ne zaman olduğu, sahanın saatine göre; boş: şimdi. Önceki günler 
 msgid "When it is changed or paused"
 msgstr "Değiştirilince ya da duraklatılınca"
 
+msgid "When it is known. Fish that went to food after all is said so."
+msgstr "Bilindiğinde. Yine de gıdaya giden balıklar için bu da yazılır."
+
 msgid "When it is used"
 msgstr "Ne zaman kullanılır"
 
@@ -30528,6 +31298,9 @@ msgstr ""
 
 msgid "When was it last given? Without the day, answer “Not known”."
 msgstr "En son ne zaman verildi? Gün yoksa “Bilinmiyor” yanıtını verin."
+
+msgid "When were they told?"
+msgstr "Ne zaman haber verildi?"
 
 msgid "Where"
 msgstr "Nerede"
@@ -30630,6 +31403,13 @@ msgstr "İlacın nereden geldiği belirtilmedi: tedavi kaydedilir ve tamamlanana
 
 msgid "Where the medicine came from was not recorded"
 msgstr "İlacın nereden geldiği kaydedilmedi"
+
+msgid ""
+"Where the medicine came from, the amount and the prescription are written on Treatments "
+"afterwards: the treatment is marked there until they are."
+msgstr ""
+"İlacın nereden geldiği, miktarı ve reçetesi sonradan Tedaviler sayfasında yazılır: yazılana kadar"
+" tedavi orada işaretli kalır."
 
 msgid ""
 "Where the salt in its water comes from. Fresh water with salt added (NaCl, for smolt or against "
@@ -30891,6 +31671,12 @@ msgstr "Her görevin kimler için olduğu."
 msgid "Who ended the snooze of an alarm early, and when."
 msgstr "Bir alarmın ertelemesini kimin, ne zaman erken bitirdiği."
 
+msgid "Who gives the rest of the course in the new unit, so that somebody knows that it is theirs."
+msgstr "Yeni birimde tedavinin kalanını kim verecek; böylece birisi bunun kendi işi olduğunu bilir."
+
+msgid "Who goes on with it"
+msgstr "Kim sürdürecek"
+
 msgid "Who got most notifications"
 msgstr "En çok bildirim alanlar"
 
@@ -30980,11 +31766,23 @@ msgstr "Kimin tedarik ettiği belirtilmedi: tedavi kaydedilir ve tamamlanana kad
 msgid "Who the tasks of each recurring task are for."
 msgstr "Her yinelenen görevden doğan görevlerin kimler için olduğu."
 
+msgid "Who was not told, and why"
+msgstr "Kime haber verilmedi ve neden"
+
+msgid "Who was told"
+msgstr "Kime haber verildi"
+
+msgid "Who was told?"
+msgstr "Kime haber verildi?"
+
 msgid "Who weighs"
 msgstr "Kim tartacak"
 
 msgid "Who would be told now"
 msgstr "Şimdi kime haber giderdi"
+
+msgid "Who you spoke with and where, e.g. the slaughterhouse’s quality manager."
+msgstr "Kiminle ve nerede konuştunuz, ör. mezbahanın kalite sorumlusu."
 
 msgid "Whole batch"
 msgstr "Tüm parti"
@@ -31199,6 +31997,13 @@ msgstr ""
 msgid "With “Yes”: the number on the supplier’s papers, when it is there."
 msgstr "“Evet” ile: varsa tedarikçinin belgelerindeki numara."
 
+msgid ""
+"With “Yes”: what the prescription or the supplier’s papers say, in degree-days, in days or both. "
+"The longer of it and the product’s withdrawal holds the fish."
+msgstr ""
+"“Evet” ile: reçetede veya tedarikçinin belgelerinde yazan, gün-derece, gün ya da ikisi. Bununla "
+"ürünün arınma süresinden uzun olanı balıkları tutar."
+
 msgid "Withdrawal"
 msgstr "Arınma süresi"
 
@@ -31213,6 +32018,21 @@ msgstr "Arınma süresi bitişi tahmini"
 
 msgid "Withdrawal of"
 msgstr "Arınma süresinin kaynağı"
+
+msgid "Withdrawal of a larger dose or another length (times)"
+msgstr "Yüksek doz veya farklı sürede arınma süresi (kat)"
+
+msgid "Withdrawal on the papers (days)"
+msgstr "Belgelerdeki arınma süresi (gün)"
+
+msgid "Withdrawal on the papers (degree-days)"
+msgstr "Belgelerdeki arınma süresi (gün-derece)"
+
+msgid "Withdrawal on the prescription (days)"
+msgstr "Reçetedeki arınma süresi (gün)"
+
+msgid "Withdrawal on the prescription (degree-days)"
+msgstr "Reçetedeki arınma süresi (gün-derece)"
 
 msgid "Withdrawal sign"
 msgstr "Arınma süresi levhası"
@@ -31380,6 +32200,13 @@ msgstr ""
 
 msgid "Write the note first."
 msgstr "Önce notu yazın."
+
+msgid ""
+"Write what is done now, and the rest when it is: what is written stays, and the case stays open "
+"until all of it is."
+msgstr ""
+"Şimdi yapılanı yazın, kalanını da yapıldığında: yazılan kalır ve hepsi yazılana kadar vaka açık "
+"durur."
 
 msgid "Write-off"
 msgstr "Zayi"
@@ -31980,6 +32807,10 @@ msgid "at least %(judged)s, may be %(worse)s: %(measure)s"
 msgstr "en az %(judged)s, %(worse)s olabilir: %(measure)s"
 
 #, python-format
+msgid "at least %(length)s"
+msgstr "en az %(length)s"
+
+#, python-format
 msgid "at least %(value)s"
 msgstr "en az %(value)s"
 
@@ -32004,8 +32835,16 @@ msgid "at most %(days)s days old"
 msgstr "en çok %(days)s gün eski"
 
 #, python-format
+msgid "at most %(dose)s"
+msgstr "en çok %(dose)s"
+
+#, python-format
 msgid "at most %(hours)s h"
 msgstr "en fazla %(hours)s sa"
+
+#, python-format
+msgid "at most %(length)s"
+msgstr "en çok %(length)s"
 
 msgid "at once"
 msgstr "derhal"
@@ -32303,12 +33142,24 @@ msgstr "konuşma"
 msgid "conversations"
 msgstr "konuşmalar"
 
+msgid "copies of prescriptions"
+msgstr "reçete kopyaları"
+
+msgid "copy of a prescription"
+msgstr "reçete kopyası"
+
 msgid "could not be checked"
 msgstr "kontrol edilemedi"
 
 #, python-format
 msgid "counted %(quantity)s"
 msgstr "sayılan %(quantity)s"
+
+msgid "course under way at a move"
+msgstr "taşımada süren tedavi"
+
+msgid "courses under way at a move"
+msgstr "taşımada süren tedaviler"
 
 msgid "critical above"
 msgstr "kritik üst"
@@ -32445,6 +33296,9 @@ msgstr "örn. 0–50 ppt"
 
 msgid "e.g. 0–50 °C"
 msgstr "örn. 0–50 °C"
+
+msgid "e.g. 10"
+msgstr "örn. 10"
 
 msgid ""
 "e.g. 10.1016/j.aquaculture.2019.01.001; a link to doi.org is read as its DOI. Two documents of "
@@ -32708,6 +33562,12 @@ msgstr "örn. °C"
 msgid "eFCR"
 msgstr "eFCR"
 
+msgid "effect of a treatment"
+msgstr "tedavinin etkisi"
+
+msgid "effects of treatments"
+msgstr "tedavilerin etkileri"
+
 msgid "employee"
 msgstr "çalışan"
 
@@ -32964,6 +33824,10 @@ msgid "flipped on this page"
 msgstr "bu sayfada değiştirildi"
 
 #, python-format
+msgid "for %(length)s"
+msgstr "%(length)s süreyle"
+
+#, python-format
 msgid "found %(time)s"
 msgstr "bulunma saati %(time)s"
 
@@ -33064,6 +33928,9 @@ msgstr "elleçleme kuralı"
 msgid "handling rules"
 msgstr "elleçleme kuralları"
 
+msgid "harvest found inside a withdrawal"
+msgstr "arınma süresi içinde bulunan hasat"
+
 #, python-format
 msgid "harvest from %(date)s"
 msgstr "hasat %(date)s tarihinden itibaren"
@@ -33077,6 +33944,9 @@ msgstr "hasat kaydı"
 
 msgid "harvest records"
 msgstr "hasat kayıtları"
+
+msgid "harvests found inside a withdrawal"
+msgstr "arınma süresi içinde bulunan hasatlar"
 
 msgid "health control rule"
 msgstr "sağlık kontrolü kuralı"
@@ -33540,6 +34410,9 @@ msgstr "kapsadığı balık yok"
 msgid "no fish now"
 msgstr "şu anda balık yok"
 
+msgid "no fish there now"
+msgstr "şimdi orada balık yok"
+
 #, python-format
 msgid "no fresh value of %(missing)s"
 msgstr "%(missing)s için güncel değer yok"
@@ -33670,6 +34543,9 @@ msgstr "hiçbir şey ölçülmemiş, 0 alındı (ihtiyatlı taraf)"
 #, python-format
 msgid "none planned: %(why)s"
 msgstr "hiçbiri planlanmadı: %(why)s"
+
+msgid "none recorded"
+msgstr "kayıt yok"
 
 #, python-format
 msgid "none recorded in %(days)d day"
@@ -34130,6 +35006,12 @@ msgstr "gizli bir kaydın okunması"
 msgid "reads of confidential records"
 msgstr "gizli kayıtların okunmaları"
 
+#, python-format
+msgid "recorded %(count)s day after its first day"
+msgid_plural "recorded %(count)s days after its first day"
+msgstr[0] "ilk gününden %(count)s gün sonra kaydedildi"
+msgstr[1] "ilk gününden %(count)s gün sonra kaydedildi"
+
 msgid "recurring"
 msgstr "yinelenen"
 
@@ -34553,6 +35435,10 @@ msgstr "sıcaklık profili noktaları"
 msgid "temperature profiles"
 msgstr "sıcaklık profilleri"
 
+#, python-format
+msgid "that %(who)s was told"
+msgstr "şuna haber verildiği: %(who)s"
+
 msgid "the 7th of the next month"
 msgstr "sonraki ayın 7’si"
 
@@ -34561,6 +35447,9 @@ msgstr "bandın alt ağırlığı"
 
 msgid "the batch"
 msgstr "parti"
+
+msgid "the bath time is not recorded"
+msgstr "banyo süresi kayıtlı değil"
 
 msgid "the board’s default"
 msgstr "panonun varsayılanı"
@@ -34574,6 +35463,12 @@ msgid ""
 msgstr ""
 "burada ölçülen iletkenlik PSS-78’in aralığının dışında (42 ‰’den fazla), bu yüzden ondan tuzluluk"
 " hesaplanmıyor; tuzluluğu ölçün"
+
+msgid "the dose and the length given before the fish came are not recorded"
+msgstr "balıklar gelmeden önce verilen doz ve süre kayıtlı değil"
+
+msgid "the dose given is not recorded"
+msgstr "verilen doz kayıtlı değil"
 
 #, python-format
 msgid "the dose is in mL and the amount in %(unit)s"
@@ -34623,6 +35518,24 @@ msgstr "işletme planı, deniz biti koordinasyon planı ve kurumların istediği
 msgid "the options must be a set of named values."
 msgstr "seçenekler adlandırılmış değerler kümesi olmalı."
 
+#, python-format
+msgid ""
+"the product text’s dose and length are not recorded for %(medicine)s (Reference data › Medicines "
+"› Withdrawal)"
+msgstr "%(medicine)s için KÜB’deki doz ve süre kayıtlı değil (Referans verileri › İlaçlar › Arınma süresi)"
+
+#, python-format
+msgid "the product text’s dose is not recorded for %(medicine)s (Reference data › Medicines › Withdrawal)"
+msgstr "%(medicine)s için KÜB’deki doz kayıtlı değil (Referans verileri › İlaçlar › Arınma süresi)"
+
+#, python-format
+msgid ""
+"the product text’s length of a course is not recorded for %(medicine)s (Reference data › "
+"Medicines › Withdrawal)"
+msgstr ""
+"%(medicine)s için KÜB’deki tedavi süresi kayıtlı değil (Referans verileri › İlaçlar › Arınma "
+"süresi)"
+
 msgid "the rule for every unit"
 msgstr "her birim için kural"
 
@@ -34651,6 +35564,9 @@ msgstr "%(date)s tarihinden beri saha, bildirimi verilmeden boşaltılmadı"
 msgid "the site’s altitude"
 msgstr "sahanın rakımı"
 
+msgid "the slaughterhouse or the receiver"
+msgstr "mezbaha veya alıcı"
+
 #, python-format
 msgid "the strength of %(medicine)s is %(strength)s and the amount is in %(unit)s"
 msgstr "%(medicine)s ilacının kuvveti %(strength)s, miktar ise %(unit)s cinsinden"
@@ -34666,6 +35582,9 @@ msgstr "%(profile)s sıcaklık profilinin noktası yok"
 msgid "the total volume stated for the system"
 msgstr "sistem için belirtilen toplam hacim"
 
+msgid "the two doses are in different units"
+msgstr "iki doz farklı birimlerde"
+
 msgid "the unit’s own water volume, from its size and water depth: the water of its system is more"
 msgstr "birimin kendi su hacmi, ölçülerinden ve su derinliğinden: sisteminin suyu daha fazladır"
 
@@ -34674,6 +35593,9 @@ msgstr "birimin su hacmi, ölçülerinden ve su derinliğinden"
 
 msgid "the values are too large for the chart: check the alkalinity, the pH and the target"
 msgstr "değerler grafik için çok büyük: alkaliniteyi, pH’yi ve hedefi kontrol edin"
+
+msgid "the vet"
+msgstr "veteriner"
 
 msgid "the view chosen on this screen"
 msgstr "bu ekranda seçilen görünüm"
@@ -34982,6 +35904,15 @@ msgstr "ağırlık kaynakları"
 msgid "what a card shows, layout"
 msgstr "kart ne gösterir, düzen"
 
+msgid "what became of the fish"
+msgstr "balıklara ne olduğu"
+
+msgid "what was done about a harvest inside a withdrawal"
+msgstr "arınma süresi içindeki hasat için yapılan"
+
+msgid "what was done about harvests inside a withdrawal"
+msgstr "arınma süresi içindeki hasatlar için yapılanlar"
+
 msgid "whatever is in it"
 msgstr "içinde ne varsa"
 
@@ -35021,6 +35952,10 @@ msgstr "balık neden öldü, ölüm, kategori"
 #, python-format
 msgid "withdrawal %(rule)s"
 msgstr "arınma süresi %(rule)s"
+
+#, python-format
+msgid "withdrawal %(withdrawal)s"
+msgstr "arınma süresi %(withdrawal)s"
 
 msgid "withdrawal acknowledgement"
 msgstr "arınma süresi onayı"

@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import translation
 
-from farm.health import withdrawal
+from farm.health import cases, withdrawal
 from farm.handling.withdrawal import harvest_from, leave_from
 from farm.models import Batch, Tank
 from farm.stock import read
@@ -32,6 +32,9 @@ class Command(BaseCommand):
         parser.add_argument('--check', action='store_true', help=(
             'Fail (exit 1) when fish that may have gone to food left inside a withdrawal and nobody has acknowledged it: '
             'what the server asks once a day.'))
+        parser.add_argument('--open-cases', action='store_true', help=(
+            'Open a case for each of them that has none (farm/health/cases.py): it then stands on the harvest, both overviews and the '
+            'Control centre until somebody has written who was told and what became of the fish. The one thing this command writes.'))
 
     def handle(self, *args, **options):
         with translation.override('en'):
@@ -40,6 +43,9 @@ class Command(BaseCommand):
             self.held_now()
             self.unresolved()
             found = self.harvested_inside()
+            if options['open_cases']:
+                opened = cases.open_found(found)
+                self.stdout.write(f'{opened} new case{"" if opened == 1 else "s"} opened of harvests and deliveries inside a withdrawal.')
             open_ones = withdrawal.unacknowledged(found) if options['check'] else []
         if open_ones:
             raise CommandError(

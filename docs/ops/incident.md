@@ -78,7 +78,10 @@ what it found, or run it now, `dc exec jobs python manage.py <check>`: it only r
 A record no page can put right is a fault of the program: report it with the line. When it is put right, `dc restart jobs` runs every
 check again at once; else it is green after the next day's run.
 
-**Fish that left inside a withdrawal** are answered for by a named person who may change treatments. The command shows each and asks;
+**Fish that left inside a withdrawal** stand as a case on the harvest, on both overviews and in the Control centre until a person who
+may change treatments has written who was told (the slaughterhouse or the receiver, the vet, Mattilsynet), when, and what became of the
+fish: Production units › Stock records › Found inside a withdrawal › What was done. The check opens the case itself; its own red line is
+answered by a named person too. The command shows each and asks;
 run again with the `--acknowledge` it prints, it stores the answer as the pages do and logs it as critical on the harvest. It changes
 no withdrawal:
 

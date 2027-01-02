@@ -5,7 +5,7 @@ from django.urls import reverse
 
 from ..health import services
 from ..models import LiceCount, Site, Treatment
-from .helpers import brought, role
+from .helpers import brought, not_asked_again, role
 from .test_health import HealthTestCase
 from .test_stock import make_species, make_unit
 
@@ -13,6 +13,7 @@ from .test_stock import make_species, make_unit
 class PartialTests(HealthTestCase):
     def setUp(self):
         super().setUp()
+        self.enterContext(not_asked_again())
         self.salmon.official_code = 'SAL'
         self.salmon.save()
         Site.objects.filter(pk=self.bergen.pk).update(type=Site.Type.SEA_CAGE, lice_area='south', latitude=60, longitude=5)
@@ -30,7 +31,7 @@ class PartialTests(HealthTestCase):
         return services.handling(units or [self.t1], self.day(0), method, medicine, reason, said['medicine_source'],
                                  said['outside_supplier'], last_day=self.day(0), amount=said['amount_value'],
                                  prescribed_by=said['prescribed_by'], prescription_ref=said['prescription_ref'],
-                                 partial_reason=why)
+                                 partial_reason=why, prescribed_degree_days=said['withdrawal_degree_days'])
 
     NOT_COUNTED = ('Before only some units of Bergen are treated for sea lice, the lice are counted in every unit. No count of the '
                    'last 7 days: %s (lakselusforskriften, Vedlegg 1 point 7).')
@@ -67,7 +68,8 @@ class PartialTests(HealthTestCase):
         said = brought()
         return services.handling([self.t2], self.day(3), 'bath', bath, 'sea_lice', said['medicine_source'],
                                  said['outside_supplier'], last_day=self.day(3), amount=said['amount_value'],
-                                 prescribed_by=said['prescribed_by'], prescription_ref=said['prescription_ref']).fingerprint
+                                 prescribed_by=said['prescribed_by'], prescription_ref=said['prescription_ref'],
+                                 prescribed_degree_days=said['withdrawal_degree_days']).fingerprint
 
     def test_the_reason_is_stored_logged_and_shown_with_the_treatment_in_both_looks(self):
         for unit in (self.t1, self.t2):

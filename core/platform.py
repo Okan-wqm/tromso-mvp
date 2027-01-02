@@ -208,6 +208,23 @@ def unknown_withdrawal_rules():
     return row.unknown_withdrawal_days, row.minimum_withdrawal_degree_days
 
 
+def off_text_withdrawal():
+    """(how many times the product text's withdrawal one given in a larger dose or for another length counts, the least
+    degree-days of one whose text says none), in one read of the row ((EU) 2019/6 art. 115: 1.5 and 25)."""
+    row = current()
+    return row.off_text_withdrawal_factor, row.off_text_withdrawal_degree_days
+
+
+def same_substance_days():
+    """Within how many days the same substance given to the same fish again is asked about (farm/health/repeated.py)."""
+    return current().same_substance_days
+
+
+def treatment_effect_days():
+    """How many days after its last day a treatment's effect is an open item while nobody has said it (farm/health/effect.py)."""
+    return current().treatment_effect_days
+
+
 def plan_horizon_days():
     """How many days ahead a production plan looks (farm/harvest/forecast.py)."""
     return current().plan_horizon_days

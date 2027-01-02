@@ -51,6 +51,9 @@ def _harvest_row(row):
     if harvest.plan:
         notes.append(_('Planned for %(date)s') % {'date': formats.date_format(harvest.plan.date, 'DATE_FORMAT')})
     chips = []
+    if harvest.case:
+        chips.append(L.chip(*harvest.case.chip))
+        notes += harvest.case.said
     if harvest.acknowledged:
         chips.append(L.chip('critical', str(words.HANDLING_WARNING_ACKNOWLEDGED)))
         notes += harvest.past
@@ -66,6 +69,8 @@ def _harvest_row(row):
     actions = [L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True)] if row['void_url'] else []
     if row['again_url']:
         actions.append(L.link(row['again_url'], _('Enter again'), 'repeat', labelled=True))
+    if row['case_url']:
+        actions.insert(0, L.link(row['case_url'], str(words.WHAT_WAS_DONE), 'alert', labelled=True))
     return L.row(operation.pk, {
         'date': L.cell(formats.date_format(operation.date, 'DATE_FORMAT'), sub=[L.named(
             str(words.RECORDED_BY), recorder(operation.created_by),

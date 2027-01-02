@@ -9,7 +9,7 @@ from .feeding import feeding_round, views as feeding
 from .forms import feeding as feeding_forms
 from .forms import stock as stock_forms
 from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
-from .forms.health import FloorLiftForm, LastDayForm
+from .forms.health import FloorLiftForm, LastDayForm, LiceCountForm, PrescriptionCopyForm, TreatmentEffectForm, WithdrawalCaseForm
 from .forms.water import MEASURED, DayAgainForm, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
 from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .handling import gone_past
@@ -135,7 +135,9 @@ SCREENS = {
                       'medicine_given': 'the medicine given before the fish came: a Treatment of its own '
                                         '(before_batch)',
                       'medicine_last_day': 'its last day: the days of that Treatment',
-                      'medicine_prescription': 'its prescription number: on that Treatment'},
+                      'medicine_prescription': 'its prescription number: on that Treatment',
+                      'medicine_withdrawal_degree_days': 'the withdrawal the papers give, in degree-days: on that Treatment',
+                      'medicine_withdrawal_days': 'the same in days: on that Treatment'},
     ),
     'WaterFreshness': Screen(create=no('migration 0037 makes one row per water parameter'),
                              delete=no('there is always one row per water parameter (the database refuses a delete)')),
@@ -201,6 +203,55 @@ SCREENS = {
              'write, or fish held again by a longer ceiling. A harvest found inside one afterwards (the daily check) is '
              'acknowledged by `manage.py withdrawal_acknowledge`.',
         columns={'*': computed('what the withdrawal guard found and the person was shown, stored when they went on')},
+    ),
+    'WithdrawalCase': Screen(
+        create=no('never entered: opened with the withdrawal guard\'s question when a person goes on past it, and by the daily check '
+                  '(manage.py check_withdrawal --open-cases) for what came inside without a person\'s write'),
+        edit=no('append-only (a database trigger): what was found stays as it was; what its end is now is worked out on read'),
+        delete=no('append-only (a database trigger): it stays on its harvest for good'),
+        read=(stock.production_units, records.stock_records, harvest.harvests, health.withdrawal_case, stock.batch_details),
+        note='A harvest for food or a live delivery found inside a medicine withdrawal after the fish had left. It stands on the '
+             'harvest\'s row, both overviews and the Control centre until what was done is written (farm/health/cases.py).',
+        columns={'*': computed('what was found when it was found: the withdrawal, its end and who wrote what brought the fish inside')},
+    ),
+    'WithdrawalCaseStep': Screen(
+        part_of='farm.WithdrawalCase', create=('farm:withdrawal_case',),
+        edit=no('append-only (a database trigger): a later word is a new step'),
+        delete=no('append-only (a database trigger)'),
+        read=(stock.production_units, records.stock_records, harvest.harvests, health.withdrawal_case, stock.batch_details),
+        forms=(WithdrawalCaseForm,),
+        columns={'operation': system('the harvest or the delivery whose row or chip opened the dialog')},
+    ),
+    'TreatmentEffect': Screen(
+        part_of='farm.Treatment', create=('farm:treatment_effect',),
+        edit=no('append-only (a database trigger): a later look is another word, and the latest counts'),
+        delete=no('append-only (a database trigger): it stays with its treatment'),
+        read=(health.treatments, health.treatment_effect),
+        forms=(TreatmentEffectForm,),
+        columns={'treatment': system('the treatment whose row opened the dialog')},
+    ),
+    'PrescriptionCopy': Screen(
+        part_of='farm.Treatment', create=('farm:treatment_copy',),
+        edit=no('append-only (a database trigger): a corrected prescription is another copy beside the first'),
+        delete=no('append-only (a database trigger): prescriptions are kept for at least five years (restkontrollforskriften § 8)'),
+        read=(health.treatments, health.treatment_copy, health.prescription_file),
+        forms=(PrescriptionCopyForm,),
+        columns={'treatment': system('the treatment whose row opened the dialog'),
+                 'file_name': computed("the uploaded file's own name"), 'file_size': computed("the uploaded file's size"),
+                 'digest': computed('of the uploaded file: the same one sent twice is one copy')},
+    ),
+    'TreatmentMove': Screen(
+        create=('farm:stock_transfer', 'farm:stock_grading'),
+        edit=no('append-only (a database trigger): an answer that was wrong is the move voided and entered again'),
+        delete=no('append-only (a database trigger): it stays with its move, and counts for nothing once that is voided'),
+        read=(health.treatments, stock.production_units, records.stock_records),
+        note='What the move of fish in the middle of a course of medicine asks: whether it goes on in the unit they come to, and who '
+             'goes on with it (farm/health/courses.py).',
+        forms=(stock_forms.TransferForm, stock_forms.GradingForm),
+        columns={'treatment': system('the course the fish were on when they were moved (farm/health/courses.py)'),
+                 'operation': system('the move that asked'), 'unit': system('a unit the move put the fish in')},
+        fills={'TransferForm.course_goes_on': 'goes_on', 'TransferForm.course_by': 'carried_on_by',
+               'GradingForm.course_goes_on': 'goes_on', 'GradingForm.course_by': 'carried_on_by'},
     ),
     'WithdrawalFloor': Screen(
         create=no('never entered: set by the daily closing of probe days and by a landing (manage.py withdrawal_ends) '
@@ -329,13 +380,15 @@ SCREENS = {
 
     # --- health ---
     'Treatment': Screen(
-        create=(health.record_treatment, stock.stock_input, opening.opening_balance_create, stock.batch_details),
+        create=(health.record_treatment, health.record_lice_count, 'farm:stock_weighing', stock.stock_input,
+                opening.opening_balance_create, stock.batch_details),
         edit=(health.change_last_day,),
         delete=(health.void_treatment,),
         read=(health.treatments, stock.production_units),
         note='Only the last day of a course can be changed; anything else is a void and a new treatment in its place '
              '(Correct in the Void dialog, Enter again of a voided one).',
-        forms=(LastDayForm,),
+        forms=(LastDayForm, LiceCountForm, stock_forms.WeighingForm),
+        fills={'LiceCountForm.sedated_with': 'medicine', 'WeighingForm.sedated_with': 'medicine'},
         extra_fields={'token': TOKEN},
         columns={'void_reason': VOIDED,
                  'before_batch': system("the batch whose stocking, opening balance or details said that it was given "
@@ -351,7 +404,8 @@ SCREENS = {
         edit=no('a correction is a void and a new count, never an overwrite (HLT-19)'),
         delete=(health.void_lice_count,),
         read=(health.lice_counts, stock.production_units),
-        extra_fields={'token': TOKEN},
+        extra_fields={'token': TOKEN,
+                      'sedated_with': 'the sedative of the fish counted: it makes a treatment (farm.health.services.sampled)'},
         columns={'void_reason': VOIDED},
     ),
 }

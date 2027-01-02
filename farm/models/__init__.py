@@ -13,7 +13,7 @@ from .feeding_protocol import FeedingProtocol, ProtocolAssignment, ProtocolBand,
 from .temperature_profile import TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint
 from .handling import HandlingAcknowledgement, HandlingRule, WithdrawalAcknowledgement
 from .harvest import HandlingPlanItem, HarvestRecord, ProductionPlan, SlaughterFacility
-from .health import ClosingBaseline, ClosingCatchUp, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Treatment, WithdrawalFloor
+from .health import ClosingBaseline, ClosingCatchUp, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Treatment, TreatmentMove, WithdrawalFloor
 from .control_rule import HealthControlRule
 from .lice_rule import LiceRule
 from .production_department import ProductionDepartment
@@ -23,6 +23,9 @@ from .stock import Batch, DeliveryRecord, EscapeRecord, OpeningBalance, StockMov
 from .supplier import Supplier, SupplierContact
 from .system import System
 from .tank import Tank
+from .treatment_effect import TreatmentEffect
+from .prescription_copy import PrescriptionCopy
+from .withdrawal_case import WithdrawalCase, WithdrawalCaseStep
 from .loop_period import SystemParentPeriod, UnitSystemPeriod
 from .water import ProbeDay, ProbeDayClosing, WaterFreshness, WaterLimit, WaterMeasurement
 from .water_point import SamplingPoint
@@ -34,6 +37,6 @@ __all__ = [
     'ProtocolBand', 'ProtocolRate', 'SamplingPoint', 'Site', 'SiteContact', 'SlaughterFacility', 'Species', 'StockMovement',
     'StockOperation', 'Supplier', 'SupplierContact', 'System', 'Tank', 'Treatment', 'WaterFreshness', 'WaterLimit',
     'TemperatureProfile', 'TemperatureProfileAssignment', 'TemperatureProfilePoint', 'WaterMeasurement', 'WeightSource',
-    'WithdrawalAcknowledgement', 'ProbeDay', 'ProbeDayClosing', 'WithdrawalFloor', 'ClosingBaseline', 'ClosingCatchUp',
+    'WithdrawalAcknowledgement', 'WithdrawalCase', 'WithdrawalCaseStep', 'ProbeDay', 'ProbeDayClosing', 'TreatmentEffect', 'PrescriptionCopy', 'TreatmentMove', 'WithdrawalFloor', 'ClosingBaseline', 'ClosingCatchUp',
     'UnitSystemPeriod', 'SystemParentPeriod',
 ]

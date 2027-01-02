@@ -22,7 +22,7 @@ from farm.health import services as health_services
 from farm.models import Medicine, Site, Treatment
 from farm.stock import services as stock_services
 from farm.stock.dates import shown_date
-from farm.tests.helpers import PRESCRIBED, brought, going_on, make_species, role
+from farm.tests.helpers import PRESCRIBED, brought, going_on, make_species, not_asked_again, role
 from farm.tests.test_stock import make_unit
 
 from .. import integrity, services
@@ -39,6 +39,7 @@ class DrawFixtures(MedicineFixtures):
 
     def setUp(self):
         super().setUp()
+        self.enterContext(not_asked_again())
         self.user.groups.add(role('Health keeper', *HEALTH))
         self.boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
         self.t1 = make_unit('T-01', self.hall)

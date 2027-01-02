@@ -14,12 +14,16 @@ from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm
 from core.formsets import formset_factory
+from core.text import lower
 from core.widgets import CODE, EMPTY_CHOICE, ClockInput, DayInput
 
 from .. import words
 from ..handling import check, fasting
-from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank
+from ..health import courses, services as health_services
+from ..health.withdrawal import rules_text
+from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank, Treatment
 from ..models.handling import HandlingKind
+from ..models.health import SampledFor
 from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, needs_facility, offered_facilities
 from ..models.species import in_reading_order
 from ..models.stock import (
@@ -34,7 +38,8 @@ DATE = DayInput()
 DECIMAL = {'inputmode': 'decimal'}
 NOTES = forms.Textarea(attrs={'rows': 3})
 # Whether the fish were given medicine before they came, and what (farm/health/arrival.py): asked of every batch.
-MEDICINE_FIELDS = ('medicine_before', 'medicine_given', 'medicine_last_day', 'medicine_prescription')
+MEDICINE_FIELDS = ('medicine_before', 'medicine_given', 'medicine_last_day', 'medicine_prescription', 'medicine_withdrawal_degree_days',
+                   'medicine_withdrawal_days')
 
 
 # The most fish a line of the ledger or a sample holds: what their columns do. A field without it was a server error for
@@ -210,6 +215,37 @@ class DiseaseAsked(Acknowledged, forms.Form):
         return {name: self.cleaned_data[name] for name in DISEASE_FIELDS}
 
 
+COURSE_FIELDS = ('course_goes_on', 'course_by')
+
+
+class CourseAsked(DiseaseAsked):
+    """A dialog that moves fish (a transfer, a grading): in the middle of a course its service asks whether the course goes on where
+    the fish come to, and who goes on with it (farm/health/courses.py)."""
+
+    course_goes_on = forms.ChoiceField(
+        label=_('The course of medicine these fish are on'), required=False, widget=forms.RadioSelect,
+        choices=[(courses.GOES_ON, _('It goes on where the fish come to')), (courses.ENDS, _('It stops for these fish'))],
+        help_text=_('Half a course can bring the illness back and make it resistant: ask the vet before it stops. The withdrawal '
+                    'follows the fish either way.'))
+    course_by = forms.CharField(
+        label=_('Who goes on with it'), max_length=200, required=False,
+        help_text=_('Who gives the rest of the course in the new unit, so that somebody knows that it is theirs.'))
+
+    ack_details = {**DiseaseAsked.ack_details, 'course_by': 'course_goes_on'}
+
+    @property
+    def course(self):
+        """What the person answered, as the stock service takes it."""
+        answered = self.cleaned_data['course_goes_on']
+        return courses.Answer({'': None, courses.GOES_ON: True, courses.ENDS: False}[answered], self.cleaned_data['course_by'])
+
+    def clean_course_by(self):
+        by = self.cleaned_data['course_by']
+        if self.cleaned_data.get('course_goes_on') == courses.GOES_ON and not by:
+            raise ValidationError(_('Say who goes on with the course.'))
+        return by
+
+
 class AcknowledgeInput(forms.CheckboxInput):
     """The box that acknowledges the handling warnings shown (farm/handling/check.py). Its value is the
     warnings' fingerprint, so a save whose warnings changed meanwhile is not taken as acknowledged; it shows
@@ -285,6 +321,68 @@ class HandlingChecked:
                                               at=fasting.at_of(plan, day))
             self.fields['handling_ack'].widget.fingerprint = self._handling.fingerprint
         return self._handling
+
+
+class MedicineChoice(forms.ModelChoiceField):
+    def label_from_instance(self, medicine):
+        """Salmosan vet. · azamethiphos · bath · 150 degree-days"""
+        return ' · '.join([str(medicine), medicine.active_substance,
+                           lower(medicine.get_administration_display()), rules_text(medicine)])
+
+
+class Sedated(forms.Form):
+    """A dialog of a sample of a unit's fish (a sea-lice count, a weighing): what they were sedated with, if they were. Naming it
+    records the treatment it is, with the withdrawal it puts on the unit (farm.health.services.sampled; the vet's finding 14), and what
+    that asks is asked here."""
+
+    sampled_for = ''
+    sedation = None         # the treatment the save made
+
+    sedated_with = MedicineChoice(
+        label=_('Sedated with'), queryset=Medicine.objects.none(), required=False, empty_label=_('No sedative'),
+        help_text=_('A sedative or an anaesthetic the fish were given for this. It is recorded as a treatment of the unit when you '
+                    'save, and the unit waits out its withdrawal before a harvest. One that is not in the list is added first '
+                    'on Setup › Reference data › Medicines, as an anaesthetic.'))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['sedated_with'].queryset = health_services.sedatives().prefetch_related('withdrawals__species')
+        self.fields['handling_ack'] = handling_ack_field(HandlingKind.TREATMENT)
+        self.service_fields = {**self.service_fields, 'medicine': 'sedated_with', 'units': 'date', 'start_date': 'date'}
+        self._sedation_asks = None
+        if 'notes' in self.fields:
+            self.order_fields([*(name for name in self.fields if name not in ('notes', 'sedated_with')), 'sedated_with', 'notes'])
+
+    def _typed(self, name):
+        try:
+            return self.fields[name].clean(self[name].value())
+        except ValidationError:
+            return None
+
+    @property
+    def handling_kind(self):
+        return HandlingKind.TREATMENT if self.handling is not None else None
+
+    @property
+    def handling(self):
+        """What the sedation asks (farm.health.services.sedation_asks); None while none is named."""
+        medicine = self._typed('sedated_with')
+        unit = getattr(self, 'unit', None) or ('unit' in self.fields and self._typed('unit')) or None
+        if medicine is None or unit is None:
+            return None
+        if self._sedation_asks is None:
+            day = stock_read.day_shown([unit], self._typed('date'), Treatment, own=True)
+            self._sedation_asks = health_services.sedation_asks(unit, day, medicine, self.sampled_for)
+            self.fields['handling_ack'].widget.fingerprint = self._sedation_asks.fingerprint
+        return self._sedation_asks
+
+    def save_sample(self, user, unit, write):
+        """The sample `write(withdrawal_ack)` records, and the sedation it names."""
+        data = self.cleaned_data
+        record, self.sedation = health_services.sampled(
+            user, write, unit=unit, day=data['date'], medicine=data['sedated_with'], sampled_for=self.sampled_for,
+            handling_ack=data['handling_ack'], withdrawal_ack=data['withdrawal_ack'])
+        return record
 
 
 class FiguresAsked:
@@ -550,7 +648,7 @@ class CullForm(OperationForm):
             withdrawal_ack=data['withdrawal_ack'])
 
 
-class WeighingForm(OperationForm):
+class WeighingForm(Sedated, OperationForm):
     """A sample weighed: the number of fish and their weight together (bulk weighing), or the average."""
 
     unit_by_unit = True
@@ -565,6 +663,7 @@ class WeighingForm(OperationForm):
 
     field_order = ['batch', 'date', 'sample_count', 'sample_weight_kg', 'avg_weight_g', 'weight_source', 'notes']
     refresh_on = ('batch', 'date', 'sample_count', 'sample_weight_kg', 'avg_weight_g')
+    sampled_for = SampledFor.WEIGHING
 
     # How it was measured (Setup › Reference data › Weight sources): asked only when the farm has more than the sample
     # weighed by hand, which a weighing without a source is.
@@ -598,11 +697,11 @@ class WeighingForm(OperationForm):
 
     def save(self, user, rows=None):
         data = self.cleaned_data
-        return services.record_weighing(
+        return self.save_sample(user, self.unit, lambda ack: services.record_weighing(
             user, unit=self.unit, batch=data['batch'], day=data['date'], avg_weight_g=data['avg_weight_g'],
             sample_count=data['sample_count'], sample_weight_kg=data['sample_weight_kg'], notes=data['notes'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], source=data.get('weight_source'))
+            withdrawal_ack=ack, source=data.get('weight_source')))
 
 
 class SpeciesChoice(forms.ModelChoiceField):
@@ -637,6 +736,22 @@ def medicine_prescription_field():
                            help_text=_('With “Yes”: the number on the supplier’s papers, when it is there.'))
 
 
+def medicine_withdrawal_field(name, **more):
+    """The withdrawal the supplier's papers give, as a treatment's own columns bound it."""
+    return Treatment._meta.get_field(name).formfield(required=False, **more)
+
+
+def medicine_withdrawal_degree_days_field():
+    return medicine_withdrawal_field(
+        'withdrawal_degree_days', label=_('Withdrawal on the papers (degree-days)'), localize=True, widget=forms.TextInput(attrs=DECIMAL),
+        help_text=_('With “Yes”: what the prescription or the supplier’s papers say, in degree-days, in days or both. The longer '
+                    'of it and the product’s withdrawal holds the fish.'))
+
+
+def medicine_withdrawal_days_field():
+    return medicine_withdrawal_field('withdrawal_days', label=_('Withdrawal on the papers (days)'))
+
+
 MEDICINE_BEFORE_HELP = _('What the supplier or the transport papers say. “Yes” holds the fish until the withdrawal has '
                          'ended; “Not known” holds them as an unknown end does, until it is answered in the batch’s '
                          'details.')
@@ -660,6 +775,8 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
     medicine_given = medicine_given_field()
     medicine_last_day = medicine_last_day_field()
     medicine_prescription = medicine_prescription_field()
+    medicine_withdrawal_degree_days = medicine_withdrawal_degree_days_field()
+    medicine_withdrawal_days = medicine_withdrawal_days_field()
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
     water_type_ack = water_type_acknowledgement()
@@ -807,6 +924,8 @@ class BatchDetailsForm(ServiceErrors, BoundedModelForm):
     medicine_given = medicine_given_field()
     medicine_last_day = medicine_last_day_field()
     medicine_prescription = medicine_prescription_field()
+    medicine_withdrawal_degree_days = medicine_withdrawal_degree_days_field()
+    medicine_withdrawal_days = medicine_withdrawal_days_field()
 
     class Meta:
         model = Batch
@@ -845,7 +964,7 @@ class BatchDetailsForm(ServiceErrors, BoundedModelForm):
     def save(self, user):
         data = self.cleaned_data
         given = {name: data[name] for name in services.CORRECTED_FIELDS if name in self.fields}
-        said = data.get('medicine_before') or any(data[name] for name in MEDICINE_FIELDS[1:])
+        said = data.get('medicine_before') or any(data[name] not in (None, '') for name in MEDICINE_FIELDS[1:])
         medicine = {name: data.get(name, '') for name in MEDICINE_FIELDS} if said else {}
         return services.correct_batch(user, batch=self.instance, seen=data['version'], withdrawal_ack=data['withdrawal_ack'],
                                       **{**self.stored, **given}, **medicine)
@@ -932,7 +1051,7 @@ class PlannedForm:
                 'date': formats.date_format(plan.date, 'DATE_FORMAT')}
 
 
-class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
+class TransferForm(PlannedForm, HandlingChecked, CourseAsked, OperationForm):
     """Fish of one batch moved to one or several units (a split is a transfer into several). They leave at
     the batch's average in this unit and keep their batch. A transfer is a transport: the handling check
     runs its rule."""
@@ -948,7 +1067,7 @@ class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
     rows = LegFormSet
     rows_label = _('To units')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *DISEASE_FIELDS, 'unusual_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *COURSE_FIELDS, *DISEASE_FIELDS, 'unusual_ack')
     field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack']
 
     def save(self, user, rows):
@@ -961,10 +1080,10 @@ class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
             fallow_ack=data['fallow_ack'], handling_ack=data['handling_ack'],
             plan_item=data['plan_item'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
+            withdrawal_ack=data['withdrawal_ack'], disease=self.disease, course=self.course)
 
 
-class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
+class GradingForm(HandlingChecked, CourseAsked, OperationForm):
     """The fish of one batch graded by size into other units, each size class with its measured average;
     the fish that stay are weighed too. A grading moves the fish: the handling check takes the longer of
     the grading and the transport rules."""
@@ -982,7 +1101,7 @@ class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
     service_fields = {**OperationForm.service_fields, 'avg_weight_g': 'remainder_avg_weight_g'}
     rows = OutputFormSet
     rows_label = _('Size classes')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *DISEASE_FIELDS, 'unusual_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *COURSE_FIELDS, *DISEASE_FIELDS, 'unusual_ack')
     field_order = ['batch', 'date', 'remainder_avg_weight_g', 'notes', 'over_capacity_ack', 'size_mix_ack',
                    'water_type_ack', 'fallow_ack']
 
@@ -996,7 +1115,7 @@ class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
             water_type_ack=data['water_type_ack'],
             fallow_ack=data['fallow_ack'], handling_ack=data['handling_ack'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
+            withdrawal_ack=data['withdrawal_ack'], disease=self.disease, course=self.course)
 
 
 class TransportChoice(forms.ModelChoiceField):

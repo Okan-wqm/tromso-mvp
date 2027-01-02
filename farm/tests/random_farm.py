@@ -27,6 +27,7 @@ from farm import loops, withdrawal_gate as gate
 from farm.feeding import assignments, services as feeding_services
 from farm.handling import check
 from farm.health import read as health_read, services as health_services, withdrawal
+from farm.health.courses import Answer
 from farm.models import (Batch, Feed, FeedingProtocol, FeedingRecord, Medicine, MedicineWithdrawal, ProductionDepartment,
                          ProtocolAssignment, ProtocolBand, ProtocolRate, SamplingPoint, Site, StockMovement, StockOperation, System, Tank,
                          TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint, Treatment, UnitSystemPeriod, WaterMeasurement,
@@ -84,6 +85,7 @@ class RandomFarm:
 
     def __init__(self, seed, steps=60, days=700, begins=date(2024, 9, 16)):
         self.rng, self.seed, self.steps, self.days = random.Random(seed), seed, steps, days
+        self.vets = random.Random(f'vets {seed}')     # what prescriptions and product texts say: drawn apart from the farm's steps
         self.now = datetime.combine(begins, time(9, 30), tzinfo=UTC)
         self.tally = Counter()
         self.trial = None                             # (the unit, the first day) of a running confidential trial
@@ -162,10 +164,30 @@ class RandomFarm:
         if days is not None or degree_days is not None:
             with gate.opened('test fixture: a medicine’s withdrawal'):
                 MedicineWithdrawal.objects.create(medicine=medicine, days=days, degree_days=degree_days, safety_margin_pct=D(margin),
-                                                  basis=basis, species=species)
+                                                  basis=basis, species=species, **self._text(basis))
                 for row in more:
-                    MedicineWithdrawal.objects.create(medicine=medicine, basis=basis, **row)
+                    MedicineWithdrawal.objects.create(medicine=medicine, basis=basis, **row, **self._text(basis))
         return medicine
+
+    def _text(self, basis):
+        """The dose and the length a product text states a withdrawal for, of half the rows that have one."""
+        vets = self.vets
+        if basis == 'vet' or vets.random() < .5:
+            return {'dose_value': None, 'dose_unit': '', 'length_min': None, 'length_max': None}
+        least = vets.choice([None, 1, 2, 30])
+        return {'dose_value': D(vets.choice([5, 10])), 'dose_unit': vets.choice(['mg_l', 'mg_kg_day', 'mg_kg_day']), 'length_min': least,
+                'length_max': vets.choice([None, (least or 1) + vets.choice([0, 1, 4, 30])])}
+
+    def _prescribed(self, method):
+        """How a course was given, and the withdrawal on its prescription, of half the courses."""
+        vets = self.vets
+        said = {} if vets.random() < .5 else {'dose_value': D(vets.choice([4, 10, 20])), 'dose_unit': vets.choice(['mg_l', 'mg_kg_day']),
+                                              'bath_minutes': vets.choice([None, 20, 45, 90]) if method == 'bath' else None}
+        if vets.random() < .5:
+            said.update({'withdrawal_degree_days': vets.choice([None, D(0), D(60), D(300)]), 'withdrawal_days': vets.choice([None, 0, 12, 50])})
+        asked = {{'withdrawal_degree_days': 'prescribed_degree_days', 'withdrawal_days': 'prescribed_days'}.get(name, name): value
+                 for name, value in said.items()}
+        return said, asked
 
     def _protocol(self, name, between, uneaten, species=None):
         rng = self.rng
@@ -421,7 +443,7 @@ class RandomFarm:
                 if left is not None and that_day > some:                # with none left, what they weigh is not recorded
                     lines.append((unit, batch, 'weighing', 0, left, None, ''))
                 call = lambda **more: services.record_grading(user, source=unit, batch=batch, day=day, outputs=outputs,
-                                                              remainder_avg_weight_g=left, **more)
+                                                              remainder_avg_weight_g=left, course=self._goes_on(legs), **more)
         of = lines[0][2] if kind == 'escape' else 'adjustment' if kind == 'count' else kind
         return self._operation(said, of, day, lines, call, handling, replaces, **about)
 
@@ -560,8 +582,15 @@ class RandomFarm:
             (unit, batch, 'transfer_out', -fish, None, pair, ''), (target, batch, 'transfer_in', fish, None, pair, ''))]
         return self._operation(
             f'transfer {unit.code} {batch.code} {[(target.code, fish) for target, fish in legs]}', 'transfer', day, lines,
-            lambda **more: services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=legs, reason='density', **more),
+            lambda **more: services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=legs, reason='density',
+                                                    course=self._goes_on(legs), **more),
             handling, replaces)
+
+    @staticmethod
+    def _goes_on(legs):
+        """What is said of a course the move crosses: it goes on, or stops, told by the fish moved (no draw of its own, so that a
+        seed plays as it did)."""
+        return Answer(legs[0][1] % 2 == 0, 'The next shift')
 
     def tour(self):
         """Fish of a batch sent on from unit to unit, all or some, within a day or over several: among the fish there, back
@@ -873,9 +902,10 @@ class RandomFarm:
             refusal = 'too old'
         step = Step(f'treatment {[each.code for each in chosen]} {medicine.name} {method} {start:%d.%m.%Y}-{end:%d.%m.%Y}',
                     refusal, day=start, units=tuple(chosen))
+        said, asked = self._prescribed(method)
         return self.go(step, lambda **more: health_services.record_treatment(
-            self.user, units=chosen, method=method, reason='sea_lice', medicine=medicine, start_date=start, end_date=end, **more),
-            lambda: health_services.handling(chosen, start, method, medicine, 'sea_lice', last_day=end).fingerprint)
+            self.user, units=chosen, method=method, reason='sea_lice', medicine=medicine, start_date=start, end_date=end, **said, **more),
+            lambda: health_services.handling(chosen, start, method, medicine, 'sea_lice', last_day=end, **asked).fingerprint)
 
     def first_cold(self):
         """A course in degree-days in a unit nobody has measured since; days later some of its fish are harvested and some or all go to
@@ -1056,10 +1086,11 @@ class RandomFarm:
                   if floor.not_before is None or floor.not_before > today}
         step = Step(f'corrected {[each.code for each in chosen]} {medicine.name} {method} {start:%d.%m.%Y}-{end:%d.%m.%Y}', refusal,
                     day=start, units=tuple({unit.pk: unit for unit in [*chosen, *self._units(course)]}.values()), floors=floors)
+        said, asked = self._prescribed(method)
         return [self.go(step, lambda **more: health_services.record_treatment(
             self.user, units=chosen, method=method, reason='sea_lice', medicine=medicine, start_date=start, end_date=end, replaces=course,
-            void_reason='x', **more), lambda: health_services.handling(chosen, start, method, medicine, 'sea_lice', last_day=end,
-                                                                       without=course.pk).fingerprint)]
+            void_reason='x', **said, **more), lambda: health_services.handling(chosen, start, method, medicine, 'sea_lice', last_day=end,
+                                                                               without=course.pk, **asked).fingerprint)]
 
     def floor(self):
         """A day a withdrawal does not end before, or one lifted."""
@@ -1107,16 +1138,20 @@ class RandomFarm:
                     for species in rng.choice([(), (None,), (None,), (self.salmon,), (None, self.lump), (self.salmon, self.lump)])
                     for days, degrees in [rng.choice([(rng.randint(1, 90), None), (None, D(rng.randint(20, 400))), (rng.randint(1, 40), D(rng.randint(20, 300)))])]]
 
+            rows = [{**row, **self._text(row['basis'])} for row in rows]
+
             def call(**more):
                 MedicineWithdrawalList.save(user, medicine, rows, 'Medicine', seen=more.get('withdrawal_ack'))
                 return medicine
             return [self.go(Step(f'rows of {medicine.name} {[(str(row["species"]), row["days"], row["degree_days"]) for row in rows]}', 'maybe'), call)]
         if what == 'ceiling':
             days, degrees = rng.choice([1, 20, 60, 180, 180, 300]), rng.choice([0, 0, 100, 500, 500, 900])
+            factor, least = self.vets.choice([D('1.5'), D('1.5'), D(2), D(4)]), self.vets.choice([25, 25, 200])
 
             def write():
                 row = PlatformSettings.get()
                 row.unknown_withdrawal_days, row.minimum_withdrawal_degree_days = days, degrees
+                row.off_text_withdrawal_factor, row.off_text_withdrawal_degree_days = factor, least
                 row.save()
                 return row
             return [self.go(Step(f'ceiling {days} days {degrees} degree-days', 'maybe'),

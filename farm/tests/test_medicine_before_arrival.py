@@ -63,9 +63,17 @@ class HeldTests(BeforeArrivalTestCase):
         self.assertEqual(self.held_until(), [self.day(-5)])                     # last day + 7 + 1
         [hold] = self.held(self.t2)
         self.assertEqual((hold.batch_id, hold.since), (batch.pk, self.day(1)))
-        self.assertEqual(withdrawal.describe(hold), (
-            f'Salmosan vet., given before these fish were taken in on {shown_date(self.day(1))}, last on '
-            f'{shown_date(self.day(3))}: withdrawal 7 days.'))
+        said = withdrawal.describe(hold)
+        self.assertTrue(said.startswith(f'Salmosan vet., given before these fish were taken in on {shown_date(self.day(1))}, last on '
+                                        f'{shown_date(self.day(3))}: withdrawal 7 days. '), said)
+        self.assertIn('could not be compared with the product text: the dose and the length given before the fish came are not recorded.', said)
+
+    def test_the_withdrawal_on_the_papers_counts_where_it_is_the_longer(self):
+        self.bring(medicine=self.medicine(days=7), medicine_withdrawal_days=20)
+        self.assertEqual(self.held_until(), [self.day(3 - 20 - 1)])
+        [hold] = self.held(self.t2)
+        self.assertIn('withdrawal 20 days on the prescription', withdrawal.describe(hold))
+        self.assertIn('The product’s is 7 days.', withdrawal.describe(hold))
 
     def test_a_withdrawal_that_ended_before_they_came_holds_nobody(self):
         batch = self.bring(medicine=self.medicine(days=7), last_ago=12, came_ago=2)
@@ -248,6 +256,8 @@ class CorrectedTests(BeforeArrivalTestCase):
                 errors = self.refused(self.stock, self.t2, 1000, '3000', 1, medicine_before=answer, medicine_given=given,
                                       medicine_last_day=None if last is None else self.day(last))
                 self.assertEqual(list(errors), [wrong])
+        self.assertEqual(list(self.refused(self.stock, self.t2, 1000, '3000', 1, medicine_before='none', medicine_withdrawal_days=0)),
+                         ['medicine_withdrawal_days'])
         self.assertEqual(Batch.objects.count(), 1)
 
 
@@ -265,9 +275,11 @@ class PagesTests(BeforeArrivalTestCase):
         self.assertEqual((refused.status_code, list(refused.context['form'].errors)), (422, ['medicine_before']))
         medicine = self.medicine(days=7)
         saved = self.post(url, self.stocking(medicine_before='given', medicine_given=str(medicine.pk),
-                                             medicine_last_day=self.day(3).isoformat(), medicine_prescription='RX-9'))
+                                             medicine_last_day=self.day(3).isoformat(), medicine_prescription='RX-9',
+                                             medicine_withdrawal_degree_days='500'))
         self.assertEqual(saved.status_code, 204)
         treatment = Treatment.objects.get()
+        self.assertEqual(treatment.withdrawal_degree_days, 500)
         self.assertEqual((treatment.prescription_ref, treatment.end_date, treatment.reason), ('RX-9', self.day(3), ''))
         listed = self.client.get(reverse('farm:treatments'))
         self.assertContains(listed, 'given before the fish came')

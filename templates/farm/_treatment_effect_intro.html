@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %} The treatment whose effect is said and what the records know of it (farm/treatment_effect.html). Drawn by the classic dialog and, as text blocks (core.formpanels.blocks_of), by the new look's dialog page: one source of its words. {% endcomment %}
+<p>{% blocktrans trimmed with medicine=treatment.what units=units why=treatment.why %}{{ medicine }} in {{ units }}, {{ why }}{% endblocktrans %} · {{ treatment.start_date|date:"DATE_FORMAT" }}{% if treatment.end_date != treatment.start_date %} – {{ treatment.end_date|date:"DATE_FORMAT" }}{% endif %}</p>
+<ul class="op-lines">{% for line in facts %}<li>{{ line }}</li>{% endfor %}</ul>
+{% if said %}<p>{% blocktrans trimmed %}Said before: {{ said }}{% endblocktrans %}</p>{% endif %}
+{% if against_lice %}<p>{% trans "Luseforskriften § 9: the effect is evaluated after every treatment with a medicine, by authorised animal-health personnel. When it was poor, the cause is looked into at once and the sensitivity is examined." %}</p>{% endif %}

@@ -175,6 +175,7 @@
             {% endfor %}
           </ul>
           {% for fact in item.facts %}<p class="op-meta">{{ fact }}</p>{% endfor %}
+          {% if item.case %}<p class="op-meta">{% include "farm/_withdrawal_case.html" with case=item.case %}{% if item.case_url %} <a class="op-void" href="{{ item.case_url }}" data-modal>{% trans "What was done" %}</a>{% endif %}</p>{% endif %}
           {% if item.accepted %}<p class="op-meta">{% for said in item.accepted %}<span class="badge badge-critical">{{ said }}</span> {% endfor %}</p>{% endif %}
           {% for said in item.past %}<p class="op-meta">{{ said }}</p>{% endfor %}
           {% for found in item.corrections %}<p class="op-meta">{% include "farm/_correction.html" with correction=found.correction batch=found.batch %}</p>{% endfor %}

@@ -40,8 +40,8 @@ from ..stock.dates import local_today
 from ..feeding import services as feeding_services
 from .. import withdrawal_gate as gate
 from .helpers import (
-    PRESCRIBED, always_in, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal, point_of,
-    role, rows_data,
+    PRESCRIBED, always_in, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal,
+    not_asked_again, point_of, role, rows_data,
 )
 from .test_stock import StockTestCase, make_unit
 from farm import withdrawal_gate
@@ -86,12 +86,18 @@ class HealthTestCase(StockTestCase):
 
     def treat(self, medicine, start_ago, end_ago, units=None, reason='sea_lice', **fields):
         """A course from `start_ago` to `end_ago` days back (negative: ahead), through the service."""
-        method = fields.pop('method', medicine.administration if medicine else 'thermal')
+        method, unsaid = fields.pop('method', medicine.administration if medicine else 'thermal'), 'withdrawal_degree_days' not in fields
         if medicine is not None:                  # a pharmacy of its own: the maker's links stay the test's
             fields = {**(PRESCRIBED if 'medicine_source' in fields else brought()), **fields}
-        return services.record_treatment(self.user, units=units or [self.t1], method=method, reason=reason,
-                                         start_date=self.day(start_ago), end_date=self.day(end_ago), medicine=medicine,
-                                         **fields)
+        with not_asked_again():
+            treatment = services.record_treatment(self.user, units=units or [self.t1], method=method, reason=reason,
+                                                  start_date=self.day(start_ago), end_date=self.day(end_ago), medicine=medicine, **fields)
+        # An unknown end is one that neither the medicine nor the prescription gives: the "none" of PRESCRIBED is not said then.
+        if medicine is not None and unsaid and treatment.withdrawal_degree_days == 0 and not medicine.withdrawals.filter(species=None).exists():
+            with gate.opened('test fixture: a prescription that says no withdrawal'):
+                Treatment.objects.filter(pk=treatment.pk).update(withdrawal_degree_days=None)
+            treatment.refresh_from_db()
+        return treatment
 
     @withdrawal_gate.opened('test fixture: withdrawal inputs written straight in the database')
     def temperature(self, point, days_ago, value):
@@ -819,8 +825,8 @@ class TreatmentServiceTests(HealthTestCase):
             ({'medicine': None, 'method': 'mechanical', 'bath_minutes': 20}, 'bath_minutes'),
             ({'medicine': bath, 'end_date': self.day(2)}, 'end_date'),
             ({'medicine': bath, 'end_date': self.day(-29)}, 'end_date'),
-            ({'medicine': bath, 'start_date': self.day(-1), 'end_date': self.day(-1)}, 'date'),
-            ({'medicine': bath, 'start_date': self.day(40), 'end_date': self.day(39)}, 'date'),
+            ({'medicine': bath, 'start_date': self.day(-29), 'end_date': self.day(-29)}, 'date'),
+            ({'medicine': bath, 'start_date': self.day(40), 'end_date': self.day(39)}, 'units'),    # before its first fish
             ({'medicine': bath, 'units': []}, 'units'),
             ({'medicine': bath, 'units': [self.t1, self.p1]}, 'units'),
             ({'medicine': bath, 'units': [self.t2]}, 'units'),             # no fish in T-02
@@ -1496,7 +1502,7 @@ class TreatmentPageTests(HealthTestCase):
         self.assertEqual(response.status_code, 422)
         self.assertIn('medicine', response.context['form'].errors)
         response = self.client.post(reverse('farm:treatment_record'), treatment_data(
-            [self.t1], method='thermal', start_date=self.day(-2).isoformat(), end_date=self.day(-2).isoformat()))
+            [self.t1], method='thermal', start_date=self.day(-29).isoformat(), end_date=self.day(-29).isoformat()))
         self.assertIn('start_date', response.context['form'].errors)
 
     def test_the_drawers_unit_is_ticked_and_its_site_offered(self):

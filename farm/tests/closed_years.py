@@ -50,7 +50,8 @@ def close_batches(user, units, species, feed, today, years):
                 FeedingRecord.objects.create(unit=unit, date=first + timedelta(days=20), feed=medicated, amount_kg=1, meals=1,
                                              created_by=user)
                 for days, bath in enumerate(baths, 12):
-                    course = Treatment.objects.create(method='bath', medicine=bath, reason='sea_lice', created_by=user,
+                    # its effect was said long ago: one still open is meant to be named until somebody says it
+                    course = Treatment.objects.create(method='bath', medicine=bath, reason='sea_lice', created_by=user, effect_asked=False,
                                                       start_date=first + timedelta(days=days), end_date=first + timedelta(days=days))
                     course.units.set([unit])
                 made.append(batch)

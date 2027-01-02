@@ -10,6 +10,7 @@ one source. A handling check's warnings, and the box to go on past them, are the
 farm.handling.check), never worked out here. A weighing's estimate (farm/_operation_lines.html) is drawn again as its
 fields change: the island posts the form as a draft (the fields' data-refresh, TabbedForm.refresh_on) and the view draws
 the page again with the estimate for what was entered, saving nothing."""
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from core import dialogs, formpanels
@@ -24,9 +25,11 @@ from .models.health import MedicineSource
 def _handling(form):
     """A handling check's blocks (farm/_handling_panel.html: Before handling, its notes, its warnings, why a second person
     must approve) and the fields the classic panel leaves out: its box, unless there are warnings a tick may go past."""
-    handling = getattr(form, 'handling', None)
-    if handling is None or 'handling_ack' not in form.fields:
+    if 'handling_ack' not in form.fields:
         return [], []
+    handling = getattr(form, 'handling', None)
+    if handling is None:                                # a sample whose fish were not sedated asks nothing
+        return [], ['handling_ack']
     title = formpanels.said(words.BEFORE_HANDLING)
     blocks = [formpanels.help_text(f'{title}: {note}') for note in handling.notes]
     if not blocks and not handling.warnings:
@@ -105,7 +108,7 @@ def treatment(request, context):
         Fieldset(words.DOSE_AND_AMOUNT, ['dose_value', 'dose_unit', 'amount_value', 'amount_unit']),
         Fieldset(words.WHERE_THE_MEDICINE_CAME_FROM, ['medicine_source']),
         Fieldset(MedicineSource.OUTSIDE.label, ['outside_supplier', 'outside_lots', 'outside_reference'], rare=True),
-        Fieldset(words.PRESCRIPTION, ['prescribed_by', 'prescription_ref', 'vet', 'health_event']),
+        Fieldset(words.PRESCRIPTION, ['prescribed_by', 'prescription_ref', 'withdrawal_degree_days', 'withdrawal_days', 'vet', 'health_event']),
         Fieldset('', ['partial_reason', 'notes'])])
 
 
@@ -126,6 +129,27 @@ def water_sample(request, context):
     """Record water sample: where and when, then what was measured in its groups (WaterSampleForm.fieldsets)."""
     return _dialog(request, context, said(request, 'farm/_water_record_intro.html', context),
                    fieldsets=context['form'].fieldsets(), submit=_('Record sample'))
+
+
+@register('farm/treatment_effect.html')
+def treatment_effect(request, context):
+    return _dialog(request, context, said(request, 'farm/_treatment_effect_intro.html', context), submit=_('Save'))
+
+
+@register('farm/treatment_copy.html')
+def treatment_copy(request, context):
+    """The copies of a prescription (farm/treatment_copy.html): those kept, each opened by its name, and another added."""
+    kept = [formpanels.link(reverse('farm:prescription_file', args=[copy.pk]), copy.file_name, 'file-text') for copy in context['copies']]
+    return _dialog(request, context, [*said(request, 'farm/_treatment_copy_intro.html', context), *kept], submit=_('Save'))
+
+
+@register('farm/withdrawal_case.html')
+def withdrawal_case(request, context):
+    """What was done about a harvest found inside a withdrawal (farm/withdrawal_case.html): the case, then who was told and when."""
+    return _dialog(request, context, said(request, 'farm/_withdrawal_case_intro.html', context), submit=_('Save'), fieldsets=[
+        (words.WHO_WAS_TOLD, ['receiver_told', 'receiver_told_at', 'vet_told', 'vet_told_at', 'authority_told', 'authority_told_at',
+                              'not_told']),
+        (words.THE_FISH, ['outcome', 'note'])])
 
 
 @register('farm/lice_form.html')

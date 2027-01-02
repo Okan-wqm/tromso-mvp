@@ -251,6 +251,8 @@ SYSTEM_CALLS = {
     'experiments/read.py:cards': 'the oversee card, which says only the trial, its lead, its approval, its days and '
                                  'its care instructions',
     'experiments/preflight.py:report': 'the report before confidentiality goes live: counts and names every experiment',
+    'farm/health/cases.py:open_found': 'the cases of harvests found inside a medicine withdrawal: one is opened whoever’s write or '
+                                       'check found it, sealed with its operation; only how many were new is said',
     'reports/compute/__init__.py:compute': 'a regulatory report counts every unit (a legal figure is never partial); '
                                            'who opens it is the right to read reports (owner amendment C1)',
     'reports/compute/__init__.py:_notice_owed': 'from when a notice is owed at once, over the fish of every unit, as the notice '
@@ -261,6 +263,20 @@ SYSTEM_CALLS = {
                                       'counted, never named',
     'reports/changed.py:_said': 'the same rows again: whether the log keeps an entry from the person, and the words of a change '
                                 'it has none of, of rows they may read',
+    'farm/health/courses.py:asked': 'the courses of the fish that are moved, whoever recorded them: each holds them where they come to; '
+                                    'asked of the person who moves them, who reads the fish',
+    'farm/health/courses.py:units_of': 'the units a course was given in, as stored: what a write about it locks the fish of; ids alone, '
+                                     'shown to nobody',
+    'farm/health/courses.py:carry': 'the withdrawal’s facts: what was said of a course at its fish’s moves goes with the one entered '
+                                    'in its place, one the person may not see too',
+    'farm/health/effect.py:carry': 'what was said of a treatment’s effect goes with the one entered in its place, which the person '
+                                   'corrects; nothing of it is shown',
+    'farm/health/prescriptions.py:carry': 'the copies of a treatment’s prescription go with the one entered in its place, by the person '
+                                          'who corrects it; nothing of them is said',
+    'farm/health/repeated.py:asked': 'the same substance given to the same fish, in whichever unit: of a course hidden from the person '
+                                     'only that there was one is said',
+    'farm/health/services.py:product_text_asked': 'the withdrawal’s facts: the species of the treated fish choose the product text’s '
+                                                  'row; only the medicine’s own text and the course typed are said',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
     'farm/health/withdrawal.py:_as_stored': 'the withdrawal’s facts: the units a course was given in, whichever of them lies in a '
@@ -893,10 +909,14 @@ SEALED_JOINS = {
     **_joins('farm/stock/read.py:units_naming_event', ('movements__operation__in',),
              'the units of the mortalities and culls that name an event: the operations are a sealed subquery, so a unit is '
              'named only for a record the person may read; that one is there is asked as the system (`held`)'),
-    **_joins('farm/health/read.py:treatments_on', ('units',), TREATMENT_UNITS),
     **_joins('farm/health/views.py:_filtered_treatments', ('units', 'units__production_department__site'),
              TREATMENT_UNITS),
-    **_joins('farm/health/withdrawal.py:covered', ('units',), TREATMENT_UNITS),
+    **_joins('farm/health/cases.py:of_batch', ('operation__movements__batch',),
+             'the lines of the harvest the case itself is of: a case is sealed by its harvest, so one hidden from the person is not '
+             'among the rows the join chooses from'),
+    **_joins('farm/health/services.py:sampled', ('units',), 'the sedation of this unit that day, read by who records another: one they may '
+             'not see is not counted, and recording a second only holds the fish the same'),
+    **_joins('farm/health/effect.py:waiting', ('effects__isnull',), 'a treatment’s own words of its effect, sealed as the treatment is'),
     **_joins('farm/resources/equipment.py:EquipmentResource.filter_list', ('children', 'children__is_deleted'),
              '`children` here is a piece of equipment\'s parts (Equipment is exempt), not a system\'s nested loops: a '
              'shared name'),

@@ -415,7 +415,7 @@ def eaters_section(request, line):
         columns += [L.column('fish', _('Fish'), numeric=True), L.column('weight', _('Average now'), numeric=True),
                     L.column('target', _('Target'))]
     columns += [L.column('until', _('Counted to')), L.column('eats', _('Eats it')),
-                L.column('kg', _('Need of it'), numeric=True)]
+                L.column('kg', _('Need of it'), numeric=True, phone=True)]
     return L.section('eaters', _('Batches in units that eat it'), columns, rows,
                      lines=[] if rows else [_('No batch in stock here eats it within the horizon.')])
 

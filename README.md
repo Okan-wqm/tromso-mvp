@@ -5189,8 +5189,8 @@ corrected temperature or a backdated transfer changes it at once:
   say about which day they reach it and how its days were counted; when it cannot be counted (no temperature measured
   nor assumed) the fish are held on and the words say what to enter. After both the fish are
   not held: no warning, no delete block. The course is then listed under **Unresolved old courses** at the top of
-  the Treatments page and by `check_withdrawal` ("Unresolved old course · B-2024-003: …"), each with what gives it
-  an end (`withdrawal.unresolved`; `farm/tests/test_withdrawal_minimum.py`). **The ceiling never applies to a degree-day withdrawal** (decision of
+  the Treatments page and in the Control centre while its fish are on the farm, and by `check_withdrawal` ("Unresolved old course ·
+  B-2024-003: …") also when they are gone, each with what gives it an end (`withdrawal.unresolved`; `farm/tests/test_withdrawal_minimum.py`). **The ceiling never applies to a degree-day withdrawal** (decision of
   18.11.2026, following "degree-days stay as they are"): degree-days that are short, or can be neither counted nor
   projected (no temperature lately and no assumed temperature, or a mean of 0 °C or below), hold the fish however
   old the course is, exactly as before the ceiling existed, until the farm records the water temperature or sets
@@ -5541,6 +5541,12 @@ works them out again from what it left. It asks when the write
   `farm/tests/test_withdrawal_delivery_after.py`, `farm/tests/test_withdrawal_delivery_paths.py`), or
 - makes the withdrawal of fish held today end earlier, or ends it (a course voided or shortened, a medicine's withdrawal
   shortened, a medicated feeding voided, a temperature corrected): the message gives the old and the new end.
+
+A water sample that only makes an end **known** asks nothing (decision of 02.01.2027): the withdrawal counts degree-days, nobody had
+measured a temperature, and the sample lets it be worked out to a day still ahead. Nobody is let go, so nothing is acknowledged in the
+name of whoever read the thermometer: the day is said after the save and is an ordinary line of the log ("Withdrawal worked out",
+`WorkedOut`). A day that has passed already is asked, in those words ("it was over on …"), and so is a known end beside it that moves
+earlier (`farm/tests/test_withdrawal_worked_out.py`).
 
 Unless the person went on past exactly this impact, the savepoint is rolled back and the write refused: the dialog shows
 what was found with its box, `withdrawal_ack`, whose value (the impact's fingerprint) the form hands to its own service, so

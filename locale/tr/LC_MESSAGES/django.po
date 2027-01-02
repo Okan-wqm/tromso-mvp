@@ -83,6 +83,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"%(batch)s in %(unit)s is held today (%(withdrawal)s). Its end was not known until now: as this "
+"lets it be worked out it was over on %(over)s, and the fish could go to food."
+msgstr ""
+"%(unit)s içindeki %(batch)s bugün tutuluyor (%(withdrawal)s). Bitişi şimdiye kadar bilinmiyordu: "
+"bu kayıtla hesaplanınca %(over)s tarihinde bitmiş oluyor ve balık gıdaya gidebilir."
+
+#, python-format
+msgid ""
 "%(batch)s in %(unit)s is not held today and would be held again by a medicine withdrawal after "
 "this change, and the end of that withdrawal is not known. %(withdrawal)s"
 msgstr ""
@@ -5902,6 +5910,9 @@ msgstr "Bir tam sayı: aynı havuz ve tohum her zaman aynı yerleşimleri verir.
 
 msgid "A wide chart scrolls sideways inside its frame."
 msgstr "Geniş bir şema kendi çerçevesi içinde yana kayar."
+
+msgid "A withdrawal ended or made shorter"
+msgstr "Bir ilaç arınma süresi bitti ya da kısaldı"
 
 #, python-format
 msgid ""
@@ -12417,9 +12428,6 @@ msgstr "Balık çiftliği"
 msgid "Fish for food, and fish sorted out at the slaughterhouse, name their slaughter facility."
 msgstr "Gıdaya giden ve kesimhanede ayrılan balıklar için kesimhane belirtilir."
 
-msgid "Fish freed from a withdrawal"
-msgstr "Arınma süresinden çıkan balık"
-
 msgid "Fish harvested"
 msgstr "Hasat edilen balık"
 
@@ -12471,11 +12479,11 @@ msgstr ""
 
 #, python-format
 msgid ""
-"Fish of %(batch)s were let go earlier than the medicine withdrawal that held them: before the "
-"change it said %(end)s."
+"Fish of %(batch)s were held by a medicine withdrawal whose end was not known: the change gave it "
+"an end, or ended it."
 msgstr ""
-"%(batch)s partisinin balıkları onları tutan ilaç arınma süresinden önce serbest bırakıldı: "
-"değişiklikten önce şöyle diyordu: %(end)s."
+"%(batch)s partisinin balıkları, bitişi bilinmeyen bir ilaç arınma süresiyle tutuluyordu: "
+"değişiklik ona bir bitiş verdi ya da onu bitirdi."
 
 msgid "Fish of the own hatchery are farmed, fish caught in the wild wild-caught."
 msgstr "Kendi kuluçkahanenin balıkları yetiştirilmiştir, doğadan yakalananlar doğadan yakalanmıştır."
@@ -26356,6 +26364,14 @@ msgstr "Bu tedavinin ilacı depodan gelmedi."
 msgid "The medicine withdrawal is not checked."
 msgstr "İlaç arınma süresi kontrol edilmedi."
 
+#, python-format
+msgid ""
+"The medicine withdrawal that held fish of %(batch)s was ended or made shorter: before the change "
+"it said %(end)s."
+msgstr ""
+"%(batch)s partisinin balıklarını tutan ilaç arınma süresi bitirildi ya da kısaltıldı: "
+"değişiklikten önce şöyleydi: %(end)s."
+
 msgid "The medicines and vaccines the farm uses, with their withdrawal before harvest."
 msgstr "Çiftliğin kullandığı ilaçlar ve aşılar, hasattan önceki arınma süreleriyle."
 
@@ -31967,6 +31983,14 @@ msgstr "Bu sınırla, suyun şimdiki hâline göre: %(told)s."
 
 #, python-format
 msgid ""
+"With this temperature the medicine withdrawal of %(batch)s in %(units)s can be worked out: "
+"%(end)s."
+msgstr ""
+"Bu sıcaklıkla %(units)s içindeki %(batch)s partisinin ilaç arınma süresi hesaplanabiliyor: "
+"%(end)s."
+
+#, python-format
+msgid ""
 "With this, %(amount)s of %(medicine)s is taken for the treatment: %(percent)s %% above the "
 "%(given)s its dose gives (%(basis)s; asked above %(limit)s %%). Check the quantity, the dose and "
 "their units."
@@ -32043,6 +32067,9 @@ msgstr "%(site)s arınma süresi levhası: %(said)s"
 
 msgid "Withdrawal until"
 msgstr "Arınma süresi bitişi"
+
+msgid "Withdrawal worked out"
+msgstr "İlaç arınma süresi hesaplandı"
 
 msgid "Within"
 msgstr "İçinde"

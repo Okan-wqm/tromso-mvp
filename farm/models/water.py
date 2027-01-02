@@ -180,6 +180,7 @@ class WaterMeasurement(AuditedModel):
     - an update by id alone (a void) looks in every chunk: cheap at a farm's volume."""
 
     Source = Source
+    withdrawals_worked_out = ()         # what this sample made known of medicine withdrawals, said after its save (never stored here)
 
     # A point keeps its samples (they come back with it, and with its owner): DO_NOTHING, read by SampleManager.
     # No index of its own: the one on (point, -measured_at) serves it.

@@ -113,7 +113,7 @@ class PageTests(GonePastTestCase):
         going_on(health_services.void_treatment, self.user, treatment, 'typed twice')
         released, fast = self.rows()
         self.assertEqual((released.kind, released.by, released.batches),
-                         ('Fish freed from a withdrawal', self.user.get_username(), (self.batch.code,)))
+                         ('A withdrawal ended or made shorter', self.user.get_username(), (self.batch.code,)))
         self.assertIn(f'before the change it said harvest from {shown_date(self.day(-7))}.', released.said)
         self.assertIn('Given: Salmosan vet.', released.said)
         self.assertEqual((fast.kind, fast.batches, fast.voided), ('Fasting', (self.batch.code,), True))

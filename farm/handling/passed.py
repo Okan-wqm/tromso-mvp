@@ -133,9 +133,12 @@ def _changed(row, named):
             'end': leave_from(row.until, row.approximate)}
     elif row.warning == WithdrawalWarning.HELD:
         text = _('Fish of %(batch)s that had been let go are held again by a medicine withdrawal: %(end)s.') % params
+    elif row.until is None:
+        text = _('Fish of %(batch)s were held by a medicine withdrawal whose end was not known: the change gave it an end, or '
+                 'ended it.') % params
     else:
-        text = _('Fish of %(batch)s were let go earlier than the medicine withdrawal that held them: before the change it '
-                 'said %(end)s.') % params
+        text = _('The medicine withdrawal that held fish of %(batch)s was ended or made shorter: before the change it said '
+                 '%(end)s.') % params
     return f'{text} {named.given(row.source)}'.strip()
 
 

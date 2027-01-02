@@ -147,9 +147,9 @@ def treatment_copy(request, context):
 def withdrawal_case(request, context):
     """What was done about a harvest found inside a withdrawal (farm/withdrawal_case.html): the case, then who was told and when."""
     return _dialog(request, context, said(request, 'farm/_withdrawal_case_intro.html', context), submit=_('Save'), fieldsets=[
-        (words.WHO_WAS_TOLD, ['receiver_told', 'receiver_told_at', 'vet_told', 'vet_told_at', 'authority_told', 'authority_told_at',
-                              'not_told']),
-        (words.THE_FISH, ['outcome', 'note'])])
+        Fieldset(words.WHO_WAS_TOLD, ['receiver_told', 'receiver_told_at', 'vet_told', 'vet_told_at', 'authority_told',
+                                      'authority_told_at', 'not_told']),
+        Fieldset(words.THE_FISH, ['outcome', 'note'])])
 
 
 @register('farm/lice_form.html')

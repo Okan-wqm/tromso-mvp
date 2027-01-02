@@ -17,10 +17,12 @@ from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from core import navigation
+
 from .. import withdrawal_gate
 from ..feeding import read as feeding_read, services as feeding_services
 from ..handling import check
-from ..health import controls, services as health_services, withdrawal
+from ..health import controls, services as health_services, views as health_views, withdrawal
 from ..models import Batch, FeedingRecord, Medicine, MedicineWithdrawal, Treatment
 from ..models.feeding import FeedTarget
 from ..stock import read, services as stock_services, views as stock_views
@@ -438,6 +440,17 @@ class ClosedYearsTests(MixedFarm):
             'record a feeding': opened('farm:feeding_record', t4), 'record deaths': opened('farm:stock_mortality', t4),
             'weigh': opened('farm:stock_weighing', t4), 'move': opened('farm:stock_transfer', t4),
             'lice counts': opened('farm:lice_counts'), 'harvested': opened('farm:harvests'), 'water': opened('farm:water')})
+
+    def test_every_page_of_the_menu(self):
+        """The pages above are those of daily work; no other page of the menu costs more a year either (Sites and the Control centre
+        read every line their sites ever had, the lists of assignments every batch)."""
+        self.enterContext(mock.patch.object(health_views, 'PAGE_SIZE', 10))        # the list of courses is full before the older ones
+
+        def opened(name):
+            def work():
+                self.assertIn(self.client.get(reverse(name), follow=True).status_code, (200,), name)
+            return work
+        self.assertReadsNoMore({name: opened(name) for name in sorted({entry.url_name for entry in navigation.entries()})})
 
     def test_the_saves_of_daily_work(self):
         def saved(save, *args, **fields):

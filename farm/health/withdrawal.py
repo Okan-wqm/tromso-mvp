@@ -595,21 +595,14 @@ class Reader:
 
     def _where(self):
         """({unit id}, the first day) the batches that matter were in units, by the day each could last pass a hold on."""
-        self.spans.batches(self.matters)
-        spans = [(unit_id, began) for batch_id, until in self.matters.items()
-                 for unit_id, (began, _ended) in self.spans.of_batch[batch_id].items() if began <= until]
-        return {unit_id for unit_id, _began in spans}, min((began for _unit_id, began in spans), default=None)
+        return _where(self.spans, self.matters)
 
     def _courses(self, only=None):
         """The live courses that can hold fish, begun by `last`, that can have exposed a batch that matters, in the order of
         their first days; with `only`, those of them."""
         found = Treatment.objects.filter(HOLDS, start_date__lte=self.last)
         if only is None:
-            unit_ids, first = self._where()
-            given = Q(before_batch__in=list(self.matters))
-            if unit_ids:
-                given |= courses.given_in(unit_ids) & Q(end_date__gte=first)
-            found = found.filter(given)
+            found = found.filter(_could_have_reached(self.matters, *self._where()))
         else:
             found = found.filter(pk__in=[each.pk for each in only])
         found = found.select_related('medicine', 'before_batch').prefetch_related(*courses.PLACES).order_by('start_date', 'pk')
@@ -1053,6 +1046,20 @@ class Reader:
         """For a reader whose `today` is not one site's own (a write guard, what blocks a deletion): whether the lot
         is held now. Its fish are there (or left today at the earliest) and the withdrawal holds now (`holds`)."""
         return (hold.left is None or hold.left >= self.today) and self.holds(hold.withdrawal)
+
+
+def _where(spans, matters):
+    """({unit id}, the first day) the batches were in units, by the day each could last pass a hold on (`matters`: {batch id: day})."""
+    spans.batches(matters)
+    there = [(unit_id, began) for batch_id, until in matters.items()
+             for unit_id, (began, _ended) in spans.of_batch[batch_id].items() if began <= until]
+    return {unit_id for unit_id, _began in there}, min((began for _unit_id, began in there), default=None)
+
+
+def _could_have_reached(batch_ids, unit_ids, first):
+    """The courses that can have reached the batches: given where they were (`_where`) since they came there, or before they came."""
+    given = Q(before_batch__in=list(batch_ids))
+    return given | courses.given_in(unit_ids) & Q(end_date__gte=first) if unit_ids else given
 
 
 def met_by(spans, treatments):
@@ -1647,6 +1654,7 @@ class Released:
     until_after: object = None            # the end after the write
     freed: bool = False                   # no withdrawal holds the fish today after the write
     unit: object = None                   # the unit the fish are in after the write
+    over: object = None                   # of an end nobody knew: the day it was over on, as the write lets it be worked out
 
     warning = WithdrawalWarning.RELEASED
     harvest = None
@@ -1673,11 +1681,24 @@ class Released:
         params = {'batch': _code(Batch, self.batch.code), 'unit': _code(Tank, self.unit.code), 'withdrawal': self.reason,
                   'until': shown_date(self.until) if self.until else _('an unknown end'),
                   'after': shown_date(self.until_after) if self.until_after else _('an unknown end')}
+        if self.freed and self.over is not None:
+            return _('%(batch)s in %(unit)s is held today (%(withdrawal)s). Its end was not known until now: as this lets it be worked '
+                     'out it was over on %(over)s, and the fish could go to food.') % {**params, 'over': shown_date(self.over)}
         if self.freed:
             return _('%(batch)s in %(unit)s is held today (%(withdrawal)s) and would no longer be held by a medicine '
                      'withdrawal after this change: the fish could go to food.') % params
         return _('%(batch)s in %(unit)s is held (%(withdrawal)s): after this change its withdrawal would end earlier, '
                  'the fish may go to food from %(after)s instead of %(until)s.') % params
+
+
+@dataclass(frozen=True)
+class WorkedOut:
+    """Fish held by a withdrawal whose end nobody knew, for want of a temperature, and that a measurement lets be worked out: still
+    ahead. Nobody is let go and nothing is gone past, so it is said after the save and logged as an ordinary line, never asked
+    (the Norwegian reader's finding 1: "fish freed from a withdrawal" stood in the name of whoever read the thermometer)."""
+    batch: object
+    unit: object
+    withdrawal: Hold                      # the one that holds them longest now
 
 
 @dataclass(frozen=True)
@@ -1808,6 +1829,7 @@ class Snapshot:
     stocked: frozenset = frozenset()
     transfers: frozenset = frozenset()
     since: object = LIFE
+    over: dict = field(default_factory=dict)            # {(unit id, batch id): {its cause: the day it was over on}}
 
 
 def snapshot(batch_ids, today, since=LIFE, back=None):
@@ -1817,18 +1839,20 @@ def snapshot(batch_ids, today, since=LIFE, back=None):
     if not batch_ids:
         return Snapshot({}, {})
     reader = Reader(batch_ids, today, first=since, back=back, onwards=True)
-    held = defaultdict(list)
+    held, over = defaultdict(list), defaultdict(dict)
     for hold in reader.lots():
         # held now, by the reader's rule for several clocks: the guards read it too
         if hold.batch_id in reader.asked and reader.current(hold):
             held[(hold.unit_id, hold.batch_id)].append(hold)
+        elif hold.batch_id in reader.asked and hold.until is not None:
+            over[(hold.unit_id, hold.batch_id)][_cause(hold)] = hold.until
     # The harvests and live deliveries of every one of these batches: a harvest of a batch that was never treated lies
     # inside a withdrawal when its fish shared a unit with held fish (`_inside`).
     lines = _harvest_lines(reader.asked, since=reader.first)
     stocked = frozenset(lot for lot, (_days, counts) in reader.presence.timelines.items()
                         if counts[-1] > 0 and lot[1] in reader.asked)
     return Snapshot({each.identity(): each for each in _inside(reader, lines)}, dict(held), frozenset(reader.asked), stocked,
-                    frozenset(move for move in reader.presence.transfers if move[-1] in reader.asked), reader.first)
+                    frozenset(move for move in reader.presence.transfers if move[-1] in reader.asked), reader.first, dict(over))
 
 
 def held_with(batch_ids, first=None, spans=None, **settings):
@@ -1868,6 +1892,7 @@ class Change:
     released: list = field(default_factory=list)
     combined: list = field(default_factory=list)
     held_again: list = field(default_factory=list)
+    worked_out: list = field(default_factory=list)      # WorkedOut: said, never asked (no warning)
 
     @property
     def warnings(self):
@@ -1888,7 +1913,26 @@ class Change:
         return check.second_person_text() if check.needs_second_person(self) else ''
 
 
-def change(before, after, exclude_operation=None, combining=False, holding=False):
+def _only_worked_out(prior, now):
+    """Whether the withdrawals `prior` of a lot all hold it still (`now`), those with a known end as long as before, and those whose
+    end nobody knew for want of a temperature are what has an end now."""
+    known = [hold for hold in prior if hold.until is not None]
+    return (len(known) < len(prior) and {_cause(hold) for hold in prior} <= {_cause(hold) for hold in now}
+            and all(hold.rule is not None for hold in prior if hold.until is None)
+            and not (known and _later(_end(known), _end(now))))
+
+
+def worked_out_said(found):
+    """[sentence] of `WorkedOut` rows, one for each batch and end, with the units its fish are in."""
+    units = defaultdict(list)
+    for each in found:
+        units[each.batch.code, each.withdrawal.until, each.withdrawal.estimated].append(each.unit.code)
+    return [_('With this temperature the medicine withdrawal of %(batch)s in %(units)s can be worked out: %(end)s.') % {
+        'batch': _code(Batch, batch), 'units': ', '.join(sorted(_shown(Tank, codes).values())), 'end': harvest_from(until, about)}
+        for (batch, until, about), codes in units.items()]
+
+
+def change(before, after, exclude_operation=None, combining=False, holding=False, measured=False):
     """The Change between two snapshots, `after` read over `before`'s batches at least (`guarded`). A harvest (a live
     delivery) the write itself records is left out: its own handling check asks about the withdrawal in force on its
     day.
@@ -1900,7 +1944,8 @@ def change(before, after, exclude_operation=None, combining=False, holding=False
     before it and are not held after it, or to an earlier end. "Its fish before the write" are the lot's own and those
     the write itself moved into it: the lot a move the write records took them out of, the lot a move the write voids
     had put them in. So fish taken out of a course's reach by a move dated before it, or put back by a void, are asked
-    about where they are now; a move of fish that were never held asks nothing."""
+    about where they are now; a move of fish that were never held asks nothing. `measured`: the write is a measurement, and an
+    end it makes known is said, not asked (`WorkedOut`)."""
     harvested = [found for key, found in after.inside.items() if found.operation_id != exclude_operation
                  and (not before.scope or found.line.batch_id in before.scope
                       or found.withdrawal.batch_id in before.scope)
@@ -1910,7 +1955,7 @@ def change(before, after, exclude_operation=None, combining=False, holding=False
         came_from[(target, batch_id)].add((source, batch_id))
     for _operation, _pair, source, target, batch_id in before.transfers - after.transfers:
         came_from[(source, batch_id)].add((target, batch_id))
-    found = []
+    found, worked_out = [], []
     for lot in sorted({*before.held, *came_from}, key=str):
         prior = [hold for each in (lot, *sorted(came_from.get(lot, ()), key=str)) for hold in before.held.get(each, ())]
         if not prior or lot not in after.stocked:
@@ -1918,12 +1963,17 @@ def change(before, after, exclude_operation=None, combining=False, holding=False
         if lot not in after.held:
             found.append((lot, _longest(prior), None, True))
         elif _later(_end(prior), _end(after.held[lot])):
-            found.append((lot, _longest(prior), _end(after.held[lot]), False))
-    batches, units = _lots({lot for lot, *_rest in found})
-    released = [Released(batches[batch_id], old, until_after, freed, units[unit_id])
+            if measured and _only_worked_out(prior, after.held[lot]):
+                worked_out.append((lot, max(after.held[lot], key=_rank)))
+            else:
+                found.append((lot, _longest(prior), _end(after.held[lot]), False))
+    batches, units = _lots({lot for lot, *_rest in [*found, *worked_out]})
+    released = [Released(batches[batch_id], old, until_after, freed, units[unit_id],
+                         after.over.get((unit_id, batch_id), {}).get(_cause(old)) if freed and old.until is None else None)
                 for (unit_id, batch_id), old, until_after, freed in found]
     return Change(harvested, released, _combined(before, after, came_from) if combining else [],
-                  _held_again(before, after) if holding else [])
+                  _held_again(before, after) if holding else [],
+                  [WorkedOut(batches[batch_id], units[unit_id], hold) for (unit_id, batch_id), hold in worked_out])
 
 
 def _held_again(before, after):
@@ -2003,7 +2053,7 @@ FIELD = 'withdrawal_ack'
 
 
 def guarded(user, batch_ids, today, write, *, seen=None, record_of=None, exclude_operation=None, combining=False,
-            back=None, holding=False):
+            back=None, holding=False, measured=False):
     """THE one function every write that can create, grow, shorten or end a medicine withdrawal goes through (a
     treatment, its last day and its void, a medicated feeding and its void, a medicine's withdrawal rows, a water
     sample and its void, a stock operation and its void, a feed's type, a species' assumed temperature, a sampling
@@ -2024,7 +2074,9 @@ def guarded(user, batch_ids, today, write, *, seen=None, record_of=None, exclude
     direction (`Combined`; the owner's decision 8: it is said at the move, and the move is allowed). `back`: the first
     day the write can change a withdrawal from, when it is not a dated record the correction window bounds (reference
     data: `guarded_units`, `guarded_ceiling`); both snapshots read from it. `holding`: the write is a change of the
-    ceiling, which also asks when it holds fish again (`HeldAgain`). Returns what `write()` returned."""
+    ceiling, which also asks when it holds fish again (`HeldAgain`). `measured`: the write is a water sample; the withdrawals it only makes
+    known (`WorkedOut`) are logged as an ordinary line of its record and stand on it (`withdrawals_worked_out`) for the page to say.
+    Returns what `write()` returned."""
     batch_ids = set(batch_ids)
     seen = seen or ''
     before = snapshot(batch_ids, today, back=back)
@@ -2034,7 +2086,7 @@ def guarded(user, batch_ids, today, write, *, seen=None, record_of=None, exclude
         # Read again over everything read before (a write that parts fish, a move voided, must not lose them from
         # the comparison) and whatever the write joined to it.
         found = change(before, snapshot(batch_ids | before.scope, today, before.since), excluded,
-                       combining=combining, holding=holding)
+                       combining=combining, holding=holding, measured=measured)
         if found.warnings or seen:
             if seen != found.fingerprint and not found.warnings:
                 raise WithdrawalChanged(found, {FIELD: _('The warnings changed since the form was shown: read them '
@@ -2043,6 +2095,11 @@ def guarded(user, batch_ids, today, write, *, seen=None, record_of=None, exclude
                                        refused=lambda errors: WithdrawalChanged(found, errors))
         if found.warnings:
             acknowledge(user, record_of(result) if record_of else result, found)
+        if found.worked_out:
+            record = record_of(result) if record_of else result
+            record.withdrawals_worked_out = worked_out_said(found.worked_out)
+            audit.record(user, AuditLog.Action.UPDATE, record, {
+                gettext_noop('Withdrawal worked out'): [None, audit.sealed(lambda: ' '.join(worked_out_said(found.worked_out)))]})
     return result
 
 
@@ -2499,27 +2556,30 @@ def floors_said(treatments):
     return found
 
 
-def unresolved(today=None):
-    """[(Batch, Withdrawal)]: the unresolved old courses (rule 8): every live course with a medicine, and every
+def unresolved(today=None, ever=False):
+    """[(Batch, Withdrawal)]: the unresolved old courses (rule 8) of the fish there now, or with `ever` of every fish there was
+    (a list that only grows, of fish nobody can harvest any more: check_withdrawal's): every live course with a medicine, and every
     medicated feeding no in-feed course covers, whose withdrawal for a batch it reached has no rule to end by and has
     given up by `today` (default the company's). They hold nobody any more; the Treatments page and check_withdrawal
     list them with what gives each an end (`unresolved_text`). A degree-day withdrawal is never one of them: it holds
     until it can be counted (decision 11)."""
     today = today or local_today()
     # A last day before this has given up: last + days + 1 <= today; unless a floor holds it on.
-    return [(batch, held) for batch, held in without_a_rule(today, today - unknown_withdrawal_days() * DAY)
+    there = None if ever else {row['batch_id'] for row in stock_read.fish_now('batch_id')}
+    return [(batch, held) for batch, held in without_a_rule(today, today - unknown_withdrawal_days() * DAY, there=there)
             if held.gives_up is not None and held.gives_up <= today]
 
 
-def without_a_rule(today, before=None, rows_too=None):
+def without_a_rule(today, before=None, rows_too=None, there=None):
     """[(Batch, Withdrawal)]: every live course with a medicine that has no withdrawal row for the species of a batch
     it reached, every batch of which it is not known whether it was given medicine before it came, and every medicated
     feeding no in-feed course covers, with the batch (left out, when the person looking may not see it): the withdrawals whose end is
     unknown for want of a rule, which the ceiling of rule 8 bounds. `before`: only those whose last day is before it
     (None: of any age). A course whose prescription says its withdrawal has a rule. `rows_too(treatment, row)`: with the
     courses that have a rule (the row; None: the prescription's alone) which it says yes of (`moved_by_a_setting`). Only the
-    batches of a species without such a row of the medicine are read."""
+    batches of a species without such a row of the medicine are read, and with `there` only those batches."""
     spans = stock_read.Spans()
+    unit_ids, first = (None, None) if there is None else _where(spans, dict.fromkeys(there, today))
     old = {} if before is None else {'end_date__lt': before}
     rows = defaultdict(list)
     for row in MedicineWithdrawal.objects.all():
@@ -2528,6 +2588,8 @@ def without_a_rule(today, before=None, rows_too=None):
     # unless `rows_too` asks for one it can have
     ruled = [medicine_id for medicine_id, its in rows.items() if any(row.species_id is None for row in its)]
     asked = Treatment.objects.filter(HOLDS, **old)
+    if there is not None:
+        asked = asked.filter(_could_have_reached(there, unit_ids, first))
     if rows_too is None:
         asked = asked.exclude(medicine__in=ruled).filter(**{f'{name}__isnull': True for name in PRESCRIBED_WITHDRAWAL})
     treatments = [each for each in asked.select_related('medicine', 'before_batch').prefetch_related(*courses.PLACES)
@@ -2546,15 +2608,20 @@ def without_a_rule(today, before=None, rows_too=None):
             return True
         return rows_too is not None and rows_too(treatment, row)
 
-    wanted = {each.pk: {pk for pk in reached[each.pk] if asked_for(each, pk)} for each in treatments}
+    wanted = {each.pk: {pk for pk in reached[each.pk] if (there is None or pk in there) and asked_for(each, pk)} for each in treatments}
     listed = [each for each in treatments if wanted[each.pk]]
     old = {} if before is None else {'date__lt': before}
-    records = list(FeedingRecord.objects.filter(feed__feed_type=FeedType.MEDICATED, **old).select_related('feed', 'unit'))
+    medicated = FeedingRecord.objects.filter(feed__feed_type=FeedType.MEDICATED, **old)
+    if there is not None:
+        medicated = medicated.filter(unit__in=unit_ids, date__gte=first) if unit_ids else medicated.none()
+    records = list(medicated.select_related('feed', 'unit'))
     if records:
         in_feed = _as_stored(list(Treatment.objects.filter(medicine__isnull=False, method=TreatmentMethod.IN_FEED)
                                   .prefetch_related(*courses.PLACES)))
         records = [record for record in records if not any(covers(treatment, record) for treatment in in_feed)]
     parts = feeding_read.split_of(records) if records else {}
+    if there is not None:
+        parts = {pk: {batch_id: part for batch_id, part in its.items() if batch_id in there} for pk, its in parts.items()}
     found, batch_ids = [], {pk for each in listed for pk in wanted[each.pk]} | {pk for each in parts.values() for pk in each}
     if not batch_ids:
         return found

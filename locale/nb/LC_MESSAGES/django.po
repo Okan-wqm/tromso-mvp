@@ -81,6 +81,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"%(batch)s in %(unit)s is held today (%(withdrawal)s). Its end was not known until now: as this "
+"lets it be worked out it was over on %(over)s, and the fish could go to food."
+msgstr ""
+"%(batch)s i %(unit)s holdes tilbake i dag (%(withdrawal)s). Slutten var ikke kjent før nå: slik "
+"dette lar den regnes ut, var den over %(over)s, og fisken kan gå til mat."
+
+#, python-format
+msgid ""
 "%(batch)s in %(unit)s is not held today and would be held again by a medicine withdrawal after "
 "this change, and the end of that withdrawal is not known. %(withdrawal)s"
 msgstr ""
@@ -5890,6 +5898,9 @@ msgstr "Et helt tall: det samme utvalget og frøet gir alltid de samme plasserin
 
 msgid "A wide chart scrolls sideways inside its frame."
 msgstr "Et bredt kart rulles sidelengs inne i sin egen ramme."
+
+msgid "A withdrawal ended or made shorter"
+msgstr "En tilbakeholdelsestid avsluttet eller gjort kortere"
 
 #, python-format
 msgid ""
@@ -12388,9 +12399,6 @@ msgstr "Fiskeoppdrett"
 msgid "Fish for food, and fish sorted out at the slaughterhouse, name their slaughter facility."
 msgstr "For fisk til mat, og fisk som er sortert ut på slakteriet, må slakteriet oppgis."
 
-msgid "Fish freed from a withdrawal"
-msgstr "Fisk frigjort fra en tilbakeholdelsestid"
-
 msgid "Fish harvested"
 msgstr "Høstet fisk"
 
@@ -12440,11 +12448,11 @@ msgstr "Fisk i %(batch)s som var frigitt, holdes igjen av en tilbakeholdelsestid
 
 #, python-format
 msgid ""
-"Fish of %(batch)s were let go earlier than the medicine withdrawal that held them: before the "
-"change it said %(end)s."
+"Fish of %(batch)s were held by a medicine withdrawal whose end was not known: the change gave it "
+"an end, or ended it."
 msgstr ""
-"Fisk i %(batch)s ble frigitt før tilbakeholdelsestiden som holdt dem: før endringen sto det "
-"%(end)s."
+"Fisk fra %(batch)s ble holdt tilbake av en tilbakeholdelsestid uten kjent slutt: endringen ga den"
+" en slutt, eller avsluttet den."
 
 msgid "Fish of the own hatchery are farmed, fish caught in the wild wild-caught."
 msgstr "Fisk fra eget klekkeri er oppdrett, fisk fanget i naturen er villfanget."
@@ -26284,6 +26292,14 @@ msgstr "Legemiddelet til denne behandlingen kom ikke fra lageret."
 msgid "The medicine withdrawal is not checked."
 msgstr "Tilbakeholdelsestiden er ikke kontrollert."
 
+#, python-format
+msgid ""
+"The medicine withdrawal that held fish of %(batch)s was ended or made shorter: before the change "
+"it said %(end)s."
+msgstr ""
+"Tilbakeholdelsestiden som holdt fisk fra %(batch)s tilbake, ble avsluttet eller gjort kortere: "
+"før endringen sto det %(end)s."
+
 msgid "The medicines and vaccines the farm uses, with their withdrawal before harvest."
 msgstr "Legemidlene og vaksinene anlegget bruker, med tilbakeholdelsestiden før høsting."
 
@@ -31877,6 +31893,12 @@ msgstr "Med denne grensen, etter vannet slik det er nå: %(told)s."
 
 #, python-format
 msgid ""
+"With this temperature the medicine withdrawal of %(batch)s in %(units)s can be worked out: "
+"%(end)s."
+msgstr "Med denne temperaturen kan tilbakeholdelsestiden for %(batch)s i %(units)s regnes ut: %(end)s."
+
+#, python-format
+msgid ""
 "With this, %(amount)s of %(medicine)s is taken for the treatment: %(percent)s %% above the "
 "%(given)s its dose gives (%(basis)s; asked above %(limit)s %%). Check the quantity, the dose and "
 "their units."
@@ -31955,6 +31977,9 @@ msgstr "Skilt om tilbakeholdelsestid på %(site)s: %(said)s"
 
 msgid "Withdrawal until"
 msgstr "Tilbakeholdelse til"
+
+msgid "Withdrawal worked out"
+msgstr "Tilbakeholdelsestid regnet ut"
 
 msgid "Within"
 msgstr "Innenfor"

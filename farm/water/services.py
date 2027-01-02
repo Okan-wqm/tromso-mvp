@@ -354,7 +354,7 @@ def record(user, *, point, measured_at, source, values, notes='', token=None, re
             return _write(user, [_sample(user, point, measured_at, source, stored, notes, basis, {**measured, **entered},
                                          replaced.pk if replaced is not None else None)], [token], passed, replaced)[0]
 
-        return withdrawal.guarded(user, *fish, write, seen=withdrawal_ack)
+        return withdrawal.guarded(user, *fish, write, seen=withdrawal_ack, measured=True)
 
 
 ENTERED_ONCE = gettext_lazy('A sample is entered again in place of one recorded here, once.')
@@ -434,7 +434,7 @@ def record_round(user, *, measured_at, source, rows, token=None, require_basis=F
         return withdrawal.guarded(user, *fish, lambda: _write(user, [
             _sample(user, point, measured_at, source, values, notes, basis.get(index), measured.get(index))
             for index, (point, (_point, values, notes)) in enumerate(zip(points, rows))], keys, passed),
-            record_of=lambda samples: samples[0], seen=withdrawal_ack)
+            record_of=lambda samples: samples[0], seen=withdrawal_ack, measured=True)
 
 
 def void(user, sample, reason, withdrawal_ack=None):

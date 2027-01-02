@@ -245,7 +245,7 @@ class WithdrawalWarning(models.TextChoices):
     """What a change of a withdrawal does that a person must go on past (farm.health.withdrawal.guarded)."""
     HARVESTED = 'harvested', _('Harvest inside a withdrawal')
     DELIVERED = 'delivered', _('Live delivery inside a withdrawal')
-    RELEASED = 'released', _('Fish freed from a withdrawal')
+    RELEASED = 'released', _('A withdrawal ended or made shorter')
     HELD = 'held', _('Fish held again by a withdrawal')
 
 

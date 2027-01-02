@@ -5686,6 +5686,7 @@
         "farm/tests/test_withdrawal_shared_unit.py",
         "farm/tests/test_withdrawal_spread_matrix.py",
         "farm/tests/test_withdrawal_wording.py",
+        "farm/tests/test_withdrawal_worked_out.py",
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
@@ -42213,6 +42214,7 @@
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_shared_unit.py",
+        "farm/tests/test_withdrawal_worked_out.py",
         "inventory/tests/test_draw_pages.py",
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
@@ -44686,6 +44688,7 @@
         "farm/tests/test_withdrawal_guard.py",
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_minimum.py",
+        "farm/tests/test_withdrawal_worked_out.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_alarm_handed_over.py",
         "experiments/tests/test_confidential.py",
@@ -46362,6 +46365,7 @@
         "farm/tests/test_withdrawal_minimum.py",
         "farm/tests/test_withdrawal_on_screen.py",
         "farm/tests/test_withdrawal_shared_unit.py",
+        "farm/tests/test_withdrawal_worked_out.py",
         "experiments/tests/test_withdrawal_words_stored.py"
       ]
     },

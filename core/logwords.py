@@ -111,7 +111,7 @@ LINES = {
 GONE_PAST = {'Handling warnings acknowledged', 'Withdrawal warnings acknowledged', 'Warnings acknowledged', 'Limits gone past',
              'Unusual figures confirmed', 'Planned for more than expected in the unit', 'Late result',
              # said by the program itself: a harvest it found inside a withdrawal, and what the records knew of a treatment's effect
-             'Found inside a medicine withdrawal', 'What the records said then'}
+             'Found inside a medicine withdrawal', 'What the records said then', 'Withdrawal worked out'}
 _TICK = 'Tick the box below to go on anyway.'
 _CAGE = '(akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). ' + _TICK
 _MTB = '(MTB, akvakulturdriftsforskriften § 47). ' + _TICK

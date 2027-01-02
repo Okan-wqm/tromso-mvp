@@ -159,6 +159,8 @@ def _read_from(tiles, now, estimated):
     sources = {'sites': str(_('Sites')), 'biomass': _('Stock records at %(clock)s') % {'clock': time}, 'alarms': f"{_('Alarms')} · {time}",
                'on_site': ' · '.join(filter(None, [name_of(next((tile['href'] for tile in tiles if tile['key'] == 'on_site'), None)), time])), 'reports': f"{_('Regulatory reports')} · {time}",
                'messages': f"{_('Messages')} · {time}"}
+    for tile in tiles:                                     # what is urgent (_urgent): the page its row leads to
+        sources.setdefault(tile['key'], ' · '.join(filter(None, [name_of(tile['href']), time])))
     return L.explained([], [
         L.how(capfirst(str(ESTIMATED_SINCE)), _('Biomass')) if estimated else None,
         L.how(_('Everyone clocked in, all teams'), _('On site now')) if any(tile['key'] == 'on_site' for tile in tiles) else None,

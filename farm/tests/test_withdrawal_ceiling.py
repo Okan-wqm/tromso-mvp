@@ -137,6 +137,16 @@ class UnknownEndCeilingTests(CeilingTestCase):
         self.assertContains(page, 'add it in Reference data › Medicines.')
         self.assertContains(page, 'older than 180 days')
 
+    def test_when_its_fish_are_gone_only_the_command_lists_it(self):
+        """The page's list and the Control centre's count are of fish that can still be harvested: a list of every fish there was
+        only grows."""
+        self.old_course(700)
+        self.going_on(stock_services.record_mortality, self.user, unit=self.t2, batch=self.o, day=self.today, count=3000, cause='disease')
+        self.assertEqual(self.listed(), [])
+        self.assertEqual([batch for batch, _held in withdrawal.unresolved(ever=True)], [self.o])
+        self.assertNotContains(self.client.get(reverse('farm:treatments')), 'Unresolved old courses')
+        self.assertIn(f'Unresolved old course · {self.o.code}: No row, bath from ', self.command())
+
 
 class DegreeDaysTests(CeilingTestCase):
     """Decision 11: the ceiling never frees a degree-day withdrawal. The verifier's schedule (V-5): Slice, 500

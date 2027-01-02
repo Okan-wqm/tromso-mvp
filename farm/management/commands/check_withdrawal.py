@@ -55,7 +55,7 @@ class Command(BaseCommand):
 
     def unresolved(self):
         """The old courses whose end is unknown and which hold nobody any more (withdrawal rule 8)."""
-        found = withdrawal.unresolved()
+        found = withdrawal.unresolved(ever=True)
         for batch, held in found:
             self.stdout.write(self.style.WARNING(f'Unresolved old course · {withdrawal.unresolved_text(batch, held)}'))
         if found:

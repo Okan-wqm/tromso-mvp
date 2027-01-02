@@ -273,7 +273,7 @@ def _started(existing, today, rows, within=None):
         late = today > deadline if deadline is not None else compute.overdue(report, _asked_at(today))
         if period is not None and period.end >= today and not late:
             continue
-        rows.append(DueRow(report.kind, place, period, deadline, late, report, occurred_on=report.occurred_on,
+        rows.append(DueRow(ReportKind(report.kind), place, period, deadline, late, report, occurred_on=report.occurred_on,
                            note=_('started by hand: the records do not say it is owed')))
 
 

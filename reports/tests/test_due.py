@@ -82,7 +82,7 @@ class SiteReportsTests(DueTestCase):
         running = Report.objects.create(kind=ReportKind.SMOLT, site=self.hatchery, period_start=date(2026, 11, 1))
         row, = self.rows(ReportKind.SMOLT)
         self.assertEqual((row.report, row.period.key, row.deadline, row.overdue), (draft, '2026-09', date(2026, 10, 7), True))
-        self.assertEqual(row.note, 'started by hand: the records do not say it is owed')
+        self.assertEqual((row.note, row.kind.label), ('started by hand: the records do not say it is owed', ReportKind.SMOLT.label))
         self.assertNotEqual(row.report, running)                                 # its month is not over yet
         self.assertEqual([found.report for found in due.due_of(self.hatchery, Report.objects.filter(site=self.hatchery), lambda period: True,
                                                                (date(2026, 1, 1), date(2026, 12, 31)), TODAY)[0].rows

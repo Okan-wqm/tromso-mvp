@@ -386,8 +386,9 @@ class TabbedForm(BoundedModelForm):
                 if error_field is None or error_field in self.errors:
                     continue
                 if not unique and (broken := self._broken_ends(candidate, names)):
-                    if broken.violation_error_message != broken.default_violation_error_message:
-                        self.add_error(error_field, str(broken.get_violation_error_message()))
+                    said = str(broken.get_violation_error_message())
+                    if said != str(broken.default_violation_error_message % {'name': broken.name}):
+                        self.add_error(error_field, said)
                     continue                               # else the form or the record's own check says it
                 try:
                     constraint.validate(model, candidate)

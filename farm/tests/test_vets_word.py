@@ -178,7 +178,7 @@ class OfferedTests(VetsWordCase):
         role = Group.objects.get(name='Fish keeper')
         role.permissions.remove(*map(roles.permission, ('farm.view_treatment', 'farm.add_healthevent', 'farm.view_healthevent')))
         page = self.client.get(reverse('core:group_ready'))
-        self.assertContains(page, 'The ready role has more than it: Health events: read, create; Treatments: read.')
+        self.assertContains(page, 'The ready role has more than it: Treatments: read; Health events: read, create.')
         address = f"{reverse('core:group_edit', args=[role.pk])}?with=fish-keeper"
         self.assertContains(page, address)
         self.assertContains(page, 'has more than it', count=1)                  # Fish health has all of its own

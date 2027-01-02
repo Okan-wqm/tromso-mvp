@@ -138,7 +138,8 @@ class JudgedTests(RaisedCase):
 
     def test_cleaner_fish_are_judged_beside_the_fish_they_clean(self):
         wrasse = make_species('WRA', 'Ballan wrasse', 'Labrus bergylta', cleaner_fish_type='wrasse')
-        cage = make_unit('M-01', self.sea)
+        Site.objects.filter(pk=self.sea.site_id).update(type='sea_cage')              # cleaner fish join the others only at sea
+        cage = make_unit('M-01', self.sea, water_type='saltwater')
         self.stock(cage, count=10000, weight='100', days_ago=20)
         self.die(20, batch=self.stock(cage, count=1000, weight='40', days_ago=10, species=wrasse), unit=cage)
         found = raised.now()[cage.pk]
@@ -183,7 +184,7 @@ class SaidTests(RaisedCase):
                 body = page.content.decode()
                 self.assertLess(body.index('630 of the 50,000 fish dead on'), body.index('TM-') if 'TM-' in body else len(body))
         found = company_overview(self.admin)
-        tile = overview_props(self.admin, found=found)['tiles'][0]
+        tile = overview_props(self.admin, found=found)['today']['tiles'][0]
         self.assertEqual((tile['label'], tile['figure'], tile['status'], tile['sub2']), ('Critical mortality', '2', 'critical', 'T-02'))
         self.assertIn('T-01: 30 of the 1,000 fish dead on', tile['sub'])
 

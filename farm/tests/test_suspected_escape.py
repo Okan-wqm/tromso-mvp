@@ -68,8 +68,8 @@ class SuspectedEscapeTests(StockTestCase):
     def test_a_certain_one_still_wants_its_number_and_its_cause(self):
         answer = self.post()
         self.assertEqual((answer.status_code, set(answer.context['form'].errors)), (422, {'count', 'cause'}))
-        self.post(suspected='on', count='300')                      # an estimate leaves the book, as before
-        self.assertEqual(self.fish(self.t1), 1700)
+        self.assertEqual(self.post(suspected='on', count='50').status_code, 204)        # an estimate leaves the book, as before
+        self.assertEqual(self.fish(self.t1), 1950)
         self.assertEqual(self.post(count='5', cause='A hole').status_code, 204)
         page = self.client.get(reverse('farm:production_units'), {'unit': str(self.t1.pk)})
         self.assertIn('Start catching the fish again at once (§ 39).', ' '.join(map(str, page.context['messages'])))

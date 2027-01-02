@@ -23,7 +23,8 @@ class CullMethodTests(StockTestCase):
         super().setUp()
         self.batch = self.stock(count=1000)
         self.drug = Medicine.objects.create(name='Test benzocaine', kind='anaesthetic', administration='bath', active_substance='benzocaine')
-        self.lice = Medicine.objects.create(name='Test lice bath', kind='lice', administration='bath', active_substance='x')
+        self.lice = Medicine.objects.create(name='Test lice bath', kind='lice', administration='bath', active_substance='x',
+                                            lice_report_code='ANNET_VIRKESTOFF')
         self.url = reverse('farm:stock_cull', args=[self.t1.pk])
         self.client.force_login(self.user)
 

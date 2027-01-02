@@ -20,6 +20,7 @@ from unittest import mock
 from django.urls import reverse
 
 from core.models import PlatformSettings
+from farm import withdrawal_gate
 from farm.feeding import read as feeding_read, services as feeding_services
 from farm.models import (
     Batch, Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, Site,
@@ -150,6 +151,7 @@ class WeighedWithinTheMonthTests(FedTestCase):
         self.assertEqual(len([text for text in result.warnings if str(text).startswith('The site held')]), 1)
 
     def test_fish_not_fed_since_have_one_figure(self):
-        FeedingRecord.objects.all().delete()
+        with withdrawal_gate.opened('test fixture: feedings taken away straight in the database'):
+            FeedingRecord.objects.all().delete()
         result = compute.compute(self.report_)
         self.assertEqual((result.questions, [text for text in result.warnings if 'since they weigh' in str(text)]), ([], []))

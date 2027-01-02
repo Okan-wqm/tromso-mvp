@@ -59,7 +59,7 @@ class TakenAgainstTheDoseTests(DrawFixtures):
 
     def test_a_bath_says_the_concentration_all_that_is_taken_gives(self):
         unit = self.treatment.units.get()
-        type(unit).objects.filter(pk=unit.pk).update(water_volume_m3=D(10))
+        type(unit).objects.filter(pk=unit.pk).update(water_depth=D('0.2'))               # 10 m x 5 m x 0.2 m: 10 m³
         bath = self.course(first=2, last=2, dose_value=D('0.2'), dose_unit='mg_l')      # 0.2 mg/L of 10 m³ at 2 mg/mL: 1 L
         address = reverse('inventory:take', args=[bath.pk])
         page = self.client.get(address, {'ui': 'next'})

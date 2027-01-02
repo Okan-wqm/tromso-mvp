@@ -132,7 +132,10 @@ class IslandPagesTests(FrozenClock, TestCase):
                     said[look] = answer.content.decode()
                 with self.subTest(language=language, view=name):
                     old, new = (page_says(said[look], squash) for look in (ui.CLASSIC, ui.NEXT))
-                    self.assertEqual(says_missing(old, new), {})
+                    missing = says_missing(old, new)
+                    # a help is one run in a note (registration/_field.html), its first sentence and the rest of it two under a box
+                    missing['texts'] = [each for each in missing.get('texts', ()) if not any(each in whole for whole in new['texts'])]
+                    self.assertEqual({part: items for part, items in missing.items() if items}, {})
                 pages[name] = said[ui.NEXT]
                 if name == 'report':                 # the classic report too: its rows must stay inside the page
                     keep_page(f'calculator-report-classic-{language}', said[ui.CLASSIC])

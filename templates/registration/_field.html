@@ -1,4 +1,4 @@
-{% load i18n crud %}{# One form field, also for Django's own layouts (templates/django/forms). A group of boxes (roles, the permission matrix) is a fieldset named by its legend. The help text is text: markup only from code that built it with format_html. `notes` (optional, the calculator in the new look): a long help is a note, a tooltip on the field (frontend/field-note.ts) with an ⓘ button beside the label, still the input's description (aria-describedby) and still in the page; a short one stays under the field. How it asks (its unit in the box, "optional", the rest of a long help behind a press, what was filled in for the person) is core/asking.py's, the same for an island's form. #}
+{% load i18n crud %}{# One form field, also for Django's own layouts (templates/django/forms). A group of boxes (roles, the permission matrix) is a fieldset named by its legend. The help text is text: markup only from code that built it with format_html. `notes` (optional, the calculator in the new look): a long help is a note, a tooltip on the field (frontend/field-note.ts) with an ⓘ button beside the label, still the input's description (aria-describedby) and still in the page; a short one stays under the field; the calculator's rows are a label and a narrow box, so a unit stays in the label there. How it asks (its unit in the box, "optional", the rest of a long help behind a press, what was filled in for the person) is core/asking.py's, the same for an island's form. #}
 {% firstof notes "" as notes_asked %}{% with tag=field.use_fieldset|yesno:"fieldset,div" noted=field|is_noted:notes_asked box=field|drawn %}{% asked field as ask %}
 <{{ tag }} class="field{% if field.use_fieldset %} field-set{% endif %}{% if field.errors %} has-error{% endif %}{% if noted %} has-note{% endif %}"{% if noted %} data-field-note{% endif %}>
   {% if field.use_fieldset %}
@@ -17,8 +17,8 @@
   <span class="field-head"><label for="{{ field.id_for_label }}">{{ field.label }}</label><button type="button" class="ui-note-toggle" data-note-toggle aria-controls="{{ field.auto_id }}_helptext" aria-expanded="false" aria-label="{% blocktrans trimmed with field=field.label %}About {{ field }}{% endblocktrans %}">{% include "icons/_icon.html" with name="info" %}</button></span>
   {{ box }}
   {% else %}
-  <label for="{{ field.id_for_label }}">{{ ask.words }}{% if ask.unit %}<span class="sr-only"> ({{ ask.unit }})</span>{% endif %}{% if ask.optional %} <span class="ui-field-mark">{% trans "optional" %}</span>{% endif %}</label>
-  {% if ask.unit %}<span class="ui-unit">{{ box }}<span class="ui-unit-label">{{ ask.unit }}</span></span>{% else %}{{ box }}{% endif %}
+  <label for="{{ field.id_for_label }}">{% if notes_asked %}{{ field.label }}{% else %}{{ ask.words }}{% if ask.unit %}<span class="sr-only"> ({{ ask.unit }})</span>{% endif %}{% endif %}{% if ask.optional %} <span class="ui-field-mark">{% trans "optional" %}</span>{% endif %}</label>
+  {% if ask.unit and not notes_asked %}<span class="ui-unit">{{ box }}<span class="ui-unit-label">{{ ask.unit }}</span></span>{% else %}{{ box }}{% endif %}
   {% endif %}
   {{ field.errors }}
   {% if ask.suggested %}<p class="ui-suggested">{{ ask.suggested }}</p>{% endif %}

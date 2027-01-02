@@ -117,7 +117,10 @@ class FollowsTests(InfectionCase):
         self.assertEqual(self.came(self.t2), {self.sick.pk: how})
         said = self.asked(services.record_transfer, self.user, source=self.t2, batch=self.batch, day=self.today,
                           legs=[(self.t3, 50)], reason='density')
-        self.assertIn('Yersiniosis is confirmed in T-02', said)
+        self.assertEqual(said, f'Yersiniosis is confirmed in T-01 (health event of {services.shown_date(self.sick.date)}). Fish from '
+                               f'there are in T-02. The recommendation: {ADVICE} The fish may carry it to where they go.')
+        type(self.sick).objects.filter(pk=self.sick.pk).update(recommendations='No fish out of it')       # a typed sentence left open
+        self.assertIn('The recommendation: No fish out of it. The fish may', self.asked(self.moved, self.t2))
         services.record_transfer(self.user, source=self.t2, batch=self.batch, day=self.today, legs=[(self.t4, 50)], reason='density',
                                  disease=GO_ON)
         self.assertEqual(self.came(self.t4), {self.sick.pk: f'with fish from T-02 on {services.shown_date(self.today)}'})

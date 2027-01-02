@@ -129,6 +129,7 @@ class Asked:
     """What a person who takes fish out of units with an open infectious event, or into them, is asked about."""
     event: HealthEvent
     units: tuple            # the codes of the units it is open in
+    brought: tuple          # those of the units that hold fish from there
     leave: bool             # whether fish leave one of them
 
     @property
@@ -137,7 +138,8 @@ class Asked:
         (the sentences of a store of words: core.audit.sealed names the event)."""
         event = self.event
         sealing.name(HealthEvent, [event.pk])
-        what = {'units': ', '.join(self.units), 'date': shown_date(event.date), 'disease': event.get_diagnosis_display(),
+        where = self.units or sorted(unit.code for unit in event.units.all()) or [event.site.name]
+        what = {'units': ', '.join(where), 'date': shown_date(event.date), 'disease': event.get_diagnosis_display(),
                 'site': event.site.name}
         words = []
         if event.pk in sealing.hidden_among(HealthEvent, [event.pk]):
@@ -146,8 +148,12 @@ class Asked:
             words.append(_('%(disease)s is confirmed in %(units)s (health event of %(date)s).') % what)
         else:
             words.append(_('%(disease)s is suspected in %(units)s (health event of %(date)s).') % what)
-        if event.recommendations and event.pk not in sealing.hidden_among(HealthEvent, [event.pk]):
-            words.append(_('The recommendation: %(text)s') % {'text': event.recommendations})
+        if event.pk not in sealing.hidden_among(HealthEvent, [event.pk]):
+            if self.brought:
+                words.append(_('Fish from there are in %(units)s.') % {'units': ', '.join(self.brought)})
+            if event.recommendations:
+                advice = event.recommendations.strip()
+                words.append(_('The recommendation: %(text)s') % {'text': advice if advice[-1:] in '.!?' else f'{advice}.'})
         words.append(_('The fish may carry it to where they go.') if self.leave else _('The fish come to where it is.'))
         return ' '.join(words)
 
@@ -163,10 +169,12 @@ def asked(user, left, reached, day, stopped=()):
         for event in events:
             named = {unit.pk for unit in event.units.all()}
 
-            def has(unit, event=event, named=named):
-                return (unit.production_department.site_id == event.site_id and read.concerns(named, unit.pk)
-                        or any(each.event.pk == event.pk for each in brought.get(unit.pk, ())))
-            out, into = ([unit.code for unit in units.values() if has(unit)] for units in (left, reached))
-            if event.pk not in known and (out or into):
-                found.append(Asked(event, tuple(sorted({*out, *into})), bool(out)))
+            def own(unit, event=event, named=named):
+                return unit.production_department.site_id == event.site_id and read.concerns(named, unit.pk)
+
+            def came(unit, event=event):
+                return not own(unit) and any(each.event.pk == event.pk for each in brought.get(unit.pk, ()))
+            there, moved = (tuple(sorted({unit.code for unit in (*left.values(), *reached.values()) if has(unit)})) for has in (own, came))
+            if event.pk not in known and (there or moved):
+                found.append(Asked(event, there, moved, any(own(unit) or came(unit) for unit in left.values())))
         return found

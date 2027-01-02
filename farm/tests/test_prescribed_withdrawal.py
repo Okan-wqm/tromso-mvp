@@ -7,9 +7,12 @@ regulation's factor: (EU) 2019/6 art. 115 no. 1 d and no. 2, as Mattilsynet's "T
 fish. What cannot be compared is said."""
 from decimal import Decimal
 
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.urls import reverse
+from django.utils import translation
 
+from core import logwords
 from core.models import AuditLog, PlatformSettings
 from core.testing import platform_settings_data
 
@@ -19,7 +22,12 @@ from ..health import read as health_read, services, withdrawal
 from ..models import MedicineWithdrawal, Treatment, WithdrawalAcknowledgement
 from ..models.health import PAPERWORK_FIELDS
 from .helpers import brought, brought_data, correction_window, role, rows_data
+from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_health import HealthTestCase
+
+
+def setUpModule():
+    call_command('compile_catalogs', verbosity=0)
 
 
 class PrescribedTestCase(HealthTestCase):
@@ -40,17 +48,23 @@ class PrescribedTestCase(HealthTestCase):
             return MedicineWithdrawal.objects.create(medicine=medicine, **{'basis': 'label', **values})
 
     def course(self, medicine=None, first=9, last=0, **fields):
+        """The course recorded, past what its dialog asks (`asked`): a dose or a length other than the text's is a question."""
+        medicine = medicine or self.florfenicol
         fields = {'dose_value': Decimal(10), 'dose_unit': 'mg_kg_day', 'reason': 'bacterial', **fields}
-        return self.going_on(self.treat, medicine or self.florfenicol, first, last, handling_ack=fields.pop('ack', None), **fields)
+        ack = self.asked(medicine=medicine, day=self.day(first), last_day=self.day(last), **fields).fingerprint
+        return self.going_on(self.treat, medicine, first, last, handling_ack=ack or None, **fields)
 
     def asked(self, **fields):
-        """The treatment dialog's question of such a course, as its messages."""
-        values = {**brought(), 'dose_value': Decimal(10), 'dose_unit': 'mg_kg_day', **fields}
+        """The treatment dialog's question of such a course."""
+        values = {**brought(), 'dose_value': Decimal(10), 'dose_unit': 'mg_kg_day', 'day': self.day(9), 'last_day': self.today,
+                  'medicine': self.florfenicol, 'units': [self.t1], 'reason': 'bacterial', **fields}
+        medicine = values['medicine']
         return services.handling(
-            [self.t1], values.pop('day', self.day(9)), 'in_feed', values.pop('medicine', self.florfenicol), 'bacterial',
-            values['medicine_source'], values['outside_supplier'], last_day=values.pop('last_day', self.today),
-            **{name: values[name] for name in ('prescribed_by', 'prescription_ref', 'dose_value', 'dose_unit')},
-            prescribed_degree_days=values['withdrawal_degree_days'], prescribed_days=values.get('withdrawal_days'))
+            values['units'], values['day'], medicine.administration, medicine, values['reason'], values['medicine_source'],
+            values['outside_supplier'], last_day=values['last_day'], amount=values['amount_value'],
+            **{name: values[name] for name in ('prescribed_by', 'prescription_ref', 'dose_value', 'dose_unit', 'amount_unit')},
+            bath_minutes=values.get('bath_minutes'), prescribed_degree_days=values['withdrawal_degree_days'],
+            prescribed_days=values.get('withdrawal_days'))
 
     def rule(self, unit=None):
         [held] = self.held(unit)
@@ -243,13 +257,13 @@ class LongerCountsTests(PrescribedTestCase):
         self.assertIn('500 degree-days on the prescription', warning.message())
 
 
-class AskedTests(PrescribedTestCase):
+class AskedTests(PrescribedTestCase, HarvestInsideTestCase):
     def test_a_prescription_without_its_withdrawal_is_asked_about_and_marked(self):
         said = {'withdrawal_degree_days': None}
         [question] = [each for each in self.asked(**said).paperwork]
         self.assertEqual(question.field, 'withdrawal_degree_days')
         self.assertIn('the withdrawal on the prescription is not said', question.message())
-        course = self.course(ack=self.asked(**said).fingerprint, **said)
+        course = self.course(**said)
         self.assertEqual(health_read.missing_paperwork(course), ['withdrawal_degree_days'])
         entry = AuditLog.objects.filter(entity_id=str(course.pk)).latest('pk')
         self.assertEqual(entry.severity, AuditLog.Severity.CRITICAL)
@@ -280,9 +294,8 @@ class AskedTests(PrescribedTestCase):
     def test_completing_it_asks_when_it_brings_a_recorded_harvest_inside(self):
         plain = self.medicine('En dag', administration='in_feed', kind='antibacterial', active_substance='x')
         self.label(plain, days=1, dose_value=10, dose_unit='mg_kg_day', length_max=10)
-        unsaid = {'medicine': plain, 'withdrawal_degree_days': None}
-        course = self.course(plain, 9, 9, ack=self.asked(**unsaid, last_day=self.day(9)).fingerprint, withdrawal_degree_days=None)
-        self.harvest(10, 2)                                          # free since 7 days ago, harvested for food 2 days ago
+        course = self.course(plain, 9, 9, withdrawal_degree_days=None)
+        self.harvest(2)                                              # free since 7 days ago, harvested for food 2 days ago
         with self.assertRaises(withdrawal.WithdrawalChanged) as refused:
             services.complete_paperwork(self.user, course, withdrawal_degree_days=Decimal(500))
         self.assertEqual(len(refused.exception.change.harvested), 1)
@@ -332,14 +345,23 @@ class RowTests(PrescribedTestCase):
         self.user.groups.add(role('Medicine editor', 'view_medicine', 'change_medicine'))
         self.client.force_login(self.user)
         medicine = self.medicine('Ny', administration='in_feed', kind='antibacterial', active_substance='x')
-        response = self.client.post(reverse('farm:medicine_withdrawals', args=[medicine.pk]), rows_data(medicine, [
+        response = self.client.post(reverse('farm:medicine_withdrawals', args=[medicine.pk]), rows_data('withdrawals', [
             {'species': '', 'degree_days': '150', 'basis': 'label', 'dose_value': '10', 'dose_unit': 'mg_kg_day', 'length_min': '7',
-             'length_max': '10'}]))
-        self.assertIn(response.status_code, (200, 204, 302), response.content[:1500])
+             'length_max': '10', 'safety_margin_pct': '', 'note': ''}], record=medicine))
+        self.assertEqual(response.status_code, 302, response.context and response.context['withdrawals'].errors)
         row = medicine.withdrawals.get()
         self.assertEqual((row.dose_value, row.dose_unit, row.length_min, row.length_max), (10, 'mg_kg_day', 7, 10))
         entry = AuditLog.objects.filter(entity_id=str(medicine.pk)).latest('pk')
         self.assertIn('at most 10 mg/kg biomass per day for 7 to 10 days', str(entry.changes))
+
+    def test_the_logs_line_is_read_in_the_readers_language(self):
+        line = ('Every species: 150 degree-days, from the product text, given at most 0.2 mg/L for 30 to 60 minutes (SPC); Salmon: 7 days, '
+                'given for at most 10 days; Trout: 4 days, given at most 10 mg/kg biomass per day')
+        self.assertEqual(logwords.value('medicine', 'Withdrawal', line), line)
+        with translation.override('nb'):
+            said = logwords.value('medicine', 'Withdrawal', line)
+        for words in ('150 døgngrader, fra preparatomtalen', '0,2 mg/L', '30', '60 minutter', 'Salmon: 7 dager', '10 mg/kg biomasse per dag'):
+            self.assertIn(words, said)
 
     def test_what_contradicts_itself_is_refused(self):
         for values in ({'dose_value': 10}, {'length_min': 10, 'length_max': 7}, {'dose_value': 0, 'dose_unit': 'mg_l'}):

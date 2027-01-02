@@ -22,7 +22,7 @@ from core.testing import rewriting
 from .. import withdrawal_gate
 from ..handling import check
 from ..health import cases, services, withdrawal
-from ..models import WithdrawalAcknowledgement, WithdrawalCase, WithdrawalCaseStep
+from ..models import HandlingKind, OperationKind, WithdrawalAcknowledgement, WithdrawalCase, WithdrawalCaseStep
 from ..models.site import zone_of
 from ..stock import services as stock_services
 from .helpers import logged, role
@@ -56,7 +56,7 @@ class CaseTestCase(HarvestInsideTestCase):
     def row(self, operation, address='farm:stock_records', **query):
         """The operation's row of a list in the new look: (its marks, its sub lines, the addresses of its actions)."""
         html = self.client.get(reverse(address), {**query, 'ui': 'next'}).content.decode()
-        rows = {row['key']: row for row in props_of(html, 'list')['table']['rows']}
+        rows = {row['key']: row for row in props_of(html, 'list-page')['table']['rows']}
         row = rows.get(str(operation.pk))
         if row is None:
             return None
@@ -87,7 +87,7 @@ class OpenedTests(CaseTestCase):
         self.assertIsNone(self.case(delivered))
 
     def deliver(self, days_ago, count=10):
-        seen = check.assess('delivery', self.t1, self.day(days_ago), self.batch).fingerprint
+        seen = check.assess(HandlingKind.TRANSPORT, self.t1, self.day(days_ago), self.batch, operation=OperationKind.DELIVERY).fingerprint
         return stock_services.record_delivery(self.user, unit=self.t1, batch=self.batch, day=self.day(days_ago), count=count,
                                               destination='Another farm', handling_ack=seen or None)
 
@@ -115,8 +115,10 @@ class OpenedTests(CaseTestCase):
     def treat_unasked(self):
         """The bath as a path outside the guard would leave it."""
         from ..models import Treatment
-        return Treatment.objects.create(unit=self.t1, medicine=self.bath, method='bath', reason='sea_lice', start_date=self.day(5),
-                                        end_date=self.day(5), created_by=self.user)
+        treatment = Treatment.objects.create(medicine=self.bath, method='bath', reason='sea_lice', start_date=self.day(5),
+                                             end_date=self.day(5), created_by=self.user, updated_by=self.user)
+        treatment.units.add(self.t1)
+        return treatment
 
     def test_what_was_found_and_done_is_written_once(self):
         harvest = self.forgotten()
@@ -211,8 +213,8 @@ class PagesTests(CaseTestCase):
             self.assertFalse([link for link in links if '/withdrawal-cases/' in link])
 
     def test_the_filter_finds_them_and_the_file_says_it(self):
+        other = self.harvest(8, count=10)                       # before the bath
         harvest = self.forgotten()
-        other = self.harvest(0, count=10)
         self.assertIsNotNone(self.row(harvest, inside='1'))
         self.assertIsNone(self.row(other, inside='1'))
         text = self.client.get(reverse('farm:stock_records'), {'format': 'csv'}).content.decode('utf-8-sig')

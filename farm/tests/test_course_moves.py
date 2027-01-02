@@ -36,9 +36,9 @@ class CourseMoveTestCase(HarvestInsideTestCase):
         self.course = self.treat(self.feed, 3, -3, reason='bacterial')
         self.client.force_login(self.user)
 
-    def move(self, answer=None, days_ago=1, unit=None, count=500, source=None):
+    def move(self, answer=None, days_ago=1, unit=None, count=500, source=None, **more):
         return stock_services.record_transfer(self.user, source=source or self.t1, batch=self.batch, day=self.day(days_ago),
-                                              legs=[(unit or self.t2, count)], reason='density', course=answer)
+                                              legs=[(unit or self.t2, count)], reason='density', course=answer, **more)
 
     def post(self, kind='transfer', days_ago=1, **more):
         data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.day(days_ago).isoformat(), 'notes': '',
@@ -84,7 +84,7 @@ class AskedTests(CourseMoveTestCase):
         bath = self.medicine(days=2)
         self.treat(bath, 1, 1, units=[self.t1])                                                # over on the day of the move
         self.assertEqual([each.treatment for each in courses.asked(*self.entries(self.t2))], [self.course])
-        services.change_last_day(self.user, self.course, self.day(1))
+        self.going_on(services.change_last_day, self.user, self.course, self.day(1))
         self.assertEqual(courses.asked(*self.entries(self.t2)), [])
         self.assertEqual(self.post().status_code, 302)
         self.assertFalse(TreatmentMove.objects.exists())
@@ -141,7 +141,7 @@ class NewUnitTests(CourseMoveTestCase):
         operation = self.move(Answer(True, 'The night shift'))
         for unit in (self.t1, self.t2):                                 # the new unit's "All treatments of" finds it too
             page = self.client.get(reverse('farm:treatments'), {'ui': 'next', 'unit': unit.pk}).content.decode()
-            [row] = props_of(page, 'list')['table']['rows']
+            [row] = props_of(page, 'list-page')['table']['rows']
             self.assertTrue(any('goes on in T-02' in line for line in row['cells']['units']['sub']), row['cells']['units'])
         self.assertContains(self.client.get(reverse('farm:treatments'), {'ui': 'classic'}), 'goes on in T-02')
         self.assertContains(self.client.get(reverse('farm:stock_records'), {'ui': 'classic'}), 'goes on in T-02')
@@ -159,7 +159,7 @@ class NewUnitTests(CourseMoveTestCase):
 class WithdrawalTests(CourseMoveTestCase):
     def test_the_fish_of_the_new_unit_are_on_the_course_from_the_day_of_the_move(self):
         other = self.stock(unit=self.t3, count=1000, weight='100', days_ago=9)
-        operation = self.move(unit=self.t3)
+        operation = self.going_on(self.move, unit=self.t3)
         [course] = withdrawal.of_treatments([self.course]).values()
         self.assertEqual([(part.batch, part.shared) for part in course if part.batch == other], [(other, True)])
         stock_services.void(self.user, operation, 'Said now')
@@ -188,7 +188,7 @@ class WithdrawalTests(CourseMoveTestCase):
     def test_a_course_cut_short_by_the_move_is_another_length_than_the_text(self):
         """Seven days are the product text's; the moved fish had three: the withdrawal is half as long again, and says why."""
         with gate.opened('test fixture: the product text'):
-            self.feed.withdrawals.update(dose_value=Decimal('10'), dose_unit=DoseUnit.MG_KG_DAY, length_min=7, length_max=7)
+            self.feed.withdrawals.update(dose_value=Decimal('10'), dose_unit=DoseUnit.MG_PER_KG_DAY, length_min=7, length_max=7)
         [before] = self.held()
         self.assertEqual(before.until, self.day(-14))
         self.going_on(self.move, Answer(False), days_ago=1)

@@ -10,7 +10,7 @@ from core.models import AuditLog
 from ..health import late, services, views
 from ..models import HealthEvent, Treatment
 from ..templatetags.health import unit_voidable
-from .helpers import WINDOW_WAY_OUT, brought_data, correction_window
+from .helpers import WINDOW_WAY_OUT, brought_data, correction_window, may_record
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_health import treatment_data
 
@@ -52,7 +52,7 @@ class LateTreatmentTests(HarvestInsideTestCase):
 
     def test_the_list_says_it_was_recorded_late_in_both_looks(self):
         treatment = self.late()
-        row = props_of(self.client.get(reverse('farm:treatments'), {'ui': 'next'}).content.decode(), 'list')['table']['rows'][0]
+        row = props_of(self.client.get(reverse('farm:treatments'), {'ui': 'next'}).content.decode(), 'list-page')['table']['rows'][0]
         self.assertEqual(row['key'], str(treatment.pk))
         self.assertIn('Recorded late', [chip['text'] for chip in row['cells']['days']['chips']])
         self.assertIn('recorded 8 days after its first day', row['cells']['days']['sub'])
@@ -99,6 +99,7 @@ class LateTreatmentTests(HarvestInsideTestCase):
     def test_the_unit_its_fish_left_since_is_offered_last_and_says_so(self):
         with correction_window(31):
             self.harvest(7, count=2000, kilos='2400', everything=True)       # T-01 is empty since before the window
+        self.bath = self.medicine('Uten tilbakeholdelse', days=0)           # the harvest since is no question of this test
         self.stock(unit=self.t2, days_ago=4)
         units = self.client.get(reverse('farm:treatment_record')).context['form'].fields['units']
         labels = [units.label_from_instance(unit) for unit in units.queryset]
@@ -118,6 +119,7 @@ class LateTreatmentTests(HarvestInsideTestCase):
         from ..feeding import services as feeding
         from ..models import Feed
         medicated = Feed.objects.create(name='Medisinfor', code='MED-1', feed_type='medicated')
+        may_record(self.user, 'add_feedingrecord')
         plain = Feed.objects.create(name='Plain', code='PL-1', feed_type='grower')
         for feed, named in ((medicated, True), (plain, False)):
             with self.subTest(feed=feed):

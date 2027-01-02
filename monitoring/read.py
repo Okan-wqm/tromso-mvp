@@ -712,7 +712,7 @@ def _brief(reading, middle, stale):
         place = str(source.point)
         label = f'{label} ({place})'
     limit = water_value(bound, source.code)
-    words = BOUND_WORDS[Status(reading.judged)] % {'bound': limit}
+    words = BOUND_WORDS[Status(name.partition('_')[0])] % {'bound': limit}     # (a calculated CO₂ past the critical one is a warning)
     if stale:
         words = _('%(bound)s, no recent data') % {'bound': words}
     below = name.endswith('low')

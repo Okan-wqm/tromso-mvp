@@ -797,24 +797,24 @@ def roster_world(admin, client):
 # The cards of Operations › Monitoring in every state a card can be in (monitoring.read STATES), each a unit of its own in
 # Test Hall A: (code, name, fish, protocol, hours back of its sample, the sample's values). The salmon's limits are the
 # company and water worlds' (oxygen, temperature, pH) and this one's (alkalinity); the nitrite has none. The alkalinity
-# draws each card's pH window and calculated CO₂.
+# draws each card's pH window and calculated CO₂ (inside its limit at pH 7.4: at 7.2 it is past the warning one).
 MONITORING_UNITS = (
-    ('TW-01', 'Test tank OK', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85'}),
-    ('TW-02', 'Test tank critical', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '5', 'ph': '7.2', 'alkalinity_mg_l': '85'}),
-    ('TW-03', 'Test tank warning', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '6.5', 'ph': '7.2', 'alkalinity_mg_l': '85'}),
+    ('TW-01', 'Test tank OK', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.4', 'alkalinity_mg_l': '85'}),
+    ('TW-02', 'Test tank critical', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '5', 'ph': '7.4', 'alkalinity_mg_l': '85'}),
+    ('TW-03', 'Test tank warning', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '6.5', 'ph': '7.4', 'alkalinity_mg_l': '85'}),
     # its temperature 30 hours old, its oxygen fresh (FRESH_TOO): no recent data, never red (a unit with fish whose oxygen
     # has no fresh value is critical, owner decision of 2026-11-23)
-    ('TW-04', 'Test tank old values', True, True, 30, {'temperature_c': '13', 'ph': '7.2', 'alkalinity_mg_l': '85'}),
+    ('TW-04', 'Test tank old values', True, True, 30, {'temperature_c': '13', 'ph': '7.4', 'alkalinity_mg_l': '85'}),
     ('TW-05', 'Test tank no limit', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2',
                                                    'nitrite_n_mg_l': '0.05'}),
-    ('TW-06', 'Test tank no protocol', True, False, 1, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85'}),
+    ('TW-06', 'Test tank no protocol', True, False, 1, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.4', 'alkalinity_mg_l': '85'}),
     ('TW-07', 'Test tank empty', False, False, 0, {}),
     # a critical oxygen that is old: the card stays critical and says the value is old (its second axis, the stale hatch)
-    ('TW-08', 'Test tank old critical', True, True, 30, {'temperature_c': '13', 'oxygen_mg_l': '5', 'ph': '7.2',
+    ('TW-08', 'Test tank old critical', True, True, 30, {'temperature_c': '13', 'oxygen_mg_l': '5', 'ph': '7.4',
                                                          'alkalinity_mg_l': '85'}),
     # more values at its middle point than the new look's Big card sets as tiles (eight): a row a value there; its TAN,
     # nitrite and nitrate have no limit row (no limit)
-    ('TW-09', 'Test tank many values', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2',
+    ('TW-09', 'Test tank many values', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.4',
                                                        'alkalinity_mg_l': '85', 'tan_mg_l': '0.4',
                                                        'nitrite_n_mg_l': '0.05', 'nitrate_n_mg_l': '20'}),
     # more values than WATER_ROWS (fourteen), 15 and 17 (with the oxygen's saturation and the NH3-N and NH4-N the TAN
@@ -855,12 +855,12 @@ MONITORING_UNITS = (
     # and a sixth the middle does not measure (its TGP): the worst fresh value decides, so each reason names that point,
     # and each runs to two lines of a Big card (render.reason_lines); the unit's page says each (REVIEW-FINAL-2 N1)
     ('TW-16', 'Test tank long reasons', True, False, 1, {
-        'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85', 'nitrite_n_mg_l': '0.02',
+        'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.4', 'alkalinity_mg_l': '85', 'nitrite_n_mg_l': '0.02',
         'nitrate_n_mg_l': '10'}),
     # fed, its water sampled without a temperature, no profile: its ration reads the salmon's optimum temperature (13 °C,
     # set by monitoring_world), and every card that shows the ration warns that nothing is measured (the owner,
     # 2026-12-01; REVIEW-5 P5-5)
-    ('TW-17', 'Test tank stand-in temperature', True, True, 1, {'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85'}),
+    ('TW-17', 'Test tank stand-in temperature', True, True, 1, {'oxygen_mg_l': '9', 'ph': '7.4', 'alkalinity_mg_l': '85'}),
 )
 # The units stocked with a second species of their own (Test char), whose limits judge more of the water than the
 # salmon's (the salmon's leave the nitrite, the nitrate, the TGP, the salinity and the turbidity to "no limit", which

@@ -156,12 +156,11 @@ class Calculated:
 
 
 # The CO₂ the chart is drawn with is ALWAYS the calculated one (owner decision 2, 2026-11-12: from the pH, the
-# alkalinity, the temperature and the salinity; a probe's value never enters it). Phase 1: shown and tagged as
-# calculated, not judged; it becomes a judged water parameter of this code once the chemistry branch has landed.
-CO2_CALCULATED = 'co2_calc_mg_l'
+# alkalinity, the temperature and the salinity; a probe's value never enters it). The tile shows it and is tagged as
+# calculated; what the limits say of it is the card's state, and only where no CO₂ is measured (farm/water/worked_co2.py).
+CO2_CALCULATED = parameters.CO2_CALC.code
 CALCULATED = {each.code: each for each in (
-    Calculated(CO2_CALCULATED, _('Carbon dioxide, calculated (mg/L CO₂)'), _('CO₂ calc. (mg/L)'), 'co2_mg_l',
-               'co2_mg_l'),
+    Calculated(CO2_CALCULATED, parameters.CO2_CALC.label, parameters.CO2_CALC.short, 'co2_mg_l', 'co2_mg_l'),
 )}
 # How a fitted card's value tile names a value in its one short line (the full label is the tile's title); a value
 # not named here keeps its parameter's short label. A test holds each to TILE_LABEL_LENGTH characters in every language.

@@ -140,6 +140,12 @@ def oxygen_tolerance():
     return Decimal(current().oxygen_tolerance_pct) / 100
 
 
+def calculated_co2_counts():
+    """Whether a CO₂ nobody measured, worked out past the critical limit, is critical as a measured one is; else it is a warning
+    (farm/water/worked_co2.py)."""
+    return current().calculated_co2_counts
+
+
 def salted_rules():
     """(the window, the least time between its first and last proof) of a unit marked fresh water that looks salted
     (alarms/sources.py; the owner's decision of 2026-12-02), as timedeltas."""

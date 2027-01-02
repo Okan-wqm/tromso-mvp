@@ -71,9 +71,11 @@ def _rules():
 
 
 def hours(code):
-    """How many hours a value of the parameter says something about the water now (Missing without its row)."""
+    """How many hours a value of the parameter says something about the water now (Missing without its row); a calculated CO₂
+    takes the CO₂'s."""
+    from .parameters import limit_code
     try:
-        return _rules()['hours'][code]
+        return _rules()['hours'][limit_code(code)]
     except KeyError:
         raise Missing(code) from None
 

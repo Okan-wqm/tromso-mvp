@@ -1273,8 +1273,9 @@ the withdrawal (the word; its batches and dates in its title, and "until 25.11.2
 a source that could not be read and the flip link (to Detailed) are on the frame.
 The **calculated CO₂** is the figure the chemistry core's analysis gives for the unit's chart (from the pH, the
 alkalinity, the temperature and the salinity; owner decision 2: a probe's value never enters the chart), tagged
-"calculated" with the age of the oldest of those four values. It is SHOWN, NOT JUDGED: the card's state is what the
-readings say, so a card can say OK while its pH window shows the water in the CO₂ region.
+"calculated" with the age of the oldest of those four values. Past the fish's CO₂
+limit it is a reason of the card where no CO₂ is measured ("CO₂ calc. (mg/L) 34.6 > critical limit 15.0", a warning unless the
+platform owner set otherwise: › Judged on read), so a card never says OK while its pH window shows the water in the CO₂ region.
 The **pH window** (`monitoring.cards.render.ph_window`, drawn by the server as an SVG in percentages, with no script and
 no style attribute) is the Deffeyes chart's one-line slice at the unit's own alkalinity, on the scale the farm has set for the unit's
 WATER TYPE (owner decision 15, 2026-11-16: `monitoring.PhWindowScale`, one row for each of the product's water types,
@@ -3055,6 +3056,18 @@ a unit now, comes back once with the sentence; the next Save keeps it. It is tol
   farm that had set none could not see that the status did not cover it. The other side: a farm that measures salinity, conductivity
   or hardness and sets no limits for them will read "not all judged" on most units until it does. That is true, and the way out is a
   limit, not a quieter word. A value last measured before the read's window (30 days) is not among the point's values, so it is not said.
+- **A CO₂ nobody measured is worked out and judged** (2027-01-02; the finding: 12 °C, pH 6.85 and an alkalinity of 100 mg/L read "OK"
+  while the calculator said 34.6 mg/L beside a limit of 15). Where a place has a pH and an alkalinity and no fresh CO₂
+  (`farm/water/worked_co2.py`), it is worked out from the same values as the unit's chart (`calculation.taken`) by the same core, so the
+  two never say different figures, and judged by the fish's CO₂ limit. It is kept apart from the measured values
+  (`PointWater.calculated`, `parameters.CO2_CALC`) and says what it was worked out from: "Calculated CO₂ 34.6 mg/L, above the critical
+  limit 15.0. No CO₂ is measured here: … Measure it." Past the critical limit it is a **warning**, unless the platform owner ticks "A
+  calculated CO₂ past the critical limit is critical" (Platform settings › Water), as the worked-out NH₃ always was. It is as fresh as
+  its oldest input. A fresh measured CO₂ stands before it; one that cannot be worked out (no temperature, no salinity at sea) is a value
+  not judged. Water chemistry with its history, the drawer, the cards, the overviews, the effect of a CO₂ limit and the alarms read it
+  from there. Its alarm has levels of its own (`water:unit:<unit>:co2_calc_mg_l:<severity>`): it ends on a newer pH or alkalinity, or on
+  a CO₂ measured since, never on a temperature alone, and it never ends the alarm of a measured CO₂. Only the CO₂ is worked out so: the
+  NH₃ and the oxygen's other unit already were.
 - **Water limits offers a start** for what the fish kept today have no limit for (`farm/water/starts.py`): a published figure with its
   source, as a link that opens the new limit with the values typed in. Nothing is saved or judged by it until a person saves. There is
   a start for total gas pressure, CO₂, NH₃-N and nitrate; for nitrite there is none, because what it does depends on the chloride.
@@ -8433,7 +8446,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   - **Tasks**: how many days ahead a recurring task's tasks are made (1 to 366, 14; `task_ahead_days`,
     `tasks/services.py`). A shorter plan removes no task that is made.
   - **Water**: by how much an oxygen typed in mg/L and in % may disagree before the page says to check the meter and judges
-    neither (1 to 100 %, 10; `oxygen_tolerance`, `farm/water/read.py`); and when a unit marked fresh water looks salted
+    neither (1 to 100 %, 10; `oxygen_tolerance`, `farm/water/read.py`); whether a CO₂ nobody measured, calculated past the
+    critical limit, is critical by itself (off: a warning; `calculated_co2_counts`, `farm/water/worked_co2.py`); and when a unit marked fresh water looks salted
     (`salted_rules`, `alarms/sources.py`): proofs of salt within the last 7 days (2 to 31), the first and the last more
     than 24 hours apart (1 to 720, and less than the window holds: a database check, since hours that fit in no window
     would turn the warning off without a word).

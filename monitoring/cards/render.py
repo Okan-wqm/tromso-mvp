@@ -400,8 +400,10 @@ def _refused(chart):
 def calculated(card, value):
     """The Face of a value the unit's chart works out (`value`: a catalogue.Calculated), from the card's chart: the
     figure at its precision, tagged "calculated", as old as the oldest of the four values it is worked out from and
-    `stale` when one of them is old (owner decision 1: shown, and said). Phase 1: it has no status, the limits do not
-    judge it yet. "no data" when the chart could not be worked out, the note saying why."""
+    `stale` when one of them is old (owner decision 1: shown, and said). Past a limit where no CO₂ is measured
+    (farm/water/worked_co2.py), it has that status, as the card's state says; inside its limits it has none. "no data" when the
+    chart could not be worked out, the note saying why."""
+    from .. import read
     label = str(value.short)
     chart = card.chart
     if not isinstance(chart, calculation.UnitChart):
@@ -416,10 +418,12 @@ def calculated(card, value):
     # What it was worked out by (the formula and the ionic strength), as every page that shows a worked-out value says
     # it (Analysis.provenance). The figure is the core's judged CO₂ (formula 4's safe side); its best estimate and the
     # sentence of which value judged it (Analysis.co2_judged, some 400 letters) stay on the unit's chart page and the
-    # calculator: a small card's weight is bounded (test_small) and the calculated CO₂ is not judged on a card yet.
+    # calculator: a small card's weight is bounded (test_small).
     note = ' '.join(str(said) for said in (note, chart.calculation.analysis.provenance) if said)
     seconds = (card.now - min(measured)).total_seconds() if measured else None
-    return Face(label, water_value(figure, value.shown_as), '', '', gettext('calculated'),
+    middle = read.middle_of(card.water)
+    status = next(iter(water_read.calculated_counts(middle.calculated if middle is not None else None)), '')
+    return Face(label, water_value(figure, value.shown_as), str(status), str(Status(status).label) if status else '', gettext('calculated'),
                 age_text(seconds) if measured else '', any(item.old for item in made_from), False, note=note,
                 source=gettext('calc.'), age_short=age_short(seconds) if measured else '')
 

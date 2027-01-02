@@ -622,7 +622,8 @@ class PlatformSettings(AuditedModel):
     - The reports: how many days before a month's end a weighing still counts as the month's biomass (30, D-7), and how many
       days before its deadline a yearly duty is said to be due soon (60).
     - Tasks: how many days ahead a repeating task's tasks are made (14, owner decision 3).
-    - Water: by how much an oxygen typed in mg/L and in % may disagree before both are said to be unsure (10 %); and when a
+    - Water: by how much an oxygen typed in mg/L and in % may disagree before both are said to be unsure (10 %); whether a CO₂
+      nobody measured, worked out past the critical limit, is critical by itself (off: a warning; the owner decides); and when a
       unit marked fresh water looks salted (the owner's decision of 2026-12-02): conductivities that prove salt within the
       last days (7), the first and the last more than some hours apart (24).
     - Sensors: how many of its expected intervals a device may miss before it is offline (3); and how many days before a
@@ -744,6 +745,8 @@ class PlatformSettings(AuditedModel):
     oxygen_tolerance_pct = models.PositiveSmallIntegerField(
         _('Oxygen in mg/L and in % may differ by (%)'), default=10,
         validators=[MinValueValidator(OXYGEN_TOLERANCE_PCT[0]), MaxValueValidator(OXYGEN_TOLERANCE_PCT[1])])
+    calculated_co2_counts = models.BooleanField(
+        _('A calculated CO₂ past the critical limit is critical'), default=False)
     salted_window_days = models.PositiveSmallIntegerField(
         _('Looks salted: proofs of salt within the last (days)'), default=7,
         validators=[MinValueValidator(SALTED_WINDOW_DAYS[0]), MaxValueValidator(SALTED_WINDOW_DAYS[1])])

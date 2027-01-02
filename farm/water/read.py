@@ -1155,6 +1155,7 @@ class Reading:
     # A worked-out value that an input is missing for, where a limit row of the fish would judge it (Context.judge): it has no
     # value and no judgement, and the unit is not plain OK for it (PointWater.not_judged).
     unworked: bool = False
+    capped: bool = False        # past a critical limit and said as a warning: a calculated CO₂ (farm/water/worked_co2.py)
 
     @property
     def judged_value(self):
@@ -1275,6 +1276,12 @@ class Silence:
         return min(self.now, self.reading.fresh_until)
 
 
+def calculated_counts(reading):
+    """[its judgement] of a calculated CO₂ (`PointWater.calculated`) past a limit, fresh or old, as a status counts it; else []: one
+    inside its limits makes nothing OK, and one that could not be worked out is a value not judged."""
+    return [reading.judged] if reading is not None and reading.judged in ALERTS else []
+
+
 @dataclass
 class PointWater:
     """The latest readings of one sampling point, by parameter code; `point` is None for a unit that has no
@@ -1316,6 +1323,9 @@ class PointWater:
     refused_newer: dict = field(default_factory=dict)
     # the moment it was read at (`latest`): what a value's age is counted to, and no part of what the water is (two reads of it are equal)
     moment: datetime | None = field(default=None, compare=False)
+    # The CO₂ worked out where none is measured (farm/water/worked_co2.py), a Reading of parameters.CO2_CALC: judged and counted
+    # beside the measured values, never among them. None where a fresh one is measured or nothing can be said of it.
+    calculated: object = None
     unshown: str = ''       # the sentence of the times of the read's window hidden from whoever is looking (farm/water/unshown.py)
     unshown_until: datetime | None = None   # the end of the last of them
 
@@ -1340,7 +1350,7 @@ class PointWater:
     def _counted(self):
         silent = [Status.CRITICAL] if self.silent_oxygen is not None else []
         return [self._as_counted(reading.status, reading.judged) for reading in self.readings.values()
-                if reading.code in LIMITED] + silent
+                if reading.code in LIMITED] + calculated_counts(self.calculated) + silent
 
     @property
     def status(self):
@@ -1365,8 +1375,8 @@ class PointWater:
     def old_alert(self):
         """Whether the point's critical or warning comes only from old values: the page adds "no recent data"."""
         status = self.status
-        return status in ALERTS and not any(reading.status == status for reading in self.readings.values()
-                                            if reading.code in LIMITED)
+        fresh = [reading.status for reading in self.readings.values() if reading.code in LIMITED]
+        return status in ALERTS and status not in (*fresh, self.calculated.status if self.calculated is not None else None)
 
     @property
     def why_no_limit(self):
@@ -1403,12 +1413,20 @@ class PointWater:
                 found.append((reading, messages.OLD))
             elif reading.unworked:
                 found.append((reading, messages.UNWORKED))
+        if self.calculated is not None and self.calculated.unworked:
+            found.append((self.calculated, messages.UNWORKED))
         return found
 
     @property
     def why_not_judged(self):
         """['Nitrite (mg/L NO₂-N): no limit for these fish', 'pH (NBS scale): old, 4 days'] of `not_judged`."""
         return [messages.not_judged(reading, why, self.moment) for reading, why in self.not_judged]
+
+    @property
+    def why_calculated(self):
+        """['Calculated CO₂ 34.6 mg/L, above the critical limit 15.0. No CO₂ is measured here: … Measure it.'] where the CO₂ worked out
+        is past a limit, its figure the calculator's: what every page says beside the status."""
+        return [messages.calculated(self.calculated)] if calculated_counts(self.calculated) else []
 
     @property
     def unevaluated(self):
@@ -1457,10 +1475,11 @@ class PointWater:
         """Each value of the point with a critical or warning judgement as the point counts it (`_counted`: an old one
         keeps its judgement), as (reading, status, old): one rule for the water page, the unit drawer and the card."""
         found = []
-        for reading in self.readings.values():
+        for reading in (*self.readings.values(), *([self.calculated] if calculated_counts(self.calculated) else [])):
             if reading.status in ALERTS:
                 found.append((reading, reading.status, False))
-            elif reading.status == Status.STALE and reading.judged in ALERTS and reading.code in LIMITED:
+            elif reading.status == Status.STALE and reading.judged in ALERTS and (
+                    reading.code in LIMITED or reading is self.calculated):
                 found.append((reading, reading.judged, True))
         return found
 
@@ -1657,6 +1676,11 @@ class Context:
         self._series_points, self._since = [*points, *middles], since - WINDOW
         # code -> Series, read once, when an ammonia needs it (the conductivity read with the salinity)
         self._ionic = {CONDUCTIVITY_25: together[CONDUCTIVITY_25]}
+
+    @cached_property
+    def calculated_co2_counts(self):
+        """Whether a calculated CO₂ past the critical limit is critical (the platform owner's; farm/water/worked_co2.py), read once."""
+        return platform.calculated_co2_counts()
 
     @cached_property
     def oxygen_tolerance(self):
@@ -3197,6 +3221,7 @@ def latest(points, now=None, at=None, own=None, units=(), again=True):
 
     `again`: False for `oxygen_basis` alone, which asks for a temperature and a salinity to work an oxygen out with and
     so never has one worked out (Context.trace asks it)."""
+    from . import worked_co2            # it works it out with the calculator, which imports this module
     moment = at or now or timezone.now()
     since = moment - WINDOW
     points = list(points)
@@ -3337,6 +3362,10 @@ def latest(points, now=None, at=None, own=None, units=(), again=True):
             point_water.readings[code] = reading
         point_water.targets = frozenset(target for target, _origin, _point in (*where.own_targets,
                                                                                  *where.system_targets))
+        calculated = point_water.calculated = worked_co2.of(context, place, point_water, day, moment)
+        if calculated_counts(calculated) and point is not None and all(
+                getattr(point_water.get(code).point, 'pk', None) == point.pk for code in worked_co2.TURNS_ON):
+            point_water.measured.append((calculated.status, calculated.judged))      # its pH and alkalinity are the point's own
         if where.for_unit:
             _silence(point_water, context.holds_fish(place, day), moment)
         point_water.fish_withheld = context.fish_withheld(place, day)
@@ -3839,12 +3868,13 @@ def crossed(reading):
     the value the limits judged (`Reading.judged_value`: a worked-out value unrounded, as `Context.judge` judges it).
     For a short sentence beside the full reason (a monitoring card's one line, the band's chip): never a judgement."""
     source = reading.worse or reading
+    judged = str(Status.CRITICAL if reading.capped else reading.judged)
     for each in (source, source.through):
         if each is None or each.value is None:
             continue
         for row in each.limits:
             found = bound_crossed(each.judged_value, row)
-            if found is not None and found[0].startswith(str(reading.judged)):
+            if found is not None and found[0].startswith(judged):
                 return (each, *found)
     return None
 
@@ -4111,12 +4141,19 @@ def points_water(units, now=None, middle_only=()):
 class HistoryRow:
     sample: WaterMeasurement
     readings: dict
+    calculated: object = None       # the CO₂ worked out of its values where it has none (farm/water/worked_co2.py)
 
     @property
     def status(self):
         judged = [reading for reading in self.readings.values() if reading.code in LIMITED]
-        return partly(worst(reading.status for reading in judged),
-                      any(reading.uncovered and reading.value is not None or reading.unworked for reading in judged))
+        return partly(worst([*(reading.status for reading in judged), *calculated_counts(self.calculated)]),
+                      any(reading.uncovered and reading.value is not None or reading.unworked for reading in judged)
+                      or self.calculated is not None and self.calculated.unworked)
+
+    @property
+    def why_calculated(self):
+        """What its status says that no value of it shows (`PointWater.why_calculated`)."""
+        return [messages.calculated(self.calculated)] if calculated_counts(self.calculated) else []
 
 
 def samples_of(*, points=None, owner=None, site=None, since=None, before=None):
@@ -4174,6 +4211,7 @@ def history(samples):
     """[HistoryRow] of the samples (with their points loaded, `samples_of`), in their order, each value judged
     for the fish of its day by the limits as they are now (owner decision 2). Voided samples are shown without a
     status."""
+    from . import worked_co2            # it works it out with the calculator, which imports this module
     if not samples:
         return []
     points = list({sample.point_id: sample.point for sample in samples}.values())
@@ -4181,12 +4219,13 @@ def history(samples):
     context.trace(samples)
     rows = []
     for sample in samples:
-        readings = context.readings(sample)
+        readings, calculated = context.readings(sample), None
         if not sample.is_deleted:
             day = _local_day(sample)
             for reading in readings.values():
                 context.judge(reading, day)
-        rows.append(HistoryRow(sample, readings))
+            calculated = worked_co2.of_sample(context, sample, readings, day)
+        rows.append(HistoryRow(sample, readings, calculated))
     # The judge (farm/water/judge.py) on each point's look-back, as the latest read asks it, whatever the page holds
     # (review 6, L6): a late result says so on its row, with what superseded it.
     late = late_results_of([row.sample for row in rows if not row.sample.is_deleted])

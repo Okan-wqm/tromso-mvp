@@ -89,7 +89,7 @@ class ViewTests(BigCase):
         self.assertTrue(nodes(drawn, 'chart-locator-window'))
         # its name says where the water is and every figure the picture is of
         self.assertRegex(drawn.attrs['aria-label'],
-                         r'^Deffeyes chart, T-02: In the safe zone · \d\.\d\d pH to the CO₂ limit; pH 7\.20, '
+                         r'^Deffeyes chart, T-02: In the safe zone · \d\.\d\d pH to the CO₂ limit; pH 7\.50, '
                          r'alkalinity 95 mg/L, DIC \d\.\d\d mmol/L, calculated CO₂ \d+\.\d mg/L; close view · ×\d')
         caption = next(each for each in card_of(html, self.t2).walk() if each.tag == 'figcaption')
         self.assertIn('In the safe zone', text(caption))

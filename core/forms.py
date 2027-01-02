@@ -187,7 +187,7 @@ PLATFORM_TABS = [
     ('reports', _('Reports'), ['report_weighing_days', 'duty_soon_days']),
     ('tasks', _('Tasks'), ['task_ahead_days']),
     ('experiments', _('Experiments'), ['share_ending_days']),
-    ('water', _('Water'), ['oxygen_tolerance_pct', 'salted_window_days', 'salted_spread_hours']),
+    ('water', _('Water'), ['oxygen_tolerance_pct', 'calculated_co2_counts', 'salted_window_days', 'salted_spread_hours']),
     ('sensors', _('Sensors'), ['device_offline_intervals', 'calibration_soon_days']),
     ('server', _('Server'), ['server_silent_minutes']),
     ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
@@ -284,6 +284,11 @@ class PlatformSettingsForm(TabbedForm):
             'oxygen_tolerance_pct': _('When an oxygen is typed in mg/L and in % and the two disagree by more than this at '
                                       'the sample’s temperature and salinity, the water page says to check the meter, '
                                       'and neither is judged. 1 to 100; 10 until you set another.'),
+            'calculated_co2_counts': _('Where no CO₂ is measured, it is worked out from the pH, the alkalinity, the temperature '
+                                       'and the salinity, as the calculator does, and judged by the fish’s CO₂ limit. Past '
+                                       'the critical limit it is said as a warning, with a warning’s alarm. When ticked, it '
+                                       'is critical, with a critical alarm, as a measured CO₂ and a worked-out NH₃ are. '
+                                       'Not ticked until you tick it.'),
             'salted_window_days': _('A unit marked fresh water gives the warning “looks salted” when its conductivity '
                                     'proves salt more than once within this many days, today included. 2 to 31; 7 '
                                     'until you set another.'),

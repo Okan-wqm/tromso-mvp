@@ -405,37 +405,64 @@ def charts_of(units, water, now=None, draw=False):
     return found
 
 
+@dataclass(frozen=True)
+class Taken:
+    """The values a water's equilibria are worked out with (`taken`): `values` by the calculator's field names, `inputs` the same
+    with where each comes from, `assumed` the fields nobody measured, and why nothing can be worked out: `missing` (labels) or
+    `impossible` (the reason a pH and an alkalinity cannot go together)."""
+    values: dict
+    inputs: dict
+    assumed: tuple = ()
+    missing: tuple = ()
+    impossible: str = ''
+
+
+def taken(found, water, now, assumed, origin):
+    """THE collecting of a water's own values for the core (Taken), for a unit's chart and for the CO₂ nobody measured
+    (farm/water/worked_co2.py), so the two can never say different figures. `found`: `offers` of the place; `water`: its
+    read.PointWater; `assumed()`: the salinity assumed where none is measured, None for none; `origin(source)`: where the
+    water's salt comes from, by the salinity's source."""
+    values = {name: float(found[name].value) for name in (*REQUIRED, *OPTIONAL) if name in found}
+    inputs = {name: ChartInput(name, parameters.get(name).label, found[name].value, found[name].reading,
+                               old=found[name].reading is not None and not found[name].reading.fresh(now),
+                               said=found[name].said)
+              for name in (*REQUIRED, *OPTIONAL) if name in found}
+    without = ()
+    rule = getattr(water, 'salinity_rule', None)
+    if 'salinity_ppt' not in found and not (rule is not None and rule[2] == read.BEYOND_PSS78):
+        salinity = assumed()
+        if salinity is not None:
+            values['salinity_ppt'] = float(salinity)
+            inputs['salinity_ppt'] = ChartInput('salinity_ppt', parameters.get('salinity_ppt').label, salinity,
+                                                assumed=True)
+            without = ('salinity_ppt',)
+    missing = tuple(parameters.get(name).label for name in REQUIRED if name not in values)
+    if missing:
+        return Taken(values, inputs, without, missing)
+    offered = found.get('salinity_ppt')
+    values['water_origin'] = origin(offered.source if offered is not None else '')
+    why = deffeyes.why_impossible(values['temperature_c'], values['salinity_ppt'], values['ph'],
+                                  values['alkalinity_mg_l'], **ions_of(values))
+    if why:
+        return Taken(values, inputs, without, impossible=why)
+    if 'altitude_m' in found:
+        values['altitude_m'] = float(found['altitude_m'].value)
+        inputs['altitude_m'] = ChartInput('altitude_m', _('Altitude (m)'), found['altitude_m'].value)
+    return Taken(values, inputs, without)
+
+
 def _chart(unit, point, points, water, now, limits=None, draw=True, water_of=None):
     """The chart of `unit` at `point` from the point's latest readings (`water`, a read.PointWater), or a Refusal: the
     one way a unit's chart is worked out, for one unit (`chart_of`) and for many (`charts_of`). An input that is no
     longer fresh at `now` is drawn all the same and marked `old` (owner decision 1, 2026-11-12)."""
     failed = water.sensors_failed
     found = offers(unit, now, point, water, limits)
-    values = {name: float(found[name].value) for name in (*REQUIRED, *OPTIONAL) if name in found}
-    inputs = {name: ChartInput(name, parameters.get(name).label, found[name].value, found[name].reading,
-                               old=found[name].reading is not None and not found[name].reading.fresh(now),
-                               said=found[name].said)
-              for name in (*REQUIRED, *OPTIONAL) if name in found}
-    assumed = ()
-    rule = getattr(water, 'salinity_rule', None)
-    if 'salinity_ppt' not in found and not (rule is not None and rule[2] == read.BEYOND_PSS78):
-        salinity = read.assumed_salinity([unit], water_of(unit)) if water_of is not None else assumed_salinity_of(unit)
-        if salinity is not None:
-            values['salinity_ppt'] = float(salinity)
-            inputs['salinity_ppt'] = ChartInput('salinity_ppt', parameters.get('salinity_ppt').label, salinity,
-                                                assumed=True)
-            assumed = ('salinity_ppt',)
-    missing = [parameters.get(name).label for name in REQUIRED if name not in values]
-    if missing:
-        return Refusal(unit, point, missing, points, sensors_failed=failed)
-    values['water_origin'] = origin_offered(unit, found)
-    why = deffeyes.why_impossible(values['temperature_c'], values['salinity_ppt'], values['ph'],
-                                  values['alkalinity_mg_l'], **ions_of(values))
-    if why:
-        return Refusal(unit, point, [], points, impossible=why, sensors_failed=failed)
-    if 'altitude_m' in found:
-        values['altitude_m'] = float(found['altitude_m'].value)
-        inputs['altitude_m'] = ChartInput('altitude_m', _('Altitude (m)'), found['altitude_m'].value)
+    got = taken(found, water, now, lambda: (read.assumed_salinity([unit], water_of(unit)) if water_of is not None
+                                            else assumed_salinity_of(unit)),
+                lambda source: read.origin_with(source, origin_of(unit)))
+    if got.missing or got.impossible:
+        return Refusal(unit, point, list(got.missing), points, impossible=got.impossible, sensors_failed=failed)
+    values, inputs, assumed = got.values, got.inputs, got.assumed
     limits = chart_limits(found)
     values.update({name: float(offer.value) for name, offer in limits.items()})
     made = calculate(**inputs_from(values), layers=deffeyes.ALL_LAYERS, plots=False, draw=draw)

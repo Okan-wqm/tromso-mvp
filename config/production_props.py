@@ -115,7 +115,8 @@ def _attention(context, clock):
             where = ', '.join([*([point.shown_name] if point is not None else []), department.name,
                                *([department.site.name] if department.site else [])])
         # A unit with fish whose oxygen has no fresh value says why (PointWater.why_silent, owner decision of 2026-11-23).
-        where = ' · '.join([where, *(str(why) for why in (*row['water'].why_silent, *row['water'].why_unshown))])
+        where = ' · '.join([where, *(str(why) for why in (*row['water'].why_silent, *row['water'].why_calculated,
+                                                          *row['water'].why_unshown))])
         key = f'water-{point.pk}' if point is not None else f'water-unit-{owner.pk}'
         rows.append(_row(key, 'water', _chip(status, row['water'].old_alert), owner.code, where,
                          {'href': row['history_url'], 'label': _('History')},

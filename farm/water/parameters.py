@@ -146,6 +146,15 @@ NH4_N = _parameter('nh4_n_mg_l', _('Ammonium (mg/L NH₄⁺ as N)'), _('NH₄-N 
                    inputs=AMMONIA_INPUTS, uncounted=AMMONIA_UNCOUNTED)
 
 BY_CODE = {parameter.code: parameter for parameter in (*MEASURED, NH3_N, NH4_N)}
+# The CO₂ of a water nobody measured it in, as the calculator works it out (farm/water/worked_co2.py): judged by the carbon
+# dioxide's own limit, kept fresh by its hours and moved by its deadband (`limit_code`). Apart from BY_CODE: it is no column, no
+# limit can be set on it, and a measured CO₂ is never mixed with it.
+CO2 = 'co2_mg_l'
+CO2_CALC = _parameter('co2_calc_mg_l', _('Carbon dioxide, calculated (mg/L CO₂)'), _('CO₂ calc. (mg/L)'), 1, 0, 200,
+                      measured=False, inputs=('ph', 'alkalinity_mg_l', 'temperature_c', 'salinity_ppt'),
+                      uncounted=('conductivity_25_us_cm', 'hardness_mg_l', 'phosphate_p_mg_l'))
+# Every quantity a value, an alarm or a reason may be of.
+NAMED = {**BY_CODE, CO2_CALC.code: CO2_CALC}
 # The worked-out parameters, each never fresher than its oldest input (`inputs`).
 DERIVED = tuple(parameter.code for parameter in BY_CODE.values() if not parameter.measured)
 COLUMNS = [parameter.code for parameter in MEASURED]
@@ -165,7 +174,12 @@ SAME_QUANTITY = {OXYGEN_MG_L: OXYGEN_PCT, OXYGEN_PCT: OXYGEN_MG_L}
 
 
 def get(code):
-    return BY_CODE[code]
+    return NAMED[code]
+
+
+def limit_code(code):
+    """The parameter whose limit, hours and deadband a quantity takes: the measured CO₂'s for the calculated one, else its own."""
+    return CO2 if code == CO2_CALC.code else code
 
 
 # ---- the phosphate's unit ---------------------------------------------------------------------------------------

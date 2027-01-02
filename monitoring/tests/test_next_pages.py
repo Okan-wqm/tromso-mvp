@@ -809,7 +809,7 @@ class NextPagesTests(FrozenClock, TestCase):
         shown, its point OK as its card."""
         self.lines('TW-01')[0]['batch'].species.water_limits.create(
             parameter='tan_mg_l', water_type='any', warning_high=Decimal('1'), critical_high=Decimal('2'))
-        self.sample('TW-01', temperature_c='13', oxygen_mg_l='9', ph='7.2', alkalinity_mg_l='85', tan_mg_l='0.4')
+        self.sample('TW-01', temperature_c='13', oxygen_mg_l='9', ph='7.4', alkalinity_mg_l='85', tan_mg_l='0.4')
         card = self.flowing('detailed', 'TW-01')
         self.assertIn('NH₄-N (mg/L)', card)
         self.assertEqual(self.card_state(card), 'ok')

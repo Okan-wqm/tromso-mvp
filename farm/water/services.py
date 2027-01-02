@@ -51,7 +51,7 @@ from farm.stock.unusual import fingerprint
 from . import messages, parameters, sources, unusual
 from .degree_days import unmeasured_since, zone_key
 from .read import (POINT_RELATED, WINDOW, Context, counts_at, gives_value, late_results_of, middles_over, oxygen_basis,
-                   ph_on_nbs, salted_in_waters, tiers, tiers_over)
+                   ph_on_nbs, tiers, tiers_over)
 
 DAY = timedelta(days=1)
 logger = logging.getLogger(__name__)
@@ -84,7 +84,10 @@ def _check_time(measured_at, points):
 
 def decimals_said(parameter):
     """A value with more decimals than its parameter keeps: "At most 1 decimal.", "At most 2 decimals." (the number's own
-    grammar, behaviour catalogue 4-G3)."""
+    grammar, behaviour catalogue 4-G3). Of a parameter kept in whole numbers, with its units: a decimal there is most often a
+    value in another unit (an alkalinity of 2.0 mmol/L is 100 mg/L: the fish scientist's finding 14)."""
+    if not parameter.decimals:
+        return ' '.join(filter(None, [str(_('Whole numbers only.')), str(parameter.help)]))
     return ngettext('At most %(decimals)d decimal.', 'At most %(decimals)d decimals.', parameter.decimals) % {
         'decimals': parameter.decimals}
 
@@ -192,29 +195,21 @@ def as_p(values, unit):
     return ({**values, parameters.PHOSPHATE: converted}, {'phosphate_unit': unit, 'phosphate_as_measured': entered})
 
 
-BASIS_NEEDED = {
-    parameters.TEMPERATURE: gettext_lazy(
-        'Needed with the oxygen: no fresh temperature here at that time to work the other unit out with.'),
-    # Never a suggestion of fresh water's 0: a typed salinity is stored as a measurement (review 2, R2-7), naming the
-    # units salt was added to (messages.salinity_needed, review 3, R3-8).
-    parameters.SALINITY: messages.salinity_needed(),
-}
+TEMPERATURE_NEEDED = gettext_lazy('Needed with the oxygen: no fresh temperature here at that time to work the other unit out with.')
 
 
 def _basis(rows, measured_at, by_row=False, required=False):
     """{index: {code: Basis}} of the rows' oxygen (read.oxygen_basis: found by the server at each row's point and the
-    sample's time, never taken from the form); a row with an oxygen and nothing fresh to work it out with is refused,
-    its reason on the parameter ('{index}-{code}' for a round, the code alone for one sample), when `required` (the
-    forms: a person entering an oxygen is asked for what it needs); else such a row is written without a basis and its
-    other unit is not worked out, said so on the pages."""
+    sample's time, never taken from the form); a row with an oxygen and no fresh temperature is refused, its reason on
+    the temperature ('{index}-{code}' for a round, the code alone for one sample), when `required` (the forms: whoever
+    measures an oxygen reads the temperature with it). Never for a salinity: the one who has no salinometer would leave
+    the oxygen out (the veterinarian's finding 16). A row that lacks either is written without that basis and its other
+    unit is not worked out, said so on the pages and when it is recorded (`messages.oxygen_without_salinity`)."""
     found, missing = oxygen_basis(rows, measured_at)
-    if missing and required:
-        keys = (lambda index, code: f'{index}-{code}') if by_row else (lambda index, code: code)
-        salted = salted_in_waters([rows[index][0] for index, codes in missing.items()
-                                   if parameters.SALINITY in codes], measured_at)
-        raise ValidationError({keys(index, code): str(messages.salinity_needed(salted[rows[index][0].pk])
-                                                      if code == parameters.SALINITY else BASIS_NEEDED[code])
-                               for index, codes in missing.items() for code in codes})
+    asked = [index for index, codes in missing.items() if parameters.TEMPERATURE in codes] if required else []
+    if asked:
+        raise ValidationError({f'{index}-{parameters.TEMPERATURE}' if by_row else parameters.TEMPERATURE: TEMPERATURE_NEEDED
+                               for index in asked})
     return found
 
 

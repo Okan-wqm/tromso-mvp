@@ -239,18 +239,16 @@ class OneWaterOfASystemTests(WaterTestCase):
 
     def test_the_write_door_never_takes_the_loop_salinity_for_a_salted_unit_it_does_not_serve(self):
         """Review 4: the oxygen basis stored at write follows the same rule as the read (`Context.water_loops`): T-02
-        salted in a loop where T-01 is not, the loop's salinity is never T-02's basis, so the door asks for the measured
-        salinity; for T-01 it is the loop's."""
-        from django.core.exceptions import ValidationError
+        salted in a loop where T-01 is not, the loop's salinity is never T-02's basis, so its oxygen is kept with none; for
+        T-01 it is the loop's."""
         from ..models import System
         from ..water import services
         self.salt_t02(System.Type.RAS)
         self.stock()                                    # T-01 holds fish: it counts (review 5, R5-5)
         self.sample(self.loop, hours=2, salinity_ppt='3.0')
-        with self.assertRaises(ValidationError) as caught:
-            services.record(self.user, point=self.mid2, measured_at=self.ago(hours=1), source='manual',
-                            values={'oxygen_mg_l': D('9.00'), 'temperature_c': D('12.0')}, require_basis=True)
-        self.assertEqual(list(caught.exception.message_dict), ['salinity_ppt'])
+        salted = services.record(self.user, point=self.mid2, measured_at=self.ago(hours=1), source='manual',
+                                 values={'oxygen_mg_l': D('9.00'), 'temperature_c': D('12.0')}, require_basis=True)
+        self.assertIsNone(salted.oxygen_basis_salinity_ppt)
         sample = services.record(self.user, point=self.mid1, measured_at=self.ago(hours=1), source='manual',
                                  values={'oxygen_mg_l': D('9.00'), 'temperature_c': D('12.0')}, require_basis=True)
         self.assertEqual(sample.oxygen_basis_salinity_ppt, D('3.0'))
@@ -264,7 +262,7 @@ class OneWaterOfASystemTests(WaterTestCase):
 
 class EveryDoorInASaltedLoopTests(WaterTestCase):
     """R2-7: with salt added to T-02 and no salinity measured in the loop, every door that would take fresh water's 0
-    takes none: the write door asks for the measured salinity (never suggesting 0), the unit's chart and the
+    takes none: the write door keeps the oxygen without one (never suggesting 0), the unit's chart and the
     replay lack the salinity. With nothing salted, they take fresh water's 0 (R2-10: a point's replay too)."""
 
     def setUp(self):
@@ -277,18 +275,17 @@ class EveryDoorInASaltedLoopTests(WaterTestCase):
     def salt(self, salted=True):
         Tank.objects.filter(pk=self.t2.pk).update(water_origin=Tank.WaterOrigin.SALT_ADDED if salted else '')
 
-    def test_the_write_door_asks_for_the_measured_salinity(self):
-        from django.core.exceptions import ValidationError
+    def test_the_write_door_keeps_the_oxygen_and_takes_no_salinity_for_it(self):
         from ..water import services
         self.salt()
-        with self.assertRaises(ValidationError) as caught:
-            services.record(self.user, point=self.mid1, measured_at=self.now, source='manual',
-                            values={'oxygen_mg_l': D('9.00'), 'temperature_c': D('12.0')}, require_basis=True)
-        said = caught.exception.message_dict['salinity_ppt']
-        self.assertEqual(said, [str(messages.salinity_needed(['T-02']))])          # names the salted unit (R3-8)
-        self.assertIn('T-02', said[0])
-        self.assertTrue(said[0].startswith('Type the measured salinity'), said)
-        self.assertNotRegex(said[0], r'(?<![-\w])0(?![\w.,])')                    # never a hint of 0
+        sample = services.record(self.user, point=self.mid1, measured_at=self.now, source='manual',
+                                 values={'oxygen_mg_l': D('9.00'), 'temperature_c': D('12.0')}, require_basis=True)
+        self.assertEqual((sample.oxygen_mg_l, sample.salinity_ppt, sample.oxygen_basis_salinity_ppt), (D('9.00'), None, None))
+        said = messages.oxygen_without_salinity([sample])
+        self.assertIn('O₂ (%) is not known at T-01', said)
+        self.assertNotRegex(said, r'(?<![-\w])0(?![\w.,])')                       # never a hint of 0
+        other = read.unit_water([self.t1])[self.t1.pk].get('oxygen_saturation_pct')
+        self.assertEqual((other.value, 'T-02' in other.bounds_why), (None, True))  # the page names the salted unit (R3-8)
 
     def test_the_chart_lacks_the_salinity_in_a_salted_loop_and_assumes_0_in_fresh_water(self):
         from ..water import calculation

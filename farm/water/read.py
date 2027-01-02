@@ -376,16 +376,6 @@ def assumed_salinities(points):
     return {pk: assumed_salinity(units, waters[pk]) for pk, units in served.items()}
 
 
-def salted_in_waters(points, at=None):
-    """{point id: [the codes of the units of its water salt was added to]} (`one_water`, `salt_added`) at the moment `at`
-    (None: now): what the write door names where it asks for the measured salinity (review 3 of water-owner-keys, R3-8).
-    One read for all."""
-    at = at or timezone.now()
-    points = list(points)
-    context = Context(points, at - WINDOW, at=at)
-    return {point.pk: [unit.code for unit in context.water_on(point) if salt_added([unit])] for point in points}
-
-
 def assumed_salinity_at(point):
     """The salinity assumed at one sampling point (`assumed_salinities`)."""
     return assumed_salinities([point])[point.pk]
@@ -2150,7 +2140,7 @@ class Context:
     def trace(self, samples):
         """Keeps each stored sample's Observation (`_observed`), its oxygen's basis as it counts now (WAT-1): a basis of a
         sample voided since is not taken (`voided_bases`, one query for all the samples given: a reader that has many
-        hands them over together). What the oxygen is worked out with instead is asked as the entry form asked it
+        hands them over together). What the oxygen is worked out with instead is asked as the write asked it
         (`oxygen_basis`: fresh there at the oxygen's own time), once per moment; with nothing found the other unit is
         judged within its bounds or cannot be evaluated, never as if the voided value were right. The stored row stays as
         it was written."""

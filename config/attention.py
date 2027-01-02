@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from alarms import read as alarms_read
 from core import ui
+from core.text import first_named
 from farm import words
 from farm.harvest import read as harvest_read
 from farm.health import read as health_read
@@ -41,12 +42,6 @@ class Ask:
     head: str
 
 
-def _named(names, count):
-    """The first of them, and how many more there are."""
-    more = count - len(names)
-    return ', '.join([*names, *([_('and %(more)s more') % {'more': more}] if more > 0 else [])])
-
-
 def plans(user):
     """The harvests and transports planned for a day that has passed (farm.harvest.read.overdue_plans)."""
     if not ui.may_open(user, 'farm:handlingplanitem_list'):
@@ -58,7 +53,7 @@ def plans(user):
     names = [f'{plan.get_kind_display()} {plan.unit.code} {shown_date(plan.date)}' for plan in plans.first]
     return [Ask('plans', 'plans', 'clock', _('Overdue'), title, _(
         '%(plans)s. Record what was done from its plan, move the plan to a new day, or cancel it.') % {
-            'plans': _named(names, plans.count)}, plans.url, _('Harvest plan'), title)]
+            'plans': first_named(names, plans.count)}, plans.url, _('Harvest plan'), title)]
 
 
 def courses(user):
@@ -75,7 +70,7 @@ def courses(user):
     names = [f"{course.medicine.name if course.medicine else course.get_method_display()} "
              f"{'+'.join(unit.code for unit in course.units.all())} {shown_date(course.end_date)}" for course in courses[:LISTED]]
     text = _('%(courses)s. Say whether each was given until its planned last day: the withdrawal counts from that day.') % {
-        'courses': _named(names, len(courses))}
+        'courses': first_named(names, len(courses))}
     return [Ask('last-day', 'last-day', 'clock', str(words.GIVEN_AS_PLANNED), title,
                 f"{text} {_('A last day older than %(date)s cannot be changed.') % {'date': shown_date(first)}}",
                 f"{reverse('farm:treatments')}?{urlencode({'show': LAST_DAY, 'from': first.isoformat()})}", _('Treatments'),
@@ -99,7 +94,7 @@ def _temperatures(user, holds, here):
     if today.sensors_failed:
         text = f"{text} {_('Live sensor values could not be read: samples only.')}"
     query = {**({'unit': missing[0].pk} if len(missing) == 1 else {}), 'next': here}
-    return [Ask('temperature', 'temperature', 'droplet', chip, _named([unit.code for unit in missing[:LISTED]], len(missing)), text,
+    return [Ask('temperature', 'temperature', 'droplet', chip, first_named([unit.code for unit in missing[:LISTED]], len(missing)), text,
                 f"{reverse('farm:water_record')}?{urlencode(query)}", _('Record water sample'), chip)]
 
 
@@ -120,7 +115,7 @@ def _calibrations(user):
     title = ngettext('%(count)s probe to calibrate', '%(count)s probes to calibrate', len(probes)) % {'count': len(probes)}
     names = [f'{probe.channel}: {calibration_said(probe)[1]}' for probe in probes[:LISTED]]
     text = _('%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed.') % {
-        'probes': _named(names, len(probes))}
+        'probes': first_named(names, len(probes))}
     return [Ask('calibration', 'calibration', 'clock', _('To calibrate'), title, text,
                 f"{reverse('sensors:channel_list')}?calibration=due", _('Channels'), title)]
 

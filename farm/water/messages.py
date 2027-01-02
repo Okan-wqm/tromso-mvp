@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.dates import pass_of
 from core.sentences import age, joined, say, small
-from core.text import lower
+from core.text import first_named, lower
 
 from . import native, parameters
 from .evaluate import Status
@@ -160,15 +160,22 @@ def judged_within(bounds, decimals, unit):
 WITHIN_SALINITY = _('at least: no salinity measured')
 
 
-def salinity_needed(salted=()):
-    """What the write door says where an oxygen needs a salinity and none is fresh or assumed (services._basis): never a
-    hint of fresh water's 0 (a typed value is stored as a measurement), naming the units of its water salt was added
-    to (review 3 of water-owner-keys, R3-8)."""
-    if salted:
-        return _('Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was added to '
-                 '%(units)s in this water; the oxygen’s other unit is worked out with it.') % {'units': ', '.join(salted)}
-    return _('Type the measured salinity: none is fresh here at that time and none is assumed for this water (sea or '
-             'brackish water, or salt added to it), and the oxygen’s other unit is worked out with it.')
+NAMED = 5          # the points a round names, and how many more there are
+
+
+def oxygen_without_salinity(samples):
+    """What is said of the samples just recorded whose oxygen has no salinity to be worked out in its other unit with (the sea, salt added:
+    the veterinarian's finding 16): kept as measured, what is then not known, and what to do. Never a hint of fresh water's 0, as a typed
+    value is stored as a measurement. '' where there is none."""
+    places = {}
+    for sample in samples:
+        kept = [code for code in parameters.SAME_QUANTITY if getattr(sample, code) is not None]
+        if len(kept) == 1 and sample.salinity_ppt is None and sample.oxygen_basis_salinity_ppt is None:
+            places.setdefault(parameters.SAME_QUANTITY[kept[0]], []).append(str(sample.point))
+    return ' '.join(str(_('%(value)s is not known at %(points)s: there is no salinity to work it out with. Enter a measured salinity: it is '
+                          'used from its own time on.')
+                        % {'value': parameters.get(code).short, 'points': first_named(points[:NAMED], len(points))})
+                    for code, points in places.items())
 
 
 # What a fresh-water unit's value worked out with the salinity its own conductivity proves says (read.CONDUCTIVITY_SAYS_SALT;

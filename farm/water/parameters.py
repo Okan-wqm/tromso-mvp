@@ -93,7 +93,8 @@ MEASURED = [
                  'total-scale pH (a seawater sensor calibrated with TRIS) reads 0.09 to 0.15 lower in water of 5 to '
                  '35 ‰: typed here as NBS, the NH₃ worked out is 19 to 28 % too low.')),
     _parameter('alkalinity_mg_l', _('Alkalinity (mg/L as CaCO₃)'), _('Alkalinity (mg/L)'), 0, 0, 1000, 'acid',
-               _('Total alkalinity. A kit in dKH: multiply by 17.85.')),
+               # 1 mmol of acid (H⁺) per litre, as NS-EN ISO 9963-1 reports it, is half a mmol of CaCO₃ (100.09 g/mol): 50.04 mg/L.
+               _('Total alkalinity, in whole mg/L as CaCO₃. In mmol/L (of H⁺) or meq/L: multiply by 50. In dKH: multiply by 17.85.')),
     _parameter('hardness_mg_l', _('Total hardness (mg/L as CaCO₃)'), _('Hardness (mg/L)'), 0, 0, 10000, 'acid',
                _('Calcium and magnesium together, as CaCO₃. A kit in dGH: multiply by 17.85. With the alkalinity it '
                  'gives the fresh water’s ionic strength when no conductivity is measured.')),

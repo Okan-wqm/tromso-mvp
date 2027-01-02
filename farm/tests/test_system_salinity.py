@@ -11,7 +11,6 @@ from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
 from ..forms import SystemForm
@@ -61,10 +60,10 @@ class SystemProbeTests(SourcesCase):
                                values={code: D(value) for code, value in values.items()}, require_basis=True)
 
     def test_the_write_door_never_stores_the_systems_salinity_for_a_salt_bath(self):
-        """(a) Permanent: the bath's typed oxygen asks for the measured salinity; T-03's takes the system's 0.3 ‰."""
-        with self.assertRaises(ValidationError) as caught:
-            self.record(self.mid4, oxygen_saturation_pct='58.0', temperature_c='12.0')
-        self.assertIn(SALINITY, caught.exception.message_dict)
+        """(a) Permanent: the bath's typed oxygen is kept without a salinity; T-03's takes the system's 0.3 ‰."""
+        bath = self.record(self.mid4, oxygen_saturation_pct='58.0', temperature_c='12.0')
+        self.assertIsNone(bath.oxygen_basis_salinity_ppt)
+        self.assertIsNone(self.latest(self.mid4).get(MG_L).value)
         sample = self.record(self.mid3, oxygen_saturation_pct='58.0', temperature_c='12.0')
         self.assertEqual(sample.oxygen_basis_salinity_ppt, D('0.3'))
 

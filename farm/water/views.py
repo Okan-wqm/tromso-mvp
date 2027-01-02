@@ -855,7 +855,7 @@ def record_sample(request):
                 form.add_service_error(error)
             else:
                 messages.success(request, ' '.join(filter(None, [
-                    _('Water sample recorded at %(point)s.') % {'point': sample.point},
+                    _('Water sample recorded at %(point)s.') % {'point': sample.point}, words.oxygen_without_salinity([sample]),
                     words.pass_taken(sample.measured_at, zone_of(site_of(sample.point))),
                     stock_views.state_now(request.user, sample.point.unit) if sample.point.unit is not None else ''])))
                 return done(request, back)
@@ -906,7 +906,8 @@ def record_round(request):
                 phosphate_unit=header.cleaned_data.get('phosphate_unit') or services.AS_P)
             return ' '.join(filter(None, [
                 ngettext('%(count)d water sample recorded.', '%(count)d water samples recorded.', len(samples))
-                % {'count': len(samples)}, words.pass_taken(header.cleaned_data['measured_at'], zone_of(site))]))
+                % {'count': len(samples)}, words.oxygen_without_salinity(samples),
+                words.pass_taken(header.cleaned_data['measured_at'], zone_of(site))]))
 
         return rounds.save(request, header, rows, record=record, key=lambda token, row: services.row_key(token, row.point),
                            refused=_round_errors, back=context['back_url'], shown_at='farm:water_void') \

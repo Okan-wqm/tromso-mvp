@@ -2586,7 +2586,9 @@ basis in its label and its column's name, so a value can never be relabelled int
 nitrogen is always recorded as N (owner decision 3; the help of each field gives the kit conversions,
 NO₂⁻ ÷ 3.28, NO₃⁻ ÷ 4.43, NH₄⁺ ÷ 1.29, NH₃ ÷ 1.22: each the ion's molar mass over nitrogen's; 46.0055 / 14.0067 =
 3.2845 for nitrite, which said 3.29 until the water-chemistry audit of 2026-11-19, F7). Each has a plausible range, which catches a typing slip and is a
-database check (the ranges are argued in the bug document), its precision and how long a value is fresh. The
+database check (the ranges are argued in the bug document), its precision and how long a value is fresh. The alkalinity's help gives
+mmol/L (of H⁺, as NS-EN ISO 9963-1 reports it) and meq/L × 50 beside dKH × 17.85, and a decimal typed in a whole-number field is refused with
+that help (`services.decimals_said`: 2.0 mmol/L was refused with no word of the unit). The
 hardness and the conductivity compensated to 25 °C are the fresh water's ionic-strength inputs of the chemistry (formula 3,
 Water-chemistry core); a conductivity at the water's own temperature is the sensors' process quantity `conductivity_us_cm`
 and the chemistry never reads it (cross review F8: a meter's temperature compensation on, referred to 25 °C). A limit's
@@ -2898,8 +2900,8 @@ The judge's rule for each point (`judge.point_verdict`):
   salinity" (the salted units named; sea or brackish water: "… and none is assumed; measure the salinity"), the alarm
   system's warning on the unit (`alarms/sources.py` `_refused_subjects`), in sea and brackish water too (the
   coordinator accepted the loud side, 2026-11-29). Many units' such warnings of one site are one flood kind
-  (alarms/floods.py: the oxygen in mg/L and in % one). The write door asks for the measured salinity, never
-  suggesting 0, and names the salted units (`messages.salinity_needed`, review 3, R3-8). A sensor pH on another scale
+  (alarms/floods.py: the oxygen in mg/L and in % one). The write door keeps an oxygen without a salinity and says what is
+  then not known, never suggesting 0 (since 2027-01-02; before, it refused the oxygen). A sensor pH on another scale
   is refused for its salinity as before. A measured salinity works everything out and judges it
   (`farm/tests/test_salt_added_salinity.py`: the read, the write door, the chart and the replay).
 - **An oxygen whose other unit is not known exactly is judged on its bounds** (reviews 2 and 3 of water-owner-keys,
@@ -3169,8 +3171,12 @@ published values):
   channel, when measured; held by `chk_water_measurements_oxygen_basis_*`: only beside an oxygen, never beside the
   sample's own value) and in the activity log; the worked-out value then says it ("The temperature is system sensor #1,
   08.11.2026 10:00."). The basis is read only by the oxygen's conversion: it never becomes the point's latest temperature
-  or salinity. With nothing fresh to work it out with, the forms ask for the value ("Needed with the oxygen: no fresh
-  temperature here at that time ..."); a sample written otherwise (an import, a test) is kept without a basis and its
+  or salinity. With no fresh temperature the forms ask for it ("Needed with the oxygen: no fresh
+  temperature here at that time ..."); **with no salinity the oxygen is kept as measured** (the veterinarian's finding 16, the sea and
+  water salt was added to: a keeper without a salinometer left the oxygen out), no salinity is taken for it, and the page says so when
+  it is recorded ("O₂ (%) is not known at VM-01 › Middle: there is no salinity to work it out with. Enter a measured salinity: it is used
+  from its own time on.", `messages.oxygen_without_salinity`): it is judged in its own unit, and in the other within every salinity the
+  water can have. A sample written otherwise (an import, a test) is kept without a basis too and its
   other unit says what it needs. When both units are entered and differ by more than 10 %, both are
   kept and flagged. **A basis whose own sample is voided is not taken any more** (WAT-1, 27.12.2026: 25.0 °C typed for
   5.0 went on giving 5.80 mg/L 70.2 %, OK, after it was voided, where it is 45.4 %, critical): the read asks the same

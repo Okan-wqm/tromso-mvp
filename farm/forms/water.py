@@ -115,14 +115,17 @@ def value_field(parameter, help_text=''):
     chosen beside it, `phosphate_field`)."""
     if parameter.code == parameters.PHOSPHATE:
         return phosphate_field(help_text)
-    return number_field(parameter.label, parameter.low, parameter.high, parameter.decimals, help_text=help_text)
+    return number_field(parameter.label, parameter.low, parameter.high, parameter.decimals, help_text=help_text,
+                        too_precise=services.decimals_said(parameter))
 
 
-def number_field(label, low, high, decimals, help_text='', required=False):
-    """A decimal field typed as the language writes it, inside its range and at its precision."""
+def number_field(label, low, high, decimals, help_text='', required=False, too_precise=None):
+    """A decimal field typed as the language writes it, inside its range and at its precision (`too_precise`: what it says of a value with
+    more decimals, else the form's own words)."""
     return forms.DecimalField(
         label=label, required=required, min_value=Decimal(str(low)), max_value=Decimal(str(high)),
-        decimal_places=decimals, localize=True, widget=forms.TextInput(attrs=DECIMAL), help_text=help_text)
+        decimal_places=decimals, localize=True, widget=forms.TextInput(attrs=DECIMAL), help_text=help_text,
+        error_messages={'max_decimal_places': too_precise} if too_precise else None)
 
 
 def point_label(point):
@@ -242,7 +245,8 @@ class OxygenInputs:
             elif code == parameters.SALINITY and assumed is not None:
                 now = _('fresh water, 0')
             else:
-                now = _('none fresh now: enter it')
+                now = (_('none fresh now: enter it') if code == parameters.TEMPERATURE
+                       else _('none now: the oxygen’s other unit is then not known'))
             said = _('Left empty beside an oxygen: the latest fresh value at %(point)s at the sample’s time '
                      '(%(now)s).') % {'point': point, 'now': now}
             self.fields[code].offered = now                  # a round says it in the cell (farm/water_round.html)

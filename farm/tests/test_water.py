@@ -904,7 +904,7 @@ class PageTests(WaterTestCase):
         self.assertEqual((sample.point, sample.temperature_c, sample.oxygen_mg_l, sample.notes),
                          (self.mid1, D('8.5'), D('10.20'), 'Morning'))
 
-    def test_an_oxygen_entry_needs_a_temperature_and_a_salinity_where_there_is_none(self):
+    def test_an_oxygen_entry_needs_a_temperature_where_there_is_none(self):
         Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater')
         url = f'{reverse("farm:water_record")}?unit={self.t1.pk}'
         form = self.client.get(url, headers={'X-Modal': '1'}).context['form']
@@ -912,9 +912,7 @@ class PageTests(WaterTestCase):
         response = self.post(url, self.record_data(oxygen_saturation_pct='95'))
         self.assertEqual(response.context['form'].errors['temperature_c'],
                          ['Needed with the oxygen: no fresh temperature here at that time to work the other unit out with.'])
-        self.assertEqual(response.context['form'].errors['salinity_ppt'],                  # never a hint of 0 (R2-7)
-                         [str(services.BASIS_NEEDED['salinity_ppt'])])
-        self.assertTrue(response.context['form'].errors['salinity_ppt'][0].startswith('Type the measured salinity'))
+        self.assertNotIn('salinity_ppt', response.context['form'].errors)         # at sea it is kept without (the vet's finding 16)
         self.assertFalse(WaterMeasurement.objects.exists())
 
     def test_the_worked_out_oxygen_says_what_it_was_worked_out_from(self):
@@ -946,7 +944,7 @@ class PageTests(WaterTestCase):
         response = self.post(url, self.record_data(ph='25', oxygen_mg_l='7.123'))
         self.assertEqual(response.context['form'].errors['ph'], ['Ensure this value is less than or equal to 12.'])
         self.assertEqual(response.context['form'].errors['oxygen_mg_l'],
-                         ['Ensure that there are no more than 2 decimal places.'])
+                         ['At most 2 decimals.'])
         future = timezone.localtime(self.now + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
         response = self.post(url, self.record_data(measured_at=future, ph='7'))
         self.assertEqual(response.context['form'].errors['measured_at'], ['The time cannot be in the future.'])

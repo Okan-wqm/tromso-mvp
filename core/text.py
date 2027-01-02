@@ -5,6 +5,7 @@ way it begins a line with one; templates get both by the same names (core/templa
 translated words as the person's alphabet does."""
 from django.utils import translation
 from django.utils.functional import keep_lazy_text
+from django.utils.translation import gettext as _
 
 # The languages whose capital I and İ lower to ı and i (Turkish, and Azerbaijani which writes them alike).
 DOTTED = {'tr', 'az'}
@@ -33,6 +34,12 @@ def alphabetical(text):
     """The key that sorts a list of translated words as the active language's alphabet does: ç after c, å after ø."""
     alphabet = ALPHABETS.get((translation.get_language() or '').split('-')[0], '')
     return [(alphabet.find(letter), letter) for letter in lower(text)]
+
+
+def first_named(names, count):
+    """The first of them as a sentence names them, and how many more of the `count` there are: "T-01, T-02 and 7 more"."""
+    more = count - len(names)
+    return ', '.join([*names, *([_('and %(more)s more') % {'more': more}] if more > 0 else [])])
 
 
 def upper(text):

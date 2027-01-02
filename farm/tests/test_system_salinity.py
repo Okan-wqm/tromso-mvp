@@ -213,15 +213,19 @@ class WaterFlowTests(WaterTestCase):
         boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
         self.client.force_login(boss)
         self.hatchery(System.WaterFlow.NOT_STATED)
-        for ui in ('classic', 'next'):
+        asked = {'classic': 'State the water flow of these systems',
+                 'next': 'How the water flows is not stated for 1 system: recirculating or flow-through.'}
+        for ui, said in asked.items():
             with self.subTest(ui=ui):
                 page = self.client.get(reverse('farm:system_list'), {'ui': ui})
-                self.assertContains(page, 'State the water flow of these systems')
+                self.assertContains(page, said)
                 self.assertContains(page, 'Water flow not stated')
         self.hatchery(System.WaterFlow.RECIRCULATING)
-        page = self.client.get(reverse('farm:system_list'), {'ui': 'classic'})
-        self.assertNotContains(page, 'State the water flow of these systems')
-        self.assertContains(page, 'Recirculating')
+        for ui, said in asked.items():
+            with self.subTest(ui=ui):
+                page = self.client.get(reverse('farm:system_list'), {'ui': ui})
+                self.assertNotContains(page, said)
+                self.assertContains(page, 'Recirculating')
 
 
 class OneRuleGuardTests(SimpleTestCase):

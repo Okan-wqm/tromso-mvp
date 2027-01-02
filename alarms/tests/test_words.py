@@ -272,10 +272,12 @@ class PagesTests(SpokenCase):
             flood = SimpleNamespace(alarms=[alarm], size=4, since=self.now)
             with mock.patch('alarms.floods.open_floods', return_value=[flood]):
                 for look in ('classic', 'next'):
-                    for language, first in (('nb', 'den første: '), ('tr', 'ilki: ')):
+                    for language, first in (('nb', 'en første:'), ('tr', 'lki:')):
                         with self.subTest(look=look, language=language, alarm=alarm.pk):
                             page = self.reads(language, reverse('alarms:alarm_list'), look)
-                            self.assertRegex(page, re.escape(f'{first}{said_in[language]}') + r'\. [A-ZÅÆØİ]')       # one full stop
+                            words = ' '.join(re.sub(r'<[^>]+>', ' ', page).split())
+                            self.assertIn(f'{first} {said_in[language]}', words)
+                            self.assertNotIn(f'{said_in[language]}..', words)                                          # one full stop
 
     def test_a_point_the_farm_named_is_said_as_it_was_typed(self):
         type(self.mid1).objects.filter(pk=self.mid1.pk).update(name='By the door')

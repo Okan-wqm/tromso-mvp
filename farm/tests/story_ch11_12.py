@@ -281,11 +281,12 @@ class HarvestReportStory(WaterHealthStory):
         owed = {row.period.key: (row.deadline, row.overdue) for row in admin.get(reports).context['due']
                 if row.kind == 'slaughter_planned'}
         t.assertEqual(owed, {'2026-W51': (date(2026, 12, 10), True), '2026-W52': (date(2026, 12, 17), False)})
-        # Thursday's harvest is called off: week 51 owes nothing any more, and TT-01 fasts for Tuesday's alone.
+        # Thursday's harvest is called off: week 51 owes nothing any more (its draft stays until a person deletes it, and says so),
+        # and TT-01 fasts for Tuesday's alone.
         edit = reverse('farm:handlingplanitem_edit', args=[thursday.pk])
         _saved(t, admin.post(edit, {**form_on(admin.get(edit), 'date'), 'cancelled_reason': 'Test: inside the withdrawal'}))
-        t.assertEqual([row.period.key for row in admin.get(reports).context['due'] if row.kind == 'slaughter_planned'],
-                      ['2026-W52'])
+        t.assertEqual([(row.period.key, str(row.note)) for row in admin.get(reports).context['due'] if row.kind == 'slaughter_planned'],
+                      [('2026-W51', 'started by hand: the records do not say it is owed'), ('2026-W52', '')])
 
         f.update(slaughter_notice=Report.objects.get(kind='slaughter_planned', period_start=date(2026, 12, 14)),
                  suspected=suspected, disease_notice=notice)

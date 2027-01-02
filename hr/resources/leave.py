@@ -91,7 +91,7 @@ class LeaveAllowanceResource(services.PersonFirst, Resource):
                 'rows': [L.row(item.pk, {
                     'employee': L.title(view, context, item, item.employee.full_name, sub=[item.employee.employee_number]),
                     'type': L.cell(item.leave_type.name), 'year': L.cell(str(item.year)),
-                    'days': L.cell(floatformat(item.days, '-2')), 'note': L.cell(item.note),
+                    'days': L.cell(floatformat(item.days, '-2')), 'note': L.cell(item.note, cut=True),
                 }, L.edit_delete(view, context, item, str(item))) for item in objects]}
 
 

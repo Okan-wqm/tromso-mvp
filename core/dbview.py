@@ -66,7 +66,7 @@ def overview_props(request, sections):
             table_rows.append(L.row(table.name, {
                 'table': L.cell(table.label, sub=[table.name], href=reverse('core:database_table', args=[table.name]),
                                 strong=True),
-                'holds': L.cell(table.description), 'rows': rows(entry), 'deleted': deleted(entry)}))
+                'holds': L.cell(table.description, cut=True), 'rows': rows(entry), 'deleted': deleted(entry)}))
         groups.append(L.group(f'section-{at}', section['label'], keys))
     return L.page_props(
         request, label=_('Database'),

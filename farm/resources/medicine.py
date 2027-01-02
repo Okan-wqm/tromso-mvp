@@ -138,7 +138,7 @@ class MedicineResource(Resource):
             several = len(medicine.withdrawals.all()) > 1
             unsaid = any(not rule.row.basis for _who, rule in lines)
             return L.cell('; '.join(f'{who}: {rule.text()}' if several else rule.text() for who, rule in lines),
-                          alert=L.chip('warning', _('Its source is not said')) if unsaid else None, keep=0, cut=False,        # its end is its last word
+                          alert=L.chip('warning', _('Its source is not said')) if unsaid else None, keep=0,
                           sub=[*(rule.row.note for _who, rule in lines),
                                *([_('Not said whether the product text or the vet gives it: open the medicine’s '
                                     'Withdrawal and say so.')] if unsaid

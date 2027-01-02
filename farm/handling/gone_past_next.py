@@ -14,7 +14,7 @@ def _row(row):
         'at': L.cell(formats.date_format(company_clock(row.at), 'DATETIME_FORMAT')),
         'by': L.cell(row.by),
         'warning': L.cell(chip=L.chip('critical', str(row.kind))),
-        'said': L.cell(row.said, cut=False),
+        'said': L.cell(row.said),
         'batches': L.cell(', '.join(row.batches) or None),
         'record': L.cell(row.record, href=row.record_url or None,
                          chips=[L.chip('neutral', str(words.VOIDED))] if row.voided else ()),

@@ -33,11 +33,15 @@ class CellTests(SimpleTestCase):
 
     def test_prose_is_cut_at_a_word_and_kept_whole(self):
         text = 'The fish were moved to the outer cages because the water of the inner ones was too warm for a week. ' * 3
-        cell = L.cell(text)
+        cell = L.cell(text, cut=True)
         self.assertEqual(cell['whole'], text)
         self.assertLess(len(cell['text']), len(text) / 2)
         self.assertTrue(text.startswith(cell['text'].rstrip('…')))
-        for kept in (L.cell(text, cut=False), L.cell(alert=L.chip('hold', text)), L.cell(chip=L.chip('critical', text))):     # what must be read at once
+        self.assertNotIn('whole', L.cell('A short note.', cut=True))
+
+    def test_nothing_is_cut_that_its_list_does_not_call_prose(self):
+        text = 'Other species: 7 days; Atlantic salmon: 150 degree-days + 12.5 % for the days before, 169 degree-days in all'
+        for kept in (L.cell(text), L.cell(alert=L.chip('hold', text)), L.cell(chip=L.chip('critical', text))):
             self.assertNotIn('whole', kept)
             self.assertIn(text, [kept['text'], *((kept.get(part) or {}).get('text') for part in ('alert', 'chip'))])
 

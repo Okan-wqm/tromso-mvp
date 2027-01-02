@@ -50,7 +50,7 @@ class NotJudgedTests(NotJudgedTestCase):
         self.sample(oxygen_mg_l='9.5', temperature_c='12')
         water = self.unit_water()
         self.assertEqual((water.status, water.said), (Status.PARTLY, 'OK, 1 value not judged'))
-        self.assertEqual(water.why_not_judged, [f'{parameters.get(PH).label}: old, 4 days'])
+        self.assertEqual(water.why_not_judged, [f'{parameters.get(PH).label}: old, 4\xa0days'])
 
     def test_a_value_that_could_not_be_worked_out_is_said_with_its_reason(self):
         """TAN with no pH: the NH₃ its limit judges is not known."""
@@ -93,17 +93,17 @@ class NotJudgedPagesTests(NotJudgedTestCase):
         self.good(nitrite_n_mg_l='3.0', tgp_pct='115')
 
     def test_the_lists_and_the_drawer_say_it_in_both_looks(self):
-        for look in ('', '?ui=next'):
-            for name, args in (('farm:production_units', ()), ('farm:water', ()), ('farm:unit_drawer', (self.t1.pk,))):
-                with self.subTest(name, look=look):
-                    page = self.client.get(reverse(name, args=args) + look)
+        for look in ('classic', 'next'):
+            for name, asked in (('farm:production_units', {}), ('farm:water', {}), ('farm:production_units', {'unit': self.t1.pk})):
+                with self.subTest(name, look=look, asked=asked):
+                    page = self.client.get(reverse(name), {**asked, 'ui': look})
                     self.assertContains(page, self.SAID)
 
     def test_the_drawer_and_the_water_page_name_each_with_its_reason(self):
-        for name, args in (('farm:water', ()), ('farm:unit_drawer', (self.t1.pk,))):
-            for look in ('', '?ui=next'):
+        for name, asked in (('farm:water', {}), ('farm:production_units', {'unit': self.t1.pk})):
+            for look in ('classic', 'next'):
                 with self.subTest(name, look=look):
-                    self.assertContains(self.client.get(reverse(name, args=args) + look), 'no limit for these fish')
+                    self.assertContains(self.client.get(reverse(name), {**asked, 'ui': look}), 'no limit for these fish')
 
     def test_the_monitoring_card_counts_what_is_not_judged_as_the_status_does(self):
         rungs = monitoring_read.water_rungs(self.unit_water(), self.now)
@@ -115,7 +115,7 @@ class NotJudgedPagesTests(NotJudgedTestCase):
         self.stock(self.t2)
         self.sample(self.t2, oxygen_mg_l='9.5', temperature_c='12')
         rungs = monitoring_read.water_rungs(self.unit_water(self.t2), self.now)
-        self.assertEqual((rungs.key, rungs.unjudged), (monitoring_read.UNJUDGED, (f'{parameters.get(PH).label}: old, 4 days',)))
+        self.assertEqual((rungs.key, rungs.unjudged), (monitoring_read.UNJUDGED, (f'{parameters.get(PH).label}: old, 4\xa0days',)))
 
     def test_the_overviews_do_not_say_that_nothing_needs_attention(self):
         for look in ('', '?ui=next'):
@@ -147,7 +147,7 @@ class StartsTests(NotJudgedTestCase):
         self.assertContains(page, offer.start.reference)
         form = page.context['form']
         self.assertEqual((form['species'].value(), form['parameter'].value(), form['critical_high'].value()),
-                         (self.salmon.pk, TGP, Decimal('110')))
+                         (str(self.salmon.pk), TGP, Decimal('110')))
         self.assertFalse(WaterLimit.objects.filter(parameter=TGP).exists())
 
     def test_a_person_who_may_not_add_a_limit_is_offered_none(self):

@@ -137,7 +137,7 @@ class LadderTests(TestCase):
         test_an_oxygen_the_water_judges_silent_is_critical.)"""
         mixed = water(reading('ph', 7.2, hours=1), reading('temperature_c', 9),
                       reading('oxygen_mg_l', 9, hours=72, status=Status.STALE))
-        self.assertEqual(mixed.status, Status.OK)                          # the water's own status ranks OK above stale
+        self.assertEqual(mixed.status, Status.PARTLY)                      # the water's own status: OK, the old oxygen not judged
         self.assertNotEqual(mixed.status, Status.STALE)
         state = card(water=(mixed,)).state
         self.assertEqual(state.key, 'blind')

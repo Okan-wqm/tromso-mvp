@@ -1314,7 +1314,8 @@ class PointWater:
     # (judged for the place's fish). Never the value shown (review 4 of the branch, L5), but never silent: it is
     # "cannot be evaluated" on the pages and in the alarm system's warning (V-A; `unevaluated`).
     refused_newer: dict = field(default_factory=dict)
-    moment: datetime | None = None      # the moment it was read at (`latest`): what a value's age is counted to
+    # the moment it was read at (`latest`): what a value's age is counted to, and no part of what the water is (two reads of it are equal)
+    moment: datetime | None = field(default=None, compare=False)
     unshown: str = ''       # the sentence of the times of the read's window hidden from whoever is looking (farm/water/unshown.py)
     unshown_until: datetime | None = None   # the end of the last of them
 

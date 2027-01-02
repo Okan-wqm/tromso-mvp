@@ -86,10 +86,10 @@
         </li>
         {% endfor %}
         {% if water.not_judged %}
-        <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_auto]" data-attention="not-judged">
+        <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center" data-attention="not-judged">
           <span class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:col-start-1">{% trans "Not all judged" as partly_said %}{% include "farm/_water_chip.html" with status="partly" said_as=partly_said %}<b>{% for row in water.not_judged %}{% ifchanged row.owner.code %}{% if not forloop.first %}, {% endif %}{{ row.owner.code }}{% endifchanged %}{% endfor %}</b></span>
-          <span class="tw:min-w-0 tw:col-start-1 tw:text-small tw:text-ink-2 tw:xl:col-start-2 tw:xl:row-start-1">{{ water.not_judged_said }}</span>
-          <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:xl:col-start-3 tw:xl:row-span-1 tw:coarse:min-h-12" href="{{ water.url }}">{% trans "Water chemistry" %}</a>
+          <span class="tw:min-w-0 tw:col-start-1 tw:text-small tw:text-ink-2">{{ water.not_judged_said }}</span>
+          <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:coarse:min-h-12" href="{{ water.url }}">{% trans "Water chemistry" %}</a>
         </li>
         {% endif %}
         {% if water.more %}

@@ -258,7 +258,7 @@ class NextPagesTests(FrozenClock, TestCase):
         self.assertEqual({card['state'] for card in said.values()}, STATES)
         expected = {'TW-01': 'OK', 'TW-02': 'Critical', 'TW-03': 'Warning', 'TW-04': 'No recent data',
                     'TW-05': 'Not all judged', 'TW-06': 'Note', 'TW-07': 'Empty', 'TW-08': 'Critical',
-                    'TW-09': 'Not all judged', 'TW-10': 'No limit', 'TW-11': 'No limit', 'TW-12': 'Critical',
+                    'TW-09': 'Not all judged', 'TW-10': 'Not all judged', 'TW-11': 'Not all judged', 'TW-12': 'Critical',
                     'TW-13': 'Critical', 'TW-14': 'Critical', 'TW-15': 'Critical', 'TW-16': 'Critical',
                     'TW-17': 'No recent data'}
         self.assertEqual({code: said[code]['state'] for code in expected}, expected)

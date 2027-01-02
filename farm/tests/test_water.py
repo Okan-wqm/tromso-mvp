@@ -1201,7 +1201,7 @@ class ProductionUnitsTests(WaterTestCase):
         self.sample(point=side, hours=2, co2_mg_l='15.6')              # the side outlet's is critical
         unit = read.unit_water([self.t1])[self.t1.pk]
         self.assertEqual(unit.status, Status.CRITICAL)                  # computed for the unit
-        self.assertEqual(unit.point_status, Status.OK)                  # measured at the middle point
+        self.assertEqual(unit.point_status, Status.PARTLY)              # measured at the middle point (its oxygen has no limit here)
         self.assertIn('East side outlet', unit.get('co2_mg_l').note)   # says which point drove it
         outlet = read.latest([side])[side.pk]
         self.assertEqual((outlet.status, outlet.point_status), (Status.CRITICAL, Status.CRITICAL))

@@ -56,7 +56,7 @@ class DerivedWorstFreshTests(SourcesCase):
         self.sample(point=self.loop, hours=2, tan_mg_l='2.000', ph='8.0', temperature_c='15', salinity_ppt='0')
         water = self.latest()
         self.assertEqual(water.get('nh3_n_mg_l').status, Status.CRITICAL)
-        self.assertEqual(water.point_status, Status.OK)                      # nothing critical measured at the middle
+        self.assertEqual(water.point_status, Status.PARTLY)                  # nothing critical measured at the middle; no limit for some
 
     def test_every_limited_quantity_goes_through_the_worst_fresh_value(self):
         """Each parameter with a limit: an older fresh critical value at the middle is never hidden by a newer OK one

@@ -95,8 +95,8 @@ from farm.models.handling import KIND_OF_OPERATION, AcknowledgedWarning
 from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose, needs_facility
 from farm.models.stock import (
     ARRIVAL_STATUSES, CLEANER_CULL_REASONS, MOVING_OPERATIONS, PLACING_OPERATIONS, PRODUCTION_CULL_REASONS,
-    PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason, CullReason, MedicineBefore, MovementKind, OperationKind, TransferReason,
-    WeightSource,
+    PROVENANCE_OF_ORIGIN, REASONS, WITH_MEDICINE, AdjustmentReason, CullMethod, CullReason, MedicineBefore, MovementKind, OperationKind,
+    TransferReason, WeightSource,
 )
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
 from farm.templatetags.stock import number, times
@@ -336,12 +336,12 @@ def _already(token):
 def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False, water_type_ack=False, fallow_ack=False,
             token=None, new_batch=None, handling_ack=None, harvest=None, plan_item=None, health_event=None, escape=None,
             delivery=None, withdrawal_ack=None, opening=None, large_count_ack=False, listed_disease_ack=False,
-            mattilsynet_permission='', infection_ack=False, replaces=None, answer=None, held=None):
+            mattilsynet_permission='', infection_ack=False, replaces=None, answer=None, held=None, cull=None):
     """Writes an operation and its lines (see the module's docstring); returns the operation. A harvest is
     checked for a medicine withdrawal, and a harvest, transfer or grading for the fast, first (`handling_ack` is the
     fingerprint of the warnings the person went on past); a harvest writes its record (`harvest`: its
     facility, transport and vessel); `plan_item` is the planned harvest or transport it fulfils; a mortality
-    or cull may name its `health_event`; an escape (a count adjustment) writes its `escape` record and a delivery
+    or cull may name its `health_event` and a cull how its fish were killed (`cull`: the operation's cull fields); an escape (a count adjustment) writes its `escape` record and a delivery
     its `delivery` record, the way a harvest writes its own; an opening balance (a stocking) its `opening` record.
     `ack` and `size_mix_ack` are the person's ticks of the two questions of step 5 (too many fish for the unit or its
     system, batches of different sizes), `water_type_ack` of the water a species is not marked for (`_other_water`) and
@@ -399,7 +399,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 kind=kind, date=day, notes=notes, health_event=health_event, listed_disease_ack=bool(stopped),
                 mattilsynet_permission=(mattilsynet_permission or '').strip() if stopped else '', infection_ack=bool(infected),
                 replaces=replaces,
-                place=place, created_by=user, updated_by=user)
+                place=place, created_by=user, updated_by=user, **(cull or {}))
             if opening is not None:             # before the questions: they read its fish from the day they were stocked
                 if kind != OperationKind.INPUT:
                     raise ValueError('An opening balance is a stocking.')
@@ -1395,7 +1395,8 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
                  *(['size_mix_ack'] if operation.size_mix_ack else []),
                  *(['water_type_ack'] if operation.water_type_ack else []),
                  *(['fallow_ack'] if operation.fallow_ack else []),
-                 *(['health_event'] if operation.health_event_id else [])]
+                 *(['health_event'] if operation.health_event_id else []),
+                 *([name for name in ('cull_method', 'cull_medicine', 'culled_by') if getattr(operation, name)])]
         changes = {label_: [None, value] for label_, value in audit.snapshot(operation, names).items()
                    if value is not None}
         changes[str(_('Stock lines'))] = [None, '; '.join(_describe(line) for line in lines)]
@@ -1430,7 +1431,7 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
                 None, audit.sealed(lambda: ' '.join(each.said for each in infected))]
         critical = ((assessment is not None and bool(assessment.warnings)) or bool(infected) or operation.opening is not None or large_count
                     or bool(looks_wrong) or bool(diseased) or operation.over_capacity_ack or operation.size_mix_ack
-                    or operation.water_type_ack or operation.fallow_ack)
+                    or operation.water_type_ack or operation.fallow_ack or operation.cull_method == CullMethod.NOT_STUNNED)
         if assessment is not None and assessment.warnings:
             # stored with the records the words name, said to each reader when read (core.audit.sealed, B1)
             changes[str(_('Handling warnings acknowledged'))] = [None, audit.sealed(lambda: ' '.join(assessment.messages()))]
@@ -1759,17 +1760,24 @@ def cull_reasons(batch):
 
 
 def record_cull(user, *, unit, batch, day, count, reason, notes='', health_event=None, token=None, withdrawal_ack=None,
-                replaces=None, answer=None):
+                replaces=None, answer=None, method='', medicine=None, by=''):
     """Fish taken out and killed (too small, deformed, sick), at the share's average. `health_event`: the
-    event they were culled under, if any."""
+    event they were culled under, if any. `method` (CullMethod), `medicine` and `by`: how they were stunned and killed
+    (akvakulturdriftsforskriften § 34), with what and by whom when it was not who records it; the dialog asks the method of a
+    person, '' is "not recorded". Killed without being stunned is recorded as it happened: said, and critical in the log."""
     access.require(user, RECORD)
     if reason not in cull_reasons(batch):
         raise ValidationError({'reason': _('%(reason)s is not a reason to cull %(batch)s.') % {
             'reason': CullReason(reason).label, 'batch': batch.code}})
     needs_notes(reason, notes)
+    if method == CullMethod.OTHER and not (notes or '').strip():
+        raise ValidationError({'notes': _('Say how they were stunned and killed.')})
+    if medicine is not None and method not in WITH_MEDICINE:
+        raise ValidationError({'medicine': _('Only fish killed with an anaesthetic have one: choose how they were killed.')})
     entry = Entry(unit, batch, MovementKind.CULL, -count, reason=reason)
     return _commit(user, OperationKind.CULL, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token,
-                   health_event=health_event, replaces=replaces, answer=answer)
+                   health_event=health_event, replaces=replaces, answer=answer,
+                   cull={'cull_method': method, 'cull_medicine': medicine, 'culled_by': (by or '').strip()})
 
 
 def record_weighing(user, *, unit, batch, day, avg_weight_g=None, sample_count=None, sample_weight_kg=None,

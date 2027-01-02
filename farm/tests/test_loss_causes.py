@@ -69,7 +69,7 @@ class CausesOnTheDayTests(StockTestCase):
             reverse('farm:stock_cull', args=[self.t1.pk])).context['form'].fields['reason'].choices]
         self.assertEqual([value for value in named if value not in offered], [])
         for reason in named:
-            self.assertEqual(self.posted('cull', reason=reason).status_code, 204, reason)
+            self.assertEqual(self.posted('cull', reason=reason, method='blow_bled').status_code, 204, reason)
         self.assertEqual(sorted(StockMovement.objects.filter(kind='cull').values_list('reason', flat=True)),
                          sorted(named))
 

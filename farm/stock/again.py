@@ -86,6 +86,8 @@ def initial(operation):
         fields.update(count=-line.count_delta, measured_weight_kg=line.measured_weight_kg)
     if dialog in ('mortality', 'cull'):
         fields.update(health_event=operation.health_event_id, cause=line.reason, reason=line.reason)
+        if dialog == 'cull':
+            fields.update(method=operation.cull_method, medicine=operation.cull_medicine_id, by=operation.culled_by)
     elif dialog == 'delivery':
         record = operation.delivery_record
         fields.update(destination=record.destination, destination_site_number=record.destination_site_number)

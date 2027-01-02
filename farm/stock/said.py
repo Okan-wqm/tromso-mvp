@@ -13,7 +13,7 @@ from core.templatetags.dates import site_clock
 from .. import words
 from ..models import StockOperation
 from ..models.harvest import HarvestPurpose
-from ..models.stock import MovementKind
+from ..models.stock import MovementKind, OperationKind
 from ..templatetags.harvest import signed_kilos, signed_percent
 from ..templatetags.stock import DASH, fish, grams, kilos, percent, signed
 from .read import DEAD_DAYS
@@ -115,6 +115,9 @@ def facts(operation, lines):
                      escape.health_status,
                      _('%(fish)s recaptured') % {'fish': fish(escape.recaptured)}
                      if escape.recaptured is not None else ''])
+    if operation.kind == OperationKind.CULL:
+        said.append([operation.get_cull_method_display() or _('how they were killed is not recorded'), operation.cull_medicine or '',
+                     _('killed by %(name)s') % {'name': operation.culled_by} if operation.culled_by else ''])
     if opening is not None and lines:
         said.append([_('Taken over: stocked on %(date)s') % {
             'date': formats.date_format(lines[0].batch.input_date, 'DATE_FORMAT')}, opening.document])

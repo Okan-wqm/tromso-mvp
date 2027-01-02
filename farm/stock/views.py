@@ -48,7 +48,7 @@ from .. import placements, recording, words
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, Site, StockOperation, Tank, UnitRound
 from ..models.feeding import FeedTarget
-from ..models.stock import AdjustmentReason, takes_fish
+from ..models.stock import AdjustmentReason, CullMethod, takes_fish
 from ..templatetags.stock import fish, grams, number, tonnes, weighed_said
 from ..water import views as water_views
 from . import again, at_sea, looked, loops, raised, read, records, said, services
@@ -497,7 +497,10 @@ def _recorded(operation):
     if operation.kind == 'mortality':
         return _('Mortality recorded: %(count)s fish of %(batch)s in %(unit)s.') % params
     if operation.kind == 'cull':
-        return _('Cull recorded: %(count)s fish of %(batch)s in %(unit)s.') % params
+        text = _('Cull recorded: %(count)s fish of %(batch)s in %(unit)s.') % params
+        return text if operation.cull_method != CullMethod.NOT_STUNNED else text + ' ' + _(
+            'They were killed without being stunned: fish must be stunned first (akvakulturdriftsforskriften § 34). Tell whoever is '
+            'responsible for the fish’s health, and void the record and enter it again if it is not what happened.')
     if operation.kind in ('transfer', 'grading'):
         moved = [item for item in lines if item.kind == 'transfer_in']
         text = (_('Transfer recorded: %(count)s fish of %(batch)s from %(unit)s to %(units)s.')
@@ -648,8 +651,8 @@ def record_operation(request, pk, kind):
     planned_leg = plan is not None and plan.destination_unit_id
     initial = [{'unit': plan.destination_unit_id, 'count': plan.planned_count}] if planned_leg else []
     if replaced is not None:
-        said, initial = again.initial(replaced)         # what the voided one said, to be put right
-        form.starts_from(said)
+        entered, initial = again.initial(replaced)      # what the voided one said, to be put right
+        form.starts_from(entered)
     rows = form_class.rows(initial=initial, **row_kwargs) if form_class.rows else None
     return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                               'estimate': _estimate(unit, form, request.user)})

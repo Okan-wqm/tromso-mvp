@@ -221,7 +221,7 @@ class CullAndHarvestTests(CleanerFishTestCase):
                          ['', *(reason.value for reason in CLEANER_CULL_REASONS)])
         self.assertIsNone(field.initial)             # nothing is chosen for the person: the cause goes to the authority
         data = {'token': str(uuid.uuid4()), 'batch': str(alone.pk), 'date': self.day(2).isoformat(), 'count': '10',
-                'reason': 'emaciated', 'notes': ''}
+                'reason': 'emaciated', 'method': 'overdose', 'notes': ''}
         self.assertEqual(self.client.post(reverse('farm:stock_cull', args=[self.cage2.pk]), data,
                                           headers={'X-Modal': '1'}).status_code, 204)
         self.assertEqual(StockMovement.objects.get(kind='cull').reason, 'emaciated')

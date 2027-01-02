@@ -1010,7 +1010,7 @@ class DialogTests(StockTestCase):
         self.assertEqual(list(StockMovement.objects.filter(kind='mortality').values_list(
             'count_delta', 'reason', 'measured_weight_kg')), [(-25, 'oxygen', Decimal('3.100'))])
         self.post(reverse('farm:stock_cull', args=[self.t1.pk]),
-                  {**base, 'token': str(uuid.uuid4()), 'count': '5', 'reason': 'deformed'})
+                  {**base, 'token': str(uuid.uuid4()), 'count': '5', 'reason': 'deformed', 'method': 'blow_bled'})
         self.post(reverse('farm:stock_weighing', args=[self.t1.pk]),
                   {**base, 'token': str(uuid.uuid4()), 'sample_count': '20', 'sample_weight_kg': '3', 'avg_weight_g': ''})
         self.assertEqual(list(StockMovement.objects.order_by('id').values_list('kind', 'count_delta', 'avg_weight_g'))[2:],
@@ -1039,7 +1039,7 @@ class DialogTests(StockTestCase):
                                    'count': '1', 'reason': 'sick', 'notes': ''})
         self.assertIn('batch', response.context['form'].errors)
         self.post(url, {'token': str(uuid.uuid4()), 'batch': str(second.pk), 'date': self.day(1).isoformat(),
-                        'count': '1', 'reason': 'sick', 'notes': ''})
+                        'count': '1', 'reason': 'sick', 'method': 'blow_bled', 'notes': ''})
         self.assertEqual(StockMovement.objects.get(kind='cull').batch, second)
 
     def test_an_empty_unit_has_nothing_to_record(self):

@@ -249,7 +249,7 @@ class FeedingStory(StoreStory):
         # 7.5 Saturday 05.12 (D12): 10 culled in TT-02 for their small size: 290 × 60 = 17.400 kg.
         self.travel(datetime(2026, 12, 5, 8, 0, tzinfo=UTC))
         self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
-        _saved(t, dialog(tt02, 'cull', count='10', reason='small_size'))
+        _saved(t, dialog(tt02, 'cull', count='10', reason='small_size', method='blow_bled'))
         t.assertEqual(book(tt02), {'TT-02': (290, D('17.4'), D(60))})
 
         # 7.6 Monday 07.12 (D14): a grading of TT-01: 200 fish of 75 g to TT-03 (200 × 75 = 15.000 kg); the 480 that stay

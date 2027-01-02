@@ -791,7 +791,12 @@ others, each batch offered its own; none is chosen beforehand). **The causes nam
 ("Disease" does not say whether it was one), injury, poisoning, egg or fry mortality, smoltification, failed adaptation, deficiency disease and tumour; a cull also infectious disease, injured, harmed by
 handling or a treatment, harmed by the environment, healthy to stop an infection spreading, smoltification, failed
 adaptation, deficiency disease, tumour and taken as samples; a cause recorded before keeps its value and its name, and
-both dialogs say why the cause is asked: nobody can find it out when the report is due. Then a sampling
+both dialogs say why the cause is asked: nobody can find it out when the report is due. **A cull says how the fish were killed**
+(`CullMethod`, asked of every cull since farm 0102: a blow and bled, a blow alone, an overdose of anaesthetic, anaesthetised and bled,
+electricity and bled, another way, not stunned, not known), the anaesthetic where one was used (a medicine of the kind Anaesthetic) and
+who did it when it was not the recorder: fish are stunned before they are killed and are unconscious until they are dead
+(akvakulturdriftsforskriften § 34). Fish killed without being stunned are recorded as such, said after the save and logged as critical;
+it is never refused, for the fish are dead. A cull from before says "how they were killed is not recorded", here and in the file. Then a sampling
 weigh-in (fish weighed and their weight together, or a measured average); transfer / split (to one or
 several units, a reason); grading (per size class a unit, fish and measured average, and the average of
 the fish that stay); harvest (fish and their round kilos as weighed, the slaughter facility, the transport and

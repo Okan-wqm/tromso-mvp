@@ -147,7 +147,8 @@ SCREENS = {
         delete=(stock.void_operation,),
         read=(stock.production_units, records.stock_records, harvest.harvests),
         forms=STOCK_DIALOGS + (stock_forms.MortalityRoundForm, stock_forms.StockVoidForm,),
-        fills={'StockVoidForm.reason': 'void_reason'},
+        fills={'StockVoidForm.reason': 'void_reason', 'CullForm.method': 'cull_method', 'CullForm.medicine': 'cull_medicine',
+               'CullForm.by': 'culled_by'},
         columns={'kind': computed('which dialog was used: stocking, mortality, cull, weighing, transfer, grading, '
                                   'harvest, delivery, escape or count correction')},
     ),

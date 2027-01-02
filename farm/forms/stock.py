@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.db.models import Q
 from django.utils import formats
 from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
@@ -20,10 +21,11 @@ from .. import words
 from ..handling import check, fasting
 from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank
 from ..models.handling import HandlingKind
+from ..models.health import MedicineKind
 from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, needs_facility, offered_facilities
 from ..models.species import in_reading_order
 from ..models.stock import (
-    PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason,
+    PROVENANCE_OF_ORIGIN, CullMethod, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason,
     WeightSource, arrivals_from, arriving,
 )
 from ..models.supplier import SupplyCategory
@@ -541,12 +543,20 @@ class MortalityRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
 class CullForm(OperationForm):
     count = FishField(label=_('Culled fish'))
     reason = forms.ChoiceField(label=_('Reason'), choices=CullReason.choices, help_text=CAUSE_HELP)
+    method = forms.ChoiceField(
+        label=_('How they were killed'), choices=[EMPTY_CHOICE, *CullMethod.choices],
+        help_text=_('Fish are stunned before they are killed and are unconscious when they die (akvakulturdriftsforskriften § 34).'))
+    medicine = forms.ModelChoiceField(label=_('Anaesthetic used'), queryset=Medicine.objects.none(), required=False,
+                                      help_text=_('When one was used. The list is Reference data › Medicines, kind Anaesthetic.'))
+    by = forms.CharField(label=_('Killed by'), max_length=200, required=False,
+                         help_text=_('Optional: who did it, when it was not you.'))
     health_event = event_field()
 
-    field_order = ['batch', 'date', 'count', 'reason', 'health_event', 'notes']
+    field_order = ['batch', 'date', 'count', 'reason', 'method', 'medicine', 'by', 'health_event', 'notes']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._offer(self.data.get('medicine'))
         # A cleaner fish's reasons are Mattilsynet's causes, a production fish's the others (services.cull_reasons);
         # with both in the unit, each list under its own heading. None is chosen beforehand: a reason nobody gave
         # ("Grading", until LAW-1) would be reported to the authority as the cause.
@@ -562,12 +572,25 @@ class CullForm(OperationForm):
                 (heading, [(reason.value, reason.label) for reason in groups[cleaner]])
                 for cleaner, heading in ((False, _('Production fish')), (True, _('Cleaner fish')))]
 
+    def starts_from(self, values):
+        super().starts_from(values)
+        self._offer(values.get('medicine'))
+
+    def _offer(self, used):
+        """The anaesthetics in use, and the one the record had that is entered again: it may be off the list since."""
+        try:
+            used = uuid.UUID(str(used))
+        except ValueError:
+            used = None
+        self.fields['medicine'].queryset = Medicine.objects.filter(
+            Q(status=Medicine.Status.ACTIVE) | Q(pk=used), kind=MedicineKind.ANAESTHETIC)
+
     def save(self, user, rows=None):
         data = self.cleaned_data
         return services.record_cull(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], reason=data['reason'],
             notes=data['notes'], health_event=data.get('health_event'), replaces=data['replaces'], answer=self.answer, token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            withdrawal_ack=data['withdrawal_ack'], method=data['method'], medicine=data['medicine'], by=data['by'])
 
 
 class WeighingForm(OperationForm):

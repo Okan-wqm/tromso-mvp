@@ -133,7 +133,7 @@ class LossTests(UnusualCase):
         no_rise_judged()
 
     def test_a_zero_too_many_is_asked_about_in_every_loss(self):
-        cases = [('mortality', {'cause': 'disease'}), ('cull', {'reason': 'injured'}), ('escape', {'cause': 'A hole'}),
+        cases = [('mortality', {'cause': 'disease'}), ('cull', {'reason': 'injured', 'method': 'blow_bled'}), ('escape', {'cause': 'A hole'}),
                  ('count', {'direction': 'fewer', 'reason': 'Counted'})]
         for number, (kind, fields) in enumerate(cases):
             with self.subTest(kind=kind):
@@ -207,7 +207,7 @@ class RecordedTwiceTests(AtOnceCase, UnusualCase):
                                r'T-01, by kari .+\. If these are the same fish, do not save this\.$')
         self.assertSaved('mortality', count='11', cause='disease')
         self.assertSaved('mortality', count='10', cause='disease', date=self.day(2).isoformat())
-        self.assertSaved('cull', count='10', reason='injured')
+        self.assertSaved('cull', count='10', reason='injured', method='blow_bled')
         self.assertGoesOn(url, data, 'by kari')
         self.assertEqual(self.fish(self.t1), 1000 - 10 - 11 - 10 - 10 - 10)
 

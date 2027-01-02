@@ -89,7 +89,7 @@ class AfterASaveTests(UnitNowCase):
 
     def test_a_unit_emptied_by_the_save_says_no_fish(self):
         said = self.said('farm:stock_cull', self.t1, {'batch': str(self.batch.pk), 'date': self.day(0).isoformat(),
-                                                      'count': '10000', 'reason': 'sick', 'disposal': ''})
+                                                      'count': '10000', 'reason': 'sick', 'method': 'overdose', 'disposal': ''})
         self.assertTrue(said.endswith(' T-01 now: no fish.'), said)
 
     def test_a_feeding_a_treatment_and_a_water_sample_say_it(self):

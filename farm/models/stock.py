@@ -147,6 +147,23 @@ class CullReason(models.TextChoices):
     SAMPLING = 'sampling', _('Taken as samples')
 
 
+class CullMethod(models.TextChoices):
+    """How culled fish were stunned and killed, both in one answer: akvakulturdriftsforskriften § 34 wants fish stunned before they
+    are killed and unconscious when they die, stunned by a blow to the head, a suitable medicine or another suitable method, and
+    dead by bleeding, an overdose or another suitable method. A cull entered before 2027-01 has none: not recorded."""
+    BLOW_BLED = 'blow_bled', _('Blow to the head, then bled')
+    BLOW = 'blow', _('Blow to the head')
+    OVERDOSE = 'overdose', _('Overdose of an anaesthetic')
+    MEDICINE_BLED = 'medicine_bled', _('Anaesthetic, then bled')
+    ELECTRIC_BLED = 'electric_bled', _('Electricity, then bled')
+    OTHER = 'other', _('Another method (say which in the notes)')
+    NOT_STUNNED = 'not_stunned', _('Killed without being stunned')
+    UNKNOWN = 'unknown', _('Not known')
+
+
+WITH_MEDICINE = (CullMethod.OVERDOSE, CullMethod.MEDICINE_BLED)
+
+
 # The causes of a cleaner fish's cull (antallAvlivetSykdom … antallAvlivetSkalIkkeBrukes) and of a production fish's.
 CLEANER_CULL_REASONS = (CullReason.SICK, CullReason.INJURED, CullReason.EMACIATED, CullReason.SALMON_HANDLING,
                         CullReason.POOR_ENVIRONMENT, CullReason.NOT_USED)
@@ -416,6 +433,11 @@ class StockOperation(AuditedModel):
     # only; the event counts its deaths from these operations' lines.
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
                                      related_name='stock_operations', verbose_name=_('Health event'))
+    # How the fish of a cull were stunned and killed (§ 34), with what medicine and by whom; '' of a cull: not recorded.
+    cull_method = models.CharField(_('How they were killed'), max_length=14, choices=CullMethod.choices, blank=True)
+    cull_medicine = models.ForeignKey('Medicine', null=True, blank=True, on_delete=models.PROTECT, related_name='culls',
+                                      verbose_name=_('Anaesthetic used'))
+    culled_by = models.CharField(_('Killed by'), max_length=200, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
     # Entered again in place of a voided operation (`replaces`, once), as a feeding and a movement of the store are: on
     # its day it keeps that one's place in the order of the day (`place`: the order of entry it keeps, that one's first
@@ -468,6 +490,13 @@ class StockOperation(AuditedModel):
                 condition=Q(health_event__isnull=True) | Q(kind__in=[OperationKind.MORTALITY, OperationKind.CULL]),
                 name='chk_stock_operations_health_event',
             ),
+            models.CheckConstraint(
+                condition=Q(kind=OperationKind.CULL) | Q(cull_method='', cull_medicine__isnull=True, culled_by=''),
+                name='chk_stock_operations_cull_only'),
+            models.CheckConstraint(condition=Q(cull_method='') | Q(cull_method__in=CullMethod.values),
+                                   name='chk_stock_operations_cull_method'),
+            models.CheckConstraint(condition=Q(cull_medicine__isnull=True) | Q(cull_method__in=WITH_MEDICINE),
+                                   name='chk_stock_operations_cull_medicine'),
             models.CheckConstraint(condition=Q(place__isnull=True) | Q(replaces__isnull=False),
                                    name='chk_stock_operations_place'),
         ]

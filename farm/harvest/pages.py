@@ -25,7 +25,7 @@ from ..templatetags.stock import fish, grams, kilos, signed, tonnes
 DASH = '–'
 VIEWS = ('', 'batch', 'site')
 ROUND_SAID = gettext_lazy(
-    'The live weight as weighed at the harvest, before bleeding and gutting.')
+    'The live weight as weighed at the harvest, before bleeding and gutting')
 BOOK_SAID = gettext_lazy(
     'What the stock book took out for these fish, at their batch’s average weight in the unit. The last fish of a unit take out '
     'what is left.')

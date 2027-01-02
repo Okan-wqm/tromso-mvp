@@ -208,14 +208,12 @@ class AheadCeilingTests(ClockCase):
         return self.client.get(reverse('alarms:severitypolicy_list'))
 
     def test_the_rules_page_says_ahead_tops_out_at_the_warning_under_the_contract(self):
-        page = self.page()
-        self.assertContains(page, 'ahead tops out at the warning')
-        self.assertContains(page, '60 s')
+        self.assertContains(self.page(), 'never warned of beyond “more than 60 s ahead”; Critical is reached only by a clock behind')
 
     def test_it_says_nothing_when_the_contract_lets_the_critical_be_reached(self):
         from sensors.models import Contract
         Contract.objects.update(future_skew_s=600)
-        self.assertNotContains(self.page(), 'ahead tops out at the warning')
+        self.assertNotContains(self.page(), 'never warned of beyond')
 
     def test_the_help_says_it_too(self):
         from ..forms import SeverityPolicyForm

@@ -314,7 +314,7 @@ def _today_next(request, context):
                          '%(open)s of them open more than %(hours)s hours: clock-out forgotten', board.forgotten_open) % {
                              'open': board.forgotten_open, 'hours': board.forgotten_after_hours} if board.forgotten_open else ''
     return {**context, 'tiles_next': tiles, 'poll_seconds': 30, 'on_site_said': forgotten or sites or _('all teams'),
-            'board_how': [L.how(_('Everyone clocked in, all teams.'), _('On site now'), items=[sites])],
+            'board_how': [L.how(_('Everyone clocked in, all teams'), _('On site now'), items=[sites])],
             'planned_people': ngettext('%(total)s person', '%(total)s people', board.planned) % {'total': board.planned},
             'planned_stack': stack.stack(_('Planned today'), [
                 stack.part(key, words[key], counts.get(key, 0), tone) for key, tone in PLANNED_PARTS

@@ -1,13 +1,13 @@
 {% extends "crud/list.html" %}
-{% load alarm_watch i18n %}
+{% load alarm_watch i18n readpage %}
 {% comment %} Company › Alarms › Alarm severity rules (alarms.resources.SeverityPolicyResource): how alarms of each severity
    behave. The user's reference data, never the code's (owner, alarm plan §7c). {% endcomment %}
 {% block search_placeholder %}{% trans "Search" %}{% endblock %}
 {% block empty_text %}{% trans "One rule per severity is made by the platform; it is changed, never added or deleted." %}{% endblock %}
 {% block above %}{% alarm_watch %}{% endblock %}
 {% block items %}
-{% for line in advice %}<p class="notice notice-warning">{{ line }}</p>{% endfor %}
-{% for line in notes %}<p class="notice">{{ line }}</p>{% endfor %}
+{% notices notices_over %}
+{% for note in notes %}<p class="notice"><strong>{{ note.title }}</strong> {{ note.text }}</p>{% endfor %}
 <ul class="ui-list-cards" role="list">
   {% for policy in objects %}
   <li class="ui-list-card">

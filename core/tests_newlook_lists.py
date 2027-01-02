@@ -5,6 +5,7 @@ tabs drawn by it from props of their own (Alarms with its safety lines first, Al
 core/dbview.py), and the two drawn as plates by the server (Activity log, a database table). Each is on the new shell, opens
 no classic dialog and says everything its classic page says (core.pagesays) in English, Norwegian and Turkish; each is
 kept for the browser test (frontend/test/prodrest.pages.ts, `admin-*`)."""
+import html
 import re
 
 from django.contrib.auth import get_user_model
@@ -107,7 +108,7 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                 old, new = self.look_pages(reverse(route))
                 main = new[new.index('<main'):new.index('</main>')]
                 self.assertIn('A test warning.', old)
-                self.assertRegex(main, r'(?s)class="ui-notice" data-tone="warning" role="status">.*?A test warning\.')
+                self.assertRegex(main, r'(?s)class="ui-notice" data-notice="[\w-]+" data-tone="warning" role="status">.*?A test warning\.')
                 self.assertLess(main.index('A test warning.'), main.index('data-island="list-page"'))
 
     def test_a_person_who_may_only_read_the_library_is_offered_neither_edit_nor_delete(self):
@@ -222,7 +223,8 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                     self.assert_page_says_all(reverse('alarms:alarm_list'), language=language, island='list-page')
             _old, new = self.look_pages(reverse('alarms:alarm_list'))
         main = new[new.index('<main'):new.index('</main>')]
-        self.assertRegex(main, r'class="ui-notice" data-notice="units" data-tone="critical" role="alert">')
+        self.assertRegex(main, r'class="ui-notice" data-notice="units-unread" data-tone="critical" role="alert">')
         self.assertIn('Alarm flood: 3 open', main)
+        self.assertIn(f'<li>{html.escape(alarm.about)}</li>', main)                     # the first of the flood, by name
         self.assertIn('<details class="ui-explain">', main)
         self.assertLess(main.index('Alarm flood'), main.index('data-island="list-page"'))

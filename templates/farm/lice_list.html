@@ -32,7 +32,7 @@
 {% if weeks %}
 <section class="drawer-section">
   <h2>{{ fw.weekly_averages }}</h2>
-  <p class="panel-help">{% blocktrans trimmed count weeks=weeks_shown %}The latest week of counts, per site.{% plural %}The latest {{ weeks }} weeks of counts, per site.{% endblocktrans %} {{ fw.a_site_averages_the_averages_of_its }}{% if on_land %} {% blocktrans trimmed with sites=on_land %}Not in these averages, as they are not at sea: {{ sites }}. Their counts are in the list below.{% endblocktrans %}{% endif %}</p>
+  <p class="panel-help">{% blocktrans trimmed count weeks=weeks_shown %}The latest week of counts, per site.{% plural %}The latest {{ weeks }} weeks of counts, per site.{% endblocktrans %} <span>{{ fw.a_site_averages_the_averages_of_its }}</span>{% if on_land %} {% blocktrans trimmed with sites=on_land %}Not in these averages, as they are not at sea: {{ sites }}. Their counts are in the list below.{% endblocktrans %}{% endif %}</p>
   <div class="table-wrap">
     <table class="data-table lice-weeks">
       <thead>

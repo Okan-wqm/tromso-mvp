@@ -849,8 +849,8 @@ def _ladder(card):
        an oxygen with fish: rung 1); not worked out when the water is hidden (the card says so);
     4. unjudged ("Not all judged"): a value of the stocked unit that no limit row judges for its fish (the owner has set
        none), that is old, or that could not be worked out: what it means for the fish is not known, so it is never OK;
-    5. note: a withdrawal in force (a chip, not an alarm: it lasts weeks), weigh soon, a ration that cannot be worked
-       out (with its reason), an open health event;
+    5. note: a withdrawal in force (a chip, not an alarm: it lasts weeks), weigh soon, eggs or alevins judged by the
+       limits of grown fish, a ration that cannot be worked out (with its reason), an open health event;
     6. ok, or empty when there are no fish.
     Word, shape and reasons, never colour alone: each reason is the owning read's text."""
     basis = tuple(name for name, shown in (
@@ -880,6 +880,8 @@ def _ladder(card):
             getattr(first, 'until', None), getattr(first, 'approximate', False))))))
     if card.drift == 'soon':
         note.append(_('Weigh soon'))
+    if WATER in card.sections and (middle := _middle(card)) is not None:
+        note += [str(why) for why in middle.why_borrowed]           # eggs or alevins judged by the limits of grown fish: OK, and said
     note += [line['why'] for line in card.lines if line['why']]
     if card.events:
         note.append(ngettext('%(count)d open health event', '%(count)d open health events', len(card.events))

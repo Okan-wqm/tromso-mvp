@@ -103,7 +103,7 @@ NAMES = {
     'handling rule': Name({0: ('farm.HandlingRule.kind',), 1: (_('every species'),)}),
     'health control rule': Name(whole=_control_rule),
     'sea-lice limit': Name(whole=_lice_rule),
-    'water limit': Name({1: ('farm.WaterLimit.parameter',), 2: ('farm.WaterLimit.water_type',)}),
+    'water limit': Name({1: ('farm.WaterLimit.parameter',), 2: ('farm.WaterLimit.water_type',), 3: ('farm.WaterLimit.stage',)}),
     'water freshness': Name({0: ('farm.WaterFreshness.parameter',)}),
     'regulatory report': Name({0: ('reports.Report.kind',), -1: (_week_or_month,)}),
     'closed report': Name({0: ('reports.DueClosure.kind',)}),

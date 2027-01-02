@@ -14,6 +14,7 @@
   {% else %}<p class="muted">{% trans "This unit has no active middle sampling point, so no water is shown for it." %}{% if water_points_url %} <a href="{{ water_points_url }}">{% trans "Sampling points" %}</a>{% endif %}</p>{% endif %}
   {% for why in water_point.why_unshown %}<p class="muted">{{ why }}</p>{% endfor %}
   {% for why in water_point.why_calculated %}<p class="over-text">{{ why }}</p>{% endfor %}
+  {% for why in water_point.why_borrowed %}<p class="over-text">{{ why }}</p>{% endfor %}
   {% if water_point.why_not_judged %}<div class="row-sub">{% trans "Not judged:" %}<ul role="list">{% for why in water_point.why_not_judged %}<li>{{ why }}</li>{% endfor %}</ul></div>{% endif %}
   {% if water_readings %}
   <div class="table-wrap" tabindex="0" role="group" aria-label="{% trans "Water" %}">

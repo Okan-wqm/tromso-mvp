@@ -244,15 +244,24 @@ def limit_in_other_unit(code, why):
 NO_LIMIT, OLD, UNWORKED = 'no_limit', 'old', 'unworked'
 
 
-def point_said(status, old, not_judged):
+def point_said(status, old, not_judged, borrowed=False):
     """A point's status in words (read.PointWater.said): `old`: its critical or warning comes only from old values;
-    `not_judged`: how many of its values are not judged, said where the rest is OK."""
+    `not_judged`: how many of its values are not judged, said where the rest is OK; `borrowed`: eggs or alevins are judged by the limits of
+    the grown fish, which an OK says too."""
     if old:
         return _('%(status)s, no recent data') % {'status': Status(status).label}
     if status == Status.PARTLY:
         return ngettext('OK, %(count)d value not judged', 'OK, %(count)d values not judged', not_judged) % {
             'count': not_judged}
+    if status == Status.OK and borrowed:
+        return _('OK, by the limits of grown fish')
     return str(Status(status).label)
+
+
+def borrowed(readings):
+    """What a page says of eggs or alevins that the species' own limits judge (read.PointWater.why_borrowed)."""
+    return _('Eggs or alevins in the unit: %(values)s judged by the limits of grown fish, as none are set for eggs and alevins. '
+             'Eggs and alevins need limits of their own: ask your vet.') % {'values': ', '.join(str(reading.parameter.label) for reading in readings)}
 
 
 def not_judged(reading, why, moment=None):

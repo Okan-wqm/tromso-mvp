@@ -4,8 +4,8 @@
 Nothing is stored about a value's status: it follows the limits as they are now (owner decision 2), so
 a limit changed today re-judges every sample at once (the source froze it at write time, WQ-21).
 
-- A limit row (`WaterLimit`) is per species, parameter and water type; the row for the unit's water
-  type wins over the row for any water. Two bands: inside the warning bounds is ok, outside them but
+- A limit row (`WaterLimit`) is per species, parameter, water type and life stage; the row for the unit's water
+  type wins over the row for any water, the row for the stage of the fish over the species' own (`Limits.judging`). Two bands: inside the warning bounds is ok, outside them but
   inside the critical bounds is a warning, outside the critical bounds is critical; a value equal to
   a bound is in the inner band.
 - A value is judged against every species it concerns, the fish in its unit on that day (several
@@ -15,10 +15,13 @@ a limit changed today re-judges every sample at once (the source froze it at wri
   tolerance are the user's reference data (farm/water/freshness.py), read once per page and per alarm pass.
 - A unit's status is the worst status of its fresh values; stale when nothing is fresh. Where the worst is OK and a value it has
   is not judged, it is `PARTLY`, never OK (read.PointWater.not_judged)."""
+from collections import defaultdict
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import timedelta
 from decimal import Decimal
+from itertools import starmap
+from typing import NamedTuple
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -27,6 +30,10 @@ from . import freshness
 
 # The water type of a limit row for any water (farm.models.water.WaterLimit).
 ANY_WATER = 'any'
+# The life stages of a limit row that are known by what the batch was stocked as and by its first feeding; the others (fry and older)
+# are known by the fish's weight (farm.models.water.WaterLimit.stage, farm/water/stages.py).
+EGGS, ALEVINS = 'eggs', 'alevins'
+EGGS_ALEVINS = (EGGS, ALEVINS)
 
 
 class Status(models.TextChoices):
@@ -122,32 +129,94 @@ def trying(limit, instead_of=None):
         _tried.reset(token)
 
 
+class Exposure(NamedTuple):
+    """Fish a value concerns: a species in a unit's water and what is known of their life stage (farm/water/stages.py). `young`: the
+    stages before the first feeding they may be in (`EGGS_ALEVINS`: hatched or not is not known); () for fish that feed, whose
+    weight is at least `least` and at most `most` grams, either None where it is not known."""
+    species_id: object
+    water_type: str
+    young: tuple = ()
+    least: object = None
+    most: object = None
+
+
+def _suits(row, least, most):
+    """Whether some weight from `least` to `most` g is in the row's range: from its lower weight up to, not including, its upper."""
+    return ((row.max_weight_g is None or least is None or least < row.max_weight_g)
+            and (row.min_weight_g is None or most is None or most >= row.min_weight_g))
+
+
+def _cover(rows, least, most):
+    """Whether every weight from `least` to `most` g is in the range of one of `rows`, in the order of their lower weights."""
+    reached = least or 0
+    for row in rows:
+        if (row.min_weight_g or 0) > reached:
+            return False
+        if row.max_weight_g is None:
+            return True
+        reached = max(reached, row.max_weight_g)
+    return most is not None and most < reached
+
+
 class Limits:
-    """The live limit rows, found by species, parameter and water type; with the one that is tried (`trying`)."""
+    """The live limit rows, found by species, parameter, water type and life stage; with the one that is tried (`trying`)."""
 
     def __init__(self, rows):
         limit, instead_of = _tried.get() or (None, None)
         if limit is not None:
             rows = [*(row for row in rows if row.pk != instead_of), limit]
-        self.rows = {(row.species_id, row.parameter, row.water_type): row for row in rows}
+        self.rows = {(row.species_id, row.parameter, row.water_type, row.stage): row for row in rows}
+        self.weighed = defaultdict(set)          # (species, parameter) -> the stages that have a row by weight
+        for species_id, parameter, _water_type, stage in self.rows:
+            if stage and stage not in EGGS_ALEVINS:
+                self.weighed[(species_id, parameter)].add(stage)
+        self.by_weight = {species_id for species_id, _parameter in self.weighed}
+        self._judging = {}                       # (parameter, Exposure) -> its rows (`judging`): asked for every value of a page
 
-    def applying(self, species_id, parameter, water_type):
-        """The row for the water type, else the row for any water, else None."""
-        return self.rows.get((species_id, parameter, water_type)) or self.rows.get((species_id, parameter, ANY_WATER))
+    def applying(self, species_id, parameter, water_type, stage=''):
+        """The row of the stage ('': the species' own) for the water type, else the one for any water, else None."""
+        return (self.rows.get((species_id, parameter, water_type, stage))
+                or self.rows.get((species_id, parameter, ANY_WATER, stage)))
+
+    def judging(self, parameter, fish):
+        """THE rows that judge `parameter` for the fish of an Exposure, strictest to win (`assess`): for eggs and alevins the row of each
+        stage they may be in, for fish that feed the row of every weight they may have; the species' own for a stage or a weight that
+        has none, so what is not set for a stage is judged as it was before there were stages."""
+        fish = Exposure(*fish)
+        if (parameter, fish) in self._judging:
+            return self._judging[(parameter, fish)]
+        species_id, water_type = fish.species_id, fish.water_type
+        own = self.applying(species_id, parameter, water_type)
+        if fish.young:
+            found = [self.applying(species_id, parameter, water_type, stage) or own for stage in fish.young]
+        else:
+            rows = [self.applying(species_id, parameter, water_type, stage)
+                    for stage in self.weighed.get((species_id, parameter), ())]
+            found = sorted((row for row in rows if row is not None and _suits(row, fish.least, fish.most)),
+                           key=lambda row: (row.min_weight_g or 0, row.stage))
+            if not _cover(found, fish.least, fish.most):
+                found.append(own)
+        rows = self._judging[(parameter, fish)] = [row for at, row in enumerate(found) if row is not None and row not in found[:at]]
+        return rows
+
+    def borrowed(self, parameter, exposures, other=None):
+        """Whether eggs or alevins among `exposures` are judged by the species' own row, which is the grown fish's, as they have none of
+        their own (nor for `other`, the quantity in its other unit): said beside the status (read.PointWater.why_borrowed)."""
+        return any(self.applying(fish.species_id, parameter, fish.water_type) is not None
+                   and not any(self.applying(fish.species_id, code, fish.water_type, stage) for code in (parameter, other) if code)
+                   for fish in starmap(Exposure, exposures) for stage in fish.young)
 
     def rows_for(self, parameter, exposures):
         """The rows that judge `parameter` for the fish of `exposures`, each once: what `assess` and `assess_range` judge
         by."""
         found = []
-        for species_id, water_type in exposures:
-            row = self.applying(species_id, parameter, water_type)
-            if row is not None and row not in found:
-                found.append(row)
+        for fish in exposures:
+            found.extend(row for row in self.judging(parameter, fish) if row not in found)
         return found
 
     def assess(self, parameter, value, exposures):
         """(status, the rows that judged it) for a value and the fish it concerns: `exposures` is a list
-        of (species id, water type), one per species in its unit (a loop sample: per unit of the loop)."""
+        of Exposure, one per species and stage in its unit (a loop sample: per unit of the loop)."""
         found = self.rows_for(parameter, exposures)
         if not found:
             return Status.NO_LIMIT, []
@@ -167,8 +236,7 @@ class Limits:
     def uncovered(self, parameter, exposures):
         """The species of `exposures` that no row judges `parameter` for, in their order: a unit with salmon judged and
         lumpfish beside them with no row is not judged for the lumpfish, whatever the salmon's row says."""
-        return tuple(dict.fromkeys(species_id for species_id, water_type in exposures
-                                   if self.applying(species_id, parameter, water_type) is None))
+        return tuple(dict.fromkeys(fish[0] for fish in exposures if not self.judging(parameter, fish)))
 
 
 def ahead(measured_at, now):

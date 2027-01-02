@@ -254,8 +254,8 @@ class StoreStory(FarmStory):
                       (D(5), D(7), D(15), D(20)))
         # refused: the same species, parameter and water again; a critical bound above the warning one; a pH outside its
         # plausible range (2 to 12); a pH with three decimals (it keeps two)
-        t.assertEqual(limit().context['form'].errors['water_type'],
-                      ['This species already has limits for this parameter and water type.'])
+        t.assertEqual(limit().context['form'].errors['stage'],
+                      ['This species already has limits for this parameter, water type and life stage.'])
         t.assertEqual(limit(water_type='saltwater', critical_low='8').context['form'].errors['warning_low'],
                       ['The bounds go up: critical below ≤ warning below ≤ warning above ≤ critical above.'])
         ph = {'parameter': 'ph', 'warning_low': '', 'warning_high': '', 'critical_high': ''}

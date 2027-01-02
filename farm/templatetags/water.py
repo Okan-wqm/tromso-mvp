@@ -122,8 +122,9 @@ def limit_text(row):
     if row.critical_high is not None:
         parts.append(_('critical above %(value)s') % {'value': show(row.critical_high)})
     who = row.species.shown_name
-    if row.water_type != ANY_WATER:
-        who = f'{who} ({text.lower(row.get_water_type_display())})'
+    which = [text.lower(each) for each in (row.stage_said, row.get_water_type_display() if row.water_type != ANY_WATER else '') if each]
+    if which:
+        who = f'{who} ({", ".join(which)})'
     return f'{who}: {", ".join(parts)}'
 
 

@@ -56,7 +56,8 @@ def latest_props(request, context):
             'point': L.cell(owner.code, href=row['history_url'], strong=True,
                             sub=[point.name_and_kind if point else _('No middle point'), place]),
             'status': L.cell(chip=L.chip(POINT_CHIP.get(water.status, 'neutral'), said),
-                             sub=[water.why_no_limit, *water.why_unevaluated, *water.why_silent, *water.why_calculated, *_not_judged(water), *water.why_unshown]),
+                             sub=[water.why_no_limit, *water.why_unevaluated, *water.why_silent, *water.why_calculated, *water.why_borrowed,
+                                  *_not_judged(water), *water.why_unshown]),
             **{parameter.code: value_cell(reading, whole=True)
                for parameter, reading in zip(context['columns'], row['cells'])},
         }

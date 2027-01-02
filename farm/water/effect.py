@@ -2,7 +2,7 @@
 one read and its one judge (read.unit_water), as the limits stand and with this one in its place (evaluate.trying). Nothing is
 written, and nothing is judged here.
 
-Counted are the units that hold the limit's species, that the person looking may see. A value no longer fresh, and one never taken,
+Counted are the units that hold fish the limit is for (its species, and its life stage where it has one), that the person looking may see. A value no longer fresh, and one never taken,
 say nothing of today: those units are counted apart, never as OK."""
 from dataclasses import dataclass, field
 
@@ -100,7 +100,7 @@ def asked(values, pk=None):
     is not whole or not possible (its own message is on the bound at the save)."""
     if not all(values.get(name) for name in ('species', 'parameter', 'water_type')) or all(values[bound] is None for bound in BOUNDS):
         return None
-    limit = WaterLimit(**values)
+    limit = WaterLimit(**{**values, 'stage': values.get('stage') or ''})
     try:
         limit.clean()
     except ValidationError:
@@ -113,14 +113,18 @@ def of(limit, stored=None, now=None):
     a new one). As many statements for one unit as for a hundred."""
     codes = {each for row in (limit, stored) if row is not None
              for each in (row.parameter, parameters.SAME_QUANTITY.get(row.parameter)) if each}
-    species = {row.species_id for row in (limit, stored) if row is not None}
     types = {row.water_type for row in (limit, stored) if row is not None}
     units = Tank.objects.select_related('production_department__site', 'system').order_by('code')
     if evaluate.ANY_WATER not in types:
         units = units.filter(water_type__in=types)
     units = list(units)
     book = read.SpeciesBook({unit.pk for unit in units}, now or timezone.now())
-    units = stock_read.data_shown([unit for unit in units if species & set(book.on(unit.pk, local_today(unit)))])
+    concerned = set()
+    for row in filter(None, (limit, stored)):
+        alone = evaluate.Limits([row])
+        concerned |= {unit.pk for unit in units
+                      if alone.rows_for(row.parameter, book.exposures(unit, local_today(unit), alone))}
+    units = stock_read.data_shown([unit for unit in units if unit.pk in concerned])
     if not units:
         return Effect()
     before = read.unit_water(units, now)

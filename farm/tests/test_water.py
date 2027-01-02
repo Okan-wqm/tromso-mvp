@@ -112,11 +112,11 @@ class JudgeTests(SimpleTestCase):
         self.assertEqual(judge(D(-1), self.limit(critical_high=4)), Status.OK)
 
     def test_the_worst_species_wins_and_a_water_type_row_beats_the_any_row(self):
-        salmon = SimpleNamespace(species_id=1, parameter='ph', water_type='any', critical_low=D('6.5'),
+        salmon = SimpleNamespace(species_id=1, parameter='ph', water_type='any', stage='', critical_low=D('6.5'),
                                  warning_low=D(7), warning_high=None, critical_high=None)
-        salmon_sea = SimpleNamespace(species_id=1, parameter='ph', water_type='saltwater', critical_low=D('7.5'),
+        salmon_sea = SimpleNamespace(species_id=1, parameter='ph', water_type='saltwater', stage='', critical_low=D('7.5'),
                                      warning_low=D('7.8'), warning_high=None, critical_high=None)
-        lumpfish = SimpleNamespace(species_id=2, parameter='ph', water_type='any', critical_low=None,
+        lumpfish = SimpleNamespace(species_id=2, parameter='ph', water_type='any', stage='', critical_low=None,
                                    warning_low=D('7.2'), warning_high=None, critical_high=None)
         limits = Limits([salmon, salmon_sea, lumpfish])
         self.assertEqual(limits.assess('ph', D('7.1'), [(1, 'freshwater')]), (Status.OK, [salmon]))
@@ -684,8 +684,8 @@ class LimitTests(WaterTestCase):
     def test_one_live_row_per_species_parameter_and_water_type_on_the_form(self):
         self.client.post(self.url, self.data())
         response = self.client.post(self.url, self.data(critical_low='50'))
-        self.assertEqual(response.context['form'].errors['water_type'],
-                         ['This species already has limits for this parameter and water type.'])
+        self.assertEqual(response.context['form'].errors['stage'],
+                         ['This species already has limits for this parameter, water type and life stage.'])
         self.assertEqual(self.client.post(self.url, self.data(water_type='saltwater')).status_code, 302)
         WaterLimit.objects.get(water_type='any').soft_delete(self.user)
         self.assertEqual(self.client.post(self.url, self.data()).status_code, 302)       # a deleted row frees it

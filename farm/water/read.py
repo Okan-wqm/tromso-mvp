@@ -96,9 +96,10 @@ from farm.stock.read import Presence, withheld_ids
 from . import chemistry, judge, messages, parameters, sources, unshown
 from . import freshness
 from .native import practical_salinity
-from .evaluate import (ALERTS, MAX_AHEAD, RANK, Limits, Status, ahead, crossed as bound_crossed, is_fresh, judge_range,
-                       partly, worst)
+from .evaluate import (ALERTS, MAX_AHEAD, RANK, Exposure, Limits, Status, ahead, crossed as bound_crossed, is_fresh,
+                       judge_range, partly, worst)
 from .parameters import NH3_N, NH4_N, OXYGEN_MG_L, OXYGEN_PCT, TAN
+from .stages import Stages
 
 # The water's ionic-strength inputs of a TAN sample's ammonia (formula 3): looked up as its salinity is.
 IONIC_INPUTS = parameters.AMMONIA_UNCOUNTED
@@ -1156,6 +1157,8 @@ class Reading:
     # value and no judgement, and the unit is not plain OK for it (PointWater.not_judged).
     unworked: bool = False
     capped: bool = False        # past a critical limit and said as a warning: a calculated CO₂ (farm/water/worked_co2.py)
+    # Judged for eggs or alevins by the species' own limit, which is the grown fish's: they have none of their own (Limits.borrowed).
+    borrowed: bool = False
 
     @property
     def judged_value(self):
@@ -1369,7 +1372,7 @@ class PointWater:
     def said(self):
         """THE words of its status, on every page: "OK, 2 values not judged", "Warning, no recent data" (only old values are)
         or the status's own."""
-        return messages.point_said(self.status, self.old_alert, len(self.not_judged))
+        return messages.point_said(self.status, self.old_alert, len(self.not_judged), bool(self.borrowed))
 
     @property
     def old_alert(self):
@@ -1421,6 +1424,17 @@ class PointWater:
     def why_not_judged(self):
         """['Nitrite (mg/L NO₂-N): no limit for these fish', 'pH (NBS scale): old, 4 days'] of `not_judged`."""
         return [messages.not_judged(reading, why, self.moment) for reading, why in self.not_judged]
+
+    @property
+    def borrowed(self):
+        """Its values, fresh or old, that eggs or alevins are judged for by the limit of the grown fish (`Reading.borrowed`)."""
+        return [reading for reading in self.readings.values() if reading.borrowed and reading.value is not None]
+
+    @property
+    def why_borrowed(self):
+        """['Eggs or alevins in the unit: Temperature (°C) judged by the limits of the grown fish, …'] where a value is (`borrowed`): what
+        every page says beside the status."""
+        return [messages.borrowed(self.borrowed)] if self.borrowed else []
 
     @property
     def why_calculated(self):
@@ -1530,12 +1544,24 @@ class SpeciesBook:
         self.first = first
         self.presence = Presence.of_units(self.unit_ids, first, since=first)
         batch_ids = {batch_id for batches in self.presence.batches.values() for batch_id in batches}
-        self.species = dict(Batch.all_objects.filter(pk__in=batch_ids).values_list('pk', 'species_id'))
+        self.batches = {pk: (species_id, stage) for pk, species_id, stage in
+                        Batch.all_objects.filter(pk__in=batch_ids).values_list('pk', 'species_id', 'input_stage')}
+        self.species = {pk: species_id for pk, (species_id, _stage) in self.batches.items()}
+        self._stages = None
 
     def on(self, unit_id, day):
         """The species ids in the unit on `day`."""
         self._reach(day)
         return {self.species[batch_id] for batch_id in self.presence.batches_in(unit_id, day)}
+
+    def exposures(self, unit, day, limits):
+        """[Exposure] of the fish in the unit on `day`, each once: their species and what is known of their stage (farm/water/stages.py),
+        as far as `limits` (evaluate.Limits) has rows that ask it."""
+        self._reach(day)
+        if self._stages is None or self._stages[0] is not limits:
+            self._stages = limits, Stages(self.batches, limits.by_weight)
+        return list(dict.fromkeys(Exposure(self.species[batch_id], unit.water_type, *self._stages[1].of(unit.pk, batch_id, day))
+                                  for batch_id in self.presence.batches_in(unit.pk, day)))
 
     @cached_property
     def withheld(self):
@@ -1753,9 +1779,9 @@ class Context:
         return any(self.book.holds(unit.pk, day) for unit in self.served_on(point, day))
 
     def exposures(self, point, day):
-        """[(species id, water type)] a value at this point on `day` is judged for."""
-        return [(species_id, unit.water_type) for unit in self.served_on(point, day)
-                for species_id in self.book.on(unit.pk, day)]
+        """[Exposure] a value at this point on `day` is judged for: a species, its water and its stage, each once."""
+        return list(dict.fromkeys(fish for unit in self.served_on(point, day)
+                                  for fish in self.book.exposures(unit, day, self.limits)))
 
     def _ionic_series(self, code):
         if code not in self._ionic:
@@ -2633,12 +2659,8 @@ class Context:
                 # The core refused to work it out, its basis too: where a limit row would judge it, it cannot be
                 # evaluated (V-A), fresh or old (the last word there is about the water); with no fish or no row
                 # nothing is judged.
-                rows = []
                 exposures = self.exposures(for_point or reading.sample.point, day)
-                for species_id, water_type in exposures:
-                    row = self.limits.applying(species_id, reading.code, water_type)
-                    if row is not None and row not in rows:
-                        rows.append(row)
+                rows = self.limits.rows_for(reading.code, exposures)
                 # The fish no row judges it for: a limit removed ends its "cannot be evaluated" warning with that
                 # cause (alarms/sources.py `_unjudged`), as it ends a judged value's levels.
                 reading.uncovered = self.limits.uncovered(reading.code, exposures)
@@ -2656,13 +2678,14 @@ class Context:
         reading.limits = own_rows(reading, rows)
         reading.uncovered = self.limits.uncovered(reading.code, exposures)
         other = parameters.SAME_QUANTITY.get(reading.code)
+        reading.borrowed = self.limits.borrowed(reading.code, exposures, other)
         # The oxygen is one quantity (owner, 2026-11-07): a MEASURED value is judged through its other unit's rows for
         # every fish that has one, beside its own unit's (review 3 of water-owner-keys, R3-1: a row past in the unit not
         # measured is said on the value measured, with its figure, its alarm and its card); a worked-out one only for the
         # fish its own unit has no row for. A figure-less one (`_oxygen_within`) carries no verdict of its own.
-        through = [(species_id, water_type) for species_id, water_type in exposures
-                   if (not reading.derived or species_id in reading.uncovered)
-                   and self.limits.applying(species_id, other, water_type)] if other else []
+        bare = [fish for fish in exposures if not self.limits.judging(reading.code, fish)] if other else []
+        through = [fish for fish in exposures if (not reading.derived or fish in bare)
+                   and self.limits.judging(other, fish)] if other else []
         converted = self._in_other_unit(reading, temperature, conductivity, salinity) if through else None
         if converted is not None:
             # The fish whose limit is in the other unit only: the value put in it, exactly or within bounds, judged by
@@ -2674,8 +2697,8 @@ class Context:
                 converted.refused = converted.refused or converted.bounds_why
             reading.through = converted
             reading.judged = status if reading.judged == Status.NO_LIMIT else worst([reading.judged, status])
-            judged_for = {species_id for species_id, _water_type in through}
-            reading.uncovered = tuple(each for each in reading.uncovered if each not in judged_for)
+            left = {fish.species_id for fish in bare if fish not in through}
+            reading.uncovered = tuple(each for each in reading.uncovered if each in left)
             if converted.derived:               # said only where a conversion was made, not the sample's own value
                 said = self._judged_through(converted)
                 reading.note = f'{reading.note} {said}' if reading.note else said
@@ -4246,15 +4269,8 @@ def limits_of(places):
     found = {}
     for pk, point in points.items():
         exposures = context.exposures(point, local_time(now, point).date())
-        limits = found[pk] = {}
-        for parameter in parameters.LIMITED:
-            rows = []
-            for species_id, water_type in exposures:
-                row = context.limits.applying(species_id, parameter.code, water_type)
-                if row is not None and row not in rows:
-                    rows.append(row)
-            if rows:
-                limits[parameter.code] = rows
+        found[pk] = {parameter.code: rows for parameter in parameters.LIMITED
+                     if (rows := context.limits.rows_for(parameter.code, exposures))}
     return found
 
 
@@ -4270,7 +4286,8 @@ def limits_now(place):
 
 @dataclass(frozen=True)
 class Missing:
-    """A species kept in a water type today, and the parameters no limit row judges for it there."""
+    """A species kept in a water type today, and the parameters no limit row judges for it there (`missing_limits`), or that the limits
+    of the grown fish judge for its eggs and alevins (`borrowed_limits`)."""
     species: object
     water_type: str
     parameters: list
@@ -4282,31 +4299,38 @@ class Missing:
 
 def missing_limits():
     """[Missing] of the fish kept today: per species and the water type of each live unit it is in (SpeciesBook, on the
-    unit's own day), the limitable parameters that no row judges there (`Limits.applying`: the water type's row, else
-    the row for any water), the oxygen once (a row on mg/L or on % judges it, parameters.SAME_QUANTITY: the parameter
-    named is the mg/L). In the order of the species' name and the water type. Where this is empty every value of every
+    unit's own day), the limitable parameters that no row judges there for some of its fish (`Limits.judging`: the row of
+    their stage, else the species' own; the water type's row, else the row for any water), the oxygen once (a row on mg/L
+    or on % judges it, parameters.SAME_QUANTITY: the parameter named is the mg/L). In the order of the species' name and the water type. Where this is empty every value of every
     stocked unit is judged; a card says the rest ("no limit", monitoring/read.py)."""
+    return _limits_by_kept(lambda limits, code, other, fish: not any(
+        limits.judging(each, fish) for each in (code, other) if each))
+
+
+def borrowed_limits():
+    """[Missing] of the eggs and alevins kept today: the parameters they are judged for by the species' own limits, the grown fish's, as
+    they have none of their own (`Limits.borrowed`). As `missing_limits` counts and orders them."""
+    return _limits_by_kept(lambda limits, code, other, fish: any(
+        limits.borrowed(each, [fish], twin) for each, twin in ((code, other), (other, code)) if each))
+
+
+def _limits_by_kept(lacking):
+    """[Missing] of the fish kept today: the limitable parameters, the oxygen once as mg/L, that `lacking(limits, code, its other unit,
+    Exposure)` says of some of a species' fish in a water type."""
     units = list(Tank.objects.select_related('production_department__site'))
     book = SpeciesBook({unit.pk for unit in units}, timezone.now())
-    exposures = set()
-    for unit in units:
-        exposures |= {(species_id, unit.water_type) for species_id in book.on(unit.pk, local_today(unit))}
-    if not exposures:
-        return []
     # A deleted species whose fish are still kept is named too: its rows judge nothing (Context), so nothing does.
-    species = Species.all_objects.in_bulk({species_id for species_id, _water_type in exposures})
-    limits = Limits(WaterLimit.objects.filter(species_id__in=species, species__is_deleted=False))
+    species = Species.all_objects.in_bulk(set(book.species.values())) if book.species else {}
+    limits = Limits(WaterLimit.objects.filter(species_id__in=species, species__is_deleted=False)) if species else Limits([])
+    kept = defaultdict(list)
+    for unit in units:
+        for fish in book.exposures(unit, local_today(unit), limits):
+            if fish not in kept[fish[:2]]:
+                kept[fish[:2]].append(fish)
     found = []
-    for species_id, water_type in exposures:
-        missing = []
-        for parameter in parameters.LIMITED:
-            other = parameters.SAME_QUANTITY.get(parameter.code)
-            if limits.applying(species_id, parameter.code, water_type) is not None or \
-                    (other and limits.applying(species_id, other, water_type) is not None):
-                continue
-            if other and parameter.code == parameters.OXYGEN_PCT:
-                continue                                            # the oxygen is named once, as mg/L
-            missing.append(parameter)
+    for (species_id, water_type), exposures in kept.items():
+        missing = [parameter for parameter in parameters.LIMITED if parameter.code != parameters.OXYGEN_PCT
+                   and any(lacking(limits, parameter.code, parameters.SAME_QUANTITY.get(parameter.code), fish) for fish in exposures)]
         if missing:
             found.append(Missing(species[species_id], water_type, missing))
     return sorted(found, key=lambda entry: (entry.species.shown_name, entry.water_type))

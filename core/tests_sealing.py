@@ -353,6 +353,8 @@ SYSTEM_CALLS = {
     'farm/stock/loops.py:over': 'every batch in the units of a system or a site: its kilos without some of its fish are a wrong '
                                 'figure; the question names none of them to a person who may not read one '
                                 '(services._loop_questions)',
+    'farm/water/stages.py:first_fed': 'the first feeding of a batch stocked as eggs or larvae: which water limits count for its fish is '
+                                      'the same whoever looks, and no day, feed or amount of it is shown',
     'farm/stock/read.py:_read_lines': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                       'shown of it is narrowed where it is shown',
     'farm/stock/read.py:fish_now': 'where fish are now: a fact the rules of a unit and its pages start from; a unit holding '

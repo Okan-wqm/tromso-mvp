@@ -1307,7 +1307,7 @@ beside them (`Limits.uncovered`); what it means for the fish is not known, so it
 quantity (owner, 2026-11-07): a % with no row of its own is worked out to mg/L with the solubility (its own observation's
 temperature, else the point's fresh one, the salinity and the site's pressure) and judged by the mg/L row, and the reverse;
 one that cannot be worked out has no limit. Both values are shown with their origin and age); note (a withdrawal in force,
-weigh soon, a ration that cannot be
+weigh soon, eggs or alevins judged by the limits of grown fish, a ration that cannot be
 worked out with its reason, an open health event); ok; empty. Word, shape and reasons, never colour alone; the words are
 `read.STATES`, the one list the card, the strip, the announcer and the designer read.
 
@@ -3039,13 +3039,34 @@ fine: it points the other way), compression is left for later.
 **Limits** (Setup › Reference data › Water limits) are rows per species, parameter (every measured one,
 and the un-ionised ammonia NH₃-N) and water type, or any water: critical below, warning below, warning
 above, critical above, any of them open, and where the values come from. The bounds go up, each is in
-its parameter's range and precision, and there is one live row per species, parameter and water type;
+its parameter's range and precision, and there is one live row per species, parameter, water type and life stage;
 the database checks all of it, and the form says it on the field. The unit is the parameter's. **Nothing
 is seeded**: the owner enters the values a vet or a guideline gives (starting points for Atlantic salmon
 are in the bug document, not in the database).
 
+**A limit can be for one life stage** (2027-01-02; the finding: eggs at 10 °C read "OK" by a limit of 18 °C that was set for the grown fish).
+A row without a stage is the species' own and judges every fish that has no row for its stage, as before; a row for a stage wins over it
+for the fish of that stage (`Limits.judging`, the one place that picks the rows; the row for the water type wins within a stage). Which
+fish are of which stage is what the farm has recorded anyway (`farm/water/stages.py`):
+- **eggs and alevins**: a batch stocked as eggs, or as larvae (alevins), until its first recorded feeding, or until its fish average a
+  gram, which no egg or alevin of any species weighs (an opening balance of fish stocked as eggs long ago). The day of hatching is not
+  recorded, so a batch stocked as eggs is judged by both rows;
+- **fry, parr, smolt and post-smolt, on-growing**: by the average weight in the unit that day, from the stock ledger, and the weights the
+  row itself gives (from, up to but not including). Where two stages meet is the farm's to say, so the product gives an example and sets
+  none. A weight measured longer ago than the farm's own "Weigh now" (Platform settings › Feeding) is a least weight: fish only grow, so
+  every row above it counts too. The feed-based estimate is not used: it reads the water's temperature, and a limit must not hang on
+  what it judges. An unknown weight is judged by every row.
+
+Where several rows apply (two batches, hatched or not, weights that overlap, an old weight) the strictest decides, and the species' own
+counts beside them for whatever none of them covers, so a stage nobody set is never judged by nothing. Every reader of a limit gets the
+same rows: the status, the history (by the stage of that day), the curves' bands, the calculator's limits, the calculated CO₂, the cards,
+the alarms, the effect of a limit and the meal board. The sensors' own rules (Sensors › Alarm rules) hold the numbers set in them and read no
+water limit. **Eggs or alevins judged by the species' own limits are said so**: an OK reads "OK, by the limits of grown fish", the water
+page, the drawer and the card name the values (`PointWater.why_borrowed`), and Water limits lists them, with a start for the temperature of
+salmon eggs and alevins (`water.read.borrowed_limits`, `starts.YOUNG`).
+
 **What a limit would change now** (the owner's suggestions, A10; `farm/water/effect.py`) is said in its form as the bounds are typed: how many of the units that hold
-the species would be critical (five of them named), or have a warning, how many are until now, and apart, never as OK, how many have only
+fish it is for would be critical (five of them named), or have a warning, how many are until now, and apart, never as OK, how many have only
 an old value, one that cannot be evaluated, or none. The pages' own read and judge are asked twice, as the limits stand and with this one
 (`evaluate.trying`): there is no second judge, and nothing is written. A limit sent before that was seen, which would change
 a unit now, comes back once with the sentence; the next Save keeps it. It is told only to a person who may read the water, of the units whose fish they may see.
@@ -3054,8 +3075,8 @@ a unit now, comes back once with the sentence; the next Save keeps it. It is tol
 - Inside the warning bounds a value is ok, outside them a warning, outside the critical bounds critical;
   a value on a bound is in the inner band.
 - A value is judged for the species in its unit on the day it was measured (any time of that day, from
-  the stock ledger), against the row for the unit's water type, else the row for any water; with
-  several species the worst wins. A loop's sample is judged for every unit of the loop. **A unit without
+  the stock ledger), against the row for its stage, else the species' own, for the unit's water type, else for any water; with
+  several species or stages the worst wins. A loop's sample is judged for every unit of the loop. **A unit without
   fish shows its values with "no limit"** (owner decision 1). A value without a limit says why, under a point's status on
   the water page: "No fish in the unit", or "No water limit is set for the fish in the unit" (`Reading.why_no_limit`; the
   species is not named, the water's readers need not read the stock). A person a trial shared its water with, and not its
@@ -3084,7 +3105,8 @@ a unit now, comes back once with the sentence; the next Save keeps it. It is tol
   NH₃ and the oxygen's other unit already were.
 - **Water limits offers a start** for what the fish kept today have no limit for (`farm/water/starts.py`): a published figure with its
   source, as a link that opens the new limit with the values typed in. Nothing is saved or judged by it until a person saves. There is
-  a start for total gas pressure, CO₂, NH₃-N and nitrate; for nitrite there is none, because what it does depends on the chloride.
+  a start for total gas pressure, CO₂, NH₃-N and nitrate, and for the temperature of salmon eggs and alevins; for nitrite there is
+  none, because what it does depends on the chloride.
 - **A point's status is the worst of its values**, and an old critical or warning value still counts: the point reads
   "Critical, no recent data" (`Reading.judged` keeps what the limits said when the value grew old, `PointWater.old_alert`),
   never hidden by a fresh OK of another parameter and never "No limit" (HA-K02's side outlet: a CO₂ of 15.6 three days old

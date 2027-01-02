@@ -4,10 +4,10 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django import template
 from django.utils import formats
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 
 from ..handling import withdrawal as registry
-from ..health import assessment, notices, withdrawal
+from ..health import assessment, late, notices, withdrawal
 from ..stock.dates import earliest, site_earliest
 from .stock import DASH, number
 
@@ -158,12 +158,25 @@ def lift_label(batch):
 
 @register.filter
 def unit_voidable(record):
-    """Whether a treatment or a lice count is still inside the backdating window of every one of its units. What fish
+    """Whether a treatment or a lice count is still inside the backdating window of every one of its units (a treatment's from the day
+    it was recorded: farm.health.late). What fish
     were given before they came is an answer about them, corrected whenever it is found wrong."""
     if getattr(record, 'before_batch_id', None) is not None:
         return not record.is_deleted
-    units = list(record.units.all()) if hasattr(record, 'units') else [record.unit]
-    return not record.is_deleted and all(record.date >= earliest(unit) for unit in units)
+    if hasattr(record, 'units'):
+        day, units = late.counted_from(record), list(record.units.all())
+    else:
+        day, units = record.date, [record.unit]
+    return not record.is_deleted and all(day >= earliest(unit) for unit in units)
+
+
+@register.filter
+def recorded_late(treatment):
+    """That a treatment was entered longer after its first day than other records may be: recorded 43 days after its first day; ''
+    for one recorded in time."""
+    days = late.days_late(treatment)
+    return ngettext('recorded %(count)s day after its first day', 'recorded %(count)s days after its first day', days) % {
+        'count': days} if days else ''
 
 
 @register.filter

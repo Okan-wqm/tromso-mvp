@@ -41,7 +41,9 @@ All under Operations › Health (config/navigation.py:128-132).
   turns), the farm's dates, the form's key, the one void of every daily record (farm/health/services.py:1-9).
 - **Units**: at least one, each once, all on one site, none deleted, each holding fish on the first day
   (farm/health/services.py:236-247, 258-260).
-- **Days**: the first day by the farm's date rule; the last day not before the first and at most 28 days ahead
+- **Days**: the first day not in the future, and however long ago: past the correction window the dialog asks, the log entry is
+  critical and the list marks it "Recorded late" (farm/health/late.py; its own void and last day count the window from the day it was
+  recorded); the last day not before the first and at most 28 days ahead
   (farm/health/services.py:93-99; farm/models/health.py:35).
 - **Method and medicine**: a bath, medicated feed, an injection or a dip names its medicine and is given the way the
   medicine is ("Test Salmosan is given as bath."); a treatment without a medicine names none; the medicine is active; a

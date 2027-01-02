@@ -18,7 +18,7 @@ from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core import access, audit, platform
+from core import access, audit, navigation, platform
 from core.dates import on_clock_or_sooner
 from core.models import AuditLog, EntryKey
 from core.text import lower
@@ -54,6 +54,15 @@ def label(record):
 VIEW, RECORD, VOID = 'farm.view_feedingrecord', 'farm.add_feedingrecord', 'farm.delete_feedingrecord'
 
 
+def _medicated_way_out(feeds):
+    """Where medicated feed of before the window is written, said when a feeding of it is refused: as the treatment it was, which
+    may be entered however late and holds the fish (farm.health.late); '' without medicated feed."""
+    if not any(feed.feed_type == Feed.Type.MEDICATED for feed in feeds):
+        return ''
+    return _('Medicated feed given before then is recorded as the treatment it was, in feed (%(where)s): it may be entered however late, '
+             'and its withdrawal holds the fish.') % {'where': navigation.trail('farm.view_treatment', _('Treatments'))}
+
+
 def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, feeder=None, notes='', ack=False,
                    target=FeedTarget.PRODUCTION, token=None, withdrawal_ack=None, replaces=None, answer=None, held=None):
     """Feed given to `unit` on `day`, for its production fish or for the cleaner fish beside them (`target`, D-1).
@@ -84,7 +93,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                 raise AlreadyRecorded(done)
         if unit.is_deleted:
             raise ValidationError({'unit': _('%(unit)s is deleted.') % {'unit': unit.code}})
-        check_date(day, [unit])
+        check_date(day, [unit], also=_medicated_way_out([feed]))
         _check_time(unit, day, time)
         feed = Feed.all_objects.get(pk=feed.pk)
         if feed.is_deleted or feed.status != Feed.Status.ACTIVE:
@@ -274,7 +283,7 @@ def record_feeding_round(user, *, day, rows, time=None, meals=None, token=None, 
             if done is not None:
                 raise AlreadyRecorded(done)
         # the round's own day and time: said once, not on every row
-        check_date(day, units.values())
+        check_date(day, units.values(), also=_medicated_way_out(row.feed for row in rows))
         for unit in units.values():
             _check_time(unit, day, time)
         today = earliest_today(units.values())

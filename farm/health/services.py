@@ -43,7 +43,7 @@ from core.softdelete import reaches_hidden
 from core.text import capfirst, lower
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.health import arrival, chitin, dose, lice, partial, read as health_read, store, withdrawal
+from farm.health import arrival, chitin, dose, late, lice, partial, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import (Batch, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Tank, Treatment,
                          WithdrawalFloor)
@@ -105,6 +105,12 @@ def _has_fish(unit, day, kind):
 
 def _no_fish(unit, day):
     return _('%(unit)s holds no fish on %(date)s.') % {'unit': unit.code, 'date': shown_date(day)}
+
+
+def _check_first_day(start_date, units):
+    """Never in the future; how long ago it was does not matter (farm.health.late asks about it)."""
+    if start_date > earliest_today(units):
+        raise ValidationError({'date': _('The date cannot be in the future.')})
 
 
 def _check_last_day(start_date, end_date, units):
@@ -306,7 +312,7 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
              prescribed_by='', prescription_ref='', partial_reason='', amount_unit='', dose_value=None, dose_unit='',
              without=None, bath_minutes=None, prescribed_degree_days=None, prescribed_days=None):
     """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
-    (TreatmentHandling): the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
+    (TreatmentHandling): a first day longer ago than other records may be dated (farm.health.late), the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
     sea-lice report leaves it out, a chitin synthesis inhibitor used again too soon or too near a shrimp field
     (farm.health.chitin), the other cages of the site when sea lice are treated in some (farm.health.partial;
     `partial_reason`: why they are left out), an amount far from what its dose gives (farm.health.dose, which says what it
@@ -314,7 +320,7 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
     not say (`paperwork`: where the medicine came from, the amount, the prescription and its withdrawal); no fast before a day is chosen. `without`: the id of the treatment it is entered in place of, which counts
     no more among the site's."""
     units = sorted(units, key=lambda unit: unit.code)
-    reported = []
+    reported = late.asked(units, day)
     if reason and lice.left_out_of_lice_report(medicine, reason):
         reported.append(LeftOutOfLiceReport(medicine, reason))
     if method in MEDICINAL:
@@ -409,7 +415,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                 raise ValidationError({'units': _('%(unit)s is deleted.') % {'unit': unit.code}})
         if len({_site_key(unit) for unit in locked_units}) > 1:
             raise ValidationError({'units': _('A treatment is of the units of one site: record one for each site.')})
-        check_date(start_date, locked_units)
+        _check_first_day(start_date, locked_units)
         _check_last_day(start_date, end_date, locked_units)
         _check_medicine(method, reason, medicine, replaced)
         if method == TreatmentMethod.OTHER or reason == TreatmentReason.OTHER:
@@ -498,7 +504,7 @@ def _void_for(user, treatment, reason):
         raise ValidationError({'void_reason': _('Say what was wrong: the treatment recorded before is voided with it.')})
     _takings_hold(treatment)
     units = list(treatment.units.select_related('production_department__site'))
-    voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units))
+    voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units), day=late.counted_from(treatment))
 
 
 def _acknowledged(values, checked):
@@ -579,7 +585,7 @@ def _treatment_fish(treatment_id, first):
 def change_last_day(user, treatment, end_date, withdrawal_ack=None):
     """The course ended on another day than planned, or goes on longer: the withdrawal counts from the new
     last day. Logged with the old and new day; refused for a voided treatment, and outside the backdating
-    window (neither the old nor the new last day may be older than it). Through the withdrawal guard: a longer
+    window (neither the old nor the new last day may be older than it, unless it was recorded inside it: farm.health.late). Through the withdrawal guard: a longer
     withdrawal that reaches over a harvest already recorded, or a shorter one that frees fish held today, is asked
     about. The units and their batches are locked first, as a harvest locks them.
     The day said while it is asked whether the course was given as planned (the suggestions, A8; read.last_day_open) is the
@@ -602,7 +608,7 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
         if as_planned and not health_read.last_day_open(treatment):
             return treatment
         first = max(earliest(unit) for unit in units)
-        if not as_planned and min(end_date, treatment.end_date) < first:
+        if not as_planned and min(end_date, treatment.end_date) < first > late.recorded_day(treatment):
             raise ValidationError({'end_date': _('A last day older than %(date)s cannot be changed.') % {
                 'date': shown_date(first)}})
 
@@ -643,7 +649,7 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
 
         def write():
             if treatment.before_batch_id is None:
-                voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units))
+                voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units), day=late.counted_from(treatment))
             else:                                     # an answer about the fish, corrected whenever it is found wrong
                 voided(user, treatment, reason, (), arrival.label(treatment))
                 arrival.reopened(user, treatment.before_batch)

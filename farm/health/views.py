@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
+from django.db.models import Case, Q, Value, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -74,7 +75,7 @@ def dialog_url(name, back, unit=None, args=()):
 
 
 def _units_with_fish(site=None, production=False):
-    """The live units a treatment or a sea-lice count can be recorded for (of `site` when given), in code order: those
+    """The live units a sea-lice count can be recorded for, and a treatment as any other record (of `site` when given), in code order: those
     holding fish now, and those whose fish left on a day that may still be dated (inside the correction window:
     farm.stock.read.left_within, flow fault S-04: a course given before the harvest that emptied the unit must still be
     enterable, or the harvest inside its withdrawal is never found). The service checks the fish on the record's own
@@ -88,6 +89,18 @@ def _units_with_fish(site=None, production=False):
     held = {pk for pk, unit_stock in stock.items() if unit_stock.count > 0 or not production}
     held |= set(stock_read.left_within([unit for unit in units if unit.pk not in held], earliest, production))
     return Tank.objects.filter(pk__in=held).select_related('production_department__site').order_by('code')
+
+
+def _treatable_units(site=None):
+    """The units a treatment can be recorded for: those of `_units_with_fish`, then every other live one that ever had fish (`gone`),
+    since a treatment is recorded however late it is entered (farm.health.late)."""
+    near = _units_with_fish(site)
+    once = stock_read.ever_stocked()
+    units = Tank.objects.filter(Q(pk__in=near.values('pk')) | Q(pk__in=once))
+    if site is not None:
+        units = units.filter(production_department__site=site)
+    return units.annotate(gone=Case(When(pk__in=near.values('pk'), then=Value(False)), default=Value(True))).select_related(
+        'production_department__site').order_by('gone', 'code')
 
 
 def _chosen_unit(request):
@@ -256,8 +269,8 @@ def treatments(request):
 
 def _again_url(treatment, back):
     """The dialog that enters a treatment again in its place, corrected, or '' (what fish were given before they came is answered
-    in the batch's details, and one from before the farm's window is not dated again)."""
-    if treatment.before_batch_id is not None or any(treatment.start_date < earliest(unit) for unit in treatment.units.all()):
+    in the batch's details)."""
+    if treatment.before_batch_id is not None:
         return ''
     return f"{reverse('farm:treatment_record')}?{urlencode({'replaces': str(treatment.pk), 'next': back})}"
 
@@ -293,9 +306,9 @@ def _replaced(request):
 @permission_required(TREATMENTS['add'], raise_exception=True)
 def record_treatment(request):
     """Record treatment: from the list (the units with fish), or from a unit's drawer (that unit ticked, the
-    units of its site offered); or one entered again in place of another, corrected (`?replaces=`)."""
+    units of its site offered), a past course's units too; or one entered again in place of another, corrected (`?replaces=`)."""
     unit, replaced = _chosen_unit(request), _replaced(request)
-    units = _units_with_fish(unit.production_department.site if unit is not None and
+    units = _treatable_units(unit.production_department.site if unit is not None and
                              unit.production_department.site else None)
     back = _back(request, reverse('farm:treatments'))
     context = _context(TREATMENTS['view'], heading=_('Correct the treatment') if replaced is not None and not replaced.is_deleted

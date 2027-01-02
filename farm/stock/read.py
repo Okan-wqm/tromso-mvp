@@ -1102,6 +1102,11 @@ class PastShare:
         return self.batch.species.is_cleaner_fish
 
 
+def ever_stocked():
+    """The units that ever had fish the person looking may see, as a query of their ids."""
+    return StockMovement.objects.filter(operation__is_deleted=False).values('unit')
+
+
 def left_within(units, first_of, production=False):
     """{unit id: [PastShare]} of the batches that have no fish in a unit now and still had some on a day from
     `first_of(unit)` on (the first day a record of the unit may be dated: farm.stock.dates.earliest), by code; a unit

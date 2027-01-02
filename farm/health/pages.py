@@ -17,7 +17,7 @@ from core.people import recorder
 from core.templatetags.dates import company_clock, site_clock
 
 from .. import words
-from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, lift_label, unit_voidable, withdrawal_reason
+from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, lift_label, recorded_late, unit_voidable, withdrawal_reason
 from .withdrawal import prescribed_text
 
 DASH = '–'
@@ -43,6 +43,9 @@ def _days(treatment, running, unconfirmed=False):
     chips = [L.chip('accent', str(words.RUNNING))] if running else []
     if unconfirmed:
         chips.append(L.chip('warning', str(words.GIVEN_AS_PLANNED)))
+    if said := recorded_late(treatment):
+        sub.append(said)
+        chips.append(L.chip('warning', str(words.RECORDED_LATE)))
     return L.cell(_day(treatment.start_date), sub=sub, chips=chips)
 
 

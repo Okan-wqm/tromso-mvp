@@ -4823,8 +4823,12 @@ goes back when every medicine has one (it says why when it cannot).
 units of a site: the method (bath, in feed, injection, dip with a medicine; thermal, mechanical, freshwater or
 other without one, a database check), the medicine (an active one; a treatment is given the way its medicine is,
 so the lice report's method follows), the reason (sea lice, other parasites, bacterial, fungal, vaccination,
-sedation, other; a vaccination uses a vaccine and a vaccine is a vaccination), the first and **last day** (the
-first day follows the date rule of every daily record, the last may be planned up to 28 days ahead), the dose
+sedation, other; a vaccination uses a vaccine and a vaccine is a vaccination), the first and **last day** (**a treatment is
+recorded however long ago it began**, the one daily record the correction window does not refuse: in cold water a course of two
+months ago still holds its fish. Past the window the dialog asks, the log entry is critical and the list says "Recorded late ·
+recorded 43 days after its first day"; its void and its last day then count the window from the day it was recorded;
+`farm/health/late.py`, the vet's finding 4 of 02.01.2027. Every unit that ever had fish is offered, those without any now last; a
+medicated feeding the window refuses names the treatment as the way. The last day may be planned up to 28 days ahead), the dose
 and the amount used with their units (the report's units), the bath time, who prescribed it and the
 prescription number, **the withdrawal the prescription gives** (degree-days, days or both), the vet (a supplier of
 veterinary and fish health services) and the health event it

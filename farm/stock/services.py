@@ -1419,10 +1419,11 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
                      severity=AuditLog.Severity.CRITICAL if critical else AuditLog.Severity.NORMAL)
 
 
-def voided(user, entry, reason, sites, label, check=None, noted=None):
+def voided(user, entry, reason, sites, label, check=None, noted=None, day=None):
     """The void of a daily record, a stock operation, a feeding or a movement of the store: one rule for
     all. It needs its reason, is refused when the record is voided already or dated before the backdating
-    window on the clock of one of its sites (dates.sites_of gives a unit's), then stops counting
+    window on the clock of one of its sites (dates.sites_of gives a unit's; `day`: the day it counts from when that is not the
+    record's own, farm.health.late), then stops counting
     (soft-deleted, with its reason), `check()` runs without it, and the activity log says "Voided" with the
     reason (and what `noted()` gives then: {label: value}, the questions a void of the stock answered). Inside the
     caller's transaction, with the record locked."""
@@ -1433,7 +1434,7 @@ def voided(user, entry, reason, sites, label, check=None, noted=None):
     if entry.is_deleted:
         raise ValidationError({NON_FIELD_ERRORS: _('This operation is already voided.')})
     for site in sites:
-        if entry.date < site_earliest(site):
+        if (day or entry.date) < site_earliest(site):
             raise ValidationError({NON_FIELD_ERRORS: too_old(_(
                 'Operations older than %(days)d days cannot be voided.'))})
     entry.void_reason = reason

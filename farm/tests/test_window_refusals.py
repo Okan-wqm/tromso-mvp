@@ -12,6 +12,7 @@ from django.utils import translation
 
 from core import platform
 
+from ..health import services
 from ..models import Batch, StockMovement, StockOperation
 from ..stock import dates
 from .helpers import OPENING_WAY_OUT, WINDOW_WAY_OUT, correction_window
@@ -77,9 +78,11 @@ class StockingTests(StockTestCase):
 
 
 class OtherRecordsTests(HarvestInsideTestCase):
-    def test_a_treatment_older_than_the_window_is_told_of_the_setting(self):
+    def test_a_lice_count_older_than_the_window_is_told_of_the_setting(self):
+        """A treatment is not refused: farm/tests/test_late_treatment.py."""
         with correction_window(5):
-            errors = self.refused(self.treat, self.medicine(days=7), 8, 8)
+            errors = self.refused(services.record_lice_count, self.user, unit=self.t1, day=self.day(8), fish_counted=20, adult_females=1,
+                                  mobile=0, attached=0)
         self.assertEqual(errors, {'date': [f'Operations can be dated at most 5 days back. {WINDOW_WAY_OUT}']})
 
     def test_the_sentence_is_worded_in_one_place_and_follows_the_menu_and_the_language(self):

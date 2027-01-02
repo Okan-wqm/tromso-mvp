@@ -52,7 +52,8 @@ class UnitsChoice(forms.ModelMultipleChoiceField):
     widget = forms.CheckboxSelectMultiple
 
     def label_from_instance(self, unit):
-        return unit_label(unit)
+        """A unit whose fish left longer ago than other records may be dated says so (farm.health.views: `gone`)."""
+        return f"{unit_label(unit)} · {_('no fish there now')}" if getattr(unit, 'gone', False) else unit_label(unit)
 
 
 class UnitChoice(forms.ModelChoiceField):
@@ -303,7 +304,7 @@ OFFERED_AGAIN = ('method', 'medicine', 'reason', 'start_date', 'end_date', 'dose
 
 
 class TreatmentForm(ServiceErrors, BoundedModelForm):
-    """A treatment: the units (those with fish now or on a day that may still be dated, of one site), how and with what, its first and last day,
+    """A treatment: the units (those with fish now or once, of one site), how and with what, its first and last day,
     the dose and the amount used, the prescription and the vet, where the medicine came from (with who supplied one
     brought for it), the health event it answers, notes."""
 
@@ -358,8 +359,9 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
                                  **{name: getattr(replaced, Treatment._meta.get_field(name).attname) for name in OFFERED_AGAIN}})
         self.fields['medicine'].queryset = active.prefetch_related('withdrawals__species')
         # the events that concern the treated units (farm.health.read.concerning, the one rule), open or closed within the
-        # backdating window, as a mortality or a cull offers them: a treatment recorded late names the event it answered
+        # backdating window, as a mortality or a cull offers them, or since the course's first day when that is before it
         since = min(map(site_earliest, set(sites_of(units))), default=site_earliest(None))
+        since = min(since, self.current('start_date') or since)
         self.fields['health_event'].queryset = health_read.concerning(
             units.values('pk'), closed_since=since, named=replaced.health_event_id if replaced is not None else None).select_related(
             'site')

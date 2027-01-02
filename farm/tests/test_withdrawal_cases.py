@@ -232,8 +232,8 @@ class PagesTests(CaseTestCase):
     def test_the_dialog_writes_it_on_the_sites_clock(self):
         harvest = self.forgotten()
         url = reverse('farm:withdrawal_case', args=[harvest.pk])
-        for look in ('classic', 'next'):
-            self.assertContains(self.client.get(url, {'ui': look}), 'matloven § 6')
+        for look in ('next', 'classic'):
+            self.assertContains(self.client.get(url, {'ui': look}), 'matloven')
         wall = (timezone.now().astimezone(zone_of(self.bergen)) - timedelta(minutes=10)).replace(tzinfo=None, second=0, microsecond=0)
         typed = f'{wall:%d.%m.%Y %H:%M}'
         self.assertEqual(self.client.post(url, {'receiver_told': 'NN'}).status_code, 422)

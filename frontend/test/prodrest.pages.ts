@@ -1,5 +1,5 @@
 // The rest of Production and Sensors in a real browser (Playwright on the machine's own Chrome or Edge): the Sensors lists
-// (the shared list page), Sensors › Overview, Production › Overview, Production units (its table, and its drawer as the
+// (the shared list page), Sensors › Sensors overview, Production › Overview, Production units (its table, and its drawer as the
 // server draws it) and System › Water, the read pages, the admin and knowledge lists, the sign-in frame and the error pages
 // (`read-*`, `admin-*`, `auth-*`, served on the style sheets of their own base template), each mounted as Django mounts it
 // (`{% island %}`: its root, its props as a JSON block, the built module of static/islands) with the props the real views
@@ -229,7 +229,7 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
           await tab.waitForSelector(drawn);
           // an island's page opens no classic dialog; a page the server draws keeps the dialogs of forms not redrawn yet
           if (island) assert.equal(await tab.locator('[data-modal]').count(), 0, 'nothing opens the classic dialog');
-          // a list in groups (Live values) is a table per group; a water page of several points a heading per point
+          // a list in groups (Live sensor values) is a table per group; a water page of several points a heading per point
           const given = (kept(key).props ?? {}) as { groups?: unknown[] | null; places?: unknown[]; timeline?: { lanes: unknown[] } | null };
           if (given.timeline) assert.equal(await tab.locator('.ui-timeline-track').count(), given.timeline.lanes.length, 'a lane per place');
           if (island === 'list-page' && given.groups?.length) assert.equal(await tab.locator('main table').count(), given.groups.length, 'a table per group');

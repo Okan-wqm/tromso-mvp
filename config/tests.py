@@ -11,6 +11,7 @@ import warnings
 from pathlib import Path
 from unittest import mock
 
+from django.core.cache import cache
 from django.test import SimpleTestCase
 from django.utils.deprecation import RemovedAfterNextVersionWarning, RemovedInNextVersionWarning
 
@@ -18,6 +19,21 @@ from config import test_runner, test_shards
 
 NAIVE = ('DateTimeField AttendanceRecord.clock_in received a naive datetime (2026-03-02 06:00:00) while time zone '
          'support is active.')
+
+
+class NothingKeptTests(SimpleTestCase):
+    """What a test put in the cache is gone before the next one's set-up (config.test_runner.nothing_kept): whichever of the
+    two runs second would find the first one's."""
+
+    def setUp(self):
+        self.found = cache.get('nothing-kept')
+        cache.set('nothing-kept', self.id())
+
+    def test_one_finds_nothing(self):
+        self.assertIsNone(self.found)
+
+    def test_nor_does_the_other(self):
+        self.assertIsNone(self.found)
 
 
 class StrictWarningsTests(SimpleTestCase):
@@ -290,12 +306,14 @@ class ShardTests(SimpleTestCase):
     def test_a_class_that_stands_still_is_said_with_its_line_and_goes_on(self):
         """Said by a thread of Python: the interpreter's own watchdog read the frames of a running test and took the worker with
         it, twice of two, and the run waited for that worker's results for good (1 January 2027)."""
+        said, standing = io.StringIO(), threading.active_count()                     # (this test's own worker has one too)
+
         def waits_long(test):
-            end = time.monotonic() + 0.5
-            while time.monotonic() < end:
+            # until it has been said twice, however slow the machine is; a minute at most
+            end = time.monotonic() + 60
+            while said.getvalue().count('Slow (c.tests)') < 2 and time.monotonic() < end:
                 sum(range(1000))
         slow = type('Slow', (unittest.TestCase,), {'__module__': 'c.tests', 'test_it': waits_long})
-        said, standing = io.StringIO(), threading.active_count()                     # (this test's own worker has one too)
         with mock.patch.object(test_runner, 'STALLED_SECONDS', 0.05), mock.patch.object(sys, '__stderr__', said):
             _index, events = test_runner.run_subsuite_timed(
                 (test_runner.SubtestsKeptRunner, 0, unittest.TestSuite([slow('test_it')]), False, False))

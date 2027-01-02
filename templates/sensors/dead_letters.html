@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 {% load folded i18n dates sensors_words %}
-{% comment %} Sensors › Operations › Dead letters (sensors.views.dead_letters): the messages the ingest could not store, kept as
+{% comment %} Sensors › Operations › Sensor messages not stored (sensors.views.dead_letters): the messages the ingest could not store, kept as
    evidence and counted. The payload is whatever a device sent: it is shown escaped, as text and as hex, never as HTML. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
@@ -37,6 +37,6 @@
 </div>
 {% if page.paginator.num_pages > 1 %}{% include "crud/_pager.html" %}{% endif %}
 {% else %}
-<p class="panel-help">{% trans "No dead letters." %}</p>
+<p class="panel-help">{% trans "No messages here." %}</p>
 {% endif %}
 {% endblock %}

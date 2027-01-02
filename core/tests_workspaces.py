@@ -12,6 +12,31 @@ from . import access, navigation
 from .resources import RoleResource
 
 
+# The lines of the two panels an administrator sees, in the menu's order: the day's work first, what is set up once last.
+COMPANY = [
+    'Company overview', 'Alarms', 'Alarm snoozes', 'Alarm recipients', 'Alarm severity rules', 'Alarm deadbands',
+    'Office people today', 'Office people', 'Office departments', 'Office organization chart',
+    'Office shift schedule', 'Office planned hours', 'Office attendance records', 'Office leave requests',
+    'Shift planning settings', 'Sites', 'Storage locations', 'Document library', 'Knowledge entries',
+    'Control centre', 'Deleted records', 'Activity log', 'Roles', 'Users', 'Database', 'Server', 'Platform settings',
+    'Opening balances',
+]
+PRODUCTION = [
+    'Production overview', 'Tasks', 'Production units', 'Monitoring screen', 'Water chemistry', 'Storage',
+    'Recurring tasks', 'Meal board', 'Feeding records', 'Feed plan', 'Treatments', 'Health events', 'Sea-lice counts',
+    'Warnings gone past', 'Harvests', 'Harvest plan', 'Production plans', 'Messages', 'Production people today',
+    'Production shift schedule', 'Production leave requests', 'Production attendance records',
+    'Production planned hours', 'Production people', 'Production organization chart', 'Experiments',
+    'Regulatory reports', 'Questions for the authority', 'Causes of loss', 'Loss categories',
+    'Production departments', 'Systems', 'Equipment', 'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points',
+    'Feeding protocols', 'Feeding protocol assignments', 'Water temperature profiles',
+    'Temperature profile assignments', 'Species', 'Feeds', 'Water limits', 'Water value age limits', 'Medicines',
+    'Handling rules', 'Sea-lice limits', 'Health controls', 'Weight sources', 'Equipment types',
+    'Monitoring card templates', 'Monitoring card rules', 'Monitoring card pH scales', 'Slaughter facilities',
+    'Suppliers',
+]
+
+
 class WorkspaceTestCase(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user('ali', 'ali@example.com', 'x')
@@ -53,28 +78,10 @@ class PanelSwitcherTests(WorkspaceTestCase):
         self.sign_in(self.admin)
         company = self.page(reverse('farm:site_list'))
         self.assertEqual(company.context['workspace']['key'], 'company')
-        self.assertEqual(self.labels(company), ['Overview', 'Sites', 'Storage locations', 'Library', 'Knowledge entries',
-                                                 'Alarms', 'Alarm snoozes', 'Alarm recipients', 'Alarm severity rules',
-                                                 'Alarm deadbands',
-                                                 'Control centre', 'Deleted records', 'Activity log', 'Roles', 'Users', 'Database', 'Server',
-                                                 'Platform settings', 'Opening balances', 'Today & attendance', 'Team list', 'Departments',
-                                                 'Organization chart', 'Shift schedule', 'Team overview', 'Attendance', 'Leave requests', 'Scheduling settings'])
+        self.assertEqual(self.labels(company), COMPANY)
         production = self.page(reverse('farm:system_list'))
         self.assertEqual(production.context['workspace']['key'], 'production')
-        self.assertEqual(self.labels(production), ['Overview', 'Production units', 'Monitoring', 'Water chemistry', 'Storage', 'Tasks',
-                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Feed plan',
-                                        'Temperature profiles', 'Profile assignments', 'Harvested',
-                                        'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',
-                                        'Warnings gone past',
-                                        'Experiments', 'Regulatory reports', 'Questions for the authority',
-                                        'Causes of loss', 'Loss categories', 'Messages',
-                                        'Today & attendance', 'Shift schedule', 'Leave requests', 'Attendance', 'Team overview',
-                                        'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
-                                        'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
-                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits',
-                                        'Health controls', 'Weight sources', 'Equipment types',
-                                        'Card templates',
-                                        'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
+        self.assertEqual(self.labels(production), PRODUCTION)
 
     def test_the_switcher_lists_the_panels_and_marks_the_current_one(self):
         self.sign_in(self.admin)
@@ -108,16 +115,16 @@ class PanelSwitcherTests(WorkspaceTestCase):
     def test_someone_with_only_production_rights_reaches_production(self):
         self.user.groups.add(role('Systems only', 'view_system'))
         self.sign_in(self.user)
-        self.assertEqual(self.labels(self.page(reverse('home'))), ['Overview'])    # everyone has the company overview
+        self.assertEqual(self.labels(self.page(reverse('home'))), ['Company overview'])    # everyone has the company overview
         response = self.page(reverse('farm:system_list'))
         self.assertEqual(response.context['workspace']['key'], 'production')
-        self.assertEqual(self.labels(response), ['Overview', 'Systems'])
+        self.assertEqual(self.labels(response), ['Production overview', 'Systems'])
 
     def test_everyone_has_the_overview_and_nothing_else_without_rights(self):
         self.sign_in(self.user)
         response = self.page(reverse('home'))
         self.assertEqual([p['key'] for p in response.context['workspaces']], ['company'])
-        self.assertEqual(self.labels(response), ['Overview'])
+        self.assertEqual(self.labels(response), ['Company overview'])
         self.assertNotContains(response, 'workspace-panel')
 
 
@@ -128,20 +135,7 @@ class PanelMemoryTests(WorkspaceTestCase):
         self.assertEqual(self.client.session['workspace'], 'production')
         response = self.page(reverse('password_change'))
         self.assertEqual(response.context['workspace']['key'], 'production')
-        self.assertEqual(self.labels(response), ['Overview', 'Production units', 'Monitoring', 'Water chemistry', 'Storage', 'Tasks',
-                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Feed plan',
-                                        'Temperature profiles', 'Profile assignments', 'Harvested',
-                                        'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',
-                                        'Warnings gone past',
-                                        'Experiments', 'Regulatory reports', 'Questions for the authority',
-                                        'Causes of loss', 'Loss categories', 'Messages',
-                                        'Today & attendance', 'Shift schedule', 'Leave requests', 'Attendance', 'Team overview',
-                                        'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
-                                        'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
-                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits',
-                                        'Health controls', 'Weight sources', 'Equipment types',
-                                        'Card templates',
-                                        'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
+        self.assertEqual(self.labels(response), PRODUCTION)
         self.page(reverse('farm:site_list'))
         self.assertEqual(self.page(reverse('password_change')).context['workspace']['key'], 'company')
 
@@ -172,11 +166,11 @@ class MainHeadingTests(WorkspaceTestCase):
         self.sign_in(self.admin)
         response = self.page(reverse('farm:system_list'))
         self.assertEqual(self.headings(response),
-                         [('', ['']), ('Operations', ['', 'Feeding', 'Harvest', 'Health']), ('Research', ['']),
-                          ('Reports', ['']), ('Communication', ['']), ('Team', ['Time & attendance', 'People']),
-                          ('Setup', ['Facility structure', 'Reference data', 'Harvest and logistics', 'Purchasing'])])
-        self.assertContains(response, '<p class="rail-section">Operations</p>', html=True)
-        self.assertContains(response, '<summary class="rail-section">Setup</summary>', html=True)    # (collapsible, last)
+                         [('', ['']), ('Operations', ['', 'Feeding', 'Health', 'Harvest']), ('Communication', ['']),
+                          ('Team', ['Time & attendance', 'People']), ('Research', ['']), ('Reports', ['']),
+                          ('Setup', ['Facility structure', 'Feeding rules', 'Reference data', 'Harvest and logistics', 'Purchasing'])])
+        for heading in ('Operations', 'Feeding', 'Setup'):                # each folds (core/tests_menu.py)
+            self.assertContains(response, f'<summary class="rail-section" title="{heading}"><span class="rail-section-name">{heading}</span></summary>', html=True)
         self.assertContains(response, '<p class="rail-group">Facility structure</p>', html=True)
         self.assertContains(response, '<p class="rail-group">Reference data</p>', html=True)
         self.assertContains(response, '<p class="rail-group">Harvest and logistics</p>', html=True)
@@ -185,16 +179,15 @@ class MainHeadingTests(WorkspaceTestCase):
     def test_company_has_one_main_heading_hr(self):
         self.sign_in(self.admin)
         response = self.page(reverse('home'))
-        self.assertEqual(self.headings(response), [('', ['', 'Facility', 'Knowledge', 'Alarms', 'Administration']),
-                                                    ('HR', ['HR dashboard', 'Time & shifts'])])
-        self.assertContains(response, '<p class="rail-section">HR</p>', html=True, count=1)
-        self.assertContains(response, 'rail-section', count=1)
+        self.assertEqual(self.headings(response), [('', ['', 'Alarms']), ('HR', ['People', 'Time & shifts']),
+                                                    ('', ['Facility', 'Knowledge', 'Administration'])])
+        self.assertContains(response, '<summary class="rail-section" title="HR"><span class="rail-section-name">HR</span></summary>', html=True, count=1)
 
     def test_a_heading_with_nothing_the_person_may_read_is_not_shown(self):
         self.sign_in(self.user)
         self.user.groups.add(role('Sites only', 'view_site'))
         response = self.page(reverse('production_home'))
-        self.assertEqual(self.headings(response), [('', ['', 'Facility'])])    # the company menu: no Production rights
+        self.assertEqual(self.headings(response), [('', ['']), ('', ['Facility'])])    # the company menu: no Production rights
 
 
 class MenuPlacementTests(TestCase):
@@ -236,10 +229,10 @@ class MenuPlacementTests(TestCase):
             'farm.Supplier': 'Production · Setup · Purchasing',
             'farm.StockOperation': 'Production · Operations',
             'farm.FeedingRecord': 'Production · Operations · Feeding',
-            'farm.FeedingProtocol': 'Production · Operations · Feeding',
-            'farm.TemperatureProfile': 'Production · Operations · Feeding',
-            'farm.TemperatureProfileAssignment': 'Production · Operations · Feeding',
-            'farm.ProtocolAssignment': 'Production · Operations · Feeding',
+            'farm.FeedingProtocol': 'Production · Setup · Feeding rules',
+            'farm.TemperatureProfile': 'Production · Setup · Feeding rules',
+            'farm.TemperatureProfileAssignment': 'Production · Setup · Feeding rules',
+            'farm.ProtocolAssignment': 'Production · Setup · Feeding rules',
             'farm.WaterMeasurement': 'Production · Operations',
             'inventory.InventoryOperation': 'Production · Operations',
             'farm.HarvestRecord': 'Production · Operations · Harvest',
@@ -258,11 +251,11 @@ class MenuPlacementTests(TestCase):
             'tasks.TaskSeries': 'Production · Operations',
             'knowledge.Document': 'Company · Knowledge',
             'knowledge.KnowledgeEntry': 'Company · Knowledge',
-            'hr.Employee': 'Company · HR · HR dashboard',
-            'hr.OfficeDepartment': 'Company · HR · HR dashboard',
+            'hr.Employee': 'Company · HR · People',
+            'hr.OfficeDepartment': 'Company · HR · People',
             'hr.Shift': 'Company · HR · Time & shifts',
             'hr.ShiftAssignment': 'Company · HR · Time & shifts',
-            'hr.AttendanceRecord': 'Company · HR · HR dashboard',
+            'hr.AttendanceRecord': 'Company · HR · People',
             'hr.LeaveRequest': 'Company · HR · Time & shifts',
             'hr.LeaveType': 'Company · HR · Time & shifts',
             'hr.LeaveAllowance': 'Company · HR · Time & shifts',

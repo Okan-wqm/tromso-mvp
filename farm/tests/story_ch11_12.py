@@ -129,7 +129,7 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual((row['status'], row['actual_count'], row['actual_kg']), ('done', 100, D('5.8')))
         t.assertEqual(read.stock_of([tank])[tank.pk].count, 380)
 
-        # 11.5 Harvested: the book against the scale. The 100 fish left the book at TT-01's average, 55 g: 5.5 kg; the
+        # 11.5 Harvests: the book against the scale. The 100 fish left the book at TT-01's average, 55 g: 5.5 kg; the
         # scale said 5.8: 0.3 kg more, 0.3 ÷ 5.5 = 5.45 % of the book. They were destroyed, so they are added up as not for
         # food, and no kilo of a harvest for food is shown (HRP-3).
         harvested = admin.get(reverse('farm:harvests'))
@@ -138,7 +138,7 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual((grand.fish, grand.weighed_kg, grand.book_kg, grand.difference_kg, round(grand.difference_pct, 2)),
                       (100, D('5.8'), D('5.5'), D('0.3'), D('5.45')))
 
-        # 11.6 Rights: the operator's role reaches neither Harvested nor the harvest plan.
+        # 11.6 Rights: the operator's role reaches neither Harvests nor the harvest plan.
         for name in ('farm:harvests', 'farm:handlingplanitem_list'):
             t.assertEqual(operator.get(reverse(name)).status_code, 403)
 

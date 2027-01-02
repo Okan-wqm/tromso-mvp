@@ -49,6 +49,19 @@ class SaysTests(FrozenClock, SimpleTestCase):
                             {'name': 'Silo 2', 'onHand': '0'}, {'name': 'Silo 3', 'onHand': '0'}]}
         self.assertEqual(unsaid(OLD, payload), [])
 
+    def test_the_state_of_the_alarms_is_carried_by_the_line_at_the_top_only_while_that_line_says_it(self):
+        old = '<main><p class="notice" data-alarm-state>NOT checked</p><p>Tank 1</p></main>'
+        page = '<div>{}</div><main><p>Tank 1</p></main>'
+        self.assertEqual(unsaid(old, {}, new_html=page.format('<a data-strip="watch">Not checked</a>')), [])
+        self.assertEqual(unsaid(old, {}, new_html=page.format('')), [('text', 'NOT checked')])
+
+    def test_the_way_back_to_the_list_is_carried_by_a_trail_that_leads_to_the_same_list(self):
+        old = '<main><p>Tank 1</p><a class="button button-ghost" href="/tanks/" data-modal-close>All tanks</a></main>'
+        page = '<nav>{}</nav><main><p>Tank 1</p></main>'
+        self.assertEqual(unsaid(old, {}, new_html=page.format('<a class="ui-way-here" href="/tanks/">Tanks</a>')), [])
+        for trail in ('<a class="ui-way-here" href="/feeds/">Feeds</a>', '<span class="ui-way-here">Tanks</span>'):
+            self.assertEqual(unsaid(old, {}, new_html=page.format(trail)), [('href', '/tanks/'), ('text', 'All tanks')])
+
     def test_a_dropped_column_link_or_repeated_figure_is_unsaid(self):
         payload = {'title': 'Storage locations', 'search': {'name': 'q', 'placeholder': 'Search storage locations'},
                    'columns': ['Location'],

@@ -4,7 +4,7 @@
 // the server words every label, every cell and every address, and this component only draws them with the library.
 // A row's title opens the record's own page (the new record form), never the classic dialog. A row action is a link or a
 // small POST form with the page's CSRF token (cancelling a request): the server checks it like the classic page's.
-// Rows may come in groups (`groups`, Live values' one plate per device): each group a plate with its own table of the
+// Rows may come in groups (`groups`, Live sensor values' one plate per device): each group a plate with its own table of the
 // shared columns; without groups the page is one table, as before. A page may draw finished charts above its sections and
 // its table (`charts`, core/chartprops.py: the growth plan's): loaded only on such a page, so a list without charts never
 // loads the chart library.
@@ -93,7 +93,7 @@ export interface ListRow {
 /** `wide`: it holds the table's longest words (a reason, a question), so it is given room before the others. */
 export interface ListColumn { key: string; label: string; numeric?: boolean; phone?: boolean; folded?: boolean; wide?: 'some' | 'long'; sort?: ColumnSort }
 
-/** A group of the table's rows drawn as a plate of its own (Live values: one per device): its title, chips beside it
+/** A group of the table's rows drawn as a plate of its own (Live sensor values: one per device): its title, chips beside it
  *  (each a word), a meta line, and the keys of its rows in `table.rows` (every row in one group; the columns shared). */
 export interface ListGroup {
   key: string;

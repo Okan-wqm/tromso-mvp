@@ -108,7 +108,7 @@ class OverviewPageTests(OverviewTestCase):
         url = reverse('hr:production_overview')
         page = self.client.get(url, {'week': MONDAY.isoformat()})
         self.assertEqual([r.employee for r in page.context['overview'].rows], [self.in_a])
-        self.assertEqual((page.context['title'], page.context['eyebrow']), ('Team overview', 'Time & attendance'))
+        self.assertEqual((page.context['title'], page.context['eyebrow']), ('Production planned hours', 'Time & attendance'))
         for query in ({'department': token(self.dept_b)}, {'q': 'Bravo'}, {'week': 'nonsense', 'page': 'x'}):
             rows = self.client.get(url, query).context['overview'].rows
             self.assertEqual({r.employee.last_name for r in rows} - {'Alfa'}, set(), query)
@@ -122,7 +122,7 @@ class OverviewPageTests(OverviewTestCase):
         response = self.client.get(reverse('hr:production_overview'))
         shown = [entry['label'] for section in response.context['rail_sections'] for group in section['groups']
                  for entry in group['entries']]
-        self.assertIn('Team overview', shown)
+        self.assertIn('Production planned hours', shown)
 
 
 def walk(node):
@@ -212,7 +212,7 @@ class OrgChartTests(OverviewTestCase):
         page = self.client.get(reverse('hr:orgchart'))
         self.assertContains(page, 'Payables')
         self.assertNotContains(page, 'Hatchery A')
-        self.assertEqual((page.context['title'], page.context['eyebrow']), ('Organization chart', 'HR dashboard'))
+        self.assertEqual((page.context['title'], page.context['eyebrow']), ('Office organization chart', 'People'))
 
     def test_the_production_box_links_to_the_production_chart_only_for_who_may_open_it(self):
         target = reverse('hr:production_orgchart')
@@ -229,7 +229,7 @@ class OrgChartTests(OverviewTestCase):
         page = self.client.get(reverse('hr:production_orgchart'))
         self.assertContains(page, 'Hatchery A')
         self.assertNotContains(page, 'Finance')
-        self.assertEqual((page.context['title'], page.context['eyebrow']), ('Organization chart', 'People'))
+        self.assertEqual((page.context['title'], page.context['eyebrow']), ('Production organization chart', 'People'))
         self.client.force_login(user('office', 'view_officedepartment', group='Office reader role'))
         self.assertEqual(self.client.get(reverse('hr:production_orgchart')).status_code, 403)
 

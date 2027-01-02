@@ -238,7 +238,7 @@ class SettingsAccessTests(SettingsTestCase):
         response = self.client.get(reverse('home'))
         shown = [entry['label'] for section in response.context['rail_sections'] for group in section['groups']
                  for entry in group['entries']]
-        self.assertIn('Scheduling settings', shown)
+        self.assertIn('Shift planning settings', shown)
         self.assertNotIn('Shifts', shown)
         self.assertNotIn('Holidays', shown)
         page = self.client.get(reverse('hr:schedulingsettings_list'))

@@ -5,6 +5,7 @@ import { label, required } from './dom.js';
 import { bindCards } from './cards.js';
 import { bindFilters } from './filters.js';
 import { bindMenus } from './menu.js';
+import { bindFind } from './menufind.js';
 import { bindPanel } from './panel.js';
 import { bindScrolls } from './scrolls.js';
 
@@ -47,7 +48,19 @@ function setMobileOpen(open: boolean): void {
   root.toggleAttribute('data-nav-open-mobile', open);
   scrim.hidden = !open;
   openButton.setAttribute('aria-expanded', String(open));
-  if (open) rail.querySelector<HTMLElement>('a, button')?.focus();
+  if (open) {
+    inSight();
+    rail.querySelector<HTMLElement>('a, button')?.focus();
+  }
+}
+
+/** The line of the page the person is on, brought into the menu's own view: a long menu started at its top on every page. */
+function inSight(): void {
+  const list = rail.querySelector<HTMLElement>('.rail-nav');
+  const line = list?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!list || !line) return;
+  const [frame, at] = [list.getBoundingClientRect(), line.getBoundingClientRect()];
+  if (at.top < frame.top || at.bottom > frame.bottom) list.scrollTop += at.top - frame.top - (frame.height - at.height) / 2;
 }
 
 openButton.addEventListener('click', () => setMobileOpen(true));
@@ -111,8 +124,21 @@ document.addEventListener('keydown', (event) => {
   if (menu || sheet) event.preventDefault();      // the key is used: a panel under it stays open (panel.ts)
 });
 
-// The rail's folded parts (Setup): as the person left them.
+// The menu's parts stay as the person leaves them; the page's line is in sight; the search of every line.
 bindCollapses(document);
+inSight();
+void document.fonts.ready.then(inSight);       // a name may take its second line only in its own typeface
+bindFind(rail, () => {
+  if (phone.matches) { if (!root.hasAttribute('data-nav-open-mobile')) setMobileOpen(true); return; }
+  if (root.dataset.nav !== 'collapsed') return;
+  delete root.dataset.nav;                     // the narrow menu opens over the page while somebody searches, and is as it was after
+  root.toggleAttribute('data-nav-finding', true);
+}, () => {
+  if (!root.hasAttribute('data-nav-finding')) return;
+  root.removeAttribute('data-nav-finding');
+  nav.apply();
+  syncToggle();
+});
 bindPanel();
 // A row's and a page's further actions.
 bindMenus();

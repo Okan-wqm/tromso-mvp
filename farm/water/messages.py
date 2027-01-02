@@ -595,8 +595,8 @@ def waits_for(place):
 def sampled_every(intervals):
     """How often the farm samples what it is reminded of (farm/water/due.py intervals: {parameter: days})."""
     if not intervals:
-        return _('No parameter has a sampling interval (Reference data › Water freshness), so no unit is said to wait.')
-    return _('Units with fish and their loops, by the farm’s own intervals (Reference data › Water freshness): %(rules)s.') % {
+        return _('No parameter has a sampling interval (Reference data › Water value age limits), so no unit is said to wait.')
+    return _('Units with fish and their loops, by the farm’s own intervals (Reference data › Water value age limits): %(rules)s.') % {
         'rules': ', '.join(ngettext('%(label)s every day', '%(label)s every %(days)d days', days)
                            % {'label': parameters.get(code).short, 'days': days} for code, days in intervals.items())}
 

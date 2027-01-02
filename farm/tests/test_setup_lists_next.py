@@ -102,7 +102,7 @@ class SetupListsNextTests(FrozenClock, TestCase):
                 self.assertEqual({row['cells']['owner']['text'] for row in props['table']['rows']}, {'TT-01'})
                 # the unit is kept by the toolbar's form: a filter or a search stays on its points
                 self.assertIn({'name': 'unit', 'value': str(tank.pk)}, props['toolbar']['keep'])
-        # Water freshness and pH window scales have no search fields: a search keeps every row (their classic pages' too)
+        # Water value age limits and Monitoring card pH scales have no search fields: a search keeps every row (their classic pages' too)
         for name, route in ((name, route) for name, route in PAGES.items() if name not in ('setup-freshness', 'setup-phscales')):
             with self.subTest(page=name, search='none'):
                 props = self.held(name, route, {'q': 'zz-no-such-record'}, 'en')

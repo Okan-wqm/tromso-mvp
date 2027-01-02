@@ -201,7 +201,7 @@ def touched():
 
 
 def name_the_secret_file():
-    """sensors.W004: a broker's password file is named mqtt_... (sensors 0029); the name is written in Sensors › Connections."""
+    """sensors.W004: a broker's password file is named mqtt_... (sensors 0029); the name is written in Sensors › Sensor connections."""
     from sensors.models.connection import SECRET_FILE, Connection
     for row in Connection.objects.exclude(secret_file=''):
         if not re.fullmatch(SECRET_FILE, row.secret_file):

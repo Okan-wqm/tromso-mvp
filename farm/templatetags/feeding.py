@@ -123,7 +123,7 @@ def _pips(done, planned, coming):
 @dataclass(frozen=True)
 class DayMeals:
     """A batch line's meals of the day: the ONE count and the ONE wording of them wherever they are said, the meal board
-    in both looks and Operations › Monitoring's card (monitor-design-2 REVIEW-2 R2-L2, the coordinator's decision of
+    in both looks and Operations › Monitoring screen's card (monitor-design-2 REVIEW-2 R2-L2, the coordinator's decision of
     2026-12-07, amended by REVIEW-3 R3-H1 on 2026-12-11: a count belongs to the fish it counts). `meals`: the meals the
     line's OWN fish were fed that day (ShareDay.fed_meals: every feeding split to its batch, a record that does not
     say counting as one), never capped at the plan, never only those fed while the line had a ration, never another

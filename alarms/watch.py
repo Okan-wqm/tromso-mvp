@@ -107,9 +107,40 @@ class Watch:
         }[self.reason] % words
 
     @property
+    def short(self):
+        """The same in a few words, for the one line every page has at its top (core/ui.py `watch_item`), which leads to where
+        `said` stands in full; '' while the alarms are checked and sent."""
+        if self.checked:
+            return ''
+        count = self.row.undeliverable if self.row is not None else 0
+        return {
+            SENDER: _('Alarm notifications are NOT sent'),
+            UNDELIVERABLE: ngettext('%(count)s critical notification NOT delivered', '%(count)s critical notifications NOT delivered',
+                                    count) % {'count': count},
+            FAILING: _('Part of the alarms is NOT checked'),
+        }.get(self.reason) or _('Alarms are NOT being checked')
+
+    @property
     def error(self):
         """The worker's last error as it may be shown ('' for none): a row written before `error_said` is cleaned too."""
         return error_said(self.row.last_error) if self.row is not None else ''
+
+
+KEPT = 'alarms.watch.state'
+
+
+def kept():
+    """`state()` for what every open page asks (the line at the top of each: core/ui.py), kept as long as the count of the alarms
+    beside it (settings.ATTENTION_CACHE_SECONDS), so a farm's pages ask the database once in that time."""
+    from django.core.cache import cache
+
+    seconds = settings.ATTENTION_CACHE_SECONDS
+    found = cache.get(KEPT) if seconds else None
+    if found is None:
+        found = state()
+        if seconds:
+            cache.set(KEPT, found, seconds)
+    return found
 
 
 def state(name=None):

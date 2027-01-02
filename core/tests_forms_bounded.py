@@ -4,6 +4,7 @@ import copy
 from decimal import Decimal
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 from django.utils import translation
 
@@ -42,6 +43,14 @@ class BoundedFormsTests(SimpleTestCase):
         self.assertEqual(bounds(board, 'distance_m'), ('0.5', '20'))
         self.assertEqual(board.fields['distance_m'].widget.attrs.get('step'), '0.1')
         self.assertEqual(bounds(SiteForm(), 'lokalitetsnummer'), (10000, 99999))
+
+    def test_a_figure_its_column_refuses_never_reaches_a_forms_own_rules(self):
+        """A draft trial of thirty digits' days: the last day was worked out before the record was checked."""
+        from monitoring.forms import MonitorBoardForm
+        for form, name, most in ((MonitorBoardForm(), 'refresh_seconds', 600), (MonitorBoardForm(), 'screen_inches', 150)):
+            with self.subTest(field=name):
+                self.assertRaises(ValidationError, form.fields[name].clean, str(most + 1))
+                form.fields[name].clean(str(most))
 
 
 def below_nought(model, name):

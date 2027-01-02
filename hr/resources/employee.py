@@ -18,7 +18,7 @@ STATUSES = [('current', _('Working here')), ('starts', _('Not started yet')), ('
 
 
 class EmployeeResource(Resource):
-    """The Team list. A person reaches only the people of their own team (hr.scope.team) unless they hold Everyone:
+    """Office people and Production people. A person reaches only the people of their own team (hr.scope.team) unless they hold Everyone:
     the rule is `scoped`, so the list, a person's page, their edit and the placement they are given are all of the
     team, whatever the address. Read gives the read page; only Create and Edit give the form. There is no delete: a
     person who leaves gets a last day. Every write is hr.services' (add_employee, change_employee, which hands a last day

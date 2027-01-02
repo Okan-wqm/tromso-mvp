@@ -13,6 +13,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from core import sealing
+from core.testing import NoMidnightInside
 from farm import withdrawal_gate
 from farm.feeding import read as feeding_read
 from farm.handling import check
@@ -194,7 +195,7 @@ def system_book(stock):
 
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
-class PastCellWeightTests(TestCase):
+class PastCellWeightTests(NoMidnightInside, TestCase):
     """X's third tank was in the cell until yesterday (PastCellStayTests' world), its fish fed there yesterday by X's table,
     and is open today: today's weight is one for everybody, and nothing is said of a day inside the cell."""
 

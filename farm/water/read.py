@@ -50,7 +50,7 @@ The functions, by what they answer:
   that day (SpeciesBook, from the stock ledger); a loop's sample is judged for every unit of the loop, and a
   piece of equipment's for every unit of the systems it serves. The latest values are judged for today's fish.
 
-Live values (farm/water/sources.py: the sensors) join the samples here and nowhere else. A value of any source is an
+Live sensor values (farm/water/sources.py: the sensors) join the samples here and nowhere else. A value of any source is an
 `Observation`: where (a point), when, from what (`Origin`: manual, lab, a sensor on the point, the system's sensor) and,
 for a live value, how long it stays fresh. `latest` picks per point and per parameter, each on its own, in the owner's
 order (A9, which replaced A1): the newest of the point's OWN fresh values, a sensor's on the point (the primary before a

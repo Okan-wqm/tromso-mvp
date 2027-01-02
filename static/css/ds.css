@@ -35,6 +35,7 @@
 .ui-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-h1); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .ui-head-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
 .ui-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+.ui-head-actions + .ui-head-actions { margin-left: 0; }
 @media (max-width: 639px) {
   .ui-head h1 { font-size: var(--fs-wordmark); }
   .ui-head-actions { margin-left: 0; }
@@ -941,6 +942,8 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-notice[data-tone="critical"] { background: var(--crit-tint); color: var(--crit-text); box-shadow: inset 4px 0 0 var(--crit); }
 .ui-notice[data-tone="critical"] > .icon { color: var(--crit); }
 .ui-notice-body { flex: 1; min-width: 0; }
+.ui-notice-body > p { margin: 0; }
+.ui-notice-body > p + p { margin-top: var(--space-2); }
 .ui-notice-title { display: block; font-weight: 600; }
 .ui-notice-items { margin: var(--space-1) 0 0; padding-left: 1.2em; }
 .ui-notice > .icon-button { width: 32px; height: 32px; margin: -6px -6px -6px 0; border-color: transparent; color: inherit; }

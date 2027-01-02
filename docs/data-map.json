@@ -4805,7 +4805,6 @@
         "core/test_two_meanings.py",
         "core/test_world.py",
         "core/tests_data_access.py",
-        "core/tests_matrix_notes.py",
         "core/tests_newlook_lists.py",
         "core/tests_newlook_reads.py",
         "core/tests_read_page.py",
@@ -9141,7 +9140,6 @@
         "core/test_languages.py",
         "core/tests_account_mail.py",
         "core/tests_matrix_notes.py",
-        "core/tests_workspaces.py",
         "farm/tests/test_bound_text.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",
@@ -32175,6 +32173,7 @@
         "core/test_world.py",
         "core/tests_log_numbers.py",
         "core/tests_log_words.py",
+        "core/tests_menu.py",
         "core/tests_rev.py",
         "core/tests_scope.py",
         "core/tests_sealing.py",
@@ -37107,7 +37106,8 @@
             "reports",
             "sensors",
             "sensors-ingest/src",
-            "templates"
+            "templates",
+            "ui"
           ],
           "shown_at": [
             "the read page of units",
@@ -37126,7 +37126,8 @@
             "monitoring/widgets/next",
             "reports",
             "sensors",
-            "templates"
+            "templates",
+            "ui"
           ],
           "unread": "",
           "unseen": ""
@@ -38060,6 +38061,7 @@
         "core/tests_deleted.py",
         "core/tests_find.py",
         "core/tests_log_names.py",
+        "core/tests_pagesays.py",
         "core/tests_ready_roles.py",
         "core/tests_record_history.py",
         "core/tests_rev.py",
@@ -45732,7 +45734,7 @@
           "why": ""
         }
       },
-      "note": "A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open longer than Scheduling settings' limit is a forgotten clock-out, closed on the Attendance page. The Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and void_presence.",
+      "note": "A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open longer than Shift planning settings' limit is a forgotten clock-out, closed on the Attendance page. The Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and void_presence.",
       "forms": [
         {
           "form": "AttendanceRecordForm",
@@ -51100,8 +51102,8 @@
         "hr/tests/test_hardening.py",
         "hr/tests/test_leave.py",
         "hr/tests/test_leave_impact.py",
+        "hr/tests/test_leave_types_linked.py",
         "hr/tests/test_manager_rights.py",
-        "hr/tests/test_menu_access.py",
         "hr/tests/test_on_shift.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_overview_chart.py",
@@ -55049,7 +55051,7 @@
           "why": ""
         }
       },
-      "note": "Written when a file is saved on the Library tab; what the search finds and what AI agents will read.",
+      "note": "Written when a file is saved on the Document library tab; what the search finds and what AI agents will read.",
       "forms": [],
       "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
       "soft_delete": false,
@@ -56004,6 +56006,7 @@
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch12b.py",
+        "farm/tests/test_e2e_ch12b.py",
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_source.py",
         "knowledge/tests/test_citation.py",

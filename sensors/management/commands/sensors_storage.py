@@ -74,7 +74,7 @@ class Command(BaseCommand):
                                   f'too old received in the last {minutes} min (each kept whole as a dead letter, the '
                                   f'newest {last:%Y-%m-%d %H:%M} UTC): their readings are not stored')
             raise CommandError(f'{len(found)} device(s) or topic(s) send readings older than the late limit '
-                               '(Sensors › Dead letters, reason "Older than the late limit").')
+                               '(Sensors › Sensor messages not stored, reason "Older than the late limit").')
         self.stdout.write(f'ok    no message refused as too old in the last {minutes} min')
 
     def measure(self, days):

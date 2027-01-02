@@ -1,4 +1,4 @@
-// The monitoring wall of FITTED cards (Operations › Monitoring with ?wall=1 and a template that has a measure): it cuts
+// The monitoring wall of FITTED cards (Operations › Monitoring screen with ?wall=1 and a template that has a measure): it cuts
 // the screen under the band into columns and rows of equal cells by the one slot rule (frontend/wall/slots.ts), and
 // turns the pages when there are more cards than cells. It sets custom properties and attributes on the grid through
 // the CSSOM, never a style attribute in markup (the Content-Security-Policy), and never touches a card: the grid's

@@ -125,7 +125,7 @@ def _links(request, rows):
 
 @permission_required(VIEW, raise_exception=True)
 def harvests(request):
-    """Operations › Harvest › Harvested: one row per harvest, the book against the scale, totals per batch
+    """Operations › Harvest › Harvests: one row per harvest, the book against the scale, totals per batch
     and per site of the rows the filters choose, in the last twelve months unless asked otherwise (`_period`)."""
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
     every, choices, everything = _filtered(params, request)

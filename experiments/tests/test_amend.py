@@ -2,6 +2,7 @@
 diet's assignment row ended and written through the farm's own assignments, the figures bounded by the days; the farm's
 `assignments.end`; and the two dialogs."""
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import IntegrityError, transaction
@@ -12,7 +13,7 @@ from django.utils.formats import date_format
 
 from core.dates import day_name
 from core.models import AuditLog, Profile
-from core.testing import DialogPages, NoMidnightInside, one_moment
+from core.testing import DialogPages, NoMidnightInside, database_now, one_moment
 from farm.feeding import assignments
 from farm.models import FeedingProtocol, ProtocolAssignment, Tank
 from farm.stock import services as stock_services
@@ -370,7 +371,8 @@ class DietMovedBeforeItBeganTests(StartTestCase):
         with connection.cursor() as cursor:                                             # its first day has come: never again
             cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')    # a table with pending deferred checks cannot be altered
             cursor.execute('ALTER TABLE experiment_replicate_units DISABLE TRIGGER trg_experiment_replicate_units_frozen')
-            ReplicateUnit.objects.filter(pk=row.pk).update(from_on=self.today - timedelta(days=1))      # yesterday: come on both clocks
+            # today on the database's clock, which the trigger reads (the site's zone is UTC): the run's own may be a day ahead
+            ReplicateUnit.objects.filter(pk=row.pk).update(from_on=database_now().astimezone(ZoneInfo('UTC')).date())
             cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
             cursor.execute('ALTER TABLE experiment_replicate_units ENABLE TRIGGER trg_experiment_replicate_units_frozen')
         with self.assertRaises(IntegrityError), transaction.atomic():

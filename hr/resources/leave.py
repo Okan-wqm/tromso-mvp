@@ -22,7 +22,7 @@ TABS = [('pending', _('Pending')), ('approved', _('Approved')), ('rejected', _('
 
 
 class LeaveTypeResource(Resource):
-    """The kinds of leave (a hidden menu entry, reached from Scheduling settings): owner data, none seeded."""
+    """The kinds of leave (a hidden menu entry, reached from Shift planning settings): owner data, none seeded."""
 
     model = LeaveType
     form_class = LeaveTypeForm
@@ -49,7 +49,7 @@ class LeaveTypeResource(Resource):
 
 
 class LeaveAllowanceResource(services.PersonFirst, Resource):
-    """Extra leave days of a person in a year (a hidden menu entry, reached from Scheduling settings and the person's page):
+    """Extra leave days of a person in a year (a hidden menu entry, reached from Shift planning settings and the person's page):
     what was carried over, or given on top. Whose leave of which type is the holders of Everyone's to read, so the tab is
     theirs alone: anyone else finds no rows and no person to choose."""
 

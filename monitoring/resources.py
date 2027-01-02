@@ -1,5 +1,5 @@
 """The monitoring tabs on top of core.crud: Setup › Facility structure › Monitoring boards (the boards of the Monitoring
-page, with their cards saved as a list on a tab of their own) and Setup › Reference data › Card templates and Card
+page, with their cards saved as a list on a tab of their own) and Setup › Reference data › Monitoring card templates and Card
 template rules (what a card holds, and which unit's card gets which; monitoring/cards/) and pH window scales (the two
 ends of a card's pH window, per water type)."""
 from django.contrib import messages
@@ -273,7 +273,7 @@ class CardTemplateAssignmentResource(Resource):
 
     @classmethod
     def list_rows(cls, view, objects, context):
-        """Card template rules (monitoring/rule_list.html), in the ladder's order: what a rule is for and its template; the
+        """Monitoring card rules (monitoring/rule_list.html), in the ladder's order: what a rule is for and its template; the
         global rule is never deleted."""
         from django.utils.translation import gettext
 
@@ -298,7 +298,7 @@ class CardTemplateAssignmentResource(Resource):
 
 
 class PhWindowScaleResource(Resource):
-    """Setup › Reference data › pH window scales: per water type, the two ends of the pH window on the monitoring cards
+    """Setup › Reference data › Monitoring card pH scales: per water type, the two ends of the pH window on the monitoring cards
     (owner decision 15): one row each, seeded, changed only."""
 
     model = PhWindowScale

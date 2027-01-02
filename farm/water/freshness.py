@@ -39,7 +39,7 @@ class Missing(LookupError):
     """A water parameter has no freshness row: its values can be judged neither fresh nor stale."""
 
     def __init__(self, code):
-        super().__init__(f'The water parameter {code!r} has no freshness row (Setup › Reference data › Water freshness): '
+        super().__init__(f'The water parameter {code!r} has no freshness row (Setup › Reference data › Water value age limits): '
                          f'its values cannot be judged fresh or stale. The rows are seeded by the migrations and never '
                          f'deleted; restore the database from its backup.')
         self.code = code

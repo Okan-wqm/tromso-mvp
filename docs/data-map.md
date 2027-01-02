@@ -414,7 +414,7 @@ Whether the part of the program that watches for alarms is running, and when it 
 | pid | integer | yes |  | system: the alarm worker, on the database clock | machine: which process holds the lock: for whoever runs the server, in the database viewer |  |
 | started_at | timestamp with time zone |  |  | system: the alarm worker, on the database clock | alarms | alarms |
 | heartbeat_at | timestamp with time zone |  |  | system: the alarm worker, on the database clock | machine: the worker’s own sign of life between two passes: the pages judge by the last pass |  |
-| last_pass_at | timestamp with time zone | yes |  | system: the alarm worker, on the database clock | alarms | alarms |
+| last_pass_at | timestamp with time zone | yes |  | system: the alarm worker, on the database clock | alarms, farm/water | alarms, farm/water |
 | last_ok_pass_at | timestamp with time zone | yes |  | system: the alarm worker, on the database clock | alarms | alarms |
 | last_pass_ms | integer | yes |  | system: the alarm worker, on the database clock | alarms | alarms |
 | failed_steps | varchar(300) |  |  | system: the alarm worker, on the database clock | alarms, alarms/management/commands | alarms |
@@ -559,7 +559,7 @@ The links a deletion cut on records that stayed, kept so that a restore can put 
 | id | bigint |  |  | system: primary key |  |  |
 | entity_type | varchar(100) |  |  | system: written by core.softdelete.execute when a delete clears the link | core | core |
 | entity_id | varchar(64) |  |  | system: written by core.softdelete.execute when a delete clears the link | core | core |
-| link | varchar(100) |  |  | system: written by core.softdelete.execute when a delete clears the link | alarms, config, core, core/database, crud, experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr/resources, inventory, knowledge/models, knowledge/resources, mail, monitoring, sensors, sensors-ingest/src, tasks, templates | alarms, config, core, core/database, crud, experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr/resources, inventory, knowledge/resources, mail, monitoring, sensors, tasks, templates |
+| link | varchar(100) |  |  | system: written by core.softdelete.execute when a delete clears the link | alarms, config, core, core/database, crud, experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr/resources, inventory, knowledge/models, knowledge/resources, mail, monitoring, reports/templatetags, sensors, sensors-ingest/src, tasks, templates, ui | alarms, config, core, core/database, crud, experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr/resources, inventory, knowledge/resources, mail, monitoring, reports/templatetags, sensors, tasks, templates, ui |
 | target_type | varchar(100) |  |  | system: written by core.softdelete.execute when a delete clears the link | core | core |
 | target_id | varchar(64) |  |  | system: written by core.softdelete.execute when a delete clears the link | core | core |
 | deleted_at | timestamp with time zone |  |  | system: author, time, version or delete mark |  |  |
@@ -1110,7 +1110,7 @@ A group of fish that came in together: species, origin, supplier and year class.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › batches
 - **forms**: `BatchDetailsForm`, `BatchInputForm`, `OpeningBalanceForm`
 - **constraints**: uq_batches_code (unique: code); chk_batches_code (check); chk_batches_stage (check); chk_batches_origin (check); chk_batches_supplier (check); chk_batches_provenance (check); chk_batches_origin_provenance (check); chk_batches_medicine_before (check); chk_batches_year_class (check); chk_batches_harvest_after_input (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_already.py` and 63 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_already.py` and 64 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1491,7 +1491,7 @@ The feeds the farm uses: the maker, the pellet, the analysis and the price.
 | price_per_kg | numeric(10, 2) | yes |  | FeedForm › Price and notes | farm, farm/resources | the read page of feeds, farm, farm/resources |
 | currency | varchar(3) |  |  | FeedForm › Price and notes | farm, farm/resources, inventory | the read page of feeds, farm, farm/resources, inventory |
 | notes | varchar(2000) |  |  | FeedForm › Price and notes | farm/feeding, farm/resources, inventory | the read page of feeds, farm/feeding, farm/resources |
-| lead_time_days | smallint | yes |  | FeedForm › Price and notes | farm/models | the read page of feeds |
+| lead_time_days | smallint | yes |  | FeedForm › Price and notes | farm/models, inventory | the read page of feeds, inventory |
 
 <a id="farmhandlingacknowledgement"></a>
 ### farm.HandlingAcknowledgement (`handling_acknowledgements`)
@@ -1557,7 +1557,7 @@ The planned harvests and transports: which fish, which day, how many, where they
 | slaughter_on | date | yes |  | HandlingPlanItemForm › Plan | farm, farm/harvest, reports/compute | the read page of planned harvests and transports, farm, farm/harvest, reports/compute |
 | unit_id | uuid |  | tanks (DO_NOTHING) | HandlingPlanItemForm › Plan | farm, farm/handling, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports/compute | the read page of planned harvests and transports, farm, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, reports/compute |
 | batch_id | uuid |  | batches (PROTECT) | HandlingPlanItemForm › Plan | farm, farm/handling, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports/compute | the read page of planned harvests and transports, farm, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, reports/compute |
-| planned_count | integer | yes |  | HandlingPlanItemForm › Plan | farm, farm/harvest, farm/health, farm/stock | the read page of planned harvests and transports, farm, farm/harvest, farm/health, farm/stock |
+| planned_count | integer | yes |  | HandlingPlanItemForm › Plan | farm, farm/harvest, farm/health, farm/resources, farm/stock | the read page of planned harvests and transports, farm, farm/harvest, farm/health, farm/resources, farm/stock |
 | planned_kg | numeric(14, 3) | yes |  | HandlingPlanItemForm › Plan | farm, farm/harvest, farm/resources, reports/compute | the read page of planned harvests and transports, farm, farm/harvest, farm/resources, reports/compute |
 | facility_id | uuid | yes | slaughter_facilities (PROTECT) | HandlingPlanItemForm › Plan | farm, farm/harvest, farm/models, farm/resources, farm/stock, reports/compute | the read page of planned harvests and transports, farm, farm/harvest, farm/resources, farm/stock, reports/compute |
 | destination_unit_id | uuid | yes | tanks (SET_NULL) | HandlingPlanItemForm › Plan | farm, farm/harvest, farm/resources, farm/stock | the read page of planned harvests and transports, farm, farm/harvest, farm/resources, farm/stock |
@@ -1970,7 +1970,7 @@ One closed day of one temperature probe: the mean temperature and how much of th
 | hours_needed | smallint |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 | hold_seconds | integer |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 | counts | boolean |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | config, core, core/database, farm, farm/health, farm/management/commands, farm/water, hr, inventory, reports/compute, sensors, sensors-ingest/src, tasks | config, core, core/database, farm, farm/health, farm/water, hr, inventory, reports/compute, sensors, tasks |
-| how | varchar(12) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/management/commands, farm/stock, farm/water, reports, reports/compute, sensors-ingest/src, tasks | farm, farm/stock, farm/water, reports, reports/compute, tasks |
+| how | varchar(12) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | alarms, config, core, core/templatetags, experiments, farm, farm/harvest, farm/health, farm/management/commands, farm/resources, farm/stock, farm/water, hr, inventory, monitoring, reports, reports/compute, sensors, sensors-ingest/src, tasks, ui | alarms, config, core, core/templatetags, experiments, farm, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr, inventory, monitoring, reports, reports/compute, sensors, tasks, ui |
 | note | varchar(500) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water | farm/water |
 | voided_at | timestamp with time zone | yes |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/management/commands, farm/water, sensors | farm, farm/water, sensors |
 | voided_by_id | integer | yes | auth_user (PROTECT) | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/feeding, farm/stock, farm/water | farm, farm/feeding, farm/stock, farm/water |
@@ -2111,7 +2111,7 @@ The farm’s sites, on land or at sea: address, site number, form of production 
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 202 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 203 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2483,7 +2483,7 @@ The units fish are held in: tanks, ponds and cages, with their measures, water a
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › tanks
 - **forms**: `TankForm`
 - **constraints**: uq_tanks_code_live (unique: code); uq_tanks_regulatory_unit_id_live (unique: production_department, regulatory_unit_id); chk_tanks_kind (check); chk_tanks_status (check); chk_tanks_water_type (check); chk_tanks_water_origin (check); chk_tanks_shape_by_kind (check); chk_tanks_material_by_kind (check); chk_tanks_pond_type_by_kind (check); chk_tanks_liner_type_by_kind (check); chk_tanks_water_source_by_kind (check); chk_tanks_cage_type_by_kind (check); chk_tanks_frame_type_by_kind (check); chk_tanks_net_material_by_kind (check); chk_tanks_tank_required (check); chk_tanks_pond_required (check); chk_tanks_cage_required (check); chk_tanks_diameter_by_shape (check); chk_tanks_length_by_shape (check); chk_tanks_stated_volume_m3_by_shape (check); chk_tanks_width_by_shape (check); chk_tanks_square_sides (check); chk_tanks_long_side_first (check); chk_tanks_water_depth (check); chk_tanks_max_depth (check); chk_tanks_liner_by_pond_type (check); chk_tanks_liner_thickness (check); chk_tanks_submersion (check); chk_tanks_diameter_range (check); chk_tanks_length_range (check); chk_tanks_width_range (check); chk_tanks_stated_volume_m3_range (check); chk_tanks_depth_range (check); chk_tanks_surface_area_m2_range (check); chk_tanks_max_depth_range (check); chk_tanks_mesh_size_mm_range (check); chk_tanks_max_submersion_depth_range (check); chk_tanks_max_density_kg_m3_range (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 166 more
+- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 167 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -3323,7 +3323,7 @@ One person’s plan for one day: the shift they start that day, or none for plan
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | employee_id | uuid |  | employees (PROTECT) | ShiftAssignmentForm › Details | hr, hr/models, hr/resources | the read page of plans, hr, hr/resources |
 | day | date |  |  | ShiftAssignmentForm › Details | hr, hr/models, hr/resources | the read page of plans, hr, hr/resources |
-| shift_id | uuid | yes | shifts (PROTECT) | ShiftAssignmentForm › Details | alarms, hr, hr/models, hr/resources | the read page of plans, alarms, hr, hr/resources |
+| shift_id | uuid | yes | shifts (PROTECT) | ShiftAssignmentForm › Details | hr, hr/models, hr/resources | the read page of plans, hr, hr/resources |
 | note | varchar(200) |  |  | ShiftAssignmentForm › Details | hr, hr/resources | hr, hr/resources |
 
 <a id="hrshift"></a>
@@ -3357,7 +3357,7 @@ The shift patterns of the roster: a start and an end on the wall clock of the si
 | ends_at | time |  |  | ShiftForm › Details | alarms, hr, hr/models, hr/resources | the read page of shifts, alarms, hr, hr/resources |
 | break_minutes | smallint |  |  | ShiftForm › Details | hr, hr/models, hr/resources | the read page of shifts, hr, hr/resources |
 | grace_minutes | smallint |  |  | ShiftForm › Details | hr, hr/resources | the read page of shifts, hr, hr/resources |
-| tone | smallint |  |  | ShiftForm › Details | config, core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, sensors, templates, ui | the read page of shifts, config, core, core/templatetags, farm, hr, hr/resources, inventory, monitoring/cards, monitoring/widgets, reports, sensors, templates, ui |
+| tone | smallint |  |  | ShiftForm › Details | config, core, core/templatetags, hr, hr/resources, monitoring/cards, monitoring/widgets, reports, sensors, templates, ui | the read page of shifts, config, core, core/templatetags, hr, hr/resources, monitoring/cards, monitoring/widgets, reports, sensors, templates, ui |
 | status | varchar(10) |  |  | ShiftForm › Details | config, hr, hr/resources | the read page of shifts, config, hr, hr/resources |
 
 <a id="hrworkingtimegroup"></a>
@@ -4349,7 +4349,7 @@ The reports and notices to the authorities, drafts and filed ones, with who file
 | situation | varchar(2000) |  |  | ReportForm › What happened | reports, reports/compute | reports, reports/compute |
 | measures | varchar(2000) |  |  | ReportForm › What happened | reports, reports/compute, sensors-ingest/src | reports, reports/compute |
 | corrects_id | uuid | yes | regulatory_reports (PROTECT) | system: set when a correction of a filed report is started | core/management/commands, reports, reports/compute | reports, reports/compute |
-| submitted_at | timestamp with time zone | yes |  | SubmitForm | reports, reports/compute | reports, reports/compute |
+| submitted_at | timestamp with time zone | yes |  | SubmitForm | reports, reports/compute, reports/templatetags | reports, reports/compute, reports/templatetags |
 | submitted_by_id | integer | yes | auth_user (PROTECT) | system: the person who recorded the filing | reports | reports |
 | channel | varchar(20) |  |  | SubmitForm | reports | reports |
 | reference | varchar(200) |  |  | SubmitForm | reports | reports |
@@ -4696,7 +4696,7 @@ Messages from sensor devices that could not be stored, kept as evidence and coun
 | payload_sha256 | varchar(64) |  |  | computed: what the ingest service could not store, counted | sensors-ingest/src |  |
 | payload | bytea |  |  | system: not editable: set by the code | sensors, sensors-ingest/src, sensors/models | sensors |
 | payload_len | integer |  |  | computed: what the ingest service could not store, counted | sensors, sensors-ingest/src | sensors |
-| count | integer |  |  | computed: what the ingest service could not store, counted | alarms, config, core, core/database, core/management/commands, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, farm/water, hr, hr/resources, inventory, knowledge, knowledge/models, knowledge/resources, mail, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute, sensors, sensors-ingest/src, sensors/management/commands, tasks, templates | alarms, config, core, core/database, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr, hr/resources, inventory, knowledge, knowledge/resources, mail, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute, sensors, tasks, templates |
+| count | integer |  |  | computed: what the ingest service could not store, counted | alarms, config, core, core/database, core/management/commands, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, farm/water, hr, hr/resources, inventory, knowledge, knowledge/models, knowledge/resources, mail, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute, sensors, sensors-ingest/src, sensors/management/commands, tasks, templates, ui | alarms, config, core, core/database, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr, hr/resources, inventory, knowledge, knowledge/resources, mail, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute, sensors, tasks, templates, ui |
 | first_at | timestamp with time zone |  |  | computed: what the ingest service could not store, counted | sensors, sensors-ingest/src | sensors |
 | last_at | timestamp with time zone |  |  | computed: what the ingest service could not store, counted | messaging, sensors, sensors-ingest/src, sensors/management/commands, sensors/models | messaging, sensors |
 | resolved_at | timestamp with time zone | yes |  | system: set when a person marks it resolved | sensors, sensors-ingest/src | sensors |
@@ -4903,7 +4903,7 @@ One stored value of a channel at the device's time: the hypertable `sensors_read
 - **how it works**: A TimescaleDB hypertable; left out of the database viewer (billions of rows).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: left out on purpose (config/database.py)
 - **constraints**: chk_sensors_reading_value (check); chk_sensors_reading_quality (check); chk_sensors_reading_run (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 19 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 20 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -5081,7 +5081,7 @@ The jobs to do on the farm: what, where, by when, and whether each is open, in p
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Tasks › tasks
 - **forms**: `TaskForm`
 - **constraints**: chk_tasks_one_place (check); chk_tasks_title (check); chk_tasks_category (check); chk_tasks_record (check); chk_tasks_priority (check); chk_tasks_status (check); chk_tasks_started (check); chk_tasks_in_progress_started (check); chk_tasks_open_not_started (check); chk_tasks_done (check); chk_tasks_cancelled (check); chk_tasks_occurrence (check); uq_tasks_series_occurrence (unique: series, occurrence_date)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_formpanels.py` and 31 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_formpanels.py` and 32 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

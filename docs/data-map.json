@@ -3968,10 +3968,12 @@
           "how": "system",
           "why": "the alarm worker, on the database clock",
           "read_by": [
-            "alarms"
+            "alarms",
+            "farm/water"
           ],
           "shown_at": [
-            "alarms"
+            "alarms",
+            "farm/water"
           ],
           "unread": "",
           "unseen": ""
@@ -6168,10 +6170,12 @@
             "knowledge/resources",
             "mail",
             "monitoring",
+            "reports/templatetags",
             "sensors",
             "sensors-ingest/src",
             "tasks",
-            "templates"
+            "templates",
+            "ui"
           ],
           "shown_at": [
             "alarms",
@@ -6192,9 +6196,11 @@
             "knowledge/resources",
             "mail",
             "monitoring",
+            "reports/templatetags",
             "sensors",
             "tasks",
-            "templates"
+            "templates",
+            "ui"
           ],
           "unread": "",
           "unseen": ""
@@ -14318,6 +14324,7 @@
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_fix_seed_size_mix.py",
+        "farm/tests/test_harvest_pages_next.py",
         "farm/tests/test_health.py",
         "farm/tests/test_ledger_corrected.py",
         "farm/tests/test_lice_waiting.py",
@@ -19530,10 +19537,12 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm/models"
+            "farm/models",
+            "inventory"
           ],
           "shown_at": [
-            "the read page of feeds"
+            "the read page of feeds",
+            "inventory"
           ],
           "unread": "",
           "unseen": ""
@@ -20871,6 +20880,7 @@
             "farm",
             "farm/harvest",
             "farm/health",
+            "farm/resources",
             "farm/stock"
           ],
           "shown_at": [
@@ -20878,6 +20888,7 @@
             "farm",
             "farm/harvest",
             "farm/health",
+            "farm/resources",
             "farm/stock"
           ],
           "unread": "",
@@ -26940,22 +26951,48 @@
           "how": "computed",
           "why": "what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with",
           "read_by": [
+            "alarms",
+            "config",
+            "core",
+            "core/templatetags",
+            "experiments",
             "farm",
+            "farm/harvest",
+            "farm/health",
             "farm/management/commands",
+            "farm/resources",
             "farm/stock",
             "farm/water",
+            "hr",
+            "inventory",
+            "monitoring",
             "reports",
             "reports/compute",
+            "sensors",
             "sensors-ingest/src",
-            "tasks"
+            "tasks",
+            "ui"
           ],
           "shown_at": [
+            "alarms",
+            "config",
+            "core",
+            "core/templatetags",
+            "experiments",
             "farm",
+            "farm/harvest",
+            "farm/health",
+            "farm/resources",
             "farm/stock",
             "farm/water",
+            "hr",
+            "inventory",
+            "monitoring",
             "reports",
             "reports/compute",
-            "tasks"
+            "sensors",
+            "tasks",
+            "ui"
           ],
           "unread": "",
           "unseen": ""
@@ -30413,6 +30450,7 @@
         "core/tests_folded.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
+        "core/tests_lists.py",
         "core/tests_log_numbers.py",
         "core/tests_log_said.py",
         "core/tests_log_words.py",
@@ -38066,6 +38104,7 @@
         "core/tests_data_access.py",
         "core/tests_deleted.py",
         "core/tests_find.py",
+        "core/tests_lists.py",
         "core/tests_log_names.py",
         "core/tests_pagesays.py",
         "core/tests_ready_roles.py",
@@ -50315,14 +50354,12 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "alarms",
             "hr",
             "hr/models",
             "hr/resources"
           ],
           "shown_at": [
             "the read page of plans",
-            "alarms",
             "hr",
             "hr/resources"
           ],
@@ -50882,10 +50919,8 @@
             "config",
             "core",
             "core/templatetags",
-            "farm",
             "hr",
             "hr/resources",
-            "inventory",
             "monitoring/cards",
             "monitoring/widgets",
             "reports",
@@ -50898,10 +50933,8 @@
             "config",
             "core",
             "core/templatetags",
-            "farm",
             "hr",
             "hr/resources",
-            "inventory",
             "monitoring/cards",
             "monitoring/widgets",
             "reports",
@@ -64375,11 +64408,13 @@
           "why": "",
           "read_by": [
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "reports/templatetags"
           ],
           "shown_at": [
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "reports/templatetags"
           ],
           "unread": "",
           "unseen": ""
@@ -69648,7 +69683,8 @@
             "sensors-ingest/src",
             "sensors/management/commands",
             "tasks",
-            "templates"
+            "templates",
+            "ui"
           ],
           "shown_at": [
             "alarms",
@@ -69679,7 +69715,8 @@
             "reports/compute",
             "sensors",
             "tasks",
-            "templates"
+            "templates",
+            "ui"
           ],
           "unread": "",
           "unseen": ""
@@ -72459,6 +72496,7 @@
         "farm/tests/test_water_crossed.py",
         "knowledge/tests/test_extraction.py",
         "knowledge/tests/test_reading_limits.py",
+        "experiments/tests/test_confidential.py",
         "experiments/tests/test_overview.py",
         "monitoring/tests/test_bound_text.py",
         "monitoring/tests/test_next_pages.py",
@@ -75298,6 +75336,7 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_formpanels.py",
+        "core/tests_lists.py",
         "core/tests_logged_fields.py",
         "core/tests_panel_next.py",
         "core/tests_private_log.py",

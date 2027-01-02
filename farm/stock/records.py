@@ -45,7 +45,8 @@ def with_related(operations):
     return (operations.select_related('created_by', 'deleted_by', 'harvest_record__facility', 'harvest_record__transport',
                                       'escape_record', 'delivery_record', 'opening_balance')
             .prefetch_related(Prefetch('movements', StockMovement.objects.select_related(
-                'unit__production_department__site', 'batch__species', 'batch__supplier')), 'acknowledgements')
+                'unit__production_department__site', 'batch__species', 'batch__supplier')), 'acknowledgements',
+                'course_moves__treatment__medicine', 'course_moves__unit')
             .order_by('-date', '-created_at', '-pk'))
 
 

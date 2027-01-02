@@ -19,13 +19,25 @@ class Courses:
 
     def __init__(self):
         with sealing.system('test: the plain reading of every row'):
-            units = defaultdict(set)
+            units = defaultdict(dict)                          # treatment -> {unit: its first day there}
+            begun = dict(m.Treatment._base_manager.values_list('pk', 'start_date'))
             # a unit deleted since is as if the course had never been given there: what the program does (its deletion waits for
             # the fish held today, `held_reached`; what was over by then is forgotten with it, and a rule made longer finds it no more)
             gone = set(m.Tank._base_manager.filter(is_deleted=True).values_list('pk', flat=True))
             for treatment, unit in m.Treatment.units.through._base_manager.values_list('treatment_id', 'tank_id'):
                 if unit not in gone:
-                    units[treatment].add(unit)
+                    units[treatment][unit] = begun[treatment]
+            # a move of its fish in the middle of it: said to go on where they came to, given there from that day; said to stop, it
+            # was given for so many days to them
+            self.stopped = defaultdict(list)
+            for move in m.TreatmentMove._base_manager.select_related('operation', 'treatment'):
+                day, course = move.operation.date, move.treatment
+                if move.operation.is_deleted or not course.start_date <= day < course.end_date:
+                    continue
+                if not move.goes_on:
+                    self.stopped[course.pk].append((day - course.start_date).days + 1)
+                elif move.unit_id not in gone:
+                    units[course.pk][move.unit_id] = min(day, units[course.pk].get(move.unit_id, day))
             self.treatments = [(each, units[each.pk]) for each in m.Treatment._base_manager.filter(is_deleted=False)
                                if each.medicine_id or each.before_batch_id]
             self.rows = defaultdict(dict)                      # medicine -> {species or None: its row}
@@ -249,10 +261,10 @@ class Holds:
                         reached[batch][day].add(unit)
             else:
                 last = min(treatment.end_date, self.there(units))
-                for unit in units:
+                for unit, first in units.items():
                     for batch in self.came:
-                        for day in (treatment.start_date + index * DAY for index in range((last - treatment.start_date).days + 1)):
-                            if self.met(unit, batch, day) and (day == treatment.start_date
+                        for day in (first + index * DAY for index in range((last - first).days + 1)):
+                            if self.met(unit, batch, day) and (day == first
                                                                 or batch in self.books.came.get((unit, day), ())):
                                 reached[batch][day].add(unit)
             for batch, days in reached.items():
@@ -302,15 +314,16 @@ class Holds:
         return Cause(f'treatment:{treatment.pk}', batch, treatment.start_date, until, until, about, left, days_end,
                      frozenset(units), days)
 
-    @staticmethod
-    def _otherwise(row, treatment):
+    def _otherwise(self, row, treatment):
         if row.basis == 'vet' or treatment.before_batch_id is not None:
             return False
         if row.dose_value is not None and treatment.dose_unit == row.dose_unit and treatment.dose_value > row.dose_value:
             return True
-        long = treatment.bath_minutes if treatment.method in ('bath', 'dip') else (treatment.end_date - treatment.start_date).days + 1
-        return long is not None and (row.length_min is not None and long < row.length_min
-                                     or row.length_max is not None and long > row.length_max)
+        minutes = treatment.method in ('bath', 'dip')
+        longs = [treatment.bath_minutes if minutes else (treatment.end_date - treatment.start_date).days + 1,
+                 *([] if minutes else self.courses.stopped[treatment.pk])]
+        return any(long is not None and (row.length_min is not None and long < row.length_min
+                                         or row.length_max is not None and long > row.length_max) for long in longs)
 
     def _gives_up(self, batch, last, counted):
         """The day an end nobody can know holds no longer: the platform's days, and never before the least degree-days."""
@@ -325,7 +338,7 @@ class Holds:
         for meal in self.rows.meals:
             if meal.feed in self.courses.medicated and not any(
                     treatment.method == 'in_feed' and treatment.before_batch_id is None and meal.unit in units
-                    and treatment.start_date <= meal.day <= treatment.end_date for treatment, units in self.courses.treatments):
+                    and units[meal.unit] <= meal.day <= treatment.end_date for treatment, units in self.courses.treatments):
                 for batch in self.books.split.get(meal.id, ()):
                     yield Cause(f'feeding:{meal.id}', batch, meal.day, None, self._gives_up(batch, meal.day, meal.day), True, None,
                                 None, frozenset({meal.unit}), {meal.day: {meal.unit}})

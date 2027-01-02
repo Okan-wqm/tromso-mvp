@@ -113,6 +113,8 @@ The platform owner only (`core.change_platformsettings`, farm/stock/services.py:
 - **The fish leave at the source's average and arrive with exactly the grams that left**, so biomass is conserved
   (farm/stock/fold.py:15, 133-138).
 - The batch stays the same (owner decision Q7).
+- **In the middle of a course of medicine** the move (a grading too) asks whether the course goes on where the fish come to, and who
+  goes on with it; the answer is kept and logged, critical when it stops (farm/health/courses.py; chapter 10).
 - A transfer runs the **handling check**: the fast before a transport, and a withdrawal for a harvest only. A fast that
   is too short is a warning; going on stores an acknowledgement and makes the log entry critical
   (farm/stock/services.py:40-44, 892-921).

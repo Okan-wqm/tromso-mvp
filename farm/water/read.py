@@ -4246,6 +4246,7 @@ def history_events(user, owner, start, end):
 
     from alarms import read as alarm_read
     from farm.feeding.read import fed_in
+    from farm.health.courses import places
     from farm.health.read import treatments_on
     from farm.models.site import zone_of
     from farm.stock.dates import end_of, start_of
@@ -4272,10 +4273,9 @@ def history_events(user, owner, start, end):
                               'url': reverse('farm:feeding_records')})
         if user.has_perm('farm.view_treatment'):
             for treatment in treatments_on(owner, first, last):
-                ends = treatment.end_date
-                when = (day(treatment.start_date) if ends == treatment.start_date
-                        else f'{day(treatment.start_date)} – {day(ends) if ends else "…"}')
-                found.append({'at': max(start_of(treatment.start_date, owner), start),
+                began, ends = places(treatment)[owner.pk], treatment.end_date
+                when = day(began) if ends == began else f'{day(began)} – {day(ends) if ends else "…"}'
+                found.append({'at': max(start_of(began, owner), start),
                               'until': min(end_of(ends, owner), end) if ends else None, 'all_day': True, 'when': when,
                               'kind': 'treatment', 'label': _('Treatment: %(method)s') % {
                                   'method': treatment.get_method_display()},

@@ -155,6 +155,8 @@ VIEWER = Viewer(
         'withdrawal_case_steps': _('What was done about fish that left for food inside a medicine withdrawal: who was told and when, '
                                    'and what became of the fish.'),
         'withdrawal_cases': _('The harvests for food and live deliveries found inside a medicine withdrawal after the fish had left.'),
+        'treatment_moves': _('What was said of a course when its fish were moved in the middle of it: whether it goes on in the unit '
+                             'they came to, and who goes on with it.'),
         'withdrawal_floors': _('Days before which a medicine withdrawal does not end, whatever is measured later, with '
                                'the reason; a person can lift one.'),
         # Knowledge

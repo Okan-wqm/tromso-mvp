@@ -38,7 +38,7 @@ from ..stock.dates import earliest, earliest_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.health import held_until
 from ..water import degree_days
-from . import cases, dose, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
+from . import cases, courses, dose, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -115,7 +115,7 @@ TREATMENT_FILTERS = ('site', 'unit', 'batch', 'method', 'medicine', 'from', 'to'
 
 def _filtered_treatments(params, request):
     treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by', 'end_confirmed_by')\
-        .prefetch_related('units__production_department__site', 'acknowledgements')
+        .prefetch_related('units__production_department__site', 'acknowledgements', 'moves__operation', 'moves__unit')
     if params['voided'] != '1':
         params['voided'] = ''
         treatments = treatments.filter(is_deleted=False)
@@ -131,7 +131,11 @@ def _filtered_treatments(params, request):
     chosen = query.chosen(params, choices, {'site': Site.all_objects, 'unit': Tank.all_objects, 'medicine': Medicine.all_objects,
                                             'batch': Batch.all_objects})
     for key, lookup in (('site', 'units__production_department__site'), ('unit', 'units'), ('medicine', 'medicine')):
-        if chosen[key] is not None:
+        if chosen[key] is not None and key == 'unit':
+            # one whose fish were moved there in the middle of it too: the unit's health part says it (farm/health/courses.py)
+            came = [each.treatment.pk for each in courses.brought([chosen[key]])[chosen[key].pk]]
+            treatments = treatments.filter(Q(pk__in=came) | Q(units=chosen[key])).distinct()
+        elif chosen[key] is not None:
             treatments = treatments.filter(**{lookup: chosen[key]}).distinct()
     if params['method'] in Treatment.Method.values:
         treatments = treatments.filter(method=params['method'])
@@ -240,6 +244,7 @@ def treatments(request):
     return _page(request, 'farm/treatment_list.html', _context(
         TREATMENTS['view'],
         rows=[{'treatment': treatment, 'batches': batches[treatment.pk], 'running': read.running(treatment),
+               'moves': courses.moves_said(treatment),
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
                if can_change and not treatment.is_deleted and treatment.before_batch_id is None else '',

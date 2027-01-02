@@ -11,7 +11,7 @@ class FarmConfig(AppConfig):
         from .health.withdrawal import blockers_while_live, provider, weighed
         from .models import (
             Feed, FeedingRecord, MedicineWithdrawal, ProbeDay, ProbeDayClosing, SamplingPoint, Species, StockMovement,
-            StockOperation, System, Tank, Treatment, UnitSystemPeriod, WaterMeasurement, WithdrawalFloor,
+            StockOperation, System, Tank, Treatment, TreatmentMove, UnitSystemPeriod, WaterMeasurement, WithdrawalFloor,
         )
 
         # The water's staleness rules (farm/water/freshness.py) are read again after a row is saved and at every request.
@@ -40,7 +40,7 @@ class FarmConfig(AppConfig):
         deleted = {'is_deleted': lambda stored, new: ' '.join(blockers_while_live(stored, new))}
         loop = {'system': lambda stored, new: ' '.join(weighed(stored, {'system_id': new.system_id}, [stored.pk]))}
         withdrawal_gate.install({
-            Treatment: None, Treatment.units.through: None, FeedingRecord: None, WaterMeasurement: None,
+            Treatment: None, Treatment.units.through: None, TreatmentMove: None, FeedingRecord: None, WaterMeasurement: None,
             MedicineWithdrawal: None, StockOperation: None, StockMovement: None, Feed: ('feed_type',),
             Species: ('withdrawal_temperature_c',),
             SamplingPoint: ('is_active', 'inactive_since', 'kind', 'unit', 'system', 'equipment'),

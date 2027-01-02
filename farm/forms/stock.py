@@ -18,6 +18,7 @@ from core.widgets import EMPTY_CHOICE, ClockInput, DayInput
 
 from .. import words
 from ..handling import check, fasting
+from ..health import courses
 from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank, Treatment
 from ..models.handling import HandlingKind
 from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, needs_facility, offered_facilities
@@ -209,6 +210,37 @@ class DiseaseAsked(Acknowledged, forms.Form):
     def disease(self):
         """What the person answered, as the stock service takes it."""
         return {name: self.cleaned_data[name] for name in DISEASE_FIELDS}
+
+
+COURSE_FIELDS = ('course_goes_on', 'course_by')
+
+
+class CourseAsked(DiseaseAsked):
+    """A dialog that moves fish (a transfer, a grading): in the middle of a course its service asks whether the course goes on where
+    the fish come to, and who goes on with it (farm/health/courses.py)."""
+
+    course_goes_on = forms.ChoiceField(
+        label=_('The course of medicine these fish are on'), required=False, widget=forms.RadioSelect,
+        choices=[(courses.GOES_ON, _('It goes on where the fish come to')), (courses.ENDS, _('It stops for these fish'))],
+        help_text=_('Half a course can bring the illness back and make it resistant: ask the vet before it stops. The withdrawal '
+                    'follows the fish either way.'))
+    course_by = forms.CharField(
+        label=_('Who goes on with it'), max_length=200, required=False,
+        help_text=_('Who gives the rest of the course in the new unit, so that somebody knows that it is theirs.'))
+
+    ack_details = {**DiseaseAsked.ack_details, 'course_by': 'course_goes_on'}
+
+    @property
+    def course(self):
+        """What the person answered, as the stock service takes it."""
+        answered = self.cleaned_data['course_goes_on']
+        return courses.Answer({'': None, courses.GOES_ON: True, courses.ENDS: False}[answered], self.cleaned_data['course_by'])
+
+    def clean_course_by(self):
+        by = self.cleaned_data['course_by']
+        if self.cleaned_data.get('course_goes_on') == courses.GOES_ON and not by:
+            raise ValidationError(_('Say who goes on with the course.'))
+        return by
 
 
 class AcknowledgeInput(forms.CheckboxInput):
@@ -941,7 +973,7 @@ class PlannedForm:
                 'date': formats.date_format(plan.date, 'DATE_FORMAT')}
 
 
-class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
+class TransferForm(PlannedForm, HandlingChecked, CourseAsked, OperationForm):
     """Fish of one batch moved to one or several units (a split is a transfer into several). They leave at
     the batch's average in this unit and keep their batch. A transfer is a transport: the handling check
     runs its rule."""
@@ -957,7 +989,7 @@ class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
     rows = LegFormSet
     rows_label = _('To units')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *DISEASE_FIELDS, 'unusual_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *COURSE_FIELDS, *DISEASE_FIELDS, 'unusual_ack')
     field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack']
 
     def save(self, user, rows):
@@ -970,10 +1002,10 @@ class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
             fallow_ack=data['fallow_ack'], handling_ack=data['handling_ack'],
             plan_item=data['plan_item'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
+            withdrawal_ack=data['withdrawal_ack'], disease=self.disease, course=self.course)
 
 
-class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
+class GradingForm(HandlingChecked, CourseAsked, OperationForm):
     """The fish of one batch graded by size into other units, each size class with its measured average;
     the fish that stay are weighed too. A grading moves the fish: the handling check takes the longer of
     the grading and the transport rules."""
@@ -991,7 +1023,7 @@ class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
     service_fields = {**OperationForm.service_fields, 'avg_weight_g': 'remainder_avg_weight_g'}
     rows = OutputFormSet
     rows_label = _('Size classes')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *DISEASE_FIELDS, 'unusual_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *COURSE_FIELDS, *DISEASE_FIELDS, 'unusual_ack')
     field_order = ['batch', 'date', 'remainder_avg_weight_g', 'notes', 'over_capacity_ack', 'size_mix_ack',
                    'water_type_ack', 'fallow_ack']
 
@@ -1005,7 +1037,7 @@ class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
             water_type_ack=data['water_type_ack'],
             fallow_ack=data['fallow_ack'], handling_ack=data['handling_ack'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
+            withdrawal_ack=data['withdrawal_ack'], disease=self.disease, course=self.course)
 
 
 class TransportChoice(forms.ModelChoiceField):

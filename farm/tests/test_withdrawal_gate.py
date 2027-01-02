@@ -170,7 +170,7 @@ class DataLayerTests(HarvestInsideTestCase):
             # what a unit was in on days gone by (FAC-1): a move now is the database's
             'UnitSystemPeriod': None,
             # the closed days of the temperature probes, the days closed and the floors (the degree-days' facts)
-            'ProbeDay': None, 'ProbeDayClosing': None, 'WithdrawalFloor': None,
+            'ProbeDay': None, 'ProbeDayClosing': None, 'WithdrawalFloor': None, 'TreatmentMove': None,
             # how long an unknown end holds fish (withdrawal rule 8, the owner's decision 10), the least a withdrawal
             # without one in the product text holds (LAW-4), what one given otherwise than it says counts, and the degree-days' rules: the hours and the hold of a probe
             # day, the days that cap an assumed temperature

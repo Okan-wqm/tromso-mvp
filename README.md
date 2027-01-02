@@ -4958,7 +4958,8 @@ corrected temperature or a backdated transfer changes it at once:
 - it **holds the fish that were exposed, not their batch** (flow fault S-03; the owner, 14.11.2026). The reader works
   out **lots** on read, nothing stored (`Reader.lots`; a lot is the fish of one batch in one unit over one stay):
   - **A.** the fish of a batch that were in a treated unit at any moment of a day from the course's first day to its
-    last are exposed (also fish that passed through it that day);
+    last are exposed (also fish that passed through it that day), and in a unit the course was said to go on in when fish of it
+    were moved there, from the day of the move (`farm/health/courses.py`);
   - **B.** the hold follows them: a move out of a held lot holds the lot the fish go into, to the same end;
   - **C.** a unit is held as a whole: every batch in a unit at any moment of a day a held lot is in it is held there
     from that day, to the same end, and stays held after either moves on (the owner's example: tank A treated and held
@@ -5296,7 +5297,20 @@ dialog names the cages with salmonids that have no count of the last 7 days, and
 not every unit of the site** is empty (a cage treated for lice in the 14 days before or after is of the same round). Asked, never refused; the
 reason is stored with the treatment (`partial_reason`) and shown on the list.
 
-Both are judged as stored, whoever records, since the law and the fish are the site's: a trial's cage counts, and one the trial has
+**Fish moved in the middle of a course** (`farm/health/courses.py`, the vet's finding 11 of 02.01.2027: a feed course until 06.01., the
+fish moved on 02.01., nobody asked who feeds them on, and "No treatment in this unit" in the new one): Transfer and Grading ask,
+for a course with days still to come, whether it **goes on where the fish come to** and **who goes on with it**, or stops for
+them. Asked, never refused; the answer is a `TreatmentMove` (`treatment_moves`, written once by a trigger; a wrong one is the move voided and
+entered again), in the move's log entry, critical when the course stops. **Where it goes on it was given there from that day**
+(`courses.places`, the one answer to "where was this course given"): every fish of that unit is exposed from then, and medicated feed given
+there is the course's own. **Where it stops**, the moved fish had it for fewer days than prescribed, which counts as another length than
+the product text's: the whole course's withdrawal is the factor longer (article 115), said in words; a prescription's own stays as it is.
+The new unit's health part (its drawer and the monitoring card) lists the course with the day the fish came, its end and who goes on with
+it; a move nobody was asked about (recorded before this, or a course entered after the move) is worked out from the stock lines and
+says "nobody has said whether it goes on here". The Treatments list and the stock record say the answer, the list's unit filter finds
+the course from the new unit too, and a treatment entered again in its place keeps it.
+
+Both questions before it are judged as stored, whoever records, since the law and the fish are the site's: a trial's cage counts, and one the trial has
 counted or treated is not asked about. What comes from work the person may not see is said without its cage, day or medicine ("units
 whose fish you may not see"; "The days are not shown: you may not see the fish of all its units"), in the dialog and in the activity log.
 

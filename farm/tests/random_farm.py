@@ -27,6 +27,7 @@ from farm import loops, withdrawal_gate as gate
 from farm.feeding import assignments, services as feeding_services
 from farm.handling import check
 from farm.health import read as health_read, services as health_services, withdrawal
+from farm.health.courses import Answer
 from farm.models import (Batch, Feed, FeedingProtocol, FeedingRecord, Medicine, MedicineWithdrawal, ProductionDepartment,
                          ProtocolAssignment, ProtocolBand, ProtocolRate, SamplingPoint, Site, StockMovement, StockOperation, System, Tank,
                          TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint, Treatment, UnitSystemPeriod, WaterMeasurement,
@@ -442,7 +443,7 @@ class RandomFarm:
                 if left is not None and that_day > some:                # with none left, what they weigh is not recorded
                     lines.append((unit, batch, 'weighing', 0, left, None, ''))
                 call = lambda **more: services.record_grading(user, source=unit, batch=batch, day=day, outputs=outputs,
-                                                              remainder_avg_weight_g=left, **more)
+                                                              remainder_avg_weight_g=left, course=self._goes_on(legs), **more)
         of = lines[0][2] if kind == 'escape' else 'adjustment' if kind == 'count' else kind
         return self._operation(said, of, day, lines, call, handling, replaces, **about)
 
@@ -581,8 +582,15 @@ class RandomFarm:
             (unit, batch, 'transfer_out', -fish, None, pair, ''), (target, batch, 'transfer_in', fish, None, pair, ''))]
         return self._operation(
             f'transfer {unit.code} {batch.code} {[(target.code, fish) for target, fish in legs]}', 'transfer', day, lines,
-            lambda **more: services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=legs, reason='density', **more),
+            lambda **more: services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=legs, reason='density',
+                                                    course=self._goes_on(legs), **more),
             handling, replaces)
+
+    @staticmethod
+    def _goes_on(legs):
+        """What is said of a course the move crosses: it goes on, or stops, told by the fish moved (no draw of its own, so that a
+        seed plays as it did)."""
+        return Answer(legs[0][1] % 2 == 0, 'The next shift')
 
     def tour(self):
         """Fish of a batch sent on from unit to unit, all or some, within a day or over several: among the fish there, back

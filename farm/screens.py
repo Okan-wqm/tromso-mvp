@@ -221,6 +221,16 @@ SCREENS = {
         read=(stock.production_units, records.stock_records, harvest.harvests, health.withdrawal_case, stock.batch_details),
         forms=(WithdrawalCaseForm,),
     ),
+    'TreatmentMove': Screen(
+        create=('farm:stock_transfer', 'farm:stock_grading'),
+        edit=no('append-only (a database trigger): an answer that was wrong is the move voided and entered again'),
+        delete=no('append-only (a database trigger): it stays with its move, and counts for nothing once that is voided'),
+        read=(health.treatments, stock.production_units, records.stock_records),
+        note='What the move of fish in the middle of a course of medicine asks: whether it goes on in the unit they come to, and who '
+             'goes on with it (farm/health/courses.py).',
+        fills={'TransferForm.course_goes_on': 'goes_on', 'TransferForm.course_by': 'carried_on_by',
+               'GradingForm.course_goes_on': 'goes_on', 'GradingForm.course_by': 'carried_on_by'},
+    ),
     'WithdrawalFloor': Screen(
         create=no('never entered: set by the daily closing of probe days and by a landing (manage.py withdrawal_ends) '
                   'for a withdrawal whose end would move earlier with nobody there to be asked'),

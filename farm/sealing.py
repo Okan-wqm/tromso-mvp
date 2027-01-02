@@ -59,6 +59,7 @@ def declare_all():
     # Their units' rows (the many-to-many tables Django makes), hidden with their treatment or event (review L8).
     declare(m.Treatment.units.through, via=('treatment',))
     declare(m.HealthEvent.units.through, via=('healthevent',))
+    declare(m.TreatmentMove, via=('treatment', 'operation'))
     declare(m.LiceCount, unit='unit', day='date')
     declare(m.WaterMeasurement, part='water', unit='point__unit', system='point__system', day='measured_at')
 

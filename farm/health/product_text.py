@@ -14,7 +14,9 @@ from dataclasses import dataclass
 
 from django.utils.translation import gettext as _, ngettext
 
+from farm.health import courses
 from farm.models.health import DoseUnit, TreatmentMethod, WithdrawalBasis
+from farm.stock.dates import shown_date
 from farm.templatetags.feeding import exact
 from farm.water.degree_days import degree_days_text
 
@@ -52,6 +54,21 @@ def length_of(course):
     return (course.end_date - course.start_date).days + 1, False
 
 
+def _lengths(course):
+    """[(how long, whether minutes, the day it stopped or None)]: of the course, and of each part of its fish it did not go on for
+    when they were moved in the middle of it (farm/health/courses.py)."""
+    length, minutes = length_of(course)
+    return [(length, minutes, None), *(((move.operation.date - course.start_date).days + 1, False, move.operation.date)
+                                       for move in courses.live_moves(course) if not move.goes_on and not minutes)]
+
+
+def _off_length(row, course):
+    """The first of `_lengths` that is another length than the text's, or None."""
+    return next(((length, minutes, stopped) for length, minutes, stopped in _lengths(course)
+                 if (row.length_max is not None and length > row.length_max)
+                 or (row.length_min is not None and length < row.length_min)), None)
+
+
 def compare(row, course):
     """The Compared of a course (a Treatment, stored or not) with the medicine's withdrawal row for its fish."""
     if row is None or row.basis == WithdrawalBasis.VET:
@@ -72,10 +89,9 @@ def compare(row, course):
     elif course.dose_value > row.dose_value:
         off.append(DOSE)
     if has_length:
-        length, minutes = length_of(course)
-        if length is None:
+        if length_of(course)[0] is None:
             unknown.append((LENGTH, 'no minutes'))
-        elif (row.length_max is not None and length > row.length_max) or (row.length_min is not None and length < row.length_min):
+        elif _off_length(row, course):
             off.append(LENGTH)
     elif asks_length:
         unknown.append((LENGTH, 'no text length'))
@@ -121,9 +137,11 @@ def off_said(row, course, off):
         said.append(_('The dose was %(dose)s, and the product text says at most %(text)s.') % {
             'dose': _dose(course.dose_value, course.dose_unit), 'text': exact(row.dose_value)})
     if LENGTH in off:
-        length, minutes = length_of(course)
-        said.append(_('It was given for %(length)s, and the product text says %(text)s.') % {
-            'length': _lasting(length, minutes), 'text': _text_length(row, minutes)})
+        length, minutes, stopped = _off_length(row, course)
+        words = {'length': _lasting(length, minutes), 'text': _text_length(row, minutes)}
+        said.append(_('It was given for %(length)s, and the product text says %(text)s.') % words if stopped is None else
+                    _('It stopped after %(length)s for the fish moved on %(date)s, and the product text says %(text)s.') % {
+                        **words, 'date': shown_date(stopped)})
     return said
 
 

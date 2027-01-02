@@ -7,6 +7,7 @@ live count of that week; per stage, the unit's average is its lice / its fish ex
 average is the sum of the units' averages divided by the number of units counted, every unit weighing the
 same. The limit is the one on file for the site and that week: § 8's for its area, or its own (farm/health/lice.py)."""
 from collections import defaultdict
+from copy import copy
 from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
@@ -24,7 +25,7 @@ from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
 from farm.stock.dates import day_of, earliest_today, local_today, shown_date
 
-from . import diseases, lice
+from . import courses, diseases, lice
 
 STAGES = ('adult_females', 'mobile', 'attached')
 ZERO = Decimal(0)
@@ -215,7 +216,8 @@ def recent_treatments(units, days=RECENT_DAYS):
     unit's own today (a course still running too), newest first, with the medicine, of those the person looking may
     read (the treatments' own sealed manager: a course inside a confidential cell is never listed to someone outside it,
     its medicine and days included; found by core-fixes-6's 11-G4 test: the many-to-many rows were read past the seal).
-    Two queries for all the units."""
+    A course given in another unit whose fish were moved here before its last day is one of them, with `brought`: when they came and
+    whether it goes on here (farm.health.courses). A few queries for all the units."""
     since = {unit.pk: local_today(unit) - timedelta(days=days) for unit in units}
     found = {unit_id: [] for unit_id in since}
     if not since:
@@ -227,6 +229,11 @@ def recent_treatments(units, days=RECENT_DAYS):
     for row in rows:
         if row.treatment.end_date >= since[row.tank_id]:
             found[row.tank_id].append(row.treatment)
+    for unit_id, came in courses.brought(units, since).items():
+        for each in came:
+            treatment = copy(each.treatment)            # one of it for each unit: what is said of it is the unit's own
+            treatment.brought = each
+            found[unit_id].append(treatment)
     for treatments in found.values():
         treatments.sort(key=lambda treatment: (treatment.start_date, treatment.created_at), reverse=True)
     return found
@@ -363,9 +370,12 @@ def entered_again(pks=None):
 
 def treatments_on(unit, first, last):
     """The live treatments of `unit` on any day from `first` to `last` (one with no last day still runs), first day
-    first: the treatments a unit's water history marks (Tank › Water), never one given before the fish came."""
-    return (Treatment.objects.filter(units=unit, start_date__lte=last, before_batch__isnull=True)
-            .filter(Q(end_date__isnull=True) | Q(end_date__gte=first)).order_by('start_date'))
+    first: the treatments a unit's water history marks (Tank › Water), one that goes on in it since its fish were moved there too
+    (from that day: farm.health.courses.places), never one given before the fish came."""
+    return [treatment for treatment in Treatment.objects.filter(
+                courses.given_in([unit.pk]), start_date__lte=last, before_batch__isnull=True)
+            .filter(Q(end_date__isnull=True) | Q(end_date__gte=first)).prefetch_related(*courses.PLACES).order_by('start_date')
+            if courses.places(treatment).get(unit.pk, last + timedelta(days=1)) <= last]
 
 
 def lice_counts(unit_ids, first, last):

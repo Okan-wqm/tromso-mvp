@@ -23,7 +23,8 @@ The rules, for a batch b and a treatment T with a medicine:
    `Reader.lots`, a lot = the fish of one batch in one unit over one stay, worked out on read, nothing stored):
    A. T reached the fish of b that were in one of T's units on a day from T's first day to its last (today at the
       latest; farm.stock.read.Presence.during: at any moment of the day, so fish that passed through a treated unit
-      on a course day are reached). T's withdrawal of b is worked out for b (its species' row, rules 2 to 5).
+      on a course day are reached), and in a unit the course was said to go on in when fish of it were moved there, from
+      the day of the move (farm/health/courses.py). T's withdrawal of b is worked out for b (its species' row, rules 2 to 5).
    B. The hold follows those fish: every move out of a held lot, dated on or after the day the lot became held,
       holds the lot the fish go into, to the same end.
    C. A unit is held as a whole: a batch that is in a unit at any moment of a day a held lot is in it is held there
@@ -117,7 +118,7 @@ from farm import withdrawal_gate as gate
 from farm.feeding import read as feeding_read
 from farm.handling import check
 from farm.handling.withdrawal import WithdrawalBlock, harvest_from, leave_from, source_key
-from farm.health import product_text
+from farm.health import courses, product_text
 from farm.health.product_text import NOTHING
 from farm.models import (Batch, ClosingBaseline, FeedingRecord, HandlingAcknowledgement, MedicineWithdrawal, StockMovement,
                          StockOperation, Tank, Treatment, WithdrawalAcknowledgement, WithdrawalFloor)
@@ -587,12 +588,11 @@ class Reader:
             unit_ids, first = self._where()
             given = Q(before_batch__in=list(self.matters))
             if unit_ids:
-                given |= Q(pk__in=Treatment.units.through.objects.filter(tank__in=unit_ids).values('treatment'),
-                           end_date__gte=first)
+                given |= courses.given_in(unit_ids) & Q(end_date__gte=first)
             found = found.filter(given)
         else:
             found = found.filter(pk__in=[each.pk for each in only])
-        found = found.select_related('medicine', 'before_batch').prefetch_related('units').order_by('start_date', 'pk')
+        found = found.select_related('medicine', 'before_batch').prefetch_related(*courses.PLACES).order_by('start_date', 'pk')
         return [each for each in found if only is not None or self._met(each)]
 
     def _medicated(self):
@@ -617,9 +617,9 @@ class Reader:
         if treatment.before_batch_id is not None:
             came = self.spans.came(treatment.before_batch_id)
             return {treatment.before_batch_id} & self.matters.keys() if came is not None else set()
-        return {batch_id for unit in treatment.units.all()
-                for batch_id in self.spans.met([unit.pk], treatment.start_date, treatment.end_date)
-                if max(treatment.start_date, self.spans.of_batch[batch_id][unit.pk][0]) <= self.matters.get(batch_id, date.min)}
+        return {batch_id for unit_id, first in courses.places(treatment).items()
+                for batch_id in self.spans.met([unit_id], first, treatment.end_date)
+                if max(first, self.spans.of_batch[batch_id][unit_id][0]) <= self.matters.get(batch_id, date.min)}
 
     @property
     def ceiling(self):
@@ -756,7 +756,7 @@ class Reader:
         among several units): whether the withdrawal holds its batch now. It has begun where it was given (`there`)
         and has not ended on `today`: held on some day from the one to the other. A reader on its own site's day asks
         that day itself (`holds_on(today)`)."""
-        given_in = ([unit.pk for unit in withdrawal.treatment.units.all()] if withdrawal.treatment is not None
+        given_in = (list(courses.places(withdrawal.treatment)) if withdrawal.treatment is not None
                     else [withdrawal.feeding.unit_id])
         return withdrawal.holds_between(self.today, self.there(given_in))
 
@@ -766,10 +766,11 @@ class Reader:
         that had fish in one of the treatment's units at any moment of one of its days, up to the day it is in those
         units (`there`: what happens later is not recorded yet, and what has happened there has happened, whatever day
         this reader's `today` is), the units and in each the days its fish became exposed: the course's first day
-        when they were there, and every later course day fish of it came in. `unit_ids`: the units of a treatment not
+        when they were there, and every later course day fish of it came in; in a unit the course goes on in since fish of
+        it were moved there, from the day of the move (farm.health.courses.places). `unit_ids`: the units of a treatment not
         saved yet."""
-        if unit_ids is None:
-            unit_ids = [unit.pk for unit in treatment.units.all()]
+        given = courses.places(treatment) if unit_ids is None else dict.fromkeys(unit_ids, treatment.start_date)
+        unit_ids = list(given)
         found = defaultdict(dict)
         if treatment.before_batch_id is not None:                   # given before the fish came: all of them (rule 1 F)
             batch_id, came = treatment.before_batch_id, self.came(treatment.before_batch_id)
@@ -777,8 +778,8 @@ class Reader:
                 if came is not None and came in self.presence.arrived.get((unit_id, batch_id), ()):
                     found[batch_id][unit_id] = [came]
             return found
-        first, last = treatment.start_date, min(treatment.end_date, self.there(unit_ids))
-        for unit_id in unit_ids:
+        last = min(treatment.end_date, self.there(unit_ids))
+        for unit_id, first in given.items():
             for batch_id in self.presence.batches.get(unit_id, ()):
                 days = sorted(day for day in self.presence.arrived.get((unit_id, batch_id), ()) if first < day <= last)
                 if first <= last and self.presence.during(unit_id, batch_id, first):
@@ -1038,27 +1039,29 @@ def met_by(spans, treatments):
     one of its units on its days, and of medicine given before the fish came the batch that came with it."""
     treatments, days = list(treatments), {}
     for treatment in treatments:
-        for unit in treatment.units.all() if treatment.before_batch_id is None else ():
-            days[unit.pk] = min(treatment.start_date, days.get(unit.pk, treatment.start_date))
+        for unit_id, first in courses.places(treatment).items() if treatment.before_batch_id is None else ():
+            days[unit_id] = min(first, days.get(unit_id, first))
     spans.units(days)                                   # the units of all of them at once
     spans.batches({treatment.before_batch_id for treatment in treatments if treatment.before_batch_id is not None})
-    return {treatment.pk: spans.met([unit.pk for unit in treatment.units.all()], treatment.start_date, treatment.end_date)
+    return {treatment.pk: {batch_id for unit_id, first in courses.places(treatment).items()
+                           for batch_id in spans.met([unit_id], first, treatment.end_date)}
             if treatment.before_batch_id is None else
             {treatment.before_batch_id} if spans.of_batch[treatment.before_batch_id] else set() for treatment in treatments}
 
 
 def covers(treatment, record):
-    """Whether a treatment (live, its units prefetched) is an in-feed course of the feeding's unit on its day (one given
-    before the fish came covers no feeding here)."""
-    return (treatment.method == TreatmentMethod.IN_FEED and treatment.before_batch_id is None
-            and treatment.start_date <= record.date <= treatment.end_date
-            and any(unit.pk == record.unit_id for unit in treatment.units.all()))
+    """Whether a treatment (live, its units prefetched) is an in-feed course of the feeding's unit on its day, one that goes on
+    there since the fish were moved too (one given before the fish came covers no feeding here)."""
+    if treatment.method != TreatmentMethod.IN_FEED or treatment.before_batch_id is not None or record.date > treatment.end_date:
+        return False
+    first = courses.places(treatment).get(record.unit_id)
+    return first is not None and first <= record.date
 
 
 def covered(record):
     """Whether a live in-feed treatment of the feeding's unit covers its day (the feeding dialog's notice)."""
     return any(covers(treatment, record) for treatment in
-               Treatment.objects.filter(units=record.unit_id).prefetch_related('units'))
+               Treatment.objects.filter(courses.given_in([record.unit_id])).prefetch_related(*courses.PLACES))
 
 
 # ---- what the pages and the handling check read --------------------------------------------------------
@@ -1234,7 +1237,7 @@ def _as_stored(treatments):
     if sealing.who() is None or not any(sealing.reach().hidden.values()):
         return treatments
     with sealing.system('the medicine withdrawal: the units a course was given in'):
-        stored = (Treatment.all_objects.select_related('medicine', 'before_batch').prefetch_related('units')
+        stored = (Treatment.all_objects.select_related('medicine', 'before_batch').prefetch_related(*courses.PLACES)
                   .in_bulk([treatment.pk for treatment in treatments]))
     return [stored.get(treatment.pk, treatment) for treatment in treatments]
 
@@ -1256,7 +1259,7 @@ def of_treatments(treatments):
     and a batch they may not see that lies in a unit they do is held there without its code (`Reached.code`)."""
     treatments = _as_stored(treatments)
     found = {treatment.pk: [] for treatment in treatments}
-    given = {treatment.pk: {unit.pk for unit in treatment.units.all()} for treatment in treatments}
+    given = {treatment.pk: set(courses.places(treatment)) for treatment in treatments}
     spans = stock_read.Spans()
     met = met_by(spans, treatments)
     batch_ids = {batch_id for ids in met.values() for batch_id in ids}
@@ -2492,7 +2495,7 @@ def without_a_rule(today, before=None, rows_too=None):
     asked = Treatment.objects.filter(HOLDS, **old)
     if rows_too is None:
         asked = asked.exclude(medicine__in=ruled).filter(**{f'{name}__isnull': True for name in PRESCRIBED_WITHDRAWAL})
-    treatments = [each for each in asked.select_related('medicine', 'before_batch').prefetch_related('units')
+    treatments = [each for each in asked.select_related('medicine', 'before_batch').prefetch_related(*courses.PLACES)
                   .order_by('start_date', 'pk')
                   if rows_too is None or each.medicine_id is None or not (each.prescribed_withdrawal or each.medicine_id in ruled)
                   or any(rows_too(each, row) for row in [*rows[each.medicine_id], None])]
@@ -2514,7 +2517,7 @@ def without_a_rule(today, before=None, rows_too=None):
     records = list(FeedingRecord.objects.filter(feed__feed_type=FeedType.MEDICATED, **old).select_related('feed', 'unit'))
     if records:
         in_feed = _as_stored(list(Treatment.objects.filter(medicine__isnull=False, method=TreatmentMethod.IN_FEED)
-                                  .prefetch_related('units')))
+                                  .prefetch_related(*courses.PLACES)))
         records = [record for record in records if not any(covers(treatment, record) for treatment in in_feed)]
     parts = feeding_read.split_of(records) if records else {}
     found, batch_ids = [], {pk for each in listed for pk in wanted[each.pk]} | {pk for each in parts.values() for pk in each}

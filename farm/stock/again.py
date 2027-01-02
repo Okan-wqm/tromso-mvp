@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import prefetch_related_objects
 from django.urls import reverse
 
-from ..health import arrival
+from ..health import arrival, courses
 from ..models import Batch, HandlingPlanItem, StockOperation
 from ..models.stock import MovementKind, OperationKind
 from . import read
@@ -106,6 +106,9 @@ def initial(operation):
                       vessel=record.vessel, loss_reason=record.loss_reason)
     elif dialog in ('transfer', 'grading'):
         fields['reason'] = line.reason
+        course = operation.course_moves.first()
+        if course is not None:
+            fields.update(course_goes_on=courses.GOES_ON if course.goes_on else courses.ENDS, course_by=course.carried_on_by)
         weights = {each.pair: each for each in lines if each.kind == MovementKind.TRANSFER_OUT}
         for each in lines:
             if each.kind == MovementKind.TRANSFER_IN:

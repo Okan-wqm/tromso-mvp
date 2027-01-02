@@ -18,6 +18,7 @@ from core.templatetags.dates import company_clock, site_clock
 
 from .. import words
 from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, lift_label, recorded_late, unit_voidable, withdrawal_reason
+from . import courses
 from .withdrawal import prescribed_text
 
 DASH = '–'
@@ -65,7 +66,7 @@ def _units(treatment):
     site = units[0].production_department.site
     return L.cell(', '.join(unit.code for unit in units), strong=True, sub=[
         site.name if site else '', _('Not every unit: %(reason)s') % {'reason': treatment.partial_reason}
-        if treatment.partial_reason else ''])
+        if treatment.partial_reason else '', *courses.moves_said(treatment)])
 
 
 def _treatment(treatment):

@@ -55,6 +55,10 @@ All under Operations › Health (config/navigation.py:128-132).
   goes on by ticking the box, which carries the warnings' fingerprint, so warnings that changed are asked again; going
   on is stored on the treatment and makes its log entry critical. Never a block (farm/health/services.py:19-23,
   195-205, 261-262, 275-282; farm/handling/check.py:592-610).
+- **Fish moved in the middle of a course** (farm/health/courses.py; farm/models/health.py `TreatmentMove`): the move asks whether it goes
+  on in the new unit and who goes on with it. Goes on: the course was given there from the day of the move (the withdrawal, the
+  medicated feed it covers). Stops: its withdrawal is that of another length than the product text's. The new unit's health part
+  says the course, its end and who goes on with it, or that nobody has said.
 - **A sea-lice medicine given for another reason** is a warning too: the weekly sea-lice report will not list it
   (farm/health/services.py:177-192).
 - **A prescription-only medicine** asks who prescribed it and the prescription's number, and every medicine the amount used

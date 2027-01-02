@@ -37,6 +37,7 @@ PLANNED_DAYS = 28                   # a course's last day may be planned this fa
 MAX_TEXT_LENGTH = 1440              # a product text's longest course in days, or its longest bath in minutes (a day)
 TEXT_LENGTH_MESSAGE = _('The shortest cannot be longer than the longest.')
 VET_ROW_MESSAGE = _('The product text gives no withdrawal for these fish: leave its dose and its length empty.')
+WHO_MESSAGE = _('Say who goes on with the course.')
 MAX_FISH_COUNTED = 1000             # fish examined in one lice count
 MAX_LICE = 1000000                  # lice of one stage on the fish of one count
 
@@ -871,6 +872,39 @@ class LiceCount(AuditedModel):
 class FloorOrigin(models.TextChoices):
     LANDING = 'landing', _('A change of the rule')
     CLOSING = 'closing', _('A probe day closed')
+
+
+class TreatmentMove(models.Model):
+    """What was said of a course when fish of it were moved to another unit in the middle of it (farm/health/courses.py): whether it
+    goes on there, and who goes on with it. Written once with the move; a voided move counts for nothing, and with it its answer. A
+    withdrawal input (the unit it goes on in is one the course was given in): written inside the withdrawal guard only."""
+
+    id = models.BigAutoField(primary_key=True)
+    created_at = models.DateTimeField(_('Recorded at'), auto_now_add=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+',
+                                   verbose_name=_('Recorded by'))
+    treatment = models.ForeignKey(Treatment, on_delete=models.PROTECT, related_name='moves', verbose_name=_('Treatment'))
+    operation = models.ForeignKey('farm.StockOperation', on_delete=models.PROTECT, related_name='course_moves',
+                                  verbose_name=_('Operation'))
+    unit = models.ForeignKey(Tank, on_delete=models.PROTECT, related_name='+', verbose_name=_('Moved to'))
+    goes_on = models.BooleanField(_('The course goes on there'))
+    carried_on_by = models.CharField(_('Who goes on with it'), max_length=200, blank=True)
+
+    objects = SealedManager()
+
+    class Meta:
+        db_table = 'treatment_moves'
+        ordering = ['id']
+        verbose_name = _('course under way at a move')
+        verbose_name_plural = _('courses under way at a move')
+        constraints = [
+            models.UniqueConstraint(fields=['treatment', 'operation', 'unit'], name='uq_treatment_moves_once'),
+            models.CheckConstraint(condition=Q(goes_on=True) & ~Q(carried_on_by='') | Q(goes_on=False, carried_on_by=''),
+                                   name='chk_treatment_moves_by', violation_error_message=WHO_MESSAGE),
+        ]
+
+    def __str__(self):
+        return f'{self.treatment_id} · {self.unit_id}'
 
 
 class WithdrawalFloor(models.Model):

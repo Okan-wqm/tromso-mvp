@@ -26,7 +26,7 @@ MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'isla
 
 
 def heading_said(language):
-    """The handling panel's heading, said at the start of each of its notes' lines (and alone without notes)."""
+    """The handling panel's heading, said at the start of each of its notes' lines."""
     with translation.override(language):
         return {gettext('Before handling')}
 

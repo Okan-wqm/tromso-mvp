@@ -32,8 +32,6 @@ def _handling(form):
         return [], ['handling_ack']
     title = formpanels.said(words.BEFORE_HANDLING)
     blocks = [formpanels.help_text(f'{title}: {note}') for note in handling.notes]
-    if not blocks and not handling.warnings:
-        blocks.append(formpanels.help_text(title))
     if not handling.warnings:
         return blocks, ['handling_ack']
     # a warning's message is a method of the check (the classic template calls it)

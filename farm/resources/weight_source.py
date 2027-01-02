@@ -37,7 +37,7 @@ class WeightSourceResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        return objects, {}
+        return objects, {'about': ABOUT}
 
     list_sorts = {'name': 'name', 'code': 'code', 'used': 'used'}
 

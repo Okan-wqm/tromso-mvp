@@ -38,7 +38,7 @@ class LiceRuleResource(Resource):
         sites = offered(request, 'site', Site.objects.filter(lice_rules__is_deleted=False).distinct().order_by('name'))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'site', allow_none=True)
         return objects, {'kinds': LiceRule.Kind.choices, 'chosen_kind': chosen_kind, 'sites': sites, 'chosen_site': chosen_site,
-                         'none_value': NONE}
+                         'none_value': NONE, 'about': ABOUT}
 
     @classmethod
     def list_filters(cls, view, context):

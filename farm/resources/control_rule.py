@@ -28,7 +28,7 @@ class HealthControlRuleResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        return objects, {}
+        return objects, {'about': ABOUT}
 
     @classmethod
     def list_rows(cls, view, objects, context):

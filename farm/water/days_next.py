@@ -2,7 +2,7 @@
 the shared list page (island `list-page`, core/listprops.py), in the words of templates/farm/temperature_days.html."""
 from django.template.defaultfilters import floatformat
 from django.utils import formats
-from django.utils.translation import gettext as _, gettext_lazy, pgettext
+from django.utils.translation import gettext as _, pgettext
 
 from core import listprops as L
 
@@ -22,9 +22,6 @@ def _row(row):
     }, [L.link(row.again_url, words.WORK_OUT_AGAIN, 'repeat', labelled=True)] if row.again_url else (),
         voided=day.voided_at is not None)
 
-CATCHING_UP = gettext_lazy('The temperature days are being caught up after a stop. Until then no medicine withdrawal counted in degree-days '
-                    'frees any fish.')
-
 
 def days_props(request, context):
     params, choices = context['params'], context['choices']
@@ -37,7 +34,7 @@ def days_props(request, context):
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
     ]
-    notices = [L.notice('catching-up', 'warning', CATCHING_UP, items=context['catching_up'])] if context['catching_up'] else []
+    notices = [L.notice('catching-up', 'warning', context['catching_said'], items=context['catching_up'])] if context['catching_up'] else []
     foot = [L.foot(text, *([(context['history_url'], _('Water chemistry'))] if at == 0 else [])) for at, text in enumerate(context['closed'])]
     foot += [L.foot(line) for line in context['unshown']]
     if context['filtered']:

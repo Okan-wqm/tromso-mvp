@@ -19,7 +19,7 @@
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
-{% block notice %}{% farm_words as fw %}{% farm_words as fw %}<p class="panel-help">{{ fw.a_protocol_gives_per_weight_band }}</p>{% endblock %}
+{% block notice %}{% farm_about "protocols" %}{% endblock %}
 {% block empty_text %}{% trans "The feeding tables the farm feeds by: per weight band and water temperature, the feed and the share of the body weight given a day." %}{% endblock %}
 {% block items %}{% farm_words as fw %}
 <div class="table-wrap">

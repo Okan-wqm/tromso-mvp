@@ -17,7 +17,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import formats, timezone
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import dialogs
 from core.crud import done, render_page
@@ -97,6 +97,10 @@ def closed_text(clocks=None):
         'minutes': round(closing.hold_seconds / 60)} for closing in last]
 
 
+CATCHING_UP = gettext_lazy('The temperature days are being caught up after a stop. Until then no medicine withdrawal counted in degree-days '
+                           'frees any fish.')
+
+
 def catching_up():
     """What a catch-up of the closing under way says, a sentence a clock with days left: since when, and how many. Of every
     clock, whatever place the page is of: a withdrawal waits for the whole of it."""
@@ -163,7 +167,7 @@ def temperature_days(request):
     site = None if owner is None else owner.production_department.site if isinstance(owner, Tank) else owner.site
     context = _context(
         rows=_rows(request, page.object_list), page=page, params=params, choices=choices, owner=owner,
-        may_work_out=request.user.has_perm(VOID), catching_up=catching_up(),
+        may_work_out=request.user.has_perm(VOID), catching_up=catching_up(), catching_said=CATCHING_UP,
         pager_query=urlencode(kept), filtered=bool(kept.keys() - {'voided'}), clear_url=reverse('farm:temperature_days'),
         closed=closed_text(None if owner is None else [degree_days.zone_key(site)]),
         history_url=history_url(owner) if owner is not None else reverse('farm:water'),

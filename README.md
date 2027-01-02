@@ -5318,6 +5318,14 @@ told of its withdrawal. Fish moved before it begins: the move asks whether it is
 (`farm/health/courses.py`). From its first day it counts as given; "Given as planned?" asks on its last day, and the sea-lice report
 warns of one nobody has said was given (`read.never_said_given`). One that was never given is voided.
 
+**Fish sedated for a sea-lice count or a weighing** (the vet's finding 14; `farm.health.services.sampled`): both dialogs have "Sedated with"
+(the active medicines of the kind Anaesthetic, "No sedative" chosen). Naming one records the treatment in the same save (method as
+the medicine is given, reason Sedation, that unit and day; `Treatment.sampled_for` says which sample), so the whole unit waits out its
+withdrawal: the fish go back among the others. A harvest already recorded inside it is asked about in that dialog; no fast is asked for (the
+unit is not treated), and where the medicine came from, its amount and the prescription stay marked on Treatments until they are
+written. The same sedative in the same unit on the same day is recorded once. Voiding the count leaves the treatment: void it too if the fish were
+not sedated.
+
 **The same substance to the same fish again** (`farm/health/repeated.py`, the vet's finding 10 of 02.01.2027: azamethiphos in one cage on
 19., 26. and 31.12., and no question): the dialog asks when some of these fish had the same active substance (by its name, or its
 lice-report code) within **The same substance again is asked about within (days)** (Platform settings, 1 to 730, 90: no rule gives a

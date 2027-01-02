@@ -21,9 +21,11 @@ from . import words
 def _handling(form):
     """A handling check's blocks (farm/_handling_panel.html: Before handling, its notes, its warnings, why a second person
     must approve) and the fields the classic panel leaves out: its box, unless there are warnings a tick may go past."""
-    handling = getattr(form, 'handling', None)
-    if handling is None or 'handling_ack' not in form.fields:
+    if 'handling_ack' not in form.fields:
         return [], []
+    handling = getattr(form, 'handling', None)
+    if handling is None:                                # a sample whose fish were not sedated asks nothing
+        return [], ['handling_ack']
     title = formpanels.said(words.BEFORE_HANDLING)
     blocks = [formpanels.help_text(f'{title}: {note}') for note in handling.notes]
     if not blocks and not handling.warnings:

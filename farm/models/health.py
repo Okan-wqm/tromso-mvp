@@ -434,6 +434,13 @@ def source_errors(method, source, amount_value, amount_unit, outside):
     return errors
 
 
+class SampledFor(models.TextChoices):
+    """What fish were sedated for when the sedative was named in the dialog of a sample, not as a treatment of its own
+    (farm.health.services.sampled): the reason of the treatment it made, in full."""
+    LICE_COUNT = 'lice_count', _('Sedation at a sea-lice count')
+    WEIGHING = 'weighing', _('Sedation at a weighing')
+
+
 class Treatment(AuditedModel):
     """One course given to the fish of one or more units of a site: a bath, a medicated feed, an injection
     (a vaccination is a treatment with a vaccine), or a treatment without a medicine (thermal, mechanical,
@@ -461,6 +468,7 @@ class Treatment(AuditedModel):
     medicine = models.ForeignKey(Medicine, null=True, blank=True, on_delete=models.PROTECT, related_name='treatments',
                                  verbose_name=_('Medicine'))
     reason = models.CharField(_('Reason'), max_length=20, choices=TreatmentReason.choices)
+    sampled_for = models.CharField(_('Sedated for a sample'), max_length=20, blank=True, choices=SampledFor.choices, editable=False)
     start_date = models.DateField(_('First day'))
     end_date = models.DateField(_('Last day'))
     # Who said, and when, that a course planned ahead was given until its last day (the suggestions, A8: asked from that day
@@ -551,6 +559,8 @@ class Treatment(AuditedModel):
                 name='chk_treatments_medicine',
                 violation_error_message=_('A bath, medicated feed, injection or dip names its medicine; a '
                                           'treatment without a medicine names none.')),
+            models.CheckConstraint(condition=Q(sampled_for='') | Q(sampled_for__in=SampledFor.values, reason=TreatmentReason.SEDATION),
+                                   name='chk_treatments_sampled_for'),
             models.CheckConstraint(condition=Q(end_date__gte=F('start_date')), name='chk_treatments_dates',
                                    violation_error_message=_('The last day cannot be before the first.')),
             models.CheckConstraint(condition=Q(end_confirmed_at__isnull=True, end_confirmed_by__isnull=True)
@@ -642,7 +652,7 @@ class Treatment(AuditedModel):
         """Its reason, or that it was given before the fish came (its reason is not asked)."""
         if self.before_batch_id:
             return gettext('given before the fish came') if self.medicine_id else gettext('before the fish came')
-        return self.get_reason_display()
+        return self.get_sampled_for_display() if self.sampled_for else self.get_reason_display()
 
     @property
     def date(self):

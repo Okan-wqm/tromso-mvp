@@ -621,6 +621,8 @@ def record_lice_count(request):
             else:
                 messages.success(request, _('Sea-lice count recorded: %(unit)s on %(date)s.') % {
                     'unit': count.unit.code, 'date': shown_date(count.date)})
+                if form.sedation is not None:
+                    messages.warning(request, services.sedation_said(form.sedation))
                 if not lice.at_sea(count.unit.production_department.site):
                     messages.warning(request, services.not_at_sea(count.unit.production_department.site))
                 return done(request, back)

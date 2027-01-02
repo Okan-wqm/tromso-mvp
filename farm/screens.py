@@ -9,7 +9,7 @@ from .feeding import feeding_round, views as feeding
 from .forms import feeding as feeding_forms
 from .forms import stock as stock_forms
 from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
-from .forms.health import FloorLiftForm, LastDayForm, TreatmentEffectForm, WithdrawalCaseForm
+from .forms.health import FloorLiftForm, LastDayForm, LiceCountForm, TreatmentEffectForm, WithdrawalCaseForm
 from .forms.water import MEASURED, DayAgainForm, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
 from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .handling import gone_past
@@ -220,6 +220,7 @@ SCREENS = {
         delete=no('append-only (a database trigger)'),
         read=(stock.production_units, records.stock_records, harvest.harvests, health.withdrawal_case, stock.batch_details),
         forms=(WithdrawalCaseForm,),
+        columns={'operation': system('the harvest or the delivery whose row or chip opened the dialog')},
     ),
     'TreatmentEffect': Screen(
         part_of='farm.Treatment', create=('farm:treatment_effect',),
@@ -227,6 +228,7 @@ SCREENS = {
         delete=no('append-only (a database trigger): it stays with its treatment'),
         read=(health.treatments, health.treatment_effect),
         forms=(TreatmentEffectForm,),
+        columns={'treatment': system('the treatment whose row opened the dialog')},
     ),
     'TreatmentMove': Screen(
         create=('farm:stock_transfer', 'farm:stock_grading'),
@@ -235,6 +237,9 @@ SCREENS = {
         read=(health.treatments, stock.production_units, records.stock_records),
         note='What the move of fish in the middle of a course of medicine asks: whether it goes on in the unit they come to, and who '
              'goes on with it (farm/health/courses.py).',
+        forms=(stock_forms.TransferForm, stock_forms.GradingForm),
+        columns={'treatment': system('the course the fish were on when they were moved (farm/health/courses.py)'),
+                 'operation': system('the move that asked'), 'unit': system('a unit the move put the fish in')},
         fills={'TransferForm.course_goes_on': 'goes_on', 'TransferForm.course_by': 'carried_on_by',
                'GradingForm.course_goes_on': 'goes_on', 'GradingForm.course_by': 'carried_on_by'},
     ),
@@ -365,17 +370,17 @@ SCREENS = {
 
     # --- health ---
     'Treatment': Screen(
-        create=(health.record_treatment, stock.stock_input, opening.opening_balance_create, stock.batch_details),
+        create=(health.record_treatment, health.record_lice_count, 'farm:stock_weighing', stock.stock_input,
+                opening.opening_balance_create, stock.batch_details),
         edit=(health.change_last_day,),
         delete=(health.void_treatment,),
         read=(health.treatments, stock.production_units),
         note='Only the last day of a course can be changed; anything else is a void and a new treatment in its place '
              '(Correct in the Void dialog, Enter again of a voided one).',
-        forms=(LastDayForm,),
+        forms=(LastDayForm, LiceCountForm, stock_forms.WeighingForm),
+        fills={'LiceCountForm.sedated_with': 'medicine', 'WeighingForm.sedated_with': 'medicine'},
         extra_fields={'token': TOKEN},
         columns={'void_reason': VOIDED,
-                 'effect_asked': system('whether its effect is an open item until somebody says it: every treatment recorded since '
-                                        'the program asks (farm/health/effect.py)'),
                  'before_batch': system("the batch whose stocking, opening balance or details said that it was given "
                                         "medicine before it came")},
     ),
@@ -389,7 +394,8 @@ SCREENS = {
         edit=no('a correction is a void and a new count, never an overwrite (HLT-19)'),
         delete=(health.void_lice_count,),
         read=(health.lice_counts, stock.production_units),
-        extra_fields={'token': TOKEN},
+        extra_fields={'token': TOKEN,
+                      'sedated_with': 'the sedative of the fish counted: it makes a treatment (farm.health.services.sampled)'},
         columns={'void_reason': VOIDED},
     ),
 }

@@ -2,3 +2,9 @@
 {% load i18n %}
 {# Record a sea-lice count (farm.health.views.record_lice_count): the lice of each stage on the fish examined, in total. #}
 {% block intro %}{% include "farm/_lice_intro.html" %}{% endblock %}
+{% block fields %}
+  <div class="form-grid">
+    {% for field in form.visible_fields %}{% if field.name != "handling_ack" %}{% include "registration/_field.html" %}{% endif %}{% endfor %}
+  </div>
+  {% if form.handling_kind %}{% include "farm/_handling_panel.html" %}{% endif %}
+{% endblock %}

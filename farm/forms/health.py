@@ -12,11 +12,9 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.dates import on_clock_or_earlier
 from core.formsets import inlineformset_factory
-from core.text import lower
 from core.widgets import EMPTY_CHOICE
 
 from ..health import cases, diseases, effect, read as health_read, services
-from ..health.withdrawal import rules_text
 from ..models import (
     HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment, TreatmentEffect,
     WithdrawalCaseStep,
@@ -25,7 +23,7 @@ from ..models.site import zone_of
 from ..models.treatment_effect import EffectResult
 from ..models.withdrawal_case import TOLD, FishOutcome
 from ..models.health import (
-    OUTSIDE_FIELDS, PAPERWORK_FIELDS, PRESCRIBED_WITHDRAWAL, PRESCRIPTION_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource,
+    OUTSIDE_FIELDS, PAPERWORK_FIELDS, PRESCRIBED_WITHDRAWAL, PRESCRIPTION_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource, SampledFor,
     WithdrawalBasis,
 )
 from ..models.handling import HandlingKind
@@ -33,7 +31,9 @@ from ..models.species import in_reading_order
 from ..stock.dates import site_earliest, site_today, sites_of, too_old
 from ..stock.read import day_shown, offered_day
 from ..stock.services import refuse_withheld
-from .stock import DATE, DECIMAL, NOTES, Acknowledged, EventChoice, ServiceErrors, VoidForm, handling_ack_field
+from .stock import (
+    DATE, DECIMAL, NOTES, Acknowledged, EventChoice, MedicineChoice, Sedated, ServiceErrors, VoidForm, handling_ack_field,
+)
 from .water import SiteClockField
 
 
@@ -273,13 +273,6 @@ class HealthEventForm(TabbedForm):
 
 
 # ---- treatments ---------------------------------------------------------------------------------------
-class MedicineChoice(forms.ModelChoiceField):
-    def label_from_instance(self, medicine):
-        """Salmosan vet. · azamethiphos · bath · 150 degree-days"""
-        return ' · '.join([str(medicine), medicine.active_substance,
-                           lower(medicine.get_administration_display()), rules_text(medicine)])
-
-
 def source_choices():
     """Where the medicine came from, asked with no default (SPEC 4.1): left unsaid, it is a warning gone past."""
     return [('', _('Select where it came from'))] + list(MedicineSource.choices)
@@ -508,12 +501,14 @@ class LastDayForm(ServiceErrors, forms.Form):
 
 
 # ---- sea-lice counts ----------------------------------------------------------------------------------
-class LiceCountForm(ServiceErrors, BoundedModelForm):
+class LiceCountForm(Sedated, ServiceErrors, BoundedModelForm):
     """A sea-lice count: the unit (with fish), the day, the fish examined and the lice of each stage found on
     them, in total; the averages per fish are worked out."""
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     unit = UnitChoice(label=_('Unit'), queryset=Tank.objects.none())
+
+    sampled_for = SampledFor.LICE_COUNT
 
     class Meta:
         model = LiceCount
@@ -537,10 +532,10 @@ class LiceCountForm(ServiceErrors, BoundedModelForm):
 
     def save(self, user):
         data = self.cleaned_data
-        return services.record_lice_count(
+        return self.save_sample(user, data['unit'], lambda _ack: services.record_lice_count(
             user, unit=data['unit'], day=data['date'], fish_counted=data['fish_counted'],
             adult_females=data['adult_females'], mobile=data['mobile'], attached=data['attached'],
-            notes=data['notes'], token=data['token'])
+            notes=data['notes'], token=data['token']))
 
 
 class WithdrawalCaseForm(ServiceErrors, BoundedModelForm):

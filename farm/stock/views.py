@@ -37,7 +37,7 @@ from core.templatetags.dates import company_clock
 
 from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
-from ..health import arrival, cases, read as health_read, views as health_views
+from ..health import arrival, cases, read as health_read, services as health_services, views as health_views
 from ..forms.stock import (
     BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, DiseaseAsked, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
@@ -623,6 +623,8 @@ def record_operation(request, pk, kind):
                 form.add_service_error(error)
             else:
                 messages.success(request, _then_now(request, operation))
+                if getattr(form, 'sedation', None) is not None:
+                    messages.warning(request, health_services.sedation_said(form.sedation))
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                                'estimate': _estimate(unit, form, request.user)},

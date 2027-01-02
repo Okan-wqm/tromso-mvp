@@ -14,13 +14,16 @@ from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm
 from core.formsets import formset_factory
+from core.text import lower
 from core.widgets import EMPTY_CHOICE, ClockInput, DayInput
 
 from .. import words
 from ..handling import check, fasting
-from ..health import courses
+from ..health import courses, services as health_services
+from ..health.withdrawal import rules_text
 from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank, Treatment
 from ..models.handling import HandlingKind
+from ..models.health import SampledFor
 from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, needs_facility, offered_facilities
 from ..models.species import in_reading_order
 from ..models.stock import (
@@ -320,6 +323,68 @@ class HandlingChecked:
         return self._handling
 
 
+class MedicineChoice(forms.ModelChoiceField):
+    def label_from_instance(self, medicine):
+        """Salmosan vet. · azamethiphos · bath · 150 degree-days"""
+        return ' · '.join([str(medicine), medicine.active_substance,
+                           lower(medicine.get_administration_display()), rules_text(medicine)])
+
+
+class Sedated(forms.Form):
+    """A dialog of a sample of a unit's fish (a sea-lice count, a weighing): what they were sedated with, if they were. Naming it
+    records the treatment it is, with the withdrawal it puts on the unit (farm.health.services.sampled; the vet's finding 14), and what
+    that asks is asked here."""
+
+    sampled_for = ''
+    sedation = None         # the treatment the save made
+
+    sedated_with = MedicineChoice(
+        label=_('Sedated with'), queryset=Medicine.objects.none(), required=False, empty_label=_('No sedative'),
+        help_text=_('A sedative or an anaesthetic the fish were given for this. It is recorded as a treatment of the unit when you '
+                    'save, and the unit waits out its withdrawal before a harvest. One that is not in the list is added first '
+                    'on Setup › Reference data › Medicines, as an anaesthetic.'))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['sedated_with'].queryset = health_services.sedatives().prefetch_related('withdrawals__species')
+        self.fields['handling_ack'] = handling_ack_field(HandlingKind.TREATMENT)
+        self.service_fields = {**self.service_fields, 'medicine': 'sedated_with', 'units': 'date', 'start_date': 'date'}
+        self._sedation_asks = None
+        if 'notes' in self.fields:
+            self.order_fields([*(name for name in self.fields if name not in ('notes', 'sedated_with')), 'sedated_with', 'notes'])
+
+    def _typed(self, name):
+        try:
+            return self.fields[name].clean(self[name].value())
+        except ValidationError:
+            return None
+
+    @property
+    def handling_kind(self):
+        return HandlingKind.TREATMENT if self.handling is not None else None
+
+    @property
+    def handling(self):
+        """What the sedation asks (farm.health.services.sedation_asks); None while none is named."""
+        medicine = self._typed('sedated_with')
+        unit = getattr(self, 'unit', None) or ('unit' in self.fields and self._typed('unit')) or None
+        if medicine is None or unit is None:
+            return None
+        if self._sedation_asks is None:
+            day = stock_read.day_shown([unit], self._typed('date'), Treatment, own=True)
+            self._sedation_asks = health_services.sedation_asks(unit, day, medicine, self.sampled_for)
+            self.fields['handling_ack'].widget.fingerprint = self._sedation_asks.fingerprint
+        return self._sedation_asks
+
+    def save_sample(self, user, unit, write):
+        """The sample `write(withdrawal_ack)` records, and the sedation it names."""
+        data = self.cleaned_data
+        record, self.sedation = health_services.sampled(
+            user, write, unit=unit, day=data['date'], medicine=data['sedated_with'], sampled_for=self.sampled_for,
+            handling_ack=data['handling_ack'], withdrawal_ack=data['withdrawal_ack'])
+        return record
+
+
 class FiguresAsked:
     """A dialog whose figures are asked about when they look typed wrong: the box that says they are right, whose value is the
     fingerprint of the questions shown. Goes with `Acknowledged`, which shows the box once it is asked for."""
@@ -575,7 +640,7 @@ class CullForm(OperationForm):
             withdrawal_ack=data['withdrawal_ack'])
 
 
-class WeighingForm(OperationForm):
+class WeighingForm(Sedated, OperationForm):
     """A sample weighed: the number of fish and their weight together (bulk weighing), or the average."""
 
     sample_count = FishField(label=_('Fish weighed'), required=False)
@@ -589,6 +654,7 @@ class WeighingForm(OperationForm):
 
     field_order = ['batch', 'date', 'sample_count', 'sample_weight_kg', 'avg_weight_g', 'weight_source', 'notes']
     refresh_on = ('batch', 'date', 'sample_count', 'sample_weight_kg', 'avg_weight_g')
+    sampled_for = SampledFor.WEIGHING
 
     # How it was measured (Setup › Reference data › Weight sources): asked only when the farm has more than the sample
     # weighed by hand, which a weighing without a source is.
@@ -622,11 +688,11 @@ class WeighingForm(OperationForm):
 
     def save(self, user, rows=None):
         data = self.cleaned_data
-        return services.record_weighing(
+        return self.save_sample(user, self.unit, lambda ack: services.record_weighing(
             user, unit=self.unit, batch=data['batch'], day=data['date'], avg_weight_g=data['avg_weight_g'],
             sample_count=data['sample_count'], sample_weight_kg=data['sample_weight_kg'], notes=data['notes'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], source=data.get('weight_source'))
+            withdrawal_ack=ack, source=data.get('weight_source')))
 
 
 class SpeciesChoice(forms.ModelChoiceField):

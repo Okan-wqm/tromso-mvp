@@ -42,7 +42,7 @@ from core.models import AuditLog, EntryKey
 from core.softdelete import reaches_hidden
 from core.text import capfirst, lower
 from farm.feeding import read as feeding_read
-from farm.handling import check
+from farm.handling import check, withdrawal as registry
 from farm.health import arrival, chitin, courses, dose, effect, late, lice, partial, read as health_read, repeated, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import (Batch, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Tank, Treatment,
@@ -50,7 +50,7 @@ from farm.models import (Batch, HealthEvent, LiceCount, Medicine, MedicineWithdr
 from farm.models.handling import HandlingKind
 from farm.models.health import (
     MEDICINAL, OUTSIDE_FIELDS, PAPERWORK_FIELDS, PLANNED_DAYS, PRESCRIPTION_FIELDS, AmountUnit, MedicineSource,
-    TreatmentMethod, TreatmentReason,
+    MedicineKind, TreatmentMethod, TreatmentReason,
     source_errors,
 )
 from farm.stock import read as stock_read
@@ -59,7 +59,7 @@ from farm.stock.services import AlreadyRecorded, lock_fish, locked, locked_event
 from farm.water.degree_days import MISSING
 
 # The fields the activity log shows for a new treatment and a new lice count.
-TREATMENT_FIELDS = ['units', 'method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit',
+TREATMENT_FIELDS = ['units', 'method', 'medicine', 'reason', 'sampled_for', 'start_date', 'end_date', 'dose_value', 'dose_unit',
                     'amount_value', 'amount_unit', 'bath_minutes', *PRESCRIPTION_FIELDS, 'vet',
                     'health_event', 'medicine_source', 'outside_supplier', 'outside_lots', 'outside_reference',
                     'partial_reason', 'notes']
@@ -311,7 +311,7 @@ def paperwork(units, last_day, medicine, source, supplier, amount=None, prescrib
 
 def handling(units, day, method, medicine=None, reason=None, source='', supplier=None, last_day=None, amount=None,
              prescribed_by='', prescription_ref='', partial_reason='', amount_unit='', dose_value=None, dose_unit='',
-             without=None, bath_minutes=None, prescribed_degree_days=None, prescribed_days=None):
+             without=None, bath_minutes=None, prescribed_degree_days=None, prescribed_days=None, sampled_for=''):
     """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
     (TreatmentHandling): a first day longer ago than other records may be dated (farm.health.late), the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
     sea-lice report leaves it out, a chitin synthesis inhibitor used again too soon or too near a shrimp field
@@ -319,7 +319,9 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
     `partial_reason`: why they are left out), an amount far from what its dose gives (farm.health.dose, which says what it
     cannot compare), a dose or a length other than the product text's (`OffTheProductText`), and what its medicine record does
     not say (`paperwork`: where the medicine came from, the amount, the prescription and its withdrawal); no fast before a day is chosen. `without`: the id of the treatment it is entered in place of, which counts
-    no more among the site's."""
+    no more among the site's. `sampled_for`: the sedative of fish taken out for a sample (`sampled`): no fast is asked for, since the unit
+    itself is not treated, and what its medicine record lacks is said, not asked: that dialog has no place for it, and the treatment
+    stays marked until it is completed."""
     units = sorted(units, key=lambda unit: unit.code)
     reported = late.asked(units, day)
     if reason and lice.left_out_of_lice_report(medicine, reason):
@@ -345,6 +347,11 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
         asks, unknown = product_text_asked(units, course)
         reported += asks
         said += unknown
+    if sampled_for:
+        if missing:
+            said.append(_('Where the medicine came from, the amount and the prescription are written on Treatments afterwards: the '
+                          'treatment is marked there until they are.'))
+        return TreatmentHandling(reported=reported, said=said)
     if day is None or not units or method == TreatmentMethod.IN_FEED:
         return TreatmentHandling(reported=reported, paperwork=missing, said=said)
     return TreatmentHandling([check.assess(HandlingKind.TREATMENT, unit, day) for unit in units], reported, missing, said)
@@ -390,7 +397,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                      prescription_ref='', vet=None, health_event=None, notes='', handling_ack=None, token=None,
                      withdrawal_ack=None, medicine_source='', outside_supplier=None, outside_lots='',
                      outside_reference='', partial_reason='', replaces=None, void_reason='', withdrawal_degree_days=None,
-                     withdrawal_days=None):
+                     withdrawal_days=None, sampled_for=''):
     """A course given to the fish of `units` from `start_date` to `end_date` (see the module's rules);
     `handling_ack` is the fingerprint of the warnings the person went on past (the fast, the lice report, the paperwork:
     the amount, the prescription and where the medicine came from: `medicine_source`, and for one brought for the treatment
@@ -400,7 +407,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
     are asked about).
     `replaces`: the treatment it is entered again in place of, corrected, once (the suggestions, C5). A voided one is only
     named. A live one is voided here, for `void_reason`, in the same write: the guard sees the two as one change, so the fish
-    are held without a gap and only what the correction itself does to a withdrawal is asked about."""
+    are held without a gap and only what the correction itself does to a withdrawal is asked about. `sampled_for`: the sample whose fish it sedated (`sampled`)."""
     access.require(user, TREATMENTS['add'])
     if not units:
         raise ValidationError({'units': _('Choose the units that were treated.')})
@@ -443,15 +450,15 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                            prescription_ref=prescription_ref, partial_reason=partial_reason, amount_unit=amount_unit,
                            dose_value=dose_value, dose_unit=dose_unit, without=replaced.pk if replaced else None,
                            bath_minutes=bath_minutes, prescribed_degree_days=withdrawal_degree_days,
-                           prescribed_days=withdrawal_days)
+                           prescribed_days=withdrawal_days, sampled_for=sampled_for)
         check.require_acknowledged(checked, handling_ack, user=user)
 
         def write():
             if replaced is not None and not replaced.is_deleted:
                 _void_for(user, replaced, void_reason)
             treatment = Treatment(
-                method=method, medicine=medicine, reason=reason, start_date=start_date, end_date=end_date,
-                dose_value=dose_value, dose_unit=dose_unit, amount_value=amount_value, amount_unit=amount_unit,
+                method=method, medicine=medicine, reason=reason, sampled_for=sampled_for, start_date=start_date,
+                end_date=end_date, dose_value=dose_value, dose_unit=dose_unit, amount_value=amount_value, amount_unit=amount_unit,
                 bath_minutes=bath_minutes, prescribed_by=prescribed_by.strip(), prescription_ref=prescription_ref.strip(),
                 withdrawal_degree_days=withdrawal_degree_days, withdrawal_days=withdrawal_days,
                 vet=vet, health_event=health_event, medicine_source=medicine_source, **outside,
@@ -479,6 +486,47 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
             return treatment
 
         return withdrawal.guarded(user, batch_ids, _today(every), write, seen=withdrawal_ack)
+
+
+def sedatives():
+    """The medicines fish can be sedated with for a sample."""
+    return Medicine.objects.filter(status=Medicine.Status.ACTIVE, kind=MedicineKind.ANAESTHETIC)
+
+
+def sedation_asks(unit, day, medicine, sampled_for):
+    """What the sedation of a sample says and asks before it is saved (`handling`)."""
+    return handling([unit], day, medicine.administration, medicine, TreatmentReason.SEDATION, last_day=day, sampled_for=sampled_for)
+
+
+def sampled(user, write, *, unit, day, medicine, sampled_for, handling_ack=None, withdrawal_ack=None):
+    """(the record, the treatment or None): `write(withdrawal_ack)`, the record of a sample of a unit's fish (a sea-lice count, a
+    weighing), and the treatment that the sedative they were given is (the vet's finding 14 of 02.01.2027), both or neither. The
+    fish go back among the others, so the whole unit waits out the sedative's withdrawal, as after any treatment of it. The
+    sedation is written first: it locks the fish as every write does, before the count locks its unit. One with the same medicine
+    recorded there that day already (the fish counted were weighed too) is not recorded again."""
+    if medicine is None:
+        return write(withdrawal_ack), None
+    if not user.has_perm(TREATMENTS['add']):
+        raise ValidationError({'medicine': _('A sedation is recorded as a treatment, and you may not record treatments: ask somebody who '
+                                             'may to record it, and save this without it.')})
+    with transaction.atomic():
+        _lock_fish([unit.pk], day)
+        given = Treatment.objects.filter(units=unit, medicine=medicine, reason=TreatmentReason.SEDATION, start_date__lte=day,
+                                         end_date__gte=day, before_batch=None)
+        if given.exists():
+            return write(withdrawal_ack), None
+        treatment = record_treatment(
+            user, units=[unit], method=medicine.administration, medicine=medicine, reason=TreatmentReason.SEDATION, start_date=day,
+            end_date=day, sampled_for=sampled_for, handling_ack=handling_ack, withdrawal_ack=withdrawal_ack)
+        return write(None), treatment
+
+
+def sedation_said(treatment):
+    """What the save of a sample says of the sedation it recorded: what holds the fish now, and until when."""
+    [reached] = withdrawal.of_treatments([treatment]).values()
+    return ' '.join([_('Recorded on Treatments: %(medicine)s, %(why)s.') % {'medicine': treatment.medicine, 'why': lower(treatment.why)},
+                     *(f'{each.code}: {registry.held_until(each.withdrawal.until, each.withdrawal.estimated)}.' for each in reached
+                       if each.withdrawal is not None)])
 
 
 def _in_place_of(user, replaces, unit_ids, first):

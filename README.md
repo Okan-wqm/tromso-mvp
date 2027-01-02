@@ -5493,6 +5493,23 @@ settings › Records, off by default); it is asked in one place, `farm.handling.
 record)`. There is no approval by a second person in the program: with the setting ticked, going on past a withdrawal is
 refused with that reason, so leave it off unless nobody is to go on past one.
 
+**A harvest found inside a withdrawal stays a case until it is dealt with** (the vet's finding 2 of 02.01.2027; farm 0099;
+`farm/health/cases.py`, THE one place that says it). Going on past the question used to end the matter. Now each harvest for food
+and each live delivery the guard names opens a `WithdrawalCase` (the operation, the batch, the withdrawal, its end when found, who),
+and so does the daily check for what came inside without a person's write (`check_withdrawal --check --open-cases`; a probe's day
+closed late). The case stands, critical, on the operation's row (Production units › Stock records and its filter **Found inside a
+withdrawal**, Harvests › Harvested, the unit's drawer), on the batch, as the first row of Needs attention on Production › Overview, as
+the first tile of Company › Overview and in the Control centre's Harvest area. **What was done** (Treatments: Edit) writes who was
+told and when (the slaughterhouse or the receiver, the vet, Mattilsynet; matloven § 6: the authority at once, the sale stopped, the
+goods called back), or who was not and why, and what became of the fish: held back, called back, went to food, held alive at the
+receiver, something else. Parts may be written as they happen (`WithdrawalCaseStep`, each logged as critical on the harvest), on the
+clock of the site; the case closes when all of it is said, and the row, the batch and the file (`inside_a_withdrawal` in Stock
+records) say it for good: both tables are append-only. What was told before the last finding does not answer it: a second withdrawal
+found later opens it again. A case whose fish are inside no withdrawal as recorded now (the course was voided) is not open, and says
+so. No case: fish destroyed or ensiled, and a live delivery ticked as inside this withdrawal when it was recorded. Only the open
+cases' withdrawals are worked out again on a page (`withdrawal.harvests_inside(ids)`): looking through every harvest of ten years
+took 38 s. The migration gives the harvests acknowledged before their case.
+
 
 Differences from the source (details in the bug document, HLT-01 to HLT-23):
 
@@ -11341,7 +11358,7 @@ under the wrong kind, fails.
 | `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `loop_changes` | farm | product | Lists the moves to another system, and the changes of a system's parent, that the activity log holds from before they were kept with their moment (farm 0081), for fish on the farm now, so a person puts each right on the unit's page; reads only | An operator, once after the upgrade that brings farm 0081 |
 | `rederive_ph` | farm | product | Puts the stored samples' pH measured on the total, seawater or free scale on the NBS scale again by the application's formula, from what was measured, each change logged with its old value (`--dry-run` reads only; check farm.W001) | The database administrator, at a formula change after the backup (Water chemistry, formula 4) |
-| `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; `--check` fails when one that may have gone to food has been acknowledged by nobody; changes nothing | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
+| `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; `--check` fails when one that may have gone to food has been acknowledged by nobody; changes nothing, but with `--open-cases` opens the case of each that has none (`farm/health/cases.py`) | The server's jobs, once a day past the backups' hours; `deploy/scripts/go-live.sh`; an operator |
 | `withdrawal_acknowledge` | farm | product | Says of every harvest and live delivery that `check_withdrawal --check` names that a person has looked at it: the withdrawal guard's question asked after the fact, `--acknowledge` with its fingerprint; stored and logged as critical on each | A person who may change treatments, named with `--by` (docs/ops/incident.md) |
 | `close_probe_days` | farm | product | Closes the temperature probes' days that are over (the probe days a withdrawal's and a fast's degree-days read), each day once, a day per transaction (`--days`), no day begun past `--budget` seconds (the rest the next run's), each step named before it begins and timed after it; an end it would move earlier is kept as a floor | The server's jobs, every hour, with four fifths of their time limit (a day not closed is said on the withdrawal, never assumed) |
 | `probe_days` | farm | product | `backfill`: the probe days of some units for days before they were closed; `correct`: voids a closed day and works it out again (also on the page Temperature days); `list`. Each write through the withdrawal guard (`--acknowledge` carries the question's fingerprint) | An operator, named with `--by` |

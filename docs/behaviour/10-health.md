@@ -115,6 +115,13 @@ All under Operations › Health (config/navigation.py:128-132).
   combines held fish with fish that are not. Of a harvest it says that medicated fish may have gone to food, or, recorded as
   not for food, that it is; an outsider to a hidden harvest is told that those who may read it can see which. The box carries what was shown; going on is stored and logged as critical
   (farm/health/withdrawal.py:1482-1497).
+- **What it brought inside stays as a case** (farm/health/cases.py): every harvest for food or live delivery a person went on past
+  opens one, and the daily check opens one for what came inside without a question (`check_withdrawal --open-cases`). It stands on the
+  harvest's row (Stock records, Harvested, the unit's drawer), the batch, both overviews and the Control centre, critical, with **What
+  was done** (Treatments: Edit): who was told and when (the slaughterhouse or the receiver, the vet, Mattilsynet), or why not, and what
+  became of the fish. It closes when all of it is written; what was written stays, and the row and the file say it for good. A second
+  withdrawal found later opens it again; a course voided afterwards closes it and is said so. Fish destroyed, and a live delivery
+  ticked as inside when it was recorded, make none.
 - **A second person**: where the platform owner asks for a second approval of a withdrawal warning, the approval flow
   does not exist yet, so going on is refused (fails closed) (farm/handling/check.py:613-645).
 

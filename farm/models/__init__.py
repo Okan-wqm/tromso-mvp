@@ -23,6 +23,7 @@ from .stock import Batch, DeliveryRecord, EscapeRecord, OpeningBalance, StockMov
 from .supplier import Supplier, SupplierContact
 from .system import System
 from .tank import Tank
+from .withdrawal_case import WithdrawalCase, WithdrawalCaseStep
 from .loop_period import SystemParentPeriod, UnitSystemPeriod
 from .water import ProbeDay, ProbeDayClosing, WaterFreshness, WaterLimit, WaterMeasurement
 from .water_point import SamplingPoint
@@ -34,6 +35,6 @@ __all__ = [
     'ProtocolBand', 'ProtocolRate', 'SamplingPoint', 'Site', 'SiteContact', 'SlaughterFacility', 'Species', 'StockMovement',
     'StockOperation', 'Supplier', 'SupplierContact', 'System', 'Tank', 'Treatment', 'WaterFreshness', 'WaterLimit',
     'TemperatureProfile', 'TemperatureProfileAssignment', 'TemperatureProfilePoint', 'WaterMeasurement', 'WeightSource',
-    'WithdrawalAcknowledgement', 'ProbeDay', 'ProbeDayClosing', 'WithdrawalFloor', 'ClosingBaseline', 'ClosingCatchUp',
+    'WithdrawalAcknowledgement', 'WithdrawalCase', 'WithdrawalCaseStep', 'ProbeDay', 'ProbeDayClosing', 'WithdrawalFloor', 'ClosingBaseline', 'ClosingCatchUp',
     'UnitSystemPeriod', 'SystemParentPeriod',
 ]

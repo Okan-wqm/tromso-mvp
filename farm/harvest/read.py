@@ -184,6 +184,7 @@ class Harvest:
     plan: HandlingPlanItem = None
     acknowledged: list = field(default_factory=list)
     past: list = field(default_factory=list)      # what they were, each a sentence with the values shown then (XCK-7)
+    case: object = None                  # its withdrawal case, when it turned out to be inside one (farm.health.cases)
 
     @property
     def operation(self):
@@ -249,12 +250,14 @@ def harvests(lines, moved=None):
         row.operation = of_line[row.operation_id].operation
         acknowledged.setdefault(row.operation_id, []).append(row)
     from farm.handling import passed        # its words name feedings, and the feeding's reader imports this module
+    from farm.health import cases
+    inside = cases.of(operations)
     past = passed.facts_by([row for rows in acknowledged.values() for row in rows], 'operation_id',
                            {pk: line.unit for pk, line in of_line.items()})
     add_book([*lines, *losses.values()], moved)
     return [Harvest(line, records.get(line.operation_id), losses.get(line.operation_id),
                     plans.get(line.operation_id), acknowledged.get(line.operation_id, []),
-                    past.get(line.operation_id, [])) for line in lines]
+                    past.get(line.operation_id, []), inside.get(line.operation_id)) for line in lines]
 
 
 @dataclass

@@ -23,6 +23,7 @@ from core.ui import is_next
 
 from .. import words
 from ..handling import check, fasting
+from ..health import cases
 from ..models import (
     Batch, HandlingPlanItem, ProductionDepartment, SlaughterFacility, Site, Species, StockMovement,
     Tank,
@@ -137,7 +138,8 @@ def harvests(request):
     # nothing in the last twelve months, but before them: said so, never "no harvest recorded yet"
     before = since is not None and not page.object_list and every.exists()
     context = _context(
-        rows=[{'harvest': row, **dict(zip(('void_url', 'again_url'), links.get(row.operation.pk, ('', ''))))}
+        rows=[{'harvest': row, **dict(zip(('void_url', 'again_url'), links.get(row.operation.pk, ('', '')))),
+               'case_url': cases.url(request.user, row.case, request.get_full_path())}
               for row in page.object_list],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d harvest', '%(count)d harvests', len(live)) % {'count': len(live)},

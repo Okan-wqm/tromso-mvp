@@ -1492,10 +1492,10 @@ class HarvestInside:
 
 
 @sealing.reads_as_system('the medicine withdrawal')
-def _harvest_lines(batch_ids=None, since=None, unit_ids=()):
+def _harvest_lines(batch_ids=None, since=None, unit_ids=(), operation_ids=None):
     """The live lines of the fish that left the farm and may be eaten: a harvest's and a live delivery's
     (check.WITHDRAWAL_LINES, the owner's decisions 12 and 13), of `batch_ids`, and of any batch out of `unit_ids`; from
-    `since`; with what a finding names. THE one read of them every after-the-fact check goes through (the guard's
+    `since`; of `operation_ids` alone; with what a finding names. THE one read of them every after-the-fact check goes through (the guard's
     snapshots, check_withdrawal), so a delivery is never compared otherwise than a harvest."""
     lines = StockMovement.objects.filter(kind__in=sorted(check.WITHDRAWAL_LINES.values()),
                                          operation__is_deleted=False).select_related(
@@ -1505,6 +1505,8 @@ def _harvest_lines(batch_ids=None, since=None, unit_ids=()):
         lines = lines.filter(Q(batch_id__in=batch_ids) | Q(unit_id__in=unit_ids))
     if since is not None:
         lines = lines.filter(operation__date__gte=since)
+    if operation_ids is not None:
+        lines = lines.filter(operation_id__in=operation_ids)
     return list(lines.order_by('operation__date', 'unit__code', 'pk'))
 
 
@@ -1528,12 +1530,12 @@ def _inside(reader, lines):
                                                    each.withdrawal.start, each.batch.code))
 
 
-def harvests_inside():
-    """Every live harvest and live delivery that lies inside a withdrawal that holds its fish, however it came to
-    (check_withdrawal; `_harvest_lines`):
+def harvests_inside(operation_ids=None):
+    """Every live harvest and live delivery (of `operation_ids`, when they are given) that lies inside a withdrawal that holds
+    its fish, however it came to (check_withdrawal; `_harvest_lines`):
     one reader per farm-local today of the harvested units (sites in different time zones), over the harvested
     batches (the reader loads the batches they can have met)."""
-    every = _harvest_lines()
+    every = _harvest_lines(operation_ids=operation_ids)
     spans, by_today = stock_read.Spans(), defaultdict(list)
     for line in every:
         by_today[local_today(line.unit)].append(line)
@@ -2037,6 +2039,9 @@ def acknowledge(user, record, found, why=''):
     audit.record(user, AuditLog.Action.UPDATE, record, {'Withdrawal warnings acknowledged': [None, messages],
                                                         **({'Reason': [None, why]} if why else {})},
                  label=label, severity=AuditLog.Severity.CRITICAL)
+    if found.harvested:                                 # gone past, not dealt with: it stands until somebody has (farm/health/cases.py)
+        from . import cases
+        cases.open_found(found.harvested, user)
 
 
 def _rows(medicine):

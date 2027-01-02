@@ -98,8 +98,22 @@ def _sites_said(status, count):
     }[status], count)
 
 
+def _urgent(asks):
+    """A tile, before every other, for each thing that is urgent on a site (config.attention.Ask; those of one head together):
+    how many, and the first of them in words."""
+    heads = {}
+    for ask in asks:
+        heads.setdefault(ask.head, []).append(ask)
+    return [{'key': f'urgent-{at}', 'label': rows[0].chip, 'figure': whole(rows[0].count), 'href': rows[0].page,
+             'status': rows[0].status, 'statusLabel': _('Critical') if rows[0].status == 'critical' else _('Warning'),
+             'sub': f'{rows[0].title}: {rows[0].said}' if rows[0].said else rows[0].title,
+             'sub2': ', '.join(row.title for row in rows[1:]) or None}
+            for at, rows in enumerate(heads.values())]
+
+
 def _tiles(user, found, now):
     tiles = []
+    tiles += _urgent(found['urgent'])
     sites, alarms, people, reports, messages = (found[key] for key in ('sites', 'alarms', 'people', 'reports', 'messages'))
     if sites is not None:
         tiles.append({'key': 'sites', 'label': _('Sites'), 'figure': whole(sites['count']), 'href': reverse('farm:site_list'),

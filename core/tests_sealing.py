@@ -251,6 +251,8 @@ SYSTEM_CALLS = {
     'experiments/read.py:cards': 'the oversee card, which says only the trial, its lead, its approval, its days and '
                                  'its care instructions',
     'experiments/preflight.py:report': 'the report before confidentiality goes live: counts and names every experiment',
+    'farm/health/cases.py:open_found': 'the cases of harvests found inside a medicine withdrawal: one is opened whoever’s write or '
+                                       'check found it, sealed with its operation; only how many were new is said',
     'reports/compute/__init__.py:compute': 'a regulatory report counts every unit (a legal figure is never partial); '
                                            'who opens it is the right to read reports (owner amendment C1)',
     'reports/compute/__init__.py:_notice_owed': 'from when a notice is owed at once, over the fish of every unit, as the notice '

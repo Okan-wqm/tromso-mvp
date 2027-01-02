@@ -15,10 +15,15 @@ from farm.feeding import read as feeding_read
 from farm.health import read as health_read
 from farm.health.withdrawal import WITHHELD
 from farm.models.handling import AcknowledgedWarning, WithdrawalAcknowledgement, WithdrawalWarning
+from farm.models.withdrawal_case import WithdrawalCase
 from farm.stock import read as stock_read
 
 from . import check
 from .withdrawal import harvest_from, leave_from
+
+
+# The rows that say what became of a withdrawal: gone past by a person, or found (farm/health/cases.py).
+CHANGED = (WithdrawalAcknowledgement, WithdrawalCase)
 
 
 def _key(source):
@@ -56,7 +61,7 @@ class _Named:
 
 
 def source_of(row):
-    return row.source if isinstance(row, WithdrawalAcknowledgement) else row.withdrawal_source
+    return row.source if isinstance(row, CHANGED) else row.withdrawal_source
 
 
 def unit_of(row, units=None):
@@ -132,7 +137,7 @@ def told(rows, units=None):
     if not rows:
         return []
     named = _Named(rows)
-    return [(_changed(row, named) if isinstance(row, WithdrawalAcknowledgement)
+    return [(_changed(row, named) if isinstance(row, CHANGED)
              else _held(row, named) if row.warning == AcknowledgedWarning.WITHDRAWAL else _fast(row, named, units),
              source_of(row) if named.of(source_of(row)) is not None else '', _fed_unread(row, named)) for row in rows]
 

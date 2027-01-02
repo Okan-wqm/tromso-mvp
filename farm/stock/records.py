@@ -21,6 +21,7 @@ from core.dates import read_day
 from core.ui import is_next
 
 from ..handling import passed
+from ..health import cases
 from ..harvest import read as harvest_read
 from ..models import Batch, EscapeRecord, OpeningBalance, Site, StockMovement, StockOperation, Supplier, Tank
 from ..models.harvest import HarvestPurpose
@@ -29,7 +30,7 @@ from . import again, read, said, services
 from .dates import earliest
 
 PAGE_SIZE = 50
-FILTERS = ('site', 'unit', 'batch', 'supplier', 'strain', 'kind', 'from', 'to', 'voided')
+FILTERS = ('site', 'unit', 'batch', 'supplier', 'strain', 'kind', 'from', 'to', 'inside', 'voided')
 FILES = ('csv', 'excel')
 # The kinds as they are named wherever an operation is listed (StockOperation.kind_label): a stocking with an opening
 # balance and a count adjustment with an escape record are kinds of their own.
@@ -60,13 +61,13 @@ def gone_past(operations):
     return passed.facts_by((row for operation in operations for row in operation.acknowledgements.all()), 'operation_id')
 
 
-def entry(operation, unit=None, past=None):
+def entry(operation, unit=None, past=None, inside=None):
     """What a list says of an operation (farm/stock/said.py); `unit`: the one whose own history it is; `past`: the list's
-    `gone_past`."""
+    `gone_past`; `inside`: its withdrawal cases (farm.health.cases.of)."""
     lines = said.lines_of(operation)
     return {'operation': operation, 'lines': lines, 'said': [said.line_said(line, unit) for line in lines],
             'facts': said.facts(operation, lines), 'accepted': said.accepted(operation),
-            'past': (past or {}).get(operation.pk, []), 'recorded': said.recorded(operation)}
+            'past': (past or {}).get(operation.pk, []), 'case': (inside or {}).get(operation.pk), 'recorded': said.recorded(operation)}
 
 
 def links(user, operations, query, sealed=False, first=None):
@@ -128,6 +129,9 @@ def _filtered(params, request):
     operations = of_lines(**{lookup: params[key] for key, lookup in lookups.items() if params[key]})
     if params['kind']:
         operations = operations.filter(_of_kind(params['kind']))
+    params['inside'] = '1' if params['inside'] == '1' else ''
+    if params['inside']:
+        operations = operations.filter(pk__in=cases.found())
     if params['voided'] != '1':
         params['voided'] = ''
         operations = operations.filter(is_deleted=False)
@@ -146,8 +150,8 @@ def _fish(operation, lines):
     return sum(line.count_delta for line in lines) or None
 
 
-def _row(operation, past):
-    row = entry(operation, past=past)
+def _row(operation, past, inside):
+    row = entry(operation, past=past, inside=inside)
     lines = row['lines']
     weights = {line.avg_weight_g for line in lines}
     batches = {line.batch_id: line.batch for line in lines}
@@ -166,8 +170,8 @@ def rows_of(request, operations):
     """The page's rows, in the order given."""
     operations = [operation for operation in operations if operation.movements.all()]
     harvest_read.add_book(line for operation in operations for line in operation.movements.all())
-    past = gone_past(operations)
-    rows = [_row(operation, past) for operation in operations]
+    past, inside = gone_past(operations), cases.of(operation.pk for operation in operations)
+    rows = [_row(operation, past, inside) for operation in operations]
     units = {row['operation'].pk: row['unit'] for row in rows}
     withheld = read.withheld({line.unit_id: line.unit for row in rows for line in row['lines']}.values())
     open_ones = [row['operation'] for row in rows if not {line.unit_id for line in row['lines']} & withheld]
@@ -175,6 +179,7 @@ def rows_of(request, operations):
                   first=lambda operation: earliest(units[operation.pk]))
     for row in rows:
         row['void_url'], row['again_url'] = found.get(row['operation'].pk, ('', ''))
+        row['case_url'] = cases.url(request.user, row['case'], request.get_full_path())
     return rows
 
 
@@ -213,7 +218,7 @@ def stock_records(request):
 # A row per line of an operation; English column names, ISO dates, UTC moments, a decimal point.
 COLUMNS = ('record', 'date', 'operation', 'line', 'site', 'unit', 'batch', 'species', 'supplier', 'supplier_batch_number',
            'strain', 'fish', 'average_g', 'weighed_kg', 'sample_fish', 'sample_kg', 'size_class', 'reason', 'to', 'notes',
-           'accepted', 'recorded_by', 'recorded_at_utc', 'voided_by', 'voided_at_utc', 'void_reason', 'replaces')
+           'accepted', 'recorded_by', 'recorded_at_utc', 'voided_by', 'voided_at_utc', 'void_reason', 'replaces', 'inside_a_withdrawal')
 
 
 # What a line of the file is read from, in one statement: a farm of ten years has 290,000 lines, and each of them read as
@@ -241,7 +246,7 @@ def _file(operations, params):
     """The file's rows: every line the person may read of `operations`, in the page's order, the lines of one as entered.
     The days and the voided of `params` are said of the lines' operation too: the database then begins at those days, not at
     every line there is."""
-    names = csvfile.Name
+    names, inside = csvfile.Name, cases.file_words()
     said_of = {'operation__date__gte': params['from'], 'operation__date__lte': params['to'],
                'operation__is_deleted': None if params['voided'] else False}
     lines = (StockMovement.objects.filter(operation__in=operations.order_by())
@@ -259,4 +264,4 @@ def _file(operations, params):
                _plain(sample_fish), _plain(sample_kilos), names(size), reason or loss_reason or '', names(to), names(notes),
                ' '.join(name for name, ticked in zip(said.ACCEPTED, accepted) if ticked), names(recorder or 'system'),
                _moment(recorded), names(voider or 'system') if voided else '', _moment(voided_at) if voided else '',
-               names(void_reason), str(replaces or ''))
+               names(void_reason), str(replaces or ''), names(inside.get(operation, '')))

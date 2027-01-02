@@ -1,4 +1,5 @@
-"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the plans whose day passed,
+"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the harvests found inside a
+medicine withdrawal and not dealt with, the plans whose day passed,
 the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of
 today, the probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms
 count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and
@@ -14,7 +15,7 @@ from alarms import read as alarms_read
 from core import ui
 from farm import words
 from farm.harvest import read as harvest_read
-from farm.health import read as health_read
+from farm.health import cases, read as health_read
 from farm.health.views import LAST_DAY
 from farm.models import Treatment
 from farm.stock.dates import earliest, local_today, shown_date
@@ -39,12 +40,42 @@ class Ask:
     url: str
     link: str
     head: str
+    status: str = 'warning'         # or 'critical': such a row stands above every other
+    # what a page that only counts them says (config/company_props.py): how many its head counts, what is wrong, the page of them all
+    count: int = 1
+    said: str = ''
+    page: str = ''
 
 
 def _named(names, count):
     """The first of them, and how many more there are."""
     more = count - len(names)
     return ', '.join([*names, *([_('and %(more)s more') % {'more': more}] if more > 0 else [])])
+
+
+def inside(user):
+    """The harvests for food and the live deliveries found inside a medicine withdrawal that nobody has written off as dealt with
+    (farm.health.cases), the newest first: critical, for a person who may read the stock."""
+    if not user.has_perm('farm.view_stockoperation'):
+        return []
+    found = cases.waiting()
+    if not found:
+        return []
+    head = ngettext('%(count)s harvest or delivery inside a withdrawal, not dealt with',
+                    '%(count)s harvests or deliveries inside a withdrawal, not dealt with', len(found)) % {'count': len(found)}
+    page, rows = f"{reverse('farm:stock_records')}?inside=1", []
+    for case in found[:LISTED]:
+        line = case.operation.movements.all()[0]
+        url = cases.url(user, case, page)
+        rows.append(Ask('withdrawal-case', f'withdrawal-case-{case.operation.pk}', 'octagon', _('Inside a withdrawal'),
+                        f'{case.operation.kind_label()} {shown_date(case.operation.date)} · {line.unit.code} · {line.batch.code}',
+                        ' '.join(case.said), url or page, str(words.WHAT_WAS_DONE) if url else _('Stock records'), head, 'critical',
+                        len(found), case.said[0], page))
+    if len(found) > LISTED:
+        rows.append(Ask('withdrawal-case', 'withdrawal-case-more', 'octagon', _('Inside a withdrawal'),
+                        _('and %(more)s more') % {'more': len(found) - LISTED}, '', page, _('Stock records'), head, 'critical', len(found),
+                        '', page))
+    return rows
 
 
 def plans(user):
@@ -142,7 +173,7 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
+    return [*inside(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

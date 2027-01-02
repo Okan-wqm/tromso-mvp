@@ -10,13 +10,18 @@ from django.forms.models import apply_limit_choices_to_to_formfield
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
+from core.dates import on_clock_or_earlier
 from core.formsets import inlineformset_factory
 from core.text import lower
 from core.widgets import EMPTY_CHOICE
 
-from ..health import diseases, read as health_read, services
+from ..health import cases, diseases, read as health_read, services
 from ..health.withdrawal import rules_text
-from ..models import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment
+from ..models import (
+    HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment, WithdrawalCaseStep,
+)
+from ..models.site import zone_of
+from ..models.withdrawal_case import TOLD, FishOutcome
 from ..models.health import (
     OUTSIDE_FIELDS, PAPERWORK_FIELDS, PRESCRIBED_WITHDRAWAL, PRESCRIPTION_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource,
     WithdrawalBasis,
@@ -27,6 +32,7 @@ from ..stock.dates import site_earliest, site_today, sites_of, too_old
 from ..stock.read import day_shown, offered_day
 from ..stock.services import refuse_withheld
 from .stock import DATE, DECIMAL, NOTES, Acknowledged, EventChoice, ServiceErrors, VoidForm, handling_ack_field
+from .water import SiteClockField
 
 
 def supplier_label(supplier):
@@ -531,6 +537,46 @@ class LiceCountForm(ServiceErrors, BoundedModelForm):
             user, unit=data['unit'], day=data['date'], fish_counted=data['fish_counted'],
             adult_females=data['adult_females'], mobile=data['mobile'], attached=data['attached'],
             notes=data['notes'], token=data['token'])
+
+
+class WithdrawalCaseForm(ServiceErrors, BoundedModelForm):
+    """What was done about a harvest or a live delivery found inside a withdrawal (farm.health.cases.record): each part when it is
+    known. The times are typed on the clock of the site the fish left (`site`)."""
+
+    receiver_told_at = SiteClockField(label=_('Slaughterhouse or receiver told at'), required=False)
+    vet_told_at = SiteClockField(label=_('Vet told at'), required=False)
+    authority_told_at = SiteClockField(label=_('Mattilsynet told at'), required=False)
+
+    class Meta:
+        model = WithdrawalCaseStep
+        fields = list(cases.FIELDS)
+        widgets = {'not_told': forms.Textarea(attrs={'rows': 2}), 'note': forms.Textarea(attrs={'rows': 2})}
+        help_texts = {
+            'receiver_told': _('Who you spoke with and where, e.g. the slaughterhouse’s quality manager.'),
+            'not_told': _('Only when one of the three is not to be told: which, and why, e.g. what the vet decided.'),
+            'outcome': _('When it is known. Fish that went to food after all is said so.'),
+        }
+
+    ack_fields = ()
+
+    def __init__(self, *args, case, **kwargs):
+        super().__init__(*args, instance=WithdrawalCaseStep(operation=case.operation), **kwargs)
+        self.operation, self.zone = case.operation, zone_of(case.site())
+        self.fields['outcome'].choices = [('', _('Not known yet')), *FishOutcome.choices]
+
+    def clean(self):
+        cleaned = super().clean()
+        for name in TOLD:
+            wall = cleaned.get(f'{name}_at')
+            if wall is not None:
+                try:
+                    cleaned[f'{name}_at'] = on_clock_or_earlier(wall, self.zone)
+                except ValidationError as error:
+                    self.add_error(f'{name}_at', error)
+        return cleaned
+
+    def save(self, user):
+        return cases.record(user, self.operation, **{name: self.cleaned_data[name] for name in cases.FIELDS})
 
 
 class FloorLiftForm(VoidForm):

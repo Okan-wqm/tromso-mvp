@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -25,18 +26,18 @@ from core.ui import is_next
 from core.platform import unknown_withdrawal_days
 
 from .. import recording, words
-from ..forms.health import FloorLiftForm, LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm
+from ..forms.health import FloorLiftForm, LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm, WithdrawalCaseForm
 from ..forms.stock import VoidForm
 from ..handling import passed
 from ..handling.withdrawal import harvest_from
-from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, Tank, Treatment, WithdrawalFloor
+from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, StockOperation, Tank, Treatment, WithdrawalFloor
 from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, earliest_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.health import held_until
 from ..water import degree_days
-from . import dose, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
+from . import cases, dose, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -400,6 +401,32 @@ def void_treatment(request, pk):
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_void.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_void.html', {**context, 'form': VoidForm()})
+
+
+@permission_required(cases.RECORD, raise_exception=True)
+def withdrawal_case(request, pk):
+    """What was done about a harvest or a live delivery found inside a withdrawal (farm/health/cases.py): who was told and when, and
+    what became of the fish."""
+    operation = get_object_or_404(StockOperation, pk=pk)
+    case = cases.of([operation.pk]).get(operation.pk)
+    if case is None:
+        raise Http404
+    back = _back(request, reverse('farm:stock_records'))
+    context = _context(TREATMENTS['view'], heading=_('Fish inside a withdrawal: what was done'), back_url=back, case=case, submit=_('Save'))
+    if request.method == 'POST':
+        form = WithdrawalCaseForm(request.POST, case=case)
+        if form.is_valid():
+            try:
+                form.save(request.user)
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                left = cases.of([operation.pk])[operation.pk]
+                messages.success(request, _('Saved. Still to be written: %(missing)s.') % {'missing': ', '.join(left.missing)}
+                                 if left.open else _('Saved: the case is answered.'))
+                return done(request, back)
+        return dialogs.page(request, 'farm/withdrawal_case.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/withdrawal_case.html', {**context, 'form': WithdrawalCaseForm(case=case)})
 
 
 @permission_required(TREATMENTS['change'], raise_exception=True)

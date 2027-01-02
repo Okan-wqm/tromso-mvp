@@ -19,6 +19,9 @@ def _row(row):
     actions = [L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True)] if row['void_url'] else []
     if row['again_url']:
         actions.append(L.link(row['again_url'], _('Enter again'), 'repeat', labelled=True))
+    case = row['case']
+    if row['case_url']:
+        actions.insert(0, L.link(row['case_url'], str(words.WHAT_WAS_DONE), 'alert', labelled=True))
     batches = row['batches']
     return L.row(operation.pk, {
         'date': L.cell(formats.date_format(operation.date, 'DATE_FORMAT'),
@@ -26,8 +29,8 @@ def _row(row):
         'unit': L.cell(unit.code, strong=True, sub=[unit.production_department.name + (f' · {site.name}' if site else '')]),
         'batch': L.cell(', '.join(batch.code for batch, _origin in batches),
                         sub=[text for batch, origin in batches for text in (batch.species.shown_name, origin)]),
-        'operation': L.cell(operation.kind_label(), strong=True, sub=[*row['more'], *row['past']],
-                            chips=[L.chip('critical', said) for said in row['accepted']]),
+        'operation': L.cell(operation.kind_label(), strong=True, sub=[*(case.said if case else []), *row['more'], *row['past']],
+                            chips=[*([L.chip(*case.chip)] if case else []), *(L.chip('critical', said) for said in row['accepted'])]),
         'fish': L.cell(signed(row['fish'])), 'average': L.cell(grams(row['average'])),
         'reason': L.cell(', '.join(row['reasons']) or DASH),
         'by': L.cell(recorder(operation.created_by),
@@ -48,6 +51,7 @@ def records_props(request, context):
             ('batch', words.BATCH, words.ALL_BATCHES), ('kind', _('Operation'), _('All operations')),
             ('supplier', _('Supplier'), _('All suppliers')), ('strain', _('Strain'), _('All strains')))),
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
+        L.check('inside', str(words.INSIDE_A_WITHDRAWAL), params['inside']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
     ]
     if context['filtered']:

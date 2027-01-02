@@ -6,7 +6,8 @@ page's own rows (farm.water.views._latest), what needs a look the one reader of 
 (alarms.read.attention_all: the status strip's reader, the farm and its sites from one reading of the water), the open alarms listed the Alarms page's (alarms.read.listing), the people the Today
 page's board and muster (hr.read), the reports the overview's due list (config.views._upcoming), the feed the Storage
 overview (inventory.read.overview), the messages the inbox (messaging.read), the activity what the person may read of
-the log (core.audit.readable). Only the split per site is done here, and it reads the same rows."""
+the log (core.audit.readable). What is urgent on any site stands first, by the rows of Production › Overview
+(config.attention). Only the split per site is done here, and it reads the same rows."""
 from decimal import Decimal
 
 from django.conf import settings
@@ -155,6 +156,7 @@ def _knowledge(user):
 
 def overview(user, moment=None):
     """Every block of the company overview, read now (`moment` for the people's board)."""
+    from .attention import inside
     from .views import _upcoming
     asked, moment = moment, moment or timezone.now()
     # the farm and its sites from ONE reading of the water (alarms.read.attention_all), for the tile and the sites' rows
@@ -171,5 +173,6 @@ def overview(user, moment=None):
         for row in sites['rows']:
             row['on_site'] = by_name.get(row['site'].name, 0)      # hr.read.muster names every site someone is on
     return {'now': moment, 'zone': settings.COMPANY_TIME_ZONE, 'sites': sites, 'alarms': _alarms(attention),
+            'urgent': inside(user),
             'people': people, 'reports': _upcoming(user), 'messages': _messages(user), 'feed': _feed(user),
             'activity': _activity(user), 'knowledge': _knowledge(user)}

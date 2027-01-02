@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %} The case that is written on (farm/withdrawal_case.html). Drawn by the classic dialog and, as text blocks (core.formpanels.blocks_of), by the new look's dialog page: one source of its words. {% endcomment %}
+<ul class="op-lines">{% for line in case.said %}<li>{{ line }}</li>{% endfor %}</ul>
+<p>{% trans "Tell the slaughterhouse or the receiver first, so that the fish are held back; then the vet and Mattilsynet. With reason to suspect food that may harm, the business tells the authority at once and stops the sale (matloven § 6)." %}</p>
+<p class="field-help">{% trans "Write what is done now, and the rest when it is: what is written stays, and the case stays open until all of it is." %}</p>

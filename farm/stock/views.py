@@ -37,7 +37,7 @@ from core.templatetags.dates import company_clock
 
 from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
-from ..health import arrival, read as health_read, views as health_views
+from ..health import arrival, cases, read as health_read, views as health_views
 from ..forms.stock import (
     BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, DiseaseAsked, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
@@ -237,14 +237,15 @@ def _drawer(request, unit, stock, feeding, params, operations, sealed=False):
     corrections = ({(correction.batch_id, correction.day): correction for correction in feeding.corrections}
                    if feeding else {})
     harvest_read.add_book(line for operation in operations for line in operation.movements.all())
-    history, past = [], records.gone_past(operations)
+    history, past, inside = [], records.gone_past(operations), cases.of(operation.pk for operation in operations)
     # a voided one is entered again in its place (farm/stock/again.py), while its day may still be dated
     links = records.links(request.user, operations, _kept(params, unit=str(unit.pk)), sealed, lambda operation: earliest)
     for operation in operations:
-        item = records.entry(operation, unit, past)
+        item = records.entry(operation, unit, past, inside)
         void_url, again_url = links.get(operation.pk, ('', ''))
         history.append({
             **item, 'void_url': void_url, 'again_url': again_url,
+            'case_url': cases.url(request.user, item['case'], request.get_full_path()),
             'corrections': [{'correction': corrections[(line.batch_id, operation.date)], 'batch': line.batch}
                             for line in item['lines'] if line.kind == 'weighing' and line.unit_id == unit.pk
                             and not operation.is_deleted and (line.batch_id, operation.date) in corrections]})
@@ -689,7 +690,7 @@ def batch_details(request, pk):
     unit = Tank.objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
     may_correct = request.user.has_perm(RECORD) and not batch.stocking_unseen
     context = _context(batch=batch, may_correct=may_correct, back_url=_back(request, unit),
-                       came=arrival.came(batch)[0], given=arrival.rows(batch),
+                       came=arrival.came(batch)[0], given=arrival.rows(batch), cases=cases.of_batch(batch),
                        heading=_('Batch details: %(batch)s') % {'batch': batch.code})
     if request.method == 'POST':
         if not may_correct:

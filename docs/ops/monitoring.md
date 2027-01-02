@@ -139,13 +139,14 @@ once a day) and its line goes once a run passes; the other jobs go on meanwhile.
 (300 s, `deploy/web/jobs.sh` says why) and counts as failed past it ("timed out after 300 s"). After fixing the cause,
 `dc restart jobs` runs every job at once instead of waiting for its turn.
 
-**The daily checks of the records.** Once a day the jobs run `check_stock`, `check_inventory`, `check_withdrawal --check`, `check_hr`,
+**The daily checks of the records.** Once a day the jobs run `check_stock`, `check_inventory`, `check_withdrawal --check --open-cases`, `check_hr`,
 `check_reports` and `check_experiments`, one after the other, each its own line when it fails (`jobs check_stock: exit 1`) and its own
 name on Company › Administration › Server, under The farm's records. They begin when the hours of the backup's weekly proof are over
 (`BACKUP_PROOF_HOUR`, 1 UTC, and `BACKUP_PROOF_MINUTES`, 180: from 4 UTC) and wait for a backup that is being taken ("the records'
 checks wait: a backup is being taken"); after a start of the service they run at once, outside those hours. Each may take
 `JOBS_CHECK_TIMEOUT_SECONDS` (1800 s; on a farm of ten years the longest took 320 s and the six together nine minutes), and the
-minute's jobs come round between them. They only read. A red one is not the server's fault: [incident.md](incident.md), "A check of the
+minute's jobs come round between them. They only read, but for the case `check_withdrawal`
+opens on a harvest it finds inside a withdrawal ([incident.md](incident.md)). A red one is not the server's fault: [incident.md](incident.md), "A check of the
 records is red", says what each names and who puts it right. It stays red until its next run passes, at the latest the next day;
 `dc restart jobs` runs it at once.
 

@@ -9,7 +9,7 @@ from .feeding import feeding_round, views as feeding
 from .forms import feeding as feeding_forms
 from .forms import stock as stock_forms
 from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
-from .forms.health import FloorLiftForm, LastDayForm
+from .forms.health import FloorLiftForm, LastDayForm, WithdrawalCaseForm
 from .forms.water import MEASURED, DayAgainForm, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
 from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .handling import gone_past
@@ -203,6 +203,23 @@ SCREENS = {
              'write, or fish held again by a longer ceiling. A harvest found inside one afterwards (the daily check) is '
              'acknowledged by `manage.py withdrawal_acknowledge`.',
         columns={'*': computed('what the withdrawal guard found and the person was shown, stored when they went on')},
+    ),
+    'WithdrawalCase': Screen(
+        create=no('never entered: opened with the withdrawal guard\'s question when a person goes on past it, and by the daily check '
+                  '(manage.py check_withdrawal --open-cases) for what came inside without a person\'s write'),
+        edit=no('append-only (a database trigger): what was found stays as it was; what its end is now is worked out on read'),
+        delete=no('append-only (a database trigger): it stays on its harvest for good'),
+        read=(stock.production_units, records.stock_records, harvest.harvests, health.withdrawal_case, stock.batch_details),
+        note='A harvest for food or a live delivery found inside a medicine withdrawal after the fish had left. It stands on the '
+             'harvest\'s row, both overviews and the Control centre until what was done is written (farm/health/cases.py).',
+        columns={'*': computed('what was found when it was found: the withdrawal, its end and who wrote what brought the fish inside')},
+    ),
+    'WithdrawalCaseStep': Screen(
+        part_of='farm.WithdrawalCase', create=('farm:withdrawal_case',),
+        edit=no('append-only (a database trigger): a later word is a new step'),
+        delete=no('append-only (a database trigger)'),
+        read=(stock.production_units, records.stock_records, harvest.harvests, health.withdrawal_case, stock.batch_details),
+        forms=(WithdrawalCaseForm,),
     ),
     'WithdrawalFloor': Screen(
         create=no('never entered: set by the daily closing of probe days and by a landing (manage.py withdrawal_ends) '

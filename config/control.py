@@ -126,7 +126,7 @@ def _courses(user):
         return None
     from config import attention
     from farm.health import withdrawal
-    return [*_asked(attention.courses(user)), *_counted([(WARNING, len(withdrawal.unresolved()), lambda n: ngettext(
+    return [*_asked(attention.courses(user)), *_asked(attention.effects(user)), *_counted([(WARNING, len(withdrawal.unresolved()), lambda n: ngettext(
         '%(count)s old course whose withdrawal has no known end', '%(count)s old courses whose withdrawal has no known end', n),
         reverse('farm:treatments'))])]
 

@@ -69,7 +69,9 @@ def _units(treatment):
         if treatment.partial_reason else '', *courses.moves_said(treatment)])
 
 
-def _treatment(treatment):
+def _treatment(row):
+    """What was given and why, its prescription, and what it did: said, or still to be said."""
+    treatment = row['treatment']
     medicine = treatment.medicine
     sub = []
     said = [treatment.get_method_display(), medicine.active_substance] if medicine else []
@@ -81,7 +83,9 @@ def _treatment(treatment):
         sub.append(str(treatment.health_event))
     sub.append(L.named(str(words.PRESCRIPTION), treatment.prescribed_by or DASH, treatment.prescription_ref,
                        treatment.vet.name if treatment.vet else '', prescribed_text(treatment)))
-    return L.cell(treatment.what, sub=sub)
+    sub.append(row['effect'])
+    chips = [L.chip('warning', str(words.EFFECT_NOT_EVALUATED))] if row['effect_due'] else []
+    return L.cell(treatment.what, sub=sub, chips=chips)
 
 
 def _dose(row):
@@ -144,6 +148,8 @@ def treatments_props(request, context):
             if row['paperwork_url']:
                 actions.append(L.link(row['paperwork_url'], str(words.COMPLETE_THE_PAPERWORK), 'pencil',
                                       labelled=True))
+            if row['effect_url']:
+                actions.append(L.link(row['effect_url'], str(words.EVALUATE_THE_EFFECT), 'check-circle', labelled=True))
             if row['last_day_url']:
                 actions.append(L.link(row['last_day_url'], str(words.GIVEN_AS_PLANNED if row['last_day_open'] else words.LAST_DAY),
                                       'calendar', labelled=True))
@@ -157,7 +163,7 @@ def treatments_props(request, context):
         if treatment.is_deleted:
             days['chips'].append(L.chip('neutral', str(words.VOIDED)))
         rows.append(L.row(treatment.pk, {
-            'days': days, 'units': _units(treatment), 'treatment': _treatment(treatment), 'dose': _dose(row),
+            'days': days, 'units': _units(treatment), 'treatment': _treatment(row), 'dose': _dose(row),
             'batches': _batches(row['batches'], row['floors']),
             'by': _by(treatment, row['past']),
         }, actions, voided=treatment.is_deleted, status='warning' if held and not treatment.is_deleted else None))
@@ -173,6 +179,7 @@ def treatments_props(request, context):
         L.choice('show', str(words.SHOW), params['show'], [('', str(words.ALL_TREATMENTS)),
                                                      (context['under_withdrawal'], str(words.UNDER_WITHDRAWAL_TODAY)),
                                                      (context['last_day'], str(words.LAST_DAY_TO_CONFIRM)),
+                                                     (context['effect'], str(words.EFFECT_NOT_EVALUATED)),
                                                      (context['by_a_floor'], str(words.HELD_BY_A_FLOOR)),
                                                      (context['vaccinations'], str(words.VACCINATIONS))]),
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),

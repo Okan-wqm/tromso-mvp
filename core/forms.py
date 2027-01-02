@@ -174,7 +174,7 @@ class SignInForm(Held, auth_forms.AuthenticationForm):
 PLATFORM_TABS = [
     ('records', _('Records'), ['correction_window_days', 'second_approval_withdrawal', 'unknown_withdrawal_days',
                                'minimum_withdrawal_degree_days', 'off_text_withdrawal_factor',
-                               'off_text_withdrawal_degree_days']),
+                               'off_text_withdrawal_degree_days', 'same_substance_days', 'treatment_effect_days']),
     ('clocks', _('Clocks'), ['clock_tolerance_seconds']),
     ('plans', _('Plans'), ['plan_horizon_days', 'ration_default_temperature_c', 'ration_temperature_max_age_hours']),
     ('degree_days', _('Degree-days'), ['sensor_day_hours', 'sensor_hold_seconds', 'assumption_cap_days',
@@ -248,6 +248,15 @@ class PlatformSettingsForm(TabbedForm):
             'off_text_withdrawal_degree_days': _('The fewest degree-days it holds the fish when the product text says no '
                                                  'withdrawal (0). The same article: 25 degree-days. 25 to 500; 25 until you '
                                                  'set another.'),
+            'same_substance_days': _('A treatment with the same active substance as one some of the same fish had within so many '
+                                     'days is asked about before it is saved, because each repeat selects for the lice or '
+                                     'bacteria that survived. It never stops a treatment, and vaccines and sedatives are not '
+                                     'asked about. No rule gives a number: agree it with the vet. 1 to 730; 90 until you set '
+                                     'another.'),
+            'treatment_effect_days': _('So many days after its last day, a treatment whose effect nobody has evaluated is '
+                                       'listed under Needs attention until somebody does. Luseforskriften § 9 asks for the '
+                                       'evaluation after every medicinal treatment against sea lice. 1 to 90; 14 until you '
+                                       'set another.'),
             'clock_tolerance_seconds': _('How far ahead of the server’s clock a water value may be stamped and still '
                                          'count as fresh (a device or tablet clock a little fast). A value further ahead, '
                                          'up to an hour, still decides its unit’s status and its alarm, but is not shown '

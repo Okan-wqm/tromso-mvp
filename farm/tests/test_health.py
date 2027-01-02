@@ -27,7 +27,7 @@ from core.testing import delete_confirmed, BAD_HOURS, FrozenClock, rewriting
 
 from ..handling import check as handling_check, withdrawal as registry
 from ..handling.withdrawal import WithdrawalBlock
-from ..health import diseases, lice, notices, services, withdrawal
+from ..health import diseases, lice, notices, repeated, services, withdrawal
 from ..health import read
 from ..health.read import LiceWeek, lice_weeks
 from ..models import (
@@ -89,9 +89,11 @@ class HealthTestCase(StockTestCase):
         method = fields.pop('method', medicine.administration if medicine else 'thermal')
         if medicine is not None:                  # a pharmacy of its own: the maker's links stay the test's
             fields = {**(PRESCRIBED if 'medicine_source' in fields else brought()), **fields}
-        return services.record_treatment(self.user, units=units or [self.t1], method=method, reason=reason,
-                                         start_date=self.day(start_ago), end_date=self.day(end_ago), medicine=medicine,
-                                         **fields)
+        # the same substance again is a question of its own (test_treatment_effect.py), and most medicines here are of one
+        with mock.patch.object(repeated, 'asked', return_value=[]):
+            return services.record_treatment(self.user, units=units or [self.t1], method=method, reason=reason,
+                                             start_date=self.day(start_ago), end_date=self.day(end_ago), medicine=medicine,
+                                             **fields)
 
     @withdrawal_gate.opened('test fixture: withdrawal inputs written straight in the database')
     def temperature(self, point, days_ago, value):

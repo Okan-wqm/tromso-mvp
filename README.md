@@ -4892,8 +4892,8 @@ they entered and left that day too, HLT-10); the other
 way round, a stock operation that would leave a treatment (or a lice count) without fish on its day is refused,
 naming it, and `check_stock` reports one. **No
 batch is stored**: the batches treated are the ones the stock ledger has in its units from its first to its last
-day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today", "last day to confirm" and
-"vaccinations", shows every batch a treatment reached with the withdrawal it puts on it, and offers **Last day**
+day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today", "last day to confirm", "effect
+not evaluated" and "vaccinations", shows every batch a treatment reached with the withdrawal it puts on it, and offers **Last day**
 (the course ended earlier or goes on: Edit, logged with the old and new day) and **Void** (with a reason, the
 farm's window; it lifts the withdrawal). Nothing else is edited: a correction is a void and a new record, and the program makes
 the two for the person (the owner's suggestions, C5; `treatments.replaces`, one new record for each voided one, the link stock
@@ -5310,7 +5310,25 @@ it; a move nobody was asked about (recorded before this, or a course entered aft
 says "nobody has said whether it goes on here". The Treatments list and the stock record say the answer, the list's unit filter finds
 the course from the new unit too, and a treatment entered again in its place keeps it.
 
-Both questions before it are judged as stored, whoever records, since the law and the fish are the site's: a trial's cage counts, and one the trial has
+**The same substance to the same fish again** (`farm/health/repeated.py`, the vet's finding 10 of 02.01.2027: azamethiphos in one cage on
+19., 26. and 31.12., and no question): the dialog asks when some of these fish had the same active substance (by its name, or its
+lice-report code) within **The same substance again is asked about within (days)** (Platform settings, 1 to 730, 90: no rule gives a
+number), with how many times, where and when the nearest was and how it worked. It follows the fish through their moves, so a
+neighbour tank that never had it is not asked about. Asked, never refused, critical in the log. Vaccines and sedatives are not
+asked about, nor a chitin synthesis inhibitor in the feed (its own, longer rule above); two substances of one group are not known to be alike.
+
+**What a treatment did** (`farm/health/effect.py`; luseforskriften § 9: the effect is evaluated after every medicinal treatment, by authorised
+animal-health personnel; of a poor one the cause and the sensitivity at once): **Evaluate the effect** on a treatment whose last day has
+come, with Treatments: Edit. The dialog says what the records know, the sea-lice counts before and after in each unit with the change,
+and the dead before it, on its days and after ("none recorded", never 0), and asks the day, who judged it, the effect (as expected, poorer,
+none, cannot be said), injuries and a conclusion, which anything but "as expected" needs, and so does "as expected" against sea
+lice with no count since. A `TreatmentEffect` (`treatment_effects`) is written once by a trigger and the latest counts; critical in the log when it
+was poor or none. **It is an open item** ("Effect not evaluated") on the list, with a filter, and under Needs attention from
+**The effect of a treatment is to be evaluated within (days)** (1 to 90, 14) after the last day until somebody has said it; thermal and
+mechanical treatments too, not vaccinations and sedations, and not the treatments recorded before the program asked (they can be said all
+the same). It goes with the treatment entered in its place.
+
+The questions above about a site's cages and chitin inhibitors are judged as stored, whoever records, since the law and the fish are the site's: a trial's cage counts, and one the trial has
 counted or treated is not asked about. What comes from work the person may not see is said without its cage, day or medicine ("units
 whose fish you may not see"; "The days are not shown: you may not see the fish of all its units"), in the dialog and in the activity log.
 
@@ -8482,7 +8500,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   (degree-days)**, 0 to 5000, 500 (`minimum_withdrawal_degree_days`); **A withdrawal counts this many times when a medicine is
   given otherwise than its product text says**, 1.5 to 5, 1.5 (`off_text_withdrawal_factor`), and **The least withdrawal then,
   of a product text that gives none (degree-days)**, 25 to 500, 25 (`off_text_withdrawal_degree_days`), whose lower ends are
-  the law's own (regulation (EU) 2019/6 art. 115 no. 1); and on the Degree-days tab when a probe's day counts as
+  the law's own (regulation (EU) 2019/6 art. 115 no. 1); **The same substance again is asked about within (days)**, 1 to 730, 90
+  (`same_substance_days`), and **The effect of a treatment is to be evaluated within (days)**, 1 to 90, 14 (`treatment_effect_days`); and on the Degree-days tab when a probe's day counts as
   measured: **A probe day needs readings in (hours)**, 12 to 24, 20 (`sensor_day_hours`), **A probe reading stands for
   (seconds)**, 60 to 3600, 3600 (`sensor_hold_seconds`), **Days before a gap that cap an assumed temperature**, 1 to
   30, 7 (`assumption_cap_days`), and **Probe and samples may differ by (°C)**, 0 to 10, 1.0 (`probe_sample_tolerance_c`).
@@ -8821,8 +8840,8 @@ years of records. The board says at what moment it was read.
 - **What needs a look** is asked of the area's own readers, the ones its pages and the overviews ask; nothing is judged here. Facility:
   the units of the status strip, and the departments, systems and equipment linked to nothing. Water: the points with a critical or
   warning value, the units with fish and no value, what cannot be judged or has no limit, outlets that do not add up, temperature days
-  behind. Health: a listed disease Mattilsynet was not told of (red), last days to confirm, old courses with no known end, sites behind
-  on their health controls. Harvest: the overdue plans. Storage: all its page warns of, the feeds to order, and the batches whose need
+  behind. Health: a listed disease Mattilsynet was not told of (red), last days to confirm, treatments without an evaluated effect, old
+  courses with no known end, sites behind on their health controls. Harvest: the overdue plans. Storage: all its page warns of, the feeds to order, and the batches whose need
   the Feed plan does not count (red) or counts with a reservation. Tasks: the late ones, and the recurring ones whose day is not made
   yet. Alarms: first whether anybody checks and sends them at all (`alarms.watch`, red, in the Alarms page's own words), then the open
   ones, that nothing is sent while no transport is connected, and the times nobody is on shift whom they count on. Sensors: the

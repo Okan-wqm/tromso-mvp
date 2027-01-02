@@ -43,7 +43,7 @@ from core.softdelete import reaches_hidden
 from core.text import capfirst, lower
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.health import arrival, chitin, courses, dose, late, lice, partial, read as health_read, store, withdrawal
+from farm.health import arrival, chitin, courses, dose, effect, late, lice, partial, read as health_read, repeated, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import (Batch, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Tank, Treatment,
                          WithdrawalFloor)
@@ -314,7 +314,7 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
     """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
     (TreatmentHandling): a first day longer ago than other records may be dated (farm.health.late), the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
     sea-lice report leaves it out, a chitin synthesis inhibitor used again too soon or too near a shrimp field
-    (farm.health.chitin), the other cages of the site when sea lice are treated in some (farm.health.partial;
+    (farm.health.chitin), the same substance given to the same fish again (farm.health.repeated), the other cages of the site when sea lice are treated in some (farm.health.partial;
     `partial_reason`: why they are left out), an amount far from what its dose gives (farm.health.dose, which says what it
     cannot compare), a dose or a length other than the product text's (`OffTheProductText`), and what its medicine record does
     not say (`paperwork`: where the medicine came from, the amount, the prescription and its withdrawal); no fast before a day is chosen. `without`: the id of the treatment it is entered in place of, which counts
@@ -325,6 +325,7 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
         reported.append(LeftOutOfLiceReport(medicine, reason))
     if method in MEDICINAL:
         reported += chitin.asked(units, day, last_day, medicine, without)
+        reported += repeated.asked(units, day, last_day, medicine, without)
     reported += partial.asked(units, day, reason, medicine, partial_reason, without)
     missing = paperwork(units, last_day, medicine if method in MEDICINAL else None, source, supplier, amount,
                         prescribed_by, prescription_ref, prescribed_degree_days is not None or prescribed_days is not None)
@@ -459,6 +460,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
             treatment.units.set(locked_units)
             if replaced is not None:
                 courses.carry(user, replaced, treatment)
+                effect.carry(user, replaced, treatment)
                 _carry_floors(user, replaced, treatment)
             for assessment in checked.assessments:
                 if assessment.warnings:

@@ -15,12 +15,14 @@ from core.formsets import inlineformset_factory
 from core.text import lower
 from core.widgets import EMPTY_CHOICE
 
-from ..health import cases, diseases, read as health_read, services
+from ..health import cases, diseases, effect, read as health_read, services
 from ..health.withdrawal import rules_text
 from ..models import (
-    HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment, WithdrawalCaseStep,
+    HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment, TreatmentEffect,
+    WithdrawalCaseStep,
 )
 from ..models.site import zone_of
+from ..models.treatment_effect import EffectResult
 from ..models.withdrawal_case import TOLD, FishOutcome
 from ..models.health import (
     OUTSIDE_FIELDS, PAPERWORK_FIELDS, PRESCRIBED_WITHDRAWAL, PRESCRIPTION_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource,
@@ -579,6 +581,31 @@ class WithdrawalCaseForm(ServiceErrors, BoundedModelForm):
 
     def save(self, user):
         return cases.record(user, self.operation, **{name: self.cleaned_data[name] for name in cases.FIELDS})
+
+
+class TreatmentEffectForm(ServiceErrors, BoundedModelForm):
+    """What a treatment did (farm.health.effect.record): the words and the day of whoever judged it."""
+
+    class Meta:
+        model = TreatmentEffect
+        fields = list(effect.FIELDS)
+        widgets = {'evaluated_on': DATE, 'conclusion': forms.Textarea(attrs={'rows': 3}), 'injuries': forms.Textarea(attrs={'rows': 2})}
+        help_texts = {
+            'evaluated_by': _('The vet or fish health biologist who judged it, by name.'),
+            'injuries': _('What the treatment did to the fish: gill or skin injuries, fish dead of it.'),
+            'conclusion': _('Of a poor effect: the likely cause, whether the sensitivity is examined, and what is done now.'),
+        }
+
+    ack_fields = ()
+
+    def __init__(self, *args, treatment, **kwargs):
+        super().__init__(*args, instance=TreatmentEffect(treatment=treatment), **kwargs)
+        self.treatment = treatment
+        self.initial.setdefault('evaluated_on', site_today(treatment.units.all()[0].production_department.site))
+        self.fields['result'].choices = [EMPTY_CHOICE, *EffectResult.choices]
+
+    def save(self, user):
+        return effect.record(user, self.treatment, **{name: self.cleaned_data[name] for name in effect.FIELDS})
 
 
 class FloorLiftForm(VoidForm):

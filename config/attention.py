@@ -1,6 +1,6 @@
 """What waits for a person's own act among the rows of Needs attention on Production › Overview: the harvests found inside a
 medicine withdrawal and not dealt with, the plans whose day passed,
-the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of
+the courses nobody has said were given as planned, the treatments whose effect nobody has evaluated, the units whose fish wait out degree-days with no water temperature of
 today, the probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms
 count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and
 absent when there is none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
@@ -15,8 +15,8 @@ from alarms import read as alarms_read
 from core import ui
 from farm import words
 from farm.harvest import read as harvest_read
-from farm.health import cases, read as health_read
-from farm.health.views import LAST_DAY
+from farm.health import cases, effect, read as health_read
+from farm.health.views import EFFECT, LAST_DAY
 from farm.models import Treatment
 from farm.stock.dates import earliest, local_today, shown_date
 from farm.water import due, parameters
@@ -113,6 +113,22 @@ def courses(user):
                 title)]
 
 
+def effects(user):
+    """The treatments whose effect nobody has said, so many days after their last (farm.health.effect.waiting): for a person who may
+    say it."""
+    if not (user.has_perm(effect.RECORD) and ui.may_open(user, 'farm:treatments')):
+        return []
+    found = effect.waiting()
+    if not found:
+        return []
+    title = ngettext('%(count)s treatment without an evaluated effect', '%(count)s treatments without an evaluated effect', len(found)) % {
+        'count': len(found)}
+    names = [f"{each.what} {'+'.join(unit.code for unit in each.units.all())} {shown_date(each.end_date)}" for each in found[:LISTED]]
+    return [Ask('effect', 'effect', 'clock', str(words.EFFECT_NOT_EVALUATED), title, _(
+        '%(treatments)s. Say how each worked, before the same medicine is used again.') % {'treatments': _named(names, len(found))},
+        f"{reverse('farm:treatments')}?{urlencode({'show': EFFECT})}", _('Treatments'), title)]
+
+
 def _temperatures(user, holds, here):
     """The units whose fish wait out the degree-days of a medicine withdrawal (`holds`: the page's own read of what is in force
     today) and whose water has no temperature of today, at the unit or at its loop (farm.water.due.measured_today): for a person
@@ -173,7 +189,7 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*inside(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
+    return [*inside(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *effects(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

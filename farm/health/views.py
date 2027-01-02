@@ -27,7 +27,9 @@ from core.ui import is_next
 from core.platform import unknown_withdrawal_days
 
 from .. import recording, words
-from ..forms.health import FloorLiftForm, LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm, WithdrawalCaseForm
+from ..forms.health import (
+    FloorLiftForm, LastDayForm, LiceCountForm, PaperworkForm, TreatmentEffectForm, TreatmentForm, WithdrawalCaseForm,
+)
 from ..forms.stock import VoidForm
 from ..handling import passed
 from ..handling.withdrawal import harvest_from
@@ -38,12 +40,12 @@ from ..stock.dates import earliest, earliest_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.health import held_until
 from ..water import degree_days
-from . import cases, courses, dose, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
+from . import cases, courses, dose, effect, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
 LICE_WEEKS = 12        # the weeks of site averages the lice page shows
-UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY, FLOOR = 'withdrawal', 'vaccinations', 'last-day', 'floor'
+UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY, FLOOR, EFFECT = 'withdrawal', 'vaccinations', 'last-day', 'floor', 'effect'
 
 
 def _context(perm, **extra):
@@ -115,7 +117,7 @@ TREATMENT_FILTERS = ('site', 'unit', 'batch', 'method', 'medicine', 'from', 'to'
 
 def _filtered_treatments(params, request):
     treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by', 'end_confirmed_by')\
-        .prefetch_related('units__production_department__site', 'acknowledgements', 'moves__operation', 'moves__unit')
+        .prefetch_related('units__production_department__site', 'acknowledgements', 'moves__operation', 'moves__unit', 'effects')
     if params['voided'] != '1':
         params['voided'] = ''
         treatments = treatments.filter(is_deleted=False)
@@ -150,6 +152,8 @@ def _filtered_treatments(params, request):
         treatments = treatments.filter(medicine__kind=MedicineKind.VACCINE)
     elif params['show'] == LAST_DAY:
         treatments = treatments.filter(pk__in=[treatment.pk for treatment in read.last_days_open()])
+    elif params['show'] == EFFECT:
+        treatments = treatments.filter(pk__in=[treatment.pk for treatment in effect.waiting()])
     elif params['show'] == FLOOR:
         treatments = treatments.filter(pk__in={floor.treatment_id for floor in withdrawal.holding_floors()})
     elif params['show'] != UNDER_WITHDRAWAL:
@@ -256,6 +260,9 @@ def treatments(request):
                              and not taken.get(treatment.pk)),
                'paperwork_missing': bool(read.missing_paperwork(treatment)),
                'paperwork_url': paperwork_url(treatment), 'take_url': take_url(treatment),
+               'effect': effect.said(treatment), 'effect_due': effect.due(treatment),
+               'effect_url': dialog_url('farm:treatment_effect', here, args=[treatment.pk])
+               if can_change and effect.sayable(treatment) else '',
                'past': past.get(treatment.pk, []), 'floors': [said for _floor, said in floors.get(treatment.pk, [])],
                'lift_urls': lift_urls(treatment)}
               for treatment in rows],
@@ -265,7 +272,7 @@ def treatments(request):
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:treatments'),
         record_url=dialog_url('farm:treatment_record', here) if request.user.has_perm(TREATMENTS['add']) else '',
-        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY, by_a_floor=FLOOR,
+        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY, by_a_floor=FLOOR, effect=EFFECT,
         # The courses whose unknown end has stopped holding fish (withdrawal rule 8), with what gives each an end.
         unresolved=[withdrawal.unresolved_text(batch, held) for batch, held in withdrawal.unresolved()],
         unknown_days=unknown_withdrawal_days(),
@@ -419,6 +426,31 @@ def void_treatment(request, pk):
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_void.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_void.html', {**context, 'form': VoidForm()})
+
+
+@permission_required(effect.RECORD, raise_exception=True)
+def treatment_effect(request, pk):
+    """What a treatment did (farm/health/effect.py), beside what the records know of it."""
+    treatment = get_object_or_404(Treatment.objects.select_related('medicine').prefetch_related(
+        'units__production_department__site', 'moves__operation', 'moves__unit', 'effects'), pk=pk)
+    if not effect.sayable(treatment):
+        raise Http404
+    back = _back(request, reverse('farm:treatments'))
+    context = _context(TREATMENTS['view'], heading=str(words.EVALUATE_THE_EFFECT), back_url=back, treatment=treatment, submit=_('Save'),
+                       facts=effect.facts(treatment), said=effect.said(treatment), against_lice=effect.against_lice(treatment),
+                       units=', '.join(unit.code for unit in treatment.units.all()))
+    if request.method == 'POST':
+        form = TreatmentEffectForm(request.POST, treatment=treatment)
+        if form.is_valid():
+            try:
+                form.save(request.user)
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _('The effect of the treatment of %(date)s is saved.') % {'date': shown_date(treatment.start_date)})
+                return done(request, back)
+        return dialogs.page(request, 'farm/treatment_effect.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/treatment_effect.html', {**context, 'form': TreatmentEffectForm(treatment=treatment)})
 
 
 @permission_required(cases.RECORD, raise_exception=True)

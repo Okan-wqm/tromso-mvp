@@ -524,6 +524,7 @@ UNKNOWN_WITHDRAWAL_DAYS = (1, 3650)  # a day at least; ten years at most, as the
 MINIMUM_WITHDRAWAL_DEGREE_DAYS = (0, 5000)  # 0: none; ten times the regulation's 500 at most
 OFF_TEXT_WITHDRAWAL_FACTOR = (Decimal('1.5'), 5)     # never below the regulation's own: (EU) 2019/6 art. 115 no. 1 d
 OFF_TEXT_WITHDRAWAL_DEGREE_DAYS = (25, 500)
+SAME_SUBSTANCE_DAYS, TREATMENT_EFFECT_DAYS = (1, 730), (1, 90)
 PLAN_HORIZON_DAYS = (7, 3650)        # a week at least; ten years at most (the longest grow-outs are under four)
 # The degree-days' rules (farm/water/degree_days.py), food-safety parameters: changed only through the withdrawal guard.
 SENSOR_DAY_HOURS = (12, 24)          # the hours of a day with a good reading before a probe's day counts
@@ -661,6 +662,16 @@ class PlatformSettings(AuditedModel):
         _('The same where the product text says none (degree-days)'), default=25,
         validators=[MinValueValidator(OFF_TEXT_WITHDRAWAL_DEGREE_DAYS[0]),
                     MaxValueValidator(OFF_TEXT_WITHDRAWAL_DEGREE_DAYS[1])])
+    # How far back (and, of a treatment recorded late, ahead) the same substance given to the same fish is asked about
+    # (farm/health/repeated.py), and how long after its last day the effect of a treatment nobody has evaluated is a thing to do
+    # (farm/health/effect.py; luseforskriften § 9 asks the evaluation and gives no days). No rule gives either number: 90 is more than one
+    # generation of sea lice, 14 is two weekly counts.
+    same_substance_days = models.PositiveSmallIntegerField(
+        _('The same substance again is asked about within (days)'), default=90,
+        validators=[MinValueValidator(SAME_SUBSTANCE_DAYS[0]), MaxValueValidator(SAME_SUBSTANCE_DAYS[1])])
+    treatment_effect_days = models.PositiveSmallIntegerField(
+        _('The effect of a treatment is to be evaluated within (days)'), default=14,
+        validators=[MinValueValidator(TREATMENT_EFFECT_DAYS[0]), MaxValueValidator(TREATMENT_EFFECT_DAYS[1])])
     # How far ahead of the server's clock a value may be stamped and still count as fresh (farm/water/freshness.py): at
     # most the sensors' ingest contract's hour (evaluate.MAX_AHEAD). 300 s is the value the code held (cross review F10).
     clock_tolerance_seconds = models.PositiveIntegerField(
@@ -816,6 +827,10 @@ class PlatformSettings(AuditedModel):
                                    off_text_withdrawal_degree_days__gte=OFF_TEXT_WITHDRAWAL_DEGREE_DAYS[0],
                                    off_text_withdrawal_degree_days__lte=OFF_TEXT_WITHDRAWAL_DEGREE_DAYS[1]),
                 name='chk_platform_settings_off_text_withdrawal'),
+            *(models.CheckConstraint(condition=models.Q(**{f'{field}__gte': bounds[0], f'{field}__lte': bounds[1]}),
+                                     name=f'chk_platform_settings_{field}')
+              for field, bounds in (('same_substance_days', SAME_SUBSTANCE_DAYS),
+                                    ('treatment_effect_days', TREATMENT_EFFECT_DAYS))),
             models.CheckConstraint(
                 condition=models.Q(plan_horizon_days__gte=PLAN_HORIZON_DAYS[0],
                                    plan_horizon_days__lte=PLAN_HORIZON_DAYS[1]),

@@ -114,6 +114,11 @@ def paperwork(request, context):
     return _dialog(request, context, said(request, 'farm/_paperwork_intro.html', context))
 
 
+@register('farm/treatment_effect.html')
+def treatment_effect(request, context):
+    return _dialog(request, context, said(request, 'farm/_treatment_effect_intro.html', context), submit=_('Save'))
+
+
 @register('farm/withdrawal_case.html')
 def withdrawal_case(request, context):
     """What was done about a harvest found inside a withdrawal (farm/withdrawal_case.html): the case, then who was told and when."""

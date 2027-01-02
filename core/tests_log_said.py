@@ -24,6 +24,7 @@ UNSAID = {
     'MonitorBoardUnit': 'a row of a board', 'LossPlacement': 'the table of causes of loss: its two words are fields of the entry',
     'ResistanceSuspicion': 'a row of a report', 'SensitivityTest': 'a row of a report', 'UnitAnswer': 'a row of a report',
     'HandlingAcknowledgement': 'never the record of an entry', 'WithdrawalAcknowledgement': 'never the record of an entry',
+    'TreatmentEffect': 'never the record of an entry', 'TreatmentMove': 'never the record of an entry',
     'WithdrawalCase': 'never the record of an entry', 'WithdrawalCaseStep': 'never the record of an entry',
     'EquipmentType': 'the catalogue, made by the product', 'InventoryItem': 'a product’s name; "(retired)" only when it is taken away',
     'ShiftAssignment': 'a person, a day and a shift', 'Shift': 'a shift’s own name',

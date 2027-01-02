@@ -59,6 +59,10 @@ All under Operations › Health (config/navigation.py:128-132).
   on in the new unit and who goes on with it. Goes on: the course was given there from the day of the move (the withdrawal, the
   medicated feed it covers). Stops: its withdrawal is that of another length than the product text's. The new unit's health part
   says the course, its end and who goes on with it, or that nobody has said.
+- **The same substance again** to some of the same fish within the platform's days (90) is asked about, with how the last one worked
+  (farm/health/repeated.py).
+- **Its effect** (farm/health/effect.py; farm/models/treatment_effect.py): an open item from 14 days (the platform's) after its last day
+  until somebody with Treatments: Edit has said it, beside the counts and the dead before and after. Written once, the latest counts.
 - **A sea-lice medicine given for another reason** is a warning too: the weekly sea-lice report will not list it
   (farm/health/services.py:177-192).
 - **A prescription-only medicine** asks who prescribed it and the prescription's number, and every medicine the amount used

@@ -110,8 +110,8 @@ LINES = {
 # ---- the warnings and the questions a person went on past ---------------------------------------------------------------
 GONE_PAST = {'Handling warnings acknowledged', 'Withdrawal warnings acknowledged', 'Warnings acknowledged', 'Limits gone past',
              'Unusual figures confirmed', 'Planned for more than expected in the unit', 'Late result',
-             # said by the program itself: a harvest it found inside a withdrawal (farm/health/cases.py)
-             'Found inside a medicine withdrawal'}
+             # said by the program itself: a harvest it found inside a withdrawal, and what the records knew of a treatment's effect
+             'Found inside a medicine withdrawal', 'What the records said then'}
 _TICK = 'Tick the box below to go on anyway.'
 _CAGE = '(akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). ' + _TICK
 _MTB = '(MTB, akvakulturdriftsforskriften § 47). ' + _TICK
@@ -196,6 +196,11 @@ ASKED = {
     'recorded as “%(purpose)s”.': 'fish',
     'Harvest of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside this withdrawal (%(end)s): '
     'medicated fish may have gone to food.': 'fish',
+    # the sea lice counted before and after a treatment (farm/health/effect.py)
+    '%(unit)s: adult female lice per fish %(females)s on %(date)s, %(females_now)s on %(date_now)s; mobile lice %(mobile)s, '
+    '%(mobile_now)s.': 'females females_now mobile mobile_now',
+    '%(unit)s: %(females)s adult female and %(mobile)s mobile lice per fish on %(date)s; no count before it.': 'females mobile',
+    '%(unit)s: %(females)s adult female and %(mobile)s mobile lice per fish on %(date)s; no count since it.': 'females mobile',
 }
 
 # ---- the names the product gives its records ({kind of record: where the dates and the amounts stand}): every other name is a

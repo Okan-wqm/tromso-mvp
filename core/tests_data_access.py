@@ -129,7 +129,7 @@ OWNED = {
     # harvests and the water limits
     'Batch': 'farm/stock', 'HandlingAcknowledgement': 'farm/handling', 'LiceCount': 'farm/health',
     'HarvestRecord': 'farm/harvest', 'WaterLimit': 'farm/water',
-    'WithdrawalCase': 'farm/health', 'WithdrawalCaseStep': 'farm/health',
+    'WithdrawalCase': 'farm/health', 'WithdrawalCaseStep': 'farm/health', 'TreatmentEffect': 'farm/health', 'TreatmentMove': 'farm/health',
 }
 # {(module, model): ceiling}: the reads of owned models found outside their owner when the guard came. Lower, never raise.
 READS_ALLOWED = {

@@ -206,6 +206,14 @@ def deaths_on(unit_ids, day):
     return found
 
 
+def died_between(unit_ids, first, last):
+    """{unit id: how many were recorded dead in it from `first` to `last`}, as the person looking may read the lines; a unit with none
+    recorded is left out."""
+    return {unit_id: -died for unit_id, died in live_lines().filter(
+        DIED, unit_id__in=list(unit_ids), operation__date__range=(first, last)).order_by().values_list('unit_id').annotate(
+        died=Sum('count_delta'))}
+
+
 DEAD_DAYS = 7            # the days `deaths_lately` goes back to, today among them: the week a person compares today with
 
 

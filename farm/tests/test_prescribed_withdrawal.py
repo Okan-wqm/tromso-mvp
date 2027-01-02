@@ -6,6 +6,7 @@ A course given otherwise than the product text says (a larger dose, another leng
 regulation's factor: (EU) 2019/6 art. 115 no. 1 d and no. 2, as Mattilsynet's "Tilbakeholdelsestider (artikkel 115)" words it for
 fish. What cannot be compared is said."""
 from decimal import Decimal
+from unittest import mock
 
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
@@ -18,7 +19,7 @@ from core.testing import platform_settings_data
 
 from .. import withdrawal_gate
 from ..handling import check
-from ..health import read as health_read, services, withdrawal
+from ..health import read as health_read, repeated, services, withdrawal
 from ..models import MedicineWithdrawal, Treatment, WithdrawalAcknowledgement
 from ..models.health import PAPERWORK_FIELDS
 from .helpers import brought, brought_data, correction_window, role, rows_data
@@ -59,12 +60,13 @@ class PrescribedTestCase(HealthTestCase):
         values = {**brought(), 'dose_value': Decimal(10), 'dose_unit': 'mg_kg_day', 'day': self.day(9), 'last_day': self.today,
                   'medicine': self.florfenicol, 'units': [self.t1], 'reason': 'bacterial', **fields}
         medicine = values['medicine']
-        return services.handling(
-            values['units'], values['day'], medicine.administration, medicine, values['reason'], values['medicine_source'],
-            values['outside_supplier'], last_day=values['last_day'], amount=values['amount_value'],
-            **{name: values[name] for name in ('prescribed_by', 'prescription_ref', 'dose_value', 'dose_unit', 'amount_unit')},
-            bath_minutes=values.get('bath_minutes'), prescribed_degree_days=values['withdrawal_degree_days'],
-            prescribed_days=values.get('withdrawal_days'))
+        with mock.patch.object(repeated, 'asked', return_value=[]):                # as `treat`: a question of its own
+            return services.handling(
+                values['units'], values['day'], medicine.administration, medicine, values['reason'], values['medicine_source'],
+                values['outside_supplier'], last_day=values['last_day'], amount=values['amount_value'],
+                **{name: values[name] for name in ('prescribed_by', 'prescription_ref', 'dose_value', 'dose_unit', 'amount_unit')},
+                bath_minutes=values.get('bath_minutes'), prescribed_degree_days=values['withdrawal_degree_days'],
+                prescribed_days=values.get('withdrawal_days'))
 
     def rule(self, unit=None):
         [held] = self.held(unit)

@@ -9,7 +9,7 @@ from .feeding import feeding_round, views as feeding
 from .forms import feeding as feeding_forms
 from .forms import stock as stock_forms
 from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
-from .forms.health import FloorLiftForm, LastDayForm, WithdrawalCaseForm
+from .forms.health import FloorLiftForm, LastDayForm, TreatmentEffectForm, WithdrawalCaseForm
 from .forms.water import MEASURED, DayAgainForm, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
 from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .handling import gone_past
@@ -221,6 +221,13 @@ SCREENS = {
         read=(stock.production_units, records.stock_records, harvest.harvests, health.withdrawal_case, stock.batch_details),
         forms=(WithdrawalCaseForm,),
     ),
+    'TreatmentEffect': Screen(
+        part_of='farm.Treatment', create=('farm:treatment_effect',),
+        edit=no('append-only (a database trigger): a later look is another word, and the latest counts'),
+        delete=no('append-only (a database trigger): it stays with its treatment'),
+        read=(health.treatments, health.treatment_effect),
+        forms=(TreatmentEffectForm,),
+    ),
     'TreatmentMove': Screen(
         create=('farm:stock_transfer', 'farm:stock_grading'),
         edit=no('append-only (a database trigger): an answer that was wrong is the move voided and entered again'),
@@ -367,6 +374,8 @@ SCREENS = {
         forms=(LastDayForm,),
         extra_fields={'token': TOKEN},
         columns={'void_reason': VOIDED,
+                 'effect_asked': system('whether its effect is an open item until somebody says it: every treatment recorded since '
+                                        'the program asks (farm/health/effect.py)'),
                  'before_batch': system("the batch whose stocking, opening balance or details said that it was given "
                                         "medicine before it came")},
     ),

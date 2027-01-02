@@ -468,6 +468,9 @@ class Treatment(AuditedModel):
     end_confirmed_at = models.DateTimeField(_('Last day confirmed'), null=True, blank=True, editable=False)
     end_confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                          related_name='+', editable=False, verbose_name=_('Last day confirmed by'))
+    # Whether its effect is an open item until somebody has said it (farm/health/effect.py): every treatment recorded since the
+    # program asks; those of before are not asked about after the fact.
+    effect_asked = models.BooleanField(_('Its effect is asked for'), default=True, editable=False)
     dose_value = models.DecimalField(_('Dose'), max_digits=10, decimal_places=3, null=True, blank=True,
                                      validators=[MinValueValidator(0)])
     dose_unit = models.CharField(_('Dose unit'), max_length=20, blank=True, choices=DoseUnit.choices)

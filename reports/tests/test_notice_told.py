@@ -65,15 +65,16 @@ class VetTests(ToldCase):
         self.assertEqual(notices.waiting(), [])
         self.assertEqual(AuditLog.objects.filter(entity_id=report.pk, user=self.vet).count(), 2)        # made, and filed
 
-    def test_a_form_needs_its_receipt_and_the_time_it_was_found(self):
-        answer = self.client.post(self.url, self.data(channel='altinn'))
+    def test_a_form_needs_its_receipt_the_time_it_was_found_and_who_to_reach(self):
+        answer = self.client.post(self.url, self.data(channel='altinn', contact_email=''))
+        self.assertEqual((answer.status_code, set(answer.context['form'].errors)), (422, {'found_at', 'contact_email', 'contact_phone'}))
+        written = {'channel': 'altinn', 'found_at': '2026-10-20T08:00', 'contact_phone': '+47 98989898'}
+        answer = self.client.post(self.url, self.data(**written))                # the e-mail: the person's own, filled in
         self.assertEqual((answer.status_code, list(answer.context['form'].errors)), (422, ['reference']))
-        answer = self.client.post(self.url, self.data(channel='altinn', reference='AR123'))
-        self.assertEqual(answer.status_code, 422)
-        self.assertIn('Say when it was found.', str(answer.context['form'].non_field_errors()))
         self.assertEqual(Report.objects.count(), 0, 'nothing is half written')
-        answer = self.client.post(self.url, self.data(channel='altinn', reference='AR123', found_at='2026-10-20T08:00'))
-        self.assertEqual((answer.status_code, Report.objects.get().reference), (302, 'AR123'))
+        answer = self.client.post(self.url, self.data(**written, reference='AR123'))
+        self.assertEqual(answer.status_code, 302)
+        self.assertEqual(Report.objects.get().reference, 'AR123')
 
     def test_a_time_ahead_or_before_the_event_is_refused(self):
         ahead = timezone.localtime(timezone.now() + timedelta(hours=30)).strftime('%Y-%m-%dT%H:%M')
@@ -125,7 +126,7 @@ class OverviewTests(ToldCase):
             self.assertIn('Infectious salmon anaemia (ISA)', row.text)
         self.assertEqual(attention.to_notify(self.vet)[0].url, self.url)
         self.assertEqual(company_overview(self.vet)['urgent'][0].kind, 'notice')
-        tile = overview_props(self.vet, found=company_overview(self.vet))['tiles'][0]
+        tile = overview_props(self.vet, found=company_overview(self.vet))['today']['tiles'][0]
         self.assertEqual((tile['label'], tile['figure'], tile['status']), ('Notify Mattilsynet', '1', 'critical'))
         self.assertIn('critical', {sign.status for sign in health_signs(self.vet)})
         for look in ('classic', 'next'):

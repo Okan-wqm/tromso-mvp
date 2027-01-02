@@ -31,7 +31,8 @@ from .models import Channel, Report
 from .resources import ReportResource, _from_event, _is_uuid
 
 NOTIFY = 'reports.notify_report'
-ANSWERS = ('found_at', 'what_happened', 'cause', 'fish_dead', 'measures', 'contact_name', 'contact_phone')
+ANSWERS = ('found_at', 'what_happened', 'cause', 'fish_dead', 'measures', 'contact_name', 'contact_email', 'contact_phone')
+WRITTEN = ('found_at', 'contact_email', 'contact_phone')          # what every way but the telephone asks for besides
 
 
 def may(user):
@@ -66,6 +67,7 @@ def tell(user, event, *, told_at, channel, reference, answers):
             audit.record_create(user, notice, ReportResource.recorded(notice), entity_type=ReportResource.entity_type())
         else:
             audit.record_update(user, notice, before, ReportResource.recorded(notice), entity_type=ReportResource.entity_type())
+        notice.refresh_from_db()                       # the times as the database gives them back, which is what `filed` compares with
         return services.filed(user, notice, submitted_at=told_at, channel=channel, reference=reference, version=notice.version,
                               content_sha256=compute.content_hash(compute.compute(notice).content))
 
@@ -86,8 +88,11 @@ class NoticeForm(forms.Form):
     measures = forms.CharField(label=gettext_lazy('Measures taken'), max_length=2000, required=False,
                                widget=forms.Textarea(attrs={'rows': 2}))
     contact_name = forms.CharField(label=gettext_lazy('Contact person'), max_length=255)
+    contact_email = forms.EmailField(label=gettext_lazy('Contact e-mail'), max_length=255, required=False,
+                                     help_text=gettext_lazy('Not needed for a notice given by telephone.'))
     contact_phone = forms.CharField(label=gettext_lazy('Contact telephone'), max_length=40, required=False,
-                                    widget=forms.TextInput(attrs={'type': 'tel'}))
+                                    widget=forms.TextInput(attrs={'type': 'tel'}),
+                                    help_text=gettext_lazy('Not needed for a notice given by telephone.'))
 
     def __init__(self, *args, event, **kwargs):
         super().__init__(*args, **kwargs)
@@ -104,6 +109,9 @@ class NoticeForm(forms.Form):
                 else:
                     if data[name] > timezone.now():
                         self.add_error(name, _('The time cannot be in the future.'))
+        for name in WRITTEN if data.get('channel') not in (None, '', Channel.TELEPHONE) else ():
+            if not data.get(name) and name not in self.errors:
+                self.add_error(name, _('Needed for a notice in writing: fill it in, or choose Telephone when you called.'))
         return data
 
     def save(self, user):
@@ -148,5 +156,5 @@ def notice(request):
     form = NoticeForm(event=event, initial={
         **{name: begun[name] for name in ('what_happened', 'cause', 'fish_dead')},
         'told_at': timezone.localtime(timezone.now(), periods.OSLO).replace(tzinfo=None, second=0, microsecond=0),
-        'contact_name': user.get_full_name() or user.get_username()})
+        'contact_name': user.get_full_name() or user.get_username(), 'contact_email': user.email})
     return dialogs.page(request, 'reports/notice.html', {**context, 'form': form})

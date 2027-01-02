@@ -214,6 +214,8 @@ WORKSPACES = [
                 Entry(_('Sea-lice limits'), 'farm:licerule_list', 'bug', 'farm.view_licerule', area='stock'),
                 Entry(_('Health controls'), 'farm:healthcontrolrule_list', 'stethoscope', 'farm.view_healthcontrolrule',
                       area='stock'),
+                # From which share of a unit's fish their deaths are raised and critical (farm/stock/raised.py).
+                Entry(_('Mortality limits'), 'farm:mortalitylimit_list', 'alert', 'farm.view_mortalitylimit', area='stock'),
                 # How an average weight was measured: a sample weighed by hand, a biomass camera (farm.WeightSource).
                 Entry(_('Weight sources'), 'farm:weightsource_list', 'gauge', 'farm.view_weightsource', area='stock'),
                 # The kinds of equipment the Equipment form offers: written by migrations, read only.

@@ -38,6 +38,7 @@ from core.templatetags.dates import company_clock
 from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
 from ..health import arrival, read as health_read, views as health_views
+from ..health.rises import beside
 from ..forms.stock import (
     BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, DiseaseAsked, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
@@ -50,7 +51,7 @@ from ..models.feeding import FeedTarget
 from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, grams, number, tonnes, weighed_said
 from ..water import views as water_views
-from . import again, at_sea, loops, read, records, said, services
+from . import again, at_sea, loops, raised, read, records, said, services
 from .services import AlreadyRecorded
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -171,12 +172,16 @@ def production_units(request):
     withdrawals = check.in_force_now([unit for unit in shown if unit.pk in stock])
     chips = placements.of(shown, request.user)
     dead = read.deaths_lately([unit for unit in shown if unit.pk not in sealed], stock)
+    # whose deaths are raised (farm/stock/raised.py), and what is done about the drawer's unit, also one the filters leave out
+    rises = raised.judged(shown, stock, dead)
+    of_drawer = ([] if drawer_unit is None else [found for found in [rises.get(drawer_unit.pk)] if found is not None]
+                 if drawer_unit in shown else list(raised.now([drawer_unit]).values()))
 
     context = _context(
         units=units, stocked=len(stock), tabs=records.tabs('units'),
         rows=[{'unit': unit, 'stock': stock.get(unit.pk), 'feeding': feeding.get(unit.pk),
                'water': water.get(unit.pk), 'withdrawal': withdrawals.get(unit.pk), 'placements': chips.get(unit.pk, ()),
-               'dead': said.dead_said(dead.get(unit.pk)), 'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
+               'dead': said.dead_said(dead.get(unit.pk)), 'rise': rises.get(unit.pk), 'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
                'href': page_url(params, unit=str(unit.pk)), 'takes_fish': takes_fish(unit) and unit.pk not in sealed}
               for unit in shown],
         biomass=biomass, biomass_estimated=estimated,
@@ -201,7 +206,8 @@ def production_units(request):
     )
     if drawer_unit is not None:
         context.update(_drawer(request, drawer_unit, stock.get(drawer_unit.pk), feeding.get(drawer_unit.pk),
-                               params, recent, sealed=drawer_unit.pk in sealed))
+                               params, recent, sealed=drawer_unit.pk in sealed),
+                       drawer_rises=beside(request.user, of_drawer))
     if is_next(request):
         # the new look: the table on the shared list page, the drawer as the server draws it (farm/stock/units_next.py)
         from .units_next import units_props

@@ -102,6 +102,18 @@ def assessment_asked(event):
 
 
 @register.filter
+def welfare_asked(event):
+    """What § 14 asks of a rise in mortality nobody has answered for (farm.health.assessment), or ''."""
+    return assessment.welfare_asked(event)
+
+
+@register.filter
+def owes_notice(event):
+    """Whether Mattilsynet is to be told of it (farm.health.notices.owes)."""
+    return notices.owes(event)
+
+
+@register.filter
 def assessment_recorded(event):
     """The days a health event was assessed on (farm.health.assessment), or ''."""
     return assessment.recorded(event)

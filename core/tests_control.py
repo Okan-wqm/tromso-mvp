@@ -327,7 +327,7 @@ NOTICES = {
     'farm/feeding/pages.py': {"'flagged'": 'what the program does not do yet', "'clipped'": SHOWN},
     'farm/harvest/batch_plan.py': {"'stand-in'": FIGURES},
     'farm/harvest/plan_page.py': {"'stand-in'": FIGURES, "'outside-table'": FIGURES},
-    'farm/health/lists.py': {"'notify'": 'health', "f'notify-{event.pk}'": 'health', "f'controls-{at}'": 'health'},
+    'farm/health/lists.py': {"f'notify-why-{at}'": 'health', "f'notify-{event.pk}'": 'health', "f'controls-{at}'": 'health'},
     'farm/health/pages.py': {"'unresolved'": 'health', "f'unresolved-{at}'": 'health'},
     'farm/resources/equipment.py': {"'unlinked'": 'facility'},
     'farm/resources/production_department.py': {"'without-site'": 'facility'},

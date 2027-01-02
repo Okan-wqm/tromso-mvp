@@ -28,6 +28,8 @@
        says so (REVIEW-FINAL-3 F3-2, REVIEW-FINAL-4 F4-3, F4-4).{% endcomment %}
     {% if drawer_alerts is None %}<section class="drawer-section drawer-alerts"><h3>{% trans "Alerts" %}</h3><p class="muted">{% trans "The alerts could not be read." %}</p></section>
     {% elif drawer_alerts %}<section class="drawer-section drawer-alerts"><h3>{% trans "Alerts" %}</h3><ul class="wq-reasons" role="list">{% for status, reason in drawer_alerts %}{% with short=reason.brief %}<li class="wq-reason wq-{{ status }}">{% if short and short.said %}<span class="wq-reason-name">{{ short.name }}</span> <span class="wq-reason-value">{{ short.said }}</span>{% if short.place %} <span class="wq-reason-place">({{ short.place }})</span>{% endif %} <span class="wq-reason-bound">· {{ short.bound }}</span>{% else %}{{ reason }}{% endif %}</li>{% endwith %}{% endfor %}</ul></section>{% endif %}
+    {% comment %} A rise in its deaths (farm/stock/raised.py), and what is done about it (farm/health/rises.py).{% endcomment %}
+    {% for rise in drawer_rises %}<section class="drawer-section drawer-alerts" data-rise="{{ rise.found.level }}"><h3>{% if rise.found.critical %}{% trans "Critical mortality" %}{% else %}{% trans "Raised mortality" %}{% endif %}</h3><p class="{% if rise.found.critical %}over-text{% else %}warn-text{% endif %}">{{ rise.found.said }}</p><p>{{ rise.asks }}</p><div class="drawer-actions"><a class="ui-btn" href="{{ rise.url }}"{% if rise.opens %} data-modal{% endif %}>{{ rise.link }}</a></div></section>{% endfor %}
     {% if stock %}
     {% include "farm/_unit_metrics.html" with conversion=feeding.conversion %}
 

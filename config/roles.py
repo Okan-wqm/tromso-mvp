@@ -16,7 +16,7 @@ PLACES = 'farm.site farm.productiondepartment farm.system farm.equipment farm.eq
 # What the figures are judged by. Read alone: a limit, a medicine or a rule is changed by the platform admin, or by the
 # person the platform admin gives that right to.
 LIMITS = ('farm.species farm.waterlimit farm.waterfreshness farm.medicine farm.handlingrule farm.licerule '
-          'farm.healthcontrolrule')
+          'farm.healthcontrolrule farm.mortalitylimit')
 FEEDING_TABLES = ('farm.feed farm.feedingprotocol farm.protocolassignment farm.temperatureprofile '
                   'farm.temperatureprofileassignment')
 # The farm facts of a confidential experiment's tanks, never the experiment itself: every role that records on the fish has

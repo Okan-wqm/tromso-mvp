@@ -34,6 +34,8 @@ AREAS = [
     Area(_('Sea-lice limits'), 'farm.LiceRule'),
     # How many visits of a vet or fish-health biologist a year a site has, by its production form and its fish.
     Area(_('Health controls'), 'farm.HealthControlRule'),
+    # From which share of a unit's fish their deaths are raised, and from which critical, by the size of the fish.
+    Area(_('Mortality limits'), 'farm.MortalityLimit'),
     # How an average weight was measured (a sample by hand, a camera later): what every weighing names.
     Area(_('Weight sources'), 'farm.WeightSource'),
     # The kinds of equipment and their technical fields: the catalogue comes with the program, so Read alone.

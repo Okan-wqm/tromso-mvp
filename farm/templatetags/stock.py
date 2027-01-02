@@ -104,6 +104,15 @@ def percent(value, decimals=0):
 
 
 @register.filter
+def share(value):
+    """A limit's percentage with the decimals it was given with, three at most: 0.05 %, 0.025 %, 1 %."""
+    if value in (None, ''):
+        return DASH
+    value = Decimal(value).quantize(Decimal('0.001'), rounding=ROUND_HALF_UP).normalize()
+    return percent(value, max(0, -value.as_tuple().exponent))
+
+
+@register.filter
 def bar_width(value):
     """The filled part of a capacity bar, in % (at most 100)."""
     if value in (None, ''):

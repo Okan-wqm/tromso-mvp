@@ -1,0 +1,31 @@
+{% extends "crud/list.html" %}
+{% load i18n stock %}
+{% comment %} Setup › Reference data › Mortality limits (farm.resources.mortality_limit): from which share of the fish deaths are raised. {% endcomment %}
+{% block search_placeholder %}{% trans "Search by source" %}{% endblock %}
+{% block notice %}<p class="panel-help">{{ intro }}</p>{% endblock %}
+{% block empty_text %}{% trans "No limit is on file: no rise in deaths is said anywhere until one is." %}{% endblock %}
+{% block items %}
+<div class="ui-table-wrap">
+  <table class="ui-table">
+    <thead>
+      <tr><th scope="col">{% trans "Fish" %}</th><th scope="col" class="num">{% trans "From (g)" %}</th><th scope="col" class="num">{% trans "On a day: raised, critical" %}</th><th scope="col" class="num">{% trans "In 7 days: raised, critical" %}</th><th scope="col" class="num">{% trans "From (dead fish)" %}</th><th scope="col">{% trans "Source" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+    </thead>
+    <tbody>
+      {% for limit in objects %}
+      <tr>
+        <td><a class="row-title" href="{% if can_change %}{% url 'farm:mortalitylimit_edit' limit.pk %}{% else %}{% url 'farm:mortalitylimit_detail' limit.pk %}{% endif %}" data-modal>{{ limit.get_target_display }}</a></td>
+        <td class="num">{{ limit.from_said }}</td>
+        <td class="num">{{ limit.day_warning|share }} · {{ limit.day_critical|share }}</td>
+        <td class="num">{{ limit.week_warning|share }} · {{ limit.week_critical|share }}</td>
+        <td class="num">{{ limit.least_dead|fish }}</td>
+        <td>{{ limit.shown_reference|default:"–" }}</td>
+        <td class="row-actions">
+          {% if can_change %}<a class="icon-button" href="{% url 'farm:mortalitylimit_edit' limit.pk %}" data-modal title="{% blocktrans with name=limit %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=limit %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}
+          {% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'farm:mortalitylimit_delete' limit.pk %}" data-modal title="{% blocktrans with name=limit %}Delete {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% blocktrans with name=limit %}Delete {{ name }}{% endblocktrans %}</span></a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

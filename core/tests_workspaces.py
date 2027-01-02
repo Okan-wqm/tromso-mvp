@@ -72,7 +72,7 @@ class PanelSwitcherTests(WorkspaceTestCase):
                                         'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
                                         'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
                                         'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits',
-                                        'Health controls', 'Weight sources', 'Equipment types',
+                                        'Health controls', 'Mortality limits', 'Weight sources', 'Equipment types',
                                         'Card templates',
                                         'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
 
@@ -139,7 +139,7 @@ class PanelMemoryTests(WorkspaceTestCase):
                                         'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
                                         'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
                                         'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits',
-                                        'Health controls', 'Weight sources', 'Equipment types',
+                                        'Health controls', 'Mortality limits', 'Weight sources', 'Equipment types',
                                         'Card templates',
                                         'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
         self.page(reverse('farm:site_list'))
@@ -228,6 +228,7 @@ class MenuPlacementTests(TestCase):
             'farm.HandlingRule': 'Production · Setup · Reference data',
             'farm.LiceRule': 'Production · Setup · Reference data',
             'farm.HealthControlRule': 'Production · Setup · Reference data',
+            'farm.MortalityLimit': 'Production · Setup · Reference data',
             'farm.WeightSource': 'Production · Setup · Reference data',
             'farm.EquipmentType': 'Production · Setup · Reference data',
             'monitoring.CardTemplate': 'Production · Setup · Reference data',

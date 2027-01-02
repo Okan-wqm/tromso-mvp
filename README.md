@@ -704,8 +704,28 @@ them for every unit of the page in one grouped statement, and `said.dead_said` w
   confidential work", the same words whether fish died or were moved or sampled. A trial that wrote nothing on those days makes
   no difference to what they read, as in a stay's survival (at most two more statements, only for a person from whom work is
   hidden).
-- *No colour and no limit*: nothing in the program judges a unit's deaths today (there is no mortality alarm; "Ask about a loss
-  or a recount above" of Settings asks about one typed entry), so the column does not either.
+- *Raised and critical* deaths have a chip and a line of their own ("Critical mortality · 600 of the 50,000 fish dead on
+  01.01.2027, 1.2 % (critical above 0.5 %)"), the row its colour, and the unit's drawer what is done about it (next part).
+
+**Raised mortality** (akvakulturdriftsforskriften § 14; `farm/stock/raised.py`, the one judge). Nobody asked about 4,900 dead of
+50,000 in one day, and no page said it. The limits are rows of Setup › Reference data › **Mortality limits**
+(`farm.models.MortalityLimit`, `/mortality-limits/`, seeded by farm 0098): for production and for cleaner fish, from a fish weight on,
+the share of a unit's fish dead on a day and in seven days above which mortality is *raised* and above which it is *critical*, and the
+least number of dead fish that says anything (3). Each row says where its figures are from: Mattilsynet counts more than 0.5 ‰ a day
+of fish under half a kilo and 0.25 ‰ above it as raised mortality, for which a health control is owed ("Helsebesøk ved mistanke om
+sykdom", 24.05.2023); what makes it critical is the program's own (ten times that on a day; 1 % in seven days, the share
+Mattilsynet has called unacceptable in a cage in a week), and so are all figures of fish that have not started to feed.
+- *What is judged*: the live mortality lines of the stock ledger, each time it is asked: a death entered late, corrected or voided moves
+  it everywhere. Today and yesterday each by the day's limit (what was found last evening still stands in the morning), and the seven
+  days together by the week's. Culled fish are not counted. Production and cleaner fish of a unit apart. The weight is today's
+  estimate where there is one, as for the density. A share is over a limit when it is more than it.
+- *At the save* (`unusual.py`): a count that takes the unit to critical, or its own day past the day's critical limit, is asked about as the
+  other figures that look wrong are, in the dialog and on the round's row, and the question says what to do when it is right. A count
+  that only raises it is saved without a question, and said.
+- *Said* to whoever may read the stock: Production units and the drawer, the critical ones first of everything under Needs attention on
+  Production › Overview, the first tile of Company › Overview, Fish and stock in the Control centre; and by an alarm (Alarms: "deaths").
+- *What is done about it* (`farm/health/rises.py`): the unit's open health event of an increased mortality with what it still asks, else
+  the way to record one with the unit, the day and the kind filled in, else whom to tell.
 
 **Whether a unit holds fish, and how many, is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
 in it never reads as empty to a person outside it, and is never resized, set to a status of a unit without fish or deleted as
@@ -5331,6 +5351,13 @@ the unit's drawer and the reports' due list say what is asked next: an assessmen
 first day, and, once the second is on record and the event is still unexplained, the notice to Mattilsynet at once
 (`farm/health/assessment.py`, the one wording).
 
+**An event serious for the welfare of the fish** (akvakulturdriftsforskriften § 14: Mattilsynet is told at once of what had serious
+welfare consequences, whatever its cause, and of a slow worsening too). Every event has the question **Serious for the welfare of the
+fish** (`HealthEvent.serious_welfare`; not answered, yes, no; farm 0099). An open event of an increased mortality says that it is to be
+answered. Yes owes a welfare notice from the event's own day, closed or not, until one is filed: the red banner, the event's line, the
+due list and the Control centre say so as for a listed disease (`farm/health/notices.py` `owes`, one rule for both). An event whose
+disease is listed is told of as that.
+
 **A listed disease at the site and the movement of fish** (LAW-3; dyrehelseforskriften § 9 and § 12): while a disease of the EU
 list or of category F of the national list, sea lice left out, is suspected or confirmed at a site (a live health event of the
 site, dated by that day and not closed by it: `farm.health.read.stopping_movements`, `diseases.STOPS_MOVEMENTS`), no fish may be
@@ -7950,6 +7977,9 @@ from which device, how late) is logged. The server side is built; the push trans
   point that stood for it, so a replaced middle point keeps one alarm per level and its successor's values clear it; a
   removed unit ends its alarms ("the unit was removed"); `alarms` 0007 re-keyed the subjects and cleared any duplicate
   with the cause "merged" (cross review F7).
+- **The deaths in a unit** (`sources.deaths`): raised mortality is a warning and critical mortality a critical alarm, two subjects a unit
+  (`system:unit:<unit>:raised_mortality:<severity>`), by the one judge the pages ask (`farm/stock/raised.py`, Raised mortality). They end
+  ("Restored") when it says so: the days have passed, or a record was corrected or voided.
 - **Levels (ISA-18.2 L and LL)**: a unit's parameter (the dissolved oxygen in mg/L and in % is one) has a warning and a
   critical subject, each its own alarm: warning holds while the value is judged warning or critical, critical while it is
   judged critical, so a severity change never clears and reopens (defect 2). A level is raised once it has held for its
@@ -8258,7 +8288,7 @@ from which device, how late) is logged. The server side is built; the push trans
   reads as not checking. An off-delay begins again (an alarm never ends sooner for it). A snooze by the fast clock has
   ended: its people are told the alarm is still open, and it does not come into force when the clock reaches it.
 - **The pass** (`alarms/engine.py`) checks the sensor rules and the water limits, queues and escalates. Each step
-  (sensor rules, sensor events, water, device clocks, notify, and the supervision last) runs in its own transaction under
+  (sensor rules, sensor events, water, deaths, device clocks, notify, and the supervision last) runs in its own transaction under
   one advisory lock, so two passes never queue twice and a failing step rolls back alone, logged and said in the pass's
   summary (defect 5). The writes are set-based and the routing is read once per pass (`alarms/routing.py` `Router`): a
   burst of alarms costs the queries one costs (defect 7). `manage.py run_alarms` runs one pass and one round through the
@@ -8486,7 +8516,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (read, create, edit, delete = void one), Sea-lice counts (read, create, delete = void one), Regulatory reports
   (read the page, a report and its exports; create = start a report, a notice or a correction; edit = fill in a draft and
   record it as filed; delete = discard a draft), Messages (read =
-  use Messages, create = also create channels), Sea-lice limits and Health controls (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
+  use Messages, create = also create channels), Sea-lice limits, Health controls and Mortality limits (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
   also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = Today & attendance and the Attendance page, create = enter presence by hand, edit = correct, delete = void, Names on site = every name on the list for an evacuation), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
   Platform settings (read, edit: the platform owner's right), Opening balances (read; registering one is the platform owner's
   right), Activity log (read) and Server (read). Also Water freshness and pH window scales (read, edit), Weight sources, Temperature profiles, Profile
@@ -8764,9 +8794,10 @@ years of records. The board says at what moment it was read.
 - **Areas** (`config.control.AREAS`): 17, each the apps (of `farm` the modules of its models) whose records are its. Every table of
   the database viewer is in exactly one; a new one in none, or in two, fails `core/tests_control.py`.
 - **What needs a look** is asked of the area's own readers, the ones its pages and the overviews ask; nothing is judged here. Facility:
-  the units of the status strip, and the departments, systems and equipment linked to nothing. Water: the points with a critical or
+  the units of the status strip, and the departments, systems and equipment linked to nothing. Fish and stock: the units with critical
+  (red) and with raised mortality. Water: the points with a critical or
   warning value, the units with fish and no value, what cannot be judged or has no limit, outlets that do not add up, temperature days
-  behind. Health: a listed disease Mattilsynet was not told of (red), last days to confirm, old courses with no known end, sites behind
+  behind. Health: a listed disease, or an event serious for the fish's welfare, Mattilsynet was not told of (red), last days to confirm, old courses with no known end, sites behind
   on their health controls. Harvest: the overdue plans. Storage: all its page warns of, the feeds to order, and the batches whose need
   the Feed plan does not count (red) or counts with a reservation. Tasks: the late ones, and the recurring ones whose day is not made
   yet. Alarms: first whether anybody checks and sends them at all (`alarms.watch`, red, in the Alarms page's own words), then the open
@@ -10239,7 +10270,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   Contact with an empty one left out, its foot "Created …" and the actions) and Storage locations; Production › Setup's
   Production departments, Equipment, Tanks, ponds & cages, Monitoring boards, Sampling points, Species, Feeds, Water limits (a plate per
   species, the list page's `groups`), Water freshness, Medicines, Handling rules, Card templates (Copy a post), Card
-  template rules, pH window scales, Sea-lice limits, Health controls, Slaughter facilities and Suppliers. A
+  template rules, pH window scales, Sea-lice limits, Health controls, Mortality limits, Slaughter facilities and Suppliers. A
   status is its chip in the classic badge's tone (`listprops.badge`, `BADGE_CHIP`: active and operational the design's
   OK, maintenance a warning, out of service critical); a missing fact the classic page marks (no site, no system, no
   production department, a species' missing official code with why) is a warning chip; the classic pages' notices stay
@@ -11132,6 +11163,7 @@ runs the server:
 | `/operations/water/temperature-days/` | Water chemistry › Temperature days: the days a probe's temperature was closed for the withdrawals; `<id>/again/` voids one and works it out again |
 | `/lice-limits/` | Reference data › Sea-lice limits |
 | `/health-controls/` | Reference data › Health controls: how many a year, by production form and fish |
+| `/mortality-limits/` | Reference data › Mortality limits: from which share of dead fish mortality is raised and critical |
 | `/water-limits/`, `/water-freshness/` | Reference data › Water limits and Water freshness |
 | `/ph-window-scales/` | Reference data › pH window scales |
 | `/storage-locations/` | Company › Facility › Storage locations; `<id>/reorder/` saves a location's reorder levels |

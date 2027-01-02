@@ -52,7 +52,7 @@ def _event(view, context, event):
 
 def _told(context, event):
     """Mattilsynet: notified (when), "Notify at once" (critical) while it is not and the notices were read, else "–"."""
-    if not event.notifiable:
+    if not registry.owes(event):
         return L.cell(DASH), None
     notified = told_of(context['told'], event)
     if notified:
@@ -90,7 +90,7 @@ def events(view, objects, context):
         units = [unit.code for unit in event.units.all()]
         examined = [event.vet.name if event.vet else '',
                     (event.lab.name + (f' · {event.lab_reference}' if event.lab_reference else '')) if event.lab else '',
-                    assessment.asked(event) or assessment.recorded(event)]
+                    assessment.asked(event) or assessment.recorded(event), assessment.welfare_asked(event)]
         rows.append(L.row(event.pk, {
             'date': L.cell(formats.date_format(event.date, 'DATE_FORMAT'),
                            chips=[L.chip('neutral', str(words.VOIDED))] if event.is_deleted else ()),
@@ -104,13 +104,14 @@ def events(view, objects, context):
         }, actions, status=status, voided=event.is_deleted))
     notices = []
     if context['to_notify']:
-        notices.append(L.notice('notify', 'critical', f"{str(words.NOTIFY_MATTILSYNET)}: " + str(words.A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED)))
+        for at, why in enumerate(context['notify_why']):
+            notices.append(L.notice(f'notify-why-{at}', 'critical', f'{str(words.NOTIFY_MATTILSYNET)}: {why}'))
         for event, url in context['to_notify']:
             # each event as the classic list names it, and the way to file its notice (or its form, to record the filing)
             href = url or (view.url('edit', event.pk) if context.get('can_change') else None)
             notices.append(L.notice(f'notify-{event.pk}', 'critical',
                                     ' · '.join(part for part in (
-                                        str(event), event.site.name, str(event.get_confirmation_display()),
+                                        str(event), event.site.name, str(event.get_confirmation_display()) if event.diagnosis else '',
                                         registry.told_otherwise(context['told'], event)) if part),
                                     link=(href, str(words.NOTIFY_MATTILSYNET)) if href else None))
     notices += [L.notice(f'controls-{at}', 'warning' if behind else 'info', f"{_('Health controls')}: {site} · {said}", whole=True)

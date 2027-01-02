@@ -1,4 +1,6 @@
-"""Who has told Mattilsynet of a listed disease, and when (dyrehelseforskriften § 7: at once, on suspicion).
+"""Who has told Mattilsynet of a listed disease, and when (dyrehelseforskriften § 7: at once, on suspicion), or of an event that
+was serious for the welfare of the fish (akvakulturdriftsforskriften § 14: at once, whatever its cause; HealthEvent.serious_welfare).
+`owes` says which events owe a notice.
 
 The fact is not a column of the health event: it is the filing of a disease notice, which the regulatory reports keep with
 its frozen content, its channel and its receipt (Production › Reports). The health records read it through this registry,
@@ -18,11 +20,13 @@ than the one told, or none was named, the duty is there again (`told_of`), and `
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+from django.db.models import Q
 from django.utils import formats
 from django.utils.translation import gettext as _, gettext_noop
 
 from core.templatetags.dates import site_clock
 
+from .. import words
 from ..models import HealthEvent
 from . import diseases
 
@@ -58,18 +62,25 @@ def told(events):
     return found
 
 
+def owes(event):
+    """Whether Mattilsynet is to be told of the event: a listed disease, or an event serious for the fish's welfare."""
+    return event.notifiable or event.serious_welfare is True
+
+
 def told_of(told, event):
     """The Notified of an event whose diagnosis Mattilsynet was told of (`told`, as told() gives it), else None: a notice
-    of another diagnosis, or of none, did not tell of this one."""
+    of another diagnosis, or of none, did not tell of a listed disease. Of an event told of for its welfare, any notice did."""
     notified = (told or {}).get(event.pk)
-    return notified if notified is not None and event.diagnosis in notified.diagnoses else None
+    if notified is None or event.notifiable and event.diagnosis not in notified.diagnoses:
+        return None
+    return notified if owes(event) else None
 
 
 def told_otherwise(told, event):
     """What Mattilsynet was told of an event instead of its diagnosis: "told as Bacterial kidney disease (BKD) on 12.12.2026;
     now Infectious salmon anaemia (ISA)". '' when it was told of this diagnosis, or of nothing."""
     notified = (told or {}).get(event.pk)
-    if notified is None or event.diagnosis in notified.diagnoses:
+    if notified is None or not event.notifiable or event.diagnosis in notified.diagnoses:
         return ''
     names = dict(diseases.CHOICES)
     said = {'day': formats.date_format(site_clock(notified.at, event.site), 'DATE_FORMAT'),
@@ -81,19 +92,28 @@ def told_otherwise(told, event):
 
 
 def pending(events):
-    """The live events whose listed diagnosis Mattilsynet has not been told of (never told, or told of another), in the
-    order given; None when not checked."""
+    """The live events that owe a notice (`owes`) and of which Mattilsynet has not been told (never told, or of a listed disease
+    told of another), in the order given; None when not checked."""
     notified = told(events)
     if notified is None:
         return None
     return [event for event in events
-            if event.notifiable and not event.is_deleted and told_of(notified, event) is None]
+            if owes(event) and not event.is_deleted and told_of(notified, event) is None]
+
+
+OWING = Q(diagnosis__in=diseases.NOTIFIABLE) | Q(serious_welfare=True)          # `owes`, in the database
 
 
 def waiting():
-    """The live events with a diagnosis on the list that Mattilsynet has not been told of (`pending`), the newest first; none
-    when it is not checked."""
-    return pending(list(HealthEvent.objects.filter(diagnosis__in=diseases.NOTIFIABLE).select_related('site'))) or []
+    """The live events that owe a notice Mattilsynet has not had (`pending`), the newest first; none when it is not checked."""
+    return pending(list(HealthEvent.objects.filter(OWING).select_related('site'))) or []
+
+
+def why(event):
+    """Why Mattilsynet is to be told of it, and by which rule."""
+    if event.notifiable:
+        return str(words.A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED)
+    return _('An event was serious for the welfare of the fish: notify Mattilsynet at once (akvakulturdriftsforskriften § 14).')
 
 
 def start_url(event, user):

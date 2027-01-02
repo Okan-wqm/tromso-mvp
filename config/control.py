@@ -25,9 +25,16 @@ def _joined(*parts):
     return [sign for part in read for sign in part] if read else None
 
 
-def _asked(asks):
-    """[Sign] of the rows of Production › Overview that wait for a person's own act (config.attention.Ask), each once."""
-    return list({ask.head: Sign(WARNING, ask.head, ask.url) for ask in asks}.values())
+def _asked(asks, url=''):
+    """[Sign] of the rows of Production › Overview that wait for a person's own act (config.attention.Ask), each once; `url`: the
+    page of all that a sign counts, where each row has one of its own."""
+    return list({ask.head: Sign(CRITICAL if ask.status == CRITICAL else WARNING, ask.head, url or ask.url) for ask in asks}.values())
+
+
+def stock(user):
+    """The units whose deaths are raised (farm.stock.raised), the critical first."""
+    from config import attention
+    return _asked(attention.deaths(user), reverse('farm:production_units')) if user.has_perm('farm.view_stockoperation') else None
 
 
 def facility(user):
@@ -112,10 +119,14 @@ def _health_events(user):
     if not user.has_perm('farm.view_healthevent'):
         return None
     from farm.health import controls, notices
-    url = reverse('farm:healthevent_list')
+    url, waiting = reverse('farm:healthevent_list'), notices.waiting()
+    listed = sum(event.notifiable for event in waiting)
     return _counted([
-        (CRITICAL, len(notices.waiting()), lambda n: ngettext(
+        (CRITICAL, listed, lambda n: ngettext(
             '%(count)s listed disease to notify Mattilsynet of', '%(count)s listed diseases to notify Mattilsynet of', n), url),
+        (CRITICAL, len(waiting) - listed, lambda n: ngettext(
+            '%(count)s event serious for the fish’s welfare to notify Mattilsynet of',
+            '%(count)s events serious for the fish’s welfare to notify Mattilsynet of', n), url),
         (WARNING, len(controls.behind()), lambda n: ngettext(
             '%(count)s site behind on its health controls', '%(count)s sites behind on their health controls', n), url)])
 
@@ -287,13 +298,15 @@ AREAS = (
     Area('facility', gettext_lazy('Facility'), 'building', signs=facility, holds=(
         'farm.models.site', 'farm.models.production_department', 'farm.models.system', 'farm.models.tank',
         'farm.models.equipment', 'farm.models.loop_period')),
-    Area('fish', gettext_lazy('Fish and stock'), 'fish', holds=('farm.models.stock', 'farm.models.species', 'farm.models.supplier')),
+    Area('fish', gettext_lazy('Fish and stock'), 'fish', signs=stock, holds=(
+        'farm.models.stock', 'farm.models.species', 'farm.models.supplier')),
     Area('water', gettext_lazy('Water'), 'droplet', signs=water, holds=(
         'farm.models.water', 'farm.models.water_point', 'farm.models.temperature_profile')),
     Area('feeding', gettext_lazy('Feeding'), 'utensils', holds=(
         'farm.models.feed', 'farm.models.feeding', 'farm.models.feeding_protocol')),
     Area('health', gettext_lazy('Health'), 'stethoscope', signs=health, holds=(
-        'farm.models.health', 'farm.models.lice_rule', 'farm.models.control_rule', 'farm.models.handling')),
+        'farm.models.health', 'farm.models.lice_rule', 'farm.models.control_rule', 'farm.models.mortality_limit',
+        'farm.models.handling')),
     Area('harvest', gettext_lazy('Harvest'), 'package-check', signs=harvest, holds=('farm.models.harvest',)),
     Area('storage', gettext_lazy('Storage'), 'package', signs=storage, holds=('inventory',)),
     Area('tasks', gettext_lazy('Tasks'), 'list-checks', signs=tasks, holds=('tasks',)),

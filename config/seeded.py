@@ -17,6 +17,7 @@ def words():
 
     weighed = _migration('farm', '0054_weight_source_and_step_rules')
     rules = _migration('farm', '0085_bim_guide_of_2022')
+    deaths = _migration('farm', '0098_mortality_limits').LIMITS
     groups = _migration('hr', '0016_working_time_groups').SEEDS
     # (affects, question): the coverage review's twelve, one worded anew while it was open, and the six of the daily losses
     asked = [*((affects, question) for name in ('0009_open_questions_listed', '0015_loss_categories')
@@ -27,6 +28,7 @@ def words():
     return {
         'farm.WeightSource': {'name': (weighed.NAME,), 'notes': (weighed.NOTES,)},
         'farm.HandlingRule': {'note': tuple(rules.of_2022(note) for note in rules.STARTING.values())},
+        'farm.MortalityLimit': {'reference': tuple(limit[-1] for limit in deaths)},
         'farm.SamplingPoint': {'name': tuple({name: None for points in DEFAULTS.values() for _kind, name in points})},
         'hr.Holiday': {'name': holidays},
         'hr.WorkingTimeGroup': {name: tuple(group[name] for group in groups) for name in ('name', 'basis')},

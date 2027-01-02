@@ -64,6 +64,7 @@
       {% if water.sensors_failed %}<p class="notice notice-warning tw:m-0 tw:sm:col-span-2" role="status">{% trans "The live sensor values could not be read: the values below come from the water samples only." %}</p>{% endif %}
       {% if water.alerts or water.unevaluated or late_tasks or upcoming.late or upcoming.late_duties or at_once or not_set_up or unmeasured or holds or asks %}
       <ul class="ui-sheet tw:m-0 tw:p-0 tw:list-none tw:divide-y tw:divide-hair tw:overflow-hidden tw:sm:col-span-2" role="list">
+        {% for ask in asks %}{% if ask.status == "critical" %}{% include "_attention_row.html" with kind=ask.kind icon=ask.icon chip=ask.chip title=ask.title text=ask.text url=ask.url link=ask.link status=ask.status only %}{% endif %}{% endfor %}
         {% for row in water.alerts %}{% with point=row.point owner=row.owner status=row.water.point_status %}
         <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_auto] {% if status == "critical" %}tw:[box-shadow:var(--edge-crit)]{% else %}tw:[box-shadow:var(--edge-warn)]{% endif %}" data-attention="water">
           <div class="tw:grid tw:gap-1 tw:min-w-0 tw:col-start-1">
@@ -94,7 +95,7 @@
           <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:coarse:min-h-12" href="{{ hold.url }}">{% trans "Production units" %}</a>
         </li>
         {% endfor %}
-        {% for ask in asks %}{% include "_attention_row.html" with kind=ask.kind icon=ask.icon chip=ask.chip title=ask.title text=ask.text url=ask.url link=ask.link only %}{% endfor %}
+        {% for ask in asks %}{% if ask.status != "critical" %}{% include "_attention_row.html" with kind=ask.kind icon=ask.icon chip=ask.chip title=ask.title text=ask.text url=ask.url link=ask.link only %}{% endif %}{% endfor %}
         {% if late_tasks %}
         {% blocktrans trimmed count count=late_tasks asvar title %}{{ count }} task is overdue{% plural %}{{ count }} tasks are overdue{% endblocktrans %}{% trans "Overdue" as chip %}{% trans "Tasks" as link %}
         {% include "_attention_row.html" with kind="tasks" icon="clock" chip=chip title=title url=tasks.overdue.url link=link only %}

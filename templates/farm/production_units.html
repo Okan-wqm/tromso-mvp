@@ -115,7 +115,7 @@
               <span class="ui-sub">{% named _("Biomass") stock.held_kg|kilos %}</span>
               <span class="ui-sub"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Survival here" %}</abbr>: <span class="nowrap">{{ stock.survival|percent:1 }}</span>{% with only=stock.one_batch %}{% if only and only.batch_survival is not None %}, {% blocktrans trimmed with percent=only.batch_survival|percent:1 %}batch {{ percent }}{% endblocktrans %}{% endif %}{% endwith %}</span>{% if stock.stay_seen is False %}<span class="ui-sub">{% trans "part of this stay is in confidential work" %}</span>{% endif %}
               {% else %}–{% endif %}</td>
-            <td>{{ row.dead.0 }}{% for line in row.dead.1 %}<span class="ui-sub is-words">{{ line }}</span>{% endfor %}</td>
+            <td>{% if row.rise %}<span class="ui-chip" data-status="{{ row.rise.level }}">{% if row.rise.critical %}{% include "icons/_icon.html" with name="octagon" %}{% trans "Critical mortality" %}{% else %}{% include "icons/_icon.html" with name="alert" %}{% trans "Raised mortality" %}{% endif %}</span> {% endif %}{{ row.dead.0 }}{% if row.rise %}<span class="ui-sub is-words">{{ row.rise.said }}</span>{% endif %}{% for line in row.dead.1 %}<span class="ui-sub is-words">{{ line }}</span>{% endfor %}</td>
             <td>
               {% if stock %}
               <span class="ui-gauge"{% if stock.over_capacity %} data-status="critical"{% endif %}>

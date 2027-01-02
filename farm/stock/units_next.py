@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 
 from core import listprops as L
 from farm.feeding.read import FED_HIDDEN
+from farm.health.rises import chip as rise_chip
 from farm.templatetags.feeding import fcr, fed_on
 from farm.templatetags.health import harvest_from
 from farm.templatetags.stock import density, fish, grams, join_codes, kilos, percent
@@ -179,6 +180,13 @@ def fish_cell(stock):
                                           *survival_said(stock)])
 
 
+def dead_cell(row):
+    """The dead of today and lately, and under a chip which limit they are over when they are raised (farm/stock/raised.py)."""
+    rise = row['rise']
+    return L.cell(row['dead'][0], sub=[*([str(rise.said)] if rise is not None else []), *row['dead'][1]],
+                  chips=[L.chip(rise.level, rise_chip(rise))] if rise is not None else ())
+
+
 def density_cell(stock):
     if stock is None:
         return L.cell('–')
@@ -231,7 +239,7 @@ def units_props(request, context):
         water = row['water']
         cells = {
             'unit': unit_cell(row), 'batch': batch_cell(row), 'fish': fish_cell(stock),
-            'dead': L.cell(row['dead'][0], sub=row['dead'][1]), 'density': density_cell(stock),
+            'dead': dead_cell(row), 'density': density_cell(stock),
         }
         if show_feeding:
             cells['fed'] = fed_cell(row['feeding'])
@@ -243,8 +251,9 @@ def units_props(request, context):
         if can_edit:
             actions.append(L.link(reverse('farm:tank_edit', args=[unit.pk]), _('Edit %(name)s') % {'name': unit.code},
                                   'pencil'))
-        status = 'critical' if water and water.status == 'critical' else (
-            'warning' if (water and water.status == 'warning') or (stock and stock.over_capacity) else None)
+        rise = row['rise']
+        status = 'critical' if (water and water.status == 'critical') or (rise and rise.critical) else (
+            'warning' if (water and water.status == 'warning') or (stock and stock.over_capacity) or rise else None)
         rows.append(L.row(unit.pk, cells, actions, status=status))
     filters = []
     if context['site_buttons']:

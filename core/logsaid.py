@@ -66,6 +66,12 @@ def _control_rule(text):
         'form': _word('farm.HealthControlRule.production_form', found[1]), 'fish': found[2]}
 
 
+def _mortality_limit(text):
+    found = re.fullmatch(r'(.+) · from (.+ g)', text)
+    return found and gettext('%(fish)s · from %(weight)s') % {
+        'fish': _word('farm.MortalityLimit.target', found[1]), 'weight': found[2]}
+
+
 def _lice_rule(text):
     found = re.fullmatch(r'(.+?) · (.+) · weeks (\d+)–(\d+)', text)
     return found and gettext('%(kind)s · %(place)s · weeks %(first)s–%(last)s') % {
@@ -102,6 +108,7 @@ NAMES = {
     'planned harvest or transport': Name({0: ('farm.HandlingPlanItem.kind',)}),
     'handling rule': Name({0: ('farm.HandlingRule.kind',), 1: (_('every species'),)}),
     'health control rule': Name(whole=_control_rule),
+    'mortality limit': Name(whole=_mortality_limit),
     'sea-lice limit': Name(whole=_lice_rule),
     'water limit': Name({1: ('farm.WaterLimit.parameter',), 2: ('farm.WaterLimit.water_type',)}),
     'water freshness': Name({0: ('farm.WaterFreshness.parameter',)}),

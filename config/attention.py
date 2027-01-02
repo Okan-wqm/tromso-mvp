@@ -1,4 +1,5 @@
-"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the plans whose day passed,
+"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the units whose deaths are
+raised, the plans whose day passed,
 the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of
 today, the probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms
 count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and
@@ -15,8 +16,10 @@ from core import ui
 from farm import words
 from farm.harvest import read as harvest_read
 from farm.health import read as health_read
+from farm.health.rises import beside, chip
 from farm.health.views import LAST_DAY
 from farm.models import Treatment
+from farm.stock import raised
 from farm.stock.dates import earliest, local_today, shown_date
 from farm.water import due, parameters
 from farm.water.views import RECORD as WATER_RECORD
@@ -39,12 +42,42 @@ class Ask:
     url: str
     link: str
     head: str
+    status: str = 'warning'         # or 'critical': such a row stands above every other
+    # what a page that only counts them says (config/company_props.py): how many its head counts, what is wrong, the page of them all
+    count: int = 1
+    said: str = ''
+    page: str = ''
 
 
 def _named(names, count):
     """The first of them, and how many more there are."""
     more = count - len(names)
     return ', '.join([*names, *([_('and %(more)s more') % {'more': more}] if more > 0 else [])])
+
+
+def deaths(user):
+    """The units whose deaths are raised now (farm.stock.raised), the critical first, each with what is done about it
+    (farm.health.rises): for a person who may read the stock."""
+    if not user.has_perm('farm.view_stockoperation'):
+        return []
+    rises = list(raised.now().values())
+    critical = sum(found.critical for found in rises)
+    heads = {True: ngettext('%(count)s unit with critical mortality', '%(count)s units with critical mortality', critical)
+             % {'count': critical},
+             False: ngettext('%(count)s unit with raised mortality', '%(count)s units with raised mortality', len(rises) - critical)
+             % {'count': len(rises) - critical}}
+    counts, page = {True: critical, False: len(rises) - critical}, reverse('farm:production_units')
+    said = beside(user, rises[:max(critical, LISTED)])
+    rows = [Ask('mortality', f'mortality-{rise.found.unit.pk}', 'octagon' if rise.found.critical else 'alert', chip(rise.found),
+                rise.found.unit.code, f'{rise.found.said}. {rise.asks}', rise.url, rise.link, heads[rise.found.critical],
+                'critical' if rise.found.critical else 'warning', counts[rise.found.critical], str(rise.found.said), page)
+            for rise in said]
+    if len(rises) > len(said):
+        rows.append(Ask('mortality', 'mortality-more', 'alert', _('Raised mortality'),
+                        _('and %(more)s more') % {'more': len(rises) - len(said)},
+                        ', '.join(found.unit.code for found in rises[len(said):]), page, _('Production units'), heads[False],
+                        count=counts[False], page=page))
+    return rows
 
 
 def plans(user):
@@ -142,7 +175,7 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
+    return [*deaths(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

@@ -3,7 +3,8 @@ English at three at night and is read in Norwegian on the phone and in Turkish o
 
 What is kept is the activity log's own form of a word (`{'msgid', 'context'}`, core.audit.message), with the values the
 sentence holds `with` it, each as what it is: a name, a place or a unit as it stands, a count as a number, a figure as
-`{'number': '5.80'}` (said with the language's decimal sign and the decimals it was written with), an age as `{'age': [3,
+`{'number': '5.80'}` (said with the language's decimal sign and the decimals it was written with), a count of many as
+`{'many': 50000}` (its digits grouped as the language groups them), an age as `{'age': [3,
 'hour']}`, and a word or a sentence inside it in this same form, as deep as it goes. A sentence of no values has an empty
 `with`: that tells it from a word. Nothing is kept that the sentence does not say, so words that leave a value out leave it
 out of what is kept too.
@@ -76,6 +77,11 @@ def joined(by, parts):
     return say(by.join(f'%({name})s' for name in names), **dict(zip(names, parts)))
 
 
+def many(count):
+    """A count that can be long, a sentence of its own: 50,000 fish, 50 000 fisk."""
+    return again({'many': int(count)})
+
+
 def age(since, until):
     """How old something was at `until`, as Django's timesince says it in one unit: '3 hours'."""
     with translation.override(settings.LANGUAGE_CODE):
@@ -89,6 +95,8 @@ def again(made_of):
         return made_of
     if 'number' in made_of:
         words = formats.number_format(made_of['number'])
+    elif 'many' in made_of:
+        words = formats.number_format(made_of['many'], 0, use_l10n=True, force_grouping=True)
     elif 'age' in made_of:
         count, unit = made_of['age']
         words = avoid_wrapping(TIME_STRINGS[unit] % {'num': count})

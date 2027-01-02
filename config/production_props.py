@@ -100,11 +100,17 @@ def _row(key, kind, chip, title, sub, link, status='warning', values=()):
             'link': link, 'status': status, 'values': list(values)}
 
 
+def _ask(ask):
+    """A row of config/attention.py."""
+    return _row(ask.key, ask.kind, {'kind': ask.status, 'text': ask.chip}, ask.title, ask.text, {'href': ask.url, 'label': ask.link},
+                ask.status)
+
+
 def _attention(context, clock):
     water, tasks, upcoming = context['water'], context['tasks'], context['upcoming']
     if not (water or tasks or upcoming or context['asks']):
         return None
-    rows = []
+    rows = [_ask(ask) for ask in context['asks'] if ask.status == 'critical']
     for row in (water or {}).get('alerts', ()):
         point, owner, status = row['point'], row['owner'], row['water'].point_status
         if row['loop']:
@@ -129,9 +135,7 @@ def _attention(context, clock):
         rows.append(_row(f'hold-{hold["unit"].pk}', 'withdrawal', {'kind': 'hold', 'text': _('Withdrawal')},
                          hold['unit'].code, ' · '.join(f'{block.batch.code}: {harvest_from(block)}' for block in hold['blocks']),
                          {'href': hold['url'], 'label': _('Production units')}, None))
-    for ask in context['asks']:
-        rows.append(_row(ask.key, ask.kind, {'kind': 'warning', 'text': ask.chip}, ask.title, ask.text,
-                         {'href': ask.url, 'label': ask.link}))
+    rows += [_ask(ask) for ask in context['asks'] if ask.status != 'critical']
     if context['late_tasks']:
         count = context['late_tasks']
         rows.append(_row('tasks', 'tasks', {'kind': 'warning', 'text': _('Overdue')},

@@ -100,6 +100,8 @@ VIEWER = Viewer(
                                   'degree-days, per species, with the farm’s safety margin.'),
         'medicines': _('The medicines and vaccines the farm uses: active substance, strength, maker and whether a '
                        'prescription is needed.'),
+        'mortality_limits': _('From which share of the fish in a unit their deaths are raised and from which they are '
+                              'critical, by the kind and the size of the fish.'),
         'opening_balances': _('The fish the farm already had when it started using the program: the document their '
                               'numbers come from.'),
         'probe_day_baselines': _('How each medicine withdrawal stood when the program began to catch up on unclosed '

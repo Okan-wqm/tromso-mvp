@@ -8,6 +8,8 @@ Asked, in this order:
 - a dialog opened on an earlier day and still dated that day: a tablet left open overnight saves yesterday (STK-V7);
 - a loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
   (core.platform.unusual_loss_percent); never one fish, nor exactly all of them: neither is a zero too many (STK-V3);
+- deaths that take the unit to critical by the farm's mortality limits, or its day past the day's critical one (farm/stock/
+  raised.py, Setup › Reference data › Mortality limits): a count to check, and what is to be done when it is right;
 - a sample of more fish than the unit holds (STK-12);
 - a weight further from the estimate of that day than the farm's limit (core.platform.unusual_weight_percent): a weighing,
   the kilos of a harvest or a delivery; dead fish only when heavier, as the dead are often the small ones (STK-V2). A
@@ -30,14 +32,14 @@ from statistics import NormalDist
 from django.utils import formats
 from django.utils.translation import gettext as _
 
-from core import audit, platform
+from core import audit, platform, sentences
 from core.people import recorder
 from core.templatetags.dates import site_clock
 
 from ..models import StockOperation
 from ..models.stock import AdjustmentReason, MovementKind, OperationKind
 from ..templatetags.stock import number
-from . import read, said
+from . import raised, read, said
 
 LOSSES = (MovementKind.MORTALITY, MovementKind.CULL)
 
@@ -76,6 +78,10 @@ def questions(kind, day, entries, answer, today, species=None, by=None, place=No
         if _is_loss(entry) and 1 < -entry.count_delta < book[_key(entry)] and (
                 -entry.count_delta * 100 > book[_key(entry)] * limit):
             found.append(_loss(entry, day, book[_key(entry)], limit))
+    for entry in entries:
+        if entry.kind == MovementKind.MORTALITY and book[_key(entry)]:
+            over = raised.question(entry, day, book[_key(entry)])
+            found.append(_critical(entry, over) if over is not None else None)
     for entry in entries:
         if entry.sample_count and entry.sample_count > book.get(_key(entry), 0) > 0:
             found.append(_sample(entry, day, book[_key(entry)]))
@@ -116,6 +122,13 @@ def _loss(entry, day, book, limit):
                      'above %(limit)s %%). Check the number and the unit.') % {
         'count': number(-entry.count_delta), 'percent': number(Decimal(-100 * entry.count_delta) / book),
         'book': number(book), 'batch': entry.batch.code, 'unit': entry.unit.code, 'date': _day(day), 'limit': limit}
+
+
+def _critical(entry, over):
+    return lambda: _('With these, %(unit)s is at a critical number of deaths: %(said)s. Check the number and the unit. If it is '
+                     'right: find the cause at once, have a vet or a fish-health biologist look at the fish, and record a rise in '
+                     'mortality as a health event, which asks whether Mattilsynet must be told.') % {
+        'unit': entry.unit.code, 'said': sentences.again(over.said.made_of)}
 
 
 def _sample(entry, day, book):

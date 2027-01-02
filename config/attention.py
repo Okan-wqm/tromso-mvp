@@ -1,6 +1,6 @@
 """What waits for a person's own act among the rows of Needs attention on Production › Overview: the health events Mattilsynet has
-not been told of, the units whose deaths are raised, the sites whose daily round is not recorded, what was seen on the fish
-and nobody looked into, the plans whose day passed, the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of today, the
+not been told of, the units whose deaths are raised, the sites over the sea-lice limit, the sites whose daily round is not recorded,
+what was seen on the fish and nobody looked into, the plans whose day passed, the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of today, the
 probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms count on. Each is
 read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is none.
 Its words are finished here once, and both looks draw them (templates/_production_overview.html, config/production_props.py): the
@@ -22,6 +22,7 @@ from farm.models import Treatment
 from farm.stock import looked, raised
 from farm.stock.dates import earliest, local_today, shown_date
 from farm.stock.services import RECORD
+from farm.templatetags.health import lice
 from farm.water import due, parameters
 from farm.water.views import RECORD as WATER_RECORD
 from sensors import read as sensors_read
@@ -75,7 +76,7 @@ def to_notify(user):
     rows = []
     for event in sorted(events, key=lambda each: (not each.notifiable, each.date)):
         start = notices.start_url(event, user) if may_read else ''
-        said = (_('%(event)s, %(day)s') % {'event': event, 'day': shown_date(event.date)} if may_read
+        said = (str(event) if may_read
                 else _('a listed disease is suspected or confirmed') if event.notifiable
                 else _('an event was serious for the welfare of the fish'))
         ask = (notices.why(event) if start else
@@ -112,6 +113,34 @@ def deaths(user):
                         _('and %(more)s more') % {'more': len(rises) - len(said)},
                         ', '.join(found.unit.code for found in rises[len(said):]), page, _('Production units'), heads[False],
                         count=counts[False], page=page))
+    return rows
+
+
+def sea_lice(user):
+    """The sites at sea over the sea-lice limit at their last week of counts (farm.health.read.lice_over): critical over the
+    regulation's, a warning over the site's own stricter one."""
+    if not user.has_perm('farm.view_licecount'):
+        return []
+    weeks = health_read.lice_over()
+    health_read.count_stocked(weeks)
+    law = sum(week.over_limit for week in weeks)
+    heads = {True: ngettext('%(count)s site over the sea-lice limit', '%(count)s sites over the sea-lice limit', law) % {'count': law},
+             False: ngettext('%(count)s site over its own sea-lice limit', '%(count)s sites over their own sea-lice limit',
+                             len(weeks) - law) % {'count': len(weeks) - law}}
+    page, rows = reverse('farm:lice_counts'), []
+    for week in weeks:
+        said = _('week %(week)s, last counted %(day)s: %(average)s adult female lice per fish, and it must be below %(limit)s (%(counted)s of '
+                 '%(stocked)s units counted)') % {
+                     'week': week.week, 'day': shown_date(max(count.date for count in week.counts)),
+                     'average': lice(week.adult_females), 'limit': lice(week.limit if week.over_limit else week.judged.own),
+                     'counted': len(week.counts), 'stocked': week.stocked}
+        do = (_('Bring the lice down at once, by slaughtering the fish if nothing else does it (luseforskriften § 8), and count again: this '
+                'stands until a count is below the limit.') if week.over_limit else
+              _('This is the site’s own limit, before the regulation’s %(limit)s: act now, and count again.') % {'limit': lice(week.limit)})
+        rows.append(Ask('lice', f'lice-{week.site.pk}', 'octagon' if week.over_limit else 'alert', _('Sea lice'), week.site.name,
+                        f'{said[:1].upper()}{said[1:]}. {do}', f"{page}?{urlencode({'site': week.site.pk})}", _('Sea-lice counts'),
+                        heads[week.over_limit], 'critical' if week.over_limit else 'warning',
+                        law if week.over_limit else len(weeks) - law, said, page))
     return rows
 
 
@@ -252,7 +281,7 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*to_notify(user), *deaths(user), *rounds(user), *observations(user), *shifts(user), *_temperatures(user, holds, here),
+    return [*to_notify(user), *deaths(user), *sea_lice(user), *rounds(user), *observations(user), *shifts(user), *_temperatures(user, holds, here),
             *courses(user), *plans(user), *_calibrations(user)]
 
 

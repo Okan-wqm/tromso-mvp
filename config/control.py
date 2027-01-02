@@ -116,7 +116,7 @@ def water(user):
 
 def health(user):
     """What the health records and the treatments warn of: a listed disease Mattilsynet has not been told of first."""
-    return _joined(_health_events(user), _courses(user))
+    return _joined(_health_events(user), _lice(user), _courses(user))
 
 
 def _health_events(user):
@@ -135,6 +135,12 @@ def _health_events(user):
         (WARNING, len(controls.behind()), lambda n: ngettext(
             '%(count)s site behind on its health controls', '%(count)s sites behind on their health controls', n), url)]),
         _asked(attention.observations(user)))
+
+
+def _lice(user):
+    """The sites at sea over the sea-lice limit (config.attention.sea_lice)."""
+    from config import attention
+    return _asked(attention.sea_lice(user), reverse('farm:lice_counts')) if user.has_perm('farm.view_licecount') else None
 
 
 def _courses(user):

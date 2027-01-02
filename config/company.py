@@ -156,7 +156,7 @@ def _knowledge(user):
 
 def overview(user, moment=None):
     """Every block of the company overview, read now (`moment` for the people's board)."""
-    from .attention import deaths, to_notify
+    from .attention import deaths, sea_lice, to_notify
     from .views import _upcoming
     asked, moment = moment, moment or timezone.now()
     # the farm and its sites from ONE reading of the water (alarms.read.attention_all), for the tile and the sites' rows
@@ -173,6 +173,6 @@ def overview(user, moment=None):
         for row in sites['rows']:
             row['on_site'] = by_name.get(row['site'].name, 0)      # hr.read.muster names every site someone is on
     return {'now': moment, 'zone': settings.COMPANY_TIME_ZONE, 'sites': sites, 'alarms': _alarms(attention),
-            'urgent': [*to_notify(user), *deaths(user)],
+            'urgent': [*to_notify(user), *deaths(user), *sea_lice(user)],
             'people': people, 'reports': _upcoming(user), 'messages': _messages(user), 'feed': _feed(user),
             'activity': _activity(user), 'knowledge': _knowledge(user)}

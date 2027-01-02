@@ -5490,7 +5490,11 @@ known", and so are the units whose fish are of a species without its official co
 the report's words), so the page and the report never name different units. A unit with a stock line or a count in confidential work
 that is hidden from the reader is not named to them.
 
-Over the limit is a warning on the page; it raises no alarm. The weekly report to Mattilsynet (§ 10) is under Production ›
+**Over the limit is said where everyone looks** (`farm.health.read.lice_over`, `config.attention.sea_lice`): a site at sea that holds
+production fish and whose last week of counts is over the regulation's limit is a critical row of Needs attention on Production ›
+Overview, a tile on Company › Overview and a red sign of the Control centre's Health, over the site's own stricter limit a warning, with the
+average, the limit and how many of the units were counted, and that the lice are to be brought down at once (luseforskriften § 8). It stays
+until a count is below the limit, however old the last one is, and is said to whoever may read the counts. It raises no alarm. The weekly report to Mattilsynet (§ 10) is under Production ›
 Reports.
 
 **Warnings gone past** (Operations › Health, `farm/handling/gone_past.py`; XCK-7): every handling warning and every warning

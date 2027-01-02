@@ -18,6 +18,7 @@ from core.templatetags.dates import company_clock, site_clock
 
 from .. import words
 from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, lift_label, unit_voidable, withdrawal_reason
+from .withdrawal import prescribed_text
 
 DASH = '–'
 
@@ -75,7 +76,7 @@ def _treatment(treatment):
     if treatment.health_event:
         sub.append(str(treatment.health_event))
     sub.append(L.named(str(words.PRESCRIPTION), treatment.prescribed_by or DASH, treatment.prescription_ref,
-                       treatment.vet.name if treatment.vet else ''))
+                       treatment.vet.name if treatment.vet else '', prescribed_text(treatment)))
     return L.cell(treatment.what, sub=sub)
 
 

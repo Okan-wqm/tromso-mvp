@@ -34,6 +34,9 @@ MAX_WITHDRAWAL_DEGREE_DAYS = 10000  # 500 degree-days is the usual statutory min
 MAX_SAFETY_MARGIN_PCT = 200         # the farm's own margin on top of the label value
 SAME_SPECIES_MESSAGE = _('Two rows are for the same species.')
 PLANNED_DAYS = 28                   # a course's last day may be planned this far ahead
+MAX_TEXT_LENGTH = 1440              # a product text's longest course in days, or its longest bath in minutes (a day)
+TEXT_LENGTH_MESSAGE = _('The shortest cannot be longer than the longest.')
+VET_ROW_MESSAGE = _('The product text gives no withdrawal for these fish: leave its dose and its length empty.')
 MAX_FISH_COUNTED = 1000             # fish examined in one lice count
 MAX_LICE = 1000000                  # lice of one stage on the fish of one count
 
@@ -235,6 +238,12 @@ class WithdrawalBasis(models.TextChoices):
     VET = 'vet', _('The vet has set it: the product text gives none for these fish')
 
 
+class DoseUnit(models.TextChoices):
+    MG_PER_KG_DAY = 'mg_kg_day', _('mg/kg biomass per day')
+    MG_PER_L = 'mg_l', _('mg/L')
+    ML_PER_FISH = 'ml_fish', _('mL per fish')
+
+
 class MedicineWithdrawal(models.Model):
     """A medicine's withdrawal for one species, or for every species without a row of its own (no species):
     the days and the degree-days its SPC states, and the farm's safety margin on top. One row per medicine and
@@ -246,7 +255,10 @@ class MedicineWithdrawal(models.Model):
     label values are stored as the label states them: the margin is the farm's own and is applied when a
     withdrawal is worked out, `used = value × (1 + margin ÷ 100)` rounded up (farm/health/withdrawal.py `Rule`).
     At least one of days and degree-days (a database check): "unknown" is not a value, 0 means none. Both given, the
-    later end wins. `basis` says whose values they are: a row the vet has set counts for at least the minimum of the
+    later end wins. **The dose and the length of a course the product text gives that withdrawal for** (`dose_value`: the
+    largest; `length_min`, `length_max`: in days, and in minutes for a bath or a dip) are what a treatment is compared with
+    (farm/health/product_text.py): given otherwise, its withdrawal is lengthened by the regulation's factor. Empty: not
+    recorded, and the withdrawal says that it could not be compared. `basis` says whose values they are: a row the vet has set counts for at least the minimum of the
     platform's settings, whatever it states (`WithdrawalBasis`, `Rule.of`). A treatment with a medicine that has no row for the fish's species, nor one for every species,
     holds them with an unknown end until one is added: never silently no withdrawal."""
 
@@ -265,6 +277,15 @@ class MedicineWithdrawal(models.Model):
     basis = models.CharField(_('Where it is from'), max_length=10, choices=WithdrawalBasis.choices, blank=True)
     safety_margin_pct = models.DecimalField(_('Safety margin (%)'), max_digits=5, decimal_places=1, default=0,
                                             validators=[MinValueValidator(0), MaxValueValidator(MAX_SAFETY_MARGIN_PCT)])
+    dose_value = models.DecimalField(_('Largest dose in the product text'), max_digits=10, decimal_places=3, null=True,
+                                     blank=True, validators=[MinValueValidator(Decimal('0.001'))])
+    dose_unit = models.CharField(_('Dose unit'), max_length=20, blank=True, choices=DoseUnit.choices)
+    length_min = models.PositiveSmallIntegerField(
+        _('Shortest course (days; a bath or dip: minutes)'), null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_TEXT_LENGTH)])
+    length_max = models.PositiveSmallIntegerField(
+        _('Longest course (days; a bath or dip: minutes)'), null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_TEXT_LENGTH)])
     note = models.CharField(_('Note'), max_length=300, blank=True)
     created_at = models.DateTimeField(_('Created at'), auto_now_add=True)
     created_by = models.ForeignKey(
@@ -299,17 +320,42 @@ class MedicineWithdrawal(models.Model):
                 name='chk_medicine_withdrawals_margin'),
             models.CheckConstraint(condition=Q(basis__in=['', *WithdrawalBasis.values]),
                                    name='chk_medicine_withdrawals_basis'),
+            models.CheckConstraint(condition=_both_or_neither('dose_value', 'dose_unit'), name='chk_medicine_withdrawals_dose',
+                                   violation_error_message=_('A dose needs its unit, and a unit its dose.')),
+            models.CheckConstraint(condition=Q(dose_value__isnull=True) | Q(dose_value__gt=0),
+                                   name='chk_medicine_withdrawals_dose_positive'),
+            models.CheckConstraint(condition=Q(dose_unit='') | Q(dose_unit__in=DoseUnit.values),
+                                   name='chk_medicine_withdrawals_dose_unit'),
+            models.CheckConstraint(
+                condition=(Q(length_min__isnull=True) | Q(length_min__gte=1, length_min__lte=MAX_TEXT_LENGTH))
+                & (Q(length_max__isnull=True) | Q(length_max__gte=1, length_max__lte=MAX_TEXT_LENGTH))
+                & (Q(length_min__isnull=True) | Q(length_max__isnull=True) | Q(length_max__gte=F('length_min'))),
+                name='chk_medicine_withdrawals_length', violation_error_message=TEXT_LENGTH_MESSAGE),
+            models.CheckConstraint(
+                condition=~Q(basis=WithdrawalBasis.VET) | Q(dose_value__isnull=True, length_min__isnull=True,
+                                                            length_max__isnull=True),
+                name='chk_medicine_withdrawals_vet_has_no_text', violation_error_message=VET_ROW_MESSAGE),
         ]
 
     def __str__(self):
         return f'{self.medicine} · {self.species.shown_name if self.species_id else _("every species")}'
 
     def clean(self):
-        """The rule between fields, with the error on the field to change; the database checks it too."""
+        """The rules between fields, with the error on the field to change; the database checks them too."""
         super().clean()
+        errors = {}
         if self.degree_days is None and self.days is None:
-            raise ValidationError({'degree_days': ValidationError(
-                _('Give the withdrawal in degree-days, in days or both, as the SPC states it (0 when it has none).'))})
+            errors['degree_days'] = ValidationError(
+                _('Give the withdrawal in degree-days, in days or both, as the SPC states it (0 when it has none).'))
+        _pair_error(self, 'dose_value', 'dose_unit', _('A dose needs its unit, and a unit its dose.'), errors)
+        if self.length_min is not None and self.length_max is not None and self.length_max < self.length_min:
+            errors['length_max'] = ValidationError(TEXT_LENGTH_MESSAGE)
+        if self.basis == WithdrawalBasis.VET:
+            for name in ('dose_value', 'length_min', 'length_max'):
+                if getattr(self, name) is not None:
+                    errors[name] = ValidationError(VET_ROW_MESSAGE)
+        if errors:
+            raise ValidationError(errors)
 
 
 # ---- treatments ---------------------------------------------------------------------------------------
@@ -339,12 +385,6 @@ class TreatmentReason(models.TextChoices):
     OTHER = 'other', _('Other')
 
 
-class DoseUnit(models.TextChoices):
-    MG_PER_KG_DAY = 'mg_kg_day', _('mg/kg biomass per day')
-    MG_PER_L = 'mg_l', _('mg/L')
-    ML_PER_FISH = 'ml_fish', _('mL per fish')
-
-
 class AmountUnit(models.TextChoices):
     """The lice report's units of the amount of a substance used (MENGDE_ENHETER, mattilsynet-api.service.ts:
     151); the source always reported grams whatever was chosen (HLT-09)."""
@@ -365,8 +405,10 @@ class MedicineSource(models.TextChoices):
 
 # The details only a medicine brought for the treatment has (chk_treatments_outside_fields).
 OUTSIDE_FIELDS = ('outside_supplier', 'outside_lots', 'outside_reference')
-# Who prescribed the medicine and the prescription's number, which a prescription-only medicine has.
-PRESCRIPTION_FIELDS = ('prescribed_by', 'prescription_ref')
+# The withdrawal the prescription gives (`Treatment.prescribed_withdrawal`): either says it.
+PRESCRIBED_WITHDRAWAL = ('withdrawal_degree_days', 'withdrawal_days')
+# Who prescribed the medicine, the prescription's number and its withdrawal, which a prescription-only medicine has.
+PRESCRIPTION_FIELDS = ('prescribed_by', 'prescription_ref', *PRESCRIBED_WITHDRAWAL)
 # The details Complete the paperwork fills when they are missing (farm.health.services.complete_paperwork).
 PAPERWORK_FIELDS = ('medicine_source', *OUTSIDE_FIELDS, 'amount_value', 'amount_unit', *PRESCRIPTION_FIELDS)
 
@@ -435,6 +477,13 @@ class Treatment(AuditedModel):
                                                     validators=[MinValueValidator(1), MaxValueValidator(24 * 60)])
     prescribed_by = models.CharField(_('Prescribed by'), max_length=150, blank=True)
     prescription_ref = models.CharField(_('Prescription number'), max_length=100, blank=True)
+    # The withdrawal the prescription gives (the vet's own, whatever the product text says): the longer of it and the
+    # product's counts (farm/health/withdrawal.py `Rule`). Empty: not said, and asked for with the paperwork; 0: none.
+    withdrawal_degree_days = models.DecimalField(
+        _('Withdrawal on the prescription (degree-days)'), max_digits=7, decimal_places=1, null=True, blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(MAX_WITHDRAWAL_DEGREE_DAYS)])
+    withdrawal_days = models.PositiveSmallIntegerField(
+        _('Withdrawal on the prescription (days)'), null=True, blank=True, validators=[MaxValueValidator(MAX_WITHDRAWAL_DAYS)])
     vet = SupplierLink(
         Supplier, null=True, blank=True, on_delete=models.PROTECT, related_name='treatments',
         category=SupplyCategory.VETERINARY, verbose_name=_('Vet or fish-health service'),
@@ -517,6 +566,13 @@ class Treatment(AuditedModel):
                                    name='chk_treatments_bath_minutes'),
             models.CheckConstraint(condition=Q(dose_value__isnull=True) | Q(dose_value__gte=0),
                                    name='chk_treatments_dose_positive'),
+            models.CheckConstraint(
+                condition=Q(withdrawal_degree_days__isnull=True, withdrawal_days__isnull=True) | Q(medicine__isnull=False)
+                & (Q(withdrawal_degree_days__isnull=True) | Q(withdrawal_degree_days__gte=0,
+                                                               withdrawal_degree_days__lte=MAX_WITHDRAWAL_DEGREE_DAYS))
+                & (Q(withdrawal_days__isnull=True) | Q(withdrawal_days__gte=0, withdrawal_days__lte=MAX_WITHDRAWAL_DAYS)),
+                name='chk_treatments_prescribed_withdrawal',
+                violation_error_message=_('Only a treatment with a medicine has a withdrawal on its prescription.')),
             models.CheckConstraint(condition=Q(amount_value__isnull=True) | Q(amount_value__gte=0),
                                    name='chk_treatments_amount_positive'),
             # Where the medicine came from: consistency, never presence (a source not said is a warning, H1).
@@ -560,6 +616,9 @@ class Treatment(AuditedModel):
         _pair_error(self, 'dose_value', 'dose_unit', _('A dose needs its unit, and a unit its dose.'), errors)
         _pair_error(self, 'amount_value', 'amount_unit', _('An amount needs its unit, and a unit its amount.'),
                     errors)
+        if self.medicine_id is None and self.prescribed_withdrawal:
+            errors['withdrawal_degree_days' if self.withdrawal_degree_days is not None else 'withdrawal_days'] = ValidationError(
+                _('Only a treatment with a medicine has a withdrawal on its prescription.'))
         for name, message in source_errors(self.method, self.medicine_source, self.amount_value, self.amount_unit,
                                            {name: getattr(self, name) for name in OUTSIDE_FIELDS}).items():
             errors.setdefault(name, ValidationError(message))
@@ -589,6 +648,11 @@ class Treatment(AuditedModel):
     @property
     def is_medicinal(self):
         return self.method in MEDICINAL
+
+    @property
+    def prescribed_withdrawal(self):
+        """Whether its prescription's withdrawal is said (0 is: none)."""
+        return self.withdrawal_degree_days is not None or self.withdrawal_days is not None
 
     @property
     def sedates(self):

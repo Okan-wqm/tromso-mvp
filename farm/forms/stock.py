@@ -18,7 +18,7 @@ from core.widgets import EMPTY_CHOICE, ClockInput, DayInput
 
 from .. import words
 from ..handling import check, fasting
-from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank
+from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank, Treatment
 from ..models.handling import HandlingKind
 from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, needs_facility, offered_facilities
 from ..models.species import in_reading_order
@@ -34,7 +34,8 @@ DATE = DayInput()
 DECIMAL = {'inputmode': 'decimal'}
 NOTES = forms.Textarea(attrs={'rows': 3})
 # Whether the fish were given medicine before they came, and what (farm/health/arrival.py): asked of every batch.
-MEDICINE_FIELDS = ('medicine_before', 'medicine_given', 'medicine_last_day', 'medicine_prescription')
+MEDICINE_FIELDS = ('medicine_before', 'medicine_given', 'medicine_last_day', 'medicine_prescription', 'medicine_withdrawal_degree_days',
+                   'medicine_withdrawal_days')
 
 
 # The most fish a line of the ledger or a sample holds: what their columns do. A field without it was a server error for
@@ -628,6 +629,22 @@ def medicine_prescription_field():
                            help_text=_('With “Yes”: the number on the supplier’s papers, when it is there.'))
 
 
+def medicine_withdrawal_field(name, **more):
+    """The withdrawal the supplier's papers give, as a treatment's own columns bound it."""
+    return Treatment._meta.get_field(name).formfield(required=False, **more)
+
+
+def medicine_withdrawal_degree_days_field():
+    return medicine_withdrawal_field(
+        'withdrawal_degree_days', label=_('Withdrawal on the papers (degree-days)'), localize=True, widget=forms.TextInput(attrs=DECIMAL),
+        help_text=_('With “Yes”: what the prescription or the supplier’s papers say, in degree-days, in days or both. The longer '
+                    'of it and the product’s withdrawal holds the fish.'))
+
+
+def medicine_withdrawal_days_field():
+    return medicine_withdrawal_field('withdrawal_days', label=_('Withdrawal on the papers (days)'))
+
+
 MEDICINE_BEFORE_HELP = _('What the supplier or the transport papers say. “Yes” holds the fish until the withdrawal has '
                          'ended; “Not known” holds them as an unknown end does, until it is answered in the batch’s '
                          'details.')
@@ -648,6 +665,8 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
     medicine_given = medicine_given_field()
     medicine_last_day = medicine_last_day_field()
     medicine_prescription = medicine_prescription_field()
+    medicine_withdrawal_degree_days = medicine_withdrawal_degree_days_field()
+    medicine_withdrawal_days = medicine_withdrawal_days_field()
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
     water_type_ack = water_type_acknowledgement()
@@ -795,6 +814,8 @@ class BatchDetailsForm(ServiceErrors, BoundedModelForm):
     medicine_given = medicine_given_field()
     medicine_last_day = medicine_last_day_field()
     medicine_prescription = medicine_prescription_field()
+    medicine_withdrawal_degree_days = medicine_withdrawal_degree_days_field()
+    medicine_withdrawal_days = medicine_withdrawal_days_field()
 
     class Meta:
         model = Batch
@@ -833,7 +854,7 @@ class BatchDetailsForm(ServiceErrors, BoundedModelForm):
     def save(self, user):
         data = self.cleaned_data
         given = {name: data[name] for name in services.CORRECTED_FIELDS if name in self.fields}
-        said = data.get('medicine_before') or any(data[name] for name in MEDICINE_FIELDS[1:])
+        said = data.get('medicine_before') or any(data[name] not in (None, '') for name in MEDICINE_FIELDS[1:])
         medicine = {name: data.get(name, '') for name in MEDICINE_FIELDS} if said else {}
         return services.correct_batch(user, batch=self.instance, seen=data['version'], withdrawal_ack=data['withdrawal_ack'],
                                       **{**self.stored, **given}, **medicine)

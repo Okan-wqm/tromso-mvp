@@ -145,6 +145,12 @@ def withdrawal_reason(item):
 
 
 @register.filter
+def prescribed_withdrawal(treatment):
+    """The withdrawal a course's prescription gives: withdrawal 500 degree-days; '' when it is not said."""
+    return withdrawal.prescribed_text(treatment)
+
+
+@register.filter
 def lift_label(batch):
     """The action that lifts the floor under a batch's withdrawal: a treatment may have one for each batch it reached."""
     return _('Lift the floor of %(batch)s') % {'batch': batch}

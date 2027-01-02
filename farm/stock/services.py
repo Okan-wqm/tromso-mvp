@@ -1467,15 +1467,17 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
                  strain='', name='', expected_harvest_date=None, notes='', provenance='', year_class=None, ack=False,
                  size_mix_ack=False, water_type_ack=False, fallow_ack=False, token=None, withdrawal_ack=None, stocked_on=None,
                  opening=None, disease=None, medicine_before='', medicine_given=None, medicine_last_day=None,
-                 medicine_prescription='', replaces=None, answer=None):
+                 medicine_prescription='', medicine_withdrawal_degree_days=None, medicine_withdrawal_days=None, replaces=None,
+                 answer=None):
     """A new batch stocked into one or several units: `lines` = [(unit, fish, average weight in g)].
     The batch has no count of its own: its input lines are the count (STK-05). Its provenance is the origin's when
     the origin says it (the own hatchery, the farm's catch), else as given: required for a cleaner fish, whose
     report asks it. Its year class is as given, never defaulted (D-14). `stocked_on` and `opening` are an opening
     balance's (record_opening_balance), never a stocking's. `medicine_before` and what was given say whether the fish came
     inside a withdrawal (farm/health/arrival.py): the forms require the answer; blank is kept as "not asked"."""
-    if medicine_before or medicine_given or medicine_last_day or medicine_prescription:
-        arrival.check_answer(medicine_before, medicine_given, medicine_last_day, medicine_prescription, day)
+    withdrawal_said = (medicine_withdrawal_degree_days, medicine_withdrawal_days)
+    if medicine_before or medicine_given or medicine_last_day or medicine_prescription or withdrawal_said != (None, None):
+        arrival.check_answer(medicine_before, medicine_given, medicine_last_day, medicine_prescription, day, withdrawal_said)
     units = [unit for unit, _count, _weight in lines]
     if len(set(units)) != len(units):
         raise ValidationError({'unit': _('Each unit can be listed once.')})
@@ -1487,7 +1489,8 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
                       'name': name, 'expected_harvest_date': expected_harvest_date, 'notes': notes,
                       'medicine_before': medicine_before},
                      input_date=stocked_on, given={'medicine': medicine_given, 'last_day': medicine_last_day,
-                                                   'prescription_ref': medicine_prescription})
+                                                   'prescription_ref': medicine_prescription,
+                                                   'withdrawal': withdrawal_said})
     return _commit(user, OperationKind.INPUT, day, entries, withdrawal_ack=withdrawal_ack, ack=ack,
                    size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, fallow_ack=fallow_ack, token=token,
                    new_batch=batch, opening=opening, replaces=replaces, answer=answer, **(disease or {}))
@@ -1532,7 +1535,8 @@ def record_opening_balance(user, *, species, input_stage, origin, stocked_on, da
 
 
 def correct_batch(user, *, batch, year_class=None, provenance='', medicine_before=None, medicine_given=None,
-                  medicine_last_day=None, medicine_prescription='', withdrawal_ack=None, seen=ANY_VERSION, **details):
+                  medicine_last_day=None, medicine_prescription='', medicine_withdrawal_degree_days=None,
+                  medicine_withdrawal_days=None, withdrawal_ack=None, seen=ANY_VERSION, **details):
     """Puts right what a batch says of itself (CORRECTED_FIELDS): its year class, whether its fish are farmed or
     wild-caught, and with `details` its name, supplier, the supplier's batch number, strain, expected harvest date and
     notes (XCK-6: a wrong supplier's number stayed for good, or cost a void of every record of the batch). A detail not
@@ -1554,7 +1558,8 @@ def correct_batch(user, *, batch, year_class=None, provenance='', medicine_befor
         if not Batch.all_objects.filter(pk=batch.pk).exists() or batch.stocking_unseen:
             raise ValidationError({NON_FIELD_ERRORS: [GUARD]})
         if medicine_before is not None and _answer_medicine(
-                user, batch, medicine_before, medicine_given, medicine_last_day, medicine_prescription, withdrawal_ack, seen):
+                user, batch, medicine_before, medicine_given, medicine_last_day, medicine_prescription,
+                (medicine_withdrawal_degree_days, medicine_withdrawal_days), withdrawal_ack, seen):
             seen = ANY_VERSION          # answered under the batch's lock, of the version they saw: its own change since
         found = locked(Batch, {batch.pk}).get(batch.pk)
         if found is None or found.is_deleted:
@@ -1584,7 +1589,7 @@ def correct_batch(user, *, batch, year_class=None, provenance='', medicine_befor
     return found
 
 
-def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, withdrawal_ack, seen=ANY_VERSION):
+def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, withdrawal_said, withdrawal_ack, seen=ANY_VERSION):
     """Answers for a batch already here whether its fish were given medicine before they came (farm/health/arrival.py): a
     batch taken in before it was asked, an answer that was not known, one more medicine found out later. "Yes" adds the
     medicine named (none named: what is recorded stands); an answer that takes the place of "not known" voids that record;
@@ -1602,12 +1607,12 @@ def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, 
         raise ValidationError({'batch': _('This batch has been voided.')})
     recorded = arrival.rows(batch)
     known = [each for each in recorded if each.medicine_id is not None]
-    named = bool(medicine or last_day or (prescription_ref or '').strip())
+    named = bool(medicine or last_day or (prescription_ref or '').strip() or withdrawal_said != (None, None))
     if answer == batch.medicine_before and not named:
         return False
     if not answer:
         raise ValidationError({'medicine_before': _('An answer is not taken back: answer “Not known” when it is not.')})
-    arrival.check_answer(answer, medicine, last_day, prescription_ref, day)
+    arrival.check_answer(answer, medicine, last_day, prescription_ref, day, withdrawal_said)
     if known and answer != MedicineBefore.GIVEN:
         raise ValidationError({'medicine_before': _(
             '%(medicines)s is recorded as given before they came: if that is wrong, void it first under Health › '
@@ -1623,7 +1628,8 @@ def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, 
                 with audit.source_language():
                     reason = str(_('Answered: %(answer)s') % {'answer': MedicineBefore(answer).label})
                 voided(user, each, reason, (), arrival.label(each))
-        written = arrival.write(user, batch, list(units.values()), day, answer, medicine, last_day, prescription_ref)
+        written = arrival.write(user, batch, list(units.values()), day, answer, medicine, last_day, prescription_ref,
+                                withdrawal_said)
         if batch.medicine_before != answer:
             arrival.answered(user, batch, answer)
         return written or batch

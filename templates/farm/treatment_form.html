@@ -41,6 +41,8 @@
   <div class="form-grid">
     {% with field=form.prescribed_by %}{% include "registration/_field.html" %}{% endwith %}
     {% with field=form.prescription_ref %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=form.withdrawal_degree_days %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=form.withdrawal_days %}{% include "registration/_field.html" %}{% endwith %}
     {% with field=form.vet %}{% include "registration/_field.html" %}{% endwith %}
     {% with field=form.health_event %}{% include "registration/_field.html" %}{% endwith %}
   </div>

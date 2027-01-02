@@ -135,7 +135,9 @@ SCREENS = {
                       'medicine_given': 'the medicine given before the fish came: a Treatment of its own '
                                         '(before_batch)',
                       'medicine_last_day': 'its last day: the days of that Treatment',
-                      'medicine_prescription': 'its prescription number: on that Treatment'},
+                      'medicine_prescription': 'its prescription number: on that Treatment',
+                      'medicine_withdrawal_degree_days': 'the withdrawal the papers give, in degree-days: on that Treatment',
+                      'medicine_withdrawal_days': 'the same in days: on that Treatment'},
     ),
     'WaterFreshness': Screen(create=no('migration 0037 makes one row per water parameter'),
                              delete=no('there is always one row per water parameter (the database refuses a delete)')),

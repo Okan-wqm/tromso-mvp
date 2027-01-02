@@ -45,11 +45,12 @@ from farm.feeding import read as feeding_read
 from farm.handling import check
 from farm.health import arrival, chitin, dose, lice, partial, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
-from farm.models import HealthEvent, LiceCount, Medicine, Tank, Treatment, WithdrawalFloor
+from farm.models import (Batch, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Tank, Treatment,
+                         WithdrawalFloor)
 from farm.models.handling import HandlingKind
 from farm.models.health import (
-    MEDICINAL, OUTSIDE_FIELDS, PAPERWORK_FIELDS, PLANNED_DAYS, AmountUnit, MedicineSource, TreatmentMethod,
-    TreatmentReason,
+    MEDICINAL, OUTSIDE_FIELDS, PAPERWORK_FIELDS, PLANNED_DAYS, PRESCRIPTION_FIELDS, AmountUnit, MedicineSource,
+    TreatmentMethod, TreatmentReason,
     source_errors,
 )
 from farm.stock import read as stock_read
@@ -59,7 +60,7 @@ from farm.water.degree_days import MISSING
 
 # The fields the activity log shows for a new treatment and a new lice count.
 TREATMENT_FIELDS = ['units', 'method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit',
-                    'amount_value', 'amount_unit', 'bath_minutes', 'prescribed_by', 'prescription_ref', 'vet',
+                    'amount_value', 'amount_unit', 'bath_minutes', *PRESCRIPTION_FIELDS, 'vet',
                     'health_event', 'medicine_source', 'outside_supplier', 'outside_lots', 'outside_reference',
                     'partial_reason', 'notes']
 COUNT_FIELDS = ['unit', 'date', 'fish_counted', 'adult_females', 'mobile', 'attached', 'notes']
@@ -226,7 +227,7 @@ def not_at_sea(site):
 class MissingPaperwork:
     """A detail of a treatment's medicine record that is not said (farm.health.read.missing_details;
     plan/medicine-stock/SPEC.md 4.1, 5.9; H1; LAW-6): the source, who supplied a medicine brought for the treatment, the
-    amount used, the prescriber or the prescription's number. A warning gone past with the dialog's box, never a
+    amount used, the prescriber, the prescription's number or its withdrawal. A warning gone past with the dialog's box, never a
     refusal: the treatment is saved (its withdrawal counts), its log entry is critical, and it is marked until Complete
     the paperwork fills the detail (farm.health.read.missing_paperwork)."""
     field: str                              # one of farm.models.health.PAPERWORK_FIELDS
@@ -249,28 +250,68 @@ class MissingPaperwork:
         if self.field == 'prescribed_by':
             return _('%(medicine)s is prescription only, and who prescribed it is not said: the treatment is saved and '
                      'marked until it is completed.') % {'medicine': self.medicine}
+        if self.field == 'withdrawal_degree_days':
+            return _('%(medicine)s is prescription only, and the withdrawal on the prescription is not said: only the '
+                     'product’s is counted, which may be shorter. The treatment is saved and marked until it is '
+                     'completed.') % {'medicine': self.medicine}
         return _('%(medicine)s is prescription only, and the prescription’s number is not said: the treatment is saved '
                  'and marked until it is completed.') % {'medicine': self.medicine}
 
 
-def paperwork(units, last_day, medicine, source, supplier, amount=None, prescribed_by='', prescription_ref=''):
+@dataclass(frozen=True)
+class OffTheProductText:
+    """A dose or a length other than the product text's (farm.health.product_text): asked as it is entered, because a figure
+    typed wrong and a prescription off the text look the same, and said with what it does to the withdrawal."""
+    rule: object                             # the course's Rule, of one withdrawal row
+
+    warning = ''                             # not a handling warning: nothing is stored but the log entry
+    critical = False                         # a vet may prescribe it: the withdrawal counts it
+
+    def key(self):
+        course = self.rule.treatment
+        return f'off_text:{self.rule.row.pk}:{course.dose_value}:{course.dose_unit}:{":".join(self.rule.off)}:{self.rule.degree_days}'
+
+    def message(self):
+        return ' '.join([*self.rule.said(), _('The withdrawal counted is %(rule)s. Is it what the prescription says?') % {
+            'rule': self.rule.text()}])
+
+
+def product_text_asked(units, course):
+    """(what a course of `units` given otherwise than its product text says asks, [what could not be compared]): by the
+    medicine's withdrawal row of every species that was in the units on its days."""
+    if course.medicine_id is None or course.start_date is None or not units:
+        return [], []
+    last = max(course.start_date, course.end_date or course.start_date)
+    course.end_date = last
+    with sealing.system('the species in the treated units: which withdrawal rows a course is held by'):
+        met = stock_read.Spans().met([unit.pk for unit in units], course.start_date, last)
+        species = set(Batch.all_objects.filter(pk__in=met).values_list('species_id', flat=True))
+        rows = list(MedicineWithdrawal.objects.filter(medicine=course.medicine_id))
+    found = {row.pk: row for row in (withdrawal.row_for(rows, each) for each in species or {None}) if row is not None}
+    rules = [withdrawal.Rule.of(row, None, course) for _pk, row in sorted(found.items())]
+    return ([OffTheProductText(rule) for rule in rules if rule.off],
+            list(dict.fromkeys(filter(None, (rule.not_compared() for rule in rules)))))
+
+
+def paperwork(units, last_day, medicine, source, supplier, amount=None, prescribed_by='', prescription_ref='',
+              prescribed_withdrawal=False):
     """[MissingPaperwork] of a treatment with `medicine` to `last_day`, by the one rule of what is missing
     (farm.health.read.missing_details, which the treatment's marker reads too)."""
     over = last_day is None or last_day <= _today(units)
     return [MissingPaperwork(name, medicine) for name in health_read.missing_details(
-        medicine, source, supplier, amount, prescribed_by, prescription_ref, over=over)]
+        medicine, source, supplier, amount, prescribed_by, prescription_ref, prescribed_withdrawal, over=over)]
 
 
 def handling(units, day, method, medicine=None, reason=None, source='', supplier=None, last_day=None, amount=None,
              prescribed_by='', prescription_ref='', partial_reason='', amount_unit='', dose_value=None, dose_unit='',
-             without=None):
+             without=None, bath_minutes=None, prescribed_degree_days=None, prescribed_days=None):
     """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
     (TreatmentHandling): the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
     sea-lice report leaves it out, a chitin synthesis inhibitor used again too soon or too near a shrimp field
     (farm.health.chitin), the other cages of the site when sea lice are treated in some (farm.health.partial;
     `partial_reason`: why they are left out), an amount far from what its dose gives (farm.health.dose, which says what it
-    cannot compare), and what its medicine record does not say (`paperwork`: where the medicine came from, the amount, the
-    prescription); no fast before a day is chosen. `without`: the id of the treatment it is entered in place of, which counts
+    cannot compare), a dose or a length other than the product text's (`OffTheProductText`), and what its medicine record does
+    not say (`paperwork`: where the medicine came from, the amount, the prescription and its withdrawal); no fast before a day is chosen. `without`: the id of the treatment it is entered in place of, which counts
     no more among the site's."""
     units = sorted(units, key=lambda unit: unit.code)
     reported = []
@@ -280,12 +321,19 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
         reported += chitin.asked(units, day, last_day, medicine, without)
     reported += partial.asked(units, day, reason, medicine, partial_reason, without)
     missing = paperwork(units, last_day, medicine if method in MEDICINAL else None, source, supplier, amount,
-                        prescribed_by, prescription_ref)
+                        prescribed_by, prescription_ref, prescribed_degree_days is not None or prescribed_days is not None)
     away = {unit.production_department.site for unit in units} if reason == TreatmentReason.SEA_LICE else ()
     said = [not_at_sea(site) for site in sorted(away, key=str) if not lice.at_sea(site)]
     off, unchecked = dose.compare(units, day, last_day, method, medicine, dose_value, dose_unit, amount, amount_unit)
     reported += [off] if off is not None else []
     said += [unchecked] if unchecked else []
+    if method in MEDICINAL:
+        course = Treatment(method=method, medicine=medicine, start_date=day, end_date=last_day or day,
+                           dose_value=dose_value, dose_unit=dose_unit or '', bath_minutes=bath_minutes,
+                           withdrawal_degree_days=prescribed_degree_days, withdrawal_days=prescribed_days)
+        asks, unknown = product_text_asked(units, course)
+        reported += asks
+        said += unknown
     if day is None or not units or method == TreatmentMethod.IN_FEED:
         return TreatmentHandling(reported=reported, paperwork=missing, said=said)
     return TreatmentHandling([check.assess(HandlingKind.TREATMENT, unit, day) for unit in units], reported, missing, said)
@@ -330,12 +378,14 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                      dose_unit='', amount_value=None, amount_unit='', bath_minutes=None, prescribed_by='',
                      prescription_ref='', vet=None, health_event=None, notes='', handling_ack=None, token=None,
                      withdrawal_ack=None, medicine_source='', outside_supplier=None, outside_lots='',
-                     outside_reference='', partial_reason='', replaces=None, void_reason=''):
+                     outside_reference='', partial_reason='', replaces=None, void_reason='', withdrawal_degree_days=None,
+                     withdrawal_days=None):
     """A course given to the fish of `units` from `start_date` to `end_date` (see the module's rules);
     `handling_ack` is the fingerprint of the warnings the person went on past (the fast, the lice report, the paperwork:
     the amount, the prescription and where the medicine came from: `medicine_source`, and for one brought for the treatment
     `outside_supplier`, `outside_lots`, `outside_reference`; sea lice treated in some of the site's cages only:
-    `partial_reason`). The withdrawal it creates goes through the withdrawal guard (harvests already recorded inside it
+    `partial_reason`). `withdrawal_degree_days`, `withdrawal_days`: the withdrawal the prescription gives; the longer of it and
+    the product's holds the fish. The withdrawal it creates goes through the withdrawal guard (harvests already recorded inside it
     are asked about).
     `replaces`: the treatment it is entered again in place of, corrected, once (the suggestions, C5). A voided one is only
     named. A live one is voided here, for `void_reason`, in the same write: the guard sees the two as one change, so the fish
@@ -380,7 +430,9 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
         checked = handling(locked_units, start_date, method, medicine, reason, medicine_source, outside_supplier,
                            last_day=end_date, amount=amount_value, prescribed_by=prescribed_by,
                            prescription_ref=prescription_ref, partial_reason=partial_reason, amount_unit=amount_unit,
-                           dose_value=dose_value, dose_unit=dose_unit, without=replaced.pk if replaced else None)
+                           dose_value=dose_value, dose_unit=dose_unit, without=replaced.pk if replaced else None,
+                           bath_minutes=bath_minutes, prescribed_degree_days=withdrawal_degree_days,
+                           prescribed_days=withdrawal_days)
         check.require_acknowledged(checked, handling_ack, user=user)
 
         def write():
@@ -390,6 +442,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                 method=method, medicine=medicine, reason=reason, start_date=start_date, end_date=end_date,
                 dose_value=dose_value, dose_unit=dose_unit, amount_value=amount_value, amount_unit=amount_unit,
                 bath_minutes=bath_minutes, prescribed_by=prescribed_by.strip(), prescription_ref=prescription_ref.strip(),
+                withdrawal_degree_days=withdrawal_degree_days, withdrawal_days=withdrawal_days,
                 vet=vet, health_event=health_event, medicine_source=medicine_source, **outside,
                 partial_reason=partial_reason.strip(), notes=notes.strip(), replaces=replaced,
                 created_by=user, updated_by=user)
@@ -601,21 +654,22 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
 
 def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=None, outside_lots='',
                        outside_reference='', amount_value=None, amount_unit='', prescribed_by='', prescription_ref='',
-                       dose_ack=False, withdrawal_ack=None):
+                       withdrawal_degree_days=None, withdrawal_days=None, dose_ack=False, withdrawal_ack=None):
     """Complete the paperwork (plan/medicine-stock/SPEC.md 4.7; N1; LAW-6): the details of a treatment's medicine record
-    (where the medicine came from, the amount used, the prescription) that were not said when it was saved past their
+    (where the medicine came from, the amount used, the prescription and its withdrawal) that were not said when it was saved past their
     warning, or not known before its course was over, filled in later with Treatments: Edit. It fills empty
     fields only: the source is set only from blank, and a value already recorded is never changed nor cleared (void the
     treatment and record it again), so no taking from the store ends on a treatment whose source is not the store. The
     completed record is held to the same rules as a new one (source_errors), and an amount far from what the dose gives is
     asked about as there (`dose_ack`, the person's tick; the log entry is then critical). Refused for a voided treatment; logged
-    with the old and new values. A write of a treatment goes through the withdrawal guard (the gate counts every one);
-    these fields change no withdrawal, so it asks nothing."""
+    with the old and new values. It goes through the withdrawal guard as every write of a treatment does: the prescription's
+    withdrawal can hold the fish longer, and a harvest recorded since may then lie inside it."""
     access.require(user, TREATMENTS['change'])
     given = {'medicine_source': medicine_source or '', 'outside_supplier': outside_supplier,
              'outside_lots': (outside_lots or '').strip(), 'outside_reference': (outside_reference or '').strip(),
              'amount_value': amount_value, 'amount_unit': amount_unit or '',
-             'prescribed_by': (prescribed_by or '').strip(), 'prescription_ref': (prescription_ref or '').strip()}
+             'prescribed_by': (prescribed_by or '').strip(), 'prescription_ref': (prescription_ref or '').strip(),
+             'withdrawal_degree_days': withdrawal_degree_days, 'withdrawal_days': withdrawal_days}
     with transaction.atomic():
         start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
         refuse_withheld(user, _units_of(treatment.pk), [(Treatment, [treatment.pk])], message=WITHHELD)

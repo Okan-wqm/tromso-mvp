@@ -208,6 +208,13 @@ def unknown_withdrawal_rules():
     return row.unknown_withdrawal_days, row.minimum_withdrawal_degree_days
 
 
+def off_text_withdrawal():
+    """(how many times the product text's withdrawal one given in a larger dose or for another length counts, the least
+    degree-days of one whose text says none), in one read of the row ((EU) 2019/6 art. 115: 1.5 and 25)."""
+    row = current()
+    return row.off_text_withdrawal_factor, row.off_text_withdrawal_degree_days
+
+
 def plan_horizon_days():
     """How many days ahead a production plan looks (farm/harvest/forecast.py)."""
     return current().plan_horizon_days

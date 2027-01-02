@@ -265,20 +265,32 @@ class Holds:
         counted = end if treatment.before_batch_id is None else max(end, self.came[batch])
         floors = self.courses.floors.get((treatment.pk, batch), ())
         floor = None if not floors else (None,) if None in floors else (max(floors),)
-        if row is None:                                                    # nobody has said how long: unknown, for a time
+        said_degree_days, said_days = treatment.withdrawal_degree_days, treatment.withdrawal_days        # what the vet wrote
+        if row is None and said_degree_days is None and said_days is None:   # nobody has said how long: unknown, for a time
             ends = self._gives_up(batch, end, counted)
             if ends is not None and floor and (floor[0] is None or floor[0] > ends):
                 ends = floor[0]
             return Cause(f'treatment:{treatment.pk}', batch, treatment.start_date, None, ends, False, None, None,
                          frozenset(units), days)
 
+        settings = self.rows.settings
+        otherwise = row is not None and self._otherwise(row, treatment)      # a larger dose, or another length, than the text's
+
         def used(value):
+            if value is not None and otherwise:
+                value = (Decimal(value) * settings.off_text_withdrawal_factor).to_integral_value(rounding=ROUND_CEILING)
             return value if value is None or not row.safety_margin_pct else (
                 Decimal(value) * (1 + row.safety_margin_pct / 100)).to_integral_value(rounding=ROUND_CEILING)
-        by_days = None if row.days is None else end + (int(used(row.days)) + 1) * DAY
-        needed = used(row.degree_days)
-        if row.basis == 'vet' and self.rows.settings.minimum_withdrawal_degree_days:
-            needed = max(needed or ZERO, Decimal(self.rows.settings.minimum_withdrawal_degree_days))
+        days_needed, needed = (None, None) if row is None else (used(row.days), used(row.degree_days))
+        if otherwise and not days_needed and not needed:
+            needed = Decimal(settings.off_text_withdrawal_degree_days)
+        if (row is None or row.basis == 'vet') and settings.minimum_withdrawal_degree_days:
+            needed = max(needed or ZERO, Decimal(settings.minimum_withdrawal_degree_days))
+        if said_degree_days is not None:
+            needed = said_degree_days if needed is None else max(needed, said_degree_days)
+        if said_days is not None:
+            days_needed = said_days if days_needed is None else max(days_needed, said_days)
+        by_days = None if days_needed is None else end + (int(days_needed) + 1) * DAY
         until = by_days
         if needed is not None:
             reached, projected, rest = self.degree_days(batch, counted + DAY, needed)
@@ -289,6 +301,16 @@ class Holds:
             until = floor[0]
         return Cause(f'treatment:{treatment.pk}', batch, treatment.start_date, until, until, about, left, days_end,
                      frozenset(units), days)
+
+    @staticmethod
+    def _otherwise(row, treatment):
+        if row.basis == 'vet' or treatment.before_batch_id is not None:
+            return False
+        if row.dose_value is not None and treatment.dose_unit == row.dose_unit and treatment.dose_value > row.dose_value:
+            return True
+        long = treatment.bath_minutes if treatment.method in ('bath', 'dip') else (treatment.end_date - treatment.start_date).days + 1
+        return long is not None and (row.length_min is not None and long < row.length_min
+                                     or row.length_max is not None and long > row.length_max)
 
     def _gives_up(self, batch, last, counted):
         """The day an end nobody can know holds no longer: the platform's days, and never before the least degree-days."""

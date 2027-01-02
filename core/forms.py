@@ -173,7 +173,8 @@ class SignInForm(Held, auth_forms.AuthenticationForm):
 
 PLATFORM_TABS = [
     ('records', _('Records'), ['correction_window_days', 'second_approval_withdrawal', 'unknown_withdrawal_days',
-                               'minimum_withdrawal_degree_days']),
+                               'minimum_withdrawal_degree_days', 'off_text_withdrawal_factor',
+                               'off_text_withdrawal_degree_days']),
     ('clocks', _('Clocks'), ['clock_tolerance_seconds']),
     ('plans', _('Plans'), ['plan_horizon_days', 'ration_default_temperature_c', 'ration_temperature_max_age_hours']),
     ('degree_days', _('Degree-days'), ['sensor_day_hours', 'sensor_hold_seconds', 'assumption_cap_days',
@@ -237,6 +238,16 @@ class PlatformSettingsForm(TabbedForm):
                                                 'another. The farm’s vet confirms it before go-live. A change that '
                                                 'would free fish held today, hold fish again or bring a recorded '
                                                 'harvest inside a withdrawal asks first.'),
+            'off_text_withdrawal_factor': _('A medicine given in a larger dose, or for another length of time, than its '
+                                            'product text says: how many times the withdrawal of the product text counts, '
+                                            'rounded up. Regulation (EU) 2019/6, art. 115 (Mattilsynet, Tilbakeholdelsestider): '
+                                            '1.5 for fish, and no less can be set. The withdrawal on the prescription counts '
+                                            'when it is longer. 1.5 to 5; 1.5 until you set another. A change that would free '
+                                            'fish held today, hold fish again or bring a recorded harvest inside a withdrawal '
+                                            'asks first.'),
+            'off_text_withdrawal_degree_days': _('The fewest degree-days it holds the fish when the product text says no '
+                                                 'withdrawal (0). The same article: 25 degree-days. 25 to 500; 25 until you '
+                                                 'set another.'),
             'clock_tolerance_seconds': _('How far ahead of the server’s clock a water value may be stamped and still '
                                          'count as fresh (a device or tablet clock a little fast). A value further ahead, '
                                          'up to an hour, still decides its unit’s status and its alarm, but is not shown '

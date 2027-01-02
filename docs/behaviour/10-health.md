@@ -74,6 +74,10 @@ All under Operations › Health (config/navigation.py:128-132).
 - **Per species**: the medicine's row for the batch's species, else its row for every species, else none, and then the
   end is unknown and said so ("no withdrawal is recorded for …"), never silently none. Days, degree-days or both, and
   the farm's safety margin on top, rounded up (farm/health/withdrawal.py:8-14).
+- **The prescription's own withdrawal counts when it is longer**, for degree-days and days each; a shorter one never
+  shortens it. A dose above the product text's or a course of another length counts the product's 1.5 times (none: 25
+  degree-days; regulation (EU) 2019/6 art. 115 no. 1), and what cannot be compared is said (farm/health/withdrawal.py
+  `Rule`; farm/health/product_text.py).
 - **It holds the fish that were exposed, not their batch**: the fish of the batch in a treated unit on a course day;
   every move out of a held lot holds the lot the fish go into; a unit is held as a whole (fish that share it are held,
   and stay held after either moves on); fish that left before the first day are not held

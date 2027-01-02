@@ -97,7 +97,8 @@ def treatment(request, context):
         (words.DOSE_AND_AMOUNT, ['dose_value', 'dose_unit', 'amount_value', 'amount_unit']),
         (words.WHERE_THE_MEDICINE_CAME_FROM, ['medicine_source', 'outside_supplier', 'outside_lots',
                                               'outside_reference']),
-        (words.PRESCRIPTION, ['prescribed_by', 'prescription_ref', 'vet', 'health_event']),
+        (words.PRESCRIPTION, ['prescribed_by', 'prescription_ref', 'withdrawal_degree_days', 'withdrawal_days', 'vet',
+                              'health_event']),
         ('', ['partial_reason', 'notes'])])
 
 

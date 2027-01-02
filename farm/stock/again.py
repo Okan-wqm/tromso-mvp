@@ -125,7 +125,8 @@ def initial(operation):
         if operation.came_with:
             given = operation.came_with[-1]
             fields.update(medicine_given=given.medicine_id, medicine_last_day=given.end_date,
-                          medicine_prescription=given.prescription_ref)
+                          medicine_prescription=given.prescription_ref,
+                          medicine_withdrawal_degree_days=given.withdrawal_degree_days, medicine_withdrawal_days=given.withdrawal_days)
         if dialog == 'opening':
             fields.update(day=operation.date, document=operation.opening.document)
         rows = [{'unit': each.unit_id, 'count': each.count_delta} for each in lines]

@@ -829,7 +829,8 @@ stocking date and still finds any other stocking off its batch's date.
 
 **Medicine before the fish came** (HLT-2, farm 0071; `Batch.medicine_before`, `farm/health/arrival.py`): a new batch and an
 opening balance ask "Medicine before they came, withdrawal not over?" with no default: **No**, **Yes** (the medicine, its
-last day and, when known, the prescription number) or **Not known**. The answer never refuses the fish. Yes and Not known
+last day and, when known, the prescription number and the withdrawal the papers give) or **Not known**. The answer never
+refuses the fish. Yes and Not known
 write a treatment marked as given before the batch came (`Treatment.before_batch`), so its withdrawal holds the whole batch
 from its first day here and follows its fish as any other does (Operations › Health, below): days count from the real last
 day, degree-days only from the day after the fish came, since nobody here knows the water they came from; not known is an
@@ -4799,7 +4800,10 @@ states, and the list says of it that nobody has said where it is from. The farm'
 each row where it is from, before go-live (docs/ops/GO-LIVE-CHECKLIST.md). The label value stays stored as the SPC
 states it; the value used is `value × (1 + margin ÷ 100)` rounded up (150 degree-days and 20 % is 180, 7 days and 20 %
 is 9; with no margin the label value is used as it is), and the pages say both: "150 degree-days + 20 % safety margin
-= 180 degree-days". **Fish of a species that has no row and no row for every species are held with an unknown end**:
+= 180 degree-days". **The dose and the length the row counts for** (farm 0098; `dose_value`, `dose_unit`, `length_min`,
+`length_max`: days, minutes for a bath or a dip) are the product text's own, asked beside it and never of a row the vet has
+set: a course given otherwise is compared with them (Treatments, The withdrawal of a course, below), and the list says of a
+row without them that nothing can be compared. **Fish of a species that has no row and no row for every species are held with an unknown end**:
 "No withdrawal is recorded for Atlantic salmon of Salmosan vet.: add it in Reference data › Medicines." Never
 silently no withdrawal. **A medicine that was given keeps what it is** (HLT-3; `Medicine.clean`): once a treatment names it,
 a voided one too, its kind, how it is given, its active substance, its lice-report code and its strength are fixed (what was
@@ -4822,8 +4826,21 @@ so the lice report's method follows), the reason (sea lice, other parasites, bac
 sedation, other; a vaccination uses a vaccine and a vaccine is a vaccination), the first and **last day** (the
 first day follows the date rule of every daily record, the last may be planned up to 28 days ahead), the dose
 and the amount used with their units (the report's units), the bath time, who prescribed it and the
-prescription number, the vet (a supplier of veterinary and fish health services) and the health event it
-answers. **Where the medicine came from** is asked with no default (plan/medicine-stock/SPEC.md 2.5, 4.1): from the
+prescription number, **the withdrawal the prescription gives** (degree-days, days or both), the vet (a supplier of
+veterinary and fish health services) and the health event it
+answers. **The withdrawal of a course** (farm 0098, core 0049; `Rule` in `farm/health/withdrawal.py`, the one figure every
+reader has: the harvest check, the plans and projections, the lists and cards, the guard, `check_withdrawal`) is **the longer
+of what its prescription says and what the product's row says**, for degree-days and for days each; a shorter prescription
+never shortens it, and the words say both ("500 degree-days on the prescription … The product's is 225 degree-days"). A
+prescription for a species without a row takes the place of the row, as one the vet has set (at least the minimum). **A dose
+above the product text's, or a course of another length than it says** (shorter or longer), makes the product's withdrawal
+1.5 times as long, a part of a day rounded up, and a withdrawal of none 25 degree-days (regulation (EU) 2019/6 art. 115 no. 1,
+as Mattilsynet gives it in "Tilbakeholdelsestider (artikkel 115)", 14.03.2022); the dialog asks before it is saved, and every
+place that says the withdrawal says why. Both figures are on Platform settings and may be made longer, never shorter
+(`farm/health/product_text.py` compares). **What cannot be compared is said, never guessed**: the row states no dose or no
+length, the dose was not recorded or is in another unit, a bath's minutes were not written, or the medicine was given before
+the fish came. A prescription-only medicine with no withdrawal from its prescription is missing paperwork like its number
+(below), treatments recorded before the question too: their end is what it was. **Where the medicine came from** is asked with no default (plan/medicine-stock/SPEC.md 2.5, 4.1): from the
 farm's store (its amount is what is taken from the store, so none is typed: a refusal and a database check), brought
 for this treatment (who supplied it, a supplier of medicines, Art. 108(2)(d); its lots when known; the document it came
 with, Art. 108(2)(e)), or in medicated feed (an in-feed treatment only). **A treatment is always saved** (H1): a source
@@ -8427,7 +8444,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
     `device_offline_intervals`, `sensors/read.py`).
 - **Withdrawals and degree-days** (Operations › Health, where each is explained): **An unknown withdrawal end holds for (days)**, 1 to
   3650, 180 until the owner sets another (`unknown_withdrawal_days`); **Minimum withdrawal without one in the product text
-  (degree-days)**, 0 to 5000, 500 (`minimum_withdrawal_degree_days`); and on the Degree-days tab when a probe's day counts as
+  (degree-days)**, 0 to 5000, 500 (`minimum_withdrawal_degree_days`); **A withdrawal counts this many times when a medicine is
+  given otherwise than its product text says**, 1.5 to 5, 1.5 (`off_text_withdrawal_factor`), and **The least withdrawal then,
+  of a product text that gives none (degree-days)**, 25 to 500, 25 (`off_text_withdrawal_degree_days`), whose lower ends are
+  the law's own (regulation (EU) 2019/6 art. 115 no. 1); and on the Degree-days tab when a probe's day counts as
   measured: **A probe day needs readings in (hours)**, 12 to 24, 20 (`sensor_day_hours`), **A probe reading stands for
   (seconds)**, 60 to 3600, 3600 (`sensor_hold_seconds`), **Days before a gap that cap an assumed temperature**, 1 to
   30, 7 (`assumption_cap_days`), and **Probe and samples may differ by (°C)**, 0 to 10, 1.0 (`probe_sample_tolerance_c`).

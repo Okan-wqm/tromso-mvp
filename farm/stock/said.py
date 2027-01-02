@@ -44,7 +44,7 @@ def line_said(line, unit=None):
         return f'{place}{line.batch.code}: ' + _('average %(weight)s') % {'weight': grams(line.avg_weight_g)}
     size, *rest = extras(line) if line.size_class else ('', *extras(line))
     return f'{place}{line.batch.code}: ' + ' · '.join(filter(None, [
-        _('%(fish)s fish') % {'fish': signed(line.count_delta)},
+        _('%(fish)s fish') % {'fish': signed(line.count_delta)} if not line.uncounted else '',      # said with its facts
         grams(line.avg_weight_g) if line.avg_weight_g else '', size, str(line.reason_label()) if line.reason else '', *rest]))
 
 
@@ -110,7 +110,8 @@ def facts(operation, lines):
     escape, opening = operation.escape, operation.opening
     delivery, harvest = getattr(operation, 'delivery_record', None), getattr(operation, 'harvest_record', None)
     if escape is not None:
-        said.append([_('Suspected escape') if escape.suspected else '', escape.cause,
+        said.append([_('Suspected escape') if escape.suspected else '',
+                     _('number of fish not known, none have left the book') if any(line.uncounted for line in lines) else '', escape.cause,
                      _('found %(time)s') % {'time': formats.time_format(escape.found_time)} if escape.found_time else '',
                      escape.health_status,
                      _('%(fish)s recaptured') % {'fish': fish(escape.recaptured)}
@@ -131,6 +132,22 @@ def facts(operation, lines):
         said.append([_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}
                      if operation.mattilsynet_permission else words.NO_PERMISSION_GIVEN])
     return [' · '.join(str(part) for part in parts if part) for parts in said]
+
+
+def escape_notice(operation):
+    """What is to be done at once after an escape is recorded: § 38 wants it told straight away, a suspicion as much as a
+    certainty, and § 39 the fish caught again."""
+    said = [_('Tell Fiskeridirektoratet now: an escape is reported at once, also when it is only suspected '
+              '(akvakulturdriftsforskriften § 38). Their form is FD-1019, “Rømt eller mistanke om rømt fisk”, on fiskeridir.no; the '
+              'notice is prepared under Production › Reports.')]
+    if operation.escape.suspected:
+        line = next(iter(operation.movements.all()))
+        said.append(_('Count the fish: no fish have left the book. When the number is known, void this record and enter it again '
+                      'with it.') if line.uncounted else
+                    _('The number is an estimate: when the fish are counted, void this record and enter it again with the count.'))
+    else:
+        said.append(_('Start catching the fish again at once (§ 39).'))
+    return ' '.join(said)
 
 
 def origin(batch):

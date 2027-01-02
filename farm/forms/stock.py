@@ -1177,23 +1177,31 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
 
 
 class EscapeForm(OperationForm):
-    """Fish that escaped, or are suspected to have: how many (an estimate when only suspected), the cause, when it was
-    found, their health status and the fish caught again so far. The fish leave the book at the batch's average;
+    """Fish that escaped, or are suspected to have: how many (an estimate when only suspected, or not known yet: no fish then leave
+    the book), the cause, when it was found, their health status and the fish caught again so far. The fish leave the book at the batch's average;
     Fiskeridirektoratet's notice is started from the escape (Production › Reports)."""
 
-    count = FishField(label=_('Fish escaped'))
+    count = FishField(label=_('Fish escaped'), required=False,
+                      help_text=_('When it is only suspected and nobody has counted, leave it empty: no fish leave the book.'))
     suspected = forms.BooleanField(
         label=_('Only suspected'), required=False,
-        help_text=_('Tick it when an escape is suspected but not confirmed: the number is then an estimate.'))
+        help_text=_('Tick it when an escape is suspected but not confirmed: a number given is then an estimate.'))
     found_time = forms.TimeField(label=_('Time found'), required=False, widget=ClockInput(), help_text=_('Optional, on the site’s clock.'))
-    cause = forms.CharField(label=_('Cause'), max_length=2000, widget=NOTES,
-                            help_text=_('What caused it, or what is thought to have.'))
+    cause = forms.CharField(label=_('Cause'), max_length=2000, widget=NOTES, required=False,
+                            help_text=_('What caused it, or what is thought to have. May be empty while it is only suspected.'))
     health_status = forms.CharField(label=_('Health status of the fish'), max_length=1000, required=False,
                                     help_text=_('Optional: their state of health, e.g. treated or free of disease.'))
     recaptured = FishField(label=_('Fish recaptured'), min_value=0, required=False,
                                     help_text=_('Optional: the fish caught again so far.'))
 
-    field_order = ['batch', 'date', 'count', 'suspected', 'found_time', 'cause', 'health_status', 'recaptured', 'notes']
+    field_order = ['batch', 'date', 'suspected', 'count', 'found_time', 'cause', 'health_status', 'recaptured', 'notes']
+
+    def clean(self):
+        data = super().clean()
+        for name in ('count', 'cause') if not data.get('suspected') else ():
+            if data.get(name) in (None, '') and name not in self.errors:
+                self.add_error(name, self.fields[name].error_messages['required'])
+        return data
 
     def save(self, user, rows=None):
         data = self.cleaned_data

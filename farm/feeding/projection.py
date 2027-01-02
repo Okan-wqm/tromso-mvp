@@ -753,6 +753,8 @@ class Projector:
     def line(self, line, share, grams):
         key = (line.unit_id, line.batch_id)
         k = line.count_delta
+        if line.uncounted:
+            return
         track = self.tracks.get(key)
         if line.cleaner:
             self.cleaner.add(line.batch_id)

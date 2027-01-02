@@ -1348,7 +1348,7 @@ def _describe(line):
         if line.weight_source_id and line.weight_source.code != WeightSource.MANUAL:
             text += f', by {line.weight_source.name}'
         return text
-    text += f'{line.count_delta:+d} fish'
+    text += f'{line.count_delta:+d} fish' if not line.uncounted else 'the number of fish not known yet, none left the book'
     if line.avg_weight_g is not None:
         text += f' at {line.avg_weight_g.normalize():f} g'
     if line.size_class:
@@ -1928,13 +1928,17 @@ def _positive(count):
 def record_escape(user, *, unit, batch, day, count, cause, suspected=False, found_time=None, health_status='',
                   recaptured=None, notes='', token=None, withdrawal_ack=None, replaces=None, answer=None):
     """Fish of `batch` escaped from `unit` (or are suspected to have: the count is then an estimate): `count` fish leave
-    the book at the share's average, as a count adjustment of the reason escape, with its record: the cause (required),
-    the time found, the health status of the fish and the fish recaptured as known now. Fiskeridirektoratet's notice is a
-    report that reads the record (akvakulturdriftsforskriften § 38)."""
+    the book at the share's average, as a count adjustment of the reason escape, with its record: the cause (required of one
+    that is certain), the time found, the health status of the fish and the fish recaptured as known now. Fiskeridirektoratet's notice is a
+    report that reads the record (akvakulturdriftsforskriften § 38). § 38 wants a suspicion told at once, so one only suspected
+    may have no number yet (`count` None): no fish leave the book, and nobody has to invent one."""
     access.require(user, RECORD)
-    if not cause.strip():
+    if not cause.strip() and not suspected:
         raise ValidationError({'cause': _('Say what caused it, or what is thought to have.')})
-    _positive(count)
+    if count is None and suspected:
+        count = 0
+    else:
+        _positive(count or 0)
     entry = Entry(unit, batch, MovementKind.ADJUSTMENT, -count, reason=AdjustmentReason.ESCAPE)
     return _commit(user, OperationKind.ADJUSTMENT, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token,
                    replaces=replaces, answer=answer, escape={

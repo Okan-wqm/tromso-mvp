@@ -516,7 +516,8 @@ def _recorded(operation):
                 _('Count corrected: %(count)s fewer fish of %(batch)s in %(unit)s.'))
         return text % params
     if operation.kind == 'adjustment':
-        return _('Escape recorded: %(count)s fish of %(batch)s from %(unit)s.') % params
+        return (_('Suspected escape of %(batch)s from %(unit)s recorded.') if line.uncounted else
+                _('Escape recorded: %(count)s fish of %(batch)s from %(unit)s.')) % params
     if operation.kind == 'harvest':
         harvest = next(item for item in lines if item.kind == 'harvest')
         text = _('Harvest recorded: %(count)s fish of %(batch)s from %(unit)s, %(kilos)s kg weighed.') % {
@@ -641,6 +642,8 @@ def record_operation(request, pk, kind):
             else:
                 # a mortality of 0 is the day's round of the unit, no operation (looked.py)
                 messages.success(request, looked.recorded_said(*operation) if isinstance(operation, tuple) else _then_now(request, operation))
+                if kind == 'escape':
+                    messages.warning(request, said.escape_notice(operation))
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                                'estimate': _estimate(unit, form, request.user)},

@@ -439,10 +439,11 @@ def _from_escape(escape):
     """What an escape notice started from an escape begins with: its site and day, what it says of the fish, the cause
     and the number (the person's text from there on)."""
     line = escape.operation.movements.select_related('unit__production_department', 'batch__species').first()
-    fish = -line.count_delta
-    what = _('%(fish)d fish of %(species)s escaped from %(unit)s.') % {
+    fish = -line.count_delta or None
+    what = (_('%(fish)d fish of %(species)s escaped from %(unit)s.') if fish else
+            _('Escape of %(species)s from %(unit)s is suspected. The number of fish is not known yet; they are being counted.')) % {
         'fish': fish, 'species': line.batch.species, 'unit': line.unit.code}
-    if escape.suspected:
+    if escape.suspected and fish:
         what = _('Suspected: %(what)s') % {'what': what}
     return {'kind': ReportKind.ESCAPE, 'site': line.unit.production_department.site_id, 'escape': escape.pk,
             'occurred_on': escape.operation.date, 'what_happened': what, 'cause': escape.cause,

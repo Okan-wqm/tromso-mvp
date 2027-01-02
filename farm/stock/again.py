@@ -83,7 +83,7 @@ def initial(operation):
               'mattilsynet_permission': operation.mattilsynet_permission}
     rows = []
     if dialog in ('mortality', 'cull', 'delivery', 'escape'):
-        fields.update(count=-line.count_delta, measured_weight_kg=line.measured_weight_kg)
+        fields.update(count=-line.count_delta or None, measured_weight_kg=line.measured_weight_kg)
     if dialog in ('mortality', 'cull'):
         fields.update(health_event=operation.health_event_id, cause=line.reason, reason=line.reason)
         if dialog == 'cull':

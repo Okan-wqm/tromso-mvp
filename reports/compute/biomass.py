@@ -74,6 +74,7 @@ def compute(site, period, report=None):
                                              found.values() for share in unit_stock.shares})
     lines = [line for line in lines if is_production(batches[line.batch_id])]
     taken_over(lines, {unit.pk: unit for unit in units}, batches, warnings)
+    stock.uncounted_escapes(units, period.start, period.end, warnings)
     others = {unit.pk: unit for unit in Tank.all_objects.filter(
         pk__in={line.other_unit_id for line in lines if line.other_unit_id})
         .select_related('production_department__site')}

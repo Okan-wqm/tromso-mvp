@@ -553,7 +553,7 @@ class _MeasuredPoints(Projector):
             self.reach = {}
         # the fish that leave by a line without a weight of its own weigh what the estimate says there
         left = (self.tracks.get((line.unit_id, line.batch_id))
-                if line.kind in LEAVES and line.avg_weight_g is None else None)
+                if line.kind in LEAVES and line.avg_weight_g is None and not line.uncounted else None)
         super().line(line, share, grams)
         if left is not None:
             self._reach(line.batch_id, left)

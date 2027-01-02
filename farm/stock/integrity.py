@@ -185,7 +185,8 @@ def _record_problems(operations, lines_of):
         if operation.kind == OperationKind.ADJUSTMENT:
             reasons = {line.reason for line in lines_of.get(operation.pk, [])}
             if operation.pk in escapes:
-                if any(line.reason != 'escape' or line.count_delta >= 0 for line in lines_of.get(operation.pk, [])):
+                most = 0 if escapes[operation.pk].suspected else -1         # a suspected one may be uncounted
+                if any(line.reason != 'escape' or line.count_delta > most for line in lines_of.get(operation.pk, [])):
                     found.append(f'{name} has an escape record and a line that is not fish leaving by escape.')
             elif reasons != {'count_correction'}:
                 found.append(f'{name} has no escape record (a count adjustment on its own is an escape, or a count '

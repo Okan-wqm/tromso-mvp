@@ -525,6 +525,8 @@ class StockOperation(AuditedModel):
     def __str__(self):
         if self.escape is not None:
             line = next(iter(self.movements.all()), None)
+            if line is not None and line.uncounted:
+                return gettext('Suspected escape from %(unit)s, %(date)s') % {'unit': line.unit.code, 'date': day_name(self.date)}
             if line is not None:
                 return gettext('Escape of %(fish)d fish from %(unit)s, %(date)s') % {
                     'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': day_name(self.date)}
@@ -532,9 +534,10 @@ class StockOperation(AuditedModel):
 
 
 def _sign_rule():
-    """+ into the unit, − out of it, 0 for a weighing, either way (never 0) for an adjustment."""
+    """+ into the unit, − out of it, 0 for a weighing, either way for an adjustment: never 0 but of an escape nobody has counted."""
     return (Q(kind__in=ARRIVALS, count_delta__gt=0) | Q(kind__in=REMOVALS, count_delta__lt=0)
-            | Q(kind=MovementKind.WEIGHING, count_delta=0) | (Q(kind=MovementKind.ADJUSTMENT) & ~Q(count_delta=0)))
+            | Q(kind=MovementKind.WEIGHING, count_delta=0)
+            | (Q(kind=MovementKind.ADJUSTMENT) & (~Q(count_delta=0) | Q(reason=AdjustmentReason.ESCAPE))))
 
 
 def _reason_rule():
@@ -664,8 +667,9 @@ class StockMovement(models.Model):
                                                            MovementKind.CULL, MovementKind.DELIVERY])),
             _check('reason', _reason_rule()),
             # An escape takes fish out of the book: a count adjustment up is a recount, never an escape.
+            # 0 is a suspected one whose fish nobody has counted (EscapeRecord.suspected): none leave the book until they are.
             _check('escape_removes', ~Q(kind=MovementKind.ADJUSTMENT, reason=AdjustmentReason.ESCAPE)
-                   | Q(count_delta__lt=0)),
+                   | Q(count_delta__lte=0)),
             _check('size_class', Q(size_class='') | Q(kind__in=PAIRED)),
             # A harvest is weighed: its kilos are the farm's own fact beside the book (STK-29, STK-30).
             _check('harvest_weighed', ~Q(kind=MovementKind.HARVEST) | Q(measured_weight_kg__isnull=False)),
@@ -682,6 +686,11 @@ class StockMovement(models.Model):
     def __str__(self):
         return f'{self.unit.code} {self.batch.code} {self.count_delta:+d}'
 
+    @property
+    def uncounted(self):
+        """Whether it is a suspected escape whose fish nobody has counted: none left the book."""
+        return self.kind == MovementKind.ADJUSTMENT and self.count_delta == 0
+
     def reason_label(self):
         """The reason as its list names it (a mortality's cause, a cull's reason...)."""
         choices = REASONS.get(self.kind)
@@ -697,19 +706,22 @@ class LiveOperations(SealedMixin, models.Manager):
 
 
 class EscapeRecord(models.Model):
-    """What a line cannot say of an escape (akvakulturdriftsforskriften § 38, § 41 c, § 57 b): the cause, whether it is
-    only suspected, the time it was found (the day is the operation's), the health status of the fish and the fish
+    """What a line cannot say of an escape (akvakulturdriftsforskriften § 38, § 41 c, § 57 b): the cause (one only suspected
+    may have none yet), whether it is only suspected, the time it was found (the day is the operation's), the health status of the fish and the fish
     recaptured, as known when it is recorded. One per escape operation (its primary key), written with it by the stock
     service, never edited: voiding the escape voids it with it. The fish escaped, their species, unit and average
     weight are the operation's line and the fold's; the notice to Fiskeridirektoratet is a regulatory report that reads
-    this record (Production › Reports). An escape from several units is recorded for each."""
+    this record (Production › Reports). An escape from several units is recorded for each.
+
+    § 38 wants a suspicion told at once, before anybody has counted: a suspected escape may have no number, and then no fish
+    leave the book (its line is of 0 fish, `uncounted`). Counted, it is voided and entered again with the number."""
 
     operation = models.OneToOneField(StockOperation, primary_key=True, on_delete=models.PROTECT,
                                      related_name='escape_record', limit_choices_to={'kind': OperationKind.ADJUSTMENT},
                                      verbose_name=_('Operation'))
     found_time = models.TimeField(_('Time found'), null=True, blank=True)    # on the site's clock
     suspected = models.BooleanField(_('Only suspected'), default=False)
-    cause = models.CharField(_('Cause'), max_length=2000)
+    cause = models.CharField(_('Cause'), max_length=2000, blank=True)
     health_status = models.CharField(_('Health status of the fish'), max_length=1000, blank=True)
     recaptured = models.PositiveIntegerField(_('Fish recaptured'), null=True, blank=True)
 
@@ -721,7 +733,7 @@ class EscapeRecord(models.Model):
         base_manager_name = 'all_objects'
         verbose_name = _('escape record')
         verbose_name_plural = _('escape records')
-        constraints = [models.CheckConstraint(condition=~Q(cause=''), name='chk_escape_records_cause')]
+        constraints = [models.CheckConstraint(condition=~Q(cause='') | Q(suspected=True), name='chk_escape_records_cause')]
 
     def __str__(self):
         return str(self.operation)

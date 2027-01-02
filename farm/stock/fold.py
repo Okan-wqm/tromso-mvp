@@ -71,6 +71,11 @@ class Line:
     # How many fish a weighing's average was weighed on; None when only the average is known.
     sample: int = None
 
+    @property
+    def uncounted(self):
+        """Whether it is a suspected escape whose fish nobody has counted: no fish leave until they are."""
+        return self.kind == MovementKind.ADJUSTMENT and self.count_delta == 0
+
 
 class StockError(Exception):
     """The lines describe something that cannot happen; `line` is where it happens."""
@@ -218,7 +223,11 @@ def fold(lines, observe=None, *, before=None, on_line=None):
             grams = None
             if share.samples is not None:
                 share.samples.until(op.date, share.fish_in, share.deaths)
-            if k < 0:
+            if line.uncounted:
+                if not share.count:
+                    raise StockError(StockError.SHORT, line)
+                grams = ZERO
+            elif k < 0:
                 out = grams = _take(share, -k, line, weighed)
                 if line.kind == MovementKind.MORTALITY:
                     share.deaths -= k

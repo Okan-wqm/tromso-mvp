@@ -313,6 +313,8 @@ class _Walker:
     def line(self, line, share, grams):
         key = (line.unit_id, line.batch_id)
         k = line.count_delta
+        if line.uncounted:
+            return
         if line.kind == MovementKind.WEIGHING:
             self.pending[key] = (PointKind.WEIGHING, line.id)
         elif k > 0 and share.count == k:          # the batch had no fish here: a new stay

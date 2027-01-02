@@ -805,7 +805,11 @@ Operations › Harvest); **delivery** (live fish out of the company: fish, their
 the receiving site's lokalitetsnummer if it has one; it is a transport, so the fast is checked; it is the smolt report's fish
 moved out of the site); **escape** (fish escaped or only suspected, the cause, when found, the health status of the fish and the
 fish recaptured: a count adjustment of the reason escape with its record, from which Fiskeridirektoratet's notice is started; an
-escape from several units is recorded for each); **count correction** (REVIEW-06-08 M3: a recount, at a vaccination or by
+escape from several units is recorded for each. **A suspicion needs no number**: left empty, its line moves no fish
+(`StockMovement.uncounted`, a count of 0 that only an escape's line may have), so the fish, the biomass, the estimate and the survival stay
+as they were, and the records, the log, the notice and the month's biomass and cleaner-fish reports say "number of fish not known"; when
+the fish are counted it is voided and entered again with the number. The save of any escape says what is due at once: the notice to
+Fiskeridirektoratet, § 38, also of a suspicion, and catching the fish again, § 39); **count correction** (REVIEW-06-08 M3: a recount, at a vaccination or by
 a counter at a transfer, found fewer or more fish of a batch than the book: the difference and why the counts differ,
 required; a count adjustment of the reason count_correction, `services.record_count_correction`, logged as "Count
 correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, no

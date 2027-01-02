@@ -1509,7 +1509,8 @@ class Movement:
 def movements(units, first, last):
     """[Movement] of the live lines in `units` dated from `first` to `last` (both included), in the fold's order. The
     grams come from folding every line up to `last` of the batches in the units from `first` on, so a line moves exactly what
-    the stock says it moved; a transfer's other end is the line of the same operation with the same pair."""
+    the stock says it moved; a transfer's other end is the line of the same operation with the same pair. A suspected escape
+    whose fish nobody has counted moved none and is not among them (`uncounted_escapes`)."""
     unit_ids = {unit.pk for unit in units}
     lines = [line for line in ledger(batches_since(unit_ids, first)) if line.op.date <= last]
     grams = {}
@@ -1520,7 +1521,7 @@ def movements(units, first, last):
             ends.setdefault((line.op.id, line.pair), []).append(line)
     found = []
     for line in sorted(lines, key=lambda line: (line.op.date, line.op.seq, line.id)):
-        if line.unit_id not in unit_ids or line.op.date < first:
+        if line.unit_id not in unit_ids or line.op.date < first or line.uncounted:
             continue
         other = None
         if line.pair is not None:
@@ -1529,6 +1530,13 @@ def movements(units, first, last):
                               line.count_delta, line.reason, grams.get(line.id), line.measured_weight_kg, other,
                               line.op.stocked_on is not None))
     return found
+
+
+def uncounted_escapes(units, first, last):
+    """The live lines of the suspected escapes from `units` dated from `first` to `last` whose fish nobody has counted: what every
+    figure of fish and losses of those days is without."""
+    return list(live_lines().filter(unit__in=units, kind=MovementKind.ADJUSTMENT, count_delta=0, operation__date__range=(first, last))
+                .select_related('operation', 'unit').order_by('operation__date', 'id'))
 
 
 def harvests_on(unit, first, last):

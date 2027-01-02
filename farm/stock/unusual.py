@@ -293,7 +293,7 @@ def _reasons(lines):
 def _twice(kind, day, entries, species, by):
     """The live operations that recorded the very same fish of that day. Not the same: as many fish the same person records
     for another reason, who sorts the day's dead by their cause; someone else's of another cause may be the same fish."""
-    if not any(entry.count_delta for entry in entries):
+    if all(entry.kind == MovementKind.WEIGHING for entry in entries):
         return []
     recorded = (StockOperation.objects.filter(kind=kind, date=day, movements__unit__in={entry.unit.pk for entry in entries})
                 .distinct().select_related('created_by').prefetch_related('movements__unit', 'movements__batch')
@@ -329,6 +329,11 @@ def _again(operation, entries):
     fish = max(sum(entry.count_delta for entry in entries if entry.count_delta > 0),
                -sum(entry.count_delta for entry in entries if entry.count_delta < 0))
     site = entries[0].unit.production_department.site
+    if not fish:                                                     # a suspected escape nobody has counted
+        return lambda: _('A suspected escape from %(units)s on %(date)s is recorded already, by %(name)s %(moment)s. If it is the '
+                         'same one, do not save this.') % {
+            'units': units, 'date': _day(operation.date), 'name': recorder(operation.created_by),
+            'moment': formats.date_format(site_clock(operation.created_at, site), 'DATETIME_FORMAT')}
     return lambda: _('The same is recorded already: %(operation)s of %(date)s, %(count)s fish, %(units)s, by %(name)s '
                      '%(moment)s. If these are the same fish, do not save this.') % {
         'operation': operation.kind_label(), 'date': _day(operation.date), 'count': number(fish), 'units': units,
